@@ -4,6 +4,7 @@ import Login from './components/Login';
 import Logo from './components/Logo';
 import { pushBackGuard } from './utils/useBackGuard';
 import { useT } from './utils/i18n';
+import { loadRates } from './utils/formatPrice';
 
 // View components are code-split so heavy deps (recharts in the chart views)
 // load on demand instead of in the initial bundle.
@@ -94,6 +95,17 @@ function App() {
   });
 
   const [activeTab, setActiveTab] = useState('dashboard');
+
+  // Prices are converted to the display currency as they render, from module state
+  // in utils/formatPrice. When the currency or the rates change, bump a version so
+  // the current view remounts and re-reads them.
+  const [fxVersion, setFxVersion] = useState(0);
+  useEffect(() => {
+    const bump = () => setFxVersion(v => v + 1);
+    window.addEventListener('bindarr_currency_change', bump);
+    loadRates();
+    return () => window.removeEventListener('bindarr_currency_change', bump);
+  }, []);
   // First-run scanning setup. Asked once per session, only for an admin, and only
   // while it is genuinely incomplete — setupNeeded() reads the same endpoints the
   // wizard does so there is one definition of 'set up'.
@@ -263,7 +275,7 @@ function App() {
   // narrows it to one binder or box, drawn as that container rather than a list.
   if (shareToken) {
     return (
-      <Suspense fallback={<ChunkFallback />}>
+      <Suspense key={fxVersion} fallback={<ChunkFallback />}>
         {sharedContainerId
           ? <SharedContainer shareToken={shareToken} containerId={sharedContainerId} />
           : <SharedCollection shareToken={shareToken} />}
@@ -423,7 +435,7 @@ function App() {
         {/* key on activeTab remounts the boundary per tab, so a crash in one
             view clears when you navigate away instead of persisting until a
             manual reload. */}
-        <ErrorBoundary key={activeTab} t={t}>
+        <ErrorBoundary key={`${activeTab}:${fxVersion}`} t={t}>
           <div className="view-transition">
             <Suspense fallback={<ChunkFallback />}>
               {renderContent()}

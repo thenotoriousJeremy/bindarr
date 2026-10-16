@@ -10,6 +10,11 @@ import {
   activeCurrencySymbol,
   formatPrice,
   priceText,
+  effectiveCurrency,
+  setRates,
+  convertPrice,
+  toBaseAmount,
+  toDisplayAmount,
 } from './formatPrice.js';
 
 // Polyfill minimal localStorage & window for node test environment
@@ -34,6 +39,8 @@ test('formatPrice: formats numbers and handles edge cases', () => {
   assert.equal(formatPrice('invalid'), '0.00');
 });
 
+const RATES = { source: 'ecb', as_of: '2026-10-15', rates: { USD: 1, EUR: 0.9, GBP: 0.75, CAD: 1.4, AUD: 1.5, JPY: 150 } };
+
 test('currency configuration and defaults', () => {
   localStorage.clear();
   assert.equal(DEFAULT_CURRENCY, 'USD');
@@ -41,51 +48,93 @@ test('currency configuration and defaults', () => {
   assert.equal(currencySymbol(), '$');
   assert.equal(activeCurrencySymbol(), '$');
   assert.equal(priceText(5), '$5.00');
-  // Even if an old row had EUR currency, priceText uses the active currency (USD)
-  assert.equal(priceText(5, 'EUR'), '$5.00');
 });
 
-test('currency selection and priceText formatting', () => {
+test('selecting a currency without rates never mislabels: stays USD', () => {
   localStorage.clear();
-
-  // Test EUR
-  setCurrency('EUR');
-  assert.equal(getCurrency(), 'EUR');
-  assert.equal(currencySymbol(), '€');
-  assert.equal(activeCurrencySymbol(), '€');
-  assert.equal(priceText(19.99), '€19.99');
-  assert.equal(priceText(19.99, 'USD'), '€19.99'); // Enforces single active currency
-
-  // Test GBP
-  setCurrency('GBP');
-  assert.equal(getCurrency(), 'GBP');
-  assert.equal(currencySymbol(), '£');
-  assert.equal(priceText(7.5), '£7.50');
-
-  // Test JPY
-  setCurrency('JPY');
-  assert.equal(getCurrency(), 'JPY');
-  assert.equal(currencySymbol(), '¥');
-  assert.equal(priceText(500), '¥500.00');
-
-  // Test CAD
-  setCurrency('CAD');
-  assert.equal(getCurrency(), 'CAD');
-  assert.equal(currencySymbol(), 'C$');
-  assert.equal(priceText(10), 'C$10.00');
-
-  // Test AUD
   setCurrency('AUD');
-  assert.equal(getCurrency(), 'AUD');
-  assert.equal(currencySymbol(), 'A$');
-  assert.equal(priceText(10), 'A$10.00');
+  assert.equal(getCurrency(), 'AUD'); // the choice is remembered...
+  assert.equal(effectiveCurrency(), 'USD'); // ...but not honoured without a rate
+  assert.equal(priceText(10), '$10.00');
+  localStorage.clear();
+});
 
-  // Test invalid currency code fallback
+test('selecting a currency converts, it does not just relabel', () => {
+  localStorage.clear();
+  assert.ok(setRates(RATES));
+  setCurrency('AUD');
+  assert.equal(effectiveCurrency(), 'AUD');
+  assert.equal(currencySymbol(), 'A$');
+  assert.equal(priceText(10), 'A$15.00');
+  assert.equal(priceText(161.3), 'A$241.95'); // 161.3 * 1.5
+  assert.equal(priceText(1000), 'A$1,500.00');
+  setCurrency('EUR');
+  assert.equal(priceText(9), '€8.10');
+  setCurrency('GBP');
+  assert.equal(priceText(8), '£6.00');
+  setCurrency('CAD');
+  assert.equal(priceText(10), 'C$14.00');
+  setCurrency('JPY');
+  assert.equal(priceText(10), '¥1,500'); // yen has no minor unit
+  setCurrency('USD');
+  assert.equal(priceText(10), '$10.00');
+  localStorage.clear();
+});
+
+test('a price quoted in another currency converts from that currency', () => {
+  localStorage.clear();
+  setRates(RATES);
+  setCurrency('AUD');
+  // 9 EUR -> 10 USD -> 15 AUD
+  assert.equal(priceText(9, 'EUR'), 'A$15.00');
+  setCurrency('USD');
+  assert.equal(priceText(9, 'EUR'), '$10.00');
+  // An unknown source currency is treated as the USD base, not dropped.
+  assert.equal(priceText(10, 'XYZ'), '$10.00');
+  localStorage.clear();
+});
+
+test('unknown prices stay unknown through conversion', () => {
+  localStorage.clear();
+  setRates(RATES);
+  setCurrency('AUD');
+  assert.equal(convertPrice(null), null);
+  assert.equal(convertPrice(undefined), undefined);
+  assert.equal(convertPrice(''), '');
+  assert.equal(convertPrice(0), 0);
+  localStorage.clear();
+});
+
+test('typed amounts convert back to the USD base', () => {
+  localStorage.clear();
+  setRates(RATES);
+  setCurrency('AUD');
+  assert.equal(toBaseAmount('15'), 10);
+  assert.equal(toBaseAmount(''), 0);
+  assert.equal(toDisplayAmount(10), 15);
+  // Re-saving an untouched entry returns the stored number, not a round-tripped one.
+  const stored = 6.91;
+  const shown = toDisplayAmount(stored); // 10.37 (rounded for display)
+  assert.equal(toBaseAmount(shown, stored), stored);
+  // An edited box wins.
+  assert.equal(toBaseAmount(30, stored), 20);
+  setCurrency('USD');
+  assert.equal(toBaseAmount('12.5'), 12.5);
+  localStorage.clear();
+});
+
+test('bad rate payloads are rejected', () => {
+  assert.equal(setRates(null), false);
+  assert.equal(setRates({ rates: { AUD: 1.5 } }), false); // no USD anchor
+  assert.equal(setRates({ rates: { USD: 0 } }), false);
+});
+
+test('invalid currency code falls back to USD', () => {
+  localStorage.clear();
   setCurrency('INVALID');
   assert.equal(getCurrency(), 'USD');
   assert.equal(currencySymbol(), '$');
   assert.equal(priceText(10), '$10.00');
-
   localStorage.clear();
 });
 

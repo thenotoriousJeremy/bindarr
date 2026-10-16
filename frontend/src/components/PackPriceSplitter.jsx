@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useT } from '../utils/i18n';
+import { toBaseAmount, currencySymbol } from '../utils/formatPrice';
 
 // Distribute a total price paid (a pack/deck) across a set of collection
 // entries, setting each card's per-card purchase_price. The split math lives
@@ -21,7 +22,7 @@ export default function PackPriceSplitter({ entryIds, onApplied, showToast, styl
       const res = await fetch('/api/collection/bulk', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ entry_ids: entryIds, action: 'purchase_split', value: { total: amount, method } }),
+        body: JSON.stringify({ entry_ids: entryIds, action: 'purchase_split', value: { total: toBaseAmount(amount), method } }),
       });
       const d = await res.json().catch(() => ({}));
       if (res.ok) { showToast(d.message || t('split.applied')); setTotal(''); onApplied?.(); }
@@ -35,7 +36,7 @@ export default function PackPriceSplitter({ entryIds, onApplied, showToast, styl
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', ...style }}>
-      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{t('split.totalPaid')} $</span>
+      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{t('split.totalPaid')} {currencySymbol()}</span>
       <input
         type="number" step="0.01" min="0" value={total}
         onChange={(e) => setTotal(e.target.value)}

@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, AreaChart, Area } from 'recharts';
 import { TrendingUp, Coins, Library, Trophy, Plus, ArrowUpRight } from 'lucide-react';
 import { getCardDisplayName } from '../utils/langHelper';
-import { priceText, currencySymbol } from '../utils/formatPrice';
+import { priceText, formatMoney, convertPrice } from '../utils/formatPrice';
 import { getPrintingBadgeLabel, getPrintingBadgeStyle } from '../utils/cardPrinting';
 import { defaultGameFilter, gameOptions, showGamePicker, gameLabel } from '../utils/games';
 import { useT } from '../utils/i18n';
@@ -43,9 +43,6 @@ const TYPE_COLORS = {
 
 function Dashboard({ statsTrigger, onNavigate, setSelectedLocationId, setFocusEntryId, onUpdate, showToast }) {
   const { t, locale } = useT();
-  // Money and dates follow the interface language, not the browser's: a user who
-  // picked German sees 1.234,56 and 3.8.2026 even on an en-US browser.
-  const money = (n) => (n || 0).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -216,7 +213,7 @@ function Dashboard({ statsTrigger, onNavigate, setSelectedLocationId, setFocusEn
               ))}
             </div>
           </div>
-          <div className="metric-value">{summary.valuationAvailable === false ? t('riftbound.priceUnavailable') : `${currencySymbol()}${money(summary.totalValue)}`}</div>
+          <div className="metric-value">{summary.valuationAvailable === false ? t('riftbound.priceUnavailable') : priceText(summary.totalValue)}</div>
           {(() => {
             const change = timePeriod === '7d' ? summary.change7d :
                            timePeriod === '30d' ? summary.change30d :
@@ -236,7 +233,7 @@ function Dashboard({ statsTrigger, onNavigate, setSelectedLocationId, setFocusEn
               <div className={`metric-footer ${isPositive ? 'positive' : 'negative'}`} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <TrendingUp size={12} style={{ transform: isPositive ? 'none' : 'rotate(180deg)' }} />
                 <span>
-                  {isPositive ? '+' : ''}{currencySymbol()}{money(change.abs)} ({isPositive ? '+' : ''}{change.pct}%)
+                  {isPositive ? '+' : ''}{priceText(change.abs)} ({isPositive ? '+' : ''}{change.pct}%)
                 </span>
               </div>
             );
@@ -249,7 +246,7 @@ function Dashboard({ statsTrigger, onNavigate, setSelectedLocationId, setFocusEn
             <span>{t('dash.totalInvested')}</span>
             <span className="metric-icon"><Coins size={18} /></span>
           </div>
-          <div className="metric-value">{currencySymbol()}{money(summary.totalSpent)}</div>
+          <div className="metric-value">{priceText(summary.totalSpent)}</div>
           <div className="metric-footer">
             <span>{summary.unpricedCards > 0 ? t('riftbound.priceUnavailable') : t('dash.avgPerCard', { price: priceText(summary.avgCardValue) })}</span>
           </div>
@@ -266,7 +263,7 @@ function Dashboard({ statsTrigger, onNavigate, setSelectedLocationId, setFocusEn
                 <span className="metric-icon"><ArrowUpRight size={18} style={{ transform: isPositive ? 'none' : 'rotate(90deg)' }} /></span>
               </div>
               <div className="metric-value" style={{ color: isPositive ? '#22c55e' : '#ef4444' }}>
-                {summary.unpricedCards > 0 ? t('riftbound.priceUnavailable') : `${isPositive ? '+' : '−'}${currencySymbol()}${money(Math.abs(roi.abs || 0))}`}
+                {summary.unpricedCards > 0 ? t('riftbound.priceUnavailable') : `${isPositive ? '+' : '−'}${priceText(Math.abs(roi.abs || 0))}`}
               </div>
               <div className="metric-footer">
                 <span>{roi.pct === null ? t('dash.roiUnset') : t('dash.roiVsCost', { pct: `${isPositive ? '+' : ''}${roi.pct}` })}</span>
@@ -305,7 +302,7 @@ function Dashboard({ statsTrigger, onNavigate, setSelectedLocationId, setFocusEn
             <div className="chart-empty">{t('dash.notEnoughHistory')}</div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={historyData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+              <AreaChart data={historyData.map(d => ({ ...d, value: convertPrice(d.value) }))} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorVal" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="var(--type-grass)" stopOpacity={0.4}/>
@@ -313,11 +310,11 @@ function Dashboard({ statsTrigger, onNavigate, setSelectedLocationId, setFocusEn
                   </linearGradient>
                 </defs>
                 <XAxis dataKey="date" stroke="var(--text-secondary)" style={{ fontSize: '0.7rem' }} />
-                <YAxis stroke="var(--text-secondary)" style={{ fontSize: '0.7rem' }} tickFormatter={(v) => `${currencySymbol()}${v}`} />
+                <YAxis stroke="var(--text-secondary)" style={{ fontSize: '0.7rem' }} tickFormatter={(v) => formatMoney(v)} />
                 <Tooltip 
                   contentStyle={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-glass)' }}
                   labelStyle={{ color: 'var(--text-primary)' }}
-                  formatter={(v) => [`${currencySymbol()}${v}`, t('dash.portfolioValue')]}
+                  formatter={(v) => [formatMoney(v), t('dash.portfolioValue')]}
                 />
                 <Area type="monotone" dataKey="value" stroke="var(--type-grass)" strokeWidth={2} fillOpacity={1} fill="url(#colorVal)" />
               </AreaChart>
@@ -341,13 +338,13 @@ function Dashboard({ statsTrigger, onNavigate, setSelectedLocationId, setFocusEn
                 <div className="chart-empty">{t('dash.noSetData')}</div>
               ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={sets.filter(s => s.value !== null)} layout="vertical" margin={{ left: 10, right: 30, top: 10, bottom: 10 }}>
-                  <XAxis type="number" stroke="var(--text-secondary)" tickFormatter={(v) => `${currencySymbol()}${v}`} />
+                <BarChart data={sets.filter(s => s.value !== null).map(s => ({ ...s, value: convertPrice(s.value) }))} layout="vertical" margin={{ left: 10, right: 30, top: 10, bottom: 10 }}>
+                  <XAxis type="number" stroke="var(--text-secondary)" tickFormatter={(v) => formatMoney(v)} />
                   <YAxis dataKey="name" type="category" width={120} stroke="var(--text-secondary)" tickLine={false} axisLine={false} style={{ fontSize: '0.8rem' }} />
                   <Tooltip 
                     contentStyle={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-glass)' }}
                     labelStyle={{ color: 'var(--text-primary)' }}
-                    formatter={(v) => [`${currencySymbol()}${v}`, t('dash.value')]}
+                    formatter={(v) => [formatMoney(v), t('dash.value')]}
                   />
                   <Bar dataKey="value" fill="var(--accent-red)" radius={[0, 4, 4, 0]} />
                 </BarChart>

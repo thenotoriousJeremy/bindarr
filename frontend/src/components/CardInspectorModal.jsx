@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { X, MapPin, Trash2, Star, Maximize2, ExternalLink, Search, Layers, RefreshCw } from 'lucide-react';
 import { getCardDisplayName } from '../utils/langHelper';
 import { translatedName, setCode, isEnglish, langCode } from '../utils/languages';
-import { formatPrice, priceText } from '../utils/formatPrice';
+import { formatPrice, priceText, convertPrice, toBaseAmount, toDisplayAmount } from '../utils/formatPrice';
 import { resolveCardPrice } from '../utils/resolveCardPrice';
 import { tcgplayerUrl, cardmarketUrl, searchUrl, priceSource, noLinkReason } from '../utils/marketplaceLinks';
 import CardImage from './CardImage';
@@ -93,7 +93,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
     setCondition(card.condition || 'Near Mint');
     setPrinting(card.printing || 'Normal');
     setLanguage(card.language || 'English');
-    setPurchasePrice(card.purchase_price || 0);
+    setPurchasePrice(toDisplayAmount(card.purchase_price));
     setLocationId(card.location_id || '');
     setIsTrade(card.is_trade ? 1 : 0);
     setFavorite(card.favorite ? 1 : 0);
@@ -102,7 +102,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
     setGrader(card.grader || 'Raw');
     setGrade(card.grade == null ? '' : String(card.grade));
     setCertNumber(card.cert_number || '');
-    setMarketValue(card.market_value == null ? '' : String(card.market_value));
+    setMarketValue(card.market_value == null ? '' : String(toDisplayAmount(card.market_value)));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset form only when the entry changes, not on every card mutation
   }, [targetEntryId, startInEdit]);
 
@@ -161,7 +161,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
           condition,
           printing,
           language,
-          purchase_price: parseFloat(purchasePrice) || 0,
+          purchase_price: toBaseAmount(purchasePrice, card.purchase_price),
           location_id: locationId ? parseInt(locationId, 10) : null,
           list_type: listType,
           is_trade: isTrade ? 1 : 0,
@@ -173,8 +173,8 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
           // Only when it actually changed. A value just fetched from the provider is
           // already saved with that provider recorded as its source; sending it back
           // untouched would relabel it as hand-typed and exempt it from a refresh.
-          ...(marketValue !== (card.market_value == null ? '' : String(card.market_value))
-            ? { market_value: marketValue === '' ? null : parseFloat(marketValue) }
+          ...(marketValue !== (card.market_value == null ? '' : String(toDisplayAmount(card.market_value)))
+            ? { market_value: marketValue === '' ? null : toBaseAmount(marketValue) }
             : {})
         })
       });
@@ -183,7 +183,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
         card.condition = condition;
         card.printing = printing;
         card.language = language;
-        card.purchase_price = parseFloat(purchasePrice) || 0;
+        card.purchase_price = toBaseAmount(purchasePrice, card.purchase_price);
         card.location_id = locationId ? parseInt(locationId, 10) : null;
         card.list_type = listType;
         card.is_trade = isTrade ? 1 : 0;
@@ -192,7 +192,9 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
         card.grader = grader;
         card.grade = grade === '' ? null : parseFloat(grade);
         card.cert_number = certNumber.trim() || null;
-        card.market_value = marketValue === '' ? null : parseFloat(marketValue);
+        if (marketValue !== (card.market_value == null ? '' : String(toDisplayAmount(card.market_value)))) {
+          card.market_value = marketValue === '' ? null : toBaseAmount(marketValue);
+        }
         // The server resolves this per printing on the next fetch; mirror it here so
         // a screen still holding this object does not show the old printing's price.
         card.price_trend = resolveCardPrice(card, printing);
@@ -222,7 +224,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
       const res = await fetch(`/api/collection/${targetEntryId}/market-value/fetch`, { method: 'POST' });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        setMarketValue(String(data.market_value));
+        setMarketValue(String(toDisplayAmount(data.market_value)));
         card.market_value = data.market_value;
         showToast && showToast(t('inspector.valueFetched', { basis: data.basis }));
       } else {
@@ -554,7 +556,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
                     style={{ flex: 1 }}
                     value={marketValue}
                     onChange={(e) => setMarketValue(e.target.value)}
-                    placeholder={formatPrice(displayPrice)}
+                    placeholder={formatPrice(convertPrice(displayPrice, activeCard.market_value > 0 ? 'USD' : activeCard.price_currency))}
                   />
                   {grader !== 'Raw' && (
                     <button

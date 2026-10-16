@@ -190,6 +190,16 @@ async function initDb() {
   `);
   await run(`INSERT OR IGNORE INTO app_settings (id, public_base_url) VALUES (1, '')`);
 
+  // Cached display-currency rates (USD base); see utils/fxRates.js.
+  await run(`
+    CREATE TABLE IF NOT EXISTS fx_rates (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      rates_json TEXT NOT NULL,
+      as_of TEXT,
+      fetched_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
   await run(`
     CREATE TABLE IF NOT EXISTS locations (
       id INTEGER PRIMARY KEY AUTOINCREMENT,

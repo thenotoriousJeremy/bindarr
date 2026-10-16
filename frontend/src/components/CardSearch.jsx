@@ -1,4 +1,5 @@
 import { cardPriceText } from '../utils/cardPriceText';
+import { toBaseAmount } from '../utils/formatPrice';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Search, Plus, X, ShieldAlert, Check, MousePointerClick, Zap, Undo2, Maximize2 } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -306,7 +307,7 @@ function CardSearch({ onAddSuccess, showToast, setActiveTab }) {
           condition,
           printing,
           language,
-          purchase_price: parseFloat(purchasePrice) || 0,
+          purchase_price: toBaseAmount(purchasePrice),
           game
         })
       });
@@ -344,7 +345,7 @@ function CardSearch({ onAddSuccess, showToast, setActiveTab }) {
         condition,
         printing,
         language,
-        purchase_price: parseFloat(purchasePrice) || 0,
+        purchase_price: toBaseAmount(purchasePrice),
         game,
         location_id: null
       })
@@ -499,7 +500,7 @@ function CardSearch({ onAddSuccess, showToast, setActiveTab }) {
           condition,
           printing,
           language,
-          purchase_price: parseFloat(purchasePrice) || 0,
+          purchase_price: toBaseAmount(purchasePrice),
           location_id: null,
           grader,
           grade: grade === '' ? null : parseFloat(grade),

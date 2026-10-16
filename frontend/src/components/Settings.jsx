@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ShieldAlert, Share2, Clipboard, RefreshCw, KeyRound, Check, Database, Download, Upload, Eye, EyeOff, SlidersHorizontal, Info, Bug, Lightbulb, MessagesSquare, ScrollText, Github, Layers, Languages } from 'lucide-react';
 import { GAMES, enabledGames, setGameEnabled, gameOptions, defaultGame } from '../utils/games';
-import { CURRENCIES, getCurrency, setCurrency } from '../utils/formatPrice';
+import { CURRENCIES, getCurrency, setCurrency, effectiveCurrency, getRatesMeta } from '../utils/formatPrice';
 import { LOCALES, localeName, useT } from '../utils/i18n';
 import { REPO_URL } from '../utils/repo';
 
@@ -982,6 +982,16 @@ function Settings({ user, onUpdateUser, showToast }) {
             <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.4rem' }}>
               {t('prefs.currencyHint')}
             </div>
+            {/* Say so when the choice cannot be honoured, rather than show unconverted numbers. */}
+            {currency !== effectiveCurrency() ? (
+              <div style={{ fontSize: '0.75rem', color: 'var(--accent-red)', marginTop: '0.3rem' }}>
+                {t('prefs.currencyNoRates', { currency })}
+              </div>
+            ) : (currency !== 'USD' && getRatesMeta()?.as_of) ? (
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}>
+                {t('prefs.currencyRatesAsOf', { date: getRatesMeta().as_of })}
+              </div>
+            ) : null}
           </div>
 
           {/* Games shown. Hiding a game removes its tabs, filters and cards from

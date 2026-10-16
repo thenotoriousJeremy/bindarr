@@ -3,7 +3,7 @@ import { Shield, UserPlus, Key, Trash2, ToggleLeft, ToggleRight, Search, Users, 
 import { useBackGuard } from '../utils/useBackGuard';
 import CatalogPanel from './CatalogPanel';
 import SetupWizard from './SetupWizard';
-import { currencySymbol } from '../utils/formatPrice';
+import { priceText } from '../utils/formatPrice';
 import { useT } from '../utils/i18n';
 
 const formatBytes = (n) => {
@@ -641,7 +641,7 @@ function AdminPanel({ user, onUpdateUser, showToast }) {
                       </td>
                       <td style={{ fontWeight: 600 }}>{t('admin.userCards', { count: user.total_cards })}</td>
                       <td style={{ fontWeight: 700, color: 'var(--accent-yellow)' }}>
-                        {currencySymbol()}{(user.total_value || 0).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        {priceText(user.total_value || 0)}
                       </td>
                       <td>
                         <div style={{ display: 'flex', gap: '0.35rem' }}>

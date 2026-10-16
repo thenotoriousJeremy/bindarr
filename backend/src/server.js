@@ -17,6 +17,7 @@ const tcgApi = require('./tcgApi');
 const scryfallApi = require('./scryfallApi');
 const lorcastApi = require('./lorcastApi');
 const { runPriceSweeps } = require('./utils/priceSweeps');
+const { refreshRates } = require('./utils/fxRates');
 const riftboundApi = require('./riftboundApi');
 
 // Which module owns the Pokémon `sets` table. Asked per call rather than resolved
@@ -54,6 +55,7 @@ const decksRoutes = require('./routes/decks');
 const settingsRoutes = require('./routes/settings');
 const notesRoutes = require('./routes/notes');
 const cardArtRoutes = require('./routes/cardArt');
+const fxRoutes = require('./routes/fx');
 const { authenticateToken } = require('./middleware/auth');
 const { startHttps, selfSignedTls } = require('./utils/tls');
 
@@ -248,6 +250,12 @@ db.initDb()
     dbReady = true;
     console.log('Database tables verified/created successfully.');
 
+    // Display-currency rates: refreshed at boot if stale, then daily. The ECB
+    // publishes once per working day, so more often would only repeat itself.
+    // Started first and not awaited: the set syncs below can take a while.
+    refreshRates();
+    setInterval(refreshRates, 1000 * 60 * 60 * 24);
+
     // Un-stack legacy multi-quantity entries so every copy is its own row (one
     // physical card = one storage slot). No-op once migrated.
     const { splitStackedEntries } = require('./utils/collectionHelpers');
@@ -392,6 +400,8 @@ app.use('/api/admin', adminRoutes);
 // Ahead of the bare '/api' mounts so nothing shadows it. Its reads are
 // deliberately unauthenticated — a public shared collection renders card art too.
 app.use('/api/card-art', cardArtRoutes);
+// Public reference exchange rates, for the display-currency setting (incl. shares).
+app.use('/api/fx', fxRoutes);
 // Shared collections need card images without a session. Restrict filenames to
 // the content-addressed snapshot; no remote proxy or arbitrary filesystem paths.
 const riftboundAttribution = (res) => {

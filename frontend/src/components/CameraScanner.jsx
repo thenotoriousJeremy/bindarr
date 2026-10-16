@@ -1,4 +1,5 @@
 import { cardPriceText } from '../utils/cardPriceText';
+import { toBaseAmount } from '../utils/formatPrice';
 import { useState, useEffect, useRef } from 'react';
 import { Camera, RefreshCw, AlertTriangle, X, Zap, ZapOff, Settings, ScanLine, ListFilter, Layers, Search } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -1691,7 +1692,7 @@ function CameraScanner({ onAddSuccess, showToast }) {
           condition,
           printing,
           language,
-          purchase_price: parseFloat(purchasePrice) || 0,
+          purchase_price: toBaseAmount(purchasePrice),
           location_id: null
         })
       });
@@ -1713,7 +1714,7 @@ function CameraScanner({ onAddSuccess, showToast }) {
         setRecentScans(prev => [{
           ...selectedCard, card_id: selectedCard.id, placementLabel, entry_id: data.id,
           quantity: parseInt(quantity, 10), condition, printing, language,
-          purchase_price: parseFloat(purchasePrice) || 0, location_id: null,
+          purchase_price: toBaseAmount(purchasePrice), location_id: null,
         }, ...prev].slice(0, 10));
 
         const rarity = (selectedCard.rarity || '').toLowerCase();
