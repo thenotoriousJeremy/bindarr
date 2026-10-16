@@ -21,7 +21,11 @@ const STRATEGIES = {
     printing: row['Printing'] || 'Normal',
     language: row['Language'] || 'English',
     purchase_price: parseFloat(row['Purchase Price'] || row['purchase_price']) || 0,
-    game: row['Game'] || row['game'] || 'pokemon'
+    game: row['Game'] || row['game'] || 'pokemon',
+    // 'collection' or 'wishlist'. Anything else is refused by the importer rather
+    // than defaulted — a wishlist row stored as 'collection' would inflate the
+    // owned count and the valuation (networth filters list_type = 'collection').
+    list_type: row['List Type'] || row['list_type'] || 'collection'
   }),
   tcgplayer: (row) => ({
     name: row['Card Name'] || row['Name'],

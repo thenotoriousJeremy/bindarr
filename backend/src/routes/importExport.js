@@ -14,6 +14,12 @@ const pokemonProvider = require('../utils/pokemonProvider');
 const languages = require('../utils/languages');
 const { matcher, normName } = require('../utils/setCatalogueMatch');
 
+// The only list types a collection row may carry, mirroring the check the edit
+// route enforces (routes/collection.js). An import that says anything else is
+// refused by name: silently defaulting a wishlist row to 'collection' would add
+// cards Lane does not own to his counts and his valuation.
+const IMPORT_LIST_TYPES = ['collection', 'wishlist'];
+
 // Turn an imported row into a card that is really in card_cache, or null.
 //
 // This used to mint an id from the row itself — `<set>-<number>`, or the name as
@@ -289,6 +295,10 @@ router.post('/import', async (req, res) => {
         if (!languages.isLanguageSupported(card.game, item.language || 'English')) {
           unresolved.push({ name: item.name || '', set: item.set_code || item.set_id || '', number: item.collector_number || item.number || '',
             quantity: Math.max(1, parseInt(item.quantity, 10) || 1), reason: 'Language is not supported for this game' });
+        } else if (!IMPORT_LIST_TYPES.includes(item.list_type || 'collection')) {
+          unresolved.push({ name: item.name || '', set: item.set_code || item.set_id || '', number: item.collector_number || item.number || '',
+            quantity: Math.max(1, parseInt(item.quantity, 10) || 1),
+            reason: `Unknown list type "${item.list_type}" — expected collection or wishlist` });
         } else {
           toImport.push({ item: { ...item, game: card.game, ...(card.game === 'riftbound' ? { language: 'English' } : {}) }, cardId });
         }
@@ -308,6 +318,17 @@ router.post('/import', async (req, res) => {
       });
     }
 
+    // A dry run answers "what would this do?" without writing: resolution has
+    // already happened above, so the counts and the unresolved list are real.
+    if (req.body.dryRun) {
+      return res.json({
+        dryRun: true,
+        wouldImport: toImport.reduce((n, { item }) => n + Math.max(1, parseInt(item.quantity, 10) || 1), 0),
+        resolvedRows: toImport.length,
+        unresolved,
+      });
+    }
+
     let importedCount = 0;
 
     await db.withTransaction(async () => {
@@ -320,8 +341,8 @@ router.post('/import', async (req, res) => {
         for (let i = 0; i < copies; i++) {
           await db.run(
             `INSERT INTO collection
-             (card_id, user_id, quantity, condition, printing, language, purchase_price, game, added_at)
-             VALUES (?, ?, 1, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+             (card_id, user_id, quantity, condition, printing, language, purchase_price, game, list_type, added_at)
+             VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
             [
               cardId,
               req.user.id,
@@ -329,7 +350,8 @@ router.post('/import', async (req, res) => {
               item.printing || 'Normal',
               item.language || 'English',
               item.purchase_price || 0,
-              item.game || 'pokemon'
+              item.game || 'pokemon',
+              item.list_type || 'collection'
             ]
           );
           importedCount++;
