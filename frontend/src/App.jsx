@@ -19,6 +19,7 @@ import { loadStoredUser, saveStoredUser } from './utils/storedUser';
 import { readOidcCode } from './utils/webOidc';
 import { clearOfflineData, isOffline, isWriteMethod, noteApiResponse, noteApiUnreachable, offlineWriteResponse, setWriteBlockedText, subscribeOffline } from './utils/offline';
 import { lazyWithReload } from './utils/lazyWithReload';
+import { isDataWrite, noteWrite, takeUnseenWrites } from './utils/unseenWrites';
 import { useNameDictionaries } from './utils/useNameDictionaries';
 import { navBarTabs, moreTabs, litNavTab, collectionTarget, isCollectionView } from './utils/navTabs';
 import { NAV_TAB_META } from './utils/navTabMeta';
@@ -104,7 +105,8 @@ window.fetch = function (input, options = {}) {
   // Device mode answers /api on the phone itself, so being offline changes
   // nothing there: no banner, no refused writes.
   const isApi = url.startsWith('/api/') && !isDeviceMode();
-  const write = isApi && isWriteMethod(options.method || (input && input.method));
+  const method = options.method || (input && input.method);
+  const write = isApi && isWriteMethod(method);
   // Read-only while offline (utils/offline.js): refuse the write up front with a
   // message the view can show, rather than a network error it can only guess at.
   if (write && isOffline()) {
@@ -122,6 +124,8 @@ window.fetch = function (input, options = {}) {
   }
   return originalFetch(input, finalOptions).then(response => {
     if (isApi) noteApiResponse(response);
+    // An accepted write the other tabs may not hear about (utils/unseenWrites).
+    if (isDataWrite(method, url, response.ok)) noteWrite();
     if (response.status === 401 && !isPublicOrAuthRoute) {
       // Only the auth gate's "this session is gone" signs out -- not every 401
       // (utils/sessionExpiry). Read off a clone, so the caller still gets the body.
@@ -200,6 +204,10 @@ function App() {
   const shownTabRef = useRef(activeTab);
   const showTab = (tab) => {
     scrollByTabRef.current[shownTabRef.current] = window.scrollY;
+    // A write no view announced with onUpdate (utils/unseenWrites): announce it
+    // now, so the tab about to be shown refetches instead of showing what it
+    // loaded before the change.
+    if (takeUnseenWrites()) setStatsTrigger(prev => prev + 1);
     setActiveTab(tab);
   };
 
@@ -608,6 +616,7 @@ function App() {
   });
 
   const triggerRefresh = useCallback(() => {
+    takeUnseenWrites(); // announced here
     setStatsTrigger(prev => prev + 1);
   }, []);
 
@@ -684,7 +693,7 @@ function App() {
       case 'dashboard':
         return <Dashboard active={active} statsTrigger={statsTrigger} onNavigate={goTab} onOpenSet={openSet} setSelectedLocationId={setSelectedLocationId} setFocusEntryId={setFocusEntryId} onUpdate={triggerRefresh} showToast={showToast} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'add-cards':
-        return <AddCards active={active} user={user} onAddSuccess={triggerRefresh} onDataChanged={handleDataChanged} onUpdateUser={handleUpdateUser} showToast={showToast} setActiveTab={goTab}
+        return <AddCards active={active} statsTrigger={statsTrigger} user={user} onAddSuccess={triggerRefresh} onDataChanged={handleDataChanged} onUpdateUser={handleUpdateUser} showToast={showToast} setActiveTab={goTab}
           transferLaunch={transferLaunch} transferHistoryFocus={transferHistoryFocus}
           onInitialOfferHandled={clearTransferLaunch} onHistoryFocusHandled={clearTradeHistoryFocus} />;
       case 'collection':
@@ -730,7 +739,7 @@ function App() {
       case 'sealed':
         return <SealedList active={active} statsTrigger={statsTrigger} showToast={showToast} onProposeTrade={proposeSealedTrade} />;
       case 'settings':
-        return <Settings user={user} onUpdateUser={handleUpdateUser} showToast={showToast} onLeaveDevice={handleLeaveDevice} onDataChanged={handleDataChanged} />;
+        return <Settings active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={handleUpdateUser} showToast={showToast} onLeaveDevice={handleLeaveDevice} onDataChanged={handleDataChanged} />;
       case 'admin':
         return <AdminPanel showToast={showToast} onRunSetup={runSetup} />;
       default:

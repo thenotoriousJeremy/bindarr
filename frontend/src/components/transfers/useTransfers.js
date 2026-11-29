@@ -6,6 +6,7 @@ import { loadCollectionPages } from '../../utils/collectionPages';
 import { tradeAccess, tradesEnabledFor } from '../../utils/tradeAccess';
 import { withLocationNames } from '../../utils/transferView';
 import { useStableCallback } from '../../utils/useStableCallback';
+import { useShownTrigger } from '../../utils/useShownTrigger';
 
 // Everything the Trades area reads and writes, so its components only draw.
 //
@@ -14,8 +15,10 @@ import { useStableCallback } from '../../utils/useStableCallback';
 // the inventory an accept or a recorded deal changed is fetched again. The
 // inventory is the collection grid's slim rows (fields=grid), under the same
 // URL and loader as the Collection tab, so the two share useApi's cached
-// answer. Coming back to the tab after it was hidden refreshes the first page
-// of the two lists another member can change (offers, recorded past trades).
+// answer, and refetched like it when another tab changed the collection
+// (statsTrigger, once this tab is shown). Coming back to the tab after it was
+// hidden refreshes the first page of the two lists another member can change
+// (offers, recorded past trades).
 
 const CARDS_URL = '/api/collection?list_type=collection&fields=grid';
 const loadCards = ({ signal, hasData, push }) => loadCollectionPages(CARDS_URL, { signal, push: hasData ? null : push });
@@ -52,7 +55,7 @@ function usePagedList(url, field, { enabled, isOpen }) {
   }), [state, enabled, core, fetchPage]);
 }
 
-export function useTransfers({ user, active = true, deviceMode = false }) {
+export function useTransfers({ user, active = true, statsTrigger, deviceMode = false }) {
   const me = user?.id ?? null;
   const optedIn = tradesEnabledFor(user);
   // The server refused a member call with 403 trades_disabled although the
@@ -79,10 +82,12 @@ export function useTransfers({ user, active = true, deviceMode = false }) {
   // who do too.
   const usersQuery = useApi(access.canTrade ? '/api/transfers/users' : null);
   const contactsQuery = useApi('/api/transfers/external/contacts');
-  const cardsQuery = useApi(CARDS_URL, loadCards);
-  const sealedQuery = useApi(SEALED_URL);
-  const locationsQuery = useApi('/api/locations');
-  const setsQuery = useApi('/api/sets');
+  const shownTrigger = useShownTrigger(statsTrigger, active);
+  const inventory = { deps: [shownTrigger] };
+  const cardsQuery = useApi(CARDS_URL, loadCards, inventory);
+  const sealedQuery = useApi(SEALED_URL, null, inventory);
+  const locationsQuery = useApi('/api/locations', null, inventory);
+  const setsQuery = useApi('/api/sets', null, inventory);
 
   const usersError = usersQuery.error;
   useEffect(() => {

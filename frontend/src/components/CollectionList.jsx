@@ -320,7 +320,8 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
   });
 
   // Opened, not-yet-linked sealed units, for the "link to sealed purchase" bulk
-  // action — only worth fetching once selection mode is actually in use.
+  // action — only worth fetching once selection mode is actually in use, and
+  // again after a change elsewhere (a pack opened in the Sealed tab).
   const [sealedUnits, setSealedUnits] = useState([]);
   useEffect(() => {
     if (!selectMode) return;
@@ -329,7 +330,7 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
       .then(({ data }) => { if (!cancelled) setSealedUnits(Array.isArray(data?.units) ? data.units : []); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [selectMode]);
+  }, [selectMode, shownTrigger]);
 
   // The grid's rows: the slim column set, a first page to paint the first
   // screen, then the rest in a few large pages committed together. A refetch

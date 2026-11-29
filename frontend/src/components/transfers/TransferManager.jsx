@@ -34,6 +34,7 @@ const TAB_LABELS = { new: 'transfer.newTab', offers: 'transfer.offersTab', histo
 export default function TransferManager({
   user,
   active = true,
+  statsTrigger,
   deviceMode = isDeviceMode(),
   showToast,
   onUpdateUser,
@@ -44,7 +45,7 @@ export default function TransferManager({
   onHistoryFocusHandled,
 }) {
   const { t } = useT();
-  const data = useTransfers({ user, active, deviceMode });
+  const data = useTransfers({ user, active, statsTrigger, deviceMode });
   const { access, me } = data;
   const composer = useComposer();
   const pages = transferPages(access);
