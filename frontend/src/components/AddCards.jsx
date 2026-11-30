@@ -77,6 +77,7 @@ function ImportShortcuts({ showToast, onDataChanged }) {
 // people outside Bindarr; trading with members needs a server.
 function AddCards({
   active = true,
+  statsTrigger,
   user,
   onAddSuccess,
   onDataChanged,
@@ -198,6 +199,7 @@ function AddCards({
           <TransferManager
             user={user}
             active={active}
+            statsTrigger={statsTrigger}
             deviceMode={deviceMode}
             showToast={showToast}
             onUpdateUser={onUpdateUser}

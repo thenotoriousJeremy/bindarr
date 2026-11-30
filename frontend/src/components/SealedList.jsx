@@ -42,7 +42,7 @@ function SealedFilterField({ label, children }) {
 // PackPriceSplitter, which both splits the unit's price across them and stamps
 // their sealed_unit_id. Scoped to the purchase's own game, and to its own set
 // when a card in that set is actually in the recent list.
-function LinkCardsPanel({ unit, purchase, showToast, onLinked }) {
+function LinkCardsPanel({ unit, purchase, refreshKey, showToast, onLinked }) {
   const { t } = useT();
   const [collectionCards, setCollectionCards] = useState([]);
   const [selected, setSelected] = useState([]);
@@ -52,7 +52,9 @@ function LinkCardsPanel({ unit, purchase, showToast, onLinked }) {
   // Only this purchase's game, and only the grid's slim columns
   // (utils/sealedQueries): the panel lists names and sets, and used to download
   // the whole collection, every column, to do it. An error body is reported,
-  // never shown as an empty list.
+  // never shown as an empty list. Asked again (refreshKey) when the cards may
+  // have changed: some were just linked, or added in another tab while this
+  // panel stayed open.
   useEffect(() => {
     const controller = new AbortController();
     fetchJson(linkableCardsUrl(purchase.game), { signal: controller.signal })
@@ -66,7 +68,7 @@ function LinkCardsPanel({ unit, purchase, showToast, onLinked }) {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unit.id]);
+  }, [unit.id, refreshKey]);
 
   const sameSet = purchase.set_name
     ? collectionCards.filter(c => setsMatch(c.set_name, purchase.set_name))
@@ -115,7 +117,7 @@ function LinkCardsPanel({ unit, purchase, showToast, onLinked }) {
   );
 }
 
-function LinkSourcePanel({ purchase, showToast, onSaved }) {
+function LinkSourcePanel({ purchase, refreshKey, showToast, onSaved }) {
   const { t } = useT();
   const [units, setUnits] = useState([]);
   const [selectedUnitId, setSelectedUnitId] = useState(purchase.source_unit_id ? String(purchase.source_unit_id) : '');
@@ -131,7 +133,7 @@ function LinkSourcePanel({ purchase, showToast, onSaved }) {
       })
       .catch(() => showToast?.(t('sealed.errLoad')))
       .finally(() => setLoading(false));
-  }, [showToast, t]);
+  }, [showToast, t, refreshKey]);
 
   const save = async () => {
     setSaving(true);
@@ -256,7 +258,7 @@ function LinkedCardsPanel({ unitId, expectedCards, refreshKey, showToast, onChan
   );
 }
 
-function PurchaseCard({ purchase, onChanged, onEdit, showToast, onProposeTrade, selected, onSelectionChange, showClaimedByOthers, viewMode, selectMode, pressHandlers, longPressFired }) {
+function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, onProposeTrade, selected, onSelectionChange, showClaimedByOthers, viewMode, selectMode, pressHandlers, longPressFired }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const [units, setUnits] = useState(null);
@@ -284,9 +286,10 @@ function PurchaseCard({ purchase, onChanged, onEdit, showToast, onProposeTrade, 
   if (!unitsReq.current) unitsReq.current = new LatestRequest();
   useEffect(() => () => unitsReq.current.cancel(), []);
 
-  const loadUnits = () => {
+  // `quiet` keeps the units on screen while the fresh ones load.
+  const loadUnits = ({ quiet = false } = {}) => {
     const req = unitsReq.current.begin();
-    setUnits(null);
+    if (!quiet) setUnits(null);
     setUnitsError(false);
     fetchJson(`/api/sealed/purchases/${purchase.id}${showClaimedByOthers ? '?show_claimed_by_others=1' : ''}`, { signal: req.signal })
       .then(({ data }) => {
@@ -300,6 +303,17 @@ function PurchaseCard({ purchase, onChanged, onEdit, showToast, onProposeTrade, 
   };
 
   useEffect(() => { if (open) loadUnits(); }, [open, showClaimedByOthers]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A change in another tab (cards added, linked or deleted) while this
+  // purchase stayed expanded: its units and whichever panel is open reload.
+  const seenTrigger = useRef(refreshTrigger);
+  useEffect(() => {
+    if (seenTrigger.current === refreshTrigger) return;
+    seenTrigger.current = refreshTrigger;
+    if (!open) return;
+    loadUnits({ quiet: true });
+    setCardsVersion(v => v + 1);
+  }, [refreshTrigger]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleUnit = async (unit) => {
     const opening = !unit.opened_at;
@@ -495,7 +509,7 @@ function PurchaseCard({ purchase, onChanged, onEdit, showToast, onProposeTrade, 
                 )}
               </div>
               {linkingUnit === u.id && (
-                <LinkCardsPanel unit={{ ...u, unit_price: purchase.unit_price }} purchase={purchase} showToast={showToast}
+                <LinkCardsPanel unit={{ ...u, unit_price: purchase.unit_price }} purchase={purchase} refreshKey={cardsVersion} showToast={showToast}
                   onLinked={() => { loadUnits(); setCardsVersion(v => v + 1); }} />
               )}
               {viewingUnit === u.id && (
@@ -514,7 +528,7 @@ function PurchaseCard({ purchase, onChanged, onEdit, showToast, onProposeTrade, 
             <Link2 size={12} /> {t('sealed.linkToProduct')}
           </button>
           {linkingUnit === 'source' && (
-            <LinkSourcePanel purchase={purchase} showToast={showToast} onSaved={() => { setLinkingUnit(null); onChanged?.(); }} />
+            <LinkSourcePanel purchase={purchase} refreshKey={cardsVersion} showToast={showToast} onSaved={() => { setLinkingUnit(null); onChanged?.(); }} />
           )}
         </>
       )}
@@ -994,7 +1008,7 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
       ) : (
         <div className={viewMode === 'gallery' ? 'sealed-purchase-grid' : 'sealed-purchase-list'}>
           {filteredPurchases.map(p => (
-            <PurchaseCard key={p.id} purchase={p} onChanged={load} onEdit={setEditingPurchase} showToast={showToast} onProposeTrade={onProposeTrade}
+            <PurchaseCard key={p.id} purchase={p} refreshTrigger={shownTrigger} onChanged={load} onEdit={setEditingPurchase} showToast={showToast} onProposeTrade={onProposeTrade}
               selected={selectedPurchaseIds.has(p.id)} onSelectionChange={setPurchaseSelected}
               showClaimedByOthers={showClaimedByOthers} viewMode={viewMode} selectMode={selectMode}
               pressHandlers={purchasePressHandlers} longPressFired={purchaseLongPressFired} />

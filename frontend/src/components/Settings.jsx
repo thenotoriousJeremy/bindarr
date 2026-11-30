@@ -18,6 +18,7 @@ import PreconImportModal from './PreconImportModal';
 import ImportPreviewModal from './ImportPreviewModal';
 import NavTabsSettings from './NavTabsSettings';
 import ValuationSettings from './ValuationSettings';
+import { useShownTrigger } from '../utils/useShownTrigger';
 
 // Device mode only; a server-mode build never loads the download manager.
 const DeviceScanSetup = lazy(() => import('./DeviceScanSetup'));
@@ -110,7 +111,7 @@ function SettingsSwitch({ label, hint, checked, onChange, disabled }) {
 
 // onDataChanged: an import, restore or precon import wrote cards, so the other
 // open tabs (and useApi's cache) must refetch.
-function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged }) {
+function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, onLeaveDevice, onDataChanged }) {
   const { locale, setLocale, t } = useT();
   const dataChanged = () => { if (onDataChanged) onDataChanged(); };
   // Device mode (no server): sharing, passwords and the read-only API key all
@@ -316,15 +317,17 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
     setImportFile({ name: file.name, format, data: fileData });
   };
 
+  const shownTrigger = useShownTrigger(statsTrigger, active);
   // Containers to offer share links for. Only fetched once both share toggles are
-  // on, because that is the only state the links work in.
+  // on, because that is the only state the links work in, and again when this
+  // tab is shown after a change elsewhere (a container added in Storage).
   useEffect(() => {
     if (!shareEnabled || !shareLocations) { setContainers([]); return; }
     fetch('/api/locations')
       .then(res => (res.ok ? res.json() : []))
       .then(list => setContainers(Array.isArray(list) ? list : []))
       .catch(() => setContainers([]));
-  }, [shareEnabled, shareLocations]);
+  }, [shareEnabled, shareLocations, shownTrigger]);
 
   useEffect(() => {
     if (user) {
