@@ -50,8 +50,15 @@ function fakeWindow(url = '/') {
   };
 }
 
-// Let queued microtasks, traversals and their popstates all run.
-const settle = () => new Promise(r => setTimeout(r, 20));
+// Let queued microtasks, traversals and their popstates all run. The 20 ms alone
+// is not enough on a loaded machine: a traversal that lands late queues its next
+// step (stepping over a dead guard) after this timer is already due, so the test
+// read the walk half done. Each further turn below is queued behind whatever step
+// is waiting, and lets it run.
+const settle = async () => {
+  await new Promise(r => setTimeout(r, 20));
+  for (let turn = 0; turn < 8; turn++) await new Promise(r => setTimeout(r, 0));
+};
 
 function setup() {
   const win = fakeWindow('/');
