@@ -298,7 +298,8 @@ async function cacheCards(cards) {
 
 
 // Look up many known cards in as few requests as possible. Rows are matched by
-// Scryfall id when we hold one, else set_id + number, else name. Returns
+// Scryfall id when we hold one, else set_id + number, else name within a set, else
+// name alone (Scryfall then answers with its own choice of printing). Returns
 // normalized cards plus, for each, the row it came from, so callers can write
 // back against their own ids without trusting the response to preserve order.
 //
@@ -338,6 +339,7 @@ async function bulkFetchByIdentifier(rows) {
       const num = row.number != null ? String(row.number) : '';
       if (uuid) want(`id:${uuid.toLowerCase()}`, row, { id: uuid });
       else if (setId && num) want(`sn:${setId}|${num.toLowerCase()}`, row, { set: setId, collector_number: num });
+      else if (setId && row.name) want(`ns:${setId}|${String(row.name).toLowerCase()}`, row, { name: row.name, set: setId });
       else want(`n:${String(row.name || '').toLowerCase()}`, row, { name: row.name || '' });
     }
 
@@ -346,9 +348,15 @@ async function bulkFetchByIdentifier(rows) {
     for (const raw of (resp.data && resp.data.data) || []) {
       const norm = normalizeCard(raw);
       cards.push(norm);
+      // A double-faced card is asked for by its front face or by both faces
+      // ("Delver of Secrets // Insectile Aberration"); normalizeCard names it by
+      // its front face, so both spellings are tried.
+      const names = [...new Set([norm.name, raw.name].filter(Boolean).map(n => String(n).toLowerCase()))];
+      const set = String(norm.set_id).toLowerCase();
       const matched = byKey.get(`id:${String(raw.id).toLowerCase()}`)
-        || byKey.get(`sn:${String(norm.set_id).toLowerCase()}|${String(norm.number).toLowerCase()}`)
-        || byKey.get(`n:${String(norm.name).toLowerCase()}`)
+        || byKey.get(`sn:${set}|${String(norm.number).toLowerCase()}`)
+        || names.map(n => byKey.get(`ns:${set}|${n}`)).find(Boolean)
+        || names.map(n => byKey.get(`n:${n}`)).find(Boolean)
         || [];
       for (const row of matched) pairs.push({ row, card: norm });
     }

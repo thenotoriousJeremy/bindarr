@@ -48,7 +48,8 @@ const holes = (list) => list.map(() => '?').join(',');
 // The file a request sent -> { kind, items, ownFormat, ...what is known about it },
 // or { error: { status, body } }:
 //   json     Bindarr's JSON export (or GET /collection's rows), items as they are
-//   manabox  a decklist ("2 Sol Ring (C21) 263 *F*"), ManaBox's text export
+//   manabox  a decklist ("2 Sol Ring (C21) 263 *F*"), ManaBox's text export, or a
+//            list of names ("1 Sol Ring"); Magic unless `game` names another
 //   else     CSV, read by csvMappers. `preset` overrides the app the header row
 //            says it is (`format` may name one, as older clients sent it), and
 //            `mapping` says outright which column is which.
@@ -68,9 +69,14 @@ function readImportFile({ format = 'internal', data, preset = null, mapping = nu
     return { kind: 'json', ownFormat: true, items: items.map((item, i) => ({ ...item, row: i + 1, raw: item })) };
   }
   if (kind === 'manabox') {
-    const items = csv.parseManaboxText(data, { lines: true });
+    const items = [...csv.parseManaboxText(data, { lines: true }), ...nameOnlyItems(data)]
+      .sort((a, b) => a.row - b.row);
+    // A list is Magic's unless the person says whose it is (a Pokémon Live list,
+    // a Lorcana one): nothing in the lines says.
+    const listGame = games.isGame(game) ? game : null;
+    if (listGame) for (const item of items) item.game = listGame;
     if (items.length === 0) return fail(400, { error: 'No ManaBox cards found', code: 'manabox_empty' });
-    return { kind: 'text', ownFormat: false, items };
+    return { kind: 'text', ownFormat: false, items, game: listGame || 'mtg' };
   }
   const noHeaders = fail(400, { error: 'CSV file is empty or missing headers', code: 'csv_no_headers' });
   if (typeof data !== 'string') return noHeaders;
@@ -133,6 +139,35 @@ function normalizeItem(item) {
 // (`|| 1` used to import one copy of it).
 const statedCopies = (item) => (item.quantity == null || item.quantity === '' ? 1 : parseInt(item.quantity, 10));
 
+// Lines that name a card but not its printing ("1 Sol Ring", "2 Lightning Bolt
+// (LEA)"), which parseManaboxText leaves out (#193): a list typed by hand, or
+// copied from a site that leaves the set out. Grouped by name, set and finish the
+// way it groups printings, each naming the first line it was read from.
+function nameOnlyItems(data) {
+  if (typeof data !== 'string') return [];
+  const items = new Map();
+  data.split(/\r?\n/).forEach((line, index) => {
+    const parsed = csv.parseDecklistLine(line);
+    if (!parsed || (parsed.set_code && parsed.collector_number)) return;
+    const printing = parsed.etched ? 'Etched' : (parsed.foil ? 'Holofoil' : 'Normal');
+    const set = parsed.set_code || '';
+    const key = `${normName(parsed.name)}|${set.toLowerCase()}|${printing}`;
+    const item = items.get(key) || {
+      name: parsed.name,
+      ...(set ? { set_code: set } : {}),
+      quantity: 0,
+      condition: 'Near Mint',
+      printing,
+      game: 'mtg',
+      row: index + 1,
+      raw: { line: line.trim() },
+    };
+    item.quantity += parsed.quantity;
+    items.set(key, item);
+  });
+  return [...items.values()].filter(item => item.quantity > 0);
+}
+
 // --- Finding the cards ------------------------------------------------------------
 
 // Rows that name the same printing are resolved once.
@@ -189,8 +224,9 @@ function pick(cards = [], name) {
 // price. No provider ever saw it, so the card showed blank art and $0.00 forever,
 // and the TCGCSV sweep, which prices by set and number, skipped it (#75). A row is
 // now imported only when the provider that minted its id, or the game's provider
-// by set and number, actually has the card. A name alone is never enough: it names
-// every printing of the card.
+// by set and number, actually has the card. A name alone names every printing of
+// the card, so it is searched for and the printings offered (resolveByName); Magic's
+// were asked of Scryfall by name already (resolveMtg).
 async function resolveOne(item, user, setsFor) {
   const id = item.card_id;
   const game = cardApi.gameOf(id, item.game) || games.parseGame(item.game);
@@ -203,6 +239,9 @@ async function resolveOne(item, user, setsFor) {
 
   const number = String(item.collector_number || item.number || '').split('/')[0].trim();
   const set = item.set_code || item.set_id || item.set_name;
+  if (!number && !id && !blank(item.name)) {
+    return game === 'mtg' ? { reason: 'not_found' } : resolveByName(item, game, user, setsFor);
+  }
   if (!number || !set) return { reason: id ? 'not_found' : 'missing_identity' };
   // Magic set+number rows were already asked of Scryfall in batches (resolveMtg);
   // one that reaches here is a printing Scryfall does not have.
@@ -225,6 +264,29 @@ async function resolveOne(item, user, setsFor) {
   if (!setRow) return { reason: 'set_not_found' };
   const { cards } = await api.searchCards({ set: setRow.id, number, lang, apiKey: user.tcg_api_key, limit: 250 });
   return pick(cards, item.name);
+}
+
+// A row with a name and no number, in a game whose provider searches by name: the
+// one printing with exactly that name is taken (`byName`, which the preview
+// reports); several are offered to pick from, and a looser match only ever is.
+async function resolveByName(item, game, user, setsFor) {
+  const lang = game === 'pokemon' ? languages.toCode(item.language || 'English') : undefined;
+  const api = await cardApi.apiForGame(game, lang);
+  if (!api) return { reason: 'unknown_game' };
+  let set = item.set_code || item.set_id || item.set_name || '';
+  if (set && game === 'pokemon') {
+    const setRow = (await setsFor(api, lang))(set, item.set_name || set);
+    if (!setRow) return { reason: 'set_not_found' };
+    set = setRow.id;
+  }
+  const { cards = [] } = await api.searchCards({
+    name: item.name, ...(set ? { set } : {}), lang, apiKey: user.tcg_api_key, limit: 60,
+  });
+  const exact = cards.filter(c => normName(c.name) === normName(item.name));
+  if (exact.length === 1) return { cardId: exact[0].id, byName: true };
+  const options = exact.length ? exact : cards;
+  if (!options.length) return { reason: 'not_found' };
+  return { candidates: options.slice(0, MAX_CANDIDATES).map(candidateOf) };
 }
 
 // Each Pokémon provider's own set list, once per language per import, so the id
@@ -255,12 +317,14 @@ async function mtgSetCodeByName() {
   return (name) => byName.get(normName(name)) || null;
 }
 
-async function askScryfall(rows, resolved) {
+async function askScryfall(rows, resolved, { byName = false } = {}) {
   if (!rows.length) return;
   try {
     const { cards, pairs } = await scryfallApi.bulkFetchByIdentifier(rows);
     await scryfallApi.cacheCards(cards);
-    for (const { row, card } of pairs) if (!resolved.has(row.key)) resolved.set(row.key, { cardId: card.id });
+    for (const { row, card } of pairs) {
+      if (!resolved.has(row.key)) resolved.set(row.key, byName ? { cardId: card.id, byName: true } : { cardId: card.id });
+    }
   } catch (e) {
     console.warn(`Import: Scryfall lookup failed: ${e.message}`);
   }
@@ -272,17 +336,23 @@ async function askScryfall(rows, resolved) {
 // import, a backup) are skipped; a failure leaves the rows to be reported as not
 // found. A row Scryfall did not know by its set code, or that has only a set name
 // (older Deckbox files, which also write Deckbox's own codes for older sets), is
-// asked again under the code of the set with that name.
+// asked again under the code of the set with that name. A row with only a name
+// (and maybe a set) gets the printing Scryfall answers a name with, the one its
+// own site shows first; the preview says which rows were found that way (#193).
 async function resolveMtg(items, resolved) {
   const first = [];
   const byName = [];
+  const named = [];
   for (const item of items) {
     if (item.game !== 'mtg') continue;
     const id = item.card_id;
     const scryfallId = SCRYFALL_UUID.test(id || '');
     const number = String(item.collector_number || item.number || '').trim().replace(/^0+(?=\d)/, '');
     const set = item.set_code || item.set_id;
-    if (!scryfallId && !number) continue;
+    if (!scryfallId && !number) {
+      if (!id && !blank(item.name)) named.push({ ...item, set_id: set || undefined, key: importKey(item) });
+      continue;
+    }
     if (id && await db.get(`SELECT id FROM card_cache WHERE id = ?`, [id])) continue;
     const key = importKey(item);
     // A Scryfall id (ManaBox, Archidekt) names the printing outright, so that row
@@ -291,6 +361,7 @@ async function resolveMtg(items, resolved) {
     if (!scryfallId && item.set_name) byName.push({ ...item, number, key });
   }
   await askScryfall(first, resolved);
+  await askScryfall(named.filter(row => !resolved.has(row.key)), resolved, { byName: true });
   const left = byName.filter(row => !resolved.has(row.key));
   if (!left.length) return;
   const codeOf = await mtgSetCodeByName();
@@ -381,7 +452,7 @@ async function planImport(items, resolved, user) {
   const cards = await cardsById(ids);
   const certs = await ownedCerts(user.id);
   const seenCerts = new Map();
-  const plan = { owned: [], wanted: [], ambiguous: new Map(), unmatched: [], certConflicts: [], clamped: 0, undated: 0, finishAdjusted: 0 };
+  const plan = { owned: [], wanted: [], ambiguous: new Map(), unmatched: [], certConflicts: [], clamped: 0, undated: 0, finishAdjusted: 0, byName: 0 };
   for (const item of items) {
     const key = importKey(item);
     const hash = keyOf(key);
@@ -436,6 +507,8 @@ async function planImport(items, resolved, user) {
       }
       seenCerts.set(certKey, item.row);
     }
+    // A row found by its name alone took a printing the file did not name.
+    if (found.byName) plan.byName += count;
     plan.owned.push({
       item, card, cardId: found.cardId, hash, game, printing, copies: count,
       addedAt: added && !added.error ? added.value : null,
@@ -536,7 +609,11 @@ async function describeImport(file, plan, user, { noCopies = 0 } = {}) {
       clamped: plan.clamped,
       undated: plan.undated,
       finish_adjusted: plan.finishAdjusted,
+      // Copies whose printing was chosen for them: the file gave a name only.
+      by_name: plan.byName,
     },
+    // The game a list of lines was read as (a text file names none).
+    ...(file.kind === 'text' ? { game: file.game || 'mtg' } : {}),
     matched: matched.slice(0, PREVIEW_ROWS),
     matched_total: matched.length,
     resolved,

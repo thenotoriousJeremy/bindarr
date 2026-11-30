@@ -237,8 +237,9 @@ async function testMappingAndAmbiguousRows() {
   assert.strictEqual(unpicked.body.count, 2);
   assert.deepStrictEqual(unpicked.body.unresolved.map(u => [u.name, u.reason]).sort(), [['Mickey Mouse', 'ambiguous'], ['Nobody Here', 'not_found']]);
 
-  // A mapping has to fit the file and name the set and the number.
-  const incomplete = await importAs(owner, { format: 'csv', data, mapping: { name: 'Karte' }, preview: true });
+  // A mapping has to fit the file and name the card: its name, or its set and
+  // number (a number alone names nothing).
+  const incomplete = await importAs(owner, { format: 'csv', data, mapping: { number: 'Nummer' }, preview: true });
   assert.deepStrictEqual([incomplete.status, incomplete.body.code], [400, 'import_mapping_incomplete']);
   const wrong = await importAs(owner, { format: 'csv', data, mapping: { set_code: 'Edition', number: 'Nummer' }, preview: true });
   assert.deepStrictEqual([wrong.status, wrong.body.code, wrong.body.params.column], [400, 'import_mapping_invalid', 'Edition']);

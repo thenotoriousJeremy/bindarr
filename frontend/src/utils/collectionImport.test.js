@@ -50,17 +50,26 @@ test('the import sends the file, how it is read, and the cards to use', () => {
   const mapping = { set_code: 'Set', number: 'Number' };
   assert.deepEqual(importBody({ ...file, preset: 'deckbox', mapping, game: 'lorcana' }), { format: 'csv', data: 'a,b', mapping, game: 'lorcana' },
     'columns chosen by hand win over any app');
+  // A list of lines says no game, so the one the person picks goes along with it;
+  // a CSV read by its app does not take one.
+  const list = { name: 'x.txt', format: 'manabox', data: '1 Sol Ring' };
+  assert.deepEqual(importBody({ ...list, preset: '', mapping: null, game: 'lorcana' }), { format: 'manabox', data: '1 Sol Ring', game: 'lorcana' });
+  assert.deepEqual(importBody({ ...file, preset: '', mapping: null, game: 'lorcana' }), { format: 'csv', data: 'a,b' });
   assert.deepEqual(importChoices(PREVIEW, { k3: 'lorcana-b', k9: '' }), { k1: 'mtg-a', k2: 'mtg-b', k3: 'lorcana-b' });
   assert.equal(copiesToImport(PREVIEW, {}), 3);
   assert.equal(copiesToImport(PREVIEW, { k3: 'lorcana-b' }), 5, 'a picked row adds its copies');
   assert.equal(copiesToImport(null), 0);
 });
 
-test('a column mapping needs the set and the number', () => {
+test('a column mapping needs the set and the number, or the name', () => {
   assert.deepEqual(cleanMapping({ name: 'A', set_code: '', number: 'B', bogus: 'C' }), { name: 'A', number: 'B' });
-  assert.equal(mappingComplete({ name: 'A', number: 'B' }), false);
   assert.equal(mappingComplete({ set_name: 'A', number: 'B' }), true);
   assert.equal(mappingComplete({ set_code: 'A', number: 'B' }), true);
+  // A name alone is looked up by name (#193); a number with no set names nothing.
+  assert.equal(mappingComplete({ name: 'A' }), true);
+  assert.equal(mappingComplete({ name: 'A', number: 'B' }), true);
+  assert.equal(mappingComplete({ number: 'B' }), false);
+  assert.equal(mappingComplete({ quantity: 'Q' }), false);
 });
 
 test('the apps an import and an export know', () => {

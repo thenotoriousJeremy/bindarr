@@ -186,7 +186,9 @@ function testMapping() {
   assert.strictEqual(parseCsvImport(text, { mapping: noGame, game: 'mtg' }).items[0].game, 'mtg');
 
   const headers = ['A', 'B', 'C'];
-  assert.strictEqual(readMapping({ name: 'A' }, headers).code, 'import_mapping_incomplete', 'a set and a number are needed');
+  assert.strictEqual(readMapping({ number: 'A' }, headers).code, 'import_mapping_incomplete', 'a number needs its set');
+  assert.strictEqual(readMapping({ quantity: 'A' }, headers).code, 'import_mapping_incomplete', 'nothing names the card');
+  assert.deepStrictEqual(readMapping({ name: 'A' }, headers), { value: { name: 'A' } }, 'a name alone is looked up by name (#193)');
   assert.strictEqual(readMapping({ set_name: 'A', number: 'Z' }, headers).code, 'import_mapping_invalid', 'a column the file lacks');
   assert.strictEqual(readMapping({ set_code: 'A', number: 'B', price: 'C' }, headers).code, 'import_mapping_invalid', 'a field nobody maps');
   assert.strictEqual(readMapping(['A'], headers).code, 'import_mapping_invalid');

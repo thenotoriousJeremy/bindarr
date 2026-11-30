@@ -62,11 +62,12 @@ export const MAPPING_FIELDS = ['name', 'set_code', 'set_name', 'number', 'quanti
   'purchase_price', 'added_at', 'notes', 'tags', 'game'];
 
 // A mapping the server will take: the columns for the set (its code or its name)
-// and the card number, which are what tell a card apart. Blank choices dropped.
+// and the card number, which name a printing, or at least the card's name, which
+// is searched for. Blank choices dropped.
 export function cleanMapping(draft) {
   return Object.fromEntries(MAPPING_FIELDS.filter(field => draft && draft[field]).map(field => [field, draft[field]]));
 }
-export const mappingComplete = (mapping) => !!(mapping && mapping.number && (mapping.set_code || mapping.set_name));
+export const mappingComplete = (mapping) => !!(mapping && (mapping.name || (mapping.number && (mapping.set_code || mapping.set_name))));
 
 // A spreadsheet reads a cell starting with = + - @ as a formula; such text gets an
 // apostrophe, as the server's exports do (csvExporters neutralizeCell), which the
@@ -113,7 +114,9 @@ export function importBody({ format, data, preset = '', mapping = null, game = '
     format,
     data,
     ...(preset && !mapping ? { preset } : {}),
-    ...(mapping ? { mapping, ...(game ? { game } : {}) } : {}),
+    // A game goes with a column mapping (for rows that name none) or with a list
+    // of lines, which never names one.
+    ...(mapping ? { mapping, ...(game ? { game } : {}) } : (game && format === 'manabox' ? { game } : {})),
     ...extra,
   };
 }

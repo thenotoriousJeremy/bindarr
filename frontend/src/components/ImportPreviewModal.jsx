@@ -84,7 +84,7 @@ export function ColumnMapper({ headers = [], samples = [], draft, onDraft, game,
 
 // The preview: what the file is read as, every count, and the rows that need the
 // person (a card to pick), will be left out (with why), or will be added.
-export function ImportSummary({ preview, picks = {}, onPick, readAs = {}, onReadAs, onEditColumns, onDownloadLeftOut, disabled = false }) {
+export function ImportSummary({ preview, picks = {}, onPick, readAs = {}, onReadAs, onListGame, onEditColumns, onDownloadLeftOut, disabled = false }) {
   const { t } = useT();
   const s = preview.summary || {};
   const gamesIn = Object.keys(s.games || {});
@@ -108,6 +108,7 @@ export function ImportSummary({ preview, picks = {}, onPick, readAs = {}, onRead
     s.clamped ? t('importer.clamped', { count: s.clamped }) : null,
     s.undated ? t('importer.undated', { count: s.undated }) : null,
     s.finish_adjusted ? t('importer.finishAdjusted', { count: s.finish_adjusted }) : null,
+    s.by_name ? t('importer.byName', { count: s.by_name }) : null,
   ].filter(Boolean);
   const ambiguous = preview.ambiguous || [];
   const unmatched = preview.unmatched || [];
@@ -141,6 +142,17 @@ export function ImportSummary({ preview, picks = {}, onPick, readAs = {}, onRead
             <SlidersHorizontal size={14} />
             <span>{t('importer.chooseColumns')}</span>
           </button>
+        </div>
+      )}
+
+      {/* A list of lines names no game: Magic unless the person says otherwise. */}
+      {preview.kind === 'text' && onListGame && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
+          <label htmlFor="import-list-game" style={{ fontSize: '0.8rem', fontWeight: 600 }}>{t('importer.listGame')}</label>
+          <select id="import-list-game" className="select-control" style={{ flex: '1 1 12rem', maxWidth: '22rem' }} disabled={disabled}
+            value={readAs.game || preview.game || 'mtg'} onChange={(e) => onListGame(e.target.value)}>
+            {gameOptions().map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
+          </select>
         </div>
       )}
 
@@ -308,6 +320,7 @@ export default function ImportPreviewModal({ file, onClose, onImported, showToas
   }, [file, readAs, t]);
 
   const readWith = (preset) => setReadAs({ preset, mapping: null, game: '' });
+  const readListAs = (game) => setReadAs({ preset: '', mapping: null, game });
   const editColumns = () => {
     setDraft(readAs.mapping || (preview && preview.columns) || {});
     setStage('mapping');
@@ -396,7 +409,7 @@ export default function ImportPreviewModal({ file, onClose, onImported, showToas
 
       {showSummary && (
         <ImportSummary preview={preview} picks={picks} onPick={(key, cardId) => setPicks(prev => ({ ...prev, [key]: cardId }))}
-          readAs={readAs} onReadAs={readWith} onEditColumns={editColumns} onDownloadLeftOut={downloadLeftOut} disabled={stage === 'importing'} />
+          readAs={readAs} onReadAs={readWith} onListGame={readListAs} onEditColumns={editColumns} onDownloadLeftOut={downloadLeftOut} disabled={stage === 'importing'} />
       )}
 
       {stage !== 'mapping' && (
