@@ -2,7 +2,7 @@
 
 - [Adding cards](#adding-cards)
 - [Managing your collection](#managing-your-collection)
-- [Importing a collection](#importing-a-collection)
+- [Importing and exporting](#importing-and-exporting)
 - [Decks](#decks)
 - [Binders and boxes](#binders-and-boxes)
 - [Sealed product](#sealed-product)
@@ -58,11 +58,23 @@ Terms combine (`cond<nm is:trade`), `-` negates one (`-is:graded`), and `or` and
 
 **Value.** A copy is valued at its finish's market price. By default a played copy is worth a share of the Near Mint price (Lightly Played 85%, Moderately Played 75%, Heavily Played 60%, Damaged 40%), and a proxy is worth nothing. A card added without a price paid is recorded at that day's value, so its gain starts at zero. **Settings → Valuation** turns either off and sets how much each condition takes off the Near Mint price.
 
-## Importing a collection
+## Importing and exporting
 
-**Settings → Import Backup** takes a ManaBox `.txt` export, or a CSV from ManaBox, Dragon Shield, TCGplayer, Moxfield or Archidekt. Columns are matched by name. A Scryfall ID picks the exact printing. A TCGplayer export doesn't name its game, so it's read as Pokémon unless it has a Game or Product Line column.
+**Importing.** **Settings → Import Backup**, or **Have a list?** under Add Cards, reads:
 
-The same screen restores a full backup made with **Export full backup** (see [Backups](backups.md)).
+- a CSV from Moxfield, Archidekt, Deckbox, ManaBox, CardSphere, DeckStats, TappedOut, Dragon Shield, TCGplayer, Dreamborn.ink (Lorcana) or TCG Collector;
+- a ManaBox `.txt` export or other decklist text;
+- Bindarr's own CSV or JSON.
+
+The app a CSV came from is recognised by its header row, and **Read as** picks another. TCG Collector files are never recognised, so pick it there. A CSV Bindarr doesn't recognise asks which column is which, and **Choose columns…** remaps any CSV. Semicolon- and tab-separated files work too. A Scryfall ID picks the exact printing. A TCGplayer export doesn't name its game, so it's read as Pokémon unless it has a Game or Product Line column.
+
+Nothing is written until you have seen a preview. It shows what will be added (copies, finishes, marks, graded copies, tags) and what will be left out and why: rows that match no card, slabs whose cert number you already have, rows of 0 copies, a finish the card's game doesn't have. A row that could be more than one card asks which. **Download as CSV** saves the rows left out, to fix and import again. **Import** writes the rest, and its toast can undo the whole import. Copies with no price paid get that day's value (see **Value** above), except from Bindarr's own files, where a blank price stays blank.
+
+**Bindarr's own CSV and JSON** carry everything about a copy: notes, for trade, favorite, grading and cert number, your own value, the signed/altered/misprint/proxy marks, its finish and its tags. They import back the same, creating any tags you don't have.
+
+**Exporting.** Settings has **Export CSV**, **Export JSON** and **Export full backup**. **Export for another app** writes the import layout of Moxfield, Archidekt, Deckbox or ManaBox (Magic cards only), TCGplayer or Dragon Shield, one line per identical set of copies. In the collection, **Export shown** downloads just the cards on screen.
+
+The same Settings screen restores a full backup made with **Export full backup** (see [Backups](backups.md)).
 
 ## Decks
 

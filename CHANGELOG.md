@@ -19,6 +19,10 @@ release also carries fuller notes on its
 - **"Got it" on lists.** A list item's Got it adds the copies still wanted, in its language and minimum condition; a wishlist card you now have enough of leaves the list (`POST /api/lists/:id/items/:itemId/acquire`).
 - **Record sales and see realized gains.** **Sell** in a card's popup, the selection bar and Storage, or **Sale** under Trades & Gifts → New, records copies sold with an optional buyer and either one total, split across the copies by what each is worth, or a price for each. The copies leave the collection, with Undo. The Dashboard shows the gain your sales made beside the one still on paper (`transaction_type: 'sale'` on `POST /api/transfers/external`; `summary.realized` in `/api/stats`; `realizedGain`, `proceeds` and `soldCount` in `/api/stats/networth`).
 - **Settings → Valuation.** Turn condition-adjusted values and the default price paid on or off, and set how much each condition takes off the Near Mint price.
+- **Imports show a preview first.** Before anything is written, an import lists what it will add and what it will leave out and why (no matching card, a slab whose cert you already have, a finish the game lacks), and asks which card an ambiguous row means. The rows left out can be downloaded as a CSV to fix, and the toast undoes the whole import (`preview: true` and `choices` on `POST /api/import`; `batch_id` in the answer).
+- **Import any CSV.** A CSV Bindarr doesn't recognise asks which column is which, and any CSV can be remapped. Newly recognised: Moxfield, Archidekt, Deckbox, CardSphere, DeckStats, TappedOut and Dreamborn.ink (Lorcana), plus TCG Collector picked by hand, each with its own words for conditions, languages and finishes; semicolon- and tab-separated files are read too (`preset`, `mapping` and `game` on `POST /api/import`).
+- **Bindarr's own CSV and JSON carry everything about a copy** (notes, for trade, favorite, grading and cert number, your value, the signed/altered/misprint/proxy marks, etched, tags) and import back the same. A slab already in the collection is reported, not added twice.
+- **Export for another app.** Settings writes Moxfield, Archidekt, Deckbox and ManaBox (Magic cards), TCGplayer and Dragon Shield import files, with identical copies on one line and tradelist counts where the app has them (`?ecosystem=` on `GET /api/export`).
 
 ### Changed
 - **Copies are valued by condition.** A played copy now counts at a share of its finish's Near Mint price (Lightly Played 85%, Moderately Played 75%, Heavily Played 60%, Damaged 40%), a proxy at nothing, so totals fall for collections with played copies. A value set on a copy, and a slab's price, stand as before. Collection rows' `price_trend` is now the copy's value; `market_price` is the unadjusted price. Settings → Valuation turns it off.
@@ -27,9 +31,15 @@ release also carries fuller notes on its
 - **Each game offers only its own finishes**, and the server refuses a finish a game doesn't have (`printing_not_in_game`).
 - **Changing a copy's printing, language, favorite mark or date added re-sorts its container.**
 - **An outside deal that gives part of an entry splits it first**, so the deal names the copies that left.
+- **Imported copies without a price paid get that day's value**, as added ones do; Bindarr's own files keep a blank price blank. "Etched" in ManaBox, Dragon Shield, Moxfield and Archidekt files (and `*E*` in decklists) imports as Etched instead of Foil, and Dragon Shield's "Date Bought" becomes the date added.
+- **Bindarr's CSV columns.** Purchase Price is blank when none was recorded, Market Price is the finish's market price, and the copy's own value moved to a new Copy Value column. The ManaBox, Dragon Shield and TCGplayer exports use those apps' current headers and condition words, and an unknown export layout is refused (400) instead of falling back to Bindarr's.
+- **Rows of 0 copies no longer count toward an import's 5,000-row limit**, so a whole-catalogue export such as Dreamborn's fits.
 
 ### Fixed
 - **Editing a stacked card changed only one copy.** Setting Foil, or marking For Trade, from the popup of a ×4 stack changed 1 of the 4.
+- **TCGplayer and Dragon Shield exports wrote Reverse Holofoil and 1st Edition copies as Normal.**
+- **Downloads were named `pokedexrr_collection_*`**; they are `bindarr_collection_*`.
+- **CSV imports broke on a quoted cell holding a line break or `""`**, and dropped short rows. The reader now follows RFC 4180 and pads short rows.
 
 ## [1.10.3] - 2026-11-24
 

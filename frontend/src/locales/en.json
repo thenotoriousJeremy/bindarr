@@ -2290,7 +2290,7 @@
   "settings.accessConfirmRevoke": "Revoke this API key? Anything using it stops working.",
   "settings.errAccessKey": "Could not update the API key.",
   "settings.backupTitle": "Collection Backup & Data",
-  "settings.backupHint": "Export your card collection as a CSV or JSON backup, or import a Bindarr backup or ManaBox text export. Imports merge cards into your existing collection.",
+  "settings.backupHint": "Export your card collection as a CSV or JSON backup, or import a card list from another app or from Bindarr. Imports merge cards into your existing collection.",
   "settings.exportCsv": "Export CSV",
   "settings.exportJson": "Export JSON",
   "settings.exportFullBackup": "Export full backup",
