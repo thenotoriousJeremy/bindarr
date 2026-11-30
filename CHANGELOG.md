@@ -22,7 +22,7 @@ release also carries fuller notes on its
 
 ### Changed
 - **Copies are valued by condition.** A played copy now counts at a share of its finish's Near Mint price (Lightly Played 85%, Moderately Played 75%, Heavily Played 60%, Damaged 40%), a proxy at nothing, so totals fall for collections with played copies. A value set on a copy, and a slab's price, stand as before. Collection rows' `price_trend` is now the copy's value; `market_price` is the unadjusted price. Settings → Valuation turns it off.
-- **A card added without a price paid gets that day's value**, so its gain starts at zero instead of counting its whole value. Rapid and bulk adds no longer record 0. Copies opened from a sealed unit keep the unit's cost split. Settings → Valuation turns it off.
+- **A card added without a price paid gets that day's value**, so its gain starts at zero instead of counting its whole value. Rapid and bulk adds no longer record 0, and the scanner's auto-add no longer records the Near Mint price whatever the condition. Copies opened from a sealed unit keep the unit's cost split. Settings → Valuation turns it off.
 - **Honest stack tiles.** A stack that mixes finishes or conditions says so (+1 FOIL, Mix) and is drawn as most of its copies; slabs never share a stack with raw copies. Magic and the other non-Pokémon games label their foil FOIL.
 - **Each game offers only its own finishes**, and the server refuses a finish a game doesn't have (`printing_not_in_game`).
 - **Changing a copy's printing, language, favorite mark or date added re-sorts its container.**

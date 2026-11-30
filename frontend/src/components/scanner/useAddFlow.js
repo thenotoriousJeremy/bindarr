@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 // Loaded on the first ultra-rare, so the scanner's chunk does not carry it.
 const confetti = (options) => import('canvas-confetti').then(m => m.default(options)).catch(() => {});
 import { getCardDisplayName } from '../../utils/langHelper';
-import { resolveCardPrice } from '../../utils/resolveCardPrice';
 import { langName, langCode } from '../../utils/languages';
 import { printingLabel } from '../../utils/cardOptions';
 import { guessPrinting, initialFinishCounts, finishAdds, copiesIn, mergeAddResults, finishSummary } from '../../utils/addFlow';
@@ -116,10 +115,10 @@ export function useAddFlow({
           condition: autoCondition,
           printing: autoPrinting,
           language: autoLanguage,
-          // price_trend is whichever finish the TCG API returned first (usually
-          // Normal), not necessarily the Holofoil finish just chosen above —
-          // resolve against the printing actually being recorded.
-          purchase_price: resolveCardPrice(card, autoPrinting),
+          // No price paid: the owner's default applies (Settings → Valuation), the
+          // copy's value that day by its finish and condition, or none when they
+          // turned that off. It used to send the Near Mint price of the finish
+          // whatever the condition, and whatever the setting.
           location_id: null
         })
       });
@@ -147,8 +146,9 @@ export function useAddFlow({
         setRecentScans(prev => [{
           ...card, card_id: card.id, placementLabel, entry_id: data.id, member_ids: data.ids,
           quantity: qty, condition: autoCondition, printing: autoPrinting,
-          language: autoLanguage, purchase_price: resolveCardPrice(card, autoPrinting), location_id: null,
+          language: autoLanguage, purchase_price: null, location_id: null,
         }, ...prev].slice(0, 10));
+        learnPaid([data.id]);
 
         // Brief confetti blast for ultra-rares
         const rarity = (card.rarity || '').toLowerCase();
@@ -283,6 +283,20 @@ export function useAddFlow({
     }
   };
 
+  // A price paid the server filled in (the owner's default: the copy's value that
+  // day) reaches the tiles after the fact, so the inspector a tile opens shows what
+  // is stored rather than nothing; nothing waits for it.
+  const learnPaid = (ids) => {
+    const wanted = ids.filter(id => id != null);
+    if (!wanted.length) return;
+    sendJson('/api/collection/lookup', 'POST', { entry_ids: wanted })
+      .then(({ data: rows }) => {
+        const paidOf = new Map((Array.isArray(rows) ? rows : []).map(r => [r.entry_id, r.purchase_price]));
+        setRecentScans(prev => prev.map(tile => (paidOf.has(tile.entry_id) ? { ...tile, purchase_price: paidOf.get(tile.entry_id) } : tile)));
+      })
+      .catch(() => { /* the tile keeps a blank price; the copy itself is fine */ });
+  };
+
   // The drawer's add: one request per finish with a count above 0, in turn. Each
   // becomes its own tile in the recent strip, so its finish shows there and it can
   // be edited or deleted on its own. One add at a time: a second tap while the
@@ -341,18 +355,8 @@ export function useAddFlow({
     const why = failure ? apiErrorText(t, failure.body, failure.body ? 'search.errAddCard' : 'scan.errSaveCard') : null;
     if (done.length === 0) { showToast(why); return; }
 
-    // A blank price paid was filled in by the server (the copy's value today). The
-    // tiles learn it after the fact, so the inspector a tile opens shows what is
-    // stored rather than 0; nothing waits for it.
-    const tileIds = results.map(r => r.id).filter(id => id != null);
-    if (paid === '' && tileIds.length) {
-      sendJson('/api/collection/lookup', 'POST', { entry_ids: tileIds })
-        .then(({ data: rows }) => {
-          const paidOf = new Map((Array.isArray(rows) ? rows : []).map(r => [r.entry_id, r.purchase_price]));
-          setRecentScans(prev => prev.map(tile => (paidOf.has(tile.entry_id) ? { ...tile, purchase_price: paidOf.get(tile.entry_id) } : tile)));
-        })
-        .catch(() => { /* the tile keeps a blank price; the copy itself is fine */ });
-    }
+    // A blank price paid was filled in by the server (learnPaid).
+    if (paid === '') learnPaid(results.map(r => r.id));
 
     const added = mergeAddResults(results);
     const placementLabel = added.placement?.label || null;
