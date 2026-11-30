@@ -22,6 +22,7 @@ release also carries fuller notes on its
 - **Imports show a preview first.** Before anything is written, an import lists what it will add and what it will leave out and why (no matching card, a slab whose cert you already have, a finish the game lacks), and asks which card an ambiguous row means. The rows left out can be downloaded as a CSV to fix, and the toast undoes the whole import (`preview: true` and `choices` on `POST /api/import`; `batch_id` in the answer).
 - **Import any CSV.** A CSV Bindarr doesn't recognise asks which column is which, and any CSV can be remapped. Newly recognised: Moxfield, Archidekt, Deckbox, CardSphere, DeckStats, TappedOut and Dreamborn.ink (Lorcana), plus TCG Collector picked by hand, each with its own words for conditions, languages and finishes; semicolon- and tab-separated files are read too (`preset`, `mapping` and `game` on `POST /api/import`).
 - **Bindarr's own CSV and JSON carry everything about a copy** (notes, for trade, favorite, grading and cert number, your value, the signed/altered/misprint/proxy marks, etched, tags) and import back the same. A slab already in the collection is reported, not added twice.
+- **Import a list of card names** ([#193](https://github.com/thenotoriousJeremy/bindarr/issues/193)). A `.txt` such as `1 Sol Ring` or `4 Lightning Bolt (LEA)`, or a CSV with only a name column, imports now. A Magic card gets its usual printing, in one Scryfall request per 75 names, and the preview says how many copies got a printing chosen for them; another game's name offers its printings to pick from. The preview's **Cards from** reads a list as another game's.
 - **Export for another app.** Settings writes Moxfield, Archidekt, Deckbox and ManaBox (Magic cards), TCGplayer and Dragon Shield import files, with identical copies on one line and tradelist counts where the app has them (`?ecosystem=` on `GET /api/export`).
 
 ### Changed
@@ -36,6 +37,7 @@ release also carries fuller notes on its
 - **Rows of 0 copies no longer count toward an import's 5,000-row limit**, so a whole-catalogue export such as Dreamborn's fits.
 
 ### Fixed
+- **The dashboard failed to load in Safari on the HTTPS port** ([#201](https://github.com/thenotoriousJeremy/bindarr/issues/201)), with "FetchEvent.respondWith received an error: TypeError: Load failed". Safari let the page register its offline service worker over the self-signed certificate, then sent the worker's requests without the exception the person had accepted, so they all failed. The built-in self-signed port now serves no worker, and retires one registered there before. Offline mode stays on the HTTP port, with your own certificate, or behind a reverse proxy.
 - **Editing a stacked card changed only one copy.** Setting Foil, or marking For Trade, from the popup of a ×4 stack changed 1 of the 4.
 - **TCGplayer and Dragon Shield exports wrote Reverse Holofoil and 1st Edition copies as Normal.**
 - **Downloads were named `pokedexrr_collection_*`**; they are `bindarr_collection_*`.
