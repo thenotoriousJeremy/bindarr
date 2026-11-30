@@ -26,7 +26,7 @@ const row = {
   collector_number: '1', rarity: 'Common', quantity: 1, condition: 'Near Mint', printing: 'Normal',
   language: 'English', purchase_price: 0.25, market_price: -0, location_name: '@Binder', added_at: '2026-01-01',
 };
-for (const format of ['internal', 'tcgplayer', 'dragonshield', 'manabox']) {
+for (const format of ['internal', 'tcgplayer', 'dragonshield', 'manabox', 'moxfield', 'archidekt', 'deckbox']) {
   const csv = generateExportCSV([row], format);
   const cells = csv.split('\n')[1];
   assert.ok(cells.includes(`"'+2 Mace"`), `${format}: the card name is neutralised`);

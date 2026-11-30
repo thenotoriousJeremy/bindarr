@@ -180,16 +180,33 @@ const searchLimiter = rateLimit({
   message: { error: 'Too many searches. Please slow down and try again shortly.' }
 });
 
+// An import's preview (POST /import with `preview`), which writes nothing.
+const isImportPreview = (req) => !!(req.body && req.body.preview === true);
+
 // Import is heavy (up to 5000 rows, many serial writes each) and rare in normal
 // use, so it gets a tight ceiling. A backup restore shares it, and is counted
-// before its body is read (server.js).
+// before its body is read (server.js). A preview is counted by the limiter below.
 const importLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 20,
   keyGenerator: perUserKey,
+  skip: isImportPreview,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many imports. Please wait before importing again.' }
+});
+
+// A preview looks every row up as the import itself would, and a person may read
+// one file a few times over while choosing its columns, so previews have a budget
+// of their own beside the one above, which counts the import they lead to.
+const importPreviewLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 60,
+  keyGenerator: perUserKey,
+  skip: (req) => !isImportPreview(req),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many import previews. Please wait before trying again.' }
 });
 
 // Binder artwork uploads: each one is decoded and re-encoded by sharp.
@@ -218,5 +235,5 @@ const shareLimiter = rateLimit({
 
 module.exports = {
   authenticateToken, requireAdmin, authLimiter, loginLimiter, passwordLimiter, searchLimiter, importLimiter,
-  artUploadLimiter, shareLimiter, trustProxySetting
+  importPreviewLimiter, artUploadLimiter, shareLimiter, trustProxySetting
 };

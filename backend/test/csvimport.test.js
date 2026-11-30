@@ -160,7 +160,7 @@ async function testManaBox() {
     [mtg(SCRYFALL[0].id), 'Normal'],
     [mtg(SCRYFALL[1].id), 'Holofoil'],
     [mtg(SCRYFALL[2].id), 'Normal'],
-    [mtg(SCRYFALL[3].id), 'Holofoil'],   // etched is a foil
+    [mtg(SCRYFALL[3].id), 'Etched'],     // Magic's etched foil is a finish of its own
     [mtg(SCRYFALL[4].id), 'Holofoil'],
   ]);
   assert.ok(rows.every(r => r.game === 'mtg'), 'a ManaBox file is Magic');
@@ -186,7 +186,7 @@ async function testDragonShield() {
   assert.deepStrictEqual(rows.map(r => [r.card_id, r.printing, r.condition]), [
     [mtg(SCRYFALL[0].id), 'Normal', 'Near Mint'],
     [mtg(SCRYFALL[0].id), 'Normal', 'Near Mint'],
-    [mtg(SCRYFALL[2].id), 'Holofoil', 'Near Mint'],
+    [mtg(SCRYFALL[2].id), 'Etched', 'Near Mint'],     // Dragon Shield's "Etched" printing
     [mtg(SCRYFALL[3].id), 'Holofoil', 'Moderately Played'],
   ]);
   assert.ok(rows.every(r => r.game === 'mtg'), 'a Dragon Shield file is Magic');
