@@ -1,5 +1,5 @@
 // Pure pieces the deck views share: no state, no fetches, no JSX.
-import { defaultFormat, defaultTargetSize, defaultAnyPrinting, isMtgToken } from '../../utils/deckRules';
+import { defaultFormat, defaultTargetSize, defaultAnyPrinting, isMtgToken, isSideboard } from '../../utils/deckRules';
 import { RIFTBOUND_GROUPS, riftboundGroup } from '../../utils/riftbound';
 
 // Total copies of a card (matched by name) already in a deck's card list.
@@ -23,6 +23,28 @@ export const missingCopies = (card) => (card.missing_qty !== undefined
 export const formatCardLocations = (locations) => locations.map(({ take, location_name, compartment_display }) =>
   `${take > 1 ? `×${take} ` : ''}${location_name}${compartment_display ? ` · ${compartment_display}` : ''}`
 ).join(', ');
+
+// The pull list (GET /decks/:id/locations) names a card's copies once, whichever
+// board they are for, and the deck page shares them out main deck first
+// (allocated_qty). This is the part of a card's `locations` one row of it has: the
+// main deck row's copies, or the sideboard row's after them. `mainRow` is the card's
+// main deck row, if it has one.
+export function rowLocations(locations, card, mainRow) {
+  let skip = isSideboard(card) && mainRow ? (mainRow.allocated_qty ?? mainRow.quantity) : 0;
+  let want = card.allocated_qty ?? card.quantity;
+  const out = [];
+  for (const location of locations || []) {
+    let take = location.take || 1;
+    const skipped = Math.min(skip, take);
+    skip -= skipped;
+    take -= skipped;
+    if (take <= 0 || want <= 0) continue;
+    const used = Math.min(take, want);
+    want -= used;
+    out.push(used === (location.take || 1) ? location : { ...location, take: used });
+  }
+  return out;
+}
 
 export const locationCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 

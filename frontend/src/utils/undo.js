@@ -38,9 +38,11 @@ export function placementUndo(card) {
   };
 }
 
+// A card removed from a deck goes back where it was: the main deck, or (`board`)
+// the sideboard.
 export function deckCardUndo(deckId, card) {
   if (!deckId || !card || !(card.quantity > 0)) return null;
-  return { kind: 'deckCard', deckId, cardId: card.id, quantity: card.quantity };
+  return { kind: 'deckCard', deckId, cardId: card.id, quantity: card.quantity, ...(card.board === 'side' ? { board: 'side' } : {}) };
 }
 
 // The copies an add just made (its `ids`), and the list item it took off a list,
@@ -92,7 +94,8 @@ function request(undo) {
     return [`/api/collection/history/${encodeURIComponent(undo.batch)}/undo`, { method: 'POST' }];
   }
   if (undo.kind === 'deckCard') {
-    return [`/api/decks/${undo.deckId}/cards`, { method: 'POST', headers: json, body: JSON.stringify({ card_id: undo.cardId, quantity: undo.quantity }) }];
+    const body = { card_id: undo.cardId, quantity: undo.quantity, ...(undo.board ? { board: undo.board } : {}) };
+    return [`/api/decks/${undo.deckId}/cards`, { method: 'POST', headers: json, body: JSON.stringify(body) }];
   }
   throw new Error(`Unknown undo: ${undo.kind}`);
 }

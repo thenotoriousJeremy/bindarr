@@ -1,18 +1,22 @@
 import { CheckCircle, AlertTriangle } from 'lucide-react';
-import { isBasicEnergyOrLand, isOutsideDeck, deckWarnings, ruleWarningText } from '../../utils/deckRules';
+import { isBasicEnergyOrLand, isOutsideDeck, isSideboard, deckWarnings, ruleWarningText } from '../../utils/deckRules';
 import RiotNotice from '../RiotNotice';
 import { useT } from '../../utils/i18n';
 
-// Deck Health: size, unique cards, basics, and everything the deck's format rules
-// say about it.
-export default function DeckHealth({ activeDeck, deckGame, deckRules, totalDeckCardsCount, targetDeckCardsCount }) {
+// Deck Health: size, unique cards, basics, the sideboard, and everything the deck's
+// format rules say about it. `sideboardCount` is null for a deck with no sideboard
+// to show.
+export default function DeckHealth({ activeDeck, deckGame, deckRules, totalDeckCardsCount, targetDeckCardsCount, sideboardCount = null }) {
   const { t } = useT();
   // Everything the deck currently breaks under the rules its format holds it to
-  // (the same table the server enforces).
+  // (the same table the server enforces), its sideboard included.
   const ruleWarnings = activeDeck ? deckWarnings({ game: deckGame, format: activeDeck.format, cards: activeDeck.cards }) : [];
-  const basicCount = (activeDeck?.cards || []).filter(c => isBasicEnergyOrLand(c, deckGame)).reduce((s, c) => s + c.quantity, 0);
-  // Tokens kept in the list are not cards of the deck (#184).
-  const uniqueCount = (activeDeck?.cards || []).filter(c => !isOutsideDeck(c, deckGame)).length;
+  // The main deck's: tokens kept in the list are not cards of the deck (#184), and
+  // the sideboard is counted on its own.
+  const mainCards = (activeDeck?.cards || []).filter(c => !isSideboard(c));
+  const basicCount = mainCards.filter(c => isBasicEnergyOrLand(c, deckGame)).reduce((s, c) => s + c.quantity, 0);
+  const uniqueCount = mainCards.filter(c => !isOutsideDeck(c, deckGame)).length;
+  const sideboardMax = deckRules.sideboard?.max ?? null;
 
   return (
     <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -44,6 +48,20 @@ export default function DeckHealth({ activeDeck, deckGame, deckRules, totalDeckC
             {t(deckGame === 'mtg' ? 'deck.basicLandsCount' : 'deck.basicEnergyCount', { count: basicCount })}
           </strong>
         </div>
+        {sideboardCount != null && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
+            <span>{t('deck.sideboardLabel')}</span>
+            <strong style={{ color: sideboardMax != null && sideboardCount > sideboardMax ? 'var(--accent-yellow)' : 'var(--text-strong)' }}>
+              {sideboardMax > 0
+                ? t('deck.cardsOfTarget', { total: sideboardCount, count: sideboardMax })
+                : t('deck.sideboardCards', { count: sideboardCount })}
+            </strong>
+          </div>
+        )}
+        {/* What the numbers here and the charts below count. */}
+        {sideboardCount != null && (
+          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('deck.totalsMainOnly')}</span>
+        )}
       </div>
 
       {/* What the format says about the deck. Warnings, never refusals:
