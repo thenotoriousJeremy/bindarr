@@ -1,5 +1,6 @@
 # Using Bindarr
 
+- [Adding cards](#adding-cards)
 - [Managing your collection](#managing-your-collection)
 - [Importing a collection](#importing-a-collection)
 - [Decks](#decks)
@@ -7,6 +8,16 @@
 - [Sealed product](#sealed-product)
 - [Trades and gifts](#trades-and-gifts)
 - [API access](#api-access)
+
+## Adding cards
+
+**Search & Add.** Open a card from the results. The drawer has − and + for each finish the game has, with that finish's price, so two Normal and one Reverse Holofoil go in with one press. Leave price paid blank and the copies are recorded at that day's value (see **Value** below). The toast has Undo. The scanner's add drawer works the same way.
+
+**Rapid add.** Pin a set, then type card numbers and press Enter. A letter after the number picks the finish: `f` foil and `e` etched (Magic), `h` holofoil, `r` reverse holofoil and `p` promo (Pokémon). `123x3` or `3x123` adds three copies; with plain numbers on both sides, the smaller is the count. A finish the game doesn't have is refused. If the number with its letter is itself a card in the set, such as a Magic promo-pack `123p`, that card is added.
+
+**Set checklists.** Under **Collection → Browse**, every card of a set has − and + (and every finish does, with **Count every printing** on). + adds a Near Mint copy in the set's language; − sends one copy to the trash, with Undo. Select cards to add one of each, or press **Add all missing** to add every card (or printing) you don't have yet.
+
+**Lists and the wishlist.** **Got it** on a list item adds the copies still wanted, in the item's language and minimum condition. A wishlist card you now have enough of leaves the list; Undo puts both back.
 
 ## Managing your collection
 
@@ -19,11 +30,13 @@ Bindarr keeps every physical copy as its own entry, and the collection shows cop
 - **Split** (or **Split off…** for the whole stack) asks how many copies, then edits only those. To make one of four copies foil: Split, 1, set the printing to Foil, save.
 - **Edit all N copies** edits the whole stack. Fields where the copies differ show **Mixed** and stay as they are unless you change them.
 
-On a stack, **For trade** is a count ("2 of 4") with − and +, Favorite marks every copy, and Delete asks whether to delete one copy or all of them.
+On a stack, **For trade** is a count ("2 of 4") with − and +, Favorite marks every copy, and Delete and Sell ask whether to take one copy or all of them. Each group of copies has its own **Sell** too, which asks how many.
 
 **Editing many cards at once.** Press **Select** (or long-press a card). A tap selects a whole stack; − and + on it select fewer or more. **Select spares** picks the copies past a playset of each card (4 in most games, 3 in Yu-Gi-Oh!, Flesh and Blood, Star Wars: Unlimited and Riftbound). **Edit…** changes any field on all of them: condition, finish, language, price paid, value, notes, for trade, favorite, signed/altered/misprint/proxy, date added, container, tags, grading, or another printing of the same card. The dialog says how many copies will change and which will be skipped, such as a finish a game doesn't have. Storage's selection bars have **Edit…** too.
 
 **Undo.** Every edit, bulk or single, can be undone from its toast. Undo puts each field back unless that copy has been changed again since. A card's popup shows its history under **History**.
+
+**Selling.** **Sell** (in a card's popup, beside a stack's groups, in the selection bar and in Storage) records a sale: the copies leave your collection, and the sale is kept under **Trades & Gifts** with an optional buyer. Give one total, which is split across the copies by what each is worth, or a price for each. The Dashboard's **Realized Gain** is what your sales fetched less what the copies cost; a copy sold with no price paid counts in full. Undo, or restoring the copies from the trash, takes them back out of the sale.
 
 **Tags.** **Tags** in the collection header creates, renames, recolours and deletes tags. Tag cards from a card's popup or with **Edit…**. A tag can be shared: with sharing on (Settings), it gets a public link listing just those cards.
 
@@ -43,7 +56,7 @@ On a stack, **For trade** is a count ("2 of 4") with − and +, Favorite marks e
 
 Terms combine (`cond<nm is:trade`), `-` negates one (`-is:graded`), and `or` and parentheses work as on Scryfall. Magic's own Scryfall terms (`t:creature c:g cmc<=3`) still work for Magic cards.
 
-**Value.** A copy is valued at its finish's market price. By default a played copy is worth a share of the Near Mint price (Lightly Played 85%, Moderately Played 75%, Heavily Played 60%, Damaged 40%), and a proxy is worth nothing. A card added without a price paid is recorded at that day's value, so its gain starts at zero.
+**Value.** A copy is valued at its finish's market price. By default a played copy is worth a share of the Near Mint price (Lightly Played 85%, Moderately Played 75%, Heavily Played 60%, Damaged 40%), and a proxy is worth nothing. A card added without a price paid is recorded at that day's value, so its gain starts at zero. **Settings → Valuation** turns either off and sets how much each condition takes off the Near Mint price.
 
 ## Importing a collection
 
@@ -79,7 +92,7 @@ Magic and Lorcana sealed prices are off by default: turn them on under **Admin �
 
 ## Trades and gifts
 
-Under **Add/Remove Cards → Trades & Gifts**, offer cards or sealed units to another member as a gift or a trade, then accept, decline, counter or cancel. Each member opts in under **Settings**. Trades with people outside Bindarr can be recorded too; they move the cards in or out of your collection.
+Under **Add/Remove Cards → Trades & Gifts**, offer cards or sealed units to another member as a gift or a trade, then accept, decline, counter or cancel. Each member opts in under **Settings**. Trades with people outside Bindarr can be recorded too; they move the cards in or out of your collection. So can sales: choose **Sale** under **New**, or use **Sell** in the collection (see [Selling](#managing-your-collection)).
 
 ## API access
 
@@ -96,4 +109,4 @@ curl -H "Authorization: Bearer <key>" http://localhost:3001/api/stats/networth
   "currencies": ["USD"], "asOf": "2026-08-17T17:55:40.898Z" }
 ```
 
-Keys are read-only: anything but `GET` is refused, and so is every admin endpoint. `?game=pokemon` narrows the figures. `/api/stats` returns the whole dashboard and `/api/collection` every card. More than one entry in `currencies` means the total adds prices quoted in different currencies. Revoking a key takes effect immediately.
+Keys are read-only: anything but `GET` is refused, and so is every admin endpoint. `?game=pokemon` narrows the figures. `realizedGain`, `proceeds` and `soldCount` report what sold copies fetched. `/api/stats` returns the whole dashboard (its `summary.realized` holds the same) and `/api/collection` every card. More than one entry in `currencies` means the total adds prices quoted in different currencies. Revoking a key takes effect immediately.
