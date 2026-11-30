@@ -42,15 +42,58 @@ assert.deepStrictEqual(names(bad), []);
 assert.strictEqual(compileCollectionFilter('o:"draw a').error.code, 'unterminatedQuote');
 assert.strictEqual(compileCollectionFilter('c:yore').error.code, 'invalidColor');
 
+// --- The collection's own keywords, for every game -------------------------------
+// The copy, not the card: so a Pokémon, Lorcana or Magic row answers them alike.
+// The screen attaches stack_count, tag_names and location_name to each row.
+const NOW = Date.UTC(2026, 2, 31, 12); // 2026-03-31
+const copies = [
+  { name: 'Pikachu', game: 'pokemon', condition: 'Near Mint', printing: 'Reverse Holofoil', is_trade: 1, favorite: 0, grader: 'Raw', purchase_price: 2, price_trend: 3.5, price_currency: 'USD', notes: 'From league', tag_names: ['To Grade'], location_id: 4, location_name: 'Red Binder', stack_count: 3, added_at: '2026-03-30 18:00:00' },
+  { name: 'Elsa - Snow Queen', game: 'lorcana', condition: 'Lightly Played', printing: 'Holofoil', is_trade: 0, favorite: 1, grader: 'Raw', purchase_price: null, price_trend: 9, price_currency: 'USD', notes: '', tag_names: [], location_id: null, location_name: null, stack_count: 1, added_at: '2025-11-02 09:00:00' },
+  { name: 'Lightning Bolt', game: 'mtg', condition: 'Heavily Played', printing: 'Etched', is_trade: 0, favorite: 0, grader: 'PSA', grade: 8, purchase_price: 5, price_trend: 4, price_currency: 'EUR', notes: '', tag_names: ['Grails'], location_id: 7, location_name: 'Slab Box', stack_count: 1, added_at: '2026-01-10 12:00:00', signed: 1 },
+];
+const owned = (q) => copies.filter(compileCollectionFilter(q, { now: NOW }).matches).map(r => r.name);
+for (const plain of ['Pikachu V', 'Type: Null', 'Elsa - Snow Queen', 'Mickey Mouse - Brave Little Tailor', 'Blue-Eyes White Dragon', 'sv3pt5', '025/198']) {
+  assert.strictEqual(compileCollectionFilter(plain), null, `${JSON.stringify(plain)} stays a plain search in every game`);
+}
+assert.deepStrictEqual(owned('is:trade'), ['Pikachu']);
+assert.deepStrictEqual(owned('is:fav'), ['Elsa - Snow Queen']);
+assert.deepStrictEqual(owned('is:foil'), ['Pikachu', 'Elsa - Snow Queen', 'Lightning Bolt'], 'reverse holo, holo and etched');
+assert.deepStrictEqual(owned('finish:foil'), ['Elsa - Snow Queen'], 'one finish exactly');
+assert.deepStrictEqual(owned('cond>=lp'), ['Pikachu', 'Elsa - Snow Queen']);
+assert.deepStrictEqual(owned('cond<nm'), ['Elsa - Snow Queen', 'Lightning Bolt']);
+assert.deepStrictEqual(owned('is:graded is:signed'), ['Lightning Bolt']);
+assert.deepStrictEqual(owned('qty>1'), ['Pikachu']);
+assert.deepStrictEqual(owned('gain>0'), ['Pikachu'], 'no price paid never gains');
+assert.deepStrictEqual(owned('value>=4'), ['Elsa - Snow Queen', 'Lightning Bolt'], 'in any currency');
+assert.deepStrictEqual(owned('paid<10'), ['Pikachu', 'Lightning Bolt']);
+assert.deepStrictEqual(owned('note:league'), ['Pikachu']);
+assert.deepStrictEqual(owned('tag:"to grade" or tag:grails'), ['Pikachu', 'Lightning Bolt']);
+assert.deepStrictEqual(owned('box:binder'), ['Pikachu']);
+assert.deepStrictEqual(owned('is:unsorted'), ['Elsa - Snow Queen']);
+assert.deepStrictEqual(owned('added<7d'), ['Pikachu'], 'counted back from options.now');
+assert.deepStrictEqual(owned('added>=2026-01'), ['Pikachu', 'Lightning Bolt']);
+assert.deepStrictEqual(owned('t:instant is:etched'), [], 'Magic keywords still read what the rows hold');
+assert.strictEqual(compileCollectionFilter('cond:mint').error.code, 'invalidCondition');
+assert.strictEqual(compileCollectionFilter('finish:gold').error.code, 'invalidFinish');
+assert.strictEqual(compileCollectionFilter('added:soon').error.code, 'invalidDate');
+assert.deepStrictEqual(names(compileCollectionFilter('cond:mint')), [], 'and matches nothing');
+
 // --- The search box: grammar only, because Scryfall answers every keyword ------
 assert.strictEqual(checkSearchSyntax('otag:ramp f:edh'), null, 'card search takes what the collection cannot');
 assert.strictEqual(checkSearchSyntax('t:elf (c:g').code, 'unbalancedParens');
 assert.strictEqual(checkSearchSyntax('o:"draw a card').code, 'unterminatedQuote');
 assert.deepStrictEqual(checkSearchSyntax('otaq:ramp').params, { keyword: 'otaq:' });
+// Search & Add is unchanged: Scryfall has none of the collection's keywords.
+assert.deepStrictEqual(checkSearchSyntax('t:elf cond:nm'), { code: 'unknownKeyword', params: { keyword: 'cond:' }, message: 'Unsupported: "cond:" is not a Scryfall search keyword.' });
+assert.strictEqual(checkSearchSyntax('tag:"to grade"').code, 'unknownKeyword');
+assert.strictEqual(checkSearchSyntax('added<30d').code, 'unknownKeyword');
 
 // --- Messages ----------------------------------------------------------------
 const t = (key, vars) => (en[key] ?? key).replace(/\{(\w+)\}/g, (whole, k) => (vars && vars[k] != null ? vars[k] : whole));
 assert.strictEqual(syntaxErrorText(t, checkSearchSyntax('otaq:ramp')), 'Unsupported: "otaq:" is not a Scryfall search keyword.');
+assert.strictEqual(syntaxErrorText(t, compileCollectionFilter('cond:mint').error), '"mint" is not a condition. Use nm, lp, mp, hp or dmg.');
+assert.strictEqual(syntaxErrorText(t, compileCollectionFilter('print:gold').error), '"gold" is not a finish. Use normal, foil, reverse, etched, 1st or promo.');
+assert.strictEqual(syntaxErrorText(t, compileCollectionFilter('added<30').error), '"30" is not a date. Use a date like 2026-01-31, 2026-01 or 2026, or an age like 30d, 6w, 3m or 1y.');
 // A code with no locale text falls back to the English the parser or server sent.
 assert.strictEqual(syntaxErrorText(t, { code: 'notAKey', error: 'From the server.' }), 'From the server.');
 assert.strictEqual(syntaxErrorText(t, null), '');
