@@ -5,6 +5,7 @@ const { conditionFactor } = require('../../../shared/copyAttributes.mjs');
 const { convert, pickUnit, roundMoney, parseCurrencyParam } = require('../utils/fx');
 const fxRates = require('../fxRates');
 const { OWNED_SQL, typeBuckets } = require('../utils/collectionMetrics');
+const { realizedGains } = require('../utils/sales');
 const { ownedByNumber } = require('../utils/setCompletion');
 const setListing = require('../setListing');
 const languages = require('../utils/languages');
@@ -334,6 +335,21 @@ router.get('/stats', async (req, res) => {
     } : { abs: null, pct: null };
     const avgCardValue = !unit ? null : totalCards > 0 ? roundMoney(totalValue / totalCards, unit) : 0.0;
 
+    // What the copies sold (and not taken back) fetched, against what they cost:
+    // the gain already made, beside the one above still on paper (utils/sales).
+    // Sale prices are typed like purchase prices, so the amounts follow roi's rule;
+    // how many copies were sold is a count, and always reported.
+    const sales = await realizedGains(req.user.id, { game: game || null });
+    const inTarget = unit === money.target;
+    const realized = {
+      sold: sales.sold,
+      proceeds: inTarget ? roundMoney(sales.proceeds, unit) : null,
+      cost: inTarget ? roundMoney(sales.cost, unit) : null,
+      gain: inTarget ? roundMoney(sales.gain, unit) : null,
+      // Copies sold with no price paid: their whole sale price counts as gain.
+      unknownCost: sales.unknownCost,
+    };
+
     res.json({
       summary: {
         totalCards,
@@ -347,6 +363,7 @@ router.get('/stats', async (req, res) => {
         fxDate: money.fxDate,
         totalSpent: parseFloat(totalSpent.toFixed(2)),
         roi,
+        realized,
         avgCardValue,
         unsortedCount,
         duplicateCopies: Math.max(totalCards - uniqueCards, 0),
@@ -570,6 +587,9 @@ router.get('/stats/networth', async (req, res) => {
 
     const round = (n) => parseFloat(n.toFixed(2));
     const gain = unit === money.target ? totalValue - totalSpent : null;
+    // The realized side, under the same rule as `gain`: what the copies sold and not
+    // taken back fetched (proceeds), less what they cost (utils/sales).
+    const sales = await realizedGains(req.user.id, { game: game || null });
     res.json({
       // In `currency`: ?currency= (default USD) when the ECB rates cover every
       // currency present, else the one currency the collection is quoted in, else
@@ -588,6 +608,9 @@ router.get('/stats/networth', async (req, res) => {
       // when the value is in the currency that was asked for.
       gain: gain == null ? null : round(gain),
       gainPct: gain != null && totalSpent > 0 ? parseFloat(((gain / totalSpent) * 100).toFixed(1)) : null,
+      realizedGain: gain == null ? null : round(sales.gain),
+      proceeds: gain == null ? null : round(sales.proceeds),
+      soldCount: sales.sold,
       totalCards,
       uniqueEntries: rows.length,
       byGame: Object.fromEntries(Object.entries(byGame).map(([g, v]) => [g, { cards: v.cards, value: unit ? roundMoney(v.value, unit) : null }])),

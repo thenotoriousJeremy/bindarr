@@ -95,6 +95,23 @@ async function main() {
       'Undo brings the given copy back');
     console.log('PASS: outside deals run on the phone, trash and all');
 
+    // A sale, to nobody in particular, for a total; and the gain it made, on the
+    // dashboard and in net worth. The copy cost $3.
+    const sale = await call('POST', '/api/transfers/external', {
+      transaction_type: 'sale',
+      given_items: [{ type: 'card', id: entry, quantity: 1 }],
+      sale_total: 9,
+    });
+    assert.strictEqual(sale.status, 201, JSON.stringify(sale.json));
+    assert.ok(sale.json.trash_batch, 'the sold copy went to the trash');
+    assert.deepStrictEqual(sale.json.transaction.sale, { sold: 1, proceeds: 9, cost: 3, gain: 6, unknown_cost: 0, returned: 0 });
+    const stats = await call('GET', '/api/stats?currency=USD&game=mtg');
+    assert.strictEqual(stats.status, 200, JSON.stringify(stats.json));
+    assert.deepStrictEqual(stats.json.summary.realized, { sold: 1, proceeds: 9, cost: 3, gain: 6, unknownCost: 0 });
+    const worth = await call('GET', '/api/stats/networth?currency=USD');
+    assert.deepStrictEqual([worth.json.realizedGain, worth.json.proceeds, worth.json.soldCount], [6, 9, 1]);
+    console.log('PASS: a sale runs on the phone, and its realized gain is counted there');
+
     for (const url of ['/api/transfers', '/api/transfers/users', '/api/transfers/history', '/api/transfers/history/1/confirm']) {
       const res = await call('GET', url);
       assert.strictEqual(res.status, 501, `${url} on the phone`);

@@ -6,11 +6,15 @@ import { itemKey } from '../../utils/transferView';
 // it) because the Offers page starts a counter in it and a card's "Propose
 // trade" starts an offer in it.
 //
-//   recipient      'user:<id>' or 'contact:<id>' (utils/transferView parseRecipient)
+//   recipient      'user:<id>' or 'contact:<id>' (utils/transferView parseRecipient);
+//                  a sale's buyer, a contact or '' for none
 //   offered        your items, { 'card:12': { type, id, quantity } }
 //   requested      the member's items, same shape
 //   received       what a contact gave you, for a recorded deal
 //   countering     the incoming offer being countered, or null
+//   buyerName      a sale's buyer typed for it, when no contact is chosen
+//   salePricing    'total' (saleTotal, split by value) or 'each' (salePrices,
+//                  the text typed for each offered item, by its key)
 const EMPTY = Object.freeze({
   recipient: '',
   type: 'gift',
@@ -23,6 +27,10 @@ const EMPTY = Object.freeze({
   addingContact: false,
   newContactName: '',
   notice: '',
+  buyerName: '',
+  salePricing: 'total',
+  saleTotal: '',
+  salePrices: {},
 });
 
 const selection = (item, quantity = 1) => ({ type: item.type, id: item.id, quantity: item.type === 'card' ? quantity : 1 });
@@ -68,6 +76,13 @@ export function useComposer() {
     setRecipient: (value) => patch(current => (value === current.recipient
       ? { addingContact: false }
       : { recipient: value, requested: {}, received: [], addingContact: false })),
+    // A sale is with a contact or nobody, never a member: choosing it lets a member
+    // chosen before go.
+    setType: (type) => patch(current => ({
+      type,
+      ...(type === 'sale' && current.recipient.startsWith('user:') ? { recipient: '', requested: {} } : {}),
+    })),
+    setSalePrice: (key, text) => patch(current => ({ salePrices: { ...current.salePrices, [key]: text } })),
     pickOffered: pick('offered'),
     pickRequested: pick('requested'),
     setOfferedQuantity: setQuantity('offered'),

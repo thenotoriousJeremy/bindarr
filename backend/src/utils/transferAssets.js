@@ -329,9 +329,11 @@ async function loadAsset(ownerId, item, options = {}) {
     : loadSealed(ownerId, item, options);
 }
 
+// Every price a copy's finish can be valued at (priceHelpers resolveCardPrice), and
+// the currency they are quoted in, so a sale can weigh copies against each other.
 const CARD_COLUMNS = `c.*, cc.name, cc.printed_name, cc.set_name, cc.number, cc.rarity, cc.image_url,
        cc.game AS card_game, cc.price_trend, cc.price_normal, cc.price_holofoil,
-       cc.price_reverse_holofoil, cc.price_1st_edition`;
+       cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched, cc.price_currency`;
 
 async function loadCard(ownerId, item, { asOwner = true, requireMarked = false, settled = false } = {}) {
   const quantity = item.quantity || 1;
