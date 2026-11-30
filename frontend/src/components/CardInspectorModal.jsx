@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { X, MapPin, Trash2, Star, Maximize2, ExternalLink, Search, Layers, FlipHorizontal2, ArrowLeftRight, Minus, Plus, Tag } from 'lucide-react';
+import { X, MapPin, Trash2, Star, Maximize2, ExternalLink, Search, Layers, FlipHorizontal2, ArrowLeftRight, Minus, Plus, Tag, Coins } from 'lucide-react';
 import { getCardDisplayName } from '../utils/langHelper';
 import { translatedName, setCode, isEnglish } from '../utils/languages';
 import { formatPrice, priceText } from '../utils/formatPrice';
@@ -21,6 +21,7 @@ import { onActivateKey } from '../utils/a11y';
 import { useT } from '../utils/i18n';
 import { undoToast, historyUndo } from '../utils/undo';
 import StackCopies from './StackCopies';
+import SellCopiesDialog from './SellCopiesDialog';
 import CopyHistory from './CopyHistory';
 import TagPicker from './TagPicker';
 import PrintingPicker from './PrintingPicker';
@@ -154,6 +155,10 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
   const [mixed, setMixed] = useState([]);
   const [flags, setFlags] = useState({ signed: 0, altered: 0, misprint: 0, proxy: 0 });
   const [deleteChoice, setDeleteChoice] = useState(false);
+  // Selling: the stack's "which copies?" question, and the copies the sale dialog
+  // is open for.
+  const [sellChoice, setSellChoice] = useState(false);
+  const [selling, setSelling] = useState(null);
   const [editingTags, setEditingTags] = useState(false);
   const initialForm = useRef(null);
   const { tags: allTags, byId: tagById, create: createTag } = useTags();
@@ -180,6 +185,8 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
     setMembers(memberIdsOf(card));
     setCopies(null);
     setDeleteChoice(false);
+    setSellChoice(false);
+    setSelling(null);
     setEditingTags(false);
     setPickingPrinting(false);
   }
@@ -590,12 +597,26 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
     }
   };
 
-  // Which copy "one copy" means: one in no container first (nothing to re-file),
-  // then the newest. Among `ids` when given, else the whole stack.
-  const pickOne = (ids = null) => {
+  // Which copies "one copy" (or `n` of them) means: those in no container first
+  // (nothing to re-file), then the newest. Among `ids` when given, else the whole
+  // stack.
+  const pickSome = (ids = null, n = 1) => {
     const pool = (copies && copies.length ? copies : [{ entry_id: targetEntryId, location_id: card.location_id }])
       .filter(c => !ids || ids.includes(c.entry_id));
-    return [...pool].sort((a, b) => (a.location_id ? 1 : 0) - (b.location_id ? 1 : 0) || b.entry_id - a.entry_id)[0]?.entry_id;
+    return [...pool].sort((a, b) => (a.location_id ? 1 : 0) - (b.location_id ? 1 : 0) || b.entry_id - a.entry_id)
+      .slice(0, n).map(c => c.entry_id);
+  };
+  const pickOne = (ids = null) => pickSome(ids, 1)[0];
+
+  // Copies that left the stack (deleted, sold): the popup goes on with the rest,
+  // and stands for one of them if the copy it was opened on is among those gone.
+  const dropMembers = (gone) => {
+    const left = members.filter(id => !gone.includes(id));
+    card.member_ids = left;
+    card.quantity = left.length;
+    if (left.length && gone.includes(card.entry_id)) card.entry_id = left[0];
+    setMembers(left);
+    return left;
   };
 
   // Delete: one copy, or (a stack) all of them. Into the trash either way, with Undo.
@@ -620,10 +641,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
         { showToast, t, onDone: () => onUpdate && onUpdate() }
       ));
       if (!all && isStack) {
-        const left = members.filter(id => id !== one);
-        card.member_ids = left;
-        card.quantity = left.length;
-        setMembers(left);
+        dropMembers([one]);
         onUpdate && onUpdate();
         return;
       }
@@ -636,9 +654,36 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
     }
   };
   const handleDelete = () => {
-    if (isStack) { setDeleteChoice(true); return; }
+    if (isStack) { setSellChoice(false); setDeleteChoice(true); return; }
     if (!window.confirm(t('collection.confirmDeleteCard', { name: card.name }))) return;
     deleteCopies(false);
+  };
+
+  // Sell: the dialog records the sale among the outside deals (Trades & Gifts) and
+  // the copies leave the collection, with Undo. One copy; on a stack, one or all of
+  // them, or some of one group (StackCopies).
+  const sellCopies = (ids) => {
+    setSellChoice(false);
+    setDeleteChoice(false);
+    if (ids.length) setSelling(ids);
+  };
+  const handleSell = () => {
+    if (isStack) { setDeleteChoice(false); setSellChoice(true); return; }
+    sellCopies([targetEntryId]);
+  };
+  const afterSale = (result) => {
+    if (result && result.undone) { onUpdate && onUpdate(); return; }
+    const sold = (selling || []).map(Number);
+    const left = members.filter(id => !sold.includes(Number(id)));
+    if (!left.length) {
+      onDeleted && onDeleted(targetEntryId);
+      onUpdate && onUpdate();
+      onClose();
+      return;
+    }
+    dropMembers(members.filter(id => sold.includes(Number(id))));
+    hasToggledRef.current = true;
+    onUpdate && onUpdate();
   };
 
   // −/+ on a group of copies: remove one like them (to the trash), or add one
@@ -651,10 +696,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
         const res = await fetch(`/api/collection/${one}`, { method: 'DELETE' });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const left = members.filter(id => id !== one);
-        card.member_ids = left;
-        card.quantity = left.length;
-        setMembers(left);
+        dropMembers([one]);
         showToast && showToast(t('stack.removedOne'), undoToast(data.trash_batch && { kind: 'trash', batch: data.trash_batch },
           { showToast, t, onDone: () => onUpdate && onUpdate() }));
       } else {
@@ -1073,7 +1115,8 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
                 <StackCopies copies={copies || []} game={activeCard.game || activeCard.supertype} busy={busy}
                   onAdjust={adjustGroup}
                   onEditGroup={(group) => startEdit(group.ids)}
-                  onSplit={(ids, n) => startEdit(ids, n)} />
+                  onSplit={(ids, n) => startEdit(ids, n)}
+                  onSell={(ids, n) => sellCopies(pickSome(ids, n))} />
               )}
 
               {/* For trade: a toggle on one copy, a count on a stack. */}
@@ -1314,6 +1357,18 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
                 </div>
               )}
 
+              {sellChoice && (
+                <div role="alertdialog" aria-label={t('stack.sellWhich')} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', border: '1px solid var(--accent-yellow)', borderRadius: 'var(--radius-sm)', padding: '0.7rem' }}>
+                  <strong style={{ fontSize: '0.85rem', color: 'var(--text-strong)' }}>{t('stack.sellWhich')}</strong>
+                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => sellCopies([pickOne()].filter(Boolean))}>{t('stack.sellOne')}</button>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => sellCopies(members)}>{t('stack.sellAll', { count: members.length })}</button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSellChoice(false)}>{t('common.cancel')}</button>
+                  </div>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{t('stack.sellSomeHint')}</span>
+                </div>
+              )}
+
               {/* Main Actions Row: Edit Card + Icon buttons for Favorite & Delete */}
               <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.25rem', alignItems: 'center', flexWrap: 'wrap' }}>
                 <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => startEdit()}>
@@ -1351,6 +1406,17 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
 
                 <button
                   type="button"
+                  className="btn btn-secondary btn-icon-only"
+                  style={{ borderRadius: 'var(--radius-sm)', padding: '0.6rem' }}
+                  onClick={handleSell}
+                  title={t('sale.sellCard')}
+                  aria-label={t('sale.sellCard')}
+                >
+                  <Coins size={16} />
+                </button>
+
+                <button
+                  type="button"
                   className="btn btn-danger btn-icon-only"
                   style={{ borderRadius: 'var(--radius-sm)', padding: '0.6rem' }}
                   onClick={handleDelete}
@@ -1367,6 +1433,10 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
 
       {isFullScreen && (
         <CardImageZoom card={faceCard} onClose={() => setIsFullScreen(false)} />
+      )}
+      {selling && (
+        <SellCopiesDialog entryIds={selling} showToast={showToast}
+          onDone={afterSale} onClose={() => setSelling(null)} />
       )}
     </>
   );

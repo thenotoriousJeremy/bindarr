@@ -41,6 +41,7 @@ import PackPriceSplitter from './PackPriceSplitter';
 import CardImage from './CardImage';
 import MultiSelectDropdown from './MultiSelectDropdown';
 import BulkEditDialog from './BulkEditDialog';
+import SellCopiesDialog from './SellCopiesDialog';
 import CollectionTable from './CollectionTable';
 import SavedViews from './SavedViews';
 import TagManager from './TagManager';
@@ -342,6 +343,7 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
   const [showFilters, setShowFilters] = useState(false);
   const [showTagManager, setShowTagManager] = useState(false);
   const [bulkEditing, setBulkEditing] = useState(false);
+  const [bulkSelling, setBulkSelling] = useState(false);
 
   // Search & Filter state
   const [searchFilter, setSearchFilter] = useState(() => initial('searchFilter'));
@@ -1157,6 +1159,7 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
         >
           <BarDivider />
           <button className="btn btn-primary" style={barButton} disabled={!selectedIds.size} onClick={() => setBulkEditing(true)}>{t('bulk.edit')}</button>
+          <button className="btn btn-secondary" style={barButton} disabled={!selectedIds.size} onClick={() => setBulkSelling(true)}>{t('sale.sell')}</button>
           <button className="btn btn-danger" style={barButton} disabled={!selectedIds.size} onClick={() => runBulk('delete', null, t('bulk.confirmDelete', { count: selectedIds.size }))}>{t('bulk.delete')}</button>
           <button className="btn btn-secondary" style={barButton} disabled={!selectedIds.size} onClick={() => runBulk('trade', null)}>{t('bulk.markTrade')}</button>
           <button className="btn btn-secondary" style={barButton} disabled={!selectedIds.size} onClick={() => runBulk('untrade', null)}>{t('bulk.untrade')}</button>
@@ -1269,6 +1272,15 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
           showToast={showToast}
           onClose={() => setBulkEditing(false)}
           onApplied={(result) => { if (!result || !result.undone) clearSelection(); refresh(); reloadTags(); }}
+        />
+      )}
+
+      {bulkSelling && (
+        <SellCopiesDialog
+          entryIds={[...selectedIds]}
+          showToast={showToast}
+          onClose={() => setBulkSelling(false)}
+          onDone={(result) => { if (!result || !result.undone) clearSelection(); refresh(); }}
         />
       )}
 
