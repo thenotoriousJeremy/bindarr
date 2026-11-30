@@ -66,6 +66,13 @@ async function authenticateToken(req, res, next) {
       api_key: session.api_key || '',
       oidc_sub: session.oidc_sub || null,
       nav_tabs: session.nav_tabs ?? null,
+      // How the owner values copies (shared/copyAttributes.mjs valuationOf), read by
+      // every total and by an add's default price paid. Selected above for that,
+      // and GET /me reports them from here, so leaving them off read every account
+      // as the defaults whatever it had saved.
+      value_by_condition: session.value_by_condition,
+      condition_factors: session.condition_factors ?? null,
+      default_price_paid: session.default_price_paid,
       via_api_key: viaApiKey
     };
     // Which session this is, for the routes that end it (logout) or keep it while
