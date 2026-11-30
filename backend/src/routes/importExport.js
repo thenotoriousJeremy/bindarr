@@ -1,109 +1,57 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
-const { parseThirdPartyCSV, parseManaboxText, isWishlistRow } = require('../utils/csvMappers');
-const { wantCards } = require('../utils/defaultWishlist');
+const { parseManaboxText, PRESETS } = require('../utils/csvMappers');
 const scryfallApi = require('../scryfallApi');
-const { generateExportCSV } = require('../utils/csvExporters');
+const { generateExportCSV, EXPORT_FORMATS } = require('../utils/csvExporters');
 const { resolveCardPrice } = require('../utils/priceHelpers');
 const { isBinderType } = require('../utils/compartmentSort');
-const cardApi = require('../utils/cardApi');
 const games = require('../utils/games');
-const pokemonProvider = require('../utils/pokemonProvider');
-const languages = require('../utils/languages');
-const { matcher, normName } = require('../utils/setCatalogueMatch');
-const { importLimiter } = require('../middleware/auth');
+const { importLimiter, importPreviewLimiter } = require('../middleware/auth');
 const { MAX_QUANTITY, clampImportQuantity } = require('../utils/requestBounds');
-const { readAddedAt } = require('./collection/shared');
+const pipeline = require('../utils/importPipeline');
 
-// Every row can cost a provider lookup and the whole file is written in one
-// transaction, so a file has to be bounded. Bigger collections import in parts.
-const MAX_IMPORT_ROWS = 5000;
+const { MAX_IMPORT_ROWS, MAX_IMPORT_COPIES } = pipeline;
+// Rows of no copies do not count against MAX_IMPORT_ROWS (Dreamborn's export
+// lists every card, owned or not), but a file is not read without end either.
+const MAX_FILE_ROWS = 20 * MAX_IMPORT_ROWS;
 const tooManyRows = (res, count) => res.status(413).json({
   error: `Too many rows (${count}). Import at most ${MAX_IMPORT_ROWS} at a time.`,
   code: 'import_too_many_rows',
   params: { count, max: MAX_IMPORT_ROWS },
 });
-// And so do the copies: a copy is a row (#64), so five thousand rows of 9,999
-// is fifty million INSERTs, all made while the import's transaction holds the
-// database. This many takes a few seconds.
-const MAX_IMPORT_COPIES = 50000;
-
-// Turn an imported row into a card that is really in card_cache, or null.
-//
-// This used to mint an id from the row itself — `<set>-<number>`, or the name as
-// a slug when no set/number columns were found — and insert a placeholder
-// card_cache row with no image and the file's price. No provider ever saw it, so
-// the card showed blank art and $0.00 forever, and the TCGCSV sweep, which prices
-// by set and number, skipped it (#75). A row is now imported only when the
-// provider that minted its id, or the configured Pokémon provider by set and
-// number, actually has the card. A name alone is never enough: it names every
-// printing of the card.
-async function resolveImportedCard(item, user, setsFor) {
-  const id = item.card_id || item.id;
-  // The id says which game a row is before the file's Game column does: Bindarr's
-  // own CSV export carried no Game column at all until the registry change, so
-  // every Magic and Lorcana row in an older backup reads as Pokémon.
-  const game = cardApi.gameOf(id, item.game) || games.parseGame(item.game);
-  if (!game) return null;
-  if (id) {
-    if (await db.get(`SELECT id FROM card_cache WHERE id = ?`, [id])) return id;
-    const card = await cardApi.getCardById(id, { game, tcgApiKey: user.tcg_api_key }).catch(() => null);
-    if (card) return card.id;
-  }
-
-  const number = String(item.collector_number || item.number || '').split('/')[0].trim();
-  const set = item.set_code || item.set_id || item.set_name;
-  // MTG set+number rows were already asked of Scryfall in one batch (see the
-  // route); one that reaches here is a printing Scryfall does not have.
-  if (game === 'mtg' || !number || !set) return null;
-
-  // Every game but Pokémon has one provider, and it searches by set + number.
-  if (game !== 'pokemon') {
-    const api = await cardApi.apiForGame(game);
-    if (!api) return null;
-    const { cards } = await api.searchCards({ set, number, limit: 250 });
-    return pick(cards, item.name);
-  }
-
-  const lang = languages.toCode(item.language || 'English');
-  const api = await pokemonProvider.apiFor(lang);
-  // The file's set column, as the provider that will be asked numbers it: a
-  // pokemontcg.io export says sv1 where TCGdex says sv01, and many apps write the
-  // set NAME there instead of any code.
-  const setRow = (await setsFor(api, lang))(set, item.set_name || set);
-  if (!setRow) return null;
-  const { cards } = await api.searchCards({ set: setRow.id, number, lang, apiKey: user.tcg_api_key, limit: 250 });
-  return pick(cards, item.name);
-}
-
-// The one card a set+number search means: the only result, or the only one with
-// the row's name. Anything else is ambiguous and is not guessed at.
-function pick(cards = [], name) {
-  const named = cards.filter(c => normName(c.name) === normName(name));
-  const card = named.length === 1 ? named[0] : (cards.length === 1 ? cards[0] : null);
-  return card ? card.id : null;
-}
-
-// Rows that name the same printing are resolved once.
-const importKey = (item) => JSON.stringify([item.card_id || item.id, item.game, item.set_code || item.set_id,
-  item.set_name, item.collector_number || item.number, item.language, item.name]);
 
 // Export endpoint. `entryIds`, when given, narrows it to those collection rows
 // in that order (POST /export below); the columns are the same either way.
+//
+// `ecosystem` picks the CSV layout (utils/csvExporters): Bindarr's own, a row per
+// copy carrying everything a copy can say, or another app's import format, with
+// identical copies on one line. `format=json` is Bindarr's own JSON.
 async function sendExport(req, res, entryIds = null) {
   const { format = 'csv', ecosystem = 'internal' } = req.query;
-  const targetFormat = (ecosystem || format || 'internal').toLowerCase();
+  const targetFormat = String(ecosystem || format || 'internal').toLowerCase();
+  const asJson = String(format).toLowerCase() === 'json';
+  if (!asJson && !Object.prototype.hasOwnProperty.call(EXPORT_FORMATS, targetFormat)) {
+    return res.status(400).json({ error: `Unknown export format. One of: ${Object.keys(EXPORT_FORMATS).join(', ')}` });
+  }
 
   try {
     const query = `
-      SELECT 
+      SELECT
+        c.id AS entry_id,
         c.quantity,
         c.condition,
         c.printing,
         c.language,
         c.purchase_price,
         c.added_at,
+        c.notes,
+        c.is_trade,
+        c.favorite,
+        c.signed,
+        c.altered,
+        c.misprint,
+        c.proxy,
         cc.id as card_id,
         cc.game,
         cc.name as name,
@@ -114,14 +62,19 @@ async function sendExport(req, res, entryIds = null) {
         cc.set_name,
         cc.number as collector_number,
         cc.image_url,
+        cc.tcgplayer_product_id,
         c.grader,
         c.grade,
+        c.cert_number,
         c.market_value,
+        c.market_value_source,
+        c.market_value_at,
         cc.price_trend,
         cc.price_normal,
         cc.price_holofoil,
         cc.price_reverse_holofoil,
         cc.price_1st_edition,
+        cc.price_etched,
         l.name as location_name,
         l.type as location_type,
         cp.idx as compartment_idx,
@@ -133,19 +86,31 @@ async function sendExport(req, res, entryIds = null) {
       LEFT JOIN locations l ON c.location_id = l.id
       LEFT JOIN compartments cp ON c.compartment_id = cp.id
       WHERE c.user_id = ? AND c.list_type = 'collection'
-      ${entryIds ? 'ORDER BY sel.key' : ''}
+      ORDER BY ${entryIds ? 'sel.key' : 'c.id'}
     `;
     const raw = await db.all(query, entryIds ? [JSON.stringify(entryIds), req.user.id] : [req.user.id]);
-    // market_price used to be cc.price_trend flat, which exported the wrong number
-    // for every foil, every 1st Edition and every slab — the same three cases
-    // resolveCardPrice exists to get right. An export that disagrees with the
-    // dashboard is worse than no export: it is a spreadsheet someone will trust.
-    // price_trend is destructured OUT along with the per-printing columns: the CSV
-    // strategies read `item.price_trend || item.market_price`, so leaving it in
-    // would win over the resolved number and export the raw price anyway.
-    const rows = raw.map(({ price_trend, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, ...keep }) => ({
+    // Each copy's tags, by name: names are what another install (or this one, after
+    // a tag is renamed) can match, where ids mean nothing.
+    const tagsOf = new Map();
+    for (const link of await db.all(
+      `SELECT ct.collection_id, t.name FROM collection_tags ct JOIN tags t ON t.id = ct.tag_id
+        WHERE t.user_id = ? ORDER BY t.name COLLATE NOCASE`,
+      [req.user.id]
+    )) {
+      if (!tagsOf.has(link.collection_id)) tagsOf.set(link.collection_id, []);
+      tagsOf.get(link.collection_id).push(link.name);
+    }
+    // market_price is the market's price for the copy's finish (resolveCardPrice,
+    // the copy's own value left out); market_value is the value the owner set on the
+    // copy, which is what a round trip has to carry back. It used to be
+    // cc.price_trend flat, which exported the wrong number for every foil, every 1st
+    // Edition and every slab. price_trend is destructured OUT along with the
+    // per-printing columns: the CSV strategies read `item.price_trend ||
+    // item.market_price`, so leaving it in would win over the resolved number.
+    const rows = raw.map(({ price_trend, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_etched, entry_id, ...keep }) => ({
       ...keep,
-      market_price: resolveCardPrice({ price_trend, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, ...keep }),
+      market_price: resolveCardPrice({ price_trend, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_etched, ...keep, market_value: null }),
+      tags: tagsOf.get(entry_id) || [],
       // The two sub-location columns the exporters read. They used to be selected
       // straight off the collection table as sub_location_1/2 — columns db.js has
       // DROPPED the table to remove, so every export answered
@@ -157,16 +122,16 @@ async function sendExport(req, res, entryIds = null) {
       sub_location_2: keep.position >= 1000 ? String(Math.floor(keep.position / 1000)) : '',
     }));
 
-    if (format.toLowerCase() === 'json') {
+    if (asJson) {
       res.setHeader('Content-Type', 'application/json');
-      res.setHeader('Content-Disposition', `attachment; filename=pokedexrr_collection_${targetFormat}.json`);
+      res.setHeader('Content-Disposition', `attachment; filename=bindarr_collection_${targetFormat}.json`);
       return res.json(rows);
     }
 
     const csvContent = generateExportCSV(rows, targetFormat);
 
     res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', `attachment; filename=pokedexrr_collection_${targetFormat}.csv`);
+    res.setHeader('Content-Disposition', `attachment; filename=bindarr_collection_${targetFormat}.csv`);
     res.send(csvContent);
   } catch (error) {
     // The detail is SQLite's, and stays in the log.
@@ -189,9 +154,70 @@ router.post('/export', (req, res) => {
   return sendExport(req, res, ids);
 });
 
-// Import endpoint
-router.post('/import', importLimiter, async (req, res) => {
-  const { format = 'internal', data } = req.body;
+// The card picked for each row a preview showed, as { key: card id } (see
+// utils/importPipeline keyOf): { value: Map } or { error }.
+const CHOICE_KEY = /^[0-9a-z]{1,16}$/;
+function readChoices(raw) {
+  if (raw == null) return { value: new Map() };
+  if (typeof raw !== 'object' || Array.isArray(raw)) return { error: 'choices must map each row key to a card id' };
+  const entries = Object.entries(raw);
+  if (entries.length > MAX_IMPORT_ROWS * 2) return { error: 'Too many choices' };
+  const value = new Map();
+  for (const [key, cardId] of entries) {
+    if (!CHOICE_KEY.test(key) || typeof cardId !== 'string' || !cardId || cardId.length > 200) {
+      return { error: 'choices must map each row key to a card id' };
+    }
+    value.set(key, cardId);
+  }
+  return { value };
+}
+
+const plural = (n, one, many) => (n === 1 ? one : many);
+
+// The import's summary, in English for logs, scripts and older clients; the app
+// words its own from the counts beside it.
+function importMessage({ count, wishlisted, noCopies, clamped, undated, unresolved, certConflicts, tagsCreated }) {
+  const empty = noCopies
+    ? ` ${noCopies} ${plural(noCopies, 'row', 'rows')} with a quantity of 0 (or none readable) ${plural(noCopies, 'was', 'were')} skipped.`
+    : '';
+  const adjusted = clamped
+    ? ` ${clamped} ${plural(clamped, 'row', 'rows')} had a quantity outside 1–${MAX_QUANTITY} and ${plural(clamped, 'was', 'were')} imported with the nearest number in range.`
+    : '';
+  const undatedText = undated
+    ? ` ${undated} ${plural(undated, 'row', 'rows')} had a date added that is not a date (or is in the future) and ${plural(undated, 'was', 'were')} dated today.`
+    : '';
+  // Named, not just counted: the list is what lets the user fix the file.
+  const examples = unresolved.slice(0, 5).map(r => [r.name, r.set, r.number && `#${r.number}`].filter(Boolean).join(' ')).join(', ');
+  const skipped = unresolved.length
+    ? ` ${unresolved.length} ${plural(unresolved.length, 'row', 'rows')} could not be matched to a card and ${plural(unresolved.length, 'was', 'were')} skipped (${examples}${unresolved.length > 5 ? ', …' : ''}). Check their set and card number, then import them again.`
+    : '';
+  const slabs = certConflicts.length
+    ? ` ${certConflicts.length} graded ${plural(certConflicts.length, 'card', 'cards')} named a cert number already in your collection (or earlier in the file) and ${plural(certConflicts.length, 'was', 'were')} skipped (${certConflicts.slice(0, 5).map(c => `${c.grader} ${c.cert}`).join(', ')}).`
+    : '';
+  const onWishlist = wishlisted
+    ? ` ${wishlisted} wishlist ${plural(wishlisted, 'card', 'cards')} went on your Wishlist.`
+    : '';
+  const tags = tagsCreated ? ` ${tagsCreated} new ${plural(tagsCreated, 'tag was', 'tags were')} created.` : '';
+  return `Successfully imported ${count} items.${onWishlist}${tags}${empty}${adjusted}${undatedText}${skipped}${slabs}`;
+}
+
+// Import endpoint: a card list merged into the collection.
+//
+//   { format, data }    json (Bindarr's own), manabox (a decklist's text), or csv
+//                       (any other value), read by utils/csvMappers
+//   preview: true       read and resolve every row, write nothing, and answer what
+//                       the import would do (utils/importPipeline describeImport)
+//   preset              the app a CSV came from, when its header row is not enough
+//   mapping, game       which column is which ({ field: header }), and the game of
+//                       rows that name none, for a CSV no preset knows
+//   choices             { key: card id }: the cards a preview found, and the one
+//                       picked for each ambiguous row
+// A preview is counted against a budget of its own (importPreviewLimiter); the
+// import it leads to against the import budget, as every import was. Each limiter
+// skips the other's requests.
+router.post('/import', importLimiter, importPreviewLimiter, async (req, res) => {
+  const body = req.body || {};
+  const { format = 'internal', data } = body;
   if (!data) {
     return res.status(400).json({ error: 'No data provided', code: 'import_empty' });
   }
@@ -199,178 +225,64 @@ router.post('/import', importLimiter, async (req, res) => {
   if (typeof format !== 'string') {
     return res.status(400).json({ error: 'format must be text' });
   }
+  const preview = body.preview === true;
+  const choices = readChoices(body.choices);
+  if (choices.error) return res.status(400).json({ error: choices.error, code: 'import_invalid' });
+  if (body.preset != null && body.preset !== '' && (typeof body.preset !== 'string' || !Object.prototype.hasOwnProperty.call(PRESETS, body.preset))) {
+    return res.status(400).json({ error: `Unknown preset. One of: ${Object.keys(PRESETS).join(', ')}`, code: 'import_invalid' });
+  }
+  if (body.game != null && body.game !== '' && !games.isGame(body.game)) {
+    return res.status(400).json({ error: 'Unknown game', code: 'import_invalid' });
+  }
 
   try {
-    let rawItems = [];
-    let unmatchedCount = 0;
-    const formatKey = format.toLowerCase();
-    if (formatKey === 'json') {
-      try {
-        rawItems = typeof data === 'string' ? JSON.parse(data) : data;
-      } catch {
-        return res.status(400).json({ error: 'data is not valid JSON' });
-      }
-    } else if (formatKey === 'manabox') {
-      rawItems = parseManaboxText(data);
-      if (rawItems.length === 0) {
-        return res.status(400).json({ error: 'No ManaBox cards found', code: 'manabox_empty' });
-      }
-      if (rawItems.length > MAX_IMPORT_ROWS) return tooManyRows(res, rawItems.length);
+    const file = pipeline.readImportFile({ format, data, preset: body.preset || null, mapping: body.mapping || null, game: body.game || null });
+    if (file.error) return res.status(file.error.status).json(file.error.body);
 
-      const { cards, pairs } = await scryfallApi.bulkFetchByIdentifier(rawItems.map(item => ({
-        ...item,
-        set_id: item.set_code,
-        number: item.collector_number
-      })));
-      await scryfallApi.cacheCards(cards);
-
-      unmatchedCount = rawItems.length - pairs.length;
-      rawItems = pairs.map(({ row, card }) => ({ ...row, card_id: card.id }));
-      if (rawItems.length === 0) {
-        return res.status(400).json({ error: 'No ManaBox cards matched Scryfall', code: 'manabox_no_match' });
-      }
-    } else {
-      let lines = [];
-      if (typeof data === 'string') {
-        lines = data.replace(/^\uFEFF/, '').split('\n').map(l => l.trim()).filter(Boolean);
-      }
-      // Excel's delimiter hint ("sep=,"), which Dragon Shield writes above its
-      // header row. Read as the header, it left every column unnamed.
-      const sep = (lines[0] || '').match(/^"?sep=(.)"?$/i);
-      if (sep) lines.shift();
-      const delimiter = sep ? sep[1] : ',';
-      if (lines.length <= 1) {
-        return res.status(400).json({ error: 'CSV file is empty or missing headers', code: 'csv_no_headers' });
-      }
-
-      const parseCSVLine = (line) => {
-        const result = [];
-        let current = '';
-        let inQuotes = false;
-        for (let i = 0; i < line.length; i++) {
-          const char = line[i];
-          if (char === '"') {
-            inQuotes = !inQuotes;
-          } else if (char === delimiter && !inQuotes) {
-            result.push(current.trim());
-            current = '';
-          } else {
-            current += char;
-          }
-        }
-        result.push(current.trim());
-        return result;
-      };
-
-      const headers = parseCSVLine(lines[0]).map(h => h.replace(/^"|"$/g, ''));
-      const parsedRows = [];
-
-      for (let i = 1; i < lines.length; i++) {
-        const values = parseCSVLine(lines[i]).map(v => v.replace(/^"|"$/g, ''));
-        if (values.length < headers.length) continue;
-
-        const rowObj = {};
-        headers.forEach((h, idx) => {
-          rowObj[h] = values[idx];
-        });
-        parsedRows.push(rowObj);
-      }
-
-      rawItems = parseThirdPartyCSV(parsedRows, format);
+    // A CSV whose columns no preset knows and no mapping names: the preview asks
+    // which is which. An import sent without asking reads it as it always did, and
+    // reports the rows it could not match.
+    if (file.needsMapping && preview) {
+      return res.json({
+        preview: true, kind: file.kind, needs_mapping: true,
+        headers: file.headers, columns: file.columns, samples: file.samples, detected: file.detected, preset: file.preset,
+      });
     }
 
-    if (!Array.isArray(rawItems) || !rawItems.every(item => item && typeof item === 'object' && !Array.isArray(item))) {
-      return res.status(400).json({ error: 'Invalid data payload', code: 'import_invalid' });
+    let items = file.items.map(pipeline.normalizeItem);
+    if (items.length > MAX_FILE_ROWS) return tooManyRows(res, items.length);
+    const noCopies = items.filter(item => !(pipeline.statedCopies(item) >= 1)).length;
+    items = items.filter(item => pipeline.statedCopies(item) >= 1);
+    if (items.length === 0 && noCopies) {
+      return res.status(400).json({ error: 'No rows to import: no row has a quantity of 1 or more.', code: 'import_no_copies' });
     }
-    if (rawItems.length > MAX_IMPORT_ROWS) return tooManyRows(res, rawItems.length);
-
-    // Bindarr's JSON backup carries no game, but its card ids do: without this an
-    // MTG or Lorcana backup was restored with every copy filed as Pokémon.
-    rawItems = rawItems.map(item => (item && typeof item === 'object'
-      ? { ...item, game: cardApi.gameOf(item.card_id || item.id, item.game) }
-      : item));
-
-    // A row stating zero copies (or a quantity nobody can read) names a card the
-    // file's owner does not have. `|| 1` below used to import one copy of it.
-    const stated = (item) => (item.quantity == null || item.quantity === '' ? 1 : parseInt(item.quantity, 10));
-    const noCopies = rawItems.filter(item => !(stated(item) >= 1)).length;
-    rawItems = rawItems.filter(item => stated(item) >= 1);
-    if (rawItems.length === 0 && noCopies) {
-      return res.status(400).json({ error: 'No rows to import: no row has a quantity of 1 or more.' });
-    }
+    if (items.length > MAX_IMPORT_ROWS) return tooManyRows(res, items.length);
 
     // Before any row is looked up, so a file that asks for too many copies costs
     // no provider requests either.
-    const totalCopies = rawItems.reduce((n, item) => n + clampImportQuantity(item && item.quantity).copies, 0);
+    const totalCopies = items.reduce((n, item) => n + clampImportQuantity(item.quantity).copies, 0);
     if (totalCopies > MAX_IMPORT_COPIES) {
       return res.status(413).json({ error: `Too many copies (${totalCopies}). Import at most ${MAX_IMPORT_COPIES} at a time.` });
     }
 
-    // Resolved before the transaction, not inside it: resolving can mean a
-    // provider request per row, and a write transaction must not wait on the
-    // network. Identical rows are asked about once.
-    // ponytail: sequential, one lookup per distinct printing; bounded concurrency
-    // if large imports prove too slow.
-    const setMatchers = new Map();
-    const setsFor = async (api, lang) => {
-      if (!setMatchers.has(lang)) {
-        // The provider's own set list, so the id handed back is one its search
-        // understands. pokemontcg.io has no listing; it fills `sets` instead.
-        const sets = await api.listSets(lang)
-          .catch(() => db.all(`SELECT id, name FROM sets WHERE game = 'pokemon'`));
-        setMatchers.set(lang, matcher(sets));
-      }
-      return setMatchers.get(lang);
-    };
-    const resolved = new Map();
+    const resolved = await pipeline.resolveItems(items, req.user, choices.value);
+    const plan = await pipeline.planImport(items, resolved, req.user);
+    if (preview) return res.json(await pipeline.describeImport(file, plan, req.user, { noCopies }));
 
-    // MTG set+number rows (Moxfield, Deckbox, Archidekt exports) go to Scryfall's
-    // collection endpoint 75 at a time, so a large file costs a few requests
-    // rather than one per row. Rows already cached (a ManaBox import, a backup)
-    // are skipped; a failure leaves the rows to be reported as unresolved.
-    const mtgRows = [];
-    for (const item of rawItems) {
-      const id = item.card_id || item.id;
-      const set = item.set_code || item.set_id;
-      const number = String(item.collector_number || item.number || '').trim().replace(/^0+(?=\d)/, '');
-      // A Scryfall id (ManaBox, Archidekt) names the printing outright, so that
-      // row is asked for by id in the same batch, set and number or not.
-      const scryfallId = /^mtg-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || '');
-      if (item.game !== 'mtg' || (!scryfallId && (!set || !number))) continue;
-      if (id && await db.get(`SELECT id FROM card_cache WHERE id = ?`, [id])) continue;
-      mtgRows.push({ ...item, set_id: set, number, key: importKey(item) });
-    }
-    if (mtgRows.length) {
-      try {
-        const { cards, pairs } = await scryfallApi.bulkFetchByIdentifier(mtgRows);
-        await scryfallApi.cacheCards(cards);
-        for (const { row, card } of pairs) resolved.set(row.key, card.id);
-      } catch (e) {
-        console.warn(`Import: Scryfall lookup failed: ${e.message}`);
+    // Rows not imported, by name: unmatched ones and ambiguous ones nobody picked a
+    // card for.
+    const unresolved = [
+      ...plan.unmatched.map(r => ({ row: r.row, name: r.name, set: r.set, number: r.number, quantity: r.quantity, reason: r.reason })),
+      ...[...plan.ambiguous.values()].map(g => ({ row: g.rows[0], name: g.name, set: g.set || g.set_name, number: g.number, quantity: g.quantity, reason: 'ambiguous' })),
+    ];
+    if (plan.owned.length === 0 && plan.wanted.length === 0) {
+      if (plan.certConflicts.length) {
+        return res.status(409).json({
+          error: 'Every graded card in the file is already in your collection under its cert number.',
+          code: 'import_certs_owned', cert_conflicts: plan.certConflicts, unresolved,
+        });
       }
-    }
-
-    const toImport = [];
-    const unresolved = [];
-    for (const item of rawItems) {
-      const key = importKey(item);
-      if (!resolved.has(key)) {
-        resolved.set(key, await resolveImportedCard(item, req.user, setsFor).catch((e) => {
-          console.warn(`Import: could not resolve ${item.name || item.card_id}: ${e.message}`);
-          return null;
-        }));
-      }
-      const cardId = resolved.get(key);
-      if (cardId) toImport.push({ item, cardId });
-      else unresolved.push({
-        name: item.name || '',
-        set: item.set_code || item.set_id || item.set_name || '',
-        number: item.collector_number || item.number || '',
-        quantity: clampImportQuantity(item.quantity).copies,
-      });
-    }
-
-    if (toImport.length === 0) {
+      if (file.kind === 'text') return res.status(400).json({ error: 'No ManaBox cards matched Scryfall', code: 'manabox_no_match', unresolved });
       return res.status(400).json({
         error: 'None of the rows could be matched to a card. Each row needs a set and a card number (or a Bindarr card ID).',
         code: 'import_no_match',
@@ -378,88 +290,26 @@ router.post('/import', importLimiter, async (req, res) => {
       });
     }
 
-    // Each copy is filed under the game of the card it resolved to, not the
-    // file's Game column — which older exports did not have, so it defaulted
-    // every Magic and Lorcana row to Pokémon.
-    const gameOfCard = new Map();
-    for (const { cardId } of toImport) {
-      if (gameOfCard.has(cardId)) continue;
-      const row = await db.get(`SELECT game FROM card_cache WHERE id = ?`, [cardId]);
-      gameOfCard.set(cardId, (row && games.isGame(row.game) && row.game) || cardApi.gameOf(cardId) || games.LEGACY_GAME);
-    }
-
-    let importedCount = 0;
-    let clampedRows = 0;
-    let undatedRows = 0;
-    let wishlisted = 0;
-    // A wishlist row (an older Bindarr file's wanted card) goes on the default
-    // Wishlist, its quantity the copies wanted, rather than becoming copies.
-    const wanted = toImport.filter(({ item }) => isWishlistRow(item));
-    const owned = toImport.filter(({ item }) => !isWishlistRow(item));
-
-    await db.withTransaction(async () => {
-      if (wanted.length) {
-        const result = await wantCards(req.user.id, wanted.map(({ item, cardId }) => ({
-          card_id: cardId,
-          quantity: clampImportQuantity(item.quantity).copies,
-          notes: typeof item.notes === 'string' ? item.notes : '',
-        })));
-        wishlisted = result.added + result.merged;
-      }
-      for (const { item, cardId } of owned) {
-        // A copy is a row, never a quantity on one row: a stacked row cannot be
-        // filed into separate slots or lent to a deck one copy at a time (#64).
-        // Backups and third-party CSVs still carry a quantity column, so expand
-        // it here, the same way POST /collection does — clamped into range
-        // rather than refused, so one odd cell does not sink the file.
-        const { copies, clamped } = clampImportQuantity(item.quantity);
-        if (clamped) clampedRows++;
-        // The date the file says the copy was added (a Bindarr export, CSV or JSON,
-        // carries it), read the way an edit reads one; without a usable one, now.
-        // A bad cell does not sink the file, as with quantities.
-        const added = item.added_at == null || item.added_at === '' ? null : readAddedAt(String(item.added_at));
-        if (added && added.error) undatedRows++;
-        const addedAt = added && !added.error ? added.value : null;
-        for (let i = 0; i < copies; i++) {
-          await db.run(
-            `INSERT INTO collection
-             (card_id, user_id, quantity, condition, printing, language, purchase_price, game, added_at)
-             VALUES (?, ?, 1, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))`,
-            [
-              cardId,
-              req.user.id,
-              item.condition || 'Near Mint',
-              item.printing || 'Normal',
-              item.language || 'English',
-              item.purchase_price || 0,
-              gameOfCard.get(cardId),
-              addedAt
-            ]
-          );
-          importedCount++;
-        }
-      }
+    const written = await pipeline.writeImport(req.user, plan, { ownFormat: file.ownFormat });
+    return res.json({
+      success: true,
+      count: written.count,
+      wishlisted: written.wishlisted,
+      clamped: plan.clamped,
+      undated: plan.undated,
+      unresolved,
+      cert_conflicts: plan.certConflicts,
+      tags_created: written.tagsCreated,
+      tags_skipped: written.tagsSkipped,
+      skipped_zero: noCopies,
+      // The history batch of the copies made: POST /collection/history/:batch/undo
+      // takes the whole import back out.
+      batch_id: written.batchId,
+      message: importMessage({
+        count: written.count, wishlisted: written.wishlisted, noCopies, clamped: plan.clamped, undated: plan.undated,
+        unresolved, certConflicts: plan.certConflicts, tagsCreated: written.tagsCreated,
+      }),
     });
-
-    const unmatched = unmatchedCount ? ` ${unmatchedCount} unmatched ManaBox printings were skipped.` : '';
-    const empty = noCopies
-      ? ` ${noCopies} row${noCopies === 1 ? '' : 's'} with a quantity of 0 (or none readable) ${noCopies === 1 ? 'was' : 'were'} skipped.`
-      : '';
-    const adjusted = clampedRows
-      ? ` ${clampedRows} row${clampedRows === 1 ? '' : 's'} had a quantity outside 1–${MAX_QUANTITY} and ${clampedRows === 1 ? 'was' : 'were'} imported with the nearest number in range.`
-      : '';
-    const undated = undatedRows
-      ? ` ${undatedRows} row${undatedRows === 1 ? '' : 's'} had a date added that is not a date (or is in the future) and ${undatedRows === 1 ? 'was' : 'were'} dated today.`
-      : '';
-    // Named, not just counted: the list is what lets the user fix the file.
-    const examples = unresolved.slice(0, 5).map(r => [r.name, r.set, r.number && `#${r.number}`].filter(Boolean).join(' ')).join(', ');
-    const skipped = unresolved.length
-      ? ` ${unresolved.length} row${unresolved.length === 1 ? '' : 's'} could not be matched to a card and ${unresolved.length === 1 ? 'was' : 'were'} skipped (${examples}${unresolved.length > 5 ? ', …' : ''}). Check their set and card number, then import them again.`
-      : '';
-    const onWishlist = wishlisted
-      ? ` ${wishlisted} wishlist card${wishlisted === 1 ? '' : 's'} went on your Wishlist.`
-      : '';
-    return res.json({ success: true, count: importedCount, wishlisted, clamped: clampedRows, undated: undatedRows, unresolved, message: `Successfully imported ${importedCount} items.${onWishlist}${unmatched}${empty}${adjusted}${undated}${skipped}` });
   } catch (error) {
     console.error('Import failed:', error);
     return res.status(500).json({ error: 'Import failed', code: 'import_failed' });
