@@ -63,7 +63,12 @@ Prices are stored in the currency they were quoted in. **Settings → Preference
 
 Owned and decked cards are re-priced automatically once their price is over three days old. **Admin → Instance Settings → Refresh prices** sets how often that runs: daily (default), every 3 days, weekly, every 30 days, or never. A card from a set you own nothing in has no price until one is fetched.
 
-**Graded slabs:** each copy can carry its own value, which replaces the market price in totals, sorting and exports. For Pokémon slabs, add a [PokemonPriceTracker](https://www.pokemonpricetracker.com/api) key in **Settings → API Keys** and **Fetch graded price** fills in recent eBay sales at that grade. It looks up one card per press, to stay inside the free tier.
+**Graded slabs and sold prices:** each copy can carry its own value, which replaces the market price in totals, sorting and exports. For Pokémon, **Settings → API Keys** fills one in from what cards actually sold for, from one of two services (**Graded and sold prices from**):
+
+- [PokemonPriceTracker](https://www.pokemonpricetracker.com/api) (the default): **Fetch graded price** on a slab gives recent eBay sales at its grade.
+- [PokeInvest](https://www.pokeinvest.io/data-api): **Fetch graded price** gives the median of a slab's recent sales at its grader and grade (PSA, BGS, CGC, SGC, TAG, half grades included). On an ungraded copy, **Fetch sold price** gives the median for its condition; a Near Mint copy with too few sales of its own takes the median of every ungraded sale, and a Damaged one has no price. It needs the card's TCGplayer product id.
+
+Either looks up one card per press, on your own key, so it stays inside the free tier (PokeInvest's is 1,000 calls a month); nothing runs in the background. Prices are converted to the card's currency, and the card's popup names the service a value came from.
 
 ## The TCGCSV mirror
 

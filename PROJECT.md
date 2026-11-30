@@ -48,7 +48,8 @@ backend/
     pokemontcgapi.js        Optional Pokémon client: Western, Japanese and Simplified Chinese print lines
     tcgcsvApi.js           TCGCSV pricing + the tcgplayer_product id mapping
     psaApi.js              PSA cert lookup (what is in the slab), cached forever in psa_cert
-    gradedPrices.js        Graded-price lookup (what the slab is worth) via PokemonPriceTracker
+    gradedPrices.js        Graded-price lookup (what the slab is worth) via PokemonPriceTracker, or PokeInvest
+    pokeinvestApi.js       PokeInvest client: a slab's median sold price by grade, an ungraded copy's by condition
     cvScan.js              Image ID pipeline: cornelius corners -> dewarp -> milo embedding -> cosine over a catalog
     catalog.js             Catalog builds: cache every set's cards, then embed their artwork (Admin -> Catalogs)
     cardSets.js            Set discovery per game/language, and fetching a set's cards into card_cache
@@ -950,12 +951,20 @@ set), so a browsed-but-unowned set reads 0.00 until a card from it is added.
 
 `market_value` is written from two places and read as one number: the owner types
 it (`PUT /collection/:id`, source `manual`) or fetches it
-(`POST /collection/:id/market-value/fetch`, source `pokemonpricetracker`). The
-fetch path lives in `gradedPrices.js` and exists because no card API prices
-slabs. It is per-request and never swept: the only free provider meters at 100
-lookups a day. Its sale prices are in US dollars and are converted to the card's
-own `price_currency` before they are stored, because a copy's `market_value` is
-read in that currency (409 when there is no exchange rate yet).
+(`POST /collection/:id/market-value/fetch`, source `pokemonpricetracker` or
+`pokeinvest`, the owner's `graded_price_provider`). The fetch path lives in
+`gradedPrices.js` and exists because no card API prices slabs. It is per-request
+and never swept: PokemonPriceTracker's free tier meters at 100 lookups a day,
+PokeInvest's at 1,000 a month. PokeInvest (`pokeinvestApi.js`) is asked by
+TCGplayer product id, and an answer naming another product is refused; a slab
+takes the median for its grader and plain numeric grade (never a Pristine 10 or a
+Black Label for a plain 10), an ungraded copy the median for its own condition. A
+Near Mint copy with too few sales falls back to every ungraded sale, a played one
+does not, and a Damaged one is refused before any call (PokeInvest has no such
+bucket). Sale prices are in US dollars and are converted to the card's own
+`price_currency` before they are stored (`gradedPrices.inCurrency`), because a
+copy's `market_value` is read in that currency (409 when there is no exchange rate
+yet).
 
 A price sweep in which every request failed throws instead of being recorded as
 done, so the failure notification fires and the sweep is retried within the
@@ -1019,7 +1028,7 @@ always refused.
 
 | Table | Purpose / key columns |
 |-------|-----------------------|
-| `users` | `id`, `username`, `password_hash` (PBKDF2, iterations embedded), `role`, `share_token`, `share_enabled`, `trades_enabled` (listed to other members and offered trades only when set), `tcg_api_key`, `psa_api_token`, `graded_price_api_key`, `api_key` (SHA-256 of the read-only external credential, which is shown once); valuation settings `value_by_condition`, `condition_factors` (JSON shares of the Near Mint price, null = defaults) and `default_price_paid`, both on by default (see Prices) |
+| `users` | `id`, `username`, `password_hash` (PBKDF2, iterations embedded), `role`, `share_token`, `share_enabled`, `trades_enabled` (listed to other members and offered trades only when set), `tcg_api_key`, `psa_api_token`, `graded_price_api_key`, `pokeinvest_api_key`, `graded_price_provider` (where Fetch graded/sold price asks: NULL = PokemonPriceTracker, or `pokeinvest`; `shared/gradedPriceProviders.mjs`), `api_key` (SHA-256 of the read-only external credential, which is shown once); valuation settings `value_by_condition`, `condition_factors` (JSON shares of the Near Mint price, null = defaults) and `default_price_paid`, both on by default (see Prices) |
 | `sessions` | `user_id`, `token` (`sha256:` + hash of the bearer token), `expires_at` — Bearer-token auth |
 | `card_cache` | Normalized card metadata keyed by provider `id`: `name` (searchable) and `printed_name` (as printed), `language`, `set_id`/`set_name`, `number`, `image_url`, `types`/`subtypes`/`supertype`, `rarity`, `cmc`, `color_identity`, `price_*` with `price_source`/`price_currency`, `tcgplayer_product_id`, `tcgplayer_url`/`cardmarket_url`, `game`, `last_updated`. Written only through `utils/cardCache.cacheNormalizedCards`, which upserts — `INSERT OR REPLACE` re-created the row and reset every column outside the provider's own list — and keeps a fuller row's data, product ids and TCGCSV prices on a re-cache (see Card data sources) |
 | `collection` | One row per physical copy (`quantity` is 1; `splitStackedRows` splits any older stacked row at boot): `id` (entry_id), `user_id`, `card_id`→card_cache, `quantity`, `condition`, `printing` (CHECK list in `shared/copyAttributes.mjs` PRINTINGS; which of them a game has is its registry `printings` kind), `language`, flags `signed`/`altered`/`misprint`/`proxy`, `purchase_price`, `location_id`, `compartment_id`, `position`, `list_type` (always `collection`: a wanted card is an item on the user's default Wishlist, see `card_lists`; the `wishlist` rows older releases wrote are moved there at boot by `utils/wishlistMigration.js`, and readers still count only `collection` as owned, `utils/collectionMetrics.OWNED_SQL`), `is_trade`, `game`, `added_at`; acquisition provenance (`sealed_unit_id`, `acquired_via_transfer_item_id`, `acquired_via_historical_trade_item_id`, `acquired_via_external_item_id`, each SET NULL so deleting the history keeps the card); per-copy grading (`grader`, `grade`, `cert_number`) and per-copy value (`market_value`, `market_value_source`, `market_value_at`) |
