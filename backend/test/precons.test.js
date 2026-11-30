@@ -148,10 +148,13 @@ async function testImports() {
   assert.strictEqual(deck.game, 'mtg');
   assert.strictEqual(deck.format, 'Commander / EDH');
   assert.strictEqual(deck.target_size, 8);
-  const deckCardsRows = await db.all(`SELECT dc.quantity, cc.name FROM deck_cards dc JOIN card_cache cc ON cc.id = dc.card_id
+  const deckCardsRows = await db.all(`SELECT dc.quantity, dc.board, dc.is_commander, cc.name FROM deck_cards dc JOIN card_cache cc ON cc.id = dc.card_id
     WHERE dc.deck_id = ? ORDER BY cc.name`, [deck.id]);
   assert.deepStrictEqual(deckCardsRows.map(r => [r.name, r.quantity]),
     [['Deluge of Doom', 1], ['Rendmaw, Creaking Nest', 1], ['Swamp', 4], ['Winter, Cynical Opportunist', 1]]);
+  // MTGJSON's commander board leads the deck; its sideBoard (empty here) would be the sideboard.
+  assert.deepStrictEqual(deckCardsRows.filter(r => r.is_commander).map(r => r.name), ['Winter, Cynical Opportunist']);
+  assert.ok(deckCardsRows.every(r => r.board === 'main'));
   assert.strictEqual((await db.get(`SELECT COUNT(*) AS n FROM collection WHERE user_id = 1`)).n, 7, 'deck mode adds no copies');
 
   // --- both, for another user, unfiled

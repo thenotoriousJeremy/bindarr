@@ -334,7 +334,7 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
                   onChange={(e) => setNewDeckImportText(e.target.value)}
                 />
                 <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.2rem' }}>
-                  {t('deck.importOnCreateHint')}
+                  {t('deck.importOnCreateHint')} {t('deck.importSectionsHint')}
                 </span>
               </div>
             )}

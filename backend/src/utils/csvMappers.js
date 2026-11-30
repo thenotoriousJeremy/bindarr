@@ -4,6 +4,7 @@
 // writes it; routes/importExport.js is the HTTP side.
 const languages = require('./languages');
 const games = require('./games');
+const { readDecklist } = require('../../../shared/decklist.mjs');
 
 const CONDITION_MAP = {
   'near mint': 'Near Mint', 'nm': 'Near Mint', 'near_mint': 'Near Mint',
@@ -669,26 +670,42 @@ function parseDecklistLine(line) {
   return { quantity: parseInt(match[1], 10), name, set_code, collector_number, foil, ...(etched ? { etched } : {}) };
 }
 
+// A decklist's card lines, each with the part of the deck it is in: `board`
+// ('main', 'side', or null for a Maybeboard card) and `commander`, from its section
+// headings, "SB:" prefixes and category tags (shared/decklist.mjs readDecklist), plus
+// `row` and `line`.
+function parseDecklist(text) {
+  return readDecklist(text, parseDecklistLine);
+}
+
 // ManaBox's plain-text export is a decklist: `2 Card Name (SET) 123`, with `*F*`
 // for foil copies and `*E*` for etched ones. Only lines naming a printing count,
 // since the collection import files exact printings; the rest are headings
-// ("// COMMANDER"). Duplicate lines are grouped because an export may list one
-// printing in several sections, and a printing whose lines add up to no copies is
-// dropped. With `lines`, each item also names the first line it was read from
-// (`row`, `raw`), which an import's preview reports for a line that matched nothing.
-function parseManaboxText(data, { lines = false } = {}) {
+// ("// COMMANDER", "// SIDEBOARD"). Duplicate lines are grouped because an export
+// may list one printing in several sections, and a printing whose lines add up to
+// no copies is dropped. With `lines`, each item also names the first line it was
+// read from (`row`, `raw`), which an import's preview reports for a line that
+// matched nothing.
+//
+// A sideboard card is a copy like any other, so for a collection a printing in the
+// deck and its sideboard is one item of every copy of it, and an "SB:" line counts
+// (it used to be skipped). MTG Arena's companion, listed twice for one card, counts
+// once. With `boards` (a deck being made from the list), the deck and its sideboard
+// stay apart instead: each item has the `board` and `commander` it was listed with,
+// and a Maybeboard card, which no part of the deck holds, is left out.
+function parseManaboxText(data, { lines = false, boards = false } = {}) {
   if (typeof data !== 'string') return [];
   const items = new Map();
 
-  data.split(/\r?\n/).forEach((line, index) => {
-    const parsed = parseDecklistLine(line);
-    if (!parsed || !parsed.set_code || !parsed.collector_number) return;
+  for (const parsed of parseDecklist(data)) {
+    if (!parsed.set_code || !parsed.collector_number) continue;
+    if (boards && !parsed.board) continue;
 
     const { name, set_code, collector_number } = parsed;
     // A ★ number is only ever printed in foil (Seventh Edition's black-bordered
     // foils), which is why this used to read the star as a foil marker.
     const printing = parsed.etched ? 'Etched' : (parsed.foil || collector_number.includes('★') ? 'Holofoil' : 'Normal');
-    const key = `${set_code.toLowerCase()}|${collector_number.toLowerCase()}|${printing}`;
+    const key = `${set_code.toLowerCase()}|${collector_number.toLowerCase()}|${printing}${boards ? `|${parsed.board}` : ''}`;
     const item = items.get(key) || {
       name,
       set_code,
@@ -697,11 +714,13 @@ function parseManaboxText(data, { lines = false } = {}) {
       condition: 'Near Mint',
       printing,
       game: 'mtg',
-      ...(lines ? { row: index + 1, raw: { line: line.trim() } } : {}),
+      ...(boards ? { board: parsed.board, commander: false } : {}),
+      ...(lines ? { row: parsed.row, raw: { line: parsed.line } } : {}),
     };
     item.quantity += parsed.quantity;
+    if (boards && parsed.commander) item.commander = true;
     items.set(key, item);
-  });
+  }
 
   return [...items.values()].filter(item => item.quantity > 0);
 }
@@ -728,6 +747,7 @@ module.exports = {
   parseCsvImport,
   parseThirdPartyCSV,
   parseDecklistLine,
+  parseDecklist,
   parseManaboxText,
   isWishlistRow
 };

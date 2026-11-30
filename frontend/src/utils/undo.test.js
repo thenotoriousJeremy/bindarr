@@ -23,6 +23,8 @@ test('single-copy unfile and deck removal build their own undo', () => {
   });
   assert.equal(placementUndo({ entry_id: 9, location_id: null, compartment_id: null }), null);
   assert.deepEqual(deckCardUndo(5, { id: 'mtg-x', quantity: 3 }), { kind: 'deckCard', deckId: 5, cardId: 'mtg-x', quantity: 3 });
+  assert.deepEqual(deckCardUndo(5, { id: 'mtg-x', quantity: 2, board: 'side' }),
+    { kind: 'deckCard', deckId: 5, cardId: 'mtg-x', quantity: 2, board: 'side' }, 'a sideboard card goes back to the sideboard');
   assert.equal(deckCardUndo(5, { id: 'mtg-x', quantity: 0 }), null);
   assert.equal(deckCardUndo(null, { id: 'mtg-x', quantity: 1 }), null);
 });
@@ -36,10 +38,12 @@ test('runUndo calls the inverse endpoint and never throws', async () => {
   assert.deepEqual(await runUndo({ kind: 'trash', batch: 'a/b' }, fake), { ok: true, data: { restored: 2 } });
   await runUndo({ kind: 'placement', placements: [{ entry_id: 1 }] }, fake);
   await runUndo({ kind: 'deckCard', deckId: 4, cardId: 'c', quantity: 2 }, fake);
+  await runUndo({ kind: 'deckCard', deckId: 4, cardId: 'c', quantity: 1, board: 'side' }, fake);
   assert.deepEqual(calls, [
     ['/api/collection/trash/a%2Fb/restore', 'POST', undefined],
     ['/api/collection/restore-placement', 'POST', JSON.stringify({ placements: [{ entry_id: 1 }] })],
     ['/api/decks/4/cards', 'POST', JSON.stringify({ card_id: 'c', quantity: 2 })],
+    ['/api/decks/4/cards', 'POST', JSON.stringify({ card_id: 'c', quantity: 1, board: 'side' })],
   ]);
   const down = async () => { throw new Error('offline'); };
   assert.deepEqual(await runUndo({ kind: 'trash', batch: 'x' }, down), { ok: false, data: {} });

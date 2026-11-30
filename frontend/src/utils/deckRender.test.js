@@ -86,7 +86,10 @@ test('an open deck heads its groups with real plurals and says each count once',
   assert.match(shown, /Instants/);
   assert.doesNotMatch(shown, /Sorcerys|Instantss/);
   assert.match(shown, /\(3 \/ 60 cards\)/);
-  assert.match(shown, /Deck Cards \(3 \/ 60\)/);
+  // Standard keeps a sideboard, so the list is the main deck and an empty
+  // sideboard follows it.
+  assert.match(shown, /Main Deck \(3 \/ 60\)/);
+  assert.match(shown, /Sideboard \(0 \/ 15\)/);
   // Deck Health: "2 titles", not "2 2 titles".
   assert.match(shown, /Unique Cards: 2 titles/);
   assert.doesNotMatch(shown, /\b2 2 titles\b/);
@@ -133,6 +136,98 @@ test('an open Magic deck lists tokens apart, shows mana value, and explains a bl
   const grid = render(DeckEditor, props('grid'));
   assert.match(text(grid), /x2/);
   assert.doesNotMatch(grid, /position:absolute;top:4px;right:4px/, 'the copy count no longer sits on the card art');
+});
+
+// #200: the sideboard is listed under the main deck with its own count, counted
+// apart from the deck (and its charts), and each card moves one copy across.
+const editorProps = (activeDeck, deckRules, extra = {}) => ({
+  activeDeck, deckGame: activeDeck.game, deckRules, showToast: noop,
+  deckDraft: null, setDeckDraft: noop, handleSaveDeckProperties: noop,
+  openDeck: noop, setShowExportModal: noop, setShowImportModal: noop, loadDeckDetails: noop,
+  checkingOut: false, handleCheckout: noop, handleReturn: noop, startSimulator: noop,
+  deckSearchGame: activeDeck.game, setDeckSearchGame: noop, searchQuery: '', setSearchQuery: noop, searching: false, searchResults: [], handleSearchCards: noop,
+  savingCard: false, atCopyLimit: () => false, copyLimitText: () => '', handleAddCardToDeck: noop, handleUpdateCardQty: noop, handleToggleCommander: noop,
+  addBoard: 'main', setAddBoard: noop, handleMoveCard: noop,
+  cardDisplayMode: 'list', setCardDisplayMode: noop, deckCardSortBy: 'type', setDeckCardSortBy: noop, deckCardLocations: {}, setPreviewCard: noop,
+  ...extra,
+});
+
+test('an open deck lists its sideboard under the main deck, counted apart', async () => {
+  const { default: DeckEditor } = await load('/src/components/deck/DeckEditor.jsx');
+  const { rulesFor } = await load('/src/utils/deckRules.js');
+  const activeDeck = {
+    id: 4, name: 'Burn', game: 'mtg', format: 'Modern', target_size: 60, checked_out: 0,
+    cards: [
+      { id: 'mtg-bolt', name: 'Lightning Bolt', quantity: 3, owned_qty: 4, cmc: 1, subtypes: ['Instant'], set_name: 'Set', number: '1', board: 'main' },
+      { id: 'mtg-bolt', name: 'Lightning Bolt', quantity: 1, owned_qty: 4, cmc: 1, subtypes: ['Instant'], set_name: 'Set', number: '1', board: 'side' },
+      { id: 'mtg-pyro', name: 'Pyroblast', quantity: 2, owned_qty: 2, cmc: 1, subtypes: ['Instant'], set_name: 'Set', number: '2', board: 'side' },
+    ],
+  };
+  for (const mode of ['list', 'grid']) {
+    const html = render(DeckEditor, editorProps(activeDeck, rulesFor('mtg', 'Modern'), { cardDisplayMode: mode }));
+    const shown = text(html);
+    assert.match(shown, /\(3 \/ 60 cards \+ 3 in sideboard\)/, 'the header counts the main deck, then the sideboard');
+    assert.match(shown, /Main Deck \(3 \/ 60\)/);
+    assert.match(shown, /Sideboard \(3 \/ 15\)/);
+    // A grid tile is the card's art, without its name.
+    if (mode === 'list') {
+      assert.ok(shown.indexOf('Main Deck') < shown.indexOf('Pyroblast') && shown.indexOf('Sideboard (3 / 15)') < shown.indexOf('Pyroblast'),
+        'the sideboard comes under the main deck');
+    }
+    assert.match(shown, /Unique Cards: 1 title/, 'Deck Health counts the main deck');
+    assert.match(shown, /Sideboard: 3 \/ 15 cards/);
+    assert.match(shown, /count the main deck; the sideboard is counted on its own/);
+    // One arrow per row: two main deck rows' worth down, side rows' up.
+    assert.equal((html.match(/aria-label="Move one copy to the sideboard"/g) || []).length, 1);
+    assert.equal((html.match(/aria-label="Move one copy to the main deck"/g) || []).length, 2);
+  }
+  // Supertype breakdown: the three main deck Bolts only.
+  assert.match(text(render(DeckEditor, editorProps(activeDeck, rulesFor('mtg', 'Modern')))), /Instants: 3/);
+  // The pull list names a card's four copies once; each row shows its own, the
+  // main deck's first.
+  const withCopies = { ...activeDeck, cards: activeDeck.cards.map(c => ({ ...c, allocated_qty: c.quantity })) };
+  const deckCardLocations = { 'mtg-bolt': [
+    { take: 2, location_name: 'Red Binder', compartment_display: 'Page 1' },
+    { take: 2, location_name: 'Bulk Box', compartment_display: null },
+  ] };
+  const placed = text(render(DeckEditor, editorProps(withCopies, rulesFor('mtg', 'Modern'), { deckCardLocations })));
+  assert.match(placed, /Lightning Bolt MV 1 Set • #1 ×2 Red Binder · Page 1, Bulk Box .*Sideboard \(3 \/ 15\) Lightning Bolt MV 1 Set • #1 Bulk Box /);
+  // Adding can go to either board; the picked one is pressed.
+  const adding = render(DeckEditor, editorProps(activeDeck, rulesFor('mtg', 'Modern'), { addBoard: 'side' }));
+  assert.match(adding, /aria-pressed="true"[^>]*>Sideboard</);
+});
+
+test('a Commander deck keeps only a companion outside it, and no crown there', async () => {
+  const { default: DeckEditor } = await load('/src/components/deck/DeckEditor.jsx');
+  const { rulesFor } = await load('/src/utils/deckRules.js');
+  const empty = { id: 5, name: 'Krenko', game: 'mtg', format: 'Commander / EDH', target_size: 100, checked_out: 0, cards: [
+    { id: 'mtg-krenko', name: 'Krenko, Mob Boss', quantity: 1, owned_qty: 1, subtypes: ['Legendary', 'Creature', 'Goblin'], set_name: 'Set', number: '1', board: 'main', is_commander: 1 },
+  ] };
+  assert.match(text(render(DeckEditor, editorProps(empty, rulesFor('mtg', 'Commander / EDH')))), /only a companion waiting outside the deck/);
+  const withSide = { ...empty, cards: [...empty.cards,
+    { id: 'mtg-lurrus', name: 'Lurrus of the Dream-Den', quantity: 1, owned_qty: 1, subtypes: ['Legendary', 'Creature', 'Cat'], set_name: 'Set', number: '2', board: 'side' },
+  ] };
+  const html = render(DeckEditor, editorProps(withSide, rulesFor('mtg', 'Commander / EDH')));
+  assert.match(text(html), /Sideboard \(1 \/ 1\)/);
+  assert.equal((html.match(/aria-label="Make commander"/g) || []).length, 1, 'the crown is on the main deck card only');
+});
+
+test('a game that keeps no sideboard shows one only when the deck has one', async () => {
+  const { default: DeckEditor } = await load('/src/components/deck/DeckEditor.jsx');
+  const { rulesFor } = await load('/src/utils/deckRules.js');
+  const deck = { id: 6, name: 'Pika', game: 'pokemon', format: 'Standard', target_size: 60, checked_out: 0, cards: [
+    { id: 'sv1-1', name: 'Pikachu', quantity: 4, owned_qty: 4, supertype: 'Pokémon', set_name: 'Set', number: '1' },
+  ] };
+  const plain = render(DeckEditor, editorProps(deck, rulesFor('pokemon', 'Standard')));
+  assert.match(text(plain), /Deck Cards \(4 \/ 60\)/);
+  assert.doesNotMatch(text(plain), /Sideboard|Add to:/);
+  assert.doesNotMatch(plain, /Move one copy/);
+  // A list imported with a sideboard keeps it in sight, and each card can go back.
+  const imported = { ...deck, cards: [...deck.cards, { id: 'sv1-2', name: 'Raichu', quantity: 1, owned_qty: 1, supertype: 'Pokémon', set_name: 'Set', number: '2', board: 'side' }] };
+  const html = render(DeckEditor, editorProps(imported, rulesFor('pokemon', 'Standard')));
+  assert.match(text(html), /Sideboard \(1\)/);
+  assert.equal((html.match(/aria-label="Move one copy to the main deck"/g) || []).length, 1);
+  assert.doesNotMatch(html, /Move one copy to the sideboard/);
 });
 
 test('ContainerList names the kebab button and translates the container type', async () => {

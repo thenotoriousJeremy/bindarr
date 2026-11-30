@@ -285,13 +285,20 @@ module.exports = {
     )
   `,
 
+  // One row per card per board (#200): 'main' is the deck itself, 'side' its
+  // sideboard. A card can be in both, so the board is part of the key, and every
+  // write that names a card names its board too. is_commander is only ever set on
+  // a main row. A database from before boards is rebuilt to this shape by initDb
+  // (migrations.js), every row it had becoming a main row.
   deck_cards: `
     CREATE TABLE IF NOT EXISTS deck_cards (
       deck_id INTEGER NOT NULL,
       card_id TEXT NOT NULL,
       quantity INTEGER DEFAULT 1,
       checked_out INTEGER DEFAULT 0,
-      PRIMARY KEY(deck_id, card_id),
+      is_commander INTEGER NOT NULL DEFAULT 0,
+      board TEXT NOT NULL DEFAULT 'main' CHECK(board IN ('main', 'side')),
+      PRIMARY KEY(deck_id, card_id, board),
       FOREIGN KEY(deck_id) REFERENCES decks(id) ON DELETE CASCADE
     )
   `,

@@ -1,21 +1,26 @@
 import { X } from 'lucide-react';
 import Modal from '../Modal';
-import { buildDeckExport } from '../../utils/deckText';
+import { buildDeckExport, buylistNeeds } from '../../utils/deckText';
+import { isSideboard } from '../../utils/deckRules';
 import { buildMassEntry, massEntryPage } from '../../utils/tcgMassEntryUrl';
 import { useT } from '../../utils/i18n';
 
 // The export dialog: the open deck as text in a chosen format, to copy, or as a
 // TCGplayer buylist. The chosen format lives in DeckBuilder so it is kept
-// between openings.
-export default function DeckExportDialog({ activeDeck, exportFormat, setExportFormat, setShowExportModal, showToast }) {
+// between openings. The sideboard is written as its own section, the way the apps
+// the formats are for read one back (shared/decklist.mjs writeDecklist).
+export default function DeckExportDialog({ activeDeck, deckRules, exportFormat, setExportFormat, setShowExportModal, showToast }) {
   const { t } = useT();
 
   // --- EXPORT LOGIC ---
   const effectiveExportFormat = exportFormat || ((activeDeck?.game === 'mtg') ? 'mtga' : 'ptcgl');
+  const hasSideboard = (activeDeck?.cards || []).some(isSideboard);
 
   const handleExportDeckText = () => {
     if (!activeDeck) return '';
-    return buildDeckExport(activeDeck.cards, effectiveExportFormat);
+    // A Commander section only for a format with a command zone: a deck moved to
+    // another format keeps the crowns it had.
+    return buildDeckExport(activeDeck.cards, effectiveExportFormat, { commanders: !!deckRules?.commander });
   };
 
   const handleCopyExportText = () => {
@@ -32,8 +37,8 @@ export default function DeckExportDialog({ activeDeck, exportFormat, setExportFo
     const text = buildDeckExport(activeDeck?.cards, 'buylist');
     if (!text) { showToast(t('deck.nothingToBuy')); return; }
     const game = activeDeck?.game || 'pokemon';
-    const need = (activeDeck?.cards || []).map(c => ({ quantity: (c.quantity || 0) - (c.owned_qty || 0), name: c.name }));
-    const { url } = buildMassEntry(need.filter(i => i.quantity > 0), { game });
+    // Per card, both boards' copies against the copies owned.
+    const { url } = buildMassEntry(buylistNeeds(activeDeck?.cards), { game });
     navigator.clipboard.writeText(text).catch(() => {});
     window.open(url || massEntryPage(game), '_blank', 'noopener');
     showToast(t(url ? 'deck.buylistOpened' : 'deck.buylistCopied'));
@@ -61,6 +66,11 @@ export default function DeckExportDialog({ activeDeck, exportFormat, setExportFo
         {effectiveExportFormat === 'buylist' && (
           <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '-0.5rem', marginBottom: '1rem' }}>
             {t('deck.buylistHint')}
+          </p>
+        )}
+        {hasSideboard && effectiveExportFormat !== 'buylist' && (
+          <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '-0.5rem', marginBottom: '1rem' }}>
+            {t('deck.exportSideboardHint')}
           </p>
         )}
         <textarea

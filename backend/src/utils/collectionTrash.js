@@ -240,16 +240,20 @@ async function placementFor(row, userId) {
 
 // A deck allocation only comes back if the deck is still checked out and still
 // short of that card: the user may have returned the deck, or checked it out
-// again with another copy, while this one sat in the trash.
+// again with another copy, while this one sat in the trash. What the deck wants of
+// the card is its copies in both boards, as checkout holds them.
 async function allocationWanted(alloc, userId) {
   const deck = await db.get(`SELECT checked_out FROM decks WHERE id = ? AND user_id = ?`, [alloc.deck_id, userId]);
   if (!deck || !deck.checked_out) return false;
-  const need = await db.get(`SELECT quantity FROM deck_cards WHERE deck_id = ? AND card_id = ?`, [alloc.deck_id, alloc.card_id]);
+  const need = await db.get(
+    `SELECT COALESCE(SUM(quantity), 0) AS quantity FROM deck_cards WHERE deck_id = ? AND card_id = ?`,
+    [alloc.deck_id, alloc.card_id]
+  );
   const held = await db.get(
     `SELECT COALESCE(SUM(quantity), 0) AS n FROM deck_allocations WHERE deck_id = ? AND card_id = ?`,
     [alloc.deck_id, alloc.card_id]
   );
-  return !!need && held.n + (alloc.quantity || 1) <= need.quantity;
+  return need.quantity > 0 && held.n + (alloc.quantity || 1) <= need.quantity;
 }
 
 // Put back what pointed at the copy `entryId`, from the rows snapshotted when it

@@ -8,7 +8,8 @@ const {
   DeckAllocationError, deckAvailability, locationsFor, checkoutDeck, returnDeck, deleteDeck, syncDeckAllocation,
 } = require('../utils/deckAllocation');
 const scryfallApi = require('../scryfallApi');
-const { parseManaboxText, parseDecklistLine } = require('../utils/csvMappers');
+const { parseManaboxText, parseDecklist } = require('../utils/csvMappers');
+const { parseBoard } = require('../utils/deckBoards');
 
 const router = express.Router();
 
@@ -21,10 +22,12 @@ function deckQuantity(raw) {
   return Number.isInteger(n) && n >= 1 && n <= MAX_DECK_QUANTITY ? n : null;
 }
 
-// A pasted decklist as [card_id, quantity] pairs, in line order, from cached cards
-// only: the printing a line names (set code and collector number, English first)
-// when it is cached, else the first cached card of that name. Lines that match
-// nothing are dropped, as they always were.
+// A pasted decklist as { cardId, quantity, board, commander } entries, in line
+// order, from cached cards only: the printing a line names (set code and collector
+// number, English first) when it is cached, else the first cached card of that
+// name. Lines that match nothing are dropped, as they always were. A line's board
+// and commander mark come from its section (shared/decklist.mjs); a Maybeboard
+// card is no part of the deck and is left out.
 //
 // One query per kind of lookup for the whole list, not one per line: matching a
 // lower-cased name cannot use an index, so every line was a scan of card_cache —
@@ -32,7 +35,7 @@ function deckQuantity(raw) {
 async function resolveDecklistLines(text, game) {
   // The name without the set code, collector number and *F* marker an MTG Arena
   // or Moxfield line carries: with them it matched no card.
-  const lines = text.split('\n').map(parseDecklistLine).filter(p => p && p.quantity > 0);
+  const lines = parseDecklist(text).filter(p => p.board && p.quantity > 0);
   // Lower-cased the way SQLite's LOWER() does it: ASCII letters only.
   const lower = (v) => String(v || '').replace(/[A-Z]/g, c => c.toLowerCase());
   const CHUNK = 300;
@@ -70,7 +73,7 @@ async function resolveDecklistLines(text, game) {
       ? byPrinting.get(JSON.stringify([lower(p.set_code), String(p.collector_number)]))
       : null;
     const cardId = printing || byName.get(lower(p.name));
-    if (cardId) out.push([cardId, p.quantity]);
+    if (cardId) out.push({ cardId, quantity: p.quantity, board: p.board, commander: p.commander });
   }
   return out;
 }
@@ -102,20 +105,23 @@ router.get('/', async (req, res) => {
         d.created_at,
         d.checked_out,
         d.checked_out_at,
-        COUNT(dc.card_id) as total_card_types,
-        COALESCE(SUM(dc.quantity), 0) as total_cards
+        COUNT(CASE WHEN dc.board = 'main' THEN 1 END) as total_card_types,
+        COALESCE(SUM(CASE WHEN dc.board = 'main' THEN dc.quantity END), 0) as total_cards,
+        COALESCE(SUM(CASE WHEN dc.board = 'side' THEN dc.quantity END), 0) as side_cards
       FROM decks d
       LEFT JOIN deck_cards dc ON d.id = dc.deck_id
       WHERE d.user_id = ?
       GROUP BY d.id
       ORDER BY d.created_at DESC
     `;
+    // total_cards is the main deck, the number its size rule and target are about;
+    // the sideboard is counted apart (side_cards).
     const rows = await db.all(query, [req.user.id]);
     // A Magic list may keep its tokens and emblems handy; they are no part of the
     // deck, so the totals the deck list shows leave them out (#184), by the same
     // rule the editor and Deck Health use. The LIKE only narrows the rows read.
     const extras = await db.all(
-      `SELECT dc.deck_id, dc.quantity, cc.name, cc.supertype, cc.subtypes, d.game
+      `SELECT dc.deck_id, dc.board, dc.quantity, cc.name, cc.supertype, cc.subtypes, d.game
        FROM deck_cards dc
        JOIN decks d ON d.id = dc.deck_id
        JOIN card_cache cc ON cc.id = dc.card_id
@@ -128,8 +134,12 @@ router.get('/', async (req, res) => {
       for (const e of extras) {
         const deck = byDeck.get(e.deck_id);
         if (!deck || !rules.isOutsideDeck(e, e.game)) continue;
-        deck.total_cards -= e.quantity;
-        deck.total_card_types -= 1;
+        if (e.board === 'side') {
+          deck.side_cards -= e.quantity;
+        } else {
+          deck.total_cards -= e.quantity;
+          deck.total_card_types -= 1;
+        }
       }
     }
     res.json(rows);
@@ -171,23 +181,25 @@ router.post('/', async (req, res) => {
     const anyPrinting = rules.supportsAnyPrinting(deckGame)
       && (any_printing === undefined ? rules.defaultAnyPrinting(deckGame) : !!any_printing);
 
-    // Optional decklist import, resolved to [card_id, quantity] pairs BEFORE
-    // anything is written: the deck used to be inserted first and the cards looked
-    // up after, so a Scryfall failure left half a deck, and the retry made another.
+    // Optional decklist import, resolved to { cardId, quantity, board, commander }
+    // entries BEFORE anything is written: the deck used to be inserted first and the
+    // cards looked up after, so a Scryfall failure left half a deck, and the retry
+    // made another. A Sideboard section goes to the sideboard and a Commander
+    // section's cards lead the deck (shared/decklist.mjs reads the sections).
     let deckCards = [];
     if (decklist_text && typeof decklist_text === 'string') {
       if (decklist_format === 'manabox' && deckGame === 'mtg') {
         // ManaBox identifies a printing by set and collector number, so resolve
         // those identifiers in batches instead of guessing from a card name shared
         // by many printings.
-        const items = parseManaboxText(decklist_text);
+        const items = parseManaboxText(decklist_text, { boards: true });
         const { cards, pairs } = await scryfallApi.bulkFetchByIdentifier(items.map(item => ({
           ...item,
           set_id: item.set_code,
           number: item.collector_number
         })));
         await scryfallApi.cacheCards(cards);
-        deckCards = pairs.map(({ row, card }) => [card.id, row.quantity]);
+        deckCards = pairs.map(({ row, card }) => ({ cardId: card.id, quantity: row.quantity, board: row.board, commander: row.commander }));
       } else {
         deckCards = await resolveDecklistLines(decklist_text, deckGame);
       }
@@ -199,11 +211,12 @@ router.post('/', async (req, res) => {
         `INSERT INTO decks (name, description, game, format, category, accent_color, target_size, any_printing, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [name, description, deckGame, format, category, accent_color, targetSizeNum, anyPrinting ? 1 : 0, req.user.id]
       );
-      for (const [cardId, quantity] of deckCards) {
+      for (const { cardId, quantity, board, commander } of deckCards) {
         await db.run(
-          `INSERT INTO deck_cards (deck_id, card_id, quantity) VALUES (?, ?, ?)
-           ON CONFLICT(deck_id, card_id) DO UPDATE SET quantity = quantity + EXCLUDED.quantity`,
-          [result.lastID, cardId, quantity]
+          `INSERT INTO deck_cards (deck_id, card_id, board, quantity, is_commander) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(deck_id, card_id, board) DO UPDATE SET
+             quantity = quantity + EXCLUDED.quantity, is_commander = MAX(is_commander, EXCLUDED.is_commander)`,
+          [result.lastID, cardId, board, quantity, commander && board === 'main' ? 1 : 0]
         );
       }
       return result.lastID;
@@ -227,11 +240,13 @@ router.get('/:id', async (req, res) => {
 
     // The card text the deck rules read comes along (shared/deckRules.mjs runs in
     // the deck builder too); ownership comes from the allocation plan, one pass over
-    // the collection for the whole deck.
+    // the collection for the whole deck. One row per card per board, the main
+    // deck's first.
     const cards = await db.all(`
       SELECT
         dc.quantity,
         dc.is_commander,
+        dc.board,
         cc.id,
         cc.name, cc.printed_name,
         cc.supertype,
@@ -252,24 +267,34 @@ router.get('/:id', async (req, res) => {
       FROM deck_cards dc
       JOIN card_cache cc ON dc.card_id = cc.id
       WHERE dc.deck_id = ?
+      ORDER BY dc.board = 'side', dc.rowid
     `, [id]);
     const availability = await deckAvailability(deck, req.user.id);
+    // The plan has one entry per card, whichever boards list it (the copies are the
+    // same copies), so a card in both shares out what the entry has: the main
+    // deck's row first, which comes first.
+    const shared = new Map();
 
     res.json({
       ...deck,
       cards: cards.map(row => {
         const p = availability.get(row.id);
+        const has = p ? p.card.quantity - p.need : 0;
+        const taken = shared.get(row.id) || 0;
+        const allocated = Math.min(row.quantity, Math.max(0, has - taken));
+        shared.set(row.id, taken + allocated);
         return {
           ...parseCardRow(row),
           // Copies of this card (any printing, when the deck accepts it) owned, and
-          // how many of those other checked-out decks hold.
+          // how many of those other checked-out decks hold: the same on each of a
+          // card's rows, since both boards draw on the one collection.
           owned_qty: p ? p.owned : 0,
           locked_qty: p ? p.locked : 0,
           locked_decks: p && p.lockedBy.size ? [...p.lockedBy].join(', ') : null,
-          // How many copies the deck has to play with — what it holds when checked
-          // out, what a checkout would take otherwise — and how many it lacks.
-          allocated_qty: p ? row.quantity - p.need : 0,
-          missing_qty: p ? p.need : row.quantity,
+          // How many copies the row has to play with — what the deck holds when
+          // checked out, what a checkout would take otherwise — and how many it lacks.
+          allocated_qty: allocated,
+          missing_qty: row.quantity - allocated,
         };
       })
     });
@@ -353,11 +378,13 @@ router.delete('/:id', async (req, res) => {
   }
 });
 
-// Add/Update Card in Deck
+// Add/Update Card in Deck. `quantity` is the card's new count in `board` ('main',
+// the default, or 'side' for the sideboard).
 router.post('/:id/cards', async (req, res) => {
   const { id } = req.params;
   const { card_id } = req.body;
   const quantity = deckQuantity(req.body.quantity === undefined ? 1 : req.body.quantity);
+  const board = parseBoard(req.body.board);
 
   if (!card_id) {
     return res.status(400).json({ error: 'card_id is required' });
@@ -367,6 +394,9 @@ router.post('/:id/cards', async (req, res) => {
   }
   if (typeof card_id !== 'string') {
     return res.status(400).json({ error: 'card_id must be a string' });
+  }
+  if (!board) {
+    return res.status(400).json({ error: "board must be 'main' or 'side'" });
   }
 
   try {
@@ -391,17 +421,18 @@ router.post('/:id/cards', async (req, res) => {
       }
     }
 
-    // Enforce deck rules (owned-copy cap + the format's copy limit per name).
-    // quantity here is the absolute new count for this card, so validate it directly.
-    const check = await validateDeckAddition({ deckId: id, userId: req.user.id, cardId: card_id, newQty: quantity });
+    // Enforce deck rules (owned-copy cap + the format's copy limit per name, both
+    // counting the card's copies in the other board too). quantity here is the
+    // absolute new count for this card in this board, so validate it directly.
+    const check = await validateDeckAddition({ deckId: id, userId: req.user.id, cardId: card_id, newQty: quantity, board });
     if (!check.ok) return res.status(400).json({ error: check.error });
 
     // Insert or update quantities
     await db.run(`
-      INSERT INTO deck_cards (deck_id, card_id, quantity)
-      VALUES (?, ?, ?)
-      ON CONFLICT(deck_id, card_id) DO UPDATE SET quantity = ?
-    `, [id, card_id, quantity, quantity]);
+      INSERT INTO deck_cards (deck_id, card_id, board, quantity)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(deck_id, card_id, board) DO UPDATE SET quantity = ?
+    `, [id, card_id, board, quantity, quantity]);
     if (deck.checked_out) await syncDeckAllocation(deck.id, req.user.id);
 
     // Record initial price history trend if card is added
@@ -415,9 +446,11 @@ router.post('/:id/cards', async (req, res) => {
   }
 });
 
-// Remove Card from Deck
+// Remove Card from Deck: from the main deck, or with ?board=side from the sideboard.
 router.delete('/:id/cards/:card_id', async (req, res) => {
   const { id, card_id } = req.params;
+  const board = parseBoard(req.query.board);
+  if (!board) return res.status(400).json({ error: "board must be 'main' or 'side'" });
   try {
     // Verify deck ownership
     const deck = await db.get(`SELECT id, checked_out FROM decks WHERE id = ? AND user_id = ?`, [id, req.user.id]);
@@ -425,7 +458,7 @@ router.delete('/:id/cards/:card_id', async (req, res) => {
       return res.status(404).json({ error: 'Deck not found or unauthorized' });
     }
 
-    await db.run(`DELETE FROM deck_cards WHERE deck_id = ? AND card_id = ?`, [id, card_id]);
+    await db.run(`DELETE FROM deck_cards WHERE deck_id = ? AND card_id = ? AND board = ?`, [id, card_id, board]);
     if (deck.checked_out) await syncDeckAllocation(deck.id, req.user.id);
     res.json({ message: 'Card removed from deck successfully' });
   } catch (error) {
@@ -434,9 +467,64 @@ router.delete('/:id/cards/:card_id', async (req, res) => {
   }
 });
 
+// Move copies of a card between the main deck and the sideboard: { from, to,
+// quantity } (one copy unless it says). Nothing a rule counts changes — the deck
+// lists as many copies of the card as before, and the copy limit and the copies
+// owned count both boards together — so nothing is checked but the copies being
+// there, and a checked-out deck goes on holding the copies it holds. A commander
+// moved out of the main deck whole stops leading it: the sideboard has no command
+// zone.
+router.post('/:id/cards/:card_id/move', async (req, res) => {
+  const { id, card_id } = req.params;
+  const body = req.body || {};
+  const from = parseBoard(body.from);
+  const to = parseBoard(body.to);
+  const quantity = deckQuantity(body.quantity === undefined ? 1 : body.quantity);
+  if (!from || !to || from === to) {
+    return res.status(400).json({ error: "from and to must be 'main' and 'side', one each" });
+  }
+  if (quantity === null) {
+    return res.status(400).json({ error: `quantity must be a whole number from 1 to ${MAX_DECK_QUANTITY}` });
+  }
+  try {
+    const deck = await db.get(`SELECT id FROM decks WHERE id = ? AND user_id = ?`, [id, req.user.id]);
+    if (!deck) {
+      return res.status(404).json({ error: 'Deck not found or unauthorized' });
+    }
+    const refusal = await db.withTransaction(async () => {
+      const row = await db.get(`SELECT quantity FROM deck_cards WHERE deck_id = ? AND card_id = ? AND board = ?`, [id, card_id, from]);
+      if (!row) return { status: 404, error: 'Card is not in this deck' };
+      if (row.quantity < quantity) {
+        return { status: 400, error: `There ${row.quantity === 1 ? 'is' : 'are'} only ${row.quantity} to move` };
+      }
+      const there = await db.get(`SELECT quantity FROM deck_cards WHERE deck_id = ? AND card_id = ? AND board = ?`, [id, card_id, to]);
+      if ((there ? there.quantity : 0) + quantity > MAX_DECK_QUANTITY) {
+        return { status: 400, error: `A deck lists at most ${MAX_DECK_QUANTITY} copies of a card in one board` };
+      }
+      if (row.quantity === quantity) {
+        await db.run(`DELETE FROM deck_cards WHERE deck_id = ? AND card_id = ? AND board = ?`, [id, card_id, from]);
+      } else {
+        await db.run(`UPDATE deck_cards SET quantity = quantity - ? WHERE deck_id = ? AND card_id = ? AND board = ?`, [quantity, id, card_id, from]);
+      }
+      await db.run(
+        `INSERT INTO deck_cards (deck_id, card_id, board, quantity) VALUES (?, ?, ?, ?)
+         ON CONFLICT(deck_id, card_id, board) DO UPDATE SET quantity = quantity + EXCLUDED.quantity`,
+        [id, card_id, to, quantity]
+      );
+      return null;
+    });
+    if (refusal) return res.status(refusal.status).json({ error: refusal.error });
+    res.json({ message: to === 'side' ? 'Moved to the sideboard' : 'Moved to the main deck' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Failed to move the card' });
+  }
+});
+
 // Mark a card as (one of) the deck's commander(s), or unmark it. Whether the
 // command zone is legal — how many, which pairs, colour identity — is a warning in
-// the deck builder, not a refusal here: a zone is built one card at a time.
+// the deck builder, not a refusal here: a zone is built one card at a time. Only a
+// main deck card can lead it.
 router.put('/:id/cards/:card_id/commander', async (req, res) => {
   const { id, card_id } = req.params;
   try {
@@ -445,7 +533,7 @@ router.put('/:id/cards/:card_id/commander', async (req, res) => {
       return res.status(404).json({ error: 'Deck not found or unauthorized' });
     }
     const result = await db.run(
-      `UPDATE deck_cards SET is_commander = ? WHERE deck_id = ? AND card_id = ?`,
+      `UPDATE deck_cards SET is_commander = ? WHERE deck_id = ? AND card_id = ? AND board = 'main'`,
       [req.body && req.body.commander ? 1 : 0, id, card_id]
     );
     if (result.changes === 0) {

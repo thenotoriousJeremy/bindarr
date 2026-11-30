@@ -1,42 +1,51 @@
 import { X } from 'lucide-react';
 import Modal from '../Modal';
-import { parseDeckLine, pickDeckLineCard } from '../../utils/deckText';
+import { parseDeckList, pickDeckLineCard } from '../../utils/deckText';
 import { useT } from '../../utils/i18n';
 
 // The import dialog: a pasted decklist, compared against the collection, then the
 // owned cards added to the open deck. The text and comparison live in DeckBuilder,
-// so closing the dialog keeps what was pasted.
+// so closing the dialog keeps what was pasted. A Sideboard section's cards go to
+// the sideboard, a Commander section's lead the deck (where its format has a
+// command zone), and a Maybeboard's stay out (utils/deckText parseDeckList).
 export default function DeckImportDialog({
-  activeDeck, importText, setImportText, importComparison, setImportComparison,
+  activeDeck, deckRules, importText, setImportText, importComparison, setImportComparison,
   comparingImport, setComparingImport, setShowImportModal, showToast, loadDeckDetails,
 }) {
   const { t } = useT();
+  const game = activeDeck?.game || 'pokemon';
+  // The cards of the pasted list a deck takes: a Maybeboard card is in no board.
+  const deckLines = (text) => parseDeckList(text).filter(line => line.board && line.qty >= 1);
+  const search = (name) => fetch(`/api/search?name=${encodeURIComponent(name)}&scope=collection&game=${game}`);
 
   const handleCompareImport = async () => {
     if (!importText.trim() || !activeDeck) return;
     setComparingImport(true);
-    const lines = importText.split('\n').map(l => l.trim()).filter(Boolean);
     const results = [];
+    // The copies owned go to a card's lines in both boards together, so each line
+    // is compared with what the lines before it left.
+    const promised = new Map();
 
-    for (const line of lines) {
-      const parsed = parseDeckLine(line);
-      if (!parsed || parsed.qty < 1) continue;
-      const { qty, name: rawName } = parsed;
+    for (const parsed of deckLines(importText)) {
+      const { qty, name: rawName, board, commander } = parsed;
 
       try {
-        const res = await fetch(`/api/search?name=${encodeURIComponent(rawName)}&scope=collection&game=${activeDeck.game || 'pokemon'}`);
+        const res = await search(rawName);
         if (res.ok) {
           const cards = await res.json();
           if (cards.length > 0) {
             const card = pickDeckLineCard(cards, parsed);
-            const owned = card.owned_qty || 0;
-            const inDeck = activeDeck.cards.find(c => c.id === card.id)?.quantity || 0;
+            const owned = Math.max(0, (card.owned_qty || 0) - (promised.get(card.id) || 0));
+            promised.set(card.id, (promised.get(card.id) || 0) + Math.min(qty, owned));
+            const inDeck = activeDeck.cards.find(c => c.id === card.id && (c.board || 'main') === board)?.quantity || 0;
             results.push({
               rawName,
               requestedQty: qty,
               ownedQty: owned,
               inDeckQty: inDeck,
               card: card,
+              board,
+              commander,
               status: owned >= qty ? 'full' : owned > 0 ? 'partial' : 'missing'
             });
           } else {
@@ -46,6 +55,8 @@ export default function DeckImportDialog({
               ownedQty: 0,
               inDeckQty: 0,
               card: null,
+              board,
+              commander,
               status: 'missing'
             });
           }
@@ -56,6 +67,24 @@ export default function DeckImportDialog({
     }
     setImportComparison(results);
     setComparingImport(false);
+  };
+
+  // Add one card to its board, and mark it as a commander where the list says it
+  // leads the deck and the format has a command zone. True when the add was taken.
+  const addLine = async (cardId, quantity, board, commander) => {
+    const added = await fetch(`/api/decks/${activeDeck.id}/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ card_id: cardId, quantity, board })
+    });
+    if (added.ok && commander && board === 'main' && deckRules?.commander) {
+      await fetch(`/api/decks/${activeDeck.id}/cards/${encodeURIComponent(cardId)}/commander`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ commander: true })
+      }).catch(() => {});
+    }
+    return added.ok;
   };
 
   const handleImportDeck = async () => {
@@ -74,34 +103,19 @@ export default function DeckImportDialog({
       for (const item of itemsToImport) {
         try {
           const addQty = Math.min(item.requestedQty, item.ownedQty);
-          const added = await fetch(`/api/decks/${activeDeck.id}/cards`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ card_id: item.card.id, quantity: addQty })
-          });
-          if (added.ok) addedCount++;
+          if (await addLine(item.card.id, addQty, item.board || 'main', item.commander)) addedCount++;
         } catch (err) {
           console.error(err);
         }
       }
     } else {
-      const lines = importText.split('\n').map(l => l.trim()).filter(Boolean);
-      for (const line of lines) {
-        const parsed = parseDeckLine(line);
-        if (!parsed || parsed.qty < 1) continue;
-        const { qty, name: rawName } = parsed;
-
+      for (const parsed of deckLines(importText)) {
         try {
-          const res = await fetch(`/api/search?name=${encodeURIComponent(rawName)}&scope=collection&game=${activeDeck.game || 'pokemon'}`);
+          const res = await search(parsed.name);
           if (res.ok) {
             const cards = await res.json();
-            if (cards.length > 0) {
-              const added = await fetch(`/api/decks/${activeDeck.id}/cards`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ card_id: pickDeckLineCard(cards, parsed).id, quantity: qty })
-              });
-              if (added.ok) addedCount++;
+            if (cards.length > 0 && await addLine(pickDeckLineCard(cards, parsed).id, parsed.qty, parsed.board, parsed.commander)) {
+              addedCount++;
             }
           }
         } catch (err) {
@@ -137,6 +151,7 @@ export default function DeckImportDialog({
           value={importText}
           onChange={e => { setImportText(e.target.value); setImportComparison(null); }}
         />
+        <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0.4rem 0 0' }}>{t('deck.importSectionsHint')}</p>
 
         {/* Comparison results table */}
         {comparingImport ? (
@@ -155,7 +170,14 @@ export default function DeckImportDialog({
             <div style={{ background: 'rgba(0,0,0,0.2)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-sm)', padding: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.4rem', maxHeight: '180px', overflowY: 'auto' }}>
               {importComparison.map((item, idx) => (
                 <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', padding: '0.25rem 0.5rem', background: 'rgba(255,255,255,0.02)', borderRadius: '4px' }}>
-                  <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{item.rawName}</span>
+                  <span style={{ color: 'var(--text-strong)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                    {item.rawName}
+                    {item.board === 'side' && (
+                      <span style={{ fontSize: '0.62rem', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: 'var(--surface-2)', color: 'var(--text-secondary)', border: '1px solid var(--border-glass)' }}>
+                        {t('deck.sideboard')}
+                      </span>
+                    )}
+                  </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <span style={{ color: 'var(--text-secondary)' }}>{t('deck.reqQuantity', { count: item.requestedQty })}</span>
                     <span style={{

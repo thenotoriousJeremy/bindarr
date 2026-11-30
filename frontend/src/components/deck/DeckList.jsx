@@ -379,6 +379,10 @@ export default function DeckList({
                       transition: 'width 0.3s ease'
                     }} />
                   </div>
+                  {/* The count above is the main deck's; the sideboard is apart. */}
+                  {deck.side_cards > 0 && (
+                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textAlign: 'right' }}>{t('deck.plusSideboard', { count: deck.side_cards })}</span>
+                  )}
                 </div>
 
                 {/* Card Footer Actions */}
@@ -512,6 +516,9 @@ export default function DeckList({
                         <div style={{ width: '100%', height: '4px', background: 'var(--surface-3)', borderRadius: '2px', overflow: 'hidden' }}>
                           <div style={{ height: '100%', width: `${percent}%`, background: isComplete ? 'var(--accent-green)' : 'var(--accent-blue)' }} />
                         </div>
+                        {deck.side_cards > 0 && (
+                          <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{t('deck.plusSideboard', { count: deck.side_cards })}</div>
+                        )}
                       </div>
                     </td>
                     <td style={{ padding: '0.75rem 1rem' }}>
