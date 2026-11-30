@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Minus, Plus, Pencil, Scissors, Coins } from 'lucide-react';
+import { Minus, Plus, Pencil, Scissors, HandCoins } from 'lucide-react';
 import { useT } from '../utils/i18n';
 import { conditionShort, printingLabel } from '../utils/cardOptions';
 import { getPrintingBadgeStyle } from '../utils/cardPrinting';
@@ -109,7 +109,7 @@ export default function StackCopies({ copies, game, busy, onAdjust, onEditGroup,
               {onSell && (
                 <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => sellGroup(group)}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                  <Coins size={11} /> {t('stack.sellGroup')}
+                  <HandCoins size={11} /> {t('stack.sellGroup')}
                 </button>
               )}
             </div>

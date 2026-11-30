@@ -52,7 +52,7 @@ router.post('/', async (req, res) => {
   if (config.error) return res.status(400).json({ error: config.error, code: 'invalid_view_config' });
   try {
     const { count, last } = await db.get(`SELECT COUNT(*) AS count, MAX(position) AS last FROM saved_views WHERE user_id = ?`, [req.user.id]);
-    if (count >= VIEW_LIMIT) return res.status(400).json({ error: `You can save at most ${VIEW_LIMIT} views`, code: 'too_many_views' });
+    if (count >= VIEW_LIMIT) return res.status(400).json({ error: `You can save at most ${VIEW_LIMIT} views`, code: 'too_many_views', params: { max: VIEW_LIMIT } });
     const position = (last ?? -1) + 1;
     const result = await db.run(
       `INSERT INTO saved_views (user_id, name, config, position) VALUES (?, ?, ?, ?)`,

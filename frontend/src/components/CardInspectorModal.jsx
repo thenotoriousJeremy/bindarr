@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { X, MapPin, Trash2, Star, Maximize2, ExternalLink, Search, Layers, FlipHorizontal2, ArrowLeftRight, Minus, Plus, Tag, Coins } from 'lucide-react';
+import { X, MapPin, Trash2, Star, Maximize2, ExternalLink, Search, Layers, FlipHorizontal2, ArrowLeftRight, Minus, Plus, Tag, HandCoins } from 'lucide-react';
 import { getCardDisplayName } from '../utils/langHelper';
 import { translatedName, setCode, isEnglish } from '../utils/languages';
 import { formatPrice, priceText } from '../utils/formatPrice';
@@ -1412,7 +1412,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
                   title={t('sale.sellCard')}
                   aria-label={t('sale.sellCard')}
                 >
-                  <Coins size={16} />
+                  <HandCoins size={16} />
                 </button>
 
                 <button

@@ -54,7 +54,7 @@ router.post('/', async (req, res) => {
   if (color != null && !COLOR.test(String(color))) return res.status(400).json({ error: 'color must look like #3B82F6' });
   try {
     const { count } = await db.get(`SELECT COUNT(*) AS count FROM tags WHERE user_id = ?`, [req.user.id]);
-    if (count >= TAG_LIMIT) return res.status(400).json({ error: `You can have at most ${TAG_LIMIT} tags`, code: 'too_many_tags' });
+    if (count >= TAG_LIMIT) return res.status(400).json({ error: `You can have at most ${TAG_LIMIT} tags`, code: 'too_many_tags', params: { max: TAG_LIMIT } });
     const result = await db.run(
       `INSERT INTO tags (user_id, name, color, created_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)`,
       [req.user.id, name.value, color || '#3B82F6']
