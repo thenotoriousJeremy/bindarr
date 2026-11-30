@@ -720,11 +720,11 @@ function App() {
           />
         );
       case 'sets':
-        return <SetCompletion active={active} focusSet={focusSet} statsTrigger={statsTrigger} showToast={showToast} />;
+        return <SetCompletion active={active} focusSet={focusSet} statsTrigger={statsTrigger} showToast={showToast} onUpdate={triggerRefresh} />;
       case 'deckbuilder':
         return <DeckBuilder active={active} statsTrigger={statsTrigger} onUpdate={triggerRefresh} showToast={showToast} />;
       case 'lists':
-        return <Lists active={active} statsTrigger={statsTrigger} showToast={showToast} />;
+        return <Lists active={active} statsTrigger={statsTrigger} showToast={showToast} onUpdate={triggerRefresh} />;
       case 'notes':
         return <Notes active={active} showToast={showToast} />;
       case 'sealed':

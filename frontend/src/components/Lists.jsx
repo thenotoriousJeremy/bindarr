@@ -6,7 +6,7 @@ import { LIST_KINDS } from '../utils/listsApi';
 import { useT } from '../utils/i18n';
 import ListDetail, { MissingValue, ProgressBar, WishlistStartHint } from './ListDetail';
 
-function Lists({ showToast, active = true, statsTrigger }) {
+function Lists({ showToast, active = true, statsTrigger, onUpdate }) {
   const { t } = useT();
   const [lists, setLists] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -67,6 +67,7 @@ function Lists({ showToast, active = true, statsTrigger }) {
         active={active}
         statsTrigger={statsTrigger}
         showToast={showToast}
+        onUpdate={onUpdate}
         onBack={() => setOpenId(null)}
         onGone={() => setOpenId(null, { replace: true })}
         onDeleted={() => { setOpenId(null); loadLists(); }}
