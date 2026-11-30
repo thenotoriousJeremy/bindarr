@@ -49,6 +49,7 @@ const SECRETS = {
   tcg_api_key: 'tcg-key-0123456789',
   psa_api_token: 'psa-token-0123456789',
   graded_price_api_key: 'ppt-key-0123456789',
+  pokeinvest_api_key: 'pk_live_pokeinvest-0123456789',
   api_key: `bnd_${crypto.randomBytes(24).toString('hex')}`
 };
 
@@ -61,15 +62,15 @@ function assertNoSecrets(res, what) {
   }
 }
 
-const keysOf = (id) => db.get(`SELECT tcg_api_key, psa_api_token, graded_price_api_key FROM users WHERE id = ?`, [id]);
+const keysOf = (id) => db.get(`SELECT tcg_api_key, psa_api_token, graded_price_api_key, pokeinvest_api_key FROM users WHERE id = ?`, [id]);
 
 async function main() {
   await db.initDb();
   const userId = (await db.run(
-    `INSERT INTO users (username, password_hash, role, share_token, tcg_api_key, psa_api_token, graded_price_api_key, api_key)
-     VALUES (?, ?, 'member', ?, ?, ?, ?, ?)`,
+    `INSERT INTO users (username, password_hash, role, share_token, tcg_api_key, psa_api_token, graded_price_api_key, pokeinvest_api_key, api_key)
+     VALUES (?, ?, 'member', ?, ?, ?, ?, ?, ?)`,
     ['keeper', db.hashPassword('keeper-password-1'), crypto.randomBytes(16).toString('hex'),
-      SECRETS.tcg_api_key, SECRETS.psa_api_token, SECRETS.graded_price_api_key, hashApiKey(SECRETS.api_key)]
+      SECRETS.tcg_api_key, SECRETS.psa_api_token, SECRETS.graded_price_api_key, SECRETS.pokeinvest_api_key, hashApiKey(SECRETS.api_key)]
   )).lastID;
 
   const app = express();
@@ -84,10 +85,14 @@ async function main() {
   assert.strictEqual(login.status, 200);
   assertNoSecrets(login, 'the login response');
   assert.deepStrictEqual(
-    [login.body.user.has_tcg_api_key, login.body.user.has_psa_api_token, login.body.user.has_graded_price_api_key, login.body.user.has_api_key],
-    [true, true, true, true]
+    [login.body.user.has_tcg_api_key, login.body.user.has_psa_api_token, login.body.user.has_graded_price_api_key,
+      login.body.user.has_pokeinvest_api_key, login.body.user.has_api_key],
+    [true, true, true, true, true]
   );
   assert.strictEqual(login.body.user.role, 'member', 'the rest of the profile is still there');
+  // Which service fetches a copy's value is a choice, not a secret, and an account
+  // that never chose reads as the default.
+  assert.strictEqual(login.body.user.graded_price_provider, 'pokemonpricetracker');
   const token = login.body.token;
 
   const me = await api('GET', '/api/auth/me', { token });
@@ -126,7 +131,8 @@ async function main() {
   assert.strictEqual(toggle.status, 200);
   assertNoSecrets(toggle, 'a settings save');
   assert.deepStrictEqual({ ...(await keysOf(userId)) }, {
-    tcg_api_key: SECRETS.tcg_api_key, psa_api_token: SECRETS.psa_api_token, graded_price_api_key: SECRETS.graded_price_api_key
+    tcg_api_key: SECRETS.tcg_api_key, psa_api_token: SECRETS.psa_api_token, graded_price_api_key: SECRETS.graded_price_api_key,
+    pokeinvest_api_key: SECRETS.pokeinvest_api_key
   });
 
   // ...a string replaces it, trimmed...
@@ -135,13 +141,22 @@ async function main() {
   assert.ok(!replaced.text.includes('new-psa-token'), 'not even the key just sent comes back');
   assert.strictEqual((await keysOf(userId)).psa_api_token, 'new-psa-token');
 
+  // The PokeInvest key the same way: replaced, trimmed, and not sent back.
+  const pokeinvest = await api('PUT', '/api/auth/settings', { token, body: { pokeinvest_api_key: '  pk_live_new-pokeinvest-key  ' } });
+  assert.strictEqual(pokeinvest.status, 200);
+  assert.ok(!pokeinvest.text.includes('new-pokeinvest-key'), 'not even the key just sent comes back');
+  assert.strictEqual(pokeinvest.body.user.has_pokeinvest_api_key, true);
+  assert.strictEqual((await keysOf(userId)).pokeinvest_api_key, 'pk_live_new-pokeinvest-key');
+
   // ...and '' or null clears it, which the flags then say.
-  const cleared = await api('PUT', '/api/auth/settings', { token, body: { tcg_api_key: '', graded_price_api_key: null } });
+  const cleared = await api('PUT', '/api/auth/settings', { token, body: { tcg_api_key: '', graded_price_api_key: null, pokeinvest_api_key: '' } });
   assert.strictEqual(cleared.status, 200);
   assert.strictEqual(cleared.body.user.has_tcg_api_key, false);
   assert.strictEqual(cleared.body.user.has_graded_price_api_key, false);
+  assert.strictEqual(cleared.body.user.has_pokeinvest_api_key, false);
   assert.strictEqual(cleared.body.user.has_psa_api_token, true);
-  assert.deepStrictEqual({ ...(await keysOf(userId)) }, { tcg_api_key: '', psa_api_token: 'new-psa-token', graded_price_api_key: '' });
+  assert.deepStrictEqual({ ...(await keysOf(userId)) },
+    { tcg_api_key: '', psa_api_token: 'new-psa-token', graded_price_api_key: '', pokeinvest_api_key: '' });
 
   // Not text: refused before anything is written, so no half-applied save.
   const bad = await api('PUT', '/api/auth/settings', { token, body: { share_enabled: false, psa_api_token: { $ne: '' } } });
@@ -150,6 +165,32 @@ async function main() {
     'the share toggle in the same request must not have been applied');
   assert.strictEqual((await keysOf(userId)).psa_api_token, 'new-psa-token');
   console.log('PASS: provider keys are write-only: omitted keeps, text replaces, empty clears');
+
+  // --- The price service a copy's value is fetched from --------------------------
+  const providerOf = async () => (await db.get(`SELECT graded_price_provider FROM users WHERE id = ?`, [userId])).graded_price_provider;
+  const chosen = await api('PUT', '/api/auth/settings', { token, body: { graded_price_provider: 'pokeinvest' } });
+  assert.strictEqual(chosen.status, 200);
+  assert.strictEqual(chosen.body.user.graded_price_provider, 'pokeinvest');
+  assert.strictEqual(await providerOf(), 'pokeinvest');
+  assert.strictEqual((await api('GET', '/api/auth/me', { token })).body.user.graded_price_provider, 'pokeinvest', 'GET /me says it too');
+
+  // Not a service: refused before anything is written, the rest of the save too.
+  for (const bad of ['ebay', 'POKEINVEST', '__proto__', 5, true, { id: 'pokeinvest' }, ['pokeinvest']]) {
+    const refused = await api('PUT', '/api/auth/settings', { token, body: { share_enabled: false, graded_price_provider: bad } });
+    assert.strictEqual(refused.status, 400, `graded_price_provider ${JSON.stringify(bad)}`);
+    assert.strictEqual(refused.body.code, 'invalid_graded_price_provider');
+  }
+  assert.strictEqual(await providerOf(), 'pokeinvest');
+  assert.strictEqual((await db.get(`SELECT share_enabled FROM users WHERE id = ?`, [userId])).share_enabled, 1);
+
+  // A save that does not mention it leaves it alone; null is the default again.
+  await api('PUT', '/api/auth/settings', { token, body: { trades_enabled: true } });
+  assert.strictEqual(await providerOf(), 'pokeinvest');
+  const reset = await api('PUT', '/api/auth/settings', { token, body: { graded_price_provider: null } });
+  assert.strictEqual(reset.status, 200);
+  assert.strictEqual(reset.body.user.graded_price_provider, 'pokemonpricetracker');
+  assert.strictEqual(await providerOf(), null);
+  console.log('PASS: the price service is the account\'s own choice, checked and reported');
 
   console.log('PASS: userkeys.test.js');
 }

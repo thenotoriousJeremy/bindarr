@@ -47,6 +47,24 @@ test("the card popup's icon buttons are named", async () => {
   assert.match(html, /aria-label="Delete Card"/);
 });
 
+test('a value fetched for a copy names the service it came from, linked', async () => {
+  const { default: CardInspectorModal } = await load('/src/components/CardInspectorModal.jsx');
+  // React marks the seams between text runs with <!-- -->; the text is what counts.
+  const show = (copy) => render(CardInspectorModal, { card: { ...CARD, ...copy }, onClose: noop, showToast: noop })
+    .replace(/<!-- -->/g, '');
+  // An ungraded copy PokeInvest priced from its sales.
+  assert.match(show({ market_value: 820, market_value_source: 'pokeinvest' }),
+    /Value via <a href="https:\/\/www\.pokeinvest\.io"[^>]*>PokeInvest<\/a>\./);
+  // A slab, from either service, by name rather than its stored id.
+  assert.match(show({ grader: 'PSA', grade: 10, market_value: 26525, market_value_source: 'pokeinvest' }),
+    /Graded price via <a href="https:\/\/www\.pokeinvest\.io"[^>]*>PokeInvest<\/a>\./);
+  assert.match(show({ grader: 'BGS', grade: 9.5, market_value: 450, market_value_source: 'pokemonpricetracker' }),
+    /Graded price via <a href="https:\/\/www\.pokemonpricetracker\.com"[^>]*>PokemonPriceTracker<\/a>\./);
+  // Any other word as it was stored (an imported file's), and the owner's own.
+  assert.match(show({ market_value: 3, market_value_source: 'tcgplayer' }), /Value via tcgplayer\./);
+  assert.match(show({ market_value: 3, market_value_source: 'manual' }), /Your value for this copy\./);
+});
+
 test('the full-screen zoom keeps only its own darker backdrop', async () => {
   const { default: CardImageZoom } = await load('/src/components/CardImageZoom.jsx');
   const overlay = overlayTag(render(CardImageZoom, { card: CARD, onClose: noop }));

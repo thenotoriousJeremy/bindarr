@@ -32,10 +32,12 @@ test('an old stored copy loses its keys on first load, and keeps everything else
 
 test('saving never writes a key, whatever the object carries', () => {
   const storage = memoryStorage();
-  saveStoredUser({ ...LEGACY, has_tcg_api_key: true }, storage);
+  saveStoredUser({ ...LEGACY, has_tcg_api_key: true, pokeinvest_api_key: 'pk_live_secret', has_pokeinvest_api_key: true }, storage);
   const stored = JSON.parse(storage.getItem('bindarr_user'));
   assert.equal(stored.has_tcg_api_key, true, 'the flags are kept');
+  assert.equal(stored.has_pokeinvest_api_key, true);
   assert.equal('tcg_api_key' in stored, false);
+  assert.equal('pokeinvest_api_key' in stored, false);
   assert.equal('api_key' in stored, false);
 });
 

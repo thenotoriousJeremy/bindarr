@@ -3,6 +3,8 @@
 const db = require('../../db');
 const tcgdexApi = require('../../tcgdexApi');
 const gradedPrices = require('../../gradedPrices');
+const pokeinvestApi = require('../../pokeinvestApi');
+const { GRADED_PRICE_PROVIDERS, readGradedPriceProvider } = require('../../../../shared/gradedPriceProviders.mjs');
 const cardApi = require('../../utils/cardApi');
 const games = require('../../utils/games');
 const { searchLimiter } = require('../../middleware/auth');
@@ -820,38 +822,60 @@ async function updateEntry(req, res) {
   }
 }
 
-// 4a. Fetch this copy's graded value from the price provider and store it.
+// 4a. Fetch this copy's value from its owner's price service and store it.
 //
-// Deliberately one entry per request and never automatic: the free tier of the
-// only provider that publishes slab prices is metered per day, and a sweep over a
-// collection would spend a week's allowance in one boot. The button is the budget.
+// Deliberately one entry per request and never automatic: both services that
+// publish slab prices meter their free tier (PokemonPriceTracker per day,
+// PokeInvest per month), and a sweep over a collection would spend weeks of it in
+// one boot. The button is the budget.
+//
+// Which service is the owner's choice in Settings (users.graded_price_provider,
+// shared/gradedPriceProviders.mjs), each on the owner's own key. PokemonPriceTracker
+// prices slabs only; PokeInvest also prices an ungraded copy from what copies in
+// its condition sold for.
 async function fetchMarketValue(req, res) {
   try {
     const entry = await db.get(`
-      SELECT c.id, c.grade, c.grader, cc.name, cc.set_name, cc.number, cc.game, cc.tcgplayer_product_id,
+      SELECT c.id, c.grade, c.grader, c.condition, cc.name, cc.set_name, cc.number, cc.game, cc.tcgplayer_product_id,
              cc.price_currency
       FROM collection c JOIN card_cache cc ON cc.id = c.card_id
       WHERE c.id = ? AND c.user_id = ?`, [req.params.id, req.user.id]);
     if (!entry) return res.status(404).json({ error: 'Collection entry not found', code: 'entry_not_found' });
-    if (!entry.grader || entry.grader === 'Raw') {
+    const provider = readGradedPriceProvider(req.user.graded_price_provider);
+    const graded = !!entry.grader && entry.grader !== 'Raw';
+    if (!graded && !GRADED_PRICE_PROVIDERS[provider].pricesRaw) {
       return res.status(400).json({ error: 'This copy is not graded. Graded prices apply to slabs only.' });
     }
+    // market_value is read in the card's own currency, so a USD sale price is
+    // converted to it here (a 409 when there is no exchange rate yet).
+    const currency = entry.price_currency || undefined;
 
-    const result = await gradedPrices.fetchGradedPrice({
-      game: entry.game,
-      name: entry.name,
-      setName: entry.set_name,
-      number: entry.number,
-      grader: entry.grader,
-      grade: entry.grade,
-      // The exact-card lookup: one card returned instead of a page of them, which
-      // is the difference between 2 credits and a hundred.
-      tcgPlayerId: entry.tcgplayer_product_id,
-      apiKey: req.user.graded_price_api_key,
-      // market_value is read in the card's own currency, so a USD sale price is
-      // converted to it here (a 409 when there is no exchange rate yet).
-      currency: entry.price_currency || undefined,
-    });
+    const result = provider === 'pokeinvest'
+      ? await pokeinvestApi.fetchPokeInvestPrice({
+        game: entry.game,
+        name: entry.name,
+        grader: entry.grader,
+        grade: entry.grade,
+        condition: entry.condition,
+        // PokeInvest looks a card up by its TCGplayer product id and nothing else
+        // Bindarr has, so a card without one is refused before a call is spent.
+        tcgPlayerId: entry.tcgplayer_product_id,
+        apiKey: req.user.pokeinvest_api_key,
+        currency,
+      })
+      : await gradedPrices.fetchGradedPrice({
+        game: entry.game,
+        name: entry.name,
+        setName: entry.set_name,
+        number: entry.number,
+        grader: entry.grader,
+        grade: entry.grade,
+        // The exact-card lookup: one card returned instead of a page of them, which
+        // is the difference between 2 credits and a hundred.
+        tcgPlayerId: entry.tcgplayer_product_id,
+        apiKey: req.user.graded_price_api_key,
+        currency,
+      });
 
     await db.run(
       `UPDATE collection SET market_value = ?, market_value_source = ?, market_value_at = CURRENT_TIMESTAMP
@@ -860,9 +884,9 @@ async function fetchMarketValue(req, res) {
     );
     res.json({ market_value: result.price, source: result.source, basis: result.basis, currency: result.currency });
   } catch (error) {
-    // A refusal from the graded-price module carries its own status and a message
-    // written for the user. Anything else is ours, and its text (a SQLite message,
-    // say) is logged, not sent.
+    // A refusal from either price module (a GradedPriceError) carries its own
+    // status and a message written for the user. Anything else is ours, and its
+    // text (a SQLite message, say) is logged, not sent.
     if (error.status) {
       if (error.status >= 500) console.error('graded price fetch failed:', error.message);
       return res.status(error.status).json({ error: error.message || 'Failed to fetch graded price' });

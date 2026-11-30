@@ -884,6 +884,13 @@ async function initDb() {
     // PokemonPriceTracker key, for graded (PSA 8/9/10) prices. Same per-user
     // reasoning as the PSA token: its free tier is 100 credits/day per key.
     graded_price_api_key: `TEXT DEFAULT ''`,
+    // PokeInvest key, for sold prices of slabs and ungraded copies (issue #205).
+    // Per user for the same reason: its free key is 1,000 calls a month.
+    pokeinvest_api_key: `TEXT DEFAULT ''`,
+    // Which of those two a copy's value is fetched from (shared/
+    // gradedPriceProviders.mjs). NULL is the default, PokemonPriceTracker, so an
+    // account that never chose keeps what it had.
+    graded_price_provider: 'TEXT',
     // Read-only key for scripts and dashboards (issue #33): a Bearer credential that
     // does not expire the way a session does, so a finance tracker polling net worth
     // is not logged out overnight. authenticateToken refuses anything but GET on it,

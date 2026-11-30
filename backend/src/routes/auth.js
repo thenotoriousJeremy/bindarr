@@ -6,6 +6,7 @@ const { hashPassword, checkPassword, generateSession, revokeSessions, hashApiKey
 const oidc = require('../utils/oidc');
 const { parseNavTabs, readNavTabs } = require('../utils/navTabs');
 const { valuationOf, readConditionFactors, CONDITIONS } = require('../../../shared/copyAttributes.mjs');
+const { GRADED_PRICE_PROVIDERS, isGradedPriceProvider, readGradedPriceProvider } = require('../../../shared/gradedPriceProviders.mjs');
 
 const router = express.Router();
 
@@ -400,6 +401,11 @@ function sessionUser(user) {
     has_tcg_api_key: !!user.tcg_api_key,
     has_psa_api_token: !!user.psa_api_token,
     has_graded_price_api_key: !!user.graded_price_api_key,
+    has_pokeinvest_api_key: !!user.pokeinvest_api_key,
+    // Which service the card popup fetches a copy's value from
+    // (shared/gradedPriceProviders.mjs): a choice, not a secret. Always one of
+    // the services, the default for an account that never chose.
+    graded_price_provider: readGradedPriceProvider(user.graded_price_provider),
     has_api_key: !!user.api_key,
     // The nav-bar tabs this user chose (null: the default set). Not a secret, and
     // carried here so the bar is right from the first frame after sign-in.
@@ -641,7 +647,8 @@ router.delete('/api-key', authenticateToken, async (req, res) => {
 const PROVIDER_KEY_UPDATES = {
   tcg_api_key: `UPDATE users SET tcg_api_key = ? WHERE id = ?`,
   psa_api_token: `UPDATE users SET psa_api_token = ? WHERE id = ?`,
-  graded_price_api_key: `UPDATE users SET graded_price_api_key = ? WHERE id = ?`
+  graded_price_api_key: `UPDATE users SET graded_price_api_key = ? WHERE id = ?`,
+  pokeinvest_api_key: `UPDATE users SET pokeinvest_api_key = ? WHERE id = ?`
 };
 
 // Update settings (password, sharing). passwordLimiter counts the wrong current
@@ -673,6 +680,17 @@ router.put('/settings', authenticateToken, passwordLimiter, async (req, res) => 
     const parsed = parseNavTabs(req.body.nav_tabs);
     if (parsed.error) return res.status(400).json({ error: parsed.error });
     navTabs = parsed.value;
+  }
+
+  // Which service fetches a copy's value: one of their ids, or null for the
+  // default again. Anything else is refused rather than stored, since it would
+  // only ever read back as the default.
+  const gradedPriceProvider = req.body.graded_price_provider;
+  if (gradedPriceProvider !== undefined && gradedPriceProvider !== null && !isGradedPriceProvider(gradedPriceProvider)) {
+    return res.status(400).json({
+      error: `graded_price_provider must be one of: ${Object.keys(GRADED_PRICE_PROVIDERS).join(', ')}`,
+      code: 'invalid_graded_price_provider',
+    });
   }
 
   // Provider keys are write-only: a string sets one, '' (or null) clears it, and
@@ -734,6 +752,10 @@ router.put('/settings', authenticateToken, passwordLimiter, async (req, res) => 
       await db.run(sql, [value, req.user.id]);
     }
 
+    if (gradedPriceProvider !== undefined) {
+      await db.run(`UPDATE users SET graded_price_provider = ? WHERE id = ?`, [gradedPriceProvider, req.user.id]);
+    }
+
     if (navTabs !== undefined) {
       await db.run(`UPDATE users SET nav_tabs = ? WHERE id = ?`, [navTabs, req.user.id]);
     }
@@ -756,7 +778,7 @@ router.put('/settings', authenticateToken, passwordLimiter, async (req, res) => 
 
     // Retrieve updated info: the whole session user, id and trades_enabled included,
     // which is what the app saves in place of the one it had.
-    const updatedUser = await db.get(`SELECT id, username, role, share_token, share_enabled, share_locations, tcg_api_key, psa_api_token, graded_price_api_key, api_key, nav_tabs, trades_enabled, value_by_condition, condition_factors, default_price_paid FROM users WHERE id = ?`, [req.user.id]);
+    const updatedUser = await db.get(`SELECT id, username, role, share_token, share_enabled, share_locations, tcg_api_key, psa_api_token, graded_price_api_key, pokeinvest_api_key, graded_price_provider, api_key, nav_tabs, trades_enabled, value_by_condition, condition_factors, default_price_paid FROM users WHERE id = ?`, [req.user.id]);
     res.json({
       message: 'Settings updated successfully',
       user: sessionUser(updatedUser)

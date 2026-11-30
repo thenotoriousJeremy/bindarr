@@ -29,6 +29,7 @@ const ALICE = {
   note: 'alice secret note',
   tcgKey: 'alice-tcg-key',
   psaToken: 'alice-psa-token',
+  pokeinvestKey: 'alice-pokeinvest-key',
   card: 'Alicecard',
   list: 'Alice Wants',
   channel: 'Alice phone',
@@ -92,6 +93,7 @@ async function seedAlice() {
 
   const settings = await ok(await req('PUT', '/api/auth/settings', { as: alice, body: {
     share_enabled: true, share_locations: true, tcg_api_key: ALICE.tcgKey, psa_api_token: ALICE.psaToken,
+    pokeinvest_api_key: ALICE.pokeinvestKey, graded_price_provider: 'pokeinvest',
   } }), 'alice settings');
   ids.shareA = settings.user.share_token;
   ids.keyA = (await ok(await req('POST', '/api/auth/api-key', { as: alice }), 'alice api key')).api_key;
@@ -123,7 +125,8 @@ async function aliceSnapshot() {
   const uid = alice.id;
   return {
     user: await db.get(`SELECT username, role, share_token, share_enabled, share_locations, tcg_api_key, psa_api_token,
-                               graded_price_api_key, api_key, password_hash FROM users WHERE id = ?`, [uid]),
+                               graded_price_api_key, pokeinvest_api_key, graded_price_provider, api_key, password_hash
+                        FROM users WHERE id = ?`, [uid]),
     locations: await db.all(`SELECT * FROM locations WHERE user_id = ? ORDER BY id`, [uid]),
     compartments: await db.all(`SELECT cp.* FROM compartments cp JOIN locations l ON l.id = cp.location_id
                                 WHERE l.user_id = ? ORDER BY cp.id`, [uid]),
@@ -331,10 +334,11 @@ async function runTests() {
     const me = await req('GET', '/api/auth/me', { as: key });
     assert.strictEqual(me.status, 200);
     assert.strictEqual(me.json.user.id, alice.id);
-    for (const field of ['tcg_api_key', 'psa_api_token', 'graded_price_api_key']) {
+    for (const field of ['tcg_api_key', 'psa_api_token', 'graded_price_api_key', 'pokeinvest_api_key']) {
       assert.ok(!(field in me.json.user), `/auth/me over an API key exposes ${field}`);
     }
-    assert.ok(!me.text.includes(ALICE.tcgKey) && !me.text.includes(ALICE.psaToken), 'provider keys leaked over the API key');
+    assert.ok(!me.text.includes(ALICE.tcgKey) && !me.text.includes(ALICE.psaToken) && !me.text.includes(ALICE.pokeinvestKey),
+      'provider keys leaked over the API key');
     assert.strictEqual((await req('GET', '/api/collection', { as: key })).status, 200, 'a read still works');
     assert.strictEqual((await req('PUT', `/api/notes/${ids.noteA}`, { as: key, body: { body: 'via key' } })).status, 403);
     assert.strictEqual((await req('DELETE', `/api/collection/${ids.entryA2}`, { as: key })).status, 403);
