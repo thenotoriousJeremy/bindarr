@@ -1400,6 +1400,27 @@ button, input, select, textarea {
   }
 }
 
+/* Five cards once something has been sold (Realized Gain beside the unrealized
+   one): a row of five where they fit, else the last card takes two columns so no
+   row ends in a gap. */
+@media (max-width: 1279px) {
+  .metrics-grid--five > :last-child {
+    grid-column: span 2;
+  }
+}
+
+@media (min-width: 1024px) {
+  .metrics-grid.metrics-grid--five {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 1280px) {
+  .metrics-grid.metrics-grid--five {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
 .metric-card {
   display: flex;
   flex-direction: column;

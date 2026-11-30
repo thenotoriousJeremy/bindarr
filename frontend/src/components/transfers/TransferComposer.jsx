@@ -1,12 +1,16 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeftRight, Gift, RefreshCw } from 'lucide-react';
+import { ArrowLeftRight, Coins, Gift, RefreshCw } from 'lucide-react';
 import { apiErrorText } from '../../utils/apiError';
+import { currencySymbol } from '../../utils/formatPrice';
 import { useT } from '../../utils/i18n';
 import { fetchJson } from '../../utils/request';
+import { readAmount } from '../../utils/sale';
 import { useApi } from '../../utils/useApi';
 import {
-  DEFAULT_PICKER_FILTERS, composerReady, counterOfferedItems, otherParty, parseRecipient, requestOptions, sameUser,
+  DEFAULT_PICKER_FILTERS, composerReady, composerSaleRequest, counterOfferedItems, itemKey, itemLabel, otherParty, parseRecipient,
+  requestOptions, sameUser,
 } from '../../utils/transferView';
+import { SalePricingMode, SaleSummary } from '../SaleFields';
 import { ExternalReceivedItems } from './ExternalDeals';
 import ItemPicker from './ItemPicker';
 import TransferField from './TransferField';
@@ -43,7 +47,9 @@ export default function TransferComposer({
   const isExternal = recipient.kind === 'contact';
   const memberId = recipient.kind === 'user' && access.canTrade ? recipient.id : null;
   const countering = state.countering;
-  const asksForItems = !isExternal && (countering || state.type === 'trade');
+  // A sale: copies given for money, to a contact, a name typed for it, or nobody.
+  const isSale = !countering && state.type === 'sale';
+  const asksForItems = !isExternal && !isSale && (countering || state.type === 'trade');
 
   // What the chosen member marked for trade: the request side's choices. The
   // answer carries whose it is: useApi keeps the last member's answer on screen
@@ -67,9 +73,10 @@ export default function TransferComposer({
     requested: requested.length,
     received: state.received.length,
     countering: Boolean(countering),
+    priced: isSale && composerSaleRequest(state) != null,
   });
-  const showsGiven = !isExternal || state.type === 'trade' || state.giftDirection === 'given';
-  const showsReceived = isExternal && (state.type === 'trade' || state.giftDirection === 'received');
+  const showsGiven = isSale || !isExternal || state.type === 'trade' || state.giftDirection === 'given';
+  const showsReceived = !isSale && isExternal && (state.type === 'trade' || state.giftDirection === 'received');
   const originalOffered = countering ? countering.items.filter(item => !sameUser(item.from_user_id, me)) : [];
   const originalRequested = countering ? countering.items.filter(item => sameUser(item.from_user_id, me)) : [];
   const counterParty = countering ? otherParty(countering, me).name : null;
@@ -83,7 +90,8 @@ export default function TransferComposer({
 
   const title = countering
     ? t('transfer.countering', { user: counterParty || t('transfer.unknownUser') })
-    : isExternal || !access.canTrade ? t('transfer.external.title') : t('transfer.newProposal');
+    : isSale ? t('sale.formTitle')
+      : isExternal || !access.canTrade ? t('transfer.external.title') : t('transfer.newProposal');
 
   return (
     <form
@@ -93,8 +101,8 @@ export default function TransferComposer({
     >
       <div>
         <h3 style={{ margin: 0, color: 'var(--text-strong)' }}>{title}</h3>
-        {(isExternal || !access.canTrade) && !countering && (
-          <p style={{ ...hint, margin: '0.35rem 0 0' }}>{t('transfer.external.subtitle')}</p>
+        {(isSale || isExternal || !access.canTrade) && !countering && (
+          <p style={{ ...hint, margin: '0.35rem 0 0' }}>{t(isSale ? 'sale.formSubtitle' : 'transfer.external.subtitle')}</p>
         )}
       </div>
       {countering && (
@@ -117,7 +125,7 @@ export default function TransferComposer({
         </section>
       )}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.65rem' }}>
-        <TransferField id="transfer-recipient" label={t(access.canTrade ? 'transfer.recipient' : 'transfer.external.contact')}>
+        <TransferField id="transfer-recipient" label={isSale ? t('sale.buyer') : t(access.canTrade ? 'transfer.recipient' : 'transfer.external.contact')}>
           <select
             id="transfer-recipient"
             className="select-control"
@@ -127,10 +135,10 @@ export default function TransferComposer({
               if (event.target.value === ADD_CONTACT) composer.patch({ addingContact: true });
               else composer.setRecipient(event.target.value);
             }}
-            required
+            required={!isSale}
           >
-            <option value="">{t(access.canTrade ? 'transfer.chooseUser' : 'transfer.external.chooseContact')}</option>
-            {access.canTrade && (
+            <option value="">{isSale ? t('sale.noBuyer') : t(access.canTrade ? 'transfer.chooseUser' : 'transfer.external.chooseContact')}</option>
+            {access.canTrade && !isSale && (
               <optgroup label={t('transfer.bindarrUsers')}>
                 {users.map(other => <option key={other.id} value={`user:${other.id}`}>{other.username}</option>)}
               </optgroup>
@@ -167,11 +175,19 @@ export default function TransferComposer({
             </button>
           </div>
         )}
+        {/* Without a saved contact, the buyer can still be named for this sale. */}
+        {isSale && !isExternal && !state.addingContact && (
+          <TransferField id="transfer-buyer-name" label={t('sale.buyerName')}>
+            <input id="transfer-buyer-name" className="input-control" value={state.buyerName} maxLength={100}
+              onChange={event => composer.patch({ buyerName: event.target.value })} />
+          </TransferField>
+        )}
         {!countering && (
           <TransferField id="transfer-type" label={t('transfer.type')}>
-            <select id="transfer-type" className="select-control" value={state.type} onChange={event => composer.patch({ type: event.target.value })}>
+            <select id="transfer-type" className="select-control" value={state.type} onChange={event => composer.setType(event.target.value)}>
               <option value="gift">{t('transfer.gift')}</option>
               <option value="trade">{t('transfer.trade')}</option>
+              <option value="sale">{t('sale.type')}</option>
             </select>
           </TransferField>
         )}
@@ -189,9 +205,9 @@ export default function TransferComposer({
         {showsGiven && (
           <section>
             <h4 style={{ color: 'var(--text-strong)', margin: '0 0 0.25rem' }}>
-              {isExternal ? t('transfer.external.given') : t('transfer.offer')}
+              {isSale ? t('sale.itemsSold') : isExternal ? t('transfer.external.given') : t('transfer.offer')}
             </h4>
-            <p style={hint}>{t('transfer.offerHint')}</p>
+            <p style={hint}>{t(isSale ? 'sale.pickHint' : 'transfer.offerHint')}</p>
             <ItemPicker
               idPrefix="transfer-offer"
               items={ownItems}
@@ -241,6 +257,8 @@ export default function TransferComposer({
         )}
       </div>
 
+      {isSale && <SalePricing composer={composer} offered={offered} ownItems={ownItems} saving={saving} ready={ready} />}
+
       <TransferField id="transfer-message" label={t('transfer.message')}>
         <textarea id="transfer-message" className="input-control" value={state.message} maxLength={1000} rows={2}
           onChange={event => composer.patch({ message: event.target.value })} placeholder={t('transfer.messagePlaceholder')} />
@@ -249,13 +267,86 @@ export default function TransferComposer({
       <div style={{ display: 'flex', gap: '0.5rem' }}>
         <button type="submit" className="btn btn-primary" disabled={saving || loading || !ready}>
           {saving && <RefreshCw size={15} className="spin-animation" />}
-          {!saving && (countering ? <RefreshCw size={15} /> : state.type === 'gift' ? <Gift size={15} /> : <ArrowLeftRight size={15} />)}
-          {isExternal
-            ? saving ? t('transfer.external.saving') : t('transfer.external.save')
-            : countering ? t('transfer.sendCounter') : t('transfer.sendProposal')}
+          {!saving && (countering ? <RefreshCw size={15} /> : isSale ? <Coins size={15} /> : state.type === 'gift' ? <Gift size={15} /> : <ArrowLeftRight size={15} />)}
+          {isSale
+            ? saving ? t('sale.saving') : t('sale.save')
+            : isExternal
+              ? saving ? t('transfer.external.saving') : t('transfer.external.save')
+              : countering ? t('transfer.sendCounter') : t('transfer.sendProposal')}
         </button>
         {countering && <button type="button" className="btn btn-secondary" onClick={composer.reset}>{t('common.cancel')}</button>}
       </div>
     </form>
+  );
+}
+
+// A sale's price: one total, split across what was sold by what each is worth when
+// it is recorded, or a price for each item (each copy's, for an item of several).
+// Below, what it adds up to against what the items cost (a card's price paid, a
+// sealed unit's purchase price). Amounts are typed in the display currency.
+function SalePricing({ composer, offered, ownItems, saving, ready }) {
+  const { t } = useT();
+  const { state } = composer;
+  const symbol = currencySymbol();
+  const byKey = useMemo(() => new Map(ownItems.map(item => [itemKey(item), item])), [ownItems]);
+  const each = state.salePricing === 'each';
+  const lines = offered.map((selection) => {
+    const key = itemKey(selection);
+    const item = byKey.get(key) || {};
+    return {
+      key,
+      name: itemLabel(item) || t('transfer.unknownItem'),
+      copies: selection.quantity || 1,
+      cost: selection.type === 'card' ? item.purchase_price : item.unit_price,
+      price: each ? readAmount(state.salePrices[key]) : null,
+    };
+  });
+  const total = readAmount(state.saleTotal);
+  const priced = each ? lines.some(line => line.price != null) : total != null;
+
+  return (
+    <section aria-label={t('sale.pricing')} style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+      <h4 style={{ color: 'var(--text-strong)', margin: 0 }}>{t('sale.pricing')}</h4>
+      <SalePricingMode value={state.salePricing} onChange={mode => composer.patch({ salePricing: mode })} disabled={saving} />
+      {!each && (
+        <TransferField id="transfer-sale-total" label={t('sale.total')}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <span aria-hidden="true" style={{ color: 'var(--text-secondary)' }}>{symbol}</span>
+            <input id="transfer-sale-total" className="input-control" type="number" inputMode="decimal" min="0" step="0.01"
+              value={state.saleTotal} onChange={event => composer.patch({ saleTotal: event.target.value })}
+              style={{ maxWidth: '12rem' }} />
+          </div>
+          <p style={{ ...hint, margin: '0.35rem 0 0' }}>{t('sale.totalHint')}</p>
+        </TransferField>
+      )}
+      {each && lines.length > 0 && (
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          {lines.map(line => (
+            <li key={line.key} className="glass-panel" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.5rem' }}>
+              <span style={{ flex: 1, minWidth: 0, color: 'var(--text-strong)', fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {line.copies > 1 ? `${line.copies}× ${line.name}` : line.name}
+              </span>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', margin: 0, color: 'var(--text-secondary)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+                {line.copies > 1 ? t('sale.priceEach') : null}
+                <span aria-hidden="true">{symbol}</span>
+                <input
+                  className="input-control"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  value={state.salePrices[line.key] ?? ''}
+                  aria-label={t('sale.priceFor', { item: line.name })}
+                  onChange={event => composer.setSalePrice(line.key, event.target.value)}
+                  style={{ width: '6.5rem', padding: '0.45rem 0.55rem' }}
+                />
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {lines.length > 0 && priced && <SaleSummary lines={lines} total={each ? null : total} />}
+      {lines.length > 0 && !ready && <p style={{ ...hint, margin: 0 }}>{t('sale.needsPrice')}</p>}
+    </section>
   );
 }
