@@ -141,14 +141,16 @@ const statedCopies = (item) => (item.quantity == null || item.quantity === '' ? 
 
 // Lines that name a card but not its printing ("1 Sol Ring", "2 Lightning Bolt
 // (LEA)"), which parseManaboxText leaves out (#193): a list typed by hand, or
-// copied from a site that leaves the set out. Grouped by name, set and finish the
-// way it groups printings, each naming the first line it was read from.
+// copied from a site that leaves the set out. Read by the same decklist reader as
+// the printings (csvMappers parseDecklist: section headings, "SB:" lines, MTG
+// Arena's companion counted once), and grouped by name, set and finish the way it
+// groups them, each naming the first line it was read from. Every line needs its
+// count ("1 Sol Ring"): a bare name reads as a category heading.
 function nameOnlyItems(data) {
   if (typeof data !== 'string') return [];
   const items = new Map();
-  data.split(/\r?\n/).forEach((line, index) => {
-    const parsed = csv.parseDecklistLine(line);
-    if (!parsed || (parsed.set_code && parsed.collector_number)) return;
+  for (const parsed of csv.parseDecklist(data)) {
+    if (parsed.set_code && parsed.collector_number) continue;
     const printing = parsed.etched ? 'Etched' : (parsed.foil ? 'Holofoil' : 'Normal');
     const set = parsed.set_code || '';
     const key = `${normName(parsed.name)}|${set.toLowerCase()}|${printing}`;
@@ -159,12 +161,12 @@ function nameOnlyItems(data) {
       condition: 'Near Mint',
       printing,
       game: 'mtg',
-      row: index + 1,
-      raw: { line: line.trim() },
+      row: parsed.row,
+      raw: { line: parsed.line },
     };
     item.quantity += parsed.quantity;
     items.set(key, item);
-  });
+  }
   return [...items.values()].filter(item => item.quantity > 0);
 }
 

@@ -169,6 +169,18 @@ async function testMagicNamesTakeTheUsualPrinting() {
   console.log('PASS: Magic names take the usual printing, a name with a set that set\'s, and the preview counts them');
 }
 
+async function testSectionsOfANameList() {
+  const owner = await makeUser('sections');
+  // MTG Arena lists a companion under Companion and again in the Sideboard: one card.
+  const data = 'Companion\n1 Sol Ring\n\nDeck\n4 Lightning Bolt\n\nSideboard\n1 Sol Ring\nSB: 2 Lightning Bolt (LEA)\n';
+  const preview = await importAs(owner, { format: 'manabox', data, preview: true });
+  assert.strictEqual(preview.status, 200, JSON.stringify(preview.body));
+  const s = preview.body.summary;
+  assert.strictEqual(s.copies, 7, 'the companion once, the deck, the sideboard and its SB: line');
+  assert.strictEqual(s.by_name, 7);
+  console.log('PASS: a name list keeps its sections: a sideboard counts, an SB: line counts, a companion counts once');
+}
+
 async function testBothFacesNamed() {
   const owner = await makeUser('faces');
   const preview = await importAs(owner, { format: 'manabox', data: '1 Delver of Secrets // Insectile Aberration', preview: true });
@@ -225,6 +237,7 @@ async function main() {
   await db.initDb();
   base = await startApp();
   await testMagicNamesTakeTheUsualPrinting();
+  await testSectionsOfANameList();
   await testBothFacesNamed();
   await testAnotherGamesList();
   await testUnknownListGameRefused();
