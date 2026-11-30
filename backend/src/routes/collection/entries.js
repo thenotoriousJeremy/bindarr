@@ -6,18 +6,23 @@ const gradedPrices = require('../../gradedPrices');
 const cardApi = require('../../utils/cardApi');
 const games = require('../../utils/games');
 const { searchLimiter } = require('../../middleware/auth');
-const { resolveCardPrice, parseCardRow, recordPrice } = require('../../utils/priceHelpers');
+const { resolveCardPrice, parseCardRow, recordPrice, copyValue, valuationOf } = require('../../utils/priceHelpers');
+const { recordEvents, diff, newBatchId } = require('../../utils/collectionHistory');
 const { compartmentLabel, rebalanceCompartmentByScheme } = require('../../utils/compartmentSort');
 const { checkedOutAllocation, resolveCompartmentAndPosition, describePlacement, reconcileIdenticalRows, setTileQuantity, tileMembers, ownedLocation, ownedCompartment } = require('../../utils/collectionHelpers');
 const { readQuantity } = require('../../utils/requestBounds');
 const { trashEntries } = require('../../utils/collectionTrash');
-const { conflictingSealedLinks, GRADERS, CONDITIONS, PRINTINGS, LIST_TYPES, moveCopiesToWishlist, readPurchasePrice, readAddedAt, ownsSealedUnit, cardIdForLanguage } = require('./shared');
+const { conflictingSealedLinks, GRADERS, CONDITIONS, PRINTINGS, COPY_FLAGS, LIST_TYPES, moveCopiesToWishlist, readPurchasePrice, readAddedAt, ownsSealedUnit, cardIdForLanguage, printingAllowed } = require('./shared');
 
 // A refusal decided inside updateEntry's transaction: thrown so the transaction
 // rolls back, answered with its own status and body.
 class Refusal extends Error {
   constructor(status, body) { super(body.error); this.status = status; this.body = body; }
 }
+
+// A copy's tags, as a comma-separated list of tag ids (formatCollectionRows turns
+// it into an array). The primary key (collection_id, tag_id) answers it per row.
+const TAG_IDS_SQL = `(SELECT group_concat(ct.tag_id) FROM collection_tags ct WHERE ct.collection_id = c.id)`;
 
 // 2. Get User's Collection
 //
@@ -63,6 +68,8 @@ const COLLECTION_FULL_COLUMNS = `
         c.market_value,
         c.market_value_source,
         c.market_value_at,
+        c.signed, c.altered, c.misprint, c.proxy,
+        ${TAG_IDS_SQL} AS tag_ids,
         su.id AS sealed_unit_id,
         c.acquired_via_transfer_item_id,
         c.acquired_via_historical_trade_item_id,
@@ -135,6 +142,7 @@ const COLLECTION_FULL_COLUMNS = `
         cc.price_holofoil,
         cc.price_reverse_holofoil,
         cc.price_1st_edition,
+        cc.price_etched,
         cc.price_currency,
         cc.price_source,
         cc.game,
@@ -167,6 +175,11 @@ const COLLECTION_GRID_COLUMNS = `
         c.grader,
         c.grade,
         c.market_value,
+        -- What the table view, the gain filters and the notes search read.
+        c.purchase_price,
+        c.notes,
+        c.signed, c.altered, c.misprint, c.proxy,
+        ${TAG_IDS_SQL} AS tag_ids,
         su.id AS sealed_unit_id,
         sp.product_name AS sealed_product_name,
         sp.store AS sealed_product_store,
@@ -201,9 +214,10 @@ const COLLECTION_GRID_COLUMNS = `
         cc.price_holofoil,
         cc.price_reverse_holofoil,
         cc.price_1st_edition,
+        cc.price_etched,
         cc.price_currency,
         cc.game`;
-const GRID_PRICE_INPUTS = ['market_value', 'price_normal', 'price_holofoil', 'price_reverse_holofoil', 'price_1st_edition'];
+const GRID_PRICE_INPUTS = ['price_normal', 'price_holofoil', 'price_reverse_holofoil', 'price_1st_edition', 'price_etched'];
 // What Storage draws, files and sorts by: the grid's card columns less the ones
 // only the grid's Scryfall-syntax search and sealed filter read (rules text,
 // stats, the sealed link), plus the slot a copy sits in and the "paid" its
@@ -226,6 +240,8 @@ const COLLECTION_STORAGE_COLUMNS = `
         c.grade,
         c.purchase_price,
         c.market_value,
+        c.signed, c.altered, c.misprint, c.proxy,
+        ${TAG_IDS_SQL} AS tag_ids,
         cc.name,
         cc.printed_name,
         cc.supertype,
@@ -244,6 +260,7 @@ const COLLECTION_STORAGE_COLUMNS = `
         cc.price_holofoil,
         cc.price_reverse_holofoil,
         cc.price_1st_edition,
+        cc.price_etched,
         cc.price_currency,
         cc.game`;
 const COLUMN_SETS = { grid: COLLECTION_GRID_COLUMNS, storage: COLLECTION_STORAGE_COLUMNS };
@@ -294,12 +311,17 @@ const COLLECTION_TRADE_JOINS = `
 
 const COLLECTION_PAGE_MAX = 5000;
 
-function formatCollectionRows(rows, alloc, grid) {
+// `price_trend` on a copy is what the copy is worth to its owner (copyValue: by
+// condition when they value that way, nothing for a proxy, their own value when
+// they set one); `market_price` is its finish's market price as quoted.
+function formatCollectionRows(rows, alloc, grid, valuation) {
   return rows.map(row => {
     const card = {
       ...parseCardRow(row),
-      price_trend: resolveCardPrice(row),
+      market_price: resolveCardPrice({ ...row, market_value: null }),
+      price_trend: copyValue(row, valuation),
       checked_out_qty: alloc.get(row.entry_id) || 0,
+      tag_ids: row.tag_ids ? String(row.tag_ids).split(',').map(Number) : [],
     };
     if (grid) {
       for (const key of GRID_PRICE_INPUTS) delete card[key];
@@ -397,7 +419,7 @@ async function listCollection(req, res) {
     }
 
     const alloc = await checkedOutAllocation(req.user.id);
-    res.json(formatCollectionRows(rows, alloc, slim));
+    res.json(formatCollectionRows(rows, alloc, slim, valuationOf(req.user)));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Failed to fetch collection' });
@@ -424,10 +446,40 @@ async function getEntry(req, res, next) {
     `, [req.params.id, req.user.id]);
     if (!row) return res.status(404).json({ error: 'Collection entry not found' });
     const alloc = await checkedOutAllocation(req.user.id);
-    res.json(formatCollectionRows([row], alloc, false)[0]);
+    res.json(formatCollectionRows([row], alloc, false, valuationOf(req.user))[0]);
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Failed to fetch collection entry' });
+  }
+}
+
+// 2b. Several entries with every column, in the order asked: the card popup on a
+// stack reads all of its copies at once to show what they are (finish, condition,
+// container, price paid...) and edit some of them. Other users' ids are dropped.
+const LOOKUP_MAX = 2000;
+async function lookupEntries(req, res) {
+  const raw = req.body && req.body.entry_ids;
+  if (!Array.isArray(raw) || raw.length === 0) return res.status(400).json({ error: 'entry_ids is required' });
+  if (raw.length > LOOKUP_MAX) return res.status(400).json({ error: `Look up at most ${LOOKUP_MAX} entries at once` });
+  const ids = [...new Set(raw.map(Number).filter(n => Number.isSafeInteger(n) && n > 0))];
+  try {
+    const rows = await db.all(`
+      SELECT ${COLLECTION_FULL_COLUMNS}
+      FROM collection c
+      JOIN json_each(?) sel ON sel.value = c.id
+      JOIN card_cache cc ON c.card_id = cc.id
+      LEFT JOIN locations l ON c.location_id = l.id
+      LEFT JOIN compartments cp ON c.compartment_id = cp.id
+      ${COLLECTION_SEALED_JOINS}
+      ${COLLECTION_TRADE_JOINS}
+      WHERE c.user_id = ?
+      ORDER BY sel.key
+    `, [JSON.stringify(ids), req.user.id]);
+    const alloc = await checkedOutAllocation(req.user.id);
+    res.json(formatCollectionRows(rows, alloc, false, valuationOf(req.user)));
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Failed to fetch collection entries' });
   }
 }
 
@@ -439,6 +491,8 @@ async function updateEntry(req, res) {
     location_id, compartment_id, list_type, is_trade, favorite, game, notes,
     grader, grade, cert_number, market_value, card_id, sealed_unit_id, added_at
   } = req.body;
+  // Flags a collector marks a copy with (shared/copyAttributes.mjs COPY_FLAGS).
+  const flags = Object.fromEntries(COPY_FLAGS.filter(flag => req.body[flag] !== undefined).map(flag => [flag, req.body[flag] ? 1 : 0]));
 
   try {
     const entry = await db.get(`SELECT * FROM collection WHERE id = ? AND user_id = ?`, [id, req.user.id]);
@@ -455,6 +509,11 @@ async function updateEntry(req, res) {
     const requestedQty = qty.value;
     if (condition !== undefined && !CONDITIONS.includes(condition)) return res.status(400).json({ error: 'Invalid condition' });
     if (printing !== undefined && !PRINTINGS.includes(printing)) return res.status(400).json({ error: 'Invalid printing' });
+    // A finish the card's game has, when it changes: a copy already stored with
+    // another one (an older install's data) can still be saved as it is.
+    if (printing !== undefined && printing !== entry.printing && !printingAllowed(entry.game, printing)) {
+      return res.status(400).json({ error: `${printing} is not a finish ${entry.game} cards come in.`, code: 'printing_not_in_game', params: { printing, game: entry.game } });
+    }
     // Stored as given, these used to put a copy on a list nothing reads, or under a
     // game nothing groups it with.
     if (list_type !== undefined && !LIST_TYPES.includes(list_type)) {
@@ -627,6 +686,7 @@ async function updateEntry(req, res) {
       if (list_type !== undefined) { updates.push('list_type = ?'); params.push(list_type); }
       if (is_trade !== undefined) { updates.push('is_trade = ?'); params.push(is_trade ? 1 : 0); }
       if (favorite !== undefined) { updates.push('favorite = ?'); params.push(favorite ? 1 : 0); }
+      for (const [flag, value] of Object.entries(flags)) { updates.push(`${flag} = ?`); params.push(value); }
       if (game !== undefined) { updates.push('game = ?'); params.push(game); }
       if (notes !== undefined) { updates.push('notes = ?'); params.push(notes); }
       if (addedAt) { updates.push('added_at = ?'); params.push(addedAt.value); }
@@ -657,6 +717,7 @@ async function updateEntry(req, res) {
         params.push(id, req.user.id);
         await db.run(`UPDATE collection SET ${updates.join(', ')} WHERE id = ? AND user_id = ?`, params);
       }
+      const after = updates.length ? await db.get(`SELECT * FROM collection WHERE id = ? AND user_id = ?`, [id, req.user.id]) : row;
 
       if (isMoving && finalCompartmentId && finalLocationId) {
         const loc = await db.get(`SELECT sort_order, foil_sorting FROM locations WHERE id = ? AND user_id = ?`, [finalLocationId, req.user.id]);
@@ -675,9 +736,15 @@ async function updateEntry(req, res) {
         }
       }
 
-      // A container can be sorted by date added, so a copy that stays in its slot
-      // with a new date has to be re-sorted around too.
-      if (addedAt && addedAt.value !== row.added_at && !isMoving && !swappedCard && row.compartment_id && row.location_id) {
+      // A container can be sorted by date added, finish, language or favourites
+      // first, so a copy that stays in its slot with a new one of those has to be
+      // re-sorted around too. Printing and language used to be left out, so a
+      // binder sorted foils-first kept a copy made foil among the normals.
+      const resorts = (addedAt && addedAt.value !== row.added_at)
+        || (printing !== undefined && printing !== row.printing)
+        || (language !== undefined && language !== row.language)
+        || (favorite !== undefined && (favorite ? 1 : 0) !== Number(row.favorite || 0));
+      if (resorts && !isMoving && !swappedCard && row.compartment_id && row.location_id) {
         const loc = await db.get(`SELECT sort_order, foil_sorting FROM locations WHERE id = ? AND user_id = ?`, [row.location_id, req.user.id]);
         if (loc) await rebalanceCompartmentByScheme(db, row.compartment_id, loc.sort_order, loc.foil_sorting);
       }
@@ -692,12 +759,16 @@ async function updateEntry(req, res) {
       // go to Unsorted, and unplaced_copies says how many.
       let tileIds;
       let unplacedCopies = 0;
+      let quantityTrash = null;
+      let quantityAdded = null;
       if (requestedQty !== null) {
         const reconciled = tile
           ? await setTileQuantity(db, req.user.id, id, requestedQty, tile.ids)
           : await reconcileIdenticalRows(db, req.user.id, id, requestedQty);
         if (tile) tileIds = reconciled.ids;
         unplacedCopies = reconciled.unplaced || 0;
+        quantityTrash = reconciled.trash_batch || null;
+        quantityAdded = reconciled.history_batch || null;
         if (reconciled.change !== 0) {
           const after = await db.get(`SELECT compartment_id, location_id FROM collection WHERE id = ? AND user_id = ?`, [id, req.user.id]);
           if (after && after.compartment_id && after.location_id) {
@@ -707,14 +778,32 @@ async function updateEntry(req, res) {
         }
       }
 
+      // The edit in the copy's history, as one batch an Undo can put back. A
+      // quantity change records its own copies (reconcileStack).
+      const historyBatch = newBatchId();
+      const changed = diff(row, after, [
+        'condition', 'printing', 'language', 'card_id', 'purchase_price', 'notes', 'is_trade', 'favorite', 'added_at',
+        'signed', 'altered', 'misprint', 'proxy', 'grader', 'grade', 'cert_number', 'market_value', 'market_value_source',
+        'market_value_at', 'location_id', 'compartment_id', 'position', 'sealed_unit_id',
+      ]);
+      const placementOnly = Object.keys(changed).every(f => ['location_id', 'compartment_id', 'position'].includes(f));
+      if (Object.keys(changed).length) {
+        await recordEvents(req.user.id, [{ entry_id: row.id, card_id: after.card_id, event: placementOnly ? 'moved' : 'edited', changes: changed }], { batchId: historyBatch });
+      }
+
       const finalPlacement = isMoving && finalCompartmentId ? await describePlacement(db, id, req.user.id) : null;
       return {
+        history_batch: Object.keys(changed).length ? historyBatch : null,
         message: 'Collection entry updated successfully',
         placement: finalPlacement,
         container_full: resolvedFull,
         rule_rejected: resolvedRejected,
         stack_entry_ids: tileIds,
         unplaced_copies: unplacedCopies,
+        // Copies a lower quantity sent to the trash, and the batch of copies a higher
+        // one made: what an Undo restores or takes away again.
+        trash_batch: quantityTrash,
+        added_batch: quantityAdded,
       };
     });
     res.json(result);
@@ -803,6 +892,7 @@ async function deleteEntry(req, res) {
 function register(router) {
   router.get('/collection', listCollection);
   router.get('/collection/:id', getEntry);
+  router.post('/collection/lookup', lookupEntries);
   router.put('/collection/:id', updateEntry);
   router.post('/collection/:id/market-value/fetch', searchLimiter, fetchMarketValue);
   router.delete('/collection/:id', deleteEntry);

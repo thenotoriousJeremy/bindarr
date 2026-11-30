@@ -1,19 +1,23 @@
 // Stacked tiles: several collection rows (one per physical copy) drawn as one
 // card with one number on it. Each tile carries `member_ids`, the entry ids of
-// every row it stands for, because the card popup edits that number: it sends
-// the ids along with the new quantity, and the server adds or removes copies
-// among exactly those rows. Without them the server could only guess at the
-// tile, and guessed a different group — a x5 tile of 3 Near Mint + 2 Lightly
-// Played set to 4 came out at six.
+// every row it stands for, because the card popup edits that stack: it shows the
+// copies inside it, and every edit names the rows it is for. Without them the
+// server could only guess at the tile, and guessed a different group — a x5 tile
+// of 3 Near Mint + 2 Lightly Played set to 4 came out at six.
 //
-// The first row of a group is the one the tile shows (and the popup edits);
-// the rest only add to its quantity.
+// The first row of a group is the one the tile shows; the rest add to its
+// quantity. What the tile cannot show as one badge it counts instead
+// (`stack` below), so a x4 holding one foil says so rather than wearing the
+// first copy's finish for all four.
 
-// The collection view: by card, optionally split by condition and/or printing.
+// The collection view: by card, never mixing a slab with raw copies (or two
+// grades), nor two languages of one printing; optionally split by condition
+// and/or printing too.
 function collectionStackKey(item, { byCondition = false, byPrinting = false } = {}) {
-  let key = item.card_id;
-  if (byCondition) key += `-${item.condition}`;
-  if (byPrinting) key += `-${item.printing}`;
+  const grader = item.grader && item.grader !== 'Raw' ? `${item.grader}:${item.grade ?? ''}` : 'raw';
+  let key = `${item.card_id}|${item.language || 'English'}|${grader}`;
+  if (byCondition) key += `|${item.condition}`;
+  if (byPrinting) key += `|${item.printing}`;
   return key;
 }
 
@@ -22,27 +26,124 @@ function collectionStackKey(item, { byCondition = false, byPrinting = false } = 
 // so a second copy elsewhere still counts) and grouped like the stacked tiles,
 // so splitting by condition or printing narrows what counts as the same card.
 export function duplicateRowFilter(rows, options = {}) {
+  const copies = stackCounts(rows, options);
+  return (item) => (copies.get(collectionStackKey(item, options)) || 0) > 1;
+}
+
+// How many copies each stack holds, over all of `rows`: what "quantity at least
+// N" and the qty: search term compare against.
+export function stackCounts(rows, options = {}) {
   const copies = new Map();
   for (const item of rows) {
     const key = collectionStackKey(item, options);
     copies.set(key, (copies.get(key) || 0) + (Number(item.quantity) || 1));
   }
-  return (item) => (copies.get(collectionStackKey(item, options)) || 0) > 1;
+  return copies;
+}
+export const stackKeyOf = collectionStackKey;
+
+const tally = (counts, value, n) => { counts[value] = (counts[value] || 0) + n; };
+
+// What a tile holds, for the badges it cannot draw as one: how many copies of
+// each finish and condition, how many are for trade or favourites, and whether
+// finish or condition differ inside it.
+function summarize(tile, item) {
+  const n = Number(item.quantity) || 1;
+  const s = tile.stack;
+  tally(s.printings, item.printing || 'Normal', n);
+  tally(s.conditions, item.condition || 'Near Mint', n);
+  if (Number(item.is_trade)) s.trade += n;
+  if (Number(item.favorite)) s.favorite += n;
+  for (const flag of ['signed', 'altered', 'misprint', 'proxy']) if (Number(item[flag])) s.flags[flag] = (s.flags[flag] || 0) + n;
+  s.mixedPrinting = Object.keys(s.printings).length > 1;
+  s.mixedCondition = Object.keys(s.conditions).length > 1;
 }
 
 export function stackCollectionRows(rows, { byCondition = false, byPrinting = false } = {}) {
   const tiles = new Map();
   for (const item of rows) {
     const key = collectionStackKey(item, { byCondition, byPrinting });
-    const tile = tiles.get(key);
+    let tile = tiles.get(key);
     if (!tile) {
-      tiles.set(key, { ...item, member_ids: [item.entry_id] });
-    } else {
-      tile.quantity += item.quantity;
-      tile.member_ids.push(item.entry_id);
+      tile = {
+        ...item,
+        quantity: 0,
+        member_ids: [],
+        stack: { printings: {}, conditions: {}, trade: 0, favorite: 0, flags: {}, mixedPrinting: false, mixedCondition: false },
+      };
+      tiles.set(key, tile);
     }
+    tile.quantity += Number(item.quantity) || 1;
+    tile.member_ids.push(item.entry_id);
+    summarize(tile, item);
   }
   return Array.from(tiles.values());
+}
+
+// The finishes a mixed tile holds besides its most common one, for its badge:
+// "x4 · 1 foil" is [{ printing: 'Holofoil', count: 1 }].
+export function stackExtras(stack) {
+  if (!stack || !stack.mixedPrinting) return [];
+  const entries = Object.entries(stack.printings).sort((a, b) => b[1] - a[1]);
+  return entries.slice(1).map(([printing, count]) => ({ printing, count }));
+}
+
+// The copies of one stack (full rows, as the card popup reads them) grouped by
+// everything that tells two copies apart: finish, condition, language, grade,
+// flags, trade and favourite marks, and where they are. Largest group first.
+// Each group is { key, ids, count, sample } with `sample` one of its rows.
+export const COPY_GROUP_FIELDS = [
+  'printing', 'condition', 'language', 'grader', 'grade', 'location_id', 'compartment_id',
+  'is_trade', 'favorite', 'signed', 'altered', 'misprint', 'proxy',
+];
+export function groupCopies(copies) {
+  const groups = new Map();
+  for (const copy of copies || []) {
+    const key = COPY_GROUP_FIELDS.map(f => String(copy[f] ?? '')).join('|');
+    if (!groups.has(key)) groups.set(key, { key, ids: [], count: 0, sample: copy });
+    const group = groups.get(key);
+    group.ids.push(copy.entry_id ?? copy.id);
+    group.count += Number(copy.quantity) || 1;
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count);
+}
+
+// For each field, whether the copies disagree on it: what an edit form over
+// several copies shows as "Mixed" rather than as one of their values.
+export function mixedFields(copies, fields) {
+  const out = [];
+  for (const field of fields) {
+    const values = new Set((copies || []).map(c => String(c[field] ?? '')));
+    if (values.size > 1) out.push(field);
+  }
+  return out;
+}
+
+// Copies past a playset: for each card (printing and language), the copies after
+// the `playset(game)` best ones. Best is a slab, then the better condition, then a
+// copy already filed, then the oldest; the rest are the spares a collector would
+// trade away. Returns the set of spare entry ids among `rows`.
+const CONDITION_RANK = { 'Near Mint': 0, 'Lightly Played': 1, 'Moderately Played': 2, 'Heavily Played': 3, 'Damaged': 4 };
+export function spareCopyIds(rows, playset) {
+  const byCard = new Map();
+  for (const row of rows || []) {
+    const key = `${row.card_id}|${row.language || 'English'}`;
+    if (!byCard.has(key)) byCard.set(key, []);
+    byCard.get(key).push(row);
+  }
+  const spares = new Set();
+  for (const copies of byCard.values()) {
+    const keep = Math.max(0, Number(playset(copies[0].game)) || 0);
+    if (copies.length <= keep) continue;
+    const ranked = [...copies].sort((a, b) =>
+      ((b.grader && b.grader !== 'Raw') ? 1 : 0) - ((a.grader && a.grader !== 'Raw') ? 1 : 0)
+      || (CONDITION_RANK[a.condition] ?? 5) - (CONDITION_RANK[b.condition] ?? 5)
+      || (a.location_id ? 0 : 1) - (b.location_id ? 0 : 1)
+      || String(a.added_at || '').localeCompare(String(b.added_at || ''))
+      || (a.entry_id - b.entry_id));
+    for (const row of ranked.slice(keep)) spares.add(row.entry_id);
+  }
+  return spares;
 }
 
 // A binder page on a stacking container: copies of the same card share a

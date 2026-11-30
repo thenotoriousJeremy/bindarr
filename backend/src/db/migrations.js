@@ -292,6 +292,65 @@ async function migrateSealedTemplatesToShared() {
   }
 }
 
+// Rebuild `table` as `createSql` describes it (its own CREATE TABLE with a change
+// ALTER TABLE cannot make, such as a widened CHECK), keeping every row, id and
+// index: SQLite's twelve-step recipe. Foreign keys go off for it, outside the
+// transaction since the pragma is a no-op inside one, so dropping the old table
+// cascades nothing; the new one is renamed into its place, which is the name every
+// other table's foreign key already names. AUTOINCREMENT's high-water mark is
+// carried over too: collection_trash brings a copy back under its old id, which
+// only works while no new row can be handed that id. A rebuild that leaves more
+// foreign-key violations than it found rolls back whole.
+async function rebuildTable(table, createSql) {
+  const temp = `${table}_rebuild`;
+  const tempSql = createSql.replace(/^(\s*CREATE\s+TABLE\s+)(?:IF\s+NOT\s+EXISTS\s+)?("?)([A-Za-z_][A-Za-z0-9_]*)\2/i, `$1${temp}`);
+  if (tempSql === createSql) throw new Error(`Cannot rebuild ${table}: its CREATE statement does not name it`);
+  const violations = async () => (await all(`PRAGMA foreign_key_check`)).length;
+  await run(`PRAGMA foreign_keys = OFF`);
+  try {
+    await withTransaction(async () => {
+      const before = await violations();
+      const indexes = await all(`SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL`, [table]);
+      const columns = (await all(`PRAGMA table_info(${table})`)).map(c => `"${c.name}"`).join(', ');
+      const sequence = await get(`SELECT seq FROM sqlite_sequence WHERE name = ?`, [table]).catch(() => null);
+      await run(`DROP TABLE IF EXISTS ${temp}`);
+      await run(tempSql);
+      await run(`INSERT INTO ${temp} (${columns}) SELECT ${columns} FROM ${table}`);
+      await run(`DROP TABLE ${table}`);
+      await run(`ALTER TABLE ${temp} RENAME TO ${table}`);
+      for (const index of indexes) await run(index.sql);
+      if (sequence && sequence.seq != null) {
+        const now = await get(`SELECT seq FROM sqlite_sequence WHERE name = ?`, [table]);
+        if (!now) await run(`INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)`, [table, sequence.seq]);
+        else if (Number(now.seq) < Number(sequence.seq)) await run(`UPDATE sqlite_sequence SET seq = ? WHERE name = ?`, [sequence.seq, table]);
+      }
+      const after = await violations();
+      if (after > before) throw new Error(`Rebuilding ${table} broke ${after - before} foreign key(s)`);
+    });
+  } finally {
+    await run(`PRAGMA foreign_keys = ON`);
+  }
+}
+
+// Make `table`.`column`'s CHECK (column IN (...)) accept every one of `values`. A
+// database made before a value was added keeps the list it was created with, and
+// SQLite cannot alter a constraint, so a table whose list lacks one is rebuilt
+// with it added (rebuildTable). A table with no such CHECK is left as it is.
+async function widenCheck(table, column, values) {
+  const row = await get(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`, [table]);
+  if (!row || !row.sql) return false;
+  const match = new RegExp(`CHECK\\s*\\(\\s*"?${column}"?\\s+IN\\s*\\(([^)]*)\\)\\s*\\)`, 'i').exec(row.sql);
+  if (!match) return false;
+  const have = [...match[1].matchAll(/'((?:[^']|'')*)'/g)].map(m => m[1].replace(/''/g, "'"));
+  const missing = values.filter(value => !have.includes(value));
+  if (missing.length === 0) return false;
+  const list = [...have, ...missing].map(value => `'${String(value).replace(/'/g, "''")}'`).join(', ');
+  const widened = match[0].replace(match[1], list);
+  await rebuildTable(table, row.sql.slice(0, match.index) + widened + row.sql.slice(match.index + match[0].length));
+  console.log(`Rebuilt ${table} so that ${column} can also be ${missing.join(', ')}.`);
+  return true;
+}
+
 // Runs schema.js's CREATE statements, named by table or index, in the order given.
 async function create(...names) {
   for (const name of names) {
@@ -978,14 +1037,46 @@ async function initDb() {
     'idx_collection_user_list_added', 'idx_collection_sealed_unit', 'idx_tcgplayer_catalog_no_game',
     'idx_card_cache_set_num', 'idx_deck_cards_checkout'
   );
-  // Indexes on the retired tags/audit_logs tables. A fresh database never creates
-  // those tables at all now; an upgraded one keeps them (dropping a table is not
-  // something a migration should do to data it cannot restore), but nothing reads
-  // them, so the indexes are pure write cost.
+  // Indexes on the retired tags/audit_logs tables. An upgraded database keeps those
+  // tables (dropping a table is not something a migration should do to data it
+  // cannot restore). audit_logs is still unread, so its index is pure write cost;
+  // tags came back (below) with an index of their own under a new name.
   await run(`DROP INDEX IF EXISTS idx_collection_tags_tag_id`);
   await run(`DROP INDEX IF EXISTS idx_audit_logs_user_date`);
 
   await create('collection_trash', 'idx_collection_trash_user_batch', 'idx_collection_trash_deleted');
+
+  // --- COLLECTION MANAGEMENT (1.11) ---
+  // Flags a collector marks a copy with. A proxy is worth nothing in every total.
+  await addColumns('collection', {
+    signed: 'INTEGER NOT NULL DEFAULT 0',
+    altered: 'INTEGER NOT NULL DEFAULT 0',
+    misprint: 'INTEGER NOT NULL DEFAULT 0',
+    proxy: 'INTEGER NOT NULL DEFAULT 0',
+  });
+  // Magic's etched foils, priced by Scryfall apart from the traditional foil.
+  await addColumns('card_cache', { price_etched: 'REAL' });
+  // How the owner values copies: by condition (Near Mint less a share per grade,
+  // shared/copyAttributes.mjs) and, when a copy is added without a price paid, at
+  // that day's value. Both on unless the owner turns them off.
+  await addColumns('users', {
+    value_by_condition: 'INTEGER NOT NULL DEFAULT 1',
+    condition_factors: 'TEXT',
+    default_price_paid: 'INTEGER NOT NULL DEFAULT 1',
+  });
+  // Tags, per-copy history and saved views (schema.js has what each is for). An
+  // install that kept the retired tags tables gets any column they lack.
+  await create('tags', 'collection_tags', 'idx_collection_tags_tag');
+  await addColumns('tags', { color: `TEXT DEFAULT '#3B82F6'`, created_at: 'DATETIME', shared: 'INTEGER NOT NULL DEFAULT 0' });
+  await create('collection_events', 'idx_collection_events_entry', 'idx_collection_events_batch');
+  await create('saved_views');
+  // The price a sale fetched: per copy sold, and for the deal as a whole.
+  await addColumns('external_transactions', { sale_total: 'REAL' });
+  await addColumns('external_transaction_items', { sale_price: 'REAL' });
+  // CHECK constraints a release widened: a database made before keeps its old one
+  // until the table is rebuilt (rebuildTable). After every addColumns call on each.
+  await widenCheck('collection', 'printing', require('../../../shared/copyAttributes.mjs').PRINTINGS);
+  await widenCheck('external_transactions', 'transaction_type', ['gift', 'trade', 'sale']);
 
   // --- SEED DATA & MIGRATION TO DEFAULT ADMIN ---
   const userCount = await get(`SELECT COUNT(*) as count FROM users`);

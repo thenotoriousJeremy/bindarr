@@ -5,12 +5,13 @@ const db = require('../../db');
 const tcgdexApi = require('../../tcgdexApi');
 const cardApi = require('../../utils/cardApi');
 const games = require('../../utils/games');
-const { recordPrice } = require('../../utils/priceHelpers');
+const { recordPrice, copyValue, valuationOf } = require('../../utils/priceHelpers');
+const { recordEvents } = require('../../utils/collectionHistory');
 const { rebalanceCompartments } = require('../../utils/compartmentSort');
 const { placeCopies, describePlacement } = require('../../utils/collectionHelpers');
 const { readQuantity } = require('../../utils/requestBounds');
 const { wantCards } = require('../../utils/defaultWishlist');
-const { AddCardError, GRADERS, CONDITIONS, PRINTINGS, LIST_TYPES, readPurchasePrice, ownsSealedUnit } = require('./shared');
+const { AddCardError, GRADERS, CONDITIONS, PRINTINGS, COPY_FLAGS, LIST_TYPES, readPurchasePrice, ownsSealedUnit, printingAllowed } = require('./shared');
 
 // The provider-facing half of an add: hydrate a thin cached row, fetch an
 // uncached card, swap to the printing in `language`, learn its English name.
@@ -61,7 +62,7 @@ function checkAddBody(body) {
     condition = 'Near Mint',
     printing = 'Normal',
     list_type = 'collection',
-    purchase_price = 0,
+    purchase_price = null,
     grader = 'Raw',
     grade = null,
     cert_number = null,
@@ -103,10 +104,23 @@ function checkAddBody(body) {
   const isGraded = grader !== 'Raw';
   return {
     qty: qty.value,
-    purchasePrice: price.value ?? 0,
+    // null: the add named no price paid, so the owner's default applies (below).
+    purchasePrice: price.value,
     certValue: isGraded ? cert : null,
     gradeValue: isGraded ? gradeNum : null,
+    flags: Object.fromEntries(COPY_FLAGS.map(flag => [flag, body[flag] ? 1 : 0])),
   };
+}
+
+// What a copy added without a price paid is recorded as having cost: nothing, or
+// (the owner's default, users.default_price_paid) what the copy is worth the day
+// it is added, so its gain starts at zero instead of at its whole value. Never for
+// a copy opened from a sealed unit, whose cost is the unit's, shared out when it
+// is linked (utils/sealedCostAllocation).
+function defaultPricePaid(user, card, copy) {
+  if (copy.sealed_unit_id != null) return 0;
+  if (user && user.default_price_paid != null && !Number(user.default_price_paid)) return 0;
+  return copyValue({ ...card, ...copy, market_value: null }, valuationOf(user)) || 0;
 }
 
 // A copy is always on the collection: an add that says list_type 'wishlist' wants
@@ -126,7 +140,7 @@ async function addCardToCollection(user, body, { resolvedCard = null } = {}) {
   } = body;
   const req = { user, body };
 
-  const { qty, purchasePrice, certValue, gradeValue } = checkAddBody(body);
+  const { qty, purchasePrice, certValue, gradeValue, flags } = checkAddBody(body);
 
   // Checked before the insert purely for the message: the unique index in db.js is
   // what actually enforces this, and still catches a race between two requests.
@@ -160,6 +174,13 @@ async function addCardToCollection(user, body, { resolvedCard = null } = {}) {
   const effectiveGame = (games.isGame(card.game) ? card.game : null)
     || cardApi.gameOf(cardId, req.body.game)
     || games.LEGACY_GAME;
+  // A finish the card's game has: a Magic card is never a Reverse Holofoil.
+  if (!printingAllowed(effectiveGame, printing)) {
+    throw new AddCardError(400, `${printing} is not a finish ${effectiveGame} cards come in.`, 'printing_not_in_game', { printing, game: effectiveGame });
+  }
+  const paid = purchasePrice != null
+    ? purchasePrice
+    : defaultPricePaid(user, card, { printing, condition, grader, sealed_unit_id: sealedUnitId, ...flags });
 
   // Every write below is one transaction, so the copies land together or not at
   // all and each commit is not paid per copy. Inside a bigger write (opening a
@@ -195,13 +216,13 @@ async function addCardToCollection(user, body, { resolvedCard = null } = {}) {
         INSERT INTO collection (
           card_id, user_id, quantity, condition, printing, language, purchase_price,
           location_id, compartment_id, position, is_trade, list_type, game,
-          grader, grade, cert_number, sealed_unit_id
-        ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 'collection', ?, ?, ?, ?, ?)
+          grader, grade, cert_number, sealed_unit_id, signed, altered, misprint, proxy
+        ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 'collection', ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `, [
-        cardId, req.user.id, condition, printing, language, purchasePrice,
+        cardId, req.user.id, condition, printing, language, paid,
         place.compartment_id ? (place.location_id ?? location_id) : null, place.compartment_id, place.compartment_id ? place.position : 0,
         is_trade ? 1 : 0, effectiveGame,
-        grader, gradeValue, certValue, sealedUnitId
+        grader, gradeValue, certValue, sealedUnitId, flags.signed, flags.altered, flags.misprint, flags.proxy
       ]);
       lastInsertedId = result.lastID;
       if (place.compartment_id) lastPlacedId = lastInsertedId;
@@ -211,6 +232,10 @@ async function addCardToCollection(user, body, { resolvedCard = null } = {}) {
     if (plan) await rebalanceCompartments(db, plan.touched());
 
     await recordPrice(cardId, card.price_trend);
+    await recordEvents(req.user.id, insertedIds.map(entryId => ({
+      entry_id: entryId, card_id: cardId, event: sealedUnitId != null ? 'opened' : 'added',
+      changes: { printing: [null, printing], condition: [null, condition], purchase_price: [null, paid] },
+    })));
 
     const noRoom = placements.filter(p => p.full).length;
     return {

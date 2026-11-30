@@ -18,6 +18,8 @@ const COLUMNS = [
   // its artist, its rules text, and its numeric stats as JSON. Generic on purpose;
   // null for every provider that does not fill them.
   'orientation', 'artist', 'card_text', 'attributes',
+  // Magic's etched-foil price (scryfallApi); null for every other provider.
+  'price_etched',
 ];
 // Magic's rules text (type line, oracle text, cost, stats, keywords), which
 // Scryfall-syntax filtering reads. Always last, matching rulesTextParams below.
@@ -37,7 +39,7 @@ const num = (v) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Nu
 // logs. `keepPrices` keeps the stored value wherever the incoming one is null.
 const PRICE_COLUMNS = new Set([
   'price_trend', 'price_normal', 'price_holofoil', 'price_reverse_holofoil',
-  'price_avg1', 'price_avg7', 'price_avg30', 'price_source',
+  'price_avg1', 'price_avg7', 'price_avg30', 'price_source', 'price_etched',
 ]);
 
 // What a later write must not take away, whatever provider sends it.
@@ -136,6 +138,7 @@ async function cacheNormalizedCards(cards, game, opts = {}) {
         c.oracle_id || null, c.oracle_text ?? null,
         c.orientation || null, c.artist || null, c.card_text || null,
         c.attributes ? JSON.stringify(c.attributes) : null,
+        num(c.price_etched),
       );
       params.push(...rulesTextParams(c));
     }

@@ -5,6 +5,7 @@ const { authenticateToken, authLimiter, loginLimiter, passwordLimiter } = requir
 const { hashPassword, checkPassword, generateSession, revokeSessions, hashApiKey } = require('../utils/authHelpers');
 const oidc = require('../utils/oidc');
 const { parseNavTabs, readNavTabs } = require('../utils/navTabs');
+const { valuationOf, readConditionFactors, CONDITIONS } = require('../../../shared/copyAttributes.mjs');
 
 const router = express.Router();
 
@@ -405,7 +406,20 @@ function sessionUser(user) {
     nav_tabs: readNavTabs(user.nav_tabs),
     // Whether this member trades with other members (routes/transfers.js). Opt-in:
     // off, they are not listed to anyone and cannot be sent an offer.
-    trades_enabled: !!user.trades_enabled
+    trades_enabled: !!user.trades_enabled,
+    // How this member values copies (shared/copyAttributes.mjs): by condition, at
+    // these shares of the Near Mint price, and whether a copy added without a
+    // price paid is given that day's value. On unless turned off.
+    ...valuationSettings(user),
+  };
+}
+
+function valuationSettings(user) {
+  const { byCondition, factors } = valuationOf(user);
+  return {
+    value_by_condition: byCondition,
+    condition_factors: factors,
+    default_price_paid: user.default_price_paid == null ? true : !!Number(user.default_price_paid),
   };
 }
 
@@ -633,7 +647,26 @@ const PROVIDER_KEY_UPDATES = {
 // Update settings (password, sharing). passwordLimiter counts the wrong current
 // passwords a password change is sent with, per account.
 router.put('/settings', authenticateToken, passwordLimiter, async (req, res) => {
-  const { current_password, password, share_enabled, share_locations, trades_enabled, regenerate_share_token } = req.body;
+  const { current_password, password, share_enabled, share_locations, trades_enabled, regenerate_share_token,
+    value_by_condition, default_price_paid } = req.body;
+
+  // The condition shares: { 'Lightly Played': 0.85, ... }, each from 0 to 1. Read
+  // through the same function every valuation uses, so what is stored is what is
+  // applied; a value outside the range is refused rather than quietly dropped.
+  let conditionFactors;
+  if (req.body.condition_factors !== undefined) {
+    const given = req.body.condition_factors;
+    if (given !== null && (typeof given !== 'object' || Array.isArray(given))) {
+      return res.status(400).json({ error: 'condition_factors must be an object of condition shares' });
+    }
+    for (const [condition, share] of Object.entries(given || {})) {
+      const n = Number(share);
+      if (!CONDITIONS.includes(condition) || !Number.isFinite(n) || n < 0 || n > 1) {
+        return res.status(400).json({ error: 'Each condition share must be a number from 0 to 1', code: 'invalid_condition_factors' });
+      }
+    }
+    conditionFactors = given ? JSON.stringify(readConditionFactors(given)) : null;
+  }
 
   let navTabs;
   if (req.body.nav_tabs !== undefined) {
@@ -705,6 +738,16 @@ router.put('/settings', authenticateToken, passwordLimiter, async (req, res) => 
       await db.run(`UPDATE users SET nav_tabs = ? WHERE id = ?`, [navTabs, req.user.id]);
     }
 
+    if (value_by_condition !== undefined) {
+      await db.run(`UPDATE users SET value_by_condition = ? WHERE id = ?`, [value_by_condition ? 1 : 0, req.user.id]);
+    }
+    if (conditionFactors !== undefined) {
+      await db.run(`UPDATE users SET condition_factors = ? WHERE id = ?`, [conditionFactors, req.user.id]);
+    }
+    if (default_price_paid !== undefined) {
+      await db.run(`UPDATE users SET default_price_paid = ? WHERE id = ?`, [default_price_paid ? 1 : 0, req.user.id]);
+    }
+
     let newShareToken = req.user.share_token;
     if (regenerate_share_token) {
       newShareToken = crypto.randomBytes(16).toString('hex');
@@ -713,7 +756,7 @@ router.put('/settings', authenticateToken, passwordLimiter, async (req, res) => 
 
     // Retrieve updated info: the whole session user, id and trades_enabled included,
     // which is what the app saves in place of the one it had.
-    const updatedUser = await db.get(`SELECT id, username, role, share_token, share_enabled, share_locations, tcg_api_key, psa_api_token, graded_price_api_key, api_key, nav_tabs, trades_enabled FROM users WHERE id = ?`, [req.user.id]);
+    const updatedUser = await db.get(`SELECT id, username, role, share_token, share_enabled, share_locations, tcg_api_key, psa_api_token, graded_price_api_key, api_key, nav_tabs, trades_enabled, value_by_condition, condition_factors, default_price_paid FROM users WHERE id = ?`, [req.user.id]);
     res.json({
       message: 'Settings updated successfully',
       user: sessionUser(updatedUser)

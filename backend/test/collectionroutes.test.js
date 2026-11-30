@@ -42,6 +42,11 @@ const EXPECTED = [
   'POST /collection/restore-placement',
   'DELETE /collection/:id',
   'POST /collection/bulk',
+  // Copy editing, lookup and history (collection/edit.js, entries.js, history.js).
+  'POST /collection/lookup',
+  'POST /collection/edit',
+  'GET /collection/:id/history',
+  'POST /collection/history/:batch/undo',
 ];
 assert.deepStrictEqual([...table].sort(), [...EXPECTED].sort(), `route table changed:\n${table.join('\n')}`);
 console.log('PASS: every route, method and limiter is where the single file had it');
@@ -54,7 +59,7 @@ console.log('PASS: cert lookup precedes GET /collection/:id');
 
 // The literal POST paths must not sit behind a parameterised POST that could
 // swallow them. There is none today; this keeps it that way.
-for (const literal of ['POST /collection/bulk-add', 'POST /collection/restore-placement', 'POST /collection/bulk']) {
+for (const literal of ['POST /collection/bulk-add', 'POST /collection/restore-placement', 'POST /collection/bulk', 'POST /collection/lookup', 'POST /collection/edit']) {
   const shadow = table.slice(0, at(literal)).find(t => /^POST \/collection\/:[^/]+$/.test(t));
   assert.ok(!shadow, `${literal} is behind ${shadow}`);
 }

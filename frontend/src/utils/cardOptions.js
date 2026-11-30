@@ -4,8 +4,13 @@
 import { LANGUAGE_NAMES, getLanguageNamesForGame, getLanguagesForGame } from './languages.js';
 import { gameInfo } from './games.js';
 
-export const CONDITIONS = ['Near Mint', 'Lightly Played', 'Moderately Played', 'Heavily Played', 'Damaged'];
-export const PRINTINGS = ['Normal', 'Holofoil', 'Reverse Holofoil', '1st Edition', 'Promo'];
+// The stored values, shared with the backend (shared/copyAttributes.mjs): which
+// finishes exist, which flags a copy can carry, what a condition is worth.
+import { PRINTINGS as ALL_PRINTINGS, CONDITIONS as ALL_CONDITIONS, COPY_FLAGS as ALL_FLAGS } from '../../../shared/copyAttributes.mjs';
+
+export const CONDITIONS = ALL_CONDITIONS;
+export const PRINTINGS = ALL_PRINTINGS;
+export const COPY_FLAGS = ALL_FLAGS;
 // Re-exported from the language registry so the entry forms, the search language
 // picker and the backend can never drift out of sync.
 export const LANGUAGES = LANGUAGE_NAMES;
@@ -19,14 +24,31 @@ const TWO_FINISH_PRINTINGS = [{ value: 'Normal', label: 'Nonfoil' }, { value: 'H
 // Unlimited copy is stored as 'Normal' and priced from price_normal, a 1st Edition
 // one under the existing '1st Edition' value and its own price_1st_edition.
 const EDITION_PRINTINGS = [{ value: 'Normal', label: 'Unlimited' }, { value: '1st Edition', label: '1st Edition' }];
+// Magic adds the etched foil, which Scryfall prices on its own.
+const ETCHED_PRINTINGS = [...TWO_FINISH_PRINTINGS, { value: 'Etched', label: 'Etched' }];
+// Pokémon's finishes: every stored value but Etched, which no Pokémon card has.
+const POKEMON_PRINTINGS = ALL_PRINTINGS.filter(p => p !== 'Etched').map(p => ({ value: p, label: p }));
 
 // Printing/finish {value,label} options for a card's game. Value stays within
 // the collection.printing CHECK constraint; only the label is game-specific.
 export function getPrintings(game) {
   const printings = gameInfo(String(game || '').toLowerCase())?.printings;
   if (printings === 'foil') return TWO_FINISH_PRINTINGS;
+  if (printings === 'foil-etched') return ETCHED_PRINTINGS;
   if (printings === 'edition') return EDITION_PRINTINGS;
+  if (printings === 'pokemon') return POKEMON_PRINTINGS;
   return PRINTINGS.map(p => ({ value: p, label: p }));
+}
+
+// The finishes offered for a set of copies that may span games (a selection, an
+// unfiltered grid): every game's finishes together, or one game's when given.
+export function printingsFor(games) {
+  const list = [...new Set((Array.isArray(games) ? games : [games]).filter(Boolean))];
+  if (list.length === 1) return getPrintings(list[0]);
+  if (list.length === 0) return PRINTINGS.map(p => ({ value: p, label: p }));
+  const seen = new Map();
+  for (const g of list) for (const p of getPrintings(g)) if (!seen.has(p.value)) seen.set(p.value, { value: p.value, label: p.value });
+  return [...seen.values()];
 }
 
 // What a screen shows for a stored condition or printing. The value itself stays
@@ -49,6 +71,7 @@ const PRINTING_KEYS = {
   'Reverse Holofoil': 'reverseHolofoil',
   '1st Edition': 'firstEdition',
   'Promo': 'promo',
+  'Etched': 'etched',
   'Nonfoil': 'nonfoil',
   'Foil': 'foil',
   'Unlimited': 'unlimited',

@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('../db');
-const { resolveCardPrice, parseCardRow } = require('../utils/priceHelpers');
+const { resolveCardPrice, parseCardRow, copyValue, valuationOf } = require('../utils/priceHelpers');
 const { compartmentLabel } = require('../utils/compartmentSort');
 const binderArt = require('../utils/binderArtStore');
 const { sendFileAt } = require('../utils/sendFileAt');
@@ -133,9 +133,11 @@ router.get('/:share_token/containers/:id/art/:artworkId', async (req, res) => {
   }
 });
 
-// The owner's copies, every one or (`tradeOnly`) those listed for trade, without
-// private fields (purchase price, ROI; locations only when the owner shares them).
-async function collectionRows(ownerId, tradeOnly, shareLocations) {
+// The owner's copies, every one, those listed for trade (`tradeOnly`), or those
+// carrying one tag the owner shared (`tagId`), without private fields (purchase
+// price, ROI; locations only when the owner shares them). Each valued the way the
+// owner values it, so the shared total agrees with theirs.
+async function collectionRows(ownerId, tradeOnly, shareLocations, { tagId = null, valuation = null } = {}) {
   const rows = await db.all(`
     SELECT
       c.id as entry_id,
@@ -152,6 +154,7 @@ async function collectionRows(ownerId, tradeOnly, shareLocations) {
       -- resolveCardPrice prefers. Without it a shared collection prices every
       -- slab as if it were raw, and its total disagrees with the owner's.
       c.market_value,
+      c.grader, c.grade, c.signed, c.altered, c.misprint, c.proxy,
       cc.name,
       -- The name as printed on a non-English card, so a shared Japanese
       -- collection reads the way the cards actually look.
@@ -171,17 +174,19 @@ async function collectionRows(ownerId, tradeOnly, shareLocations) {
       cc.price_holofoil,
       cc.price_reverse_holofoil,
       cc.price_1st_edition,
+      cc.price_etched,
       l.name AS location_name
     FROM collection c
     JOIN card_cache cc ON c.card_id = cc.id
     LEFT JOIN locations l ON c.location_id = l.id
     WHERE c.user_id = ? AND c.list_type = 'collection'${tradeOnly ? ' AND c.is_trade = 1' : ''}
+      ${tagId ? 'AND EXISTS (SELECT 1 FROM collection_tags ct WHERE ct.collection_id = c.id AND ct.tag_id = ?)' : ''}
     ORDER BY c.added_at DESC
-  `, [ownerId]);
+  `, tagId ? [ownerId, tagId] : [ownerId]);
   return rows.map(row => {
     const card = {
       ...parseCardRow(row),
-      price_trend: resolveCardPrice(row),
+      price_trend: copyValue(row, valuation || valuationOf(null)),
     };
     // Card locations are private by default; only expose when the owner has
     // opted in, and strip the raw column otherwise.
@@ -229,19 +234,32 @@ router.get('/:share_token', async (req, res) => {
   const listType = req.query.list || 'collection';
 
   try {
-    const owner = await db.get(`SELECT id, username, share_enabled, share_locations FROM users WHERE share_token = ?`, [share_token]);
+    const owner = await db.get(`SELECT id, username, share_enabled, share_locations, value_by_condition, condition_factors FROM users WHERE share_token = ?`, [share_token]);
     if (!owner || owner.share_enabled === 0) {
       return res.status(404).json({ error: 'This card collection is private or does not exist.', code: 'share_not_found' });
     }
 
-    const cacheKey = JSON.stringify([owner.id, share_token, owner.share_locations, String(listType)]);
+    // ?list=tag&tag=<id>: the copies carrying one of the owner's tags, only if the
+    // owner shared that tag (Collection > Tags). Anything else is a 404, the same
+    // answer as a tag that does not exist, so ids cannot be probed.
+    let tag = null;
+    if (listType === 'tag') {
+      const tagId = Number(req.query.tag);
+      tag = Number.isSafeInteger(tagId) && tagId > 0
+        ? await db.get(`SELECT id, name, color FROM tags WHERE id = ? AND user_id = ? AND shared = 1`, [tagId, owner.id])
+        : null;
+      if (!tag) return res.status(404).json({ error: 'This tag is not shared.', code: 'tag_not_shared' });
+    }
+
+    const cacheKey = JSON.stringify([owner.id, share_token, owner.share_locations, String(listType), tag ? tag.id : null,
+      owner.value_by_condition, owner.condition_factors]);
     const cached = cachedShare(cacheKey);
     if (cached) return res.json(cached);
 
     const shareLocations = owner.share_locations === 1;
     const formatted = listType === 'wishlist'
       ? await wishlistRows(owner.id)
-      : await collectionRows(owner.id, listType === 'trade', shareLocations);
+      : await collectionRows(owner.id, listType === 'trade', shareLocations, { tagId: tag ? tag.id : null, valuation: valuationOf(owner) });
 
     // Calculate public stats
     let totalCards = 0;
@@ -279,6 +297,7 @@ router.get('/:share_token', async (req, res) => {
     const body = {
       owner: owner.username,
       shareLocations,
+      ...(tag ? { tag: { id: tag.id, name: tag.name, color: tag.color } } : {}),
       collection: formatted,
       stats: {
         summary: {

@@ -44,7 +44,9 @@ test('printing labels follow the game, as the picker does', () => {
 test('a value with no key shows as stored', () => {
   assert.equal(conditionLabel(tKey, 'Mint'), 'Mint');
   assert.equal(conditionShort(tKey, 'Mint'), 'Mint');
-  assert.equal(printingLabel(tKey, 'Etched'), 'Etched');
+  assert.equal(printingLabel(tKey, 'Gilded'), 'Gilded');
+  // Etched is a finish now (Magic's etched foil), so it has a key of its own.
+  assert.equal(printingLabel(tKey, 'Etched', 'mtg'), '<printing.etched>');
   assert.equal(conditionLabel(tKey, null), '');
   assert.equal(printingLabel(tKey, undefined), '');
 });

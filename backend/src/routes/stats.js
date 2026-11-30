@@ -1,9 +1,10 @@
 const express = require('express');
 const db = require('../db');
-const { resolveCardPrice, isVintageSet, parseSqliteUtc } = require('../utils/priceHelpers');
+const { resolveCardPrice, copyValue, copyValueSql, valuationOf, isVintageSet, parseSqliteUtc } = require('../utils/priceHelpers');
+const { conditionFactor } = require('../../../shared/copyAttributes.mjs');
 const { convert, pickUnit, roundMoney, parseCurrencyParam } = require('../utils/fx');
 const fxRates = require('../fxRates');
-const { OWNED_SQL, COPY_PRICE_SQL, typeBuckets } = require('../utils/collectionMetrics');
+const { OWNED_SQL, typeBuckets } = require('../utils/collectionMetrics');
 const { ownedByNumber } = require('../utils/setCompletion');
 const setListing = require('../setListing');
 const languages = require('../utils/languages');
@@ -154,7 +155,8 @@ router.get('/stats', async (req, res) => {
     const query = `
       SELECT
         c.quantity, c.purchase_price, c.added_at, c.printing, c.condition, c.card_id, c.market_value, c.language,
-        cc.types, cc.subtypes, cc.supertype, cc.game, cc.rarity, cc.set_name, cc.set_id, cc.number, cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition,
+        c.grader, c.proxy,
+        cc.types, cc.subtypes, cc.supertype, cc.game, cc.rarity, cc.set_name, cc.set_id, cc.number, cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched,
         cc.price_avg1, cc.price_avg7, cc.price_avg30, cc.price_currency, cc.price_source,
         l.name as location_name
       FROM collection c
@@ -163,6 +165,9 @@ router.get('/stats', async (req, res) => {
       WHERE c.user_id = ? AND ${OWNED_SQL}${gameFilter}
     `;
     const rows = await db.all(query, statsParams);
+    // What each copy is worth to this owner: by condition unless they turned that
+    // off, nothing for a proxy (shared/copyAttributes.mjs).
+    const valuation = valuationOf(req.user);
     const money = await reportingUnit(rows, req.query.currency);
     const { unit, toUnit } = money;
     const valueByCurrency = {};
@@ -195,7 +200,7 @@ router.get('/stats', async (req, res) => {
 
     rows.forEach(row => {
       const qty = row.quantity || 1;
-      const price = resolveCardPrice(row);
+      const price = copyValue(row, valuation);
       const addedTime = row.added_at ? parseSqliteUtc(row.added_at).getTime() : now;
       const cur = rowCurrency(row);
       // In `unit`, or 0 for a row that cannot be, which only happens when unit
@@ -274,23 +279,24 @@ router.get('/stats', async (req, res) => {
         c.id AS entry_id, c.location_id, (SELECT name FROM locations WHERE id = c.location_id) AS location_name,
         (SELECT type FROM locations WHERE id = c.location_id) AS location_type,
         c.quantity, c.condition, c.printing, c.language, c.purchase_price, c.is_trade, c.favorite, c.list_type,
-        c.grader, c.grade, c.market_value,
+        c.grader, c.grade, c.market_value, c.proxy,
         cc.id as card_id, cc.name, cc.printed_name, cc.rarity, cc.set_name, cc.set_id, cc.number, cc.image_url, cc.image_url_back,
         cc.game, cc.supertype, cc.subtypes, cc.types, cc.cmc, cc.color_identity, cc.price_trend,
-        cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_currency
+        cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched, cc.price_currency
       FROM collection c
       JOIN card_cache cc ON c.card_id = cc.id
       WHERE c.user_id = ? AND ${OWNED_SQL}${gameFilter}
-      -- Mirrors resolveCardPrice, market_value first. A PSA 10 valued at 40x its
-      -- raw price has to be able to reach this list, and ranking it by the raw
-      -- price is exactly how it never would.
-      ORDER BY ${COPY_PRICE_SQL} * ${rankFactor.sql} DESC
+      -- Mirrors copyValue, market_value first. A PSA 10 valued at 40x its raw
+      -- price has to be able to reach this list, and ranking it by the raw price
+      -- is exactly how it never would.
+      ORDER BY ${copyValueSql(valuation)} * ${rankFactor.sql} DESC
       LIMIT 6
     `;
     const topValuableRows = await db.all(topValuableQuery, [...statsParams, ...rankFactor.params]);
     const topValuable = topValuableRows.map(row => ({
       ...row,
-      price_trend: resolveCardPrice(row)
+      market_price: resolveCardPrice({ ...row, market_value: null }),
+      price_trend: copyValue(row, valuation)
     }));
 
     const setProgress = await setCompletionProgress(rows);
@@ -306,17 +312,17 @@ router.get('/stats', async (req, res) => {
       SELECT c.id AS entry_id, c.location_id, (SELECT name FROM locations WHERE id = c.location_id) AS location_name,
              (SELECT type FROM locations WHERE id = c.location_id) AS location_type,
              c.quantity, c.condition, c.printing, c.language, c.added_at, c.is_trade, c.favorite, c.list_type,
-             c.grader, c.grade, c.market_value,
+             c.grader, c.grade, c.market_value, c.proxy,
              cc.id as card_id, cc.name, cc.printed_name, cc.rarity, cc.set_name, cc.set_id, cc.number, cc.image_url, cc.image_url_back,
              cc.game, cc.supertype, cc.subtypes, cc.types, cc.cmc, cc.color_identity,
-             cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_currency
+             cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched, cc.price_currency
       FROM collection c
       JOIN card_cache cc ON c.card_id = cc.id
       WHERE c.user_id = ? AND ${OWNED_SQL}${gameFilter}
       ORDER BY c.added_at DESC
       LIMIT 6
     `, statsParams);
-    const recentAdditions = recentRows.map(row => ({ ...row, price_trend: resolveCardPrice(row) }));
+    const recentAdditions = recentRows.map(row => ({ ...row, market_price: resolveCardPrice({ ...row, market_value: null }), price_trend: copyValue(row, valuation) }));
 
     // Purchase prices carry no currency: they are whatever the owner typed, in
     // the currency their display was set to. So a gain is only computed when the
@@ -393,7 +399,8 @@ router.get('/stats/history', async (req, res) => {
 
     // Every copy the user owns (not the wishlist), as /stats counts them.
     const query = `
-      SELECT c.quantity, c.added_at, c.printing, c.market_value, cc.id as card_id, cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition,
+      SELECT c.quantity, c.added_at, c.printing, c.market_value, c.condition, c.grader, c.proxy,
+             cc.id as card_id, cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched,
              cc.price_currency
       FROM collection c
       JOIN card_cache cc ON c.card_id = cc.id
@@ -440,20 +447,26 @@ router.get('/stats/history', async (req, res) => {
     // history at all, fall back to its current real price_trend. Every value
     // used here was actually recorded or is the actual current price — never
     // a fabricated curve.
+    const valuation = valuationOf(req.user);
     const realPriceAt = (item, targetTime) => {
+      if (Number(item.proxy)) return 0;
       // price_history tracks the PRINTING, so for a copy with its own value (a
       // slab) it is the wrong series entirely — a PSA 10 does not follow the raw
       // card down. There is no per-copy history to draw instead, so it holds flat
       // at the value on record rather than reporting the raw card's movement.
       if (item.market_value > 0) return item.market_value;
       const hist = historyByCard[item.card_id];
-      if (!hist || hist.length === 0) return resolveCardPrice(item);
+      if (!hist || hist.length === 0) return copyValue(item, valuation);
       let best = null;
       for (const h of hist) {
         if (h.time <= targetTime) best = h;
         else break;
       }
-      return (best || hist[0]).price;
+      // The card's price then, at the share its condition is worth, as today's
+      // total values it: otherwise the line would jump at the latest point.
+      const share = valuation.byCondition && (!item.grader || item.grader === 'Raw')
+        ? conditionFactor(item.condition || 'Near Mint', valuation.factors) : 1;
+      return (best || hist[0]).price * share;
     };
 
     const now = Date.now();
@@ -527,8 +540,8 @@ router.get('/stats/networth', async (req, res) => {
     const params = game ? [req.user.id, game] : [req.user.id];
 
     const rows = await db.all(`
-      SELECT c.quantity, c.purchase_price, c.printing, c.market_value, cc.game, cc.price_currency,
-             cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition
+      SELECT c.quantity, c.purchase_price, c.printing, c.market_value, c.condition, c.grader, c.proxy, cc.game, cc.price_currency,
+             cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched
       FROM collection c
       JOIN card_cache cc ON c.card_id = cc.id
       WHERE c.user_id = ? AND ${OWNED_SQL}${gameFilter}
@@ -536,12 +549,13 @@ router.get('/stats/networth', async (req, res) => {
 
     const money = await reportingUnit(rows, req.query.currency);
     const { unit, toUnit } = money;
+    const valuation = valuationOf(req.user);
     let totalCards = 0, totalValue = 0, totalSpent = 0;
     const byGame = {};
     const valueByCurrency = {};
     for (const row of rows) {
       const qty = row.quantity || 1;
-      const quoted = qty * resolveCardPrice(row);
+      const quoted = qty * copyValue(row, valuation);
       const cur = rowCurrency(row);
       const value = toUnit(quoted, cur) || 0;
       totalCards += qty;

@@ -55,7 +55,9 @@ const LANGUAGES_JSON = require('../../shared/languages.json');
     assert.ok(Array.isArray(g.languages) && g.languages.length, `${g.value} lists its languages`);
     for (const c of g.languages) assert.ok(codes.has(c), `${g.value} language ${c} is in shared/languages.json`);
     assert.ok(g.deck && g.deck.defaultFormat && g.deck.defaultSize > 0, `${g.value} has a default deck format`);
-    assert.ok(['pokemon', 'foil', 'edition'].includes(g.printings), `${g.value} names a printing scheme`);
+    assert.ok(['pokemon', 'foil', 'foil-etched', 'edition'].includes(g.printings), `${g.value} names a printing scheme`);
+    assert.ok(Number.isInteger(g.playset) && g.playset > 0, `${g.value} says how many copies make a playset`);
+    assert.ok(games.printingsFor(g.value).includes('Normal'), `${g.value} has a normal finish`);
     assert.ok(g.value === games.LEGACY_GAME || (g.idPrefixes && g.idPrefixes.length),
       `${g.value} registers an id prefix — only the legacy game may mint bare ids`);
   }

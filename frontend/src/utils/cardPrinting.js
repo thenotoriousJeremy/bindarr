@@ -13,6 +13,7 @@ const BADGE_KEYS = {
   'Reverse Holofoil': 'reverseHolofoil',
   '1st Edition': 'firstEdition',
   'Promo': 'promo',
+  'Etched': 'etched',
 };
 
 export function getPrintingBadgeLabel(printing, t) {
@@ -33,6 +34,8 @@ export function getPrintingBadgeStyle(printing) {
       return { background: 'linear-gradient(135deg, #c4b5fd, #8b5cf6)', color: '#160a2e' };
     case 'Promo':
       return { background: 'linear-gradient(135deg, #fca5a5, #ef4444)', color: '#2a0606' };
+    case 'Etched':
+      return { background: 'linear-gradient(135deg, #e5e7eb, #a8a29e)', color: '#1c1917' };
     default:
       return { background: 'rgba(148, 163, 184, 0.85)', color: '#0a0f1d' };
   }
@@ -42,6 +45,6 @@ export function getPrintingBadgeStyle(printing) {
 // that get no shine. Holofoil -> rainbow prism; Reverse Holofoil -> silver sweep.
 export function getFoilOverlayClass(printing) {
   if (printing === 'Holofoil') return 'holo-shine-overlay';
-  if (printing === 'Reverse Holofoil') return 'reverse-holo-shine-overlay';
+  if (printing === 'Reverse Holofoil' || printing === 'Etched') return 'reverse-holo-shine-overlay';
   return null;
 }

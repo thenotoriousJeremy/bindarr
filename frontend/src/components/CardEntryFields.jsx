@@ -1,4 +1,4 @@
-import { CONDITIONS, getPrintings, getLanguageNamesForGame, GRADERS, GRADES, conditionLabel, printingLabel } from '../utils/cardOptions';
+import { CONDITIONS, COPY_FLAGS, getPrintings, getLanguageNamesForGame, GRADERS, GRADES, conditionLabel, printingLabel } from '../utils/cardOptions';
 import { useT } from '../utils/i18n';
 
 // The most copies one add or edit may ask for. Mirrors the server's bound
@@ -12,12 +12,20 @@ const MAX_QUANTITY = 9999;
 //   variant 'grid'    - 2-col (qty/price) + 3-col (cond/print/lang); used in the
 //                       CardSearch and CardInspector modals.
 //   variant 'stacked' - single column for the scanner drawer's quick-add layout.
+// showQuantity / showPrinting: false for a caller that asks for both another way
+// (a count per finish, FinishQuantities). flags / onFlags: the copy's flags
+// ({ signed, altered, misprint, proxy }), shown when the caller handles them.
+// mixed: field names whose value differs across the copies being edited; their
+// picker starts on "Mixed", which leaves each copy's own value alone.
 export default function CardEntryFields({
   quantity, purchasePrice, condition, printing, language,
   onQuantity, onPurchasePrice, onCondition, onPrinting, onLanguage,
   variant = 'grid', game,
   grader = 'Raw', grade = '', certNumber = '',
   onGrader, onGrade, onCertNumber,
+  showQuantity = true, showPrinting = true,
+  flags = null, onFlags = null, mixed = [],
+  pricePlaceholder = '0.00',
 }) {
   const { t } = useT();
   const stacked = variant === 'stacked';
@@ -30,6 +38,7 @@ export default function CardEntryFields({
   const grading = !!onGrader;
   const graded = grading && grader !== 'Raw';
 
+  const isMixed = (field) => mixed.includes(field);
   const stepQty = (delta) => onQuantity(String(Math.min(MAX_QUANTITY, Math.max(1, (parseInt(quantity, 10) || 1) + delta))));
   const Quantity = stacked ? (
     // Scanner quick-add: quantity is the most-changed field, so give it big
@@ -51,7 +60,8 @@ export default function CardEntryFields({
   const Price = (
     <div className="form-group" style={groupStyle}>
       <label>{t('card.purchasePrice')}</label>
-      <input type="number" step="0.01" className="input-control" value={purchasePrice} onChange={(e) => onPurchasePrice(e.target.value)} placeholder="0.00" />
+      <input type="number" step="0.01" min="0" className="input-control" value={purchasePrice ?? ''} onChange={(e) => onPurchasePrice(e.target.value)}
+        placeholder={isMixed('purchase_price') ? t('bulkEdit.mixed') : pricePlaceholder} />
     </div>
   );
   const Condition = (
@@ -64,6 +74,7 @@ export default function CardEntryFields({
       <select className="select-control" value={graded ? 'Near Mint' : condition} disabled={graded}
         title={graded ? t('card.conditionGradedHint') : undefined}
         onChange={(e) => onCondition(e.target.value)}>
+        {isMixed('condition') && <option value="">{t('bulkEdit.mixed')}</option>}
         {CONDITIONS.map(c => <option key={c} value={c}>{conditionLabel(t, c)}</option>)}
       </select>
     </div>
@@ -72,6 +83,7 @@ export default function CardEntryFields({
     <div className="form-group" style={groupStyle}>
       <label>{t('card.printing')}</label>
       <select className="select-control" value={printing} onChange={(e) => onPrinting(e.target.value)}>
+        {isMixed('printing') && <option value="">{t('bulkEdit.mixed')}</option>}
         {printings.map(p => <option key={p.value} value={p.value}>{printingLabel(t, p.value, game)}</option>)}
       </select>
     </div>
@@ -81,6 +93,7 @@ export default function CardEntryFields({
       {/* The language the card was printed in — not the app's language. */}
       <label>{t('card.language')}</label>
       <select className="select-control" value={language} onChange={(e) => onLanguage(e.target.value)}>
+        {isMixed('language') && <option value="">{t('bulkEdit.mixed')}</option>}
         {gameLanguages.map(l => <option key={l} value={l}>{l}</option>)}
       </select>
     </div>
@@ -119,20 +132,37 @@ export default function CardEntryFields({
     </div>
   );
 
+  // Signed, altered, misprint, proxy: one checkbox each. A flag that differs
+  // across the copies being edited shows as indeterminate until it is clicked.
+  const Flags = flags && onFlags && (
+    <div className="copy-flags" role="group" aria-label={t('copyFlag.group')} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem 1rem' }}>
+      {COPY_FLAGS.map(flag => (
+        <label key={flag} title={flag === 'proxy' ? t('copyFlag.proxyHint') : undefined}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+          <input type="checkbox" checked={!!flags[flag]}
+            ref={(el) => { if (el) el.indeterminate = isMixed(flag) && flags[flag] == null; }}
+            onChange={(e) => onFlags({ ...flags, [flag]: e.target.checked })} />
+          {t(`copyFlag.${flag}`)}
+        </label>
+      ))}
+    </div>
+  );
+
   if (stacked) {
     // Language omitted here: scanner defaults to English and it's rarely changed
     // on a quick add. Still editable later in the card inspector.
     return (
       <div className="quick-add-fields-group">
-        {Quantity}{Price}{Condition}{Printing}
+        {showQuantity && Quantity}{Price}{Condition}{showPrinting && Printing}
       </div>
     );
   }
   return (
     <>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.75rem' }}>{Quantity}{Price}</div>
-      <div className="card-entry-fields-row-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.75rem' }}>{Condition}{Printing}{Language}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.75rem' }}>{showQuantity && Quantity}{Price}</div>
+      <div className="card-entry-fields-row-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.75rem' }}>{Condition}{showPrinting && Printing}{Language}</div>
       {Grading}
+      {Flags}
     </>
   );
 }
