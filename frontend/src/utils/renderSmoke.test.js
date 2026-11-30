@@ -204,7 +204,13 @@ test('the import column mapper offers every column for every field', async () =>
   assert.match(html, /Which column is which\?/);
   assert.match(html, /for="import-map-number"/);
   assert.match(html, /e\.g\. Demonic Tutor/);
-  assert.match(html, /<button[^>]*disabled[^>]*>Preview<\/button>/, 'nothing to preview until the set and number are chosen');
+  // A name column alone is enough: each card is looked up by name (#193).
+  assert.doesNotMatch(html, /<button[^>]*disabled[^>]*>Preview<\/button>/, 'a name alone can be previewed');
+  const nothing = render(ColumnMapper, {
+    headers: IMPORT_PREVIEW.headers, samples: IMPORT_PREVIEW.samples, draft: { quantity: 'Count' },
+    onDraft: noop, game: 'mtg', onGame: noop, onSubmit: noop, onCancel: noop,
+  });
+  assert.match(nothing, /<button[^>]*disabled[^>]*>Preview<\/button>/, 'nothing to preview until a column names the card');
 });
 
 test('the import preview opens on its loading state, without a request in render', async () => {
