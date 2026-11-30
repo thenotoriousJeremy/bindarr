@@ -1,3 +1,5 @@
+import { gameInfo } from './games.js';
+
 // Single source of truth for how a card's printing/finish is displayed across
 // every view (Collection gallery/list, Storage visualizers, inspectors).
 //
@@ -16,10 +18,14 @@ const BADGE_KEYS = {
   'Etched': 'etched',
 };
 
-export function getPrintingBadgeLabel(printing, t) {
+// A two-finish game's foil is stored as 'Holofoil' but is a "FOIL", not a "HOLO":
+// `game`, when given, picks the word (games.json `printings`).
+export function getPrintingBadgeLabel(printing, t, game) {
+  if (printing === 'Holofoil' && game && game !== 'pokemon' && FOIL_GAMES.has(gameInfo(game)?.printings)) return t('printing.badge.foil');
   const key = BADGE_KEYS[printing];
   return key ? t(`printing.badge.${key}`) : '';
 }
+const FOIL_GAMES = new Set(['foil', 'foil-etched']);
 
 // Badge background/text colors. Holo and Reverse Holo are deliberately given
 // distinct hues (warm gold vs cool cyan) so they are legible at a glance and

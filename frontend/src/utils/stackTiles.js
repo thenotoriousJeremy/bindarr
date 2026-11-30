@@ -64,6 +64,7 @@ function summarize(tile, item) {
 
 export function stackCollectionRows(rows, { byCondition = false, byPrinting = false } = {}) {
   const tiles = new Map();
+  const rowsOf = new Map();
   for (const item of rows) {
     const key = collectionStackKey(item, { byCondition, byPrinting });
     let tile = tiles.get(key);
@@ -79,6 +80,23 @@ export function stackCollectionRows(rows, { byCondition = false, byPrinting = fa
     tile.quantity += Number(item.quantity) || 1;
     tile.member_ids.push(item.entry_id);
     summarize(tile, item);
+    if (!rowsOf.has(tile)) rowsOf.set(tile, []);
+    rowsOf.get(tile).push(item);
+  }
+  // A mixed stack is drawn as most of its copies are (finish, condition, price),
+  // with the rest counted on a badge; `dominantId` is a copy that looks like the
+  // most of them, which "one more like these" copies.
+  for (const [tile, members] of rowsOf) {
+    const s = tile.stack;
+    const top = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+    const printing = top(s.printings);
+    const condition = top(s.conditions);
+    const dominant = members.find(m => (m.printing || 'Normal') === printing && (m.condition || 'Near Mint') === condition)
+      || members.find(m => (m.printing || 'Normal') === printing) || members[0];
+    s.dominantId = dominant.entry_id;
+    s.dominantPrinting = printing;
+    s.dominantCondition = condition;
+    s.dominantPrice = dominant.price_trend;
   }
   return Array.from(tiles.values());
 }
@@ -87,8 +105,9 @@ export function stackCollectionRows(rows, { byCondition = false, byPrinting = fa
 // "x4 · 1 foil" is [{ printing: 'Holofoil', count: 1 }].
 export function stackExtras(stack) {
   if (!stack || !stack.mixedPrinting) return [];
-  const entries = Object.entries(stack.printings).sort((a, b) => b[1] - a[1]);
-  return entries.slice(1).map(([printing, count]) => ({ printing, count }));
+  const main = stack.dominantPrinting || Object.entries(stack.printings).sort((a, b) => b[1] - a[1])[0][0];
+  return Object.entries(stack.printings).filter(([p]) => p !== main).sort((a, b) => b[1] - a[1])
+    .map(([printing, count]) => ({ printing, count }));
 }
 
 // The copies of one stack (full rows, as the card popup reads them) grouped by

@@ -128,7 +128,10 @@ const smallBadge = { fontSize: '0.6rem', fontWeight: 800, padding: '2px 5px', bo
 // copy's badges for all of them; in select mode it shows how many of its copies
 // are chosen, with −/+ to choose fewer or more.
 const CollectionTile = memo(function CollectionTile({ item, selectedCount, selectMode, onActivate, onStep, pressHandlers, tagColors, t }) {
-  const foilClass = getFoilOverlayClass(item.printing);
+  // A mixed stack looks like most of its copies; the rest are on the badges.
+  const mixedFinish = item.stack && item.stack.mixedPrinting;
+  const shownPrinting = mixedFinish ? item.stack.dominantPrinting : item.printing;
+  const foilClass = getFoilOverlayClass(shownPrinting);
   const total = item.member_ids ? item.member_ids.length : 1;
   const selected = selectedCount > 0 && selectedCount >= total;
   const partly = selectedCount > 0 && selectedCount < total;
@@ -207,14 +210,14 @@ const CollectionTile = memo(function CollectionTile({ item, selectedCount, selec
                 {t(`copyFlag.short.${f}`)}
               </span>
             ))}
-            {item.printing !== 'Normal' && !(item.stack && item.stack.mixedPrinting && (item.stack.printings[item.printing] || 0) < item.quantity / 2) && (
-              <span style={{ ...smallBadge, ...getPrintingBadgeStyle(item.printing), border: '1px solid rgba(255, 255, 255, 0.2)' }}>
-                {getPrintingBadgeLabel(item.printing, t)}
+            {shownPrinting !== 'Normal' && (
+              <span style={{ ...smallBadge, ...getPrintingBadgeStyle(shownPrinting), border: '1px solid rgba(255, 255, 255, 0.2)' }}>
+                {getPrintingBadgeLabel(shownPrinting, t, item.game)}
               </span>
             )}
             {extras.map(({ printing, count }) => (
               <span key={printing} style={{ ...smallBadge, ...getPrintingBadgeStyle(printing), border: '1px solid rgba(255, 255, 255, 0.2)' }}>
-                +{count} {getPrintingBadgeLabel(printing, t) || t('sets.normalBadge')}
+                +{count} {getPrintingBadgeLabel(printing, t, item.game) || t('sets.normalBadge')}
               </span>
             ))}
           </span>
@@ -226,7 +229,7 @@ const CollectionTile = memo(function CollectionTile({ item, selectedCount, selec
             height, which is what lets the grid mount only the rows in view. */}
         <div className="tcg-card-meta tcg-card-meta-single">
           <span style={{ fontSize: '0.7rem' }}>{item.set_name} • #{item.number}</span>
-          <span className="tcg-card-price"><Price value={item.price_trend} currency={item.price_currency} /></span>
+          <span className="tcg-card-price"><Price value={mixedFinish ? item.stack.dominantPrice : item.price_trend} currency={item.price_currency} /></span>
         </div>
       </div>
     </div>
@@ -573,7 +576,9 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
   });
   const setRowQuantity = useStableCallback(async (item, quantity) => {
     try {
-      const res = await fetch(`/api/collection/${item.entry_id}`, {
+      // A new copy is made from the one that looks like most of the stack.
+      const target = (item.stack && item.stack.dominantId) || item.entry_id;
+      const res = await fetch(`/api/collection/${target}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ quantity, stack_entry_ids: item.member_ids || [item.entry_id] }),
       });
