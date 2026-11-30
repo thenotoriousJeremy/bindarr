@@ -80,7 +80,11 @@ The same Settings screen restores a full backup made with **Export full backup**
 
 **Deck Builder → Create Deck** starts an empty deck, or **Quick Import Decklist** reads a pasted list or a ManaBox export. Decks are built from cards you own and checked against the format's rules: size, copy limits, Commander colour identity, and each game's own rules. A Magic list can keep tokens, which don't count toward the deck.
 
-**Check Out for Play** reserves a deck's cards. A copy that another checked-out deck holds is flagged with that deck's name.
+**Sideboards.** Magic, Yu-Gi-Oh! (its Side Deck), Star Wars: Unlimited and Riftbound decks have a **Sideboard** under the main list, with its own count ("60 + 15"). The arrow beside a card moves one copy between the deck and the sideboard, and **Add to: Main deck | Sideboard** picks where a new card goes. The sideboard never counts toward the deck's size or its charts, but copy limits count both together. Deck Health warns when a sideboard is over its format's limit: 15 in Magic constructed, 15 in Yu-Gi-Oh!, 10 in Star Wars: Unlimited Premier and Riftbound Constructed. A Commander or Brawl deck's sideboard holds only its companion. Casual formats have no limit, and games without sideboards don't offer one.
+
+Imported lists keep their sideboard. Bindarr reads `Sideboard`, `//SIDEBOARD`, `[SIDEBOARD]`, `SIDEBOARD:` and `Sideboard (15)` headings, MTGO's `SB: 2 Card` lines, Archidekt's `[Sideboard]` tags, and MTG Arena's `Deck`, `Commander` and `Companion` headings. A blank line alone doesn't start a sideboard, and a Maybeboard is left out of the deck. Exports write the sideboard as its own section after a blank line, the way MTG Arena, Moxfield and MTGO read it back.
+
+**Check Out for Play** reserves a deck's cards, its sideboard's included. A copy that another checked-out deck holds is flagged with that deck's name. The missing list and **Add to collection** count the sideboard too.
 
 ## Binders and boxes
 
