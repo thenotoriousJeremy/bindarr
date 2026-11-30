@@ -5,7 +5,9 @@
 // - removing a card from a deck: add it back at its old quantity;
 // - any edit of copies (one or many fields, one or many copies): the server
 //   recorded it as a history batch, and undoing that batch puts each field back
-//   wherever the copy still holds what the edit wrote (utils/collectionHistory).
+//   wherever the copy still holds what the edit wrote (utils/collectionHistory);
+// - an add that just happened (Search & Add's drawer, a list item's "Got it"):
+//   delete the copies it made, and put back the list item it took off its list.
 // Anything else gets no Undo button rather than an inverse that guesses.
 
 // Which undo a finished action offers, from what the server answered.
@@ -41,6 +43,43 @@ export function deckCardUndo(deckId, card) {
   return { kind: 'deckCard', deckId, cardId: card.id, quantity: card.quantity };
 }
 
+// The copies an add just made (its `ids`), and the list item it took off a list,
+// if it did ({ listId, item }: the item as POST /lists/:id/items takes it).
+export function addedUndo(ids, listItem = null) {
+  const entries = (Array.isArray(ids) ? ids : []).filter(id => id != null);
+  if (entries.length === 0) return null;
+  return { kind: 'added', ids: entries, listItem: listItem && listItem.listId && listItem.item ? listItem : null };
+}
+
+// Copies deleted at once, at most this many requests in flight.
+const DELETE_AT_ONCE = 8;
+
+// Delete for good, not to the trash (?trash=0, as the rapid add's undo does): a
+// copy that existed for a moment is nothing to restore later. One already gone
+// (deleted by hand meanwhile) counts as deleted. Then the list item goes back.
+async function undoAdd(undo, fetchImpl) {
+  let removed = 0;
+  for (let i = 0; i < undo.ids.length; i += DELETE_AT_ONCE) {
+    const results = await Promise.all(undo.ids.slice(i, i + DELETE_AT_ONCE).map(id =>
+      fetchImpl(`/api/collection/${encodeURIComponent(id)}?trash=0`, { method: 'DELETE' })));
+    for (const res of results) {
+      if (!res.ok && res.status !== 404) return { ok: false, data: { removed } };
+      removed++;
+    }
+  }
+  let relisted = false;
+  if (undo.listItem) {
+    const res = await fetchImpl(`/api/lists/${encodeURIComponent(undo.listItem.listId)}/items`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(undo.listItem.item),
+    });
+    if (!res.ok) return { ok: false, data: { removed } };
+    relisted = true;
+  }
+  return { ok: true, data: { removed, relisted } };
+}
+
 function request(undo) {
   const json = { 'Content-Type': 'application/json' };
   if (undo.kind === 'trash') {
@@ -62,6 +101,7 @@ function request(undo) {
 // await it without its own try/catch.
 export async function runUndo(undo, fetchImpl = fetch) {
   try {
+    if (undo.kind === 'added') return await undoAdd(undo, fetchImpl);
     const [url, init] = request(undo);
     const res = await fetchImpl(url, init);
     const data = await res.json().catch(() => ({}));
@@ -90,6 +130,9 @@ export function undoResult(undo, { ok, data }) {
   if (undo.kind === 'history') {
     if (data.kept > 0) return { key: 'undo.historyKept', values: { count: data.restored || 0, kept: data.kept } };
     return { key: 'undo.historyRestored', values: { count: data.restored || 0 } };
+  }
+  if (undo.kind === 'added') {
+    return { key: data.relisted ? 'addFlow.undoneGotIt' : 'addFlow.undoneAdd', values: { count: Number(data.removed) || 0 } };
   }
   return { key: 'undo.done', values: {} };
 }

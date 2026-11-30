@@ -1,5 +1,5 @@
 import { memo, useState, useEffect, useCallback, useRef } from 'react';
-import { Search, RefreshCw, ShoppingCart } from 'lucide-react';
+import { Search, RefreshCw, ShoppingCart, Minus, Plus, CopyPlus } from 'lucide-react';
 import CardImage from './CardImage';
 import CardImageZoom from './CardImageZoom';
 import AddToListSelect from './AddToListSelect';
@@ -13,10 +13,13 @@ import { priceText } from '../utils/formatPrice';
 import { useFx } from '../utils/useFx';
 import { totalPrices } from '../utils/convertPrice';
 import { GAMES, defaultGame, gameOptions, showGamePicker } from '../utils/games';
-import { getLanguagesForGame, displayName } from '../utils/languages';
+import { getLanguagesForGame, displayName, langName } from '../utils/languages';
 import { getPrintingBadgeLabel, getPrintingBadgeStyle } from '../utils/cardPrinting';
 import { printingLabel } from '../utils/cardOptions';
-import { filterCards, isComplete, purchaseList, valueParts } from '../utils/setCompletion';
+import { filterCards, isComplete, purchaseList, valueParts, defaultFinish, adjustOwned, addsFor, bulkAddBatches } from '../utils/setCompletion';
+import { sendJson } from '../utils/request';
+import { apiErrorText } from '../utils/apiError';
+import { undoToast } from '../utils/undo';
 import { buildMassEntry, massEntryPage } from '../utils/tcgMassEntryUrl';
 import { useTabParam, setTabParam } from '../utils/router';
 import { setParam, parseSetParam } from '../utils/routes';
@@ -25,19 +28,40 @@ import { setParam, parseSetParam } from '../utils/routes';
 // registry, so a new game's codes do not show up with the prefix on screen.
 const SET_PREFIX_RE = new RegExp(`^(?:${GAMES.map(g => g.setIdPrefix).filter(Boolean).map(p => p.replace(/[^a-z0-9]/gi, '')).join('|')})-`);
 
+const BAR_BUTTON = { fontSize: '0.72rem', padding: '0.3rem 0.6rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' };
+// Cards per bulk-add request from the selection bar (see addMany).
+const BULK_BATCH = 50;
+const STEP_COUNT = { minWidth: '1.3rem', textAlign: 'center', fontSize: '0.72rem', fontWeight: 800, color: 'var(--text-strong)' };
+
+// A − or + under a card or one of its finishes. It sits inside the card's own
+// button, so its clicks and keys stop here and never open the card underneath.
+function StepButton({ label, onPress, disabled = false, children }) {
+  return (
+    <button type="button" className="btn btn-secondary" disabled={disabled} aria-label={label} title={label}
+      onClick={(e) => { e.stopPropagation(); onPress(); }}
+      onKeyDown={(e) => e.stopPropagation()}
+      style={{ width: '24px', height: '24px', padding: 0, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+      {children}
+    </button>
+  );
+}
+
 // Every card in one set, owned or not (GET /api/set-completion). Shown as
 // Collection's Browse view: pick a game and a set, see every card in it.
 //
 // Owned cards are in full colour with the number of copies; missing ones are
 // greyed out with their price, so the gaps in a binder can be read at a glance.
 // The heart on each card puts it on the default Wishlist; Select picks several
-// (or every missing one) for the Wishlist or any other list.
+// (or every missing one) for the Wishlist or any other list, or the collection.
+// The −/+ under a card (under each finish in the variant view) take a copy out or
+// put one in: a checklist to tick off a pile of cards against.
 // The counting is the server's: this view only switches between its two answers
 // (cards, or every printing of every card for a Pokémon master set) and filters.
 //
 // `focusSet` ({ setId, game?, lang? }) is how the dashboard's set-progress list
 // opens a set here; a new object each time, so the same set can be reopened.
-function SetCompletion({ active = true, focusSet, statsTrigger, showToast }) {
+// `onUpdate` tells the other tabs the collection changed.
+function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpdate }) {
   const { t } = useT();
   // Ownership is re-read when cards change elsewhere, but only once this tab is
   // shown: a hidden Browse tab does not refetch on every scan.
@@ -231,6 +255,101 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast }) {
     const copy = navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard'));
     copy.then(() => showToast(t('massEntry.copied'))).catch(() => showToast(t('massEntry.copyFailed')));
     window.open(massEntryPage(data.game, data.lang), '_blank', 'noopener');
+  };
+
+  // Ticking cards off: −/+ and the bar's adds. Each changes the counts on screen at
+  // once, and the set is read again when nothing is left in flight, so a run of
+  // quick taps does not flicker back through every answer in between. A read
+  // already under way when a tap lands is dropped (seq): it cannot know about it.
+  // `adding` is the bar's add under way, { done, total } copies.
+  const [adding, setAdding] = useState(null);
+  const inFlight = useRef(0);
+  const targetRef = useRef(target);
+  targetRef.current = target;
+  const refresh = () => { if (onUpdate) onUpdate(); else load(targetRef.current); };
+  const begin = () => { inFlight.current += 1; seq.current += 1; };
+  const settle = () => {
+    inFlight.current -= 1;
+    if (inFlight.current === 0) refresh();
+  };
+  const shift = (cardId, printing, delta) =>
+    setData(prev => (prev ? { ...prev, cards: adjustOwned(prev.cards, cardId, printing, delta) } : prev));
+  // A copy added here: Near Mint, in the set's own language.
+  const newCopy = () => ({ condition: 'Near Mint', language: langName(data.lang || 'en'), game: data.game });
+
+  const addOne = async (card, printing) => {
+    if (!data) return;
+    const copy = newCopy();
+    shift(card.id, printing, 1);
+    begin();
+    try {
+      await sendJson('/api/collection', 'POST', { ...copy, card_id: card.id, quantity: 1, printing, location_id: null });
+    } catch (err) {
+      showToast(apiErrorText(t, err.body, 'search.errAddCard'));
+    } finally {
+      settle();
+    }
+  };
+
+  // Which copy goes is the server's choice (POST /set-completion/remove): one in no
+  // container first, then the newest. It goes to the trash, so the toast can undo it.
+  const removeOne = async (card, printing) => {
+    shift(card.id, printing, -1);
+    begin();
+    try {
+      const { data: body } = await sendJson('/api/set-completion/remove', 'POST', { card_id: card.id, printing });
+      showToast(
+        t('addFlow.removedOne', { name: displayName(card), finish: printingLabel(t, body.printing, card.game) }),
+        undoToast(body.trash_batch ? { kind: 'trash', batch: body.trash_batch } : null, { showToast, t, onDone: refresh }),
+      );
+    } catch (err) {
+      showToast(err.body?.code === 'no_copy' ? t('addFlow.noCopyToRemove') : apiErrorText(t, err.body, 'addFlow.errRemove'));
+    } finally {
+      settle();
+    }
+  };
+
+  // The selection bar's adds: the selected cards, or everything missing. One copy
+  // each, asked about first, through the bulk add: one finish per request, and
+  // few cards per request, because a card the set's listing only sketched is
+  // fetched whole as it is added, and a long request is one a proxy cuts off.
+  const addMany = async (mode) => {
+    if (!data || adding) return;
+    const adds = addsFor(data.cards, { mode, selected, variants: variantView, game: data.game });
+    if (adds.length === 0) { showToast(t(mode === 'selected' ? 'search.errNoneSelected' : 'sets.nothingMissing')); return; }
+    const ask = mode === 'selected' ? 'addFlow.confirmAddSelected' : (variantView ? 'addFlow.confirmAddMissingPrintings' : 'addFlow.confirmAddMissing');
+    if (!window.confirm(t(ask, { count: adds.length }))) return;
+    const copy = newCopy();
+    setData(prev => (prev ? { ...prev, cards: adds.reduce((cards, a) => adjustOwned(cards, a.card_id, a.printing, 1), prev.cards) } : prev));
+    setAdding({ done: 0, total: adds.length });
+    begin();
+    let done = 0;
+    let added = 0;
+    let failed = 0;
+    let why = null;
+    try {
+      for (const batch of bulkAddBatches(adds, BULK_BATCH)) {
+        try {
+          const { data: body } = await sendJson('/api/collection/bulk-add', 'POST', { ...copy, card_ids: batch.card_ids, quantity: 1, printing: batch.printing });
+          added += Number(body?.added) || 0;
+          const refused = Array.isArray(body?.failed) ? body.failed : [];
+          failed += refused.length;
+          why = why || refused[0]?.error || null;
+        } catch (err) {
+          failed += batch.card_ids.length;
+          why = why || apiErrorText(t, err.body, 'search.errAddCards');
+        }
+        done += batch.card_ids.length;
+        setAdding({ done, total: adds.length });
+      }
+      showToast(failed
+        ? t('addFlow.addedSomeFailed', { count: added, failed, error: why || t('search.errAddCards') })
+        : t('addFlow.addedCopies', { count: added }));
+      if (mode === 'selected' && added > 0) exitSelect();
+    } finally {
+      setAdding(null);
+      settle();
+    }
   };
 
   const setCodeShown = data ? String(data.set.id || '').replace(SET_PREFIX_RE, '').toUpperCase() : '';
@@ -446,6 +565,19 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast }) {
               )}
             >
               <BarDivider />
+              <button type="button" className="btn btn-primary" style={BAR_BUTTON} disabled={selected.size === 0 || !!adding}
+                onClick={() => addMany('selected')}>
+                <Plus size={13} /> {t('addFlow.addSelected', { count: selected.size })}
+              </button>
+              <button type="button" className="btn btn-secondary" style={BAR_BUTTON} disabled={summary.missing === 0 || !!adding}
+                onClick={() => addMany('missing')} title={t(variantView ? 'addFlow.addAllMissingPrintingsHint' : 'addFlow.addAllMissingHint')}>
+                <CopyPlus size={13} /> {t('addFlow.addAllMissing')}
+              </button>
+              {adding && (
+                <span role="status" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                  {t('addFlow.addingProgress', { done: adding.done, total: adding.total })}
+                </span>
+              )}
               <AddSelectedToWishlist cardIds={() => [...selected]} showToast={showToast} disabled={selected.size === 0}
                 onDone={exitSelect} style={{ fontSize: '0.72rem', padding: '0.3rem 0.6rem' }} />
               <AddToListSelect cardIds={() => [...selected]} game={data.game} showToast={showToast} disabled={selected.size === 0}
@@ -482,19 +614,52 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast }) {
                         <span>#{card.number}</span>
                         {!done && card.price != null && <span className="tcg-card-price">{showPrice(card.price, card.price_currency).text}</span>}
                       </div>
-                      {variantView && card.variants.length > 0 && (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px', marginTop: '0.2rem' }}>
-                          {card.variants.map(v => (
-                            <span key={v.printing} title={`${printingLabel(t, v.printing, card.game)}${v.owned ? ` × ${v.owned}` : ''}`}
-                              style={{
-                                fontSize: '0.55rem', fontWeight: 800, padding: '1px 4px', borderRadius: '3px',
-                                ...(v.owned > 0
-                                  ? getPrintingBadgeStyle(v.printing)
-                                  : { background: 'transparent', color: 'var(--text-muted)', border: '1px dashed var(--border-glass-hover)' }),
-                              }}>
-                              {getPrintingBadgeLabel(v.printing, t) || t('sets.normalBadge')}
-                            </span>
-                          ))}
+                      {variantView && card.variants.length > 0 ? (
+                        // One badge per finish; outside Select, each with its own −/+, so
+                        // a reverse holo goes in without touching the normal's count.
+                        <div style={{ display: 'flex', flexDirection: selectMode ? 'row' : 'column', flexWrap: 'wrap', gap: '3px', marginTop: '0.2rem' }}>
+                          {card.variants.map(v => {
+                            const finish = printingLabel(t, v.printing, card.game);
+                            const badge = (
+                              <span title={`${finish}${v.owned ? ` × ${v.owned}` : ''}`}
+                                style={{
+                                  fontSize: '0.55rem', fontWeight: 800, padding: '1px 4px', borderRadius: '3px',
+                                  ...(v.owned > 0
+                                    ? getPrintingBadgeStyle(v.printing)
+                                    : { background: 'transparent', color: 'var(--text-muted)', border: '1px dashed var(--border-glass-hover)' }),
+                                }}>
+                                {getPrintingBadgeLabel(v.printing, t) || t('sets.normalBadge')}
+                              </span>
+                            );
+                            if (selectMode) return <span key={v.printing}>{badge}</span>;
+                            return (
+                              <div key={v.printing} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                {badge}
+                                <span style={{ flex: 1 }} />
+                                <StepButton label={t('addFlow.removeOneFinish', { name: displayName(card), finish })} disabled={!(v.owned > 0)}
+                                  onPress={() => removeOne(card, v.printing)}>
+                                  <Minus size={11} />
+                                </StepButton>
+                                <span style={STEP_COUNT}>{v.owned}</span>
+                                <StepButton label={t('addFlow.addOne', { name: displayName(card), finish })} onPress={() => addOne(card, v.printing)}>
+                                  <Plus size={11} />
+                                </StepButton>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : !selectMode && (
+                        // The card itself: + adds its usual finish, − takes any copy.
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px', marginTop: '0.25rem' }}>
+                          <StepButton label={t('addFlow.removeOne', { name: displayName(card) })} disabled={!have}
+                            onPress={() => removeOne(card, null)}>
+                            <Minus size={12} />
+                          </StepButton>
+                          <span style={STEP_COUNT}>{card.owned}</span>
+                          <StepButton label={t('addFlow.addOne', { name: displayName(card), finish: printingLabel(t, defaultFinish(card, data.game), data.game) })}
+                            onPress={() => addOne(card, defaultFinish(card, data.game))}>
+                            <Plus size={12} />
+                          </StepButton>
                         </div>
                       )}
                     </div>

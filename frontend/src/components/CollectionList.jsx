@@ -871,7 +871,7 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
     return (
       <div>
         <div style={headerStyle}>{subTabs}</div>
-        <WishlistTab active={active} statsTrigger={shownTrigger} showToast={showToast} />
+        <WishlistTab active={active} statsTrigger={shownTrigger} showToast={showToast} onUpdate={refresh} />
       </div>
     );
   }

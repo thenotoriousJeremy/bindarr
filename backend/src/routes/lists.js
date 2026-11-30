@@ -101,8 +101,9 @@ async function ownedRows(userId, items) {
   );
 }
 
-// Items of the given lists with their card rows attached and owned/missing worked out.
-async function evaluatedItems(userId, listIds) {
+// Items of the given lists with their card rows attached and owned/missing worked
+// out. `itemId` narrows it to that one item.
+async function evaluatedItems(userId, listIds, { itemId = null } = {}) {
   if (listIds.length === 0) return [];
   const oracle = (await hasOracleId()) ? ', cc.oracle_id' : '';
   const rows = await db.all(
@@ -110,9 +111,9 @@ async function evaluatedItems(userId, listIds) {
             cc.set_id, cc.set_name, cc.number, cc.image_url, cc.price_trend, cc.price_currency,
             cc.game AS card_game, cc.language AS card_language, cc.tcgplayer_product_id${oracle}
        FROM card_list_items i JOIN card_cache cc ON cc.id = i.card_id
-      WHERE i.list_id IN (SELECT value FROM json_each(?))
+      WHERE i.list_id IN (SELECT value FROM json_each(?)) ${itemId == null ? '' : 'AND i.id = ?'}
       ORDER BY cc.name COLLATE NOCASE, i.id`,
-    [JSON.stringify(listIds)]
+    itemId == null ? [JSON.stringify(listIds)] : [JSON.stringify(listIds), itemId]
   );
   const items = rows.map(r => ({
     id: r.id, list_id: r.list_id, card_id: r.card_id, quantity_wanted: r.quantity_wanted,
@@ -430,6 +431,92 @@ router.delete('/lists/:id/items/:itemId', async (req, res) => {
   } catch (error) {
     console.error('lists: remove item failed', error);
     res.status(500).json({ error: 'Failed to remove card from list' });
+  }
+});
+
+// "Got it": the copies an item still wants, into the collection. By default the
+// missing ones (wanted less owned, at least one: "got it" on a card already
+// covered means one more), in the item's language (any language: the card's own),
+// at its minimum condition or Near Mint; the body may say otherwise for any of
+// { quantity, printing, condition, purchase_price }. Through the add every screen
+// uses (routes/collection addCardToCollection), so a finish the card's game lacks
+// is refused and a copy added without a price paid gets the owner's default.
+//
+// On a wishlist an item the collection now covers has done its job and leaves the
+// list. A buylist or a deck's missing list keeps it: those are records of a plan,
+// read again later. `removed_item` is that item as it was, which is what a client's
+// Undo posts back (with DELETE /collection/:id?trash=0 for each of `ids`).
+router.post('/lists/:id/items/:itemId/acquire', async (req, res) => {
+  const body = req.body || {};
+  const given = (v) => v !== undefined && v !== null && v !== '';
+  let quantity = null;
+  if (given(body.quantity)) {
+    quantity = parseQuantity(body.quantity);
+    if (quantity === null) return res.status(400).json({ error: 'quantity must be a whole number from 1 to 9999' });
+  }
+  if (given(body.condition) && !CONDITIONS.includes(body.condition)) {
+    return res.status(400).json({ error: `Invalid condition. One of: ${CONDITIONS.join(', ')}` });
+  }
+  const itemId = Number(req.params.itemId);
+  if (!Number.isInteger(itemId) || itemId < 1) return res.status(404).json({ error: 'Item not found' });
+  const collection = require('./collection');
+  try {
+    const list = await ownList(req.params.id, req.user.id);
+    if (!list) return res.status(404).json({ error: 'List not found' });
+    const [item] = await evaluatedItems(req.user.id, [list.id], { itemId });
+    if (!item) return res.status(404).json({ error: 'Item not found' });
+
+    const add = {
+      card_id: item.card_id,
+      quantity: quantity || Math.max(1, item.missing),
+      condition: given(body.condition) ? body.condition : (item.condition_min || 'Near Mint'),
+      language: item.language || item.card.language || 'English',
+      game: item.card.game || cardApi.gameOf(item.card_id) || games.LEGACY_GAME,
+      location_id: null,
+    };
+    if (given(body.printing)) add.printing = body.printing;
+    if (given(body.purchase_price)) add.purchase_price = body.purchase_price;
+
+    // The provider half of the add first: a write transaction must not wait on
+    // the network (the deck's add below does the same).
+    const resolvedCard = await collection.resolveCardForAdd(req.user, add);
+    const { added, removed } = await db.withTransaction(async () => {
+      const result = await collection.addCardToCollection(req.user, add, { resolvedCard });
+      let gone = null;
+      if (list.kind === 'wishlist') {
+        // Counted again with the new copies, by the rules every list uses: a copy
+        // added below the item's condition, or in another language, does not
+        // cover it, and the item stays.
+        const [after] = await evaluatedItems(req.user.id, [list.id], { itemId });
+        if (after && after.missing === 0) {
+          await db.run(`DELETE FROM card_list_items WHERE id = ? AND list_id = ?`, [itemId, list.id]);
+          gone = {
+            card_id: item.card_id, quantity_wanted: item.quantity_wanted, any_printing: item.any_printing ? 1 : 0,
+            condition_min: item.condition_min || null, language: item.language || null, notes: item.notes || '',
+          };
+        }
+      }
+      await touch(list.id);
+      return { added: result, removed: gone };
+    });
+    const copies = added.ids.length;
+    res.status(201).json({
+      message: `Added ${copies} ${copies === 1 ? 'copy' : 'copies'} of ${item.card.name} to your collection.`,
+      card_id: resolvedCard.cardId,
+      added: copies,
+      ids: added.ids,
+      placement: added.placement,
+      container_full: added.container_full,
+      unplaced: added.unplaced,
+      item_removed: !!removed,
+      removed_item: removed,
+    });
+  } catch (error) {
+    if (error instanceof collection.AddCardError) {
+      return res.status(error.status).json({ error: error.message, code: error.code, params: error.params });
+    }
+    console.error('lists: acquire failed', error);
+    res.status(500).json({ error: 'Failed to add the card to your collection', code: 'add_failed' });
   }
 });
 

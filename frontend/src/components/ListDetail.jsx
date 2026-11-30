@@ -1,17 +1,20 @@
 import { useState, useEffect, useRef } from 'react';
-import { Plus, Trash2, ChevronLeft, Search, Copy, Pencil, X, Heart, Library } from 'lucide-react';
+import { Plus, Trash2, ChevronLeft, Search, Copy, Pencil, X, Heart, Library, PackageCheck } from 'lucide-react';
 import CardImage from './CardImage';
 import { goToTab } from '../utils/router';
 import { wishlist } from '../utils/wishlist';
-import { gameOptions, showGamePicker, gameLabel, defaultGame } from '../utils/games';
+import { gameOptions, showGamePicker, gameLabel, defaultGame, gameOfCard } from '../utils/games';
 import { displayName, setReference, langCode } from '../utils/languages';
 import { translateJapaneseName } from '../utils/langHelper';
 import { priceText } from '../utils/formatPrice';
 import { useFx } from '../utils/useFx';
 import { filterItems, listAsText, currencyTotals, progressPercent } from '../utils/listText';
 import { useT } from '../utils/i18n';
-import { LatestRequest, isAbortError } from '../utils/request';
+import { LatestRequest, isAbortError, sendJson } from '../utils/request';
 import { LIST_KINDS } from '../utils/listsApi';
+import { guessPrinting } from '../utils/addFlow';
+import { addedUndo, undoToast } from '../utils/undo';
+import { apiErrorText } from '../utils/apiError';
 
 // Per-currency money, never added across currencies, plus how many missing
 // cards have no price at all (so a total is never mistaken for the whole cost).
@@ -79,8 +82,9 @@ async function copyText(text) {
 // Read when it mounts and again whenever it is shown or something changed
 // elsewhere (`active`, `statsTrigger`): cards are added to lists from other tabs.
 // `onBack` adds a back button. `onGone` runs when the list cannot be read (deleted
-// elsewhere), `onDeleted` after its Delete, `onChanged` after a rename.
-export default function ListDetail({ listId, active = true, statsTrigger, showToast, onBack, onGone, onDeleted, onChanged }) {
+// elsewhere), `onDeleted` after its Delete, `onChanged` after a rename, and
+// `onUpdate` after a "Got it" changed the collection (every tab reads again).
+export default function ListDetail({ listId, active = true, statsTrigger, showToast, onBack, onGone, onDeleted, onChanged, onUpdate }) {
   const { t } = useT();
   const { show } = useFx();
   const [detail, setDetail] = useState(null);
@@ -189,6 +193,40 @@ export default function ListDetail({ listId, active = true, statsTrigger, showTo
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ card_id: card.id, quantity_wanted: 1 }),
   }));
+
+  // Read again after the collection changed: through onUpdate, which has every tab
+  // (this one included) read again, or by itself when nothing passed one.
+  const collectionChanged = (list) => {
+    if (onUpdate) onUpdate(); else loadDetail();
+    // The hearts show the default Wishlist, which a "Got it" may have shortened.
+    if (list.is_default) wishlist.load({ force: true });
+  };
+
+  // "Got it": the copies the item still wants go into the collection (the server
+  // works out how many, the language and the condition: POST .../acquire), in the
+  // finish an add form would start on. On a wishlist an item that is now covered
+  // leaves it. Undo deletes the new copies and puts the item back.
+  const gotIt = async (item) => {
+    if (saving) return;
+    setSaving(true);
+    const list = detail;
+    try {
+      const game = gameOfCard(item.card) || list.game;
+      const { data } = await sendJson(`/api/lists/${list.id}/items/${item.id}/acquire`, 'POST', { printing: guessPrinting(item.card, game) });
+      const name = displayName(item.card);
+      const undo = addedUndo(data.ids, data.removed_item ? { listId: list.id, item: data.removed_item } : null);
+      showToast(
+        t(data.item_removed ? 'addFlow.gotItRemoved' : 'addFlow.gotItAdded', { count: data.added, name }),
+        undoToast(undo, { showToast, t, onDone: () => collectionChanged(list) }),
+      );
+      collectionChanged(list);
+    } catch (err) {
+      console.error(err);
+      showToast(apiErrorText(t, err.body, 'addFlow.errGotIt'));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const runSearch = async (e) => {
     if (e) e.preventDefault();
@@ -366,6 +404,11 @@ export default function ListDetail({ listId, active = true, statsTrigger, showTo
                   </div>
                 )}
               </div>
+              <button className={`btn ${item.missing > 0 ? 'btn-primary' : 'btn-secondary'}`} onClick={() => gotIt(item)} disabled={saving}
+                title={t(item.missing > 0 ? 'addFlow.gotItHint' : 'addFlow.gotItOneMoreHint', { count: Math.max(1, item.missing) })}
+                style={{ fontSize: '0.75rem', padding: '0.3rem 0.6rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                <PackageCheck size={14} /> {t('addFlow.gotIt')}
+              </button>
               <input
                 type="number" min="1" max="9999" step="1" className="input-control"
                 defaultValue={item.quantity_wanted}

@@ -3,12 +3,17 @@ import { Search, Plus, X, ShieldAlert, Check, MousePointerClick, Zap, Undo2, Max
 import Price from './Price';
 import { resolveCardPrice } from '../utils/resolveCardPrice';
 import CardEntryFields from './CardEntryFields';
+import FinishQuantities from './FinishQuantities';
 import CardImageZoom from './CardImageZoom';
 import ScryfallSyntaxHelp from './ScryfallSyntaxHelp';
 import { checkSearchSyntax, syntaxErrorText } from '../utils/scryfallSyntax';
 import { translateJapaneseName, POKEMON_EN_TO_JP, getCardDisplayName, loadNameDictionaries, hasJapaneseText } from '../utils/langHelper';
 import { useMultiSelect } from '../utils/useMultiSelect';
-import { CONDITIONS, PRINTINGS, conditionLabel, printingLabel } from '../utils/cardOptions';
+import { CONDITIONS, getPrintings, conditionLabel, printingLabel } from '../utils/cardOptions';
+import { MAX_COPIES, guessPrinting, initialFinishCounts, finishAdds, copiesIn, leadFinish, mergeAddResults, finishSummary } from '../utils/addFlow';
+import { parseRapidEntry, rapidSuffixHints, SUFFIX_NAMES } from '../utils/rapidEntry';
+import { addedUndo, undoToast } from '../utils/undo';
+import { loadStoredUser } from '../utils/storedUser';
 import { langName, isEnglish, displayName, translatedName, setReference, setCode, getLanguagesForGame, isLanguageSupported } from '../utils/languages';
 import { defaultGame, gameOptions, showGamePicker, gameLabel } from '../utils/games';
 import CardImage from './CardImage';
@@ -18,7 +23,7 @@ import { useT } from '../utils/i18n';
 import { onActivateKey, useEscape } from '../utils/a11y';
 import RiotNotice from './RiotNotice';
 import { apiErrorText } from '../utils/apiError';
-import { LatestRequest, isAbortError } from '../utils/request';
+import { LatestRequest, isAbortError, sendJson } from '../utils/request';
 import SelectionBar, { BarDivider } from './SelectionBar';
 import PreconMatches from './PreconMatches';
 
@@ -100,15 +105,27 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
-  // Form states
+  // Form states. `quantity` and `printing` are the rapid and bulk bars' copies and
+  // finish; the drawer counts copies per finish instead (`finishCounts`,
+  // FinishQuantities), so one add can be two normal and a reverse holo.
   const [quantity, setQuantity] = useState(1);
   const [condition, setCondition] = useState('Near Mint');
   const [printing, setPrinting] = useState('Normal');
+  const [finishCounts, setFinishCounts] = useState({});
+  // The drawer's add is running (a ref for the guard, state for the button).
+  const drawerBusy = useRef(false);
+  const [drawerAdding, setDrawerAdding] = useState(false);
   const [language, setLanguage] = useState('English');
-  const [purchasePrice, setPurchasePrice] = useState(0);
+  // Blank means "not said": the server then records what the copy is worth that
+  // day as its price paid (the owner's default), where a 0 would say it was free.
+  const [purchasePrice, setPurchasePrice] = useState('');
   const [grader, setGrader] = useState('Raw');
   const [grade, setGrade] = useState('');
   const [certNumber, setCertNumber] = useState('');
+  // What the blank price field will be filled with, as its placeholder.
+  const paidPlaceholder = loadStoredUser()?.default_price_paid === false ? '0.00' : t('addFlow.paidDefault');
+  // The finishes this game's cards come in: the only ones the bars offer.
+  const gameFinishes = getPrintings(game);
 
   // Set codes for the autocomplete. The sets table already holds every set for
   // both games, so nobody has to know that "ltr" means Tales of Middle-earth.
@@ -336,6 +353,8 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
     if (ids.length === 0) { showToast(t('search.errNoneSelected')); return; }
     setBulkAdding(true);
     try {
+      // No purchase_price: the bar has no price field, so each copy gets the
+      // owner's default (what it is worth today) rather than a price of 0.
       const response = await fetch('/api/collection/bulk-add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -345,7 +364,6 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
           condition,
           printing,
           language,
-          purchase_price: parseFloat(purchasePrice) || 0,
           game
         })
       });
@@ -373,17 +391,17 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
   // One card straight into the collection, no drawer. Unstacked, like every
   // other add path, so a quantity of 5 becomes 5 individually placeable rows
   // instead of one row stuck showing "x5"; undo removes every id it returns.
-  const addCardNow = async (card) => {
+  // No purchase_price, as in the bulk add: the rapid bar has no price field.
+  const addCardNow = async (card, { printing: finish, quantity: copies }) => {
     const response = await fetch('/api/collection', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         card_id: card.id,
-        quantity: parseInt(quantity, 10) || 1,
+        quantity: copies,
         condition,
-        printing,
+        printing: finish,
         language,
-        purchase_price: parseFloat(purchasePrice) || 0,
         game,
         location_id: null
       })
@@ -393,47 +411,75 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
     return data;
   };
 
+  // The cards of the pinned set with this collector number, or an Error carrying
+  // the message to show.
+  const lookupInSet = async (number) => {
+    const params = new URLSearchParams({
+      number, set: setCodeQuery, scope: 'internet', game, lang: searchLang, page: '1', limit: '10'
+    });
+    const res = await fetch(`/api/search?${params.toString()}`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(apiErrorText(t, err, 'search.errLookup'));
+    }
+    return res.json();
+  };
+
   // Enter in the rapid field: look the number up in the pinned set and add it.
   // One unambiguous match adds immediately; anything else falls back to the
-  // normal result grid rather than guessing which printing was meant.
+  // normal result grid rather than guessing which printing was meant. The line
+  // may also name a finish and a count (123r, 123x3: utils/rapidEntry.js), which
+  // win over the bar's own for that one card.
   const handleRapidAdd = async () => {
-    const number = rapidNumber.trim();
-    if (!number || rapidBusy) return;
+    const typed = rapidNumber.trim();
+    if (!typed || rapidBusy) return;
     if (!setCodeQuery.trim()) { showToast(t('search.errNoSetCode')); return; }
+    const entry = parseRapidEntry(typed, game);
+    if (entry.error === 'empty') return;
+    if (entry.error === 'quantity') { showToast(t('addFlow.rapidBadCount', { max: MAX_COPIES })); return; }
     setRapidBusy(true);
     try {
-      const params = new URLSearchParams({
-        number, set: setCodeQuery, scope: 'internet', game, lang: searchLang, page: '1', limit: '10'
-      });
-      const res = await fetch(`/api/search?${params.toString()}`);
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        showToast(apiErrorText(t, err, 'search.errLookup'));
-        return;
-      }
-      const matches = await res.json();
-      const exact = matches.filter(c => String(c.number) === number || parseInt(c.number, 10) === parseInt(number, 10));
-      const hit = exact.length === 1 ? exact[0] : (matches.length === 1 ? matches[0] : null);
-
-      if (!hit) {
-        if (matches.length === 0) {
-          showToast(t('search.errNoSuchNumber', { number, set: setCodeQuery.toUpperCase() }));
-        } else {
-          // Ambiguous: show them and let the user pick, keeping the number typed.
-          setCards(matches);
-          setSearching(true);
-          showToast(t('search.pickPrinting', { count: matches.length, number }));
+      const copies = entry.quantity || parseInt(quantity, 10) || 1;
+      let finish = entry.printing || printing;
+      let hit = null;
+      if (entry.error === 'finish') {
+        // A letter for a finish this game does not have. It may be part of the
+        // number itself (Magic's promo-pack cards are numbered 123p), so that is
+        // looked up as typed, and only a number no card has is refused.
+        const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+        const literal = (await lookupInSet(entry.literal)).filter(c => same(c.number, entry.literal));
+        if (literal.length !== 1) {
+          showToast(t('addFlow.rapidNoFinish', { entry: typed, game: gameLabel(game), finish: t(`printing.${SUFFIX_NAMES[entry.suffix]}`) }));
+          return;
         }
-        return;
+        hit = literal[0];
+        finish = printing;
+      } else {
+        const { number } = entry;
+        const matches = await lookupInSet(number);
+        const exact = matches.filter(c => String(c.number) === number || parseInt(c.number, 10) === parseInt(number, 10));
+        hit = exact.length === 1 ? exact[0] : (matches.length === 1 ? matches[0] : null);
+
+        if (!hit) {
+          if (matches.length === 0) {
+            showToast(t('search.errNoSuchNumber', { number, set: setCodeQuery.toUpperCase() }));
+          } else {
+            // Ambiguous: show them and let the user pick, keeping the number typed.
+            setCards(matches);
+            setSearching(true);
+            showToast(t('search.pickPrinting', { count: matches.length, number }));
+          }
+          return;
+        }
       }
 
-      const result = await addCardNow(hit);
+      const result = await addCardNow(hit, { printing: finish, quantity: copies });
       const entryIds = result.ids && result.ids.length ? result.ids : [result.id];
-      setRapidLog(prev => [{ entryIds, card: hit, qty: parseInt(quantity, 10) || 1 }, ...prev].slice(0, 25));
+      setRapidLog(prev => [{ entryIds, card: hit, qty: copies, printing: finish }, ...prev].slice(0, 25));
       setRapidNumber('');
       // Keep the owned badge honest if the card is also on screen.
       setCards(prev => prev.map(c => (c.id === hit.id
-        ? { ...c, owned_qty: (c.owned_qty || 0) + (parseInt(quantity, 10) || 1) }
+        ? { ...c, owned_qty: (c.owned_qty || 0) + copies }
         : c)));
       onAddSuccess();
     } catch (err) {
@@ -492,6 +538,9 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
     setGame(newGame);
     setSyntaxError(null);
     setPreconSearch(null);
+    // The bars offer only the new game's finishes; one it lacks would be refused.
+    const finishes = getPrintings(newGame).map(p => p.value);
+    if (!finishes.includes(printing)) setPrinting(finishes[0]);
     if (!isLanguageSupported(newGame, searchLang)) {
       setSearchLang('en');
       setLanguage(langName('en'));
@@ -500,17 +549,13 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
 
   const openQuickAdd = (card) => {
     setSelectedCard(card);
-    setPurchasePrice(0); // Default to 0 purchase spend
+    setPurchasePrice('');
     // The card itself knows which printing it is, so the copy is recorded in that
     // language rather than defaulting to English and needing a manual correction.
     setLanguage(card.language || langName(searchLang));
-    // Guess printing based on rarity
-    const rarity = (card.rarity || '').toLowerCase();
-    if (rarity.includes('holo') || rarity.includes('secret') || rarity.includes('ultra') || rarity.includes('shining')) {
-      setPrinting('Holofoil');
-    } else {
-      setPrinting('Normal');
-    }
+    // One copy of the finish the rarity suggests; the steppers add the others.
+    const cardGame = card.game || game;
+    setFinishCounts(initialFinishCounts(cardGame, guessPrinting(card, cardGame)));
 
     setIsDrawerOpen(true);
   };
@@ -521,76 +566,124 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
     setIsDrawerOpen(false);
     setIsFullScreen(false);
     setSelectedCard(null);
-    setQuantity(1);
+    setFinishCounts({});
     setCondition('Near Mint');
-    setPrinting('Normal');
     // Back to the searched language, not hard-coded English: someone adding a run
     // of Japanese cards should not have to re-pick it for every card.
     setLanguage(langName(searchLang));
-    setPurchasePrice(0);
+    setPurchasePrice('');
     setGrader('Raw');
     setGrade('');
     setCertNumber('');
   };
   useEscape(isDrawerOpen, closeDrawer);
 
+  // The drawer's card: its game decides the finishes offered, and the price shown
+  // is the first finish being added.
+  const drawerGame = selectedCard?.game || game;
+  const drawerFinish = leadFinish(finishCounts, drawerGame, guessPrinting(selectedCard, drawerGame));
+  const drawerCopies = copiesIn(finishCounts);
+  // The rapid bar's reminder of the letters this game takes (123f, 123r...).
+  const rapidHints = rapidSuffixHints(game, (p) => gameFinishes.find(f => f.value === p)?.label)
+    .map(h => `${h.letter} = ${printingLabel(t, h.printing, game)}`)
+    .join(', ');
+
+  // The drawer's add: one request per finish with a count above 0, in turn, each
+  // filed against the copies before it. Undo deletes every copy it made. One add
+  // at a time: a second click while the requests run would add everything twice.
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!selectedCard) return;
-
+    if (!selectedCard || drawerBusy.current) return;
+    drawerBusy.current = true;
+    setDrawerAdding(true);
     try {
-      const response = await fetch('/api/collection', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          card_id: selectedCard.id,
-          quantity: parseInt(quantity, 10),
+      await addFromDrawer();
+    } finally {
+      drawerBusy.current = false;
+      setDrawerAdding(false);
+    }
+  };
+
+  const addFromDrawer = async () => {
+    const card = selectedCard;
+    const cardGame = card.game || game;
+    const adds = finishAdds(finishCounts, cardGame);
+    if (adds.length === 0) { showToast(t('addFlow.noCopies')); return; }
+    const cert = certNumber.trim();
+    // A cert number names one slab; the server would refuse the second finish.
+    if (grader !== 'Raw' && cert && copiesIn(finishCounts) > 1) { showToast(t('addFlow.certOneCopy')); return; }
+    const paid = String(purchasePrice ?? '').trim();
+
+    const done = [];
+    const results = [];
+    let failure = null;
+    for (const add of adds) {
+      try {
+        const { data } = await sendJson('/api/collection', 'POST', {
+          card_id: card.id,
+          quantity: add.quantity,
           condition,
-          printing,
+          printing: add.printing,
           language,
-          purchase_price: parseFloat(purchasePrice) || 0,
+          // Left out when blank, so the owner's default applies (see above).
+          purchase_price: paid === '' ? undefined : parseFloat(paid),
           location_id: null,
           grader,
           grade: grade === '' ? null : parseFloat(grade),
-          cert_number: certNumber.trim() || null
-        })
-      });
-
-      if (response.ok) {
-        const added = await response.json().catch(() => ({}));
-        const place = added.placement?.label || null;
-        const qty = parseInt(quantity, 10) > 1 ? `${parseInt(quantity, 10)}× ` : '';
-        // Each copy is filed on its own; one with no room stays in Unsorted (`unplaced`).
-        if (place && added.unplaced > 0) showToast(t('scan.addedSomeUnplaced', { qty, name: displayName(selectedCard), place, count: added.unplaced }));
-        else if (!place && added.container_full) showToast(t('scan.addedFullPlain', { name: displayName(selectedCard) }));
-        else showToast(t('search.addedToCollection', { name: displayName(selectedCard) }));
-        
-        // Trigger confetti for rare/valuable cards!
-        const rarity = (selectedCard.rarity || '').toLowerCase();
-        const price = selectedCard.price_trend || 0;
-        // Loaded on first use, not with the view: most adds never need it.
-        if (rarity.includes('holo') || rarity.includes('secret') || rarity.includes('ultra') || price > 10) {
-          import('canvas-confetti')
-            .then(({ default: confetti }) => confetti({
-              particleCount: 150,
-              spread: 80,
-              origin: { y: 0.6 }
-            }))
-            .catch(() => { /* decoration only */ });
-        }
-
-        onAddSuccess(); // Update stats
-        closeDrawer();
-      } else {
-        // A rejected cert number (already in the collection) explains itself; the
-        // generic message would send the user back to re-type a correct number.
-        const body = await response.json().catch(() => null);
-        showToast(apiErrorText(t, body, 'search.errAddDb'));
+          cert_number: cert || null
+        });
+        done.push(add);
+        results.push(data || {});
+      } catch (err) {
+        console.error(err);
+        failure = err;
+        break;
       }
-    } catch (err) {
-      console.error(err);
-      showToast(t('search.errSave'));
     }
+
+    // A rejected cert number (already in the collection) explains itself; the
+    // generic message would send the user back to re-type a correct number.
+    const why = failure ? apiErrorText(t, failure.body, failure.body ? 'search.errAddDb' : 'search.errSave') : null;
+    if (done.length === 0) { showToast(why); return; }
+
+    const name = displayName(card);
+    const added = mergeAddResults(results);
+    const copies = copiesIn(Object.fromEntries(done.map(a => [a.printing, a.quantity])));
+    const place = added.placement?.label || null;
+    const qty = copies > 1 ? `${copies}× ` : '';
+    const finishes = finishSummary(done, (p) => printingLabel(t, p, cardGame));
+    let message;
+    // Each copy is filed on its own; one with no room stays in Unsorted (`unplaced`).
+    if (failure) message = t('addFlow.addedThenFailed', { name, finishes, error: why });
+    else if (place && added.unplaced > 0) message = t('scan.addedSomeUnplaced', { qty, name, place, count: added.unplaced });
+    else if (!place && added.container_full) message = t('scan.addedFullPlain', { name });
+    else if (done.length > 1) message = t('addFlow.addedFinishes', { name, finishes });
+    else message = t('search.addedToCollection', { name });
+    setCards(prev => prev.map(c => (c.id === card.id ? { ...c, owned_qty: (c.owned_qty || 0) + copies } : c)));
+    showToast(message, undoToast(addedUndo(added.ids), {
+      showToast, t,
+      onDone: () => {
+        setCards(prev => prev.map(c => (c.id === card.id ? { ...c, owned_qty: Math.max(0, (c.owned_qty || 0) - copies) } : c)));
+        onAddSuccess();
+      },
+    }));
+
+    // Trigger confetti for rare/valuable cards!
+    const rarity = (card.rarity || '').toLowerCase();
+    const price = card.price_trend || 0;
+    // Loaded on first use, not with the view: most adds never need it.
+    if (rarity.includes('holo') || rarity.includes('secret') || rarity.includes('ultra') || price > 10) {
+      import('canvas-confetti')
+        .then(({ default: confetti }) => confetti({
+          particleCount: 150,
+          spread: 80,
+          origin: { y: 0.6 }
+        }))
+        .catch(() => { /* decoration only */ });
+    }
+
+    onAddSuccess(); // Update stats
+    closeDrawer();
   };
 
   return (
@@ -729,7 +822,13 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
             <input
               ref={rapidInputRef}
               type="text"
-              inputMode="numeric"
+              // Text, not a number pad: a number can end in a finish letter (123r)
+              // or carry a count (123x3).
+              inputMode="text"
+              autoCapitalize="none"
+              autoCorrect="off"
+              autoComplete="off"
+              spellCheck={false}
               className="input-control"
               placeholder={t('search.rapidNumberPlaceholder')}
               value={rapidNumber}
@@ -745,7 +844,7 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
               {CONDITIONS.map(c => <option key={c} value={c}>{conditionLabel(t, c)}</option>)}
             </select>
             <select className="select-control" value={printing} onChange={(e) => setPrinting(e.target.value)} style={{ fontSize: '0.75rem', maxWidth: '150px' }}>
-              {PRINTINGS.map(p => <option key={p} value={p}>{printingLabel(t, p, game)}</option>)}
+              {gameFinishes.map(p => <option key={p.value} value={p.value}>{printingLabel(t, p.value, game)}</option>)}
             </select>
             <input
               type="number"
@@ -759,6 +858,10 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
             />
             {rapidBusy && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('search.adding')}</span>}
           </div>
+          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+            {rapidHints && <span>{t('addFlow.rapidHintFinishes', { list: rapidHints })} </span>}
+            <span>{t('addFlow.rapidHintCount')}</span>
+          </div>
 
           {rapidLog.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', maxHeight: '220px', overflowY: 'auto' }}>
@@ -769,7 +872,14 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
                 <div key={entry.entryIds[0]} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', background: 'rgba(255,255,255,0.02)', padding: '0.35rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)' }}>
                   <CardImage card={entry.card} alt="" style={{ width: '28px', borderRadius: '3px' }} />
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-strong)', fontWeight: 600, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    #{entry.card.number} {displayName(entry.card)}{entry.qty > 1 ? ` ×${entry.qty}` : ''}
+                    #{entry.card.number} {displayName(entry.card)}
+                    {/* The finish, so a 123r reads back as the reverse holo it added. */}
+                    {entry.printing && (
+                      <span style={{ fontWeight: 500, color: entry.printing === 'Normal' ? 'var(--text-muted)' : 'var(--accent-yellow)' }}>
+                        {' · '}{printingLabel(t, entry.printing, entry.card.game || game)}
+                      </span>
+                    )}
+                    {entry.qty > 1 ? ` ×${entry.qty}` : ''}
                   </span>
                   <button
                     type="button"
@@ -897,8 +1007,10 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
           <select className="select-control" value={condition} onChange={(e) => setCondition(e.target.value)} style={{ fontSize: '0.72rem', maxWidth: '150px', padding: '0.3rem 0.4rem' }}>
             {CONDITIONS.map(c => <option key={c} value={c}>{conditionLabel(t, c)}</option>)}
           </select>
+          {/* Only the finishes of the game being searched: a Magic card is never
+              a Reverse Holofoil, and the server refuses one. */}
           <select className="select-control" value={printing} onChange={(e) => setPrinting(e.target.value)} style={{ fontSize: '0.72rem', maxWidth: '150px', padding: '0.3rem 0.4rem' }}>
-            {PRINTINGS.map(p => <option key={p} value={p}>{printingLabel(t, p, game)}</option>)}
+            {gameFinishes.map(p => <option key={p.value} value={p.value}>{printingLabel(t, p.value, game)}</option>)}
           </select>
           <input
             type="number"
@@ -1076,17 +1188,24 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
                 </div>
               </div>
               <div style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('search.tcgMarketPrice', { printing: printingLabel(t, printing, selectedCard.game || game) })}</div>
-                <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--accent-yellow)', overflow: 'hidden', textOverflow: 'ellipsis' }}><Price value={resolveCardPrice(selectedCard, printing)} currency={selectedCard.price_currency} /></div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('search.tcgMarketPrice', { printing: printingLabel(t, drawerFinish, drawerGame) })}</div>
+                <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--accent-yellow)', overflow: 'hidden', textOverflow: 'ellipsis' }}><Price value={resolveCardPrice(selectedCard, drawerFinish)} currency={selectedCard.price_currency} /></div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('search.rarityLabel')} <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{selectedCard.rarity}</span></div>
               </div>
             </div>
 
             <form onSubmit={handleSubmit} style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
+              {/* Copies per finish in place of one quantity and one finish, so a
+                  normal and a reverse holo of the same card are one add. */}
+              <div style={{ marginBottom: '1.25rem' }}>
+                <FinishQuantities game={drawerGame} counts={finishCounts} onChange={setFinishCounts} card={selectedCard} />
+              </div>
               <CardEntryFields
-                quantity={quantity} purchasePrice={purchasePrice} condition={condition} printing={printing} language={language}
-                onQuantity={setQuantity} onPurchasePrice={setPurchasePrice} onCondition={setCondition} onPrinting={setPrinting} onLanguage={handleLanguageChange}
-                game={selectedCard?.game || game}
+                showQuantity={false} showPrinting={false}
+                purchasePrice={purchasePrice} condition={condition} language={language}
+                onPurchasePrice={setPurchasePrice} onCondition={setCondition} onLanguage={handleLanguageChange}
+                pricePlaceholder={paidPlaceholder}
+                game={drawerGame}
                 grader={grader} grade={grade} certNumber={certNumber}
                 onGrader={setGrader} onGrade={setGrade} onCertNumber={setCertNumber}
               />
@@ -1095,8 +1214,10 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
                 <div className="quick-add-footer-actions">
                   <button type="button" className="btn btn-secondary" onClick={closeDrawer}>{t('common.cancel')}</button>
                   <WishlistHeart card={selectedCard} showToast={showToast} variant="button" size={14} />
-                  <AddToListSelect cardIds={[selectedCard.id]} game={selectedCard.game || game} showToast={showToast} />
-                  <button type="submit" className="btn btn-primary">{t('search.addToCollection')}</button>
+                  <AddToListSelect cardIds={[selectedCard.id]} game={drawerGame} showToast={showToast} />
+                  <button type="submit" className="btn btn-primary" disabled={drawerCopies === 0 || drawerAdding}>
+                    {drawerAdding ? t('search.adding') : t('addFlow.addCopies', { count: drawerCopies })}
+                  </button>
                 </div>
               </div>
             </form>

@@ -101,6 +101,24 @@ function ownedByNumber(rows, set, game) {
 // wishlists (card_list_items joined to card_cache: set_id, set_name, number).
 const wantedNumbers = (rows, set, game) => new Set(inSet(rows, set, game).map(r => r.key));
 
+// The user's copies of one card of the set, best one to take away first, for the
+// − on the set view. "This card" is what the view counts as it (ownedByNumber):
+// the same set and collector number, in any language, under either provider's id.
+// `rows` are collection rows joined to card_cache (id, printing, location_id,
+// compartment_id, in_deck, set_id, set_name, number); `printing` keeps one finish.
+// The order: a copy in no container first (taking it moves nothing out of a
+// binder), then one no deck is holding, then the newest, which is the one a + just
+// added.
+function copiesToRemove(rows, { set, game, number, printing = null }) {
+  const key = numberKey(number);
+  const filed = (r) => (r.location_id != null || r.compartment_id != null ? 1 : 0);
+  const held = (r) => (Number(r.in_deck) ? 1 : 0);
+  return inSet(rows, set, game)
+    .filter(({ row, key: k }) => k === key && row.list_type !== 'wishlist' && (!printing || (row.printing || 'Normal') === printing))
+    .map(({ row }) => row)
+    .sort((a, b) => filed(a) - filed(b) || held(a) - held(b) || b.id - a.id);
+}
+
 const round2 = (n) => Math.round(n * 100) / 100;
 
 // One mode's numbers. `entries` are { owned, price, currency }.
@@ -186,4 +204,4 @@ function buildCompletion({ game, set, cards, owned, wanted = [] }) {
   };
 }
 
-module.exports = { numberKey, compareNumbers, knownVariants, ownedByNumber, wantedNumbers, summarize, buildCompletion, VARIANTS };
+module.exports = { numberKey, compareNumbers, knownVariants, ownedByNumber, wantedNumbers, copiesToRemove, summarize, buildCompletion, VARIANTS };

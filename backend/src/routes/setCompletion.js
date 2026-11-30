@@ -7,11 +7,18 @@
 //   cards from — the dashboard's set-progress list links here with a set id only.
 // GET /api/set-completion/sets[?game=]
 //   The sets the user owns cards from, most-collected first, for the set picker.
+// POST /api/set-completion/remove { card_id, printing? }
+//   One copy of a card of the set taken away, for the − on the set view, which
+//   knows cards rather than the user's entry ids. Into the trash, so the answer's
+//   trash_batch is the toast's Undo.
 const express = require('express');
 const db = require('../db');
 const setListing = require('../setListing');
 const languages = require('../utils/languages');
-const { buildCompletion } = require('../utils/setCompletion');
+const games = require('../utils/games');
+const { buildCompletion, copiesToRemove } = require('../utils/setCompletion');
+const { trashEntries } = require('../utils/collectionTrash');
+const { PRINTINGS } = require('../../../shared/copyAttributes.mjs');
 
 const router = express.Router();
 
@@ -166,6 +173,58 @@ router.get('/sets', async (req, res) => {
   } catch (error) {
     console.error('Listing owned sets failed:', error.message);
     res.status(500).json({ error: 'Failed to list your sets' });
+  }
+});
+
+// Which copy goes is utils/setCompletion.copiesToRemove: the card as the view
+// counts it (same set and number, any language, either provider's id), in
+// `printing` when one is named (a variant badge) or in any finish (a card tile),
+// one in no container first, then one no deck holds, then the newest. The pick and
+// the trashing are one transaction, so two quick taps take two different copies.
+router.post('/remove', async (req, res) => {
+  const body = req.body || {};
+  const cardId = typeof body.card_id === 'string' ? body.card_id.trim() : '';
+  if (!cardId || cardId.length > 200) return res.status(400).json({ error: 'card_id is required', code: 'invalid' });
+  const printing = body.printing == null || body.printing === '' ? null : body.printing;
+  if (printing !== null && !PRINTINGS.includes(printing)) {
+    return res.status(400).json({ error: `Invalid printing. One of: ${PRINTINGS.join(', ')}`, code: 'invalid' });
+  }
+  try {
+    const card = await db.get(`SELECT id, game, set_id, set_name, number FROM card_cache WHERE id = ?`, [cardId]);
+    if (!card) return res.status(404).json({ error: 'That card could not be found.', code: 'card_not_found' });
+    const game = games.isGame(card.game) ? card.game : (games.gameOfId(card.id) || games.LEGACY_GAME);
+    const set = { id: card.set_id, name: card.set_name };
+    // As GET / reads them: Pokémon by game (the matcher joins the providers'
+    // numberings of a set), every other game by its set code.
+    const narrow = game === 'pokemon' ? '' : 'AND LOWER(cc.set_id) = LOWER(?)';
+    const params = game === 'pokemon' ? [req.user.id, game] : [req.user.id, game, card.set_id];
+    const result = await db.withTransaction(async () => {
+      const rows = await db.all(
+        `SELECT c.id, c.card_id, c.printing, c.location_id, c.compartment_id, c.list_type,
+                cc.set_id, cc.set_name, cc.number,
+                EXISTS (SELECT 1 FROM deck_allocations da WHERE da.entry_id = c.id) AS in_deck
+           FROM collection c JOIN card_cache cc ON cc.id = c.card_id
+          WHERE c.user_id = ? AND c.list_type = 'collection' AND cc.game = ? ${narrow}`,
+        params
+      );
+      const [copy] = copiesToRemove(rows, { set, game, number: card.number, printing });
+      if (!copy) return null;
+      const { batchId } = await trashEntries([copy.id], req.user.id);
+      return { copy, batchId };
+    });
+    if (!result) {
+      return res.status(404).json({ error: 'You have no copy of this card to remove.', code: 'no_copy', params: { printing } });
+    }
+    res.json({
+      removed: 1,
+      entry_id: result.copy.id,
+      card_id: result.copy.card_id,
+      printing: result.copy.printing || 'Normal',
+      trash_batch: result.batchId,
+    });
+  } catch (error) {
+    console.error(`Set completion remove failed for ${cardId}:`, error);
+    res.status(500).json({ error: 'Failed to remove the card', code: 'delete_failed' });
   }
 });
 
