@@ -18,6 +18,7 @@ import PreconImportModal from './PreconImportModal';
 import ImportPreviewModal from './ImportPreviewModal';
 import NavTabsSettings from './NavTabsSettings';
 import ValuationSettings from './ValuationSettings';
+import { readGradedPriceProvider } from '../../../shared/gradedPriceProviders.mjs';
 
 // Device mode only; a server-mode build never loads the download manager.
 const DeviceScanSetup = lazy(() => import('./DeviceScanSetup'));
@@ -133,7 +134,12 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
   const [tcgApiKey, setTcgApiKey] = useState('');
   const [psaToken, setPsaToken] = useState('');
   const [gradedKey, setGradedKey] = useState('');
+  const [pokeinvestKey, setPokeinvestKey] = useState('');
   const [keysLoading, setKeysLoading] = useState(false);
+  // Which service the card popup fetches a copy's value from
+  // (shared/gradedPriceProviders.mjs). Saved as soon as it is picked, like the
+  // switches; back to what it was if the save fails.
+  const [gradedProvider, setGradedProvider] = useState(() => readGradedPriceProvider(user?.graded_price_provider));
   // The read-only API key. The server keeps only its hash, so the key itself is
   // here only right after it is made, the one time it is shown; otherwise the
   // stored user object knows only that one exists.
@@ -508,7 +514,7 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
   // One PUT for the provider keys. The keys are write-only, so it carries only the
   // ones typed into: an empty box means "keep the saved key", not "delete it".
   const typedKeys = Object.fromEntries(
-    [['tcg_api_key', tcgApiKey], ['psa_api_token', psaToken], ['graded_price_api_key', gradedKey]]
+    [['tcg_api_key', tcgApiKey], ['psa_api_token', psaToken], ['graded_price_api_key', gradedKey], ['pokeinvest_api_key', pokeinvestKey]]
       .filter(([, value]) => value.trim())
   );
   const putKeys = async (keys, okMessage) => {
@@ -526,6 +532,7 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
         if ('tcg_api_key' in keys) setTcgApiKey('');
         if ('psa_api_token' in keys) setPsaToken('');
         if ('graded_price_api_key' in keys) setGradedKey('');
+        if ('pokeinvest_api_key' in keys) setPokeinvestKey('');
         showToast(t(okMessage));
       } else {
         showToast(data?.error || t('settings.errKeys'));
@@ -548,6 +555,35 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
   const handleClearKey = (field) => {
     if (!window.confirm(t('settings.keyConfirmClear'))) return;
     putKeys({ [field]: '' }, 'settings.keyCleared');
+  };
+
+  // The price service a copy's value is fetched from. Its own save, at once, as
+  // the switches above do: it is a choice, not a key to type in first.
+  const handleGradedProvider = async (next) => {
+    const before = gradedProvider;
+    setGradedProvider(next);
+    setKeysLoading(true);
+    try {
+      const response = await fetch('/api/auth/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ graded_price_provider: next })
+      });
+      const data = await response.json().catch(() => null);
+      if (response.ok) {
+        onUpdateUser(data.user);
+        showToast(t('settings.gradedSourceSaved'));
+      } else {
+        setGradedProvider(before);
+        showToast(apiErrorText(t, data, 'settings.errGradedSource'));
+      }
+    } catch (err) {
+      console.error(err);
+      setGradedProvider(before);
+      showToast(t('settings.errGradedSource'));
+    } finally {
+      setKeysLoading(false);
+    }
   };
 
   // Create/rotate/revoke the read-only API key. Rotating and revoking both break
@@ -873,9 +909,9 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
             <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem' }}>{t('settings.keysTitle')}</h3>
           </div>
 
-          {/* One form and one save for all three: they are all "keys for outside
-              services", and three separate saves was three round trips to set up
-              an account once. */}
+          {/* One form and one save for every key: they are all "keys for outside
+              services", and a save each was a round trip each to set up an
+              account once. */}
           <form onSubmit={handleSaveKeys} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
             <KeyField
               id="settings-tcg-api-key" label={t('settings.apiKeyTitle')} hint={t('settings.apiKeyIntro')}
@@ -890,11 +926,36 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
               configured={!!user?.has_psa_api_token} onClear={() => handleClearKey('psa_api_token')}
               value={psaToken} onChange={setPsaToken} disabled={keysLoading} t={t}
             />
+            {/* Two services value a copy from its sales, each on its own key; the
+                card popup asks the one picked here. PokemonPriceTracker stays the
+                default, so an account that never picks keeps what it had. */}
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label htmlFor="settings-graded-source">{t('settings.gradedSourceTitle')}</label>
+              <select
+                id="settings-graded-source"
+                className="select-control"
+                value={gradedProvider}
+                onChange={(e) => handleGradedProvider(e.target.value)}
+                disabled={keysLoading}
+              >
+                <option value="pokemonpricetracker">{t('settings.gradedSourcePpt')}</option>
+                <option value="pokeinvest">{t('settings.gradedSourcePokeinvest')}</option>
+              </select>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.35rem', lineHeight: 1.45 }}>
+                {t('settings.gradedSourceHint')}
+              </div>
+            </div>
             <KeyField
               id="settings-graded-key" label={t('settings.gradedKeyTitle')} hint={t('settings.gradedKeyIntro')}
               link="https://www.pokemonpricetracker.com/api" linkLabel={t('settings.gradedKeyGetOne')}
               configured={!!user?.has_graded_price_api_key} onClear={() => handleClearKey('graded_price_api_key')}
               value={gradedKey} onChange={setGradedKey} disabled={keysLoading} t={t}
+            />
+            <KeyField
+              id="settings-pokeinvest-key" label={t('settings.pokeinvestKeyTitle')} hint={t('settings.pokeinvestKeyIntro')}
+              link="https://www.pokeinvest.io/data-api" linkLabel={t('settings.pokeinvestKeyGetOne')}
+              configured={!!user?.has_pokeinvest_api_key} onClear={() => handleClearKey('pokeinvest_api_key')}
+              value={pokeinvestKey} onChange={setPokeinvestKey} disabled={keysLoading} t={t}
             />
 
             <button

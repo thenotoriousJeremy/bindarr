@@ -38,6 +38,8 @@ import { localizedPreview, savedPrintingFields } from '../utils/inspectorCard';
 import { canOpenTradeHistory } from '../utils/tradeAccess';
 import { receivedFromText } from '../utils/transferView';
 import { addedAtFromInput, addedAtInputValue, localInputValue } from '../utils/addedAt';
+import { valueFetchKind, valueSource } from '../utils/valueFetch';
+import { fillParts } from '../utils/translate';
 import { isDeviceMode } from '../apiBase';
 
 // MTG color identity pip colors (WUBRG), approximating the printed mana colors.
@@ -54,6 +56,18 @@ const EDIT_FIELDS = ['condition', 'printing', 'language', 'purchase_price', 'not
 const FLAG_NAMES = ['signed', 'altered', 'misprint', 'proxy'];
 // The container picker's "keep each copy where it is", for copies in several.
 const KEEP = '__keep';
+
+// Where a fetched value came from: the price service by name, linked to its site
+// (utils/valueFetch.js), or any other word as it was stored (an import's).
+function valueSourceLabel(id) {
+  const known = valueSource(id);
+  if (!known) return id;
+  return (
+    <a key="source" href={known.url} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }}>
+      {known.name}
+    </a>
+  );
+}
 
 // The copies a popup stands for: a stacked tile's rows, else the one row.
 const memberIdsOf = (c) => (c && Array.isArray(c.member_ids) && c.member_ids.length
@@ -462,23 +476,55 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
     }
   };
 
-  // Ask the graded-price provider what this slab is worth and drop the answer into
-  // the field. One card, one request, because the free tier is metered per day —
-  // so this is a button the owner presses, never a sweep.
+  // The signed-in user as App keeps it: how they value copies (below), and which
+  // price service the value button asks (utils/valueFetch.js).
+  const storedUser = loadStoredUser();
+  // The copy a fetch prices: the one the form is for, as saved, since that is
+  // what the server reads. A group or a split of a stack is copies alike, so its
+  // first copy stands for them; the whole stack is the tile's own copy. A stack
+  // never mixes grades, but its ungraded copies can differ in condition, which is
+  // what an ungraded copy is priced at, so the tile's copy is not theirs.
+  const fetchEntryId = (scope.ids && scope.ids[0]) || targetEntryId;
+  const fetchCopy = (copies && copies.find(c => c.entry_id === fetchEntryId)) || card;
+  const fetchKind = valueFetchKind({
+    grader,
+    savedGrader: fetchCopy.grader,
+    game: card.game || card.supertype,
+    tcgplayerProductId: card.tcgplayer_product_id,
+    mixedCondition: mixed.includes('condition'),
+  }, storedUser);
+
+  // Ask the owner's price service what this copy is worth (a slab at its grade, or
+  // with PokeInvest an ungraded copy at its condition) and drop the answer into
+  // the field. One card, one request, because the free tiers are metered — so
+  // this is a button the owner presses, never a sweep.
   const handleFetchValue = async () => {
-    if (!targetEntryId) return;
+    if (!fetchEntryId) return;
     setFetchingValue(true);
     try {
-      const res = await fetch(`/api/collection/${targetEntryId}/market-value/fetch`, { method: 'POST' });
+      const res = await fetch(`/api/collection/${fetchEntryId}/market-value/fetch`, { method: 'POST' });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setMarketValue(String(data.market_value));
-        card.market_value = data.market_value;
+        // Stored on that copy already, with where it came from, so the screen
+        // behind refetches on close. When the form edits that copy alone, the
+        // fetched value is also where the form now starts: a Save would otherwise
+        // send it again as a value typed by the owner, and lose its source.
+        hasToggledRef.current = true;
+        const editing = scope.count || (scope.ids ? scope.ids.length : members.length);
+        if (editing === 1 && initialForm.current) {
+          initialForm.current = { ...initialForm.current, marketValue: String(data.market_value) };
+        }
+        if (fetchEntryId === targetEntryId) {
+          card.market_value = data.market_value;
+          card.market_value_source = data.source;
+        }
+        if (isStack) loadCopies();
         showToast && showToast(t('inspector.valueFetched', { basis: data.basis }));
       } else {
         // The provider's refusals name what to do instead ("enter it by hand", "check
         // the key in Settings"), which a generic failure toast would throw away.
-        showToast && showToast(data.error || t('inspector.errFetchValue'));
+        showToast && showToast(data.error || (fetchKind === 'sold' ? t('inspector.errFetchSoldValue') : t('inspector.errFetchValue')));
       }
     } catch (err) {
       console.error(err);
@@ -751,7 +797,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
   // What this copy is worth to its owner, as the collection values it: the market
   // price of the finish picked, less the condition's share when they value by
   // condition (Settings), nothing for a proxy (shared/copyAttributes.mjs).
-  const valuation = valuationOf(loadStoredUser());
+  const valuation = valuationOf(storedUser);
 
   // Resolved against the printing selected RIGHT NOW, not the one that was saved
   // when this row was fetched. `card.price_trend` arrives from the server already
@@ -986,12 +1032,14 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
                     onChange={(e) => setMarketValue(e.target.value)}
                     placeholder={formatPrice(displayPrice)}
                   />
-                  {grader !== 'Raw' && (
+                  {fetchKind && (
                     <button
                       type="button" className="btn btn-secondary" onClick={handleFetchValue} disabled={fetchingValue}
                       style={{ whiteSpace: 'nowrap', fontSize: '0.75rem' }}
                     >
-                      {fetchingValue ? t('common.loading') : t('inspector.fetchGradedValue')}
+                      {fetchingValue
+                        ? t('common.loading')
+                        : (fetchKind === 'sold' ? t('inspector.fetchSoldValue') : t('inspector.fetchGradedValue'))}
                     </button>
                   )}
                 </div>
@@ -1067,7 +1115,10 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
                   {activeCard.market_value > 0 ? (
                     <div style={{ fontSize: '0.62rem', color: 'var(--accent-yellow)', marginTop: '0.1rem', lineHeight: 1.35 }}>
                       {activeCard.market_value_source && activeCard.market_value_source !== 'manual'
-                        ? t('inspector.valueFromProvider', { source: activeCard.market_value_source })
+                        ? fillParts(
+                          activeCard.grader && activeCard.grader !== 'Raw' ? t('inspector.valueFromProvider') : t('inspector.valueFromSource'),
+                          { source: valueSourceLabel(activeCard.market_value_source) }
+                        )
                         : t('inspector.valueFromYou')}
                     </div>
                   ) : activeCard.grader && activeCard.grader !== 'Raw' && (

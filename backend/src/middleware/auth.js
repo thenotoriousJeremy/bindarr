@@ -21,7 +21,8 @@ async function authenticateToken(req, res, next) {
 
   try {
     const columns = `u.username, u.role, u.share_token, u.share_enabled, u.share_locations,
-                     u.tcg_api_key, u.psa_api_token, u.graded_price_api_key, u.api_key, u.oidc_sub,
+                     u.tcg_api_key, u.psa_api_token, u.graded_price_api_key, u.pokeinvest_api_key,
+                     u.graded_price_provider, u.api_key, u.oidc_sub,
                      u.nav_tabs, u.value_by_condition, u.condition_factors, u.default_price_paid`;
     // Sessions are stored hashed (authHelpers.hashSessionToken), so it is the
     // hash that is looked up -- the stored value itself is not a credential.
@@ -63,6 +64,11 @@ async function authenticateToken(req, res, next) {
       tcg_api_key: session.tcg_api_key || '',
       psa_api_token: session.psa_api_token || '',
       graded_price_api_key: session.graded_price_api_key || '',
+      pokeinvest_api_key: session.pokeinvest_api_key || '',
+      // Which service, and so which of the two price keys above, a copy's value
+      // is fetched with (NULL: the default). The fetch route reads it, and GET /me
+      // reports it from here.
+      graded_price_provider: session.graded_price_provider ?? null,
       api_key: session.api_key || '',
       oidc_sub: session.oidc_sub || null,
       nav_tabs: session.nav_tabs ?? null,

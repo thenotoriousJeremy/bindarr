@@ -10,7 +10,7 @@
 // Other code reads this copy too (CardArtEditor checks `role`), so the scrub
 // removes only the secret fields and leaves the rest as the server sent it.
 const STORAGE_KEY = 'bindarr_user';
-const SECRET_FIELDS = ['tcg_api_key', 'psa_api_token', 'graded_price_api_key', 'api_key'];
+const SECRET_FIELDS = ['tcg_api_key', 'psa_api_token', 'graded_price_api_key', 'pokeinvest_api_key', 'api_key'];
 
 export function scrubUser(user) {
   if (!user || typeof user !== 'object') return user;

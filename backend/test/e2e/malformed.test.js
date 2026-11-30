@@ -151,7 +151,8 @@ function routes() {
       fields: ['public_base_url', 'pokemon_provider', 'mtg_price_source', 'price_refresh_days', 'scan_exclude_tokens', 'scan_exclude_art_cards', 'scan_exclude_jumpstart', 'scan_exclude_promos', 'scan_exclude_digital', 'setup_complete', 'setup_step'] },
     // auth.js, the authenticated half
     { method: 'PUT', path: '/api/auth/settings', base: { current_password: 'wrong-password' },
-      fields: ['current_password', 'password', 'share_enabled', 'share_locations', 'regenerate_share_token', 'tcg_api_key', 'psa_api_token', 'graded_price_api_key'] },
+      fields: ['current_password', 'password', 'share_enabled', 'share_locations', 'regenerate_share_token', 'tcg_api_key', 'psa_api_token', 'graded_price_api_key',
+        'pokeinvest_api_key', 'graded_price_provider'] },
     { method: 'POST', path: '/api/auth/api-key', fields: [] },
     { method: 'POST', path: '/api/auth/logout', fields: [], freshSession: true },
     // admin.js

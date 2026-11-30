@@ -152,6 +152,25 @@ for (const [name, props] of Object.entries(VIEWS)) {
   });
 }
 
+// Settings → API Keys: which service the card inspector fetches a copy's value
+// from (shared/gradedPriceProviders.mjs), with the PokeInvest key beside
+// PokemonPriceTracker's. An account that never chose is on the default.
+test('Settings shows the price service chosen, and the PokeInvest key', async () => {
+  signIn();
+  try {
+    const { default: Settings } = await load('/src/components/Settings.jsx');
+    const fresh = render(Settings, VIEWS.Settings);
+    assert.match(fresh, /<option value="pokemonpricetracker" selected="">/);
+    assert.match(fresh, /id="settings-pokeinvest-key"/);
+    const pokeinvest = render(Settings, { ...VIEWS.Settings, user: { ...USER, graded_price_provider: 'pokeinvest', has_pokeinvest_api_key: true } });
+    assert.match(pokeinvest, /<option value="pokeinvest" selected="">/);
+    const field = pokeinvest.slice(pokeinvest.indexOf('for="settings-pokeinvest-key"'), pokeinvest.indexOf('id="settings-pokeinvest-key"'));
+    assert.match(field, /Saved/, 'the PokeInvest key says it is saved, never what it is');
+  } finally {
+    signOut();
+  }
+});
+
 // The import preview Settings and Add Cards open (components/ImportPreviewModal.jsx),
 // drawn from a preview as POST /api/import answers one. Here rather than in a file
 // of its own: a second Vite server alongside this one slowed the timer-based tests
