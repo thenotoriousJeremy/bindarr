@@ -56,7 +56,10 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
   const statsQuery = useApi(`/api/stats?currency=${displayCurrency}${gameFilter ? `&game=${gameFilter}` : ''}`, null, { deps: [shownTrigger] });
   const stats = statsQuery.data || null;
   const loading = statsQuery.loading && !stats;
-  const error = !stats && statsQuery.error ? (statsQuery.error.status ? t('dash.errStats') : statsQuery.error.message) : null;
+  // No status: the request never reached the server (offline, or the browser's own
+  // error text, such as Safari's "FetchEvent.respondWith received an error"), which
+  // says nothing a person can act on.
+  const error = !stats && statsQuery.error ? (statsQuery.error.status ? t('dash.errStats') : t('common.errBackend')) : null;
   const fetchStats = statsQuery.refetch;
 
   const historyQuery = useApi(

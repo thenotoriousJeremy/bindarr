@@ -14,6 +14,7 @@
 // instead: `no-cache` plus the ETag and Last-Modified serve-static sets, so an
 // unchanged file costs a ~200-byte 304. /models/cornelius.onnx, served by its own
 // route in server.js, already worked this way for the same reason.
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const { sendFileAt } = require('./sendFileAt');
@@ -25,10 +26,49 @@ function cacheControlFor(distPath, filePath) {
   return path.relative(distPath, filePath).split(path.sep)[0] === 'assets' ? IMMUTABLE : REVALIDATE;
 }
 
+// Served as /sw.js where the page must run without a service worker (see
+// serveFrontend's noServiceWorker). It takes over from a worker installed there
+// before, deletes the offline caches, unregisters itself and reloads the pages the
+// old worker controlled, so they load straight from the network. It installs
+// without a single request of its own (the requests are what fail) and has no
+// fetch handler, so nothing goes through it meanwhile.
+const RETIRING_WORKER = `// Bindarr: no service worker on this address (see utils/staticCache.js).
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names.filter(n => n.startsWith('bindarr-')).map(n => caches.delete(n)));
+    await self.registration.unregister();
+    const pages = await self.clients.matchAll({ type: 'window' });
+    await Promise.all(pages.map(page => page.navigate(page.url).catch(() => {})));
+  })());
+});
+`;
+
+// What index.html carries there, so the page registers no worker
+// (frontend/src/utils/registerSw.js).
+const NO_WORKER_META = '<meta name="bindarr-sw" content="off">';
+
+function withoutWorker(html) {
+  const head = /<head[^>]*>/i.exec(html);
+  return head
+    ? html.slice(0, head.index + head[0].length) + NO_WORKER_META + html.slice(head.index + head[0].length)
+    : NO_WORKER_META + html;
+}
+
 // The built SPA: its files, then index.html for any other GET outside /api, so a
 // client-side route survives a reload.
-function serveFrontend(distPath) {
+//
+// `noServiceWorker(req)` says the page must run without a service worker for this
+// request (utils/tls viaSelfSignedTls: our own self-signed HTTPS port, issue #201).
+// Its /sw.js is then RETIRING_WORKER and its index.html says not to register one.
+function serveFrontend(distPath, { noServiceWorker = () => false } = {}) {
   const router = express.Router();
+  router.get('/sw.js', (req, res, next) => {
+    if (!noServiceWorker(req)) return next();
+    res.set({ 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': REVALIDATE });
+    res.send(RETIRING_WORKER);
+  });
   router.use(express.static(distPath, {
     index: false,
     setHeaders: (res, filePath) => res.setHeader('Cache-Control', cacheControlFor(distPath, filePath)),
@@ -40,6 +80,13 @@ function serveFrontend(distPath) {
   router.use('/assets', (req, res) => res.status(404).end());
   router.get('/{*splat}', (req, res, next) => {
     if (req.path.startsWith('/api')) return next();
+    if (noServiceWorker(req)) {
+      fs.promises.readFile(path.join(distPath, 'index.html'), 'utf8').then((html) => {
+        res.set('Cache-Control', REVALIDATE);
+        res.type('html').send(withoutWorker(html));
+      }, () => { if (!res.headersSent) res.status(404).end(); });
+      return;
+    }
     // Revalidated like everything unhashed: it names the hashed bundle, so a copy
     // kept without asking would hold a browser on the previous release.
     sendFileAt(res, path.join(distPath, 'index.html'), { headers: { 'Cache-Control': REVALIDATE } });
@@ -47,4 +94,4 @@ function serveFrontend(distPath) {
   return router;
 }
 
-module.exports = { serveFrontend, cacheControlFor, IMMUTABLE, REVALIDATE };
+module.exports = { serveFrontend, cacheControlFor, IMMUTABLE, REVALIDATE, NO_WORKER_META };
