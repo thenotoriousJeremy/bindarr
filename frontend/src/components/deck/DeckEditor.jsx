@@ -331,7 +331,7 @@ export default function DeckEditor({
                 </button>
               </form>
               {deckSearchGame === 'mtg' && (
-                <div style={{ marginTop: '0.5rem' }}><ScryfallSyntaxHelp context="collection" /></div>
+                <div style={{ marginTop: '0.5rem' }}><ScryfallSyntaxHelp context="deck" /></div>
               )}
 
               {/* Search Results list */}
