@@ -6,6 +6,31 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+### Added
+- **Change some copies of a stack.** A stacked card's popup lists the copies inside it, grouped by finish, condition, language, grade and container, each group with − and +, **Edit these**, **Split** and **Sell**. To make one of four copies foil: Split, 1, set the printing to Foil. **Edit all N copies** edits the whole stack, and fields where the copies differ show **Mixed** and stay as they are unless changed. On a stack, For trade is a count with − and +, and Delete and Sell ask whether to take one copy or all of them (`POST /api/collection/edit` with `entry_ids`, `changes` and an optional `count`).
+- **Edit many copies at once.** **Edit…** in the selection bar (and in Storage's) changes any field on the selected copies: condition, finish, language, price paid, value, notes, for trade, favorite, the new flags, date added, container, tags, grading, or another printing of the same card. It says how many copies will change and which will be skipped, such as a finish a game doesn't have. A tap selects a whole stack, − and + select fewer or more of it, and **Select spares** picks the copies past a playset of each card.
+- **Undo for every edit, and each copy's history.** Single and bulk edits alike can be undone from their toast; a field changed again since is left alone. A card's popup lists its history under **History** (`GET /api/collection/:id/history`, `POST /api/collection/history/:batch/undo`).
+- **Tags.** Create, rename, recolour and delete tags under **Tags**, and tag copies from a card's popup or with Edit…. A shared tag gets its own public link listing just its cards (`/api/tags`; `?list=tag&tag=` on a share link).
+- **A table view and saved views.** The collection can be shown as a table with the columns you choose, sorted by any of them, with finish, condition, language, quantity and price paid edited in place. The screen remembers its search, filters, sort and view, and **Save view…** names one, kept on the server for all your devices (`/api/views`).
+- **More ways to find cards.** Filters for tags, flags, price paid, gain, date added, decks and copy counts; sorts by condition, price paid and gain; and search terms in every game: `cond>=lp`, `finish:foil`, `is:trade`, `is:graded`, `qty>=4`, `paid>5`, `gain>10`, `note:`, `tag:`, `box:`, `added<30d` and more. The syntax help lists them.
+- **Signed, altered, misprint and proxy copies, and Magic's etched foils.** Each copy can carry those marks; a proxy is worth nothing. Etched is a finish of its own, priced from Scryfall's etched price.
+- **Several finishes in one add.** Search & Add and the scanner's add drawer have − and + for each finish the game has, so 2 Normal and 1 Reverse Holofoil go in with one press, and Search & Add's toast has Undo. Rapid add takes a finish letter and a count: `123f`, `123e` (Magic), `123h`, `123r`, `123p` (Pokémon), `123x3` or `3x123`.
+- **Tick cards off a set's checklist.** Under Collection → Browse, every card of a set (and every finish, with Count every printing on) has − and +; − sends a copy to the trash with Undo. The selection bar adds the selected cards, or **Add all missing** every card or printing you don't have (`POST /api/set-completion/remove`).
+- **"Got it" on lists.** A list item's Got it adds the copies still wanted, in its language and minimum condition; a wishlist card you now have enough of leaves the list (`POST /api/lists/:id/items/:itemId/acquire`).
+- **Record sales and see realized gains.** **Sell** in a card's popup, the selection bar and Storage, or **Sale** under Trades & Gifts → New, records copies sold with an optional buyer and either one total, split across the copies by what each is worth, or a price for each. The copies leave the collection, with Undo. The Dashboard shows the gain your sales made beside the one still on paper (`transaction_type: 'sale'` on `POST /api/transfers/external`; `summary.realized` in `/api/stats`; `realizedGain`, `proceeds` and `soldCount` in `/api/stats/networth`).
+- **Settings → Valuation.** Turn condition-adjusted values and the default price paid on or off, and set how much each condition takes off the Near Mint price.
+
+### Changed
+- **Copies are valued by condition.** A played copy now counts at a share of its finish's Near Mint price (Lightly Played 85%, Moderately Played 75%, Heavily Played 60%, Damaged 40%), a proxy at nothing, so totals fall for collections with played copies. A value set on a copy, and a slab's price, stand as before. Collection rows' `price_trend` is now the copy's value; `market_price` is the unadjusted price. Settings → Valuation turns it off.
+- **A card added without a price paid gets that day's value**, so its gain starts at zero instead of counting its whole value. Rapid and bulk adds no longer record 0. Copies opened from a sealed unit keep the unit's cost split. Settings → Valuation turns it off.
+- **Honest stack tiles.** A stack that mixes finishes or conditions says so (+1 FOIL, Mix) and is drawn as most of its copies; slabs never share a stack with raw copies. Magic and the other non-Pokémon games label their foil FOIL.
+- **Each game offers only its own finishes**, and the server refuses a finish a game doesn't have (`printing_not_in_game`).
+- **Changing a copy's printing, language, favorite mark or date added re-sorts its container.**
+- **An outside deal that gives part of an entry splits it first**, so the deal names the copies that left.
+
+### Fixed
+- **Editing a stacked card changed only one copy.** Setting Foil, or marking For Trade, from the popup of a ×4 stack changed 1 of the 4.
+
 ## [1.10.3] - 2026-11-24
 
 ### Added
