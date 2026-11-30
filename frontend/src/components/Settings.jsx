@@ -601,6 +601,9 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       {showPrecons && <PreconImportModal onClose={() => setShowPrecons(false)} showToast={showToast} onImported={dataChanged} />}
+      {/* Out here, not in the backup panel: a glass panel's backdrop-filter makes it
+          the box a fixed overlay is placed in, so the dialog was drawn inside it. */}
+      {importFile && <ImportPreviewModal file={importFile} onClose={() => setImportFile(null)} onImported={dataChanged} showToast={showToast} />}
       {/* Title Panel */}
       <div className="glass-panel">
         <h2 style={{ fontSize: '1.25rem', color: 'var(--text-strong)' }}>{t('settings.title')}</h2>
@@ -1070,9 +1073,6 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
               <span>{t('importer.exportDownload')}</span>
             </button>
           </div>
-          {importFile && (
-            <ImportPreviewModal file={importFile} onClose={() => setImportFile(null)} onImported={dataChanged} showToast={showToast} />
-          )}
         </div>
 
         {/* Valuation: how copies are valued, saved on the account. */}
