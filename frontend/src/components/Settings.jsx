@@ -7,7 +7,7 @@ import { CURRENCIES, getCurrency, setCurrency } from '../utils/formatPrice';
 import { LOCALES, localeName, useT } from '../utils/i18n';
 import { apiErrorText } from '../utils/apiError';
 import { backupForUpload } from '../utils/backupUpload';
-import { importFormatFor, readFileText, importCardFile } from '../utils/collectionImport';
+import { importFormatFor, readFileText, EXPORT_APPS } from '../utils/collectionImport';
 import { REPO_URL } from '../utils/repo';
 import { saveFile } from '../utils/saveFile';
 import NotificationSettings from './NotificationSettings';
@@ -15,6 +15,7 @@ import { isDeviceMode } from '../apiBase';
 import { tradesEnabledFor } from '../utils/tradeAccess';
 import InstanceSettings from './InstanceSettings';
 import PreconImportModal from './PreconImportModal';
+import ImportPreviewModal from './ImportPreviewModal';
 import NavTabsSettings from './NavTabsSettings';
 
 // Device mode only; a server-mode build never loads the download manager.
@@ -282,6 +283,12 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
     }
   };
 
+  // A card list being imported: previewed first (ImportPreviewModal), imported
+  // once the person confirms.
+  const [importFile, setImportFile] = useState(null);
+  // The app the "Export for another app" button writes for.
+  const [exportApp, setExportApp] = useState(EXPORT_APPS[0].id);
+
   const handleImportFile = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -305,7 +312,7 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
         return;
       }
     }
-    if (await importCardFile({ fileName: file.name, format, data: fileData, t, showToast })) dataChanged();
+    setImportFile({ name: file.name, format, data: fileData });
   };
 
   // Containers to offer share links for. Only fetched once both share toggles are
@@ -366,14 +373,21 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
     }
   };
 
-  const handleExport = async (format) => {
+  // `app`: another app's layout (EXPORT_APPS), instead of Bindarr's own.
+  const handleExport = async (format, app = null) => {
     try {
-      const response = await fetch(`/api/export?format=${format}`);
+      const response = await fetch(`/api/export?format=${format}${app ? `&ecosystem=${encodeURIComponent(app)}` : ''}`);
       if (!response.ok) {
         showToast(t('settings.errExport'));
         return;
       }
-      await saveFile(await response.blob(), `bindarr_collection.${format === 'json' ? 'json' : 'csv'}`);
+      const blob = await response.blob();
+      // A Magic app's layout holds the Magic copies only, which may be none.
+      if (app && blob.size === 0) {
+        showToast(t('importer.exportNothing', { app: (EXPORT_APPS.find(a => a.id === app) || {}).name || app }));
+        return;
+      }
+      await saveFile(blob, app ? `bindarr_collection_${app}.csv` : `bindarr_collection.${format === 'json' ? 'json' : 'csv'}`);
     } catch (err) {
       console.error(err);
       showToast(t('settings.errExportGeneric'));
@@ -1027,6 +1041,37 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
               </button>
             )}
           </div>
+
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>{t('importer.formatsHint')}</div>
+
+          {/* Another app's layout: identical copies on one line, a Magic app given the
+              Magic copies only (utils/csvExporters on the server). */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
+            <label htmlFor="settings-export-app" style={{ fontSize: '0.85rem', fontWeight: 600 }}>{t('importer.exportFor')}</label>
+            <select
+              id="settings-export-app"
+              className="select-control"
+              value={exportApp}
+              onChange={(e) => setExportApp(e.target.value)}
+              style={{ flex: '0 1 14rem' }}
+            >
+              {EXPORT_APPS.map(app => (
+                <option key={app.id} value={app.id}>{app.magicOnly ? t('importer.magicOnlyApp', { app: app.name }) : app.name}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => handleExport('csv', exportApp)}
+              className="btn btn-secondary"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}
+            >
+              <Download size={14} />
+              <span>{t('importer.exportDownload')}</span>
+            </button>
+          </div>
+          {importFile && (
+            <ImportPreviewModal file={importFile} onClose={() => setImportFile(null)} onImported={dataChanged} showToast={showToast} />
+          )}
         </div>
 
         {/* Preferences Panel */}

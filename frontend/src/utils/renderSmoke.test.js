@@ -151,3 +151,66 @@ for (const [name, props] of Object.entries(VIEWS)) {
     }
   });
 }
+
+// The import preview Settings and Add Cards open (components/ImportPreviewModal.jsx),
+// drawn from a preview as POST /api/import answers one. Here rather than in a file
+// of its own: a second Vite server alongside this one slowed the timer-based tests
+// running beside them enough to fail.
+const IMPORT_PREVIEW = {
+  preview: true, kind: 'csv', preset: 'moxfield', detected: 'moxfield',
+  headers: ['Count', 'Name', 'Edition', 'Collector Number'],
+  columns: { name: 'Name', set_code: 'Edition', number: 'Collector Number', quantity: 'Count' },
+  samples: [{ Count: '1', Name: 'Demonic Tutor', Edition: 'cmm', 'Collector Number': '509' }],
+  summary: {
+    copies: 7, cards: 4, wishlist: 0, finishes: { Normal: 3, Holofoil: 3, Etched: 1 }, games: { mtg: 7 },
+    flags: { signed: 0, altered: 2, misprint: 0, proxy: 1, favorite: 0, for_trade: 3 }, graded: 0,
+    tags: [{ name: 'Ramp', new: true }], unmatched_rows: 1, unmatched_copies: 1, ambiguous_rows: 1, ambiguous_copies: 1,
+    cert_conflicts: 1, skipped_zero: 2, clamped: 0, undated: 0, finish_adjusted: 0,
+  },
+  matched: [{
+    row: 2, key: 'k1', card_id: 'mtg-a', name: 'Demonic Tutor', set: 'cmm', set_name: 'Commander Masters', number: '509', game: 'mtg',
+    quantity: 1, wishlist: false, printing: 'Etched', condition: 'Near Mint', language: 'English', flags: [], trade: 1, favorite: false,
+    grader: null, grade: null, cert_number: null, tags: ['Ramp'],
+  }],
+  matched_total: 4,
+  resolved: { k1: 'mtg-a' },
+  ambiguous: [{ key: 'k3', rows: [4], name: 'Mickey Mouse', set: '1', number: '4', quantity: 1, raw: [{}],
+    candidates: [{ card_id: 'lorcana-a', name: 'Mickey Mouse - Brave Little Tailor', set_id: '1', set_name: 'The First Chapter', number: '4' }] }],
+  unmatched: [{ row: 6, name: 'Not A Card', set: 'mh3', number: '999', quantity: 1, reason: 'not_found', raw: {} }],
+  cert_conflicts: [{ row: 7, name: 'Sol Ring', grader: 'PSA', cert: '111', held_by: 'Sol Ring', earlier_row: null }],
+};
+
+test('the import preview names what will be added, and what will not', async () => {
+  const { ImportSummary } = await load('/src/components/ImportPreviewModal.jsx');
+  const html = render(ImportSummary, { preview: IMPORT_PREVIEW, picks: {}, onPick: noop, onReadAs: noop, onEditColumns: noop, onDownloadLeftOut: noop });
+  assert.match(html, /7 copies will be added/);
+  assert.match(html, /Moxfield \(detected\)/);
+  assert.match(html, /Etched 1/);
+  assert.match(html, /New tag: Ramp/);
+  assert.match(html, /1 row matches no card/);
+  assert.match(html, /aria-label="Card for Mickey Mouse"/);
+  assert.match(html, /Row 7: PSA 111 is already in your collection \(Sol Ring\)/);
+  assert.match(html, /no such card/);
+  assert.match(html, /2 rows won(&#x27;|')t be imported/);
+  assert.match(html, /and 3 more rows/);
+});
+
+test('the import column mapper offers every column for every field', async () => {
+  const { ColumnMapper } = await load('/src/components/ImportPreviewModal.jsx');
+  const html = render(ColumnMapper, {
+    headers: IMPORT_PREVIEW.headers, samples: IMPORT_PREVIEW.samples, draft: { name: 'Name' },
+    onDraft: noop, game: 'mtg', onGame: noop, onSubmit: noop, onCancel: noop,
+  });
+  assert.match(html, /Which column is which\?/);
+  assert.match(html, /for="import-map-number"/);
+  assert.match(html, /e\.g\. Demonic Tutor/);
+  assert.match(html, /<button[^>]*disabled[^>]*>Preview<\/button>/, 'nothing to preview until the set and number are chosen');
+});
+
+test('the import preview opens on its loading state, without a request in render', async () => {
+  const { default: ImportPreviewModal } = await load('/src/components/ImportPreviewModal.jsx');
+  const html = render(ImportPreviewModal, { file: { name: 'moxfield.csv', format: 'csv', data: 'a,b' }, onClose: noop, showToast: noop });
+  assert.match(html, /role="dialog"/);
+  assert.match(html, /moxfield\.csv/);
+  assert.match(html, /Reading the file and finding its cards/);
+});

@@ -7,21 +7,24 @@ import { useT } from '../utils/i18n';
 import { isDeviceMode } from '../apiBase';
 import { lazyWithReload } from '../utils/lazyWithReload';
 import { preconGames } from '../utils/games';
-import { importFormatFor, readFileText, importCardFile } from '../utils/collectionImport';
+import { importFormatFor, readFileText } from '../utils/collectionImport';
 
 // Device mode only, so a server-mode build never loads the download manager.
 const DeviceScanSetup = lazy(() => import('./DeviceScanSetup'));
 // Its own chunk: most visits to this tab are to add cards.
 const TransferManager = lazyWithReload(() => import('./transfers/TransferManager'));
 const PreconImportModal = lazyWithReload(() => import('./PreconImportModal'));
+const ImportPreviewModal = lazyWithReload(() => import('./ImportPreviewModal'));
 
 // A whole list at once, for someone who came here to add cards and has them
 // written down already: the same file import and precon picker Settings has
 // (people looked for them here, not there). A card list only; a full backup is
-// restored from Settings, since it replaces rather than merges.
+// restored from Settings, since it replaces rather than merges. The file is
+// previewed first and imported only once the person confirms.
 function ImportShortcuts({ showToast, onDataChanged }) {
   const { t } = useT();
   const [showPrecons, setShowPrecons] = useState(false);
+  const [importFile, setImportFile] = useState(null);
   const showPrecon = preconGames().length > 0;
 
   const handleFile = async (e) => {
@@ -35,8 +38,7 @@ function ImportShortcuts({ showToast, onDataChanged }) {
       showToast(t('settings.errReadFile'));
       return;
     }
-    const format = importFormatFor(file.name);
-    if (await importCardFile({ fileName: file.name, format, data, t, showToast }) && onDataChanged) onDataChanged();
+    setImportFile({ name: file.name, format: importFormatFor(file.name), data });
   };
 
   const linkStyle = { display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem', padding: '0.3rem 0.65rem', cursor: 'pointer', margin: 0 };
@@ -45,6 +47,11 @@ function ImportShortcuts({ showToast, onDataChanged }) {
       {showPrecons && (
         <Suspense fallback={null}>
           <PreconImportModal onClose={() => setShowPrecons(false)} showToast={showToast} onImported={onDataChanged} />
+        </Suspense>
+      )}
+      {importFile && (
+        <Suspense fallback={null}>
+          <ImportPreviewModal file={importFile} onClose={() => setImportFile(null)} showToast={showToast} onImported={onDataChanged} />
         </Suspense>
       )}
       <span>{t('addCards.haveList')}</span>
