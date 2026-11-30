@@ -7,6 +7,7 @@ import { displayName } from '../../utils/languages';
 import CardImage from '../CardImage';
 import VirtualGrid from '../VirtualGrid';
 import { useT } from '../../utils/i18n';
+import StorageBulkEdit from './StorageBulkEdit';
 
 // An Unsorted-queue card that can be dragged into a binder pocket. Split in two
 // so the hook only mounts when dragging is on — the queue also renders for
@@ -66,6 +67,7 @@ export default function UnsortedQueue({
   unsortedSelectMode, setUnsortedSelectMode, exitUnsortedSelectMode, unsortedSelectedIds, setUnsortedSelectedIds,
   clearUnsortedSelection, unsortedPressHandlers, runUnsortedBulk, unsortedBulkLocation, setUnsortedBulkLocation,
   activateUnsortedCard, startFilingMode, handleApplyAll, moveMode, pickedEntryId, dndEnabled,
+  onBulkEdited, showToast,
 }) {
   const { t } = useT();
   return (
@@ -155,6 +157,10 @@ export default function UnsortedQueue({
               {t('common.delete')}
             </button>
           </div>
+          {onBulkEdited && (
+            <StorageBulkEdit rows={unsortedCards.filter(c => unsortedSelectedIds.has(c.entry_id))} locations={locations}
+              onDone={onBulkEdited} showToast={showToast} style={{ fontSize: '0.7rem', padding: '0.25rem 0.5rem', alignSelf: 'flex-start' }} />
+          )}
         </div>
       )}
 

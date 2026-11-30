@@ -2,7 +2,10 @@
 // - a delete, which moves copies to the trash: restore its batch;
 // - a move to Unsorted: put each copy back where it was (the bulk endpoint
 //   reports where that was);
-// - removing a card from a deck: add it back at its old quantity.
+// - removing a card from a deck: add it back at its old quantity;
+// - any edit of copies (one or many fields, one or many copies): the server
+//   recorded it as a history batch, and undoing that batch puts each field back
+//   wherever the copy still holds what the edit wrote (utils/collectionHistory).
 // Anything else gets no Undo button rather than an inverse that guesses.
 
 // Which undo a finished action offers, from what the server answered.
@@ -12,7 +15,16 @@ export function undoFor(action, value, data) {
   if (action === 'move' && !value && Array.isArray(data.previous) && data.previous.length > 0) {
     return { kind: 'placement', placements: data.previous };
   }
+  if (data.history_batch) return { kind: 'history', batch: data.history_batch };
+  if (data.batch_id) return { kind: 'history', batch: data.batch_id };
   return null;
+}
+
+// The Undo an edit offers: its history batch (POST /collection/edit answers
+// batch_id; PUT /collection/:id and the bulk actions history_batch).
+export function historyUndo(data) {
+  const batch = data && (data.batch_id || data.history_batch);
+  return batch ? { kind: 'history', batch } : null;
 }
 
 // The single-copy unfile in storage knows where the copy was itself.
@@ -36,6 +48,9 @@ function request(undo) {
   }
   if (undo.kind === 'placement') {
     return ['/api/collection/restore-placement', { method: 'POST', headers: json, body: JSON.stringify({ placements: undo.placements }) }];
+  }
+  if (undo.kind === 'history') {
+    return [`/api/collection/history/${encodeURIComponent(undo.batch)}/undo`, { method: 'POST' }];
   }
   if (undo.kind === 'deckCard') {
     return [`/api/decks/${undo.deckId}/cards`, { method: 'POST', headers: json, body: JSON.stringify({ card_id: undo.cardId, quantity: undo.quantity }) }];
@@ -72,6 +87,10 @@ export function undoResult(undo, { ok, data }) {
     return { key: 'undo.restored', values: { count: data.restored } };
   }
   if (undo.kind === 'placement' && data.unplaced > 0) return { key: 'undo.placedSomeUnsorted', values: { count: data.unplaced } };
+  if (undo.kind === 'history') {
+    if (data.kept > 0) return { key: 'undo.historyKept', values: { count: data.restored || 0, kept: data.kept } };
+    return { key: 'undo.historyRestored', values: { count: data.restored || 0 } };
+  }
   return { key: 'undo.done', values: {} };
 }
 

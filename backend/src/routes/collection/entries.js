@@ -394,10 +394,15 @@ async function listCollection(req, res) {
       filterParams.push(String(game));
     }
 
+    // The grid's "in a deck / in no deck" filter: how many of the user's decks list
+    // each card, worked out once per request rather than once per row.
+    const deckCounts = fields === 'grid';
     const query = `
-      SELECT ${slim ? COLUMN_SETS[fields] : COLLECTION_FULL_COLUMNS}
+      SELECT ${slim ? COLUMN_SETS[fields] : COLLECTION_FULL_COLUMNS}${deckCounts ? ', COALESCE(dk.n, 0) AS deck_count' : ''}
       FROM collection c
       JOIN card_cache cc ON c.card_id = cc.id
+      ${deckCounts ? `LEFT JOIN (SELECT dc.card_id, COUNT(DISTINCT dc.deck_id) AS n FROM deck_cards dc
+        JOIN decks d ON d.id = dc.deck_id WHERE d.user_id = ? GROUP BY dc.card_id) dk ON dk.card_id = c.card_id` : ''}
       ${slim ? '' : `LEFT JOIN locations l ON c.location_id = l.id
       LEFT JOIN compartments cp ON c.compartment_id = cp.id`}
       ${fields === 'storage' ? '' : COLLECTION_SEALED_JOINS}
@@ -406,7 +411,8 @@ async function listCollection(req, res) {
       ORDER BY c.added_at DESC, c.id DESC
       ${paged ? 'LIMIT ? OFFSET ?' : ''}
     `;
-    const rows = await db.all(query, paged ? [...filterParams, limit, offset] : filterParams);
+    const params = [...(deckCounts ? [req.user.id] : []), ...filterParams, ...(paged ? [limit, offset] : [])];
+    const rows = await db.all(query, params);
 
     if (paged) {
       const counted = await db.get(

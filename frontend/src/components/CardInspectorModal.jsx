@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { X, MapPin, Trash2, Star, Maximize2, ExternalLink, Search, Layers, RefreshCw, FlipHorizontal2, ArrowLeftRight } from 'lucide-react';
+import { X, MapPin, Trash2, Star, Maximize2, ExternalLink, Search, Layers, FlipHorizontal2, ArrowLeftRight, Minus, Plus, Tag } from 'lucide-react';
 import { getCardDisplayName } from '../utils/langHelper';
-import { translatedName, setCode, isEnglish, langCode } from '../utils/languages';
+import { translatedName, setCode, isEnglish } from '../utils/languages';
 import { formatPrice, priceText } from '../utils/formatPrice';
 import Price from './Price';
 import { resolveCardPrice } from '../utils/resolveCardPrice';
@@ -19,7 +19,15 @@ import CardArtEditor from './CardArtEditor';
 import Modal from './Modal';
 import { onActivateKey } from '../utils/a11y';
 import { useT } from '../utils/i18n';
-import { undoToast } from '../utils/undo';
+import { undoToast, historyUndo } from '../utils/undo';
+import StackCopies from './StackCopies';
+import CopyHistory from './CopyHistory';
+import TagPicker from './TagPicker';
+import PrintingPicker from './PrintingPicker';
+import { useTags, tagChipStyle } from '../utils/useTags';
+import { mixedFields } from '../utils/stackTiles';
+import { loadStoredUser } from '../utils/storedUser';
+import { valuationOf, copyValueFrom, conditionFactor } from '../../../shared/copyAttributes.mjs';
 import RiotNotice from './RiotNotice';
 import { isLandscape } from '../utils/riftbound';
 import { apiErrorText } from '../utils/apiError';
@@ -39,9 +47,17 @@ const MTG_COLOR_FG = {
   White: '#3a3520', Blue: '#fff', Black: '#fff', Red: '#fff', Green: '#fff'
 };
 
-// "Change printing" renders this many printings at a time. Sol Ring and the basic
-// lands have hundreds, and every tile is an image request.
-const PRINTINGS_PAGE = 60;
+// The fields an edit over several copies shows as "Mixed" when they disagree.
+const EDIT_FIELDS = ['condition', 'printing', 'language', 'purchase_price', 'notes', 'is_trade', 'grader', 'grade',
+  'market_value', 'location_id', 'added_at', 'signed', 'altered', 'misprint', 'proxy'];
+const FLAG_NAMES = ['signed', 'altered', 'misprint', 'proxy'];
+// The container picker's "keep each copy where it is", for copies in several.
+const KEEP = '__keep';
+
+// The copies a popup stands for: a stacked tile's rows, else the one row.
+const memberIdsOf = (c) => (c && Array.isArray(c.member_ids) && c.member_ids.length
+  ? c.member_ids
+  : [c && (c.entry_id || c.id)].filter(Boolean));
 
 function getSlotNumber(c) {
   if (!c) return null;
@@ -127,19 +143,27 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
   // When the copy was added, as a datetime-local value on the reader's clock.
   const [addedAt, setAddedAt] = useState('');
   const [fetchingValue, setFetchingValue] = useState(false);
+  // The copies this popup stands for (memberIdsOf), kept here because adding,
+  // removing and splitting copies from the popup changes them; their full rows,
+  // read when there is more than one; and what an edit applies to: every copy,
+  // one group of them (`ids`), or `count` of `ids` (a split).
+  const [members, setMembers] = useState(() => memberIdsOf(card));
+  const [copies, setCopies] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [scope, setScope] = useState({ ids: null, count: null });
+  const [mixed, setMixed] = useState([]);
+  const [flags, setFlags] = useState({ signed: 0, altered: 0, misprint: 0, proxy: 0 });
+  const [deleteChoice, setDeleteChoice] = useState(false);
+  const [editingTags, setEditingTags] = useState(false);
+  const initialForm = useRef(null);
+  const { tags: allTags, byId: tagById, create: createTag } = useTags();
   const [localizedCard, setLocalizedCard] = useState(null);
   const [prevTargetId, setPrevTargetId] = useState(card?.entry_id || card?.id || null);
   const [isFullScreen, setIsFullScreen] = useState(false);
   // Showing the back face of a double-faced Magic card (#103).
   const [showBack, setShowBack] = useState(false);
-  // Other printings of this card, for re-filing a copy saved under the wrong set.
-  const [printings, setPrintings] = useState(null);
-  const [findingPrintings, setFindingPrintings] = useState(false);
-  // How many of them are rendered, a set/number filter over them, and how many
-  // exist when the server stopped short of all of them.
-  const [printingsShown, setPrintingsShown] = useState(PRINTINGS_PAGE);
-  const [printingsFilter, setPrintingsFilter] = useState('');
-  const [printingsTotal, setPrintingsTotal] = useState(null);
+  // Other printings of this card, for re-filing copies saved under the wrong set.
+  const [pickingPrinting, setPickingPrinting] = useState(false);
   const hasToggledRef = useRef(false);
   // The localized printing a language switch looks up. Only the newest answer
   // may land, and never one for a card that has since been closed or replaced.
@@ -153,7 +177,14 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
     if (localizedCard) setLocalizedCard(null);
     // A new card opens on its front, not on whichever side the last one was left.
     if (showBack) setShowBack(false);
+    setMembers(memberIdsOf(card));
+    setCopies(null);
+    setDeleteChoice(false);
+    setEditingTags(false);
+    setPickingPrinting(false);
   }
+  const isStack = members.length > 1;
+  const membersKey = members.join(',');
 
   const activeCard = card ? (localizedCard || card) : null;
   const flipped = showBack && !!activeCard?.image_url_back;
@@ -177,32 +208,95 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
   }, [targetEntryId]);
 
   // The form as the card stands: when another card opens, and on Cancel, so an
-  // abandoned edit (a language switch included) leaves nothing behind.
-  const loadForm = (from) => {
+  // abandoned edit (a language switch included) leaves nothing behind. `mixedList`
+  // names the fields the copies being edited disagree on: those start on "Mixed"
+  // (an empty value), which leaves each copy's own value alone unless changed.
+  const loadForm = (from, mixedList = []) => {
+    const isMixed = (f) => mixedList.includes(f);
     langRequest.current.cancel();
     setLocalizedCard(null);
-    setQ(from.quantity ?? 1);
-    setCondition(from.condition || 'Near Mint');
-    setPrinting(from.printing || 'Normal');
-    setLanguage(from.language || 'English');
-    setPurchasePrice(from.purchase_price || 0);
-    setLocationId(from.location_id || '');
-    setIsTrade(from.is_trade ? 1 : 0);
+    setMixed(mixedList);
+    const next = {
+      q: String(from.quantity ?? 1),
+      condition: isMixed('condition') ? '' : (from.condition || 'Near Mint'),
+      printing: isMixed('printing') ? '' : (from.printing || 'Normal'),
+      language: isMixed('language') ? '' : (from.language || 'English'),
+      purchasePrice: isMixed('purchase_price') ? '' : (from.purchase_price == null ? '' : String(from.purchase_price)),
+      locationId: isMixed('location_id') ? KEEP : (from.location_id || ''),
+      isTrade: isMixed('is_trade') ? null : (from.is_trade ? 1 : 0),
+      notes: isMixed('notes') ? '' : (from.notes || ''),
+      grader: isMixed('grader') ? 'Raw' : (from.grader || 'Raw'),
+      grade: isMixed('grade') || from.grade == null ? '' : String(from.grade),
+      certNumber: from.cert_number || '',
+      marketValue: isMixed('market_value') || from.market_value == null ? '' : String(from.market_value),
+      addedAt: isMixed('added_at') ? '' : addedAtInputValue(from.added_at),
+      flags: Object.fromEntries(FLAG_NAMES.map(f => [f, isMixed(f) ? null : (Number(from[f]) ? 1 : 0)])),
+    };
+    setQ(next.q);
+    setCondition(next.condition);
+    setPrinting(next.printing);
+    setLanguage(next.language);
+    setPurchasePrice(next.purchasePrice);
+    setLocationId(next.locationId);
+    setIsTrade(next.isTrade);
     setFavorite(from.favorite ? 1 : 0);
-    setNotes(from.notes || '');
-    setGrader(from.grader || 'Raw');
-    setGrade(from.grade == null ? '' : String(from.grade));
-    setCertNumber(from.cert_number || '');
-    setMarketValue(from.market_value == null ? '' : String(from.market_value));
-    setAddedAt(addedAtInputValue(from.added_at));
+    setNotes(next.notes);
+    setGrader(next.grader);
+    setGrade(next.grade);
+    setCertNumber(next.certNumber);
+    setMarketValue(next.marketValue);
+    setAddedAt(next.addedAt);
+    setFlags(next.flags);
+    initialForm.current = next;
+  };
+
+  // The full rows of a stack's copies, for the copies panel and for knowing which
+  // fields they disagree on. One request for all of them (POST /collection/lookup).
+  const loadCopies = async (ids = members) => {
+    if (ids.length < 2) { setCopies(null); return null; }
+    try {
+      const res = await fetch('/api/collection/lookup', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entry_ids: ids }),
+      });
+      const rows = res.ok ? await res.json() : [];
+      setCopies(Array.isArray(rows) ? rows : []);
+      return rows;
+    } catch {
+      setCopies([]);
+      return [];
+    }
+  };
+  useEffect(() => {
+    if (!card || members.length < 2) { setCopies(null); return; }
+    loadCopies(members);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when the copies change, not on every render
+  }, [membersKey]);
+
+  // The copies an edit is for, and the fields they disagree on.
+  const scopeCopies = (ids, count) => {
+    const all = copies && copies.length ? copies : [card];
+    const chosen = ids ? all.filter(c => ids.includes(c.entry_id)) : all;
+    return count ? chosen.slice(0, count) : chosen;
+  };
+  // Open the edit form for every copy (no ids), one group (`ids`), or a split of
+  // `count` of `ids`. A form over one copy is the full single edit.
+  const startEdit = (ids = null, count = null) => {
+    const over = scopeCopies(ids, count);
+    const several = (count || (ids ? ids.length : members.length)) > 1;
+    loadForm({ ...(over[0] || card), quantity: ids || count ? (count || ids.length) : (card.quantity ?? members.length) },
+      several ? mixedFields(over, EDIT_FIELDS) : []);
+    setScope({ ids, count });
+    setMode('edit');
   };
 
   useEffect(() => {
     if (!card) { langRequest.current.cancel(); return; }
-    setPrintings(null);
     hasToggledRef.current = false;
     setMode(startInEdit ? 'edit' : 'view');
-    loadForm(card);
+    setScope({ ids: null, count: null });
+    loadForm(card, memberIdsOf(card).length > 1 && card.stack
+      ? [card.stack.mixedPrinting && 'printing', card.stack.mixedCondition && 'condition'].filter(Boolean)
+      : []);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset form only when the entry changes, not on every card mutation
   }, [targetEntryId, startInEdit]);
 
@@ -237,91 +331,127 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
 
   if (!card || !activeCard) return null;
 
+  // The fields the form changed, as the edit endpoints take them. A field that
+  // started on "Mixed" counts only once it is given a value.
+  const changedFields = () => {
+    const was = initialForm.current || {};
+    const out = {};
+    if (condition && condition !== was.condition) out.condition = condition;
+    if (printing && printing !== was.printing) out.printing = printing;
+    if (language && language !== was.language) out.language = language;
+    if (purchasePrice !== was.purchasePrice) out.purchase_price = purchasePrice === '' ? null : parseFloat(purchasePrice);
+    if (marketValue !== was.marketValue) out.market_value = marketValue === '' ? null : parseFloat(marketValue);
+    if (locationId !== was.locationId && locationId !== KEEP) out.location_id = locationId ? parseInt(locationId, 10) : null;
+    if (isTrade !== null && isTrade !== was.isTrade) out.is_trade = !!isTrade;
+    if (notes !== was.notes) out.notes = notes;
+    if (addedAt && addedAt !== was.addedAt) {
+      const when = addedAtFromInput(addedAt);
+      if (when) out.added_at = when;
+    }
+    if (grader !== was.grader || grade !== was.grade || certNumber !== was.certNumber) {
+      out.grader = grader;
+      out.grade = grade === '' ? null : parseFloat(grade);
+      if (grader !== 'Raw' && certNumber.trim()) out.cert_number = certNumber.trim();
+    }
+    for (const flag of FLAG_NAMES) {
+      if (flags[flag] != null && flags[flag] !== (was.flags || {})[flag]) out[flag] = !!flags[flag];
+    }
+    return out;
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     if (!targetEntryId) return;
+    const changes = changedFields();
+    const several = scope.count ? scope.count > 1 || (scope.ids || members).length > 1 : (scope.ids || members).length > 1;
+    const wholeStack = !scope.ids && !scope.count;
     const qNum = Math.max(1, parseInt(q, 10) || 1);
-    // Only when the field was changed to a whole date and time: it shows minutes,
-    // so sending it back untouched would drop the seconds of every card saved.
-    const newAddedAt = addedAt !== addedAtInputValue(card.added_at) ? addedAtFromInput(addedAt) : null;
+    const qtyChanged = wholeStack && qNum !== (card.quantity ?? members.length);
+    setBusy(true);
     try {
-      const res = await fetch(`/api/collection/${targetEntryId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          // Sent only when actually changed. The server reads quantity as the
-          // absolute number of copies owned and adds or removes rows to match,
-          // and some screens open this popup on a single row whose quantity is
-          // not the whole stack — so an untouched field must not be able to
-          // trim copies the user never asked to lose. With it go the rows the
-          // number on screen stands for (a stacked tile's member_ids, else this
-          // one row), so the server changes those and no others.
-          ...(qNum !== (card.quantity ?? 1) ? { quantity: qNum, stack_entry_ids: card.member_ids || [targetEntryId] } : {}),
-          condition,
-          printing,
-          language,
-          purchase_price: parseFloat(purchasePrice) || 0,
-          location_id: locationId ? parseInt(locationId, 10) : null,
-          is_trade: isTrade ? 1 : 0,
-          favorite: favorite ? 1 : 0,
-          notes,
-          grader,
-          grade: grade === '' ? null : parseFloat(grade),
-          cert_number: certNumber.trim() || null,
-          // Only when it actually changed. A value just fetched from the provider is
-          // already saved with that provider recorded as its source; sending it back
-          // untouched would relabel it as hand-typed and exempt it from a refresh.
-          ...(marketValue !== (card.market_value == null ? '' : String(card.market_value))
-            ? { market_value: marketValue === '' ? null : parseFloat(marketValue) }
-            : {}),
-          ...(newAddedAt ? { added_at: newAddedAt } : {})
-        })
-      });
-      if (res.ok) {
-        // Saved, so the caller's object now mirrors the server, for a screen that
-        // keeps it without refetching (the scanner's recent strip). A language
-        // switch saved with it brings the localized printing's identity along:
-        // the server moved the entry to that printing.
-        if (localizedCard && localizedCard.language === language) {
-          Object.assign(card, savedPrintingFields(localizedCard));
-        }
-        card.quantity = qNum;
-        card.condition = condition;
-        card.printing = printing;
-        card.language = language;
-        card.purchase_price = parseFloat(purchasePrice) || 0;
-        card.location_id = locationId ? parseInt(locationId, 10) : null;
-        card.is_trade = isTrade ? 1 : 0;
-        card.favorite = favorite ? 1 : 0;
-        card.notes = notes;
-        card.grader = grader;
-        card.grade = grade === '' ? null : parseFloat(grade);
-        card.cert_number = certNumber.trim() || null;
-        card.market_value = marketValue === '' ? null : parseFloat(marketValue);
-        // As the server stores it: UTC, without a zone.
-        if (newAddedAt) card.added_at = newAddedAt.slice(0, 19).replace('T', ' ');
-        // The server resolves this per printing on the next fetch; mirror it here so
-        // a screen still holding this object does not show the old printing's price.
-        card.price_trend = resolveCardPrice(card, printing);
+      // One copy: the single edit, with only what changed (and the new quantity,
+      // which adds or trims copies around it).
+      if (!several) {
+        const id = scope.ids ? scope.ids[0] : targetEntryId;
+        const body = { ...changes };
+        if (qtyChanged) { body.quantity = qNum; body.stack_entry_ids = members; }
+        if (!Object.keys(body).length) { setMode('view'); return; }
+        const res = await fetch(`/api/collection/${id}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        });
         const saved = await res.json().catch(() => ({}));
-        // The rows the tile holds now, for a screen that keeps this object (the
-        // scanner's recent strip) and edits it again without a refetch.
-        if (Array.isArray(saved.stack_entry_ids)) card.member_ids = saved.stack_entry_ids;
-        // A move into a full container saves everything else and leaves the card
-        // where it was, so say that rather than a plain "updated".
-        showToast && showToast(t(saved.container_full ? 'inspector.savedContainerFull' : 'inspector.entryUpdated'));
+        if (!res.ok) {
+          // The server's own words when it has any: a duplicate cert number names
+          // the card already holding it.
+          showToast && showToast(apiErrorText(t, saved, 'inspector.errUpdate'));
+          return;
+        }
+        // Saved, so the caller's object mirrors the server, for a screen that keeps
+        // it without refetching (the scanner's recent strip). A language switch
+        // brings the localized printing's identity along.
+        if (localizedCard && localizedCard.language === language) Object.assign(card, savedPrintingFields(localizedCard));
+        if (qtyChanged) card.quantity = qNum;
+        for (const [field, value] of Object.entries(changes)) card[field] = typeof value === 'boolean' ? (value ? 1 : 0) : value;
+        card.price_trend = resolveCardPrice(card, card.printing);
+        if (Array.isArray(saved.stack_entry_ids)) { card.member_ids = saved.stack_entry_ids; setMembers(saved.stack_entry_ids); }
+        const undo = historyUndo(saved) || (saved.trash_batch ? { kind: 'trash', batch: saved.trash_batch } : null);
+        showToast && showToast(t(saved.container_full ? 'inspector.savedContainerFull' : 'inspector.entryUpdated'),
+          undoToast(undo, { showToast, t, onDone: () => onUpdate && onUpdate() }));
         onUpdate && onUpdate();
         onClose();
-      } else {
-        // The server's own words when it has any: a duplicate cert number names the
-        // card already holding it, which a generic failure toast would throw away
-        // and leave the user re-typing a number that was never the problem.
-        const body = await res.json().catch(() => null);
-        showToast && showToast(apiErrorText(t, body, 'inspector.errUpdate'));
+        return;
       }
+
+      // Several copies: the quantity first (a whole stack only), then every changed
+      // field on the copies the edit is for, in one batch an Undo puts back.
+      let ids = scope.ids || members;
+      let quantityUndo = null;
+      if (qtyChanged) {
+        const res = await fetch(`/api/collection/${targetEntryId}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ quantity: qNum, stack_entry_ids: members }),
+        });
+        const saved = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast && showToast(apiErrorText(t, saved, 'inspector.errUpdate')); return; }
+        if (Array.isArray(saved.stack_entry_ids)) { ids = saved.stack_entry_ids; card.member_ids = ids; setMembers(ids); }
+        card.quantity = qNum;
+        quantityUndo = saved.trash_batch ? { kind: 'trash', batch: saved.trash_batch } : historyUndo({ history_batch: saved.added_batch });
+      }
+      if (!Object.keys(changes).length) {
+        if (qtyChanged) {
+          showToast && showToast(t('inspector.entryUpdated'), undoToast(quantityUndo, { showToast, t, onDone: () => onUpdate && onUpdate() }));
+          onUpdate && onUpdate();
+          onClose();
+        } else {
+          setMode('view');
+        }
+        return;
+      }
+      const res = await fetch('/api/collection/edit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          entry_ids: ids,
+          ...(scope.count ? { count: scope.count } : {}),
+          changes: changes.notes !== undefined ? { ...changes, notes: { mode: 'replace', text: changes.notes } } : changes,
+        }),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) { showToast && showToast(apiErrorText(t, result, 'inspector.errUpdate')); return; }
+      if (wholeStack) {
+        for (const [field, value] of Object.entries(changes)) {
+          if (field !== 'notes') card[field] = typeof value === 'boolean' ? (value ? 1 : 0) : value;
+        }
+      }
+      const skipped = Object.entries(result.skipped || {}).map(([reason, n]) => t(`bulkEdit.skipped.${reason}`, { count: n })).join(' ');
+      showToast && showToast(`${t(scope.count ? 'stack.splitDone' : 'bulkEdit.done', { count: result.affected || 0 })}${skipped ? ` ${skipped}` : ''}`,
+        undoToast(historyUndo(result) || quantityUndo, { showToast, t, onDone: () => onUpdate && onUpdate() }));
+      onUpdate && onUpdate();
+      onClose();
     } catch (err) {
       console.error(err);
       showToast && showToast(t('inspector.errEdit'));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -351,43 +481,63 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
     }
   };
 
+  // Favourite and For Trade from the view. On a stack, the favourite is the
+  // stack's (every copy); For Trade is counted and stepped instead (setTradeCount).
+  // Only the toggled flag is sent: a toggle must never change how many copies
+  // there are or where they live.
   const handleQuickToggle = async (field, value) => {
     if (!targetEntryId) return;
-    const nextFavorite = field === 'favorite' ? (value ? 1 : 0) : (favorite ? 1 : 0);
-    const nextIsTrade = field === 'is_trade' ? (value ? 1 : 0) : (isTrade ? 1 : 0);
-
-    // Optimistic UI & prop object updates
-    if (field === 'is_trade') { setIsTrade(nextIsTrade); card.is_trade = nextIsTrade; }
-    if (field === 'favorite') { setFavorite(nextFavorite); card.favorite = nextFavorite; }
-
-    // Only the toggled flags. Quantity and placement are deliberately absent:
-    // a favourite/trade toggle must never change how many copies you own or
-    // where they live, and sending quantity here reconciles the whole stack.
-    const payload = {
-      is_trade: nextIsTrade,
-      favorite: nextFavorite
+    const next = value ? 1 : 0;
+    const before = field === 'favorite' ? favorite : isTrade;
+    const apply = (v) => {
+      if (field === 'favorite') setFavorite(v); else setIsTrade(v);
+      card[field] = v;
     };
-
+    apply(next);
     try {
-      const res = await fetch(`/api/collection/${targetEntryId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
+      const res = isStack
+        ? await fetch('/api/collection/edit', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entry_ids: members, changes: { [field]: !!next } }),
+        })
+        : await fetch(`/api/collection/${targetEntryId}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [field]: next }),
+        });
       if (res.ok) {
         hasToggledRef.current = true;
         showToast && showToast(t('inspector.cardUpdated'));
+        if (isStack) loadCopies();
       } else {
-        // revert on fail
-        if (field === 'is_trade') { setIsTrade(isTrade); card.is_trade = isTrade; }
-        if (field === 'favorite') { setFavorite(favorite); card.favorite = favorite; }
+        apply(before);
         showToast && showToast(t('inspector.errUpdate'));
       }
     } catch (err) {
       console.error(err);
-      if (field === 'is_trade') { setIsTrade(isTrade); card.is_trade = isTrade; }
-      if (field === 'favorite') { setFavorite(favorite); card.favorite = favorite; }
+      apply(before);
       showToast && showToast(t('inspector.errUpdateGeneric'));
+    }
+  };
+
+  // "2 of 4 for trade": mark one more copy, or one fewer. The server picks which
+  // (one in no container first), among the copies that are not, or are, marked.
+  const tradeCount = isStack ? (copies || []).filter(c => Number(c.is_trade)).length : (isTrade ? 1 : 0);
+  const setTradeCount = async (delta) => {
+    const pool = (copies || []).filter(c => (delta > 0 ? !Number(c.is_trade) : Number(c.is_trade))).map(c => c.entry_id);
+    if (!pool.length) return;
+    setBusy(true);
+    try {
+      const res = await fetch('/api/collection/edit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entry_ids: pool, count: 1, changes: { is_trade: delta > 0 } }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      hasToggledRef.current = true;
+      await loadCopies();
+    } catch (err) {
+      console.error(err);
+      showToast && showToast(t('inspector.errUpdate'));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -397,7 +547,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
       const res = await fetch('/api/collection/bulk', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ entry_ids: [targetEntryId], action: 'add_to_deck', value: deckId })
+        body: JSON.stringify({ entry_ids: members, action: 'add_to_deck', value: deckId })
       });
       const data = await res.json().catch(() => ({}));
       // In the interface language, from the answer's count (utils/bulkResult);
@@ -411,56 +561,27 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
     }
   };
 
-  // "Change printing" after the fact: the same all-printings search the scanner's
-  // picker runs, narrowed to this card's own name because the server only accepts
-  // another printing of the same card.
-  const sameName = (a, b) => {
-    const names = (c) => [c.name, c.printed_name].filter(Boolean).map(n => String(n).trim().toLowerCase());
-    return names(a).some(n => names(b).includes(n));
-  };
-  const findOtherPrintings = async () => {
-    if (findingPrintings) return;
-    setFindingPrintings(true);
-    try {
-      const p = new URLSearchParams({
-        game: activeCard.game || 'pokemon',
-        lang: langCode(activeCard.language || 'English'),
-        name: activeCard.name,
-        prints: '1',
-        scope: 'internet',
-      });
-      const res = await fetch(`/api/search?${p.toString()}`);
-      const all = res.ok ? await res.json() : [];
-      const found = all.filter(c => c.id !== activeCard.card_id && sameName(c, activeCard));
-      // The server pages through about a thousand printings at most; past that
-      // the list is not every printing, and it says so.
-      const total = parseInt(res.headers.get('X-Total-Count'), 10);
-      setPrintingsTotal(Number.isFinite(total) && total > all.length ? total : null);
-      setPrintingsShown(PRINTINGS_PAGE);
-      setPrintingsFilter('');
-      if (found.length === 0) showToast && showToast(t('scan.noOtherPrintings'));
-      setPrintings(found.length ? found : null);
-    } catch {
-      showToast && showToast(t('scan.noOtherPrintings'));
-    } finally {
-      setFindingPrintings(false);
-    }
-  };
-
+  // "Change printing" after the fact: every copy this popup stands for moves to the
+  // printing picked (another printing of the same card; the server refuses any
+  // other). A stack moves together; split a copy off first to move only it.
   const handleChangePrinting = async (picked) => {
     if (!targetEntryId) return;
+    setPickingPrinting(false);
     try {
-      const res = await fetch(`/api/collection/${targetEntryId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ card_id: picked.id })
-      });
+      const res = isStack
+        ? await fetch('/api/collection/edit', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entry_ids: members, changes: { card_id: picked.id } }),
+        })
+        : await fetch(`/api/collection/${targetEntryId}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ card_id: picked.id }),
+        });
+      const body = await res.json().catch(() => ({}));
       if (res.ok) {
-        showToast && showToast(t('inspector.entryUpdated'));
+        showToast && showToast(t('inspector.entryUpdated'), undoToast(historyUndo(body), { showToast, t, onDone: () => onUpdate && onUpdate() }));
         onUpdate && onUpdate();
         onClose();
       } else {
-        const body = await res.json().catch(() => null);
         showToast && showToast(apiErrorText(t, body, 'inspector.errUpdate'));
       }
     } catch (err) {
@@ -469,28 +590,126 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
     }
   };
 
-  const handleDelete = async () => {
+  // Which copy "one copy" means: one in no container first (nothing to re-file),
+  // then the newest. Among `ids` when given, else the whole stack.
+  const pickOne = (ids = null) => {
+    const pool = (copies && copies.length ? copies : [{ entry_id: targetEntryId, location_id: card.location_id }])
+      .filter(c => !ids || ids.includes(c.entry_id));
+    return [...pool].sort((a, b) => (a.location_id ? 1 : 0) - (b.location_id ? 1 : 0) || b.entry_id - a.entry_id)[0]?.entry_id;
+  };
+
+  // Delete: one copy, or (a stack) all of them. Into the trash either way, with Undo.
+  const deleteCopies = async (all) => {
     if (!targetEntryId) return;
-    if (!window.confirm(t('collection.confirmDeleteCard', { name: card.name }))) return;
+    const one = all ? null : (isStack ? pickOne() : targetEntryId);
+    setDeleteChoice(false);
     try {
-      const res = await fetch(`/api/collection/${targetEntryId}`, { method: 'DELETE' });
-      if (res.ok) {
-        const data = await res.json().catch(() => ({}));
-        showToast && showToast(t('collection.cardRemoved', { name: card.name }), undoToast(
-          data.trash_batch && { kind: 'trash', batch: data.trash_batch },
-          { showToast, t, onDone: () => onUpdate && onUpdate() }
-        ));
-        onDeleted && onDeleted(targetEntryId);
+      const res = all
+        ? await fetch('/api/collection/bulk', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entry_ids: members, action: 'delete' }),
+        })
+        : await fetch(`/api/collection/${one}`, { method: 'DELETE' });
+      if (!res.ok) { showToast && showToast(t('collection.errDelete')); return; }
+      const data = await res.json().catch(() => ({}));
+      const message = all && isStack
+        ? t('stack.deletedAll', { count: members.length, name: card.name })
+        : t('collection.cardRemoved', { name: card.name });
+      showToast && showToast(message, undoToast(
+        data.trash_batch && { kind: 'trash', batch: data.trash_batch },
+        { showToast, t, onDone: () => onUpdate && onUpdate() }
+      ));
+      if (!all && isStack) {
+        const left = members.filter(id => id !== one);
+        card.member_ids = left;
+        card.quantity = left.length;
+        setMembers(left);
         onUpdate && onUpdate();
-        onClose();
-      } else {
-        showToast && showToast(t('collection.errDelete'));
+        return;
       }
+      onDeleted && onDeleted(targetEntryId);
+      onUpdate && onUpdate();
+      onClose();
     } catch (err) {
       console.error(err);
       showToast && showToast(t('common.errBackend'));
     }
   };
+  const handleDelete = () => {
+    if (isStack) { setDeleteChoice(true); return; }
+    if (!window.confirm(t('collection.confirmDeleteCard', { name: card.name }))) return;
+    deleteCopies(false);
+  };
+
+  // −/+ on a group of copies: remove one like them (to the trash), or add one
+  // more like them (the quantity reconcile copies the group's first copy).
+  const adjustGroup = async (group, delta) => {
+    setBusy(true);
+    try {
+      if (delta < 0) {
+        const one = pickOne(group.ids);
+        const res = await fetch(`/api/collection/${one}`, { method: 'DELETE' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const left = members.filter(id => id !== one);
+        card.member_ids = left;
+        card.quantity = left.length;
+        setMembers(left);
+        showToast && showToast(t('stack.removedOne'), undoToast(data.trash_batch && { kind: 'trash', batch: data.trash_batch },
+          { showToast, t, onDone: () => onUpdate && onUpdate() }));
+      } else {
+        const res = await fetch(`/api/collection/${group.ids[0]}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ quantity: group.count + 1, stack_entry_ids: group.ids }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const made = (data.stack_entry_ids || []).filter(id => !members.includes(id));
+        const next = [...members, ...made];
+        card.member_ids = next;
+        card.quantity = next.length;
+        setMembers(next);
+        showToast && showToast(t(data.unplaced_copies ? 'stack.addedOneUnsorted' : 'stack.addedOne'),
+          undoToast(historyUndo({ history_batch: data.added_batch }), { showToast, t, onDone: () => onUpdate && onUpdate() }));
+      }
+      hasToggledRef.current = true;
+    } catch (err) {
+      console.error(err);
+      showToast && showToast(t('inspector.errUpdate'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Tags: what every copy here carries (the picker's value), and the change to it
+  // applied to all of them, undoable like any edit.
+  const tagIdsOf = (c) => (c && Array.isArray(c.tag_ids) ? c.tag_ids : []);
+  const tagRows = isStack && copies && copies.length ? copies : [card];
+  const sharedTags = tagRows.reduce((acc, c, i) => (i === 0 ? tagIdsOf(c) : acc.filter(id => tagIdsOf(c).includes(id))), []);
+  const someTags = [...new Set(tagRows.flatMap(tagIdsOf))].filter(id => !sharedTags.includes(id));
+  const saveTags = async (ids) => {
+    const add = ids.filter(id => !sharedTags.includes(id));
+    const remove = sharedTags.filter(id => !ids.includes(id));
+    if (!add.length && !remove.length) return;
+    try {
+      const res = await fetch('/api/collection/edit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entry_ids: members, changes: { ...(add.length ? { tags_add: add } : {}), ...(remove.length ? { tags_remove: remove } : {}) } }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      card.tag_ids = [...new Set([...tagIdsOf(card).filter(id => !remove.includes(id)), ...add])];
+      hasToggledRef.current = true;
+      if (isStack) await loadCopies(); else setCopies(null);
+    } catch (err) {
+      console.error(err);
+      showToast && showToast(t('inspector.errUpdate'));
+    }
+  };
+
+  // What this copy is worth to its owner, as the collection values it: the market
+  // price of the finish picked, less the condition's share when they value by
+  // condition (Settings), nothing for a proxy (shared/copyAttributes.mjs).
+  const valuation = valuationOf(loadStoredUser());
 
   // Resolved against the printing selected RIGHT NOW, not the one that was saved
   // when this row was fetched. `card.price_trend` arrives from the server already
@@ -499,10 +718,20 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
   // only caught up after a save and a refetch, which reads as "prices don't
   // respond to the foil type". Same resolution order as the server.
   const displayPrice = resolveCardPrice(activeCard, printing);
-
-  const printingsQuery = printingsFilter.trim().toLowerCase();
-  const visiblePrintings = (printings || []).filter(p => !printingsQuery
-    || [p.set_name, p.set_id, p.number].some(v => String(v || '').toLowerCase().includes(printingsQuery)));
+  // The copy's own value: its finish's price less its condition's share (when the
+  // owner values by condition), the value set on it, or nothing for a proxy.
+  const copyWorth = copyValueFrom(displayPrice, {
+    condition: condition || activeCard.condition, grader, proxy: flags.proxy, market_value: activeCard.market_value,
+  }, valuation);
+  const conditionOff = valuation.byCondition && !(activeCard.market_value > 0) && grader === 'Raw' && !Number(flags.proxy)
+    && condition && condition !== 'Near Mint' ? Math.round((1 - conditionFactor(condition, valuation.factors)) * 100) : 0;
+  // A stack's totals, once its copies are read: what they are worth and cost.
+  const stackTotals = isStack && copies && copies.length ? copies.reduce((acc, c) => ({
+    value: acc.value + (Number(c.price_trend) || 0),
+    paid: acc.paid + (Number(c.purchase_price) || 0),
+  }), { value: 0, paid: 0 }) : null;
+  const editingCount = scope.count || (scope.ids ? scope.ids.length : members.length);
+  const mixedNotes = mixed.includes('notes');
 
   return (
     <>
@@ -667,8 +896,23 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
 
           {mode === 'edit' ? (
             <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {/* Which copies this edit is for, said up front: the popup on a x4 used to
+                  edit one copy of the four without a word. */}
+              {(isStack || scope.ids || scope.count) && (
+                <div role="note" style={{ fontSize: '0.8rem', background: 'rgba(59, 130, 246, 0.08)', border: '1px solid rgba(59, 130, 246, 0.3)', borderRadius: 'var(--radius-sm)', padding: '0.55rem 0.75rem', color: 'var(--text-secondary)' }}>
+                  <strong style={{ color: 'var(--text-strong)' }}>
+                    {scope.count
+                      ? t('stack.editingSplit', { count: scope.count, total: (scope.ids || members).length })
+                      : scope.ids
+                        ? t('stack.editingGroup', { count: editingCount, total: members.length })
+                        : t('stack.editingAll', { count: editingCount })}
+                  </strong>
+                  {mixed.length > 0 && <div style={{ marginTop: '0.2rem' }}>{t('stack.mixedHint')}</div>}
+                </div>
+              )}
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--surface-1)', padding: '0.6rem 0.9rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)' }}>
-                <input type="checkbox" checked={isTrade === 1} onChange={(e) => setIsTrade(e.target.checked ? 1 : 0)} id="isTrade" style={{ width: '16px', height: '16px', cursor: 'pointer' }} />
+                <input type="checkbox" checked={isTrade === 1} onChange={(e) => setIsTrade(e.target.checked ? 1 : 0)} id="isTrade"
+                  ref={(el) => { if (el) el.indeterminate = isTrade === null; }} style={{ width: '16px', height: '16px', cursor: 'pointer' }} />
                 <label htmlFor="isTrade" style={{ cursor: 'pointer', margin: 0, fontWeight: 700, color: 'var(--text-strong)', fontSize: '0.85rem' }}>
                   {t('inspector.listedInTrade')}
                 </label>
@@ -680,6 +924,8 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
                 onQuantity={setQ} onPurchasePrice={setPurchasePrice} onCondition={setCondition} onPrinting={setPrinting} onLanguage={handleLanguageChange}
                 grader={grader} grade={grade} certNumber={certNumber}
                 onGrader={setGrader} onGrade={setGrade} onCertNumber={setCertNumber}
+                showQuantity={!scope.ids && !scope.count}
+                flags={flags} onFlags={setFlags} mixed={mixed}
               />
 
               {/* What this copy is worth, when the card's market price is not it —
@@ -715,6 +961,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
               <div className="form-group">
                 <label>{t('inspector.storageContainer')}</label>
                 <select className="select-control" value={locationId} onChange={(e) => setLocationId(e.target.value)}>
+                  {mixed.includes('location_id') && <option value={KEEP}>{t('stack.keepContainers')}</option>}
                   <option value="">{t('bulk.unassignedPile')}</option>
                   {locations.map((loc) => (
                     <option key={loc.id} value={loc.id}>{loc.name} ({loc.type})</option>
@@ -740,15 +987,17 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
                   className="input-control"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder={t('inspector.notesPlaceholder')}
+                  placeholder={mixedNotes ? t('stack.mixedNotes') : t('inspector.notesPlaceholder')}
                   rows={3}
                   style={{ resize: 'vertical', fontFamily: 'inherit' }}
                 />
               </div>
 
               <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.25rem' }}>
-                <button type="button" className="btn btn-secondary" onClick={() => { loadForm(card); setMode('view'); }} style={{ flex: 1 }}>{t('common.cancel')}</button>
-                <button type="submit" className="btn btn-primary" style={{ flex: 2 }}>{t('inspector.saveChanges')}</button>
+                <button type="button" className="btn btn-secondary" onClick={() => { setScope({ ids: null, count: null }); loadForm(card); setMode('view'); }} style={{ flex: 1 }}>{t('common.cancel')}</button>
+                <button type="submit" className="btn btn-primary" disabled={busy} style={{ flex: 2 }}>
+                  {editingCount > 1 ? t('stack.saveCopies', { count: editingCount }) : t('inspector.saveChanges')}
+                </button>
               </div>
             </form>
           ) : (
@@ -790,7 +1039,16 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
                       NM price with nothing to explain it, and beats inventing a
                       condition multiplier, which would be a made-up number wearing
                       the same styling as a real one. */}
-                  {!(activeCard.market_value > 0) && condition && condition !== 'Near Mint' && (
+                  {/* No source prices a played copy. Valued by condition (Settings), the
+                      copy is worth a share of the Near Mint price, and says which; not
+                      valued that way, the Near Mint price stands and says so. */}
+                  {conditionOff > 0 ? (
+                    <div style={{ fontSize: '0.62rem', color: 'var(--text-secondary)', marginTop: '0.1rem', lineHeight: 1.35 }}>
+                      {t('inspector.valuedAt', { price: priceText(copyWorth, activeCard.price_currency), pct: conditionOff, condition: conditionLabel(t, condition) })}
+                    </div>
+                  ) : Number(flags.proxy) ? (
+                    <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', marginTop: '0.1rem', lineHeight: 1.35 }}>{t('copyFlag.proxyHint')}</div>
+                  ) : !(activeCard.market_value > 0) && !valuation.byCondition && condition && condition !== 'Near Mint' && (
                     <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', marginTop: '0.1rem', lineHeight: 1.35 }}>
                       {t('inspector.priceNearMintOnly', { condition: conditionLabel(t, condition) })}
                     </div>
@@ -801,7 +1059,52 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
                   <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-strong)', marginTop: '0.15rem' }}>
                     {priceText(activeCard.purchase_price)}
                   </div>
+                  {stackTotals && (
+                    <div style={{ fontSize: '0.62rem', color: 'var(--text-secondary)', marginTop: '0.1rem', lineHeight: 1.35 }}>
+                      {t('stack.totals', { count: copies.length, value: priceText(stackTotals.value, activeCard.price_currency), paid: priceText(stackTotals.paid) })}
+                    </div>
+                  )}
                 </div>
+              </div>
+
+              {/* The copies inside a stack, and the answer to "only one of these is
+                  foil": split it off and edit just it. */}
+              {isStack && (
+                <StackCopies copies={copies || []} game={activeCard.game || activeCard.supertype} busy={busy}
+                  onAdjust={adjustGroup}
+                  onEditGroup={(group) => startEdit(group.ids)}
+                  onSplit={(ids, n) => startEdit(ids, n)} />
+              )}
+
+              {/* For trade: a toggle on one copy, a count on a stack. */}
+              {isStack && copies && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  <span style={{ flex: 1 }}>{t('stack.forTrade', { count: tradeCount, total: copies.length })}</span>
+                  <button type="button" className="btn btn-secondary btn-icon-only" disabled={busy || tradeCount === 0} onClick={() => setTradeCount(-1)}
+                    aria-label={t('stack.tradeFewer')} title={t('stack.tradeFewer')} style={{ width: 26, height: 26, padding: 0 }}><Minus size={12} /></button>
+                  <button type="button" className="btn btn-secondary btn-icon-only" disabled={busy || tradeCount >= copies.length} onClick={() => setTradeCount(1)}
+                    aria-label={t('stack.tradeMore')} title={t('stack.tradeMore')} style={{ width: 26, height: 26, padding: 0 }}><Plus size={12} /></button>
+                </div>
+              )}
+
+              {/* Tags on these copies: the ones every copy carries, the ones only some do. */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                  <Tag size={13} style={{ color: 'var(--text-muted)' }} aria-hidden="true" />
+                  {sharedTags.length === 0 && someTags.length === 0 && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('tags.noneOnCard')}</span>}
+                  {sharedTags.map(id => tagById.get(id) && (
+                    <span key={id} style={{ ...tagChipStyle(tagById.get(id).color), borderRadius: '999px', padding: '0.1rem 0.55rem', fontSize: '0.72rem', fontWeight: 600 }}>{tagById.get(id).name}</span>
+                  ))}
+                  {someTags.map(id => tagById.get(id) && (
+                    <span key={id} title={t('tags.onSome')} style={{ border: '1px dashed var(--border-glass-hover)', borderRadius: '999px', padding: '0.1rem 0.55rem', fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{tagById.get(id).name}</span>
+                  ))}
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditingTags(v => !v)} aria-expanded={editingTags}>
+                    {t(editingTags ? 'common.close' : 'tags.edit')}
+                  </button>
+                </div>
+                {editingTags && (
+                  <TagPicker tags={allTags} value={sharedTags} onChange={saveTags} onCreate={createTag} showToast={showToast} compact />
+                )}
               </div>
 
               {/* Marketplace links. "View on TCGplayer" now means the card's own
@@ -867,6 +1170,12 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
                 <div><span style={{ color: 'var(--text-muted)' }}>{t('inspector.specPrinting')}</span> <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{printingLabel(t, activeCard.printing, activeCard.game || activeCard.supertype)}</span></div>
                 <div><span style={{ color: 'var(--text-muted)' }}>{t('inspector.specLanguage')}</span> <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{activeCard.language}</span></div>
                 <div><span style={{ color: 'var(--text-muted)' }}>{t('inspector.specSupertype')}</span> <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{activeCard.supertype}</span></div>
+                {FLAG_NAMES.some(f => Number(activeCard[f])) && (
+                  <div style={{ gridColumn: '1 / -1' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>{t('copyFlag.group')}</span>{' '}
+                    <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{FLAG_NAMES.filter(f => Number(activeCard[f])).map(f => t(`copyFlag.${f}`)).join(', ')}</span>
+                  </div>
+                )}
               </div>
 
               {activeCard.sealed_unit_id != null && activeCard.sealed_product_name && (
@@ -938,59 +1247,19 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
                 </button>
               )}
 
-              {/* Right card, wrong set: re-file this copy under another printing. */}
-              {printings ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                    {printingsTotal
-                      ? t('inspector.printingsCapped', { n: printings.length, total: printingsTotal, name: activeCard.name })
-                      : t('scan.allPrintings', { n: printings.length, name: activeCard.name })}
-                  </div>
-                  {printings.length > PRINTINGS_PAGE && (
-                    <input
-                      type="search"
-                      className="input-control"
-                      value={printingsFilter}
-                      onChange={(e) => { setPrintingsFilter(e.target.value); setPrintingsShown(PRINTINGS_PAGE); }}
-                      placeholder={t('inspector.filterPrintings')}
-                      aria-label={t('inspector.filterPrintings')}
-                      style={{ fontSize: '0.75rem', padding: '0.35rem 0.5rem' }}
-                    />
-                  )}
-                  {visiblePrintings.length === 0 && (
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{t('scan.noSetMatches')}</div>
-                  )}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(90px, 1fr))', gap: '0.6rem', maxHeight: '280px', overflowY: 'auto', padding: '0.25rem' }}>
-                    {visiblePrintings.slice(0, printingsShown).map(p => (
-                      <div key={p.id} className="tcg-card" role="button" tabIndex={0} onClick={() => handleChangePrinting(p)} onKeyDown={onActivateKey(() => handleChangePrinting(p))} style={{ cursor: 'pointer' }}>
-                        <div className="tcg-card-inner" style={{ border: '1px solid var(--border-glass-hover)' }}>
-                          <CardImage card={p} className="tcg-card-image" loading="lazy" decoding="async" />
-                        </div>
-                        <div className="tcg-card-info" style={{ textAlign: 'center', marginTop: '0.35rem' }}>
-                          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>#{p.number}</div>
-                          <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>{p.set_name}</div>
-                          <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--accent-yellow)' }}><Price value={p.price_trend} currency={p.price_currency} /></div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  {visiblePrintings.length > printingsShown && (
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPrintingsShown(n => n + PRINTINGS_PAGE)}>
-                      {t('scan.seeMoreMatches', { n: Math.min(PRINTINGS_PAGE, visiblePrintings.length - printingsShown) })}
-                    </button>
-                  )}
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPrintings(null)}>{t('common.cancel')}</button>
-                </div>
+              {/* Right card, wrong set: re-file these copies under another printing. */}
+              {pickingPrinting ? (
+                <PrintingPicker card={{ ...activeCard, card_id: activeCard.card_id || activeCard.id }} showToast={showToast}
+                  onPick={handleChangePrinting} onCancel={() => setPickingPrinting(false)} />
               ) : (
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  onClick={findOtherPrintings}
-                  disabled={findingPrintings}
+                  onClick={() => setPickingPrinting(true)}
                   style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem' }}
                 >
-                  {findingPrintings ? <RefreshCw size={14} className="spin" /> : <Layers size={14} />}
-                  <span>{findingPrintings ? t('scan.fetchingCandidates') : t('scan.changePrinting')}</span>
+                  <Layers size={14} />
+                  <span>{isStack ? t('stack.changePrinting', { count: members.length }) : t('scan.changePrinting')}</span>
                 </button>
               )}
 
@@ -1030,10 +1299,25 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
                 </div>
               )}
 
+              <CopyHistory entryId={targetEntryId} game={activeCard.game || activeCard.supertype} />
+
+              {/* Deleting from a stack asks which: the popup used to delete one copy of
+                  four with a confirm that read like it meant the card. */}
+              {deleteChoice && (
+                <div role="alertdialog" aria-label={t('stack.deleteWhich')} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', border: '1px solid var(--accent-red)', borderRadius: 'var(--radius-sm)', padding: '0.7rem' }}>
+                  <strong style={{ fontSize: '0.85rem', color: 'var(--text-strong)' }}>{t('stack.deleteWhich')}</strong>
+                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <button type="button" className="btn btn-danger btn-sm" onClick={() => deleteCopies(false)}>{t('stack.deleteOne')}</button>
+                    <button type="button" className="btn btn-danger btn-sm" onClick={() => deleteCopies(true)}>{t('stack.deleteAll', { count: members.length })}</button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDeleteChoice(false)}>{t('common.cancel')}</button>
+                  </div>
+                </div>
+              )}
+
               {/* Main Actions Row: Edit Card + Icon buttons for Favorite & Delete */}
               <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.25rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => setMode('edit')}>
-                  {t('inspector.editCard')}
+                <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => startEdit()}>
+                  {isStack ? t('stack.editAll', { count: members.length }) : t('inspector.editCard')}
                 </button>
 
                 <AddToDeckSelect
