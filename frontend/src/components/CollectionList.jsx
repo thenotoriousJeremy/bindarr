@@ -967,7 +967,7 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
           </div>
         )}
         <div style={{ marginTop: '0.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <ScryfallSyntaxHelp context="collection" />
+          <ScryfallSyntaxHelp context="collection" game={gameFilter} />
           <SavedViews current={viewConfig} onApply={applyView} showToast={showToast} />
         </div>
 

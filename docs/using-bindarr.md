@@ -1,11 +1,49 @@
 # Using Bindarr
 
+- [Managing your collection](#managing-your-collection)
 - [Importing a collection](#importing-a-collection)
 - [Decks](#decks)
 - [Binders and boxes](#binders-and-boxes)
 - [Sealed product](#sealed-product)
 - [Trades and gifts](#trades-and-gifts)
 - [API access](#api-access)
+
+## Managing your collection
+
+Bindarr keeps every physical copy as its own entry, and the collection shows copies of the same card as one stack. Slabs and different languages never share a stack. A stack that mixes finishes or conditions says so on its tile: **+1 FOIL**, or **Mix** for conditions.
+
+**Changing some copies of a stack.** Open the stack. The card's popup lists the copies inside it, grouped by finish, condition, language, grade and container:
+
+- **−** and **+** remove one copy like a group (to the trash) or add one more like it.
+- **Edit these** edits just that group.
+- **Split** (or **Split off…** for the whole stack) asks how many copies, then edits only those. To make one of four copies foil: Split, 1, set the printing to Foil, save.
+- **Edit all N copies** edits the whole stack. Fields where the copies differ show **Mixed** and stay as they are unless you change them.
+
+On a stack, **For trade** is a count ("2 of 4") with − and +, Favorite marks every copy, and Delete asks whether to delete one copy or all of them.
+
+**Editing many cards at once.** Press **Select** (or long-press a card). A tap selects a whole stack; − and + on it select fewer or more. **Select spares** picks the copies past a playset of each card (4 in most games, 3 in Yu-Gi-Oh!, Flesh and Blood, Star Wars: Unlimited and Riftbound). **Edit…** changes any field on all of them: condition, finish, language, price paid, value, notes, for trade, favorite, signed/altered/misprint/proxy, date added, container, tags, grading, or another printing of the same card. The dialog says how many copies will change and which will be skipped, such as a finish a game doesn't have. Storage's selection bars have **Edit…** too.
+
+**Undo.** Every edit, bulk or single, can be undone from its toast. Undo puts each field back unless that copy has been changed again since. A card's popup shows its history under **History**.
+
+**Tags.** **Tags** in the collection header creates, renames, recolours and deletes tags. Tag cards from a card's popup or with **Edit…**. A tag can be shared: with sharing on (Settings), it gets a public link listing just those cards.
+
+**Views.** Gallery, list or **table**. The table has columns you choose, sorting by any column, and in-place editing of finish, condition, language, quantity and price paid. The screen remembers its search, filters, sort and view; **Save view…** names one, and saved views sync between your devices.
+
+**Finding cards.** Filters include tags, flags, price paid, gain, date added, in a deck or in none, and at least N copies. Sorts include condition, price paid and gain. The search box also takes search terms, in every game:
+
+| Term | Finds |
+| --- | --- |
+| `cond:lp`, `cond>=lp`, `cond<nm` | A condition, or better / worse than one (nm, lp, mp, hp, dmg) |
+| `finish:foil`, `finish:reverse`, `finish:etched` | One finish (normal, foil, reverse, etched, 1st, promo) |
+| `is:foil`, `is:trade`, `is:fav`, `is:graded`, `is:proxy`, `is:signed`, `is:unsorted` | Copies marked that way (also altered, misprint, filed, etched, reverse, 1st) |
+| `qty>=4` | Stacks of at least four copies |
+| `paid>5`, `value<1`, `gain>10` | Price paid, value, or value less price paid |
+| `note:signed`, `tag:"trade box"`, `box:binder` | Text in the notes, a tag, or text in the container's name |
+| `added>=2026-01-01`, `added<30d` | Added on or after a date, or within the last 30 days (d, w, m, y) |
+
+Terms combine (`cond<nm is:trade`), `-` negates one (`-is:graded`), and `or` and parentheses work as on Scryfall. Magic's own Scryfall terms (`t:creature c:g cmc<=3`) still work for Magic cards.
+
+**Value.** A copy is valued at its finish's market price. By default a played copy is worth a share of the Near Mint price (Lightly Played 85%, Moderately Played 75%, Heavily Played 60%, Damaged 40%), and a proxy is worth nothing. A card added without a price paid is recorded at that day's value, so its gain starts at zero.
 
 ## Importing a collection
 
