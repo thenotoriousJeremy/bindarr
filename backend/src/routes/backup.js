@@ -44,6 +44,7 @@ const express = require('express');
 const db = require('../db');
 const cardApi = require('../utils/cardApi');
 const { wantCards } = require('../utils/defaultWishlist');
+const { boardOf } = require('../utils/deckBoards');
 
 const router = express.Router();
 
@@ -496,10 +497,13 @@ router.post('/backup/restore', async (req, res) => {
       for (const row of list('decks')) {
         deckMap.set(row.id, await insert(shape.decks, row, { user_id: uid }));
       }
+      // A card's board comes back as it was. A backup from before sideboards has
+      // none, and every card in it was the main deck's; a board this schema does
+      // not know is read as the main deck rather than losing the card to the CHECK.
       for (const row of list('deck_cards')) {
         const deckId = deckMap.get(row.deck_id);
         if (deckId == null || !(await cardKnown(row.card_id))) continue;
-        await insert(shape.deck_cards, row, { deck_id: deckId }, 'INSERT OR IGNORE');
+        await insert(shape.deck_cards, row, { deck_id: deckId, board: boardOf(row.board) }, 'INSERT OR IGNORE');
       }
       // Lists after decks: a deck's missing-cards list points at the deck. Items
       // naming a card the backup could not supply are skipped, as copies are.

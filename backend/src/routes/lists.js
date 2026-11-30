@@ -524,8 +524,9 @@ router.post('/lists/:id/items/:itemId/acquire', async (req, res) => {
 
 // The copies a deck needs that the collection does not hold, counted exactly as
 // the deck page counts them (GET /decks/:id missing_qty): utils/deckAllocation's
-// plan, so a deck that accepts any printing counts the user's other printings,
-// and a copy another checked-out deck holds is not there to be used.
+// plan, so a deck that accepts any printing counts the user's other printings, a
+// copy another checked-out deck holds is not there to be used, and the sideboard's
+// cards are wanted with the deck's.
 async function deckShortfall(deck, userId) {
   const availability = await deckAvailability(deck, userId);
   return [...availability.values()]
@@ -599,10 +600,12 @@ router.post('/decks/:id/add-to-collection', async (req, res) => {
     if (locationId !== null && !(await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [locationId, req.user.id]))) {
       return res.status(400).json({ error: 'Invalid location ID' });
     }
+    // The sideboard's copies too: they came in the box. A card in both boards is
+    // one add of all its copies.
     const cards = await db.all(
-      `SELECT dc.card_id, dc.quantity, cc.language, cc.game
+      `SELECT dc.card_id, SUM(dc.quantity) AS quantity, cc.language, cc.game
          FROM deck_cards dc JOIN card_cache cc ON cc.id = dc.card_id
-        WHERE dc.deck_id = ? ORDER BY cc.name COLLATE NOCASE`, [deck.id]
+        WHERE dc.deck_id = ? GROUP BY dc.card_id ORDER BY cc.name COLLATE NOCASE`, [deck.id]
     );
     if (cards.length === 0) return res.status(400).json({ error: 'This deck has no cards.' });
 

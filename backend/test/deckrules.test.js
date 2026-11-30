@@ -12,6 +12,7 @@ process.env.DEFAULT_ADMIN_PASSWORD = 'test-admin-password';
 
 const db = require('../src/db');
 const { validateDeckAddition, loadRules } = require('../src/utils/deckRules');
+const GAMES = require('../../shared/games.json');
 
 // Card rows shaped the way scryfallApi.normalizeCard stores them: the whole type
 // line split into words in `subtypes`, colour identity as colour names.
@@ -23,6 +24,7 @@ const mtg = (name, line, { identity = [], text = '', oracle = null, id = null } 
 });
 const inDeck = (card, quantity = 1, extra = {}) => ({ ...card, quantity, ...extra });
 const commander = (card) => inDeck(card, 1, { is_commander: 1 });
+const side = (card, quantity = 1) => inDeck(card, quantity, { board: 'side' });
 
 const FOREST = mtg('Forest', 'Basic Land — Forest', { identity: ['Green'] });
 const SNOW_ISLAND = mtg('Snow-Covered Island', 'Basic Snow Land — Island', { identity: ['Blue'] });
@@ -297,6 +299,83 @@ async function testRuleTable() {
       assert.deepStrictEqual([R.supportsAnyPrinting('pokemon'), R.defaultAnyPrinting('pokemon')], [false, false]);
       assert.deepStrictEqual([R.defaultAnyPrinting('mtg'), R.defaultAnyPrinting('lorcana')], [true, true]);
     }],
+
+    // --- Sideboards (#200): how big is the game registry's, read by sideboardRule ---
+    ['the registry gives each format its sideboard', () => {
+      const rule = (game, format) => R.sideboardRule(GAMES.find(g => g.value === game).deck.sideboard, R.rulesFor(game, format).format);
+      assert.deepStrictEqual(rule('mtg', 'Modern'), { max: 15, companionOnly: false });
+      assert.deepStrictEqual(rule('mtg', 'Commander / EDH'), { max: 1, companionOnly: true });
+      assert.deepStrictEqual(rule('mtg', 'EDH'), { max: 1, companionOnly: true }, 'an old spelling of the format');
+      assert.deepStrictEqual(rule('mtg', 'Brawl'), { max: 1, companionOnly: true });
+      assert.deepStrictEqual(rule('mtg', 'Kitchen Table'), { max: 15, companionOnly: false }, 'an unknown format: the game\'s');
+      assert.deepStrictEqual(rule('yugioh', 'Advanced'), { max: 15, companionOnly: false });
+      assert.deepStrictEqual(rule('swu', 'Premier'), { max: 10, companionOnly: false });
+      assert.deepStrictEqual(rule('swu', 'Twin Suns'), { max: 0, companionOnly: false });
+      assert.deepStrictEqual(rule('riftbound', 'Constructed'), { max: 10, companionOnly: false });
+      assert.deepStrictEqual(rule('riftbound', 'Casual'), { max: null, companionOnly: false });
+      for (const game of ['pokemon', 'lorcana', 'onepiece', 'digimon', 'fab', 'gundam']) assert.strictEqual(rule(game, ''), null, game);
+      assert.deepStrictEqual([R.offersSideboard(rule('mtg', 'Modern')), R.offersSideboard(rule('swu', 'Twin Suns')), R.offersSideboard(null)], [true, false, false]);
+    }],
+    ['every format the registry names a sideboard for is one the rules know', () => {
+      for (const g of GAMES) {
+        for (const format of Object.keys((g.deck.sideboard && g.deck.sideboard.formats) || {})) {
+          assert.ok(R.formatNames(g.value).includes(format), `${g.value}: ${format}`);
+        }
+      }
+    }],
+    ['the sideboard never counts toward the deck\'s size', () => {
+      const deck = [...sixtyBolts, side(COUNTERSPELL, 4), side(ELVES, 4)];
+      assert.deepStrictEqual(codes(R.deckWarnings({ game: 'mtg', format: 'Modern', cards: deck, sideboard: { max: 15 } })), []);
+      assert.deepStrictEqual(codes(warn('Commander / EDH', [...commanderDeck(KRENKO, [], MOUNTAIN), side(BOLT, 1)])), [],
+        'a 100-card Commander deck is 100 with a card outside it');
+    }],
+    ['copies count the deck and its sideboard together', () => {
+      const w = warn('Modern', [...sixtyBolts.slice(1), inDeck(BOLT, 3), inDeck(FOREST, 1), side(BOLT, 2)]);
+      assert.deepStrictEqual(w, [{ code: 'copy_limit', name: 'Lightning Bolt', count: 5, limit: 4 }]);
+      assert.deepStrictEqual(codes(warn('Modern', [...sixtyBolts, side(FOREST, 15)])), [], 'basics stay unlimited in a sideboard');
+    }],
+    ['a sideboard over the format\'s size is a warning; at it, none', () => {
+      const sb = { max: 15, companionOnly: false };
+      const fifteen = Array.from({ length: 5 }, (_, i) => side(mtg(`Side ${i}`, 'Instant'), 3));
+      assert.deepStrictEqual(codes(R.deckWarnings({ game: 'mtg', format: 'Modern', cards: [...sixtyBolts, ...fifteen], sideboard: sb })), []);
+      assert.deepStrictEqual(R.deckWarnings({ game: 'mtg', format: 'Modern', cards: [...sixtyBolts, ...fifteen, side(FOREST, 1)], sideboard: sb }),
+        [{ code: 'sideboard_size', max: 15, count: 16 }]);
+      assert.deepStrictEqual(R.deckWarnings({ game: 'swu', format: 'Twin Suns', cards: [side({ name: 'X', game: 'swu', supertype: 'Unit' }, 2)], sideboard: { max: 0 } })
+        .filter(x => x.code.startsWith('sideboard')), [{ code: 'sideboard_size', max: 0, count: 2 }]);
+      assert.deepStrictEqual(codes(R.deckWarnings({ game: 'mtg', format: 'Modern', cards: [...sixtyBolts, side(FOREST, 40)] })), [],
+        'a format with no known sideboard says nothing about one');
+    }],
+    ['Commander keeps a companion outside the deck, and nothing else', () => {
+      const LURRUS = mtg('Lurrus of the Dream-Den', 'Legendary Creature — Cat Nightmare', { identity: ['White', 'Black'],
+        text: 'Companion — Each permanent card in your starting deck has mana value 2 or less. (If this card is your chosen companion, you may put it into your hand from outside the game for {3} as a sorcery.)\nLifelink' });
+      const JEGANTHA = mtg('Jegantha, the Wellspring', 'Legendary Creature — Elemental Elk', { identity: ['Red'],
+        text: 'Companion — No card in your starting deck has more than one of the same mana symbol in its mana cost.\n{T}: Add {W}{U}{B}{R}{G}.' });
+      const sb = R.sideboardRule(GAMES.find(g => g.value === 'mtg').deck.sideboard, 'Commander / EDH');
+      const edh = (extra) => R.deckWarnings({ game: 'mtg', format: 'Commander / EDH', cards: [...commanderDeck(KRENKO, [], MOUNTAIN), ...extra], sideboard: sb });
+      assert.strictEqual(R.isCompanion(LURRUS), true);
+      assert.strictEqual(R.isCompanion(KRENKO), false);
+      assert.deepStrictEqual(edh([side(JEGANTHA)]), [], 'one companion, in the colours');
+      assert.deepStrictEqual(edh([side(BOLT)]), [{ code: 'sideboard_not_companion', names: ['Lightning Bolt'] }]);
+      assert.deepStrictEqual(codes(edh([side(JEGANTHA), side(GOBLIN)])), ['sideboard_size', 'sideboard_not_companion']);
+      assert.deepStrictEqual(edh([side(LURRUS)]), [{ code: 'color_identity', identity: ['R'], cards: [{ name: 'Lurrus of the Dream-Den', colors: ['W', 'B'] }] }],
+        'a companion keeps to the commander\'s colours');
+      assert.deepStrictEqual(edh([side({ ...JEGANTHA, oracle_text: null })]), [], 'a card whose text is not cached is not judged');
+      const twice = R.deckWarnings({ game: 'mtg', format: 'Commander / EDH', cards: [...commanderDeck(KRENKO, [inDeck(SOL_RING)], MOUNTAIN), side(SOL_RING)] });
+      assert.deepStrictEqual(twice.filter(x => x.code === 'copy_limit'), [{ code: 'copy_limit', name: 'Sol Ring', count: 2, limit: 1 }],
+        'singleton counts the card outside the deck too');
+    }],
+    ['a sideboard card never leads the deck', () => {
+      const w = warn('Commander / EDH', [{ ...side(KRENKO), is_commander: 1 }, inDeck(MOUNTAIN, 99)]);
+      assert.ok(codes(w).includes('commander_missing'));
+    }],
+    ['Riftbound: the sideboard counts toward the copy limit, not the Main Deck', () => {
+      const rb = (name, supertype, extra = {}) => ({ id: `riftbound-${name}`, name, supertype, subtypes: [], game: 'riftbound', ...extra });
+      const unit = rb('Jinx - Rebel', 'Unit');
+      const base = [inDeck(rb('Jinx - Loose Cannon', 'Legend', { subtypes: ['Champion'] })), inDeck(unit, 2)];
+      const w = R.deckWarnings({ game: 'riftbound', format: 'Constructed', cards: [...base, side(unit, 2)] });
+      assert.deepStrictEqual(w.filter(x => x.code === 'rb_tooManyCopies'), [{ code: 'rb_tooManyCopies', name: 'Jinx - Rebel', count: 4, max: 3 }]);
+      assert.strictEqual(w.find(x => x.code === 'rb_mainDeckSize').count, 2, 'the Main Deck is the main deck\'s cards');
+    }],
   ];
 
   for (const [name, check] of cases) {
@@ -327,9 +406,10 @@ async function own(userId, cardId, copies) {
 async function deck(userId, format, anyPrinting = 0) {
   return (await db.run(`INSERT INTO decks (name, game, format, any_printing, user_id) VALUES (?, 'mtg', ?, ?, ?)`, [format, format, anyPrinting, userId])).lastID;
 }
-const put = (deckId, cardId, quantity) => db.run(
-  `INSERT INTO deck_cards (deck_id, card_id, quantity) VALUES (?, ?, ?) ON CONFLICT(deck_id, card_id) DO UPDATE SET quantity = excluded.quantity`,
-  [deckId, cardId, quantity]
+const put = (deckId, cardId, quantity, board = 'main') => db.run(
+  `INSERT INTO deck_cards (deck_id, card_id, board, quantity) VALUES (?, ?, ?, ?)
+   ON CONFLICT(deck_id, card_id, board) DO UPDATE SET quantity = excluded.quantity`,
+  [deckId, cardId, board, quantity]
 );
 
 async function testEnforcement() {
@@ -374,6 +454,25 @@ async function testEnforcement() {
   const over = await check(anyDeck, ringC21.id, 4);
   assert.strictEqual(over.ok, false, 'printings listed together share the copies owned');
   assert.match(over.error, /only own 5 copies/);
+
+  // #200: the sideboard. Its copies come out of the same collection and count
+  // toward the same copy limit as the deck's.
+  const sideCheck = (deckId, cardId, newQty) => validateDeckAddition({ deckId, userId, cardId, newQty, board: 'side' });
+  const burn = await deck(userId, 'Modern');
+  await put(burn, BREEDING_POOL.id, 3);
+  assert.strictEqual((await sideCheck(burn, BREEDING_POOL.id, 1)).ok, true, 'a fourth copy in the sideboard');
+  const fifth = await sideCheck(burn, BREEDING_POOL.id, 2);
+  assert.strictEqual(fifth.ok, false, 'four owned: three in the deck leave one for the sideboard');
+  assert.match(fifth.error, /only own 4 copies/);
+  await own(userId, BREEDING_POOL.id, 2);
+  const limited = await sideCheck(burn, BREEDING_POOL.id, 2);
+  assert.strictEqual(limited.ok, false, 'six owned, but the deck and sideboard share the limit of four');
+  assert.match(limited.error, /more than 4 copies of Breeding Pool/);
+  await put(burn, BREEDING_POOL.id, 1, 'side');
+  assert.strictEqual((await check(burn, BREEDING_POOL.id, 4)).ok, false, 'the deck sees the sideboard\'s copy too');
+  assert.strictEqual((await check(burn, BREEDING_POOL.id, 3)).ok, true, 'setting the same count is no addition');
+  assert.strictEqual((await sideCheck(burn, BREEDING_POOL.id, 1)).ok, true, 'the sideboard row keeps its own count');
+  assert.strictEqual((await sideCheck(burn, FOREST.id, 15)).ok, true, 'basics are unlimited in the sideboard too');
 }
 
 async function main() {

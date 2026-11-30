@@ -215,11 +215,15 @@ router.post('/import', importLimiter, async (req, res) => {
       }
       if (toDeck) {
         const commander = (deck.boards.commander || []).length > 0 || /commander/i.test(deck.type);
+        // MTGJSON's boards become the deck's: its commander leads the main deck, and
+        // its sideBoard is the sideboard, which the deck's size does not count.
+        const boardOf = (e) => (e.board === 'sideBoard' ? 'side' : 'main');
+        const mainCopies = entries.reduce((n, e) => n + (boardOf(e) === 'main' ? e.count : 0), 0);
         const result = await db.run(
           `INSERT INTO decks (name, description, game, format, category, target_size, user_id)
            VALUES (?, ?, 'mtg', ?, 'Casual', ?, ?)`,
           [name, `${deck.type} · ${deck.code}${deck.releaseDate ? ` · ${deck.releaseDate}` : ''}`,
-            commander ? 'Commander / EDH' : 'Standard', copies, req.user.id]
+            commander ? 'Commander / EDH' : 'Standard', mainCopies || copies, req.user.id]
         );
         deckId = result.lastID;
         // Not through validateDeckAddition: a precon is a list of what the box
@@ -229,9 +233,10 @@ router.post('/import', importLimiter, async (req, res) => {
           const cardId = resolved.get(e);
           if (!cardId) continue;
           await db.run(
-            `INSERT INTO deck_cards (deck_id, card_id, quantity) VALUES (?, ?, ?)
-             ON CONFLICT(deck_id, card_id) DO UPDATE SET quantity = quantity + excluded.quantity`,
-            [deckId, cardId, e.count]
+            `INSERT INTO deck_cards (deck_id, card_id, board, quantity, is_commander) VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT(deck_id, card_id, board) DO UPDATE SET
+               quantity = quantity + excluded.quantity, is_commander = MAX(is_commander, excluded.is_commander)`,
+            [deckId, cardId, boardOf(e), e.count, e.board === 'commander' ? 1 : 0]
           );
         }
       }

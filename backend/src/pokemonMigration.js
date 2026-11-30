@@ -31,6 +31,7 @@ const cardApi = require('./utils/cardApi');
 const pokemonProvider = require('./utils/pokemonProvider');
 const idMap = require('./utils/pokemonIdMap');
 const { cacheNormalizedCards } = require('./utils/cardCache');
+const { boardOf } = require('./utils/deckBoards');
 
 // A preview is what the admin confirmed; an hour later the data under it has
 // moved on enough that apply should ask for a fresh one.
@@ -545,26 +546,30 @@ async function rekeyCollection(runId) {
   return { rekeyed: changes };
 }
 
-// (deck_id, card_id) is the primary key, so a deck that already lists the target
-// card takes the old row's copies onto it — the one place quantities are added,
-// because the schema leaves no other way to keep both. Journaled with both
-// before-images so an undo can split them again.
+// (deck_id, card_id, board) is the primary key, so a deck that already lists the
+// target card in the same board (its main deck, or its sideboard) takes the old
+// row's copies onto it — the one place quantities are added, because the schema
+// leaves no other way to keep both. Journaled with both before-images and the
+// board so an undo can split them again.
 async function rekeyDeckCards(runId) {
-  const pairs = `FROM deck_cards o JOIN ${MAP} m ON m.old_id = o.card_id JOIN deck_cards n ON n.deck_id = o.deck_id AND n.card_id = m.new_id`;
+  const pairs = `FROM deck_cards o JOIN ${MAP} m ON m.old_id = o.card_id
+    JOIN deck_cards n ON n.deck_id = o.deck_id AND n.board = o.board AND n.card_id = m.new_id`;
   await db.run(`INSERT INTO pokemon_id_migration_undo (run_id, tbl, action, ref, old_id, new_id, data)
     SELECT ?, 'deck_cards', 'merge', o.deck_id, o.card_id, m.new_id,
-           json_object('old_quantity', o.quantity, 'old_checked_out', o.checked_out, 'new_quantity', n.quantity, 'new_checked_out', n.checked_out)
+           json_object('board', o.board, 'old_quantity', o.quantity, 'old_checked_out', o.checked_out,
+                       'new_quantity', n.quantity, 'new_checked_out', n.checked_out)
     ${pairs}`, [runId]);
-  const merged = await db.all(`SELECT o.deck_id, m.new_id, COALESCE(o.quantity, 1) AS qty, COALESCE(o.checked_out, 0) AS co ${pairs}`);
+  const merged = await db.all(`SELECT o.deck_id, o.board, m.new_id, COALESCE(o.quantity, 1) AS qty, COALESCE(o.checked_out, 0) AS co ${pairs}`);
   for (const r of merged) {
     await db.run(`UPDATE deck_cards SET quantity = COALESCE(quantity, 1) + ?, checked_out = MAX(COALESCE(checked_out, 0), ?)
-      WHERE deck_id = ? AND card_id = ?`, [r.qty, r.co, r.deck_id, r.new_id]);
+      WHERE deck_id = ? AND card_id = ? AND board = ?`, [r.qty, r.co, r.deck_id, r.new_id, r.board]);
   }
   await db.run(`DELETE FROM deck_cards WHERE card_id IN (SELECT old_id FROM ${MAP})
     AND EXISTS (SELECT 1 FROM ${MAP} m JOIN deck_cards n ON n.card_id = m.new_id
-                 WHERE m.old_id = deck_cards.card_id AND n.deck_id = deck_cards.deck_id)`);
-  await db.run(`INSERT INTO pokemon_id_migration_undo (run_id, tbl, action, ref, old_id, new_id)
-    SELECT ?, 'deck_cards', 'rekey', o.deck_id, o.card_id, m.new_id FROM deck_cards o JOIN ${MAP} m ON m.old_id = o.card_id`, [runId]);
+                 WHERE m.old_id = deck_cards.card_id AND n.deck_id = deck_cards.deck_id AND n.board = deck_cards.board)`);
+  await db.run(`INSERT INTO pokemon_id_migration_undo (run_id, tbl, action, ref, old_id, new_id, data)
+    SELECT ?, 'deck_cards', 'rekey', o.deck_id, o.card_id, m.new_id, json_object('board', o.board)
+      FROM deck_cards o JOIN ${MAP} m ON m.old_id = o.card_id`, [runId]);
   const { changes } = await db.run(`UPDATE deck_cards SET card_id = (SELECT m.new_id FROM ${MAP} m WHERE m.old_id = deck_cards.card_id)
     WHERE card_id IN (SELECT old_id FROM ${MAP})`);
   return { rekeyed: changes, merged: merged.length };
@@ -909,27 +914,30 @@ async function undoDeckCards(runId) {
   const rows = await db.all(`SELECT * FROM pokemon_id_migration_undo WHERE run_id = ? AND tbl = 'deck_cards' ORDER BY id`, [runId]);
   for (const u of rows) {
     const deckId = Number(u.ref);
-    const cur = await db.get(`SELECT quantity, checked_out FROM deck_cards WHERE deck_id = ? AND card_id = ?`, [deckId, u.new_id]);
+    const d = u.data ? JSON.parse(u.data) : {};
+    // The board the row was in: a run journaled before sideboards has none, and
+    // every deck card was the main deck's then.
+    const board = boardOf(d.board);
+    const cur = await db.get(`SELECT quantity, checked_out FROM deck_cards WHERE deck_id = ? AND card_id = ? AND board = ?`, [deckId, u.new_id, board]);
     if (!cur) { skipped++; continue; }
     const q = cur.quantity == null ? 1 : cur.quantity;
     let oldQty = q, newQty = 0, oldOut = cur.checked_out, newOut = cur.checked_out;
     if (u.action === 'merge') {
       // Split the merged row back: the old row's copies first, the rest stays.
       // Exact when nothing changed since; never more copies than the row holds.
-      const d = JSON.parse(u.data);
       oldQty = Math.min(d.old_quantity == null ? 1 : d.old_quantity, q);
       newQty = q - oldQty;
       oldOut = d.old_checked_out;
       newOut = d.new_checked_out;
     }
     if (oldQty > 0) {
-      await db.run(`INSERT INTO deck_cards (deck_id, card_id, quantity, checked_out) VALUES (?, ?, ?, ?)
-        ON CONFLICT(deck_id, card_id) DO UPDATE SET quantity = COALESCE(quantity, 1) + excluded.quantity`, [deckId, u.old_id, oldQty, oldOut]);
+      await db.run(`INSERT INTO deck_cards (deck_id, card_id, board, quantity, checked_out) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(deck_id, card_id, board) DO UPDATE SET quantity = COALESCE(quantity, 1) + excluded.quantity`, [deckId, u.old_id, board, oldQty, oldOut]);
     }
     if (newQty > 0) {
-      await db.run(`UPDATE deck_cards SET quantity = ?, checked_out = ? WHERE deck_id = ? AND card_id = ?`, [newQty, newOut, deckId, u.new_id]);
+      await db.run(`UPDATE deck_cards SET quantity = ?, checked_out = ? WHERE deck_id = ? AND card_id = ? AND board = ?`, [newQty, newOut, deckId, u.new_id, board]);
     } else {
-      await db.run(`DELETE FROM deck_cards WHERE deck_id = ? AND card_id = ?`, [deckId, u.new_id]);
+      await db.run(`DELETE FROM deck_cards WHERE deck_id = ? AND card_id = ? AND board = ?`, [deckId, u.new_id, board]);
     }
     restored++;
   }

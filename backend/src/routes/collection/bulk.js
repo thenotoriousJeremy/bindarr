@@ -143,17 +143,18 @@ async function bulkAction(req, res) {
 
         let added = 0;
         const rejected = [];
+        // Into the main deck; the deck builder moves a card to the sideboard.
         for (const [cardId, totalQty] of totals) {
-          const existing = await db.get(`SELECT quantity FROM deck_cards WHERE deck_id = ? AND card_id = ?`, [deckId, cardId]);
+          const existing = await db.get(`SELECT quantity FROM deck_cards WHERE deck_id = ? AND card_id = ? AND board = 'main'`, [deckId, cardId]);
           const current = existing ? existing.quantity : 0;
           const newQty = current + totalQty;
           // Enforce deck rules (owned cap + the format's copy limit) so this path
           // can't bypass the limits the deck builder enforces.
-          const check = await validateDeckAddition({ deckId, userId: req.user.id, cardId, newQty });
+          const check = await validateDeckAddition({ deckId, userId: req.user.id, cardId, newQty, board: 'main' });
           if (!check.ok) { rejected.push(check.error); continue; }
           await db.run(
-            `INSERT INTO deck_cards (deck_id, card_id, quantity) VALUES (?, ?, ?)
-             ON CONFLICT(deck_id, card_id) DO UPDATE SET quantity = excluded.quantity`,
+            `INSERT INTO deck_cards (deck_id, card_id, board, quantity) VALUES (?, ?, 'main', ?)
+             ON CONFLICT(deck_id, card_id, board) DO UPDATE SET quantity = excluded.quantity`,
             [deckId, cardId, newQty]
           );
           added += totalQty;

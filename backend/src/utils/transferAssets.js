@@ -235,13 +235,15 @@ async function deckState(userId, cardIds) {
   const missing = new Map();
   const free = new Map();
   for (const part of chunks(ids)) {
+    // A deck's copies of a card in both boards, which checkout holds together.
     const needs = await db.all(
       `SELECT dc.card_id, d.name,
-              dc.quantity - COALESCE((SELECT SUM(a.quantity) FROM deck_allocations a
-                                       WHERE a.deck_id = d.id AND a.card_id = dc.card_id), 0) AS missing
+              SUM(dc.quantity) - COALESCE((SELECT SUM(a.quantity) FROM deck_allocations a
+                                            WHERE a.deck_id = d.id AND a.card_id = dc.card_id), 0) AS missing
          FROM decks d
          JOIN deck_cards dc ON dc.deck_id = d.id
-        WHERE d.user_id = ? AND d.checked_out = 1 AND dc.card_id IN (${holes(part)})`,
+        WHERE d.user_id = ? AND d.checked_out = 1 AND dc.card_id IN (${holes(part)})
+        GROUP BY d.id, dc.card_id`,
       [userId, ...part]
     );
     for (const row of needs) {

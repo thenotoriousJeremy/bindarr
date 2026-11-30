@@ -1078,6 +1078,18 @@ async function initDb() {
   await widenCheck('collection', 'printing', require('../../../shared/copyAttributes.mjs').PRINTINGS);
   await widenCheck('external_transactions', 'transaction_type', ['gift', 'trade', 'sale']);
 
+  // --- DECK SIDEBOARDS (#200) ---
+  // A deck card has a board, 'main' or 'side', and a card can be in both, so the
+  // board is part of deck_cards' primary key. SQLite cannot change a key, so a table
+  // made before boards is rebuilt (rebuildTable), each row it had becoming a main
+  // row, which is what every one of them was. After every addColumns call on
+  // deck_cards, which the rebuild would leave columnAdder's record of out of date.
+  const boardColumn = (await all(`PRAGMA table_info(deck_cards)`)).find(c => c.name === 'board');
+  if (!boardColumn || !boardColumn.pk) {
+    await rebuildTable('deck_cards', schema.deck_cards);
+    console.log('Rebuilt deck_cards so that a card can be in both a deck and its sideboard.');
+  }
+
   // --- SEED DATA & MIGRATION TO DEFAULT ADMIN ---
   const userCount = await get(`SELECT COUNT(*) as count FROM users`);
   let adminId = null;
