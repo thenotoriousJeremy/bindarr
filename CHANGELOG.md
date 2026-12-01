@@ -6,6 +6,8 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+## [1.10.4] - 2026-12-01
+
 ### Added
 - **Change some copies of a stack.** A stacked card's popup lists the copies inside it, grouped by finish, condition, language, grade and container, each group with − and +, **Edit these**, **Split** and **Sell**. To make one of four copies foil: Split, 1, set the printing to Foil. **Edit all N copies** edits the whole stack, and fields where the copies differ show **Mixed** and stay as they are unless changed. On a stack, For trade is a count with − and +, and Delete and Sell ask whether to take one copy or all of them (`POST /api/collection/edit` with `entry_ids`, `changes` and an optional `count`).
 - **Edit many copies at once.** **Edit…** in the selection bar (and in Storage's) changes any field on the selected copies: condition, finish, language, price paid, value, notes, for trade, favorite, the new flags, date added, container, tags, grading, or another printing of the same card. It says how many copies will change and which will be skipped, such as a finish a game doesn't have. A tap selects a whole stack, − and + select fewer or more of it, and **Select spares** picks the copies past a playset of each card.
