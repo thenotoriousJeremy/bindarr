@@ -1,5 +1,5 @@
 import { memo, Suspense, useState } from 'react';
-import { TrendingUp, Coins, Library, Trophy, Plus, ArrowUpRight } from 'lucide-react';
+import { TrendingUp, Coins, Library, Trophy, Plus, ArrowUpRight, HandCoins } from 'lucide-react';
 import { getCardDisplayName } from '../utils/langHelper';
 import { priceText, currencySymbol } from '../utils/formatPrice';
 import { useFx } from '../utils/useFx';
@@ -56,7 +56,10 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
   const statsQuery = useApi(`/api/stats?currency=${displayCurrency}${gameFilter ? `&game=${gameFilter}` : ''}`, null, { deps: [shownTrigger] });
   const stats = statsQuery.data || null;
   const loading = statsQuery.loading && !stats;
-  const error = !stats && statsQuery.error ? (statsQuery.error.status ? t('dash.errStats') : statsQuery.error.message) : null;
+  // No status: the request never reached the server (offline, or the browser's own
+  // error text, such as Safari's "FetchEvent.respondWith received an error"), which
+  // says nothing a person can act on.
+  const error = !stats && statsQuery.error ? (statsQuery.error.status ? t('dash.errStats') : t('common.errBackend')) : null;
   const fetchStats = statsQuery.refetch;
 
   const historyQuery = useApi(
@@ -147,6 +150,10 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
   const subtotalText = subtotals.map(([c, v]) => priceText(v, c)).join(' + ');
   const chartHistory = historyData.filter(p => p.value != null);
   const chartSets = sets.filter(s => s.value != null);
+  // What copies sold fetched, less what they cost (sales recorded in Trades &
+  // Gifts): a card of its own beside the unrealized gain, once anything is sold.
+  const realized = summary.realized;
+  const showRealized = !!realized && realized.sold > 0;
 
   return (
     <div>
@@ -154,7 +161,7 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
       <PokemonMigrationNotice onNavigate={onNavigate} />
 
       {/* Metrics Summary Grid */}
-      <div className="metrics-grid">
+      <div className={showRealized ? 'metrics-grid metrics-grid--five' : 'metrics-grid'}>
         {/* Net Worth Card with historical switcher */}
         <div className="glass-panel metric-card accent-networth">
           <div className="metric-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -261,6 +268,8 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
             </div>
           );
         })()}
+
+        {showRealized && <RealizedGainCard realized={realized} />}
 
         {/* Total Cards count */}
         <div className="glass-panel metric-card accent-cards">
@@ -493,6 +502,35 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
           />
         </Suspense>
       )}
+    </div>
+  );
+}
+
+// Realized Gain: what the copies sold fetched, less what they cost (/api/stats
+// summary.realized). Like the unrealized gain, its amounts come only when the
+// collection's value is in the currency prices were typed in; null means not.
+export function RealizedGainCard({ realized }) {
+  const { t, locale } = useT();
+  const money = (n) => (n || 0).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const noRate = realized.gain == null;
+  const isPositive = (realized.gain || 0) >= 0;
+  return (
+    <div className={`glass-panel metric-card ${isPositive ? 'accent-gain-up' : 'accent-gain-down'}`}>
+      <div className="metric-header">
+        <span>{t('sale.realizedGain')}</span>
+        <span className="metric-icon"><HandCoins size={18} /></span>
+      </div>
+      <div className="metric-value" style={noRate ? undefined : { color: isPositive ? 'var(--accent-green)' : 'var(--accent-red)' }}>
+        {noRate ? '—' : `${isPositive ? '+' : '−'}${currencySymbol()}${money(Math.abs(realized.gain))}`}
+      </div>
+      <div className="metric-footer" style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+        <span>
+          {noRate
+            ? t('fx.gainNeedsRate')
+            : t('sale.realizedSold', { count: realized.sold, proceeds: `${currencySymbol()}${money(realized.proceeds)}` })}
+        </span>
+        {!noRate && realized.unknownCost > 0 && <span>{t('sale.realizedNoCost', { count: realized.unknownCost })}</span>}
+      </div>
     </div>
   );
 }

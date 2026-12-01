@@ -14,7 +14,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const express = require('express');
-const { serveFrontend, IMMUTABLE, REVALIDATE } = require('../src/utils/staticCache');
+const { serveFrontend, IMMUTABLE, REVALIDATE, NO_WORKER_META } = require('../src/utils/staticCache');
 
 // http.get rather than fetch. fetch follows the Fetch spec, which adds
 // `Cache-Control: no-cache` to any request carrying If-None-Match — and a
@@ -38,7 +38,8 @@ function request(url, headers = {}) {
 // segment unless given a root, and an install under ~/.local/... served no UI.
 const dist = fs.mkdtempSync(path.join(os.tmpdir(), '.bindarr-staticcache-'));
 const files = {
-  'index.html': '<!doctype html><script type="module" src="/assets/index-Ab12Cd.js"></script>',
+  'index.html': '<!doctype html><html><head><meta charset="UTF-8"></head><script type="module" src="/assets/index-Ab12Cd.js"></script></html>',
+  'sw.js': 'self.addEventListener("fetch", () => {});',
   'assets/index-Ab12Cd.js': 'console.log("bundle")',
   'assets/index-Ab12Cd.js.map': '{}',
   'ort/ort-wasm-simd-threaded.wasm': Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]),
@@ -98,6 +99,38 @@ async function main() {
     const api = await get('/api/no-such-route');
     assert.strictEqual(api.status, 404, 'an unknown /api path falls through instead of getting index.html');
     assert.deepStrictEqual(JSON.parse(api.body.toString()), { error: 'not found' });
+
+    // Normally the real worker, and an index.html that registers it.
+    assert.ok((await get('/sw.js')).body.toString().includes('addEventListener("fetch"'));
+    assert.ok(!(await get('/')).body.toString().includes(NO_WORKER_META));
+
+    // Where the page must run without a worker (our own self-signed HTTPS port,
+    // issue #201): a worker that retires the old one, and an index.html marked so the
+    // page registers none.
+    const bare = express();
+    bare.use(serveFrontend(dist, { noServiceWorker: (req) => req.headers['x-test-no-worker'] === '1' }));
+    const bareServer = await new Promise(resolve => { const s = bare.listen(0, '127.0.0.1', () => resolve(s)); });
+    try {
+      const bareGet = (p) => request(`http://127.0.0.1:${bareServer.address().port}${p}`, { 'x-test-no-worker': '1' });
+      const sw = await bareGet('/sw.js');
+      assert.strictEqual(sw.status, 200);
+      assert.match(sw.headers.get('content-type'), /javascript/);
+      assert.strictEqual(sw.headers.get('cache-control'), REVALIDATE, 'the browser checks it on every update');
+      const body = sw.body.toString();
+      assert.ok(body.includes('self.skipWaiting()'), 'it replaces the old worker at once');
+      assert.ok(body.includes('self.registration.unregister()'));
+      assert.ok(body.includes('caches.delete'));
+      assert.ok(!body.includes("addEventListener('fetch'"), 'nothing goes through it');
+      assert.ok(!/\bfetch\(/.test(body), 'it installs without a request of its own');
+      for (const p of ['/', '/collection', '/decks/12']) {
+        const page = await bareGet(p);
+        assert.strictEqual(page.status, 200, p);
+        assert.strictEqual(page.headers.get('cache-control'), REVALIDATE, p);
+        assert.ok(page.body.toString().includes(`<head>${NO_WORKER_META}<meta charset="UTF-8">`), `${p}: marked, inside <head>`);
+      }
+    } finally {
+      await new Promise(resolve => bareServer.close(resolve));
+    }
   } finally {
     await new Promise(resolve => server.close(resolve));
     fs.rmSync(dist, { recursive: true, force: true });

@@ -27,6 +27,10 @@ const KEYS = {
   import_invalid: 'apiError.importInvalid',
   import_no_match: 'apiError.importNoMatch',
   import_failed: 'apiError.importFailed',
+  import_mapping_invalid: (p) => (p && p.column ? 'importer.errMappingColumn' : 'importer.errMappingInvalid'),
+  import_mapping_incomplete: 'importer.errMappingIncomplete',
+  import_certs_owned: 'importer.errCertsOwned',
+  import_no_copies: 'importer.errNoCopies',
   csv_no_headers: 'apiError.csvNoHeaders',
   manabox_empty: 'apiError.manaboxEmpty',
   manabox_no_match: 'apiError.manaboxNoMatch',
@@ -59,6 +63,17 @@ const KEYS = {
   asset_changed: 'apiError.assetChanged',
   deck_allocated: (p) => (p && p.decks ? 'apiError.deckAllocatedNamed' : 'apiError.deckAllocated'),
   unit_claimed: 'apiError.unitClaimed',
+  // Adding and editing copies, their history, tags, saved views and valuation
+  // (routes/collection, setCompletion.js, tags.js, views.js, auth.js settings).
+  printing_not_in_game: 'apiError.printingNotInGame',
+  edit_failed: 'apiError.editFailed',
+  undo_not_found: 'apiError.undoNotFound',
+  no_copy: 'apiError.noCopy',
+  tag_name_taken: 'apiError.tagNameTaken',
+  too_many_tags: 'apiError.tooManyTags',
+  view_name_taken: 'apiError.viewNameTaken',
+  too_many_views: 'apiError.tooManyViews',
+  invalid_condition_factors: 'apiError.invalidConditionFactors',
   // The PWA answers a write made offline itself (utils/offline.js).
   offline: 'offline.writeBlocked',
 };

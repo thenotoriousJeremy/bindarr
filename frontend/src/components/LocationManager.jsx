@@ -1450,6 +1450,8 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
           startResort={startResort}
           openContainerSettings={openContainerSettings}
           handleDeleteLocation={handleDeleteLocation}
+          showToast={showToast}
+          onBulkEdited={() => { storage.exitSelectMode(); refreshAll(); notifyChanged(); }}
         />
 
         {!selectedLoc ? (
@@ -1620,6 +1622,8 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
             runUnsortedBulk={runUnsortedBulk}
             unsortedBulkLocation={unsortedBulkLocation}
             setUnsortedBulkLocation={setUnsortedBulkLocation}
+            showToast={showToast}
+            onBulkEdited={() => { exitUnsortedSelectMode(); refreshAll(); notifyChanged(); }}
             activateUnsortedCard={activateUnsortedCard}
             startFilingMode={startFilingMode}
             handleApplyAll={handleApplyAll}

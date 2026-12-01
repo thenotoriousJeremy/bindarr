@@ -109,6 +109,11 @@ test('the composer is ready when both sides it needs are there', () => {
   assert.equal(composerReady({ recipient: 'contact:4', type: 'gift', giftDirection: 'given', offered: 1 }), true);
   assert.equal(composerReady({ recipient: 'contact:4', type: 'gift', giftDirection: 'received', offered: 1 }), false);
   assert.equal(composerReady({ recipient: 'contact:4', type: 'gift', giftDirection: 'received', received: 2 }), true);
+  assert.equal(composerReady({ recipient: '', type: 'sale', offered: 1, priced: true }), true, 'a sale needs no buyer');
+  assert.equal(composerReady({ recipient: 'contact:4', type: 'sale', offered: 2, priced: true }), true);
+  assert.equal(composerReady({ recipient: 'contact:4', type: 'sale', offered: 2 }), false, 'nor is it ready unpriced');
+  assert.equal(composerReady({ recipient: '', type: 'sale', priced: true }), false, 'or with nothing sold');
+  assert.equal(composerReady({ recipient: 'user:2', type: 'sale', offered: 1, priced: true }), false, 'a sale is never to a member');
 });
 
 test('costs and dates read in the interface language, not the browser\'s', () => {

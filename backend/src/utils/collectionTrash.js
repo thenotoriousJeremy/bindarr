@@ -132,7 +132,9 @@ async function clearDanglingReferences(refs, row, vouched = new Set()) {
 
 // Move the user's copies with these ids into the trash as one batch. Ids that are
 // not the user's are ignored, exactly as a DELETE scoped by user_id ignores them.
-async function trashEntries(entryIds, userId) {
+// `event` is what the copies' history calls it: 'deleted', or 'sold' and 'traded'
+// for copies that left in a deal.
+async function trashEntries(entryIds, userId, { event = 'deleted' } = {}) {
   const ids = [...new Set((entryIds || []).map(n => parseInt(n, 10)).filter(Number.isInteger))];
   if (ids.length === 0) return { batchId: null, trashed: 0 };
 
@@ -175,6 +177,9 @@ async function trashEntries(entryIds, userId) {
     for (const part of chunks(owned)) {
       await db.run(`DELETE FROM collection WHERE id IN (${part.map(() => '?').join(',')}) AND user_id = ?`, [...part, userId]);
     }
+    await require('./collectionHistory').recordEvents(userId, rows.map(row => ({
+      entry_id: row.id, card_id: row.card_id, event, changes: { trash_batch: [null, batchId] },
+    })));
     return { batchId, trashed: rows.length };
   });
 }
@@ -235,16 +240,20 @@ async function placementFor(row, userId) {
 
 // A deck allocation only comes back if the deck is still checked out and still
 // short of that card: the user may have returned the deck, or checked it out
-// again with another copy, while this one sat in the trash.
+// again with another copy, while this one sat in the trash. What the deck wants of
+// the card is its copies in both boards, as checkout holds them.
 async function allocationWanted(alloc, userId) {
   const deck = await db.get(`SELECT checked_out FROM decks WHERE id = ? AND user_id = ?`, [alloc.deck_id, userId]);
   if (!deck || !deck.checked_out) return false;
-  const need = await db.get(`SELECT quantity FROM deck_cards WHERE deck_id = ? AND card_id = ?`, [alloc.deck_id, alloc.card_id]);
+  const need = await db.get(
+    `SELECT COALESCE(SUM(quantity), 0) AS quantity FROM deck_cards WHERE deck_id = ? AND card_id = ?`,
+    [alloc.deck_id, alloc.card_id]
+  );
   const held = await db.get(
     `SELECT COALESCE(SUM(quantity), 0) AS n FROM deck_allocations WHERE deck_id = ? AND card_id = ?`,
     [alloc.deck_id, alloc.card_id]
   );
-  return !!need && held.n + (alloc.quantity || 1) <= need.quantity;
+  return need.quantity > 0 && held.n + (alloc.quantity || 1) <= need.quantity;
 }
 
 // Put back what pointed at the copy `entryId`, from the rows snapshotted when it
@@ -360,6 +369,7 @@ async function restoreBatch(batchId, userId) {
         continue;
       }
       restored++;
+      await require('./collectionHistory').recordEvents(userId, [{ entry_id: t.entry_id, card_id: row.card_id, event: 'restored' }]);
       if (row.compartment_id && !place.compartment_id) unsorted++;
       if (place.rebalance) touched.set(place.compartment_id, place.rebalance);
       if (t.links_json) await restoreLinks(JSON.parse(t.links_json), t.entry_id, userId);

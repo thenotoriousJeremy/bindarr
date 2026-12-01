@@ -2,20 +2,29 @@ import { X, ListFilter, RefreshCw, Layers } from 'lucide-react';
 import { useT } from '../../utils/i18n';
 import { getCardDisplayName } from '../../utils/langHelper';
 import { resolveCardPrice } from '../../utils/resolveCardPrice';
+import { printingLabel } from '../../utils/cardOptions';
+import { guessPrinting, leadFinish } from '../../utils/addFlow';
+import { loadStoredUser } from '../../utils/storedUser';
 import Price from '../Price';
 import CardEntryFields from '../CardEntryFields';
+import FinishQuantities from '../FinishQuantities';
 import LangFallbackNote from './LangFallbackNote';
 
-// The add drawer for a scanned card: condition, printing, quantity and language
-// before it is saved. Moved out of CameraScanner unchanged; `flow` is
-// useAddFlow(), and onBackToMatches reopens the picker on the last scan's list.
+// The add drawer for a scanned card: copies per finish, condition, price and
+// language before it is saved. `flow` is useAddFlow(), and onBackToMatches
+// reopens the picker on the last scan's list.
 export default function QuickAddDrawer({ flow, onBackToMatches }) {
   const { t } = useT();
   const {
-    isDrawerOpen, selectedCard, closeDrawer, handleSubmit, language, printing, quantity, condition,
-    purchasePrice, setQuantity, setPurchasePrice, setCondition, setPrinting, handleLanguageChange,
+    isDrawerOpen, selectedCard, closeDrawer, handleSubmit, language, condition,
+    finishCounts, setFinishCounts, drawerGame, drawerCopies, drawerAdding,
+    purchasePrice, setPurchasePrice, setCondition, handleLanguageChange,
     lastMatches, findOtherPrintings, findingPrintings,
   } = flow;
+  // The price shown is the first finish being added.
+  const shownFinish = leadFinish(finishCounts, drawerGame, guessPrinting(selectedCard, drawerGame));
+  // What the blank price field will be filled with, as its placeholder.
+  const paidPlaceholder = loadStoredUser()?.default_price_paid === false ? '0.00' : t('addFlow.paidDefault');
   return (
     <>
       {/* Drawer Overlay for Selected Card */}
@@ -53,9 +62,9 @@ export default function QuickAddDrawer({ flow, onBackToMatches }) {
                     className="quick-add-preview-img"
                   />
                   <div className="quick-add-preview-info">
-                    <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>TCG Market ({printing})</div>
+                    <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>TCG Market ({printingLabel(t, shownFinish, drawerGame)})</div>
                     <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--accent-yellow)', margin: '0.1rem 0' }}>
-                      <Price value={resolveCardPrice(selectedCard, printing)} currency={selectedCard.price_currency} />
+                      <Price value={resolveCardPrice(selectedCard, shownFinish)} currency={selectedCard.price_currency} />
                     </div>
                     <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
                       Rarity: <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{selectedCard.rarity || 'Common'}</span>
@@ -67,11 +76,16 @@ export default function QuickAddDrawer({ flow, onBackToMatches }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                   <div className="quick-add-section-title">{t('scan.cardProperties')}</div>
 
+                  {/* Copies per finish in place of one quantity and one finish, so a
+                      normal and a reverse holo of the card in hand are one add. */}
+                  <FinishQuantities game={drawerGame} counts={finishCounts} onChange={setFinishCounts} card={selectedCard} />
                   <CardEntryFields
                     variant="stacked"
-                    game={selectedCard.game || selectedCard.supertype}
-                    quantity={quantity} purchasePrice={purchasePrice} condition={condition} printing={printing} language={language}
-                    onQuantity={setQuantity} onPurchasePrice={setPurchasePrice} onCondition={setCondition} onPrinting={setPrinting} onLanguage={handleLanguageChange}
+                    showQuantity={false} showPrinting={false}
+                    game={drawerGame}
+                    purchasePrice={purchasePrice} condition={condition} language={language}
+                    onPurchasePrice={setPurchasePrice} onCondition={setCondition} onLanguage={handleLanguageChange}
+                    pricePlaceholder={paidPlaceholder}
                   />
                 </div>
               </div>
@@ -105,7 +119,9 @@ export default function QuickAddDrawer({ flow, onBackToMatches }) {
                 </div>
                 <div className="quick-add-footer-actions">
                   <button type="button" className="btn btn-secondary" onClick={closeDrawer}>{t('common.cancel')}</button>
-                  <button type="submit" className="btn btn-primary">{t('search.addToCollection')}</button>
+                  <button type="submit" className="btn btn-primary" disabled={drawerCopies === 0 || drawerAdding}>
+                    {drawerAdding ? t('search.adding') : t('addFlow.addCopies', { count: drawerCopies })}
+                  </button>
                 </div>
               </div>
             </form>

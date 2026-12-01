@@ -1,61 +1,12 @@
 // Deck decklist text <-> card list. Export builds standard formats that paste
-// into Pokémon TCG Live (ptcgl), MTG Arena (mtga), or a plain generic list.
-// parseDeckLine is the inverse used by import so the app round-trips its own
-// export (and tolerates lists copied out of those tools).
+// into Pokémon TCG Live (ptcgl), MTG Arena (mtga), or a plain generic list, with
+// the sideboard as its own section (shared/decklist.mjs writeDecklist).
+// parseDeckList is the inverse used by import, so the app round-trips its own
+// export (and tolerates lists copied out of those tools): parseDeckLine reads one
+// line, and shared/decklist.mjs which part of the deck each line is in.
+import { readDecklist, writeDecklist, buylistNeeds } from '../../../shared/decklist.mjs';
 
-// ponytail: set code is the raw stored set_id uppercased. PTCGL/MTGA use their
-// own set abbreviations that don't always equal our set_id; import matches by
-// name so this stays correct on re-import, but a foreign tool may want the
-// user to fix the code. Good enough until someone needs exact PTCGL codes.
-function cardLine(c, format) {
-  const set = String(c.set_id || c.set_code || '').toUpperCase();
-  const num = c.number || '';
-  if (format === 'mtga') return `${c.quantity} ${c.name}${set ? ` (${set})` : ''}${num ? ` ${num}` : ''}`;
-  if (format === 'ptcgl') return `${c.quantity} ${c.name}${set ? ` ${set}` : ''}${num ? ` ${num}` : ''}`;
-  return `${c.quantity} ${c.name}`; // plain
-}
-
-export function buildDeckExport(cards, format = 'ptcgl') {
-  if (!cards || !cards.length) return '';
-
-  // Buylist: only the copies the deck needs beyond what's already owned,
-  // as TCGplayer Mass Entry lines ("2 Card Name"). owned_qty comes from the
-  // deck detail query.
-  if (format === 'buylist') {
-    return cards
-      .map(c => ({ name: c.name, need: Math.max(0, (c.quantity || 0) - (c.owned_qty || 0)) }))
-      .filter(c => c.need > 0)
-      .map(c => `${c.need} ${c.name}`)
-      .join('\n');
-  }
-
-  if (format === 'ptcgl') {
-    const groups = { 'Pokémon': [], 'Trainer': [], 'Energy': [] };
-    for (const c of cards) {
-      const st = String(c.supertype || '').toLowerCase();
-      if (st.includes('pok')) groups['Pokémon'].push(c);
-      else if (st.includes('energy')) groups['Energy'].push(c);
-      else groups['Trainer'].push(c);
-    }
-    const out = [];
-    for (const key of ['Pokémon', 'Trainer', 'Energy']) {
-      const g = groups[key];
-      if (!g.length) continue;
-      const count = g.reduce((s, c) => s + c.quantity, 0);
-      out.push(`${key}: ${count}`);
-      g.forEach(c => out.push(cardLine(c, 'ptcgl')));
-      out.push('');
-    }
-    out.push(`Total Cards: ${cards.reduce((s, c) => s + c.quantity, 0)}`);
-    return out.join('\n');
-  }
-
-  if (format === 'mtga') {
-    return 'Deck\n' + cards.map(c => cardLine(c, 'mtga')).join('\n');
-  }
-
-  return cards.map(c => cardLine(c, 'plain')).join('\n');
-}
+export { writeDecklist as buildDeckExport, buylistNeeds };
 
 // A collector number as exporters write it: whatever follows the set code up to
 // the next space, as long as it has a digit. "263", "12a", "CON-31" (The List),
@@ -124,6 +75,13 @@ export function parseDeckLine(line) {
   if (foil) parsed.foil = true;
   return parsed;
 }
+
+// Every card line of a pasted decklist, as parseDeckLine reads it plus the part of
+// the deck it is in: `board` ('main', 'side', or null for a Maybeboard card, which
+// no part of the deck holds) and `commander`, from its section headings ("//
+// SIDEBOARD", "[SIDEBOARD]", "Sideboard", "Commander"...), "SB:" prefixes and
+// category tags. The backend reads a list the same way (csvMappers.parseDecklist).
+export const parseDeckList = (text) => readDecklist(text, parseDeckLine);
 
 // Which of a name search's results a parsed line means. The search matches names
 // by substring ("Island" also finds "Island Sanctuary"), so an exact name beats

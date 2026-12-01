@@ -4,7 +4,10 @@ import { apiErrorText } from '../../utils/apiError';
 import { useT } from '../../utils/i18n';
 import { isAbortError, sendJson } from '../../utils/request';
 import { transferPages } from '../../utils/tradeAccess';
-import { locationOptions as listLocations, ownOfferItems, parseRecipient, pendingTransfers, sameUser } from '../../utils/transferView';
+import {
+  composerSaleRequest, locationOptions as listLocations, ownOfferItems, parseRecipient, pendingTransfers, sameUser,
+} from '../../utils/transferView';
+import { undoToast } from '../../utils/undo';
 import { useStableCallback } from '../../utils/useStableCallback';
 import HistoricalTradeModal from './HistoricalTradeModal';
 import ItemDetailsModal from './ItemDetailsModal';
@@ -34,6 +37,7 @@ const TAB_LABELS = { new: 'transfer.newTab', offers: 'transfer.offersTab', histo
 export default function TransferManager({
   user,
   active = true,
+  statsTrigger,
   deviceMode = isDeviceMode(),
   showToast,
   onUpdateUser,
@@ -44,7 +48,7 @@ export default function TransferManager({
   onHistoryFocusHandled,
 }) {
   const { t } = useT();
-  const data = useTransfers({ user, active, deviceMode });
+  const data = useTransfers({ user, active, statsTrigger, deviceMode });
   const { access, me } = data;
   const composer = useComposer();
   const pages = transferPages(access);
@@ -112,6 +116,30 @@ export default function TransferManager({
   const submit = () => {
     const { state } = composer;
     const recipient = parseRecipient(state.recipient);
+    // A sale: the copies sold leave through the trash, so the toast offers Undo
+    // (its batch), which takes the sale back.
+    if (state.type === 'sale' && !state.countering) {
+      const body = composerSaleRequest(state);
+      if (!body) return undefined;
+      return run('sale.errSave', async () => {
+        const result = await data.saveExternalDeal(body);
+        const count = body.given_items.reduce((n, item) => n + (item.quantity || 1), 0);
+        const undo = result?.trash_batch ? { kind: 'trash', batch: result.trash_batch } : null;
+        showToast?.(t('sale.recorded', { count }), undoToast(undo, {
+          showToast,
+          t,
+          onDone: () => {
+            data.external.refresh();
+            data.reloadInventory();
+            onCollectionChanged?.();
+          },
+        }));
+        composer.reset();
+        if (result?.warnings?.length) composer.patch({ notice: t('transfer.external.deckWarning') });
+        setActivePage('history');
+        onCollectionChanged?.();
+      });
+    }
     if (recipient.kind === 'contact') {
       const both = state.type === 'trade';
       return run('transfer.external.errSave', async () => {

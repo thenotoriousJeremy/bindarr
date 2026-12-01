@@ -89,8 +89,19 @@ function gameOfPsaBrand(brandText) {
   return hit ? hit.value : null;
 }
 
+// The finishes (stored collection.printing values) a game's cards come in, by its
+// registry `printings` kind (shared/copyAttributes.mjs). An unknown game gets all
+// of them, so a row written before its game was known is never refused.
+const { printingsForKind } = require('../../../shared/copyAttributes.mjs');
+const printingsFor = (game) => printingsForKind(get(game)?.printings);
+
+// How many copies of a card make a playset in a game: what a deck may hold of one
+// card, so copies past it are spares. 4 where the registry says nothing.
+const playsetFor = (game) => (Number.isInteger(get(game)?.playset) ? get(game).playset : 4);
+
 module.exports = {
   GAMES, VALUES, LEGACY_GAME,
   get, isGame, withFeature, hasFeature, parseGame,
   gameOfId, bareSetId, languagesFor, gameOfPsaBrand,
+  printingsFor, playsetFor,
 };

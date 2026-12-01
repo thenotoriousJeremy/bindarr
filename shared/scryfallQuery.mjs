@@ -1,4 +1,5 @@
-// Scryfall search syntax for Magic, shared by the frontend and the backend.
+// Scryfall search syntax, shared by the frontend and the backend: Magic's keywords,
+// and the collection's own keywords about the copies you own, for every game.
 //
 // One parser, two ways of answering:
 //
@@ -11,6 +12,10 @@
 //     answer the query from the cached card rows (compileFilter), because Scryfall
 //     cannot see what you own. That covers the keywords those rows can answer;
 //     anything else is a named "unsupported" error, never a silent empty result.
+//     The collection screen also knows Bindarr's own keywords (cond:, finish:,
+//     is:trade, qty:, paid:, tag:, box:, added: and the rest of COPY_KEYWORDS),
+//     which ask about the copy rather than the card and so answer for every
+//     game's rows. Scryfall has none of them: anywhere else they stay unknown.
 //
 // ESM with no imports, so Vite serves it to the browser as-is (a CommonJS file is
 // served verbatim in dev, where `require` does not exist) and the CommonJS backend
@@ -52,6 +57,9 @@ const MESSAGES = {
   invalidRarity: (p) => `"${p.value}" is not a rarity. Use common, uncommon, rare, mythic, special or bonus.`,
   invalidMana: (p) => `"${p.value}" is not a mana cost, like 2GG or 3WU.`,
   invalidLanguage: (p) => `"${p.value}" is not a card language, like ja or japanese.`,
+  invalidCondition: (p) => `"${p.value}" is not a condition. Use nm, lp, mp, hp or dmg.`,
+  invalidFinish: (p) => `"${p.value}" is not a finish. Use normal, foil, reverse, etched, 1st or promo.`,
+  invalidDate: (p) => `"${p.value}" is not a date. Use a date like 2026-01-31, 2026-01 or 2026, or an age like 30d, 6w, 3m or 1y.`,
   // Raised by the backend when Scryfall itself refuses a query it was sent.
   upstreamRejected: (p) => `Scryfall couldn't run this search: ${p.detail}`,
 };
@@ -113,16 +121,45 @@ const KEYWORDS = {
   unique: [], order: [], direction: [], prefer: [], include: [], display: [], sort: [],
 };
 
-const CANONICAL = new Map();
-for (const [name, aliases] of Object.entries(KEYWORDS)) {
-  CANONICAL.set(name, name);
-  for (const alias of aliases) CANONICAL.set(alias, name);
+// Bindarr's own keywords, about the copy you own rather than the card printed on
+// it, so the collection screen answers them for every game:
+//   cond:   its condition, best first: nm > lp > mp > hp > dmg
+//   finish: the finish it is stored with (normal, foil, reverse, etched, 1st, promo)
+//   qty:    the copies in its stack                  paid:, value:, gain: money
+//   note:   words in its notes     tag: one of its tags     box: its container
+//   added:  when it was added: a date (2026-01), or an age (30d)
+// They are known only to a parse for the collection (options.collection).
+// Scryfall has never heard of them, so card search and the deck builder, which
+// speak Scryfall's syntax, refuse them as the unknown keywords they are there.
+const COPY_KEYWORDS = {
+  cond: ['condition'],
+  finish: ['print'],
+  qty: ['quantity'],
+  paid: [],
+  value: [],
+  gain: [],
+  note: ['notes'],
+  tag: [],
+  box: ['container'],
+  added: [],
+};
+
+// Every spelling of a table's keywords -> its canonical name.
+function spellings(table) {
+  const map = new Map();
+  for (const [name, aliases] of Object.entries(table)) {
+    map.set(name, name);
+    for (const alias of aliases) map.set(alias, name);
+  }
+  return map;
 }
+const CANONICAL = spellings(KEYWORDS);
+const COPY_CANONICAL = spellings(COPY_KEYWORDS);
 
 const DIRECTIVES = new Set(['unique', 'order', 'direction', 'prefer', 'include', 'display', 'sort']);
 
 // Keywords whose value is a word, not a quantity: `<` on them means nothing.
-const TEXT_KEYWORDS = new Set(['name', 'type', 'oracle', 'fulloracle', 'keyword', 'set', 'lang', 'is', 'not']);
+const TEXT_KEYWORDS = new Set(['name', 'type', 'oracle', 'fulloracle', 'keyword', 'set', 'lang', 'is', 'not', 'finish', 'note', 'tag', 'box']);
 
 // ---------------------------------------------------------------- detection
 
@@ -199,7 +236,8 @@ function readWord(s, i) {
 // it, so the split-card separator in "Fire // Ice" is just a word.
 const opensRegex = (s, i) => s[i] === '/' && i + 1 < s.length && s[i + 1] !== '/' && !isSpace(s[i + 1]);
 
-function tokenize(text) {
+// `copies`: the collection's own keywords count as keywords too (COPY_KEYWORDS).
+function tokenize(text, copies) {
   const s = String(text);
   const tokens = [];
   let i = 0;
@@ -240,22 +278,23 @@ function tokenize(text) {
 
     const m = KEYWORD_RE.exec(s.slice(i));
     if (m) {
-      const keyword = CANONICAL.get(m[1].toLowerCase());
+      const word = m[1].toLowerCase();
+      const keyword = CANONICAL.get(word) || (copies ? COPY_CANONICAL.get(word) : undefined);
       const at = i + m[0].length;
       const bare = at >= s.length || isSpace(s[at]) || s[at] === ')';
       if (keyword) {
         const kind = s[at] === '"' ? 'quoted' : (opensRegex(s, at) ? 'regex' : 'bare');
         const r = kind === 'quoted' ? readQuoted(s, at) : (kind === 'regex' ? readRegex(s, at) : readWord(s, at));
-        if (bare || (kind === 'bare' && !r.value)) fail('emptyValue', { keyword: `${m[1].toLowerCase()}${m[2]}` });
+        if (bare || (kind === 'bare' && !r.value)) fail('emptyValue', { keyword: `${word}${m[2]}` });
         term({
-          type: 'term', keyword, typed: m[1].toLowerCase(), cmp: m[2], value: r.value,
+          type: 'term', keyword, typed: word, cmp: m[2], value: r.value,
           quoted: kind === 'quoted', regex: kind === 'regex',
         }, r.end);
         continue;
       }
       // "Protection:" followed by a space is part of a name (Circle of Protection:
       // Red); "protection:red" is a keyword Scryfall does not have.
-      if (!bare) fail('unknownKeyword', { keyword: `${m[1].toLowerCase()}${m[2]}` });
+      if (!bare) fail('unknownKeyword', { keyword: `${word}${m[2]}` });
     }
 
     const r = readWord(s, i);
@@ -327,10 +366,13 @@ function parseTokens(tokens) {
 //   { type: 'name', value, exact?, quoted?, regex? }        a word, "phrase", !exact
 //   { type: 'term', keyword, typed, cmp, value, quoted, regex }   t:creature
 // Throws QuerySyntaxError when it cannot be read.
-export function parseQuery(text) {
+//   options.collection: for the collection screen, where the collection's own
+//     keywords (COPY_KEYWORDS) are keywords too. Without it they are unknown, as
+//     they are to Scryfall, which is where card search sends the query.
+export function parseQuery(text, options = {}) {
   const s = String(text == null ? '' : text).trim();
   if (!s) fail('empty');
-  return parseTokens(tokenize(s));
+  return parseTokens(tokenize(s, !!options.collection));
 }
 
 // True when any term in the tree passes `test` — e.g. whether the user already
@@ -346,6 +388,10 @@ export function someTerm(ast, test) {
 
 // Case- and accent-insensitive text: Scryfall finds "Lim-Dûl" from "lim-dul".
 const fold = (v) => String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// A table's own entry for a word the user typed, never one every object inherits:
+// is:constructor is not a test, and pow>constructor not a stat.
+const own = (table, key) => (Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined);
 
 // List columns arrive as arrays from the API (parseCardRow) but as JSON text from
 // a raw row; accept both.
@@ -551,11 +597,181 @@ function manaTest(card, q, cmp) {
   });
 }
 
+// ---------------------------------------------------------------- the copy
+
+// What the collection's own keywords read: the copy as GET /api/collection hands
+// it to the collection screen, one row per physical copy, plus what the screen
+// attaches to each row (stack_count, tag_names, location_name).
+
+// Letters and digits only, for values with several spellings: "Near Mint",
+// near-mint and nearmint are one condition; "1st Edition" and 1st one finish.
+const squash = (v) => fold(v).replace(/[^a-z0-9]/g, '');
+
+// The stored conditions (shared/copyAttributes.mjs CONDITIONS), worst first so a
+// higher rank is a better copy: cond>=lp is Lightly Played or better, cond<nm is
+// anything played. A row without one is Near Mint, the column's default.
+const CONDITION_RANK = ['Damaged', 'Heavily Played', 'Moderately Played', 'Lightly Played', 'Near Mint'];
+const CONDITION_WORDS = { nm: 'Near Mint', lp: 'Lightly Played', mp: 'Moderately Played', hp: 'Heavily Played', dmg: 'Damaged' };
+for (const name of CONDITION_RANK) CONDITION_WORDS[squash(name)] = name;
+
+function conditionRank(card) {
+  const name = own(CONDITION_WORDS, squash(card.condition || 'Near Mint'));
+  return name ? CONDITION_RANK.indexOf(name) : null;
+}
+
+// The stored finishes (copyAttributes PRINTINGS), by the words people use for
+// them. finish: names exactly one; is:foil below takes every kind of foil.
+const FINISH_WORDS = {
+  nonfoil: 'Normal', foil: 'Holofoil', holo: 'Holofoil',
+  reverse: 'Reverse Holofoil', rh: 'Reverse Holofoil', reverseholo: 'Reverse Holofoil',
+  '1st': '1st Edition', first: '1st Edition', firstedition: '1st Edition',
+};
+for (const name of ['Normal', 'Holofoil', 'Reverse Holofoil', '1st Edition', 'Promo', 'Etched']) FINISH_WORDS[squash(name)] = name;
+
+// The test for one stored finish. A row without one is Normal, the default.
+const hasFinish = (name) => {
+  const want = squash(name);
+  return (card) => squash(card.printing || 'Normal') === want;
+};
+
+// 0/1 columns: numbers from the API, possibly text or booleans from elsewhere.
+const flagged = (v) => !!Number(v);
+// Graded is any grader but 'Raw'; a row from before grading has none, which is raw.
+const isGraded = (card) => !!card.grader && fold(card.grader) !== 'raw';
+// In no container: what the collection screen calls Unsorted.
+const isUnsorted = (card) => !card.location_id;
+
+// The copies in the row's stack, which the screen counts the way it stacks its
+// tiles. A row without that count stands for its own quantity.
+function stackCount(card) {
+  const n = Number(card.stack_count);
+  return n > 0 ? n : (Number(card.quantity) || 1);
+}
+
+// What was paid for the copy. A blank price and 0 both mean none was given (the
+// card popup saves a blank one as 0), and then paid: and gain: never match it.
+function pricePaid(card) {
+  const n = card.purchase_price == null || card.purchase_price === '' ? NaN : Number(card.purchase_price);
+  return n > 0 ? n : null;
+}
+
+// What the copy is worth (price_trend, in whatever currency it is priced in). 0
+// means no price at all, as for usd: and eur: — except on a proxy, which is
+// worth nothing by definition, so its 0 is a value.
+function worthOf(card) {
+  const n = Number(card.price_trend);
+  if (n > 0) return n;
+  return flagged(card.proxy) ? 0 : null;
+}
+
+// Value less price paid, to the cent so gain=1.2 finds 2.30 - 1.10.
+function gainOf(card) {
+  const paid = pricePaid(card);
+  const worth = worthOf(card);
+  return paid == null || worth == null ? null : Math.round((worth - paid) * 100) / 100;
+}
+
+// ---------------------------------------------------------------- dates
+
+// Days are 'YYYY-MM-DD' text, which compares as the days themselves, so every
+// date test below compares strings. They are UTC days, as added_at is stored.
+const pad2 = (n) => String(n).padStart(2, '0');
+const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+const daysInMonth = (y, m) => [31, isLeap(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+
+// Before every real day, and after every one.
+const FIRST_DAY = '0000-00-00';
+const LAST_DAY = '9999-99-99';
+
+function dayText(t) {
+  const y = t.getUTCFullYear();
+  if (!(y >= 1)) return FIRST_DAY; // also an instant out of Date's range
+  return y > 9999 ? LAST_DAY : t.toISOString().slice(0, 10);
+}
+
+const todayOf = (now) => {
+  const t = new Date(now == null ? Date.now() : now);
+  return dayText(Number.isNaN(t.getTime()) ? new Date() : t);
+};
+
+// The day `n` days, weeks, months or years before `day`. Months and years go by
+// the calendar: a month before March 31st is the last day of February.
+function dayBefore(day, n, unit) {
+  const [y, m, d] = day.split('-').map(Number);
+  if (unit === 'm' || unit === 'y') {
+    const months = y * 12 + (m - 1) - (unit === 'y' ? n * 12 : n);
+    const year = Math.floor(months / 12);
+    const month = months - year * 12 + 1;
+    if (year < 1) return FIRST_DAY;
+    return `${String(year).padStart(4, '0')}-${pad2(month)}-${pad2(Math.min(d, daysInMonth(year, month)))}`;
+  }
+  const t = new Date(0);
+  t.setUTCFullYear(y, m - 1, d - n * (unit === 'w' ? 7 : 1));
+  return dayText(t);
+}
+
+// The UTC day a copy was added. added_at is stored in UTC without a zone
+// ('2026-01-31 18:30:00', as CURRENT_TIMESTAMP writes it); an instant that names
+// another zone is moved to UTC first.
+function addedDay(card) {
+  const s = String(card.added_at == null ? '' : card.added_at).trim();
+  const m = /^(\d{4}-\d{2}-\d{2})(?:[T ][\d:.]+)?(z|[+-]\d{2}:?\d{2})?$/i.exec(s);
+  if (!m) return null;
+  if (!m[2] || m[2].toLowerCase() === 'z') return m[1];
+  const t = new Date(s.replace(' ', 'T'));
+  return Number.isNaN(t.getTime()) ? null : dayText(t);
+}
+
+// An age reads the other way round: added<30d is younger than 30 days, which is
+// added AFTER the day 30 days ago.
+const AGE_CMP = { ':': '=', '=': '=', '!=': '!=', '<': '>', '<=': '>=', '>': '<', '>=': '<=' };
+
+// added: a day, a month or a year (2026-01-31, 2026-01, 2026), which stands for
+// every day in it, so added<2025-06 is before June 2025 and added<=2025-06 up to
+// its end; or an age (30d, 6w, 3m, 1y) counted back from today, UTC.
+function addedTest(node, ctx) {
+  const v = fold(node.value).trim();
+  const age = /^(\d{1,6})([dwmy])$/.exec(v);
+  if (age) {
+    const cutoff = dayBefore(todayOf(ctx.now), parseInt(age[1], 10), age[2]);
+    const cmp = AGE_CMP[node.cmp];
+    return (card) => {
+      const day = addedDay(card);
+      return day != null && compare(day, cmp, cutoff);
+    };
+  }
+  const date = /^(\d{4})(?:[-/.](\d{1,2})(?:[-/.](\d{1,2}))?)?$/.exec(v);
+  const year = date ? Number(date[1]) : 0;
+  const month = date && date[2] ? Number(date[2]) : null;
+  const dayOf = date && date[3] ? Number(date[3]) : null;
+  if (!date || (month != null && (month < 1 || month > 12))
+    || (dayOf != null && (dayOf < 1 || dayOf > daysInMonth(year, month)))) {
+    fail('invalidDate', { value: node.value });
+  }
+  const from = `${date[1]}-${pad2(month || 1)}-${pad2(dayOf || 1)}`;
+  const to = `${date[1]}-${pad2(month || 12)}-${pad2(dayOf || daysInMonth(year, month || 12))}`;
+  return (card) => {
+    const day = addedDay(card);
+    if (day == null) return false;
+    switch (node.cmp) {
+      case ':': case '=': return day >= from && day <= to;
+      case '!=': return day < from || day > to;
+      case '<': return day < from;
+      case '<=': return day <= to;
+      case '>': return day > to;
+      case '>=': return day >= from;
+      default: return false;
+    }
+  };
+}
+
 // ---------------------------------------------------------------- is: / not:
 
-// The printing values that mean foil (collection.printing; Magic stores its foil
-// copies as 'Holofoil' and labels them Foil).
-const isFoil = (card) => /foil/i.test(String(card.printing || ''));
+// The finishes that are foil: Holofoil (which Magic and the two-finish games
+// label Foil), Reverse Holofoil, and Magic's etched foil. `printing` is the
+// copy's own finish.
+const isEtched = hasFinish('Etched');
+const isFoil = (card) => /foil/i.test(String(card.printing || '')) || isEtched(card);
 const hasRulesText = (card) => typeof card.oracle_text === 'string';
 const manaSymbols = (card) => String(card.mana_cost || '').match(/\{[^}]+\}/g) || [];
 
@@ -565,6 +781,7 @@ const manaSymbols = (card) => String(card.mana_cost || '').match(/\{[^}]+\}/g) |
 const IS_TESTS = {
   foil: isFoil,
   nonfoil: (card) => !isFoil(card),
+  etched: isEtched,
   permanent: (card) => ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'].some(w => typeWord(card, w)),
   spell: (card) => hasTypeLine(card) && !typeWord(card, 'land'),
   historic: (card) => ['legendary', 'artifact', 'saga'].some(w => typeWord(card, w)),
@@ -576,6 +793,26 @@ const IS_TESTS = {
   commander: (card) => (typeWord(card, 'legendary') && typeWord(card, 'creature'))
     || fold(card.oracle_text).includes('can be your commander'),
 };
+
+// What is: also answers on the collection screen, for every game: the copy's
+// finish and the marks its owner gave it. Elsewhere (the deck builder, whose rows
+// carry none of the marks) they stay unsupported.
+const COPY_IS_TESTS = {
+  reverse: hasFinish('Reverse Holofoil'),
+  '1st': hasFinish('1st Edition'),
+  trade: (card) => flagged(card.is_trade),
+  fav: (card) => flagged(card.favorite),
+  graded: isGraded,
+  signed: (card) => flagged(card.signed),
+  altered: (card) => flagged(card.altered),
+  misprint: (card) => flagged(card.misprint),
+  proxy: (card) => flagged(card.proxy),
+  unsorted: isUnsorted,
+  filed: (card) => !isUnsorted(card),
+};
+COPY_IS_TESTS.first = COPY_IS_TESTS['1st'];
+COPY_IS_TESTS.favorite = COPY_IS_TESTS.fav;
+COPY_IS_TESTS.favourite = COPY_IS_TESTS.fav;
 
 // ---------------------------------------------------------------- compiling
 
@@ -683,22 +920,73 @@ const LOCAL = {
     const name = fold(entry.name);
     return (card) => fold(card.language || 'English') === name;
   },
-  is: (node) => isTest(node),
-  not: (node) => { const test = isTest(node); return (card) => !test(card); },
+  is: (node, ctx) => isTest(node, ctx),
+  not: (node, ctx) => { const test = isTest(node, ctx); return (card) => !test(card); },
   usd: (node) => priceTest(node, 'USD'),
   eur: (node) => priceTest(node, 'EUR'),
 };
 LOCAL.fulloracle = LOCAL.oracle; // only the oracle text is cached, reminder text included
 
-function isTest(node) {
-  const test = IS_TESTS[fold(node.value).trim()];
+// The same for the collection's own keywords (COPY_KEYWORDS). Only a parse for
+// the collection produces them, so they need no check of their own here.
+const COPY_LOCAL = {
+  cond: (node) => {
+    const name = own(CONDITION_WORDS, squash(node.value));
+    if (!name) fail('invalidCondition', { value: node.value });
+    const rank = CONDITION_RANK.indexOf(name);
+    const cmp = node.cmp === ':' ? '=' : node.cmp;
+    return (card) => {
+      const have = conditionRank(card);
+      return have != null && compare(have, cmp, rank);
+    };
+  },
+  finish: (node) => {
+    const name = own(FINISH_WORDS, squash(node.value));
+    if (!name) fail('invalidFinish', { value: node.value });
+    return hasFinish(name);
+  },
+  qty: (node) => amountTest(node, stackCount),
+  paid: (node) => amountTest(node, pricePaid),
+  value: (node) => amountTest(node, worthOf),
+  gain: (node) => amountTest(node, gainOf),
+  note: (node) => {
+    const v = fold(node.value);
+    return (card) => fold(card.notes).includes(v);
+  },
+  // A tag is matched whole: tag:foil is not the tag "foil binder".
+  tag: (node) => {
+    const v = fold(node.value).trim();
+    return (card) => listOf(card.tag_names).some(tag => fold(tag).trim() === v);
+  },
+  box: (node) => {
+    const v = fold(node.value);
+    return (card) => card.location_name != null && fold(card.location_name).includes(v);
+  },
+  added: (node, ctx) => addedTest(node, ctx),
+};
+
+// is:foil, not:proxy. The collection adds the copy's own (COPY_IS_TESTS).
+function isTest(node, ctx) {
+  const value = fold(node.value).trim();
+  const test = own(IS_TESTS, value) || (ctx.collection ? own(COPY_IS_TESTS, value) : undefined);
   if (!test) fail('unsupportedValue', { term: `${node.typed}:${node.value}` });
   return test;
 }
 
+// qty>=4, paid<5, value>=10, gain<0: a number, with any comparator (`:` is `=`).
+// A row without the amount (no price paid, no price) never matches.
+function amountTest(node, amountOf) {
+  const want = numberValue(node);
+  const cmp = node.cmp === ':' ? '=' : node.cmp;
+  return (card) => {
+    const have = amountOf(card);
+    return have != null && compare(have, cmp, want);
+  };
+}
+
 // pow>=4, tou<pow, loy=3, pt>=10, cmc<=3: against a number or another stat.
 function statTest(node, field) {
-  const ref = STAT_FIELDS[fold(node.value).trim()];
+  const ref = own(STAT_FIELDS, fold(node.value).trim());
   const want = ref ? null : numberValue(node);
   const cmp = node.cmp === ':' ? '=' : node.cmp;
   return (card) => {
@@ -724,7 +1012,7 @@ function priceTest(node, currency) {
 function compileTerm(node, ctx) {
   if (node.regex) fail('regexUnsupported');
   if (DIRECTIVES.has(node.keyword)) return () => true;
-  const build = LOCAL[node.keyword];
+  const build = own(LOCAL, node.keyword) || own(COPY_LOCAL, node.keyword);
   if (!build) fail('unsupportedKeyword', { keyword: `${node.typed}:` });
   const text = TEXT_KEYWORDS.has(node.keyword);
   if (text && !['=', ':', '!='].includes(node.cmp)) {
@@ -746,12 +1034,17 @@ function compileNode(node, ctx) {
   return node.type === 'name' ? compileName(node) : compileTerm(node, ctx);
 }
 
-// The query as a predicate over stored Magic rows: a collection entry (finish and
+// The query as a predicate over stored rows: a collection entry (finish and
 // language are the copy's) or a card_cache row. Every term is checked up front,
 // so an unsupported one throws here — before any row is looked at — instead of
 // quietly matching nothing.
 //   options.languages: shared/languages rows, which lang: resolves against.
+//   options.collection: the rows are the collection screen's copies, of any game,
+//     which also answer the collection's own keywords (COPY_KEYWORDS) and is:
+//     values (COPY_IS_TESTS). Pass the same options to parseQuery for a tree.
+//   options.now: the moment an age (added<30d) counts back from, as a Date or
+//     milliseconds; now when absent.
 export function compileFilter(query, options = {}) {
-  const ast = typeof query === 'string' ? parseQuery(query) : query;
-  return compileNode(ast, { languages: options.languages || [] });
+  const ast = typeof query === 'string' ? parseQuery(query, options) : query;
+  return compileNode(ast, { languages: options.languages || [], collection: !!options.collection, now: options.now });
 }

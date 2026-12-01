@@ -60,8 +60,9 @@ class AddCardError extends Error {
 const GRADERS = ['Raw', 'PSA', 'BGS', 'CGC', 'SGC', 'TAG'];
 // Mirror the collection.condition / collection.printing CHECK constraints in db.js:
 // a value outside them fails at the INSERT/UPDATE, which surfaced as a 500.
-const CONDITIONS = ['Near Mint', 'Lightly Played', 'Moderately Played', 'Heavily Played', 'Damaged'];
-const PRINTINGS = ['Normal', 'Holofoil', 'Reverse Holofoil', '1st Edition', 'Promo'];
+// Both lists live in shared/copyAttributes.mjs, with which finishes each game has
+// (games.printingsFor): a Magic card cannot be a Reverse Holofoil.
+const { CONDITIONS, PRINTINGS, COPY_FLAGS } = require('../../../../shared/copyAttributes.mjs');
 // What a request may say for list_type. Every copy is 'collection': wanted cards
 // live on the Lists feature's default Wishlist (utils/defaultWishlist.js), not in
 // the collection. 'wishlist' is still accepted because older apps send it to move
@@ -145,6 +146,12 @@ async function cardIdForLanguage(cardId, language) {
   return localized.id;
 }
 
+// Whether `printing` is one of `game`'s finishes. A copy of a game this install
+// does not know may be any of them (games.printingsFor), as it always could.
+function printingAllowed(game, printing) {
+  return require('../../utils/games').printingsFor(game).includes(printing);
+}
+
 module.exports = {
   conflictingSealedLinks,
   attachOwnedQty,
@@ -152,6 +159,8 @@ module.exports = {
   GRADERS,
   CONDITIONS,
   PRINTINGS,
+  COPY_FLAGS,
+  printingAllowed,
   LIST_TYPES,
   moveCopiesToWishlist,
   readPurchasePrice,

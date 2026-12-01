@@ -8,7 +8,8 @@ import { LatestRequest, fetchJson, isAbortError } from '../utils/request';
 // until WEB-03; utils/wishlistMigration.js on the server moved it here). Shown
 // with the Lists view's own detail, so it is edited the same way in both places.
 // Until the first heart there is no list, and this says how to start one.
-export default function WishlistTab({ active = true, statsTrigger, showToast }) {
+// `onUpdate` is passed on to the list's "Got it", which adds to the collection.
+export default function WishlistTab({ active = true, statsTrigger, showToast, onUpdate }) {
   const { t } = useT();
   const [listId, setListId] = useState(undefined);   // undefined: not read yet; null: none
   const req = useRef(null);
@@ -42,6 +43,7 @@ export default function WishlistTab({ active = true, statsTrigger, showToast }) 
       active={active}
       statsTrigger={statsTrigger}
       showToast={showToast}
+      onUpdate={onUpdate}
       onGone={load}
       onDeleted={load}
     />

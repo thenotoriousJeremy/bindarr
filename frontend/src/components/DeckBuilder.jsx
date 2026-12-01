@@ -11,7 +11,7 @@ import Modal from './Modal';
 import { defaultGame, showGamePicker } from '../utils/games';
 import CardImage from './CardImage';
 import { useT } from '../utils/i18n';
-import { rulesFor, copyLimit, isOutsideDeck } from '../utils/deckRules';
+import { rulesFor, copyLimit, isOutsideDeck, isSideboard } from '../utils/deckRules';
 import { deckCardUndo, undoToast } from '../utils/undo';
 import { apiErrorText } from '../utils/apiError';
 import { deckCountByName } from './deck/deckHelpers';
@@ -53,6 +53,8 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [deckSearchGame, setDeckSearchGame] = useState(() => defaultGame()); // 'pokemon' | 'mtg'
+  // Which board the card search adds to: 'main' or 'side' (the sideboard).
+  const [addBoard, setAddBoard] = useState('main');
 
   // Deck Selection Menu Controls
   const [deckSearchTerm, setDeckSearchTerm] = useState('');
@@ -138,6 +140,8 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       return;
     }
     if (viewMode === 'detail' && activeDeck && String(activeDeck.id) === deckParam) return;
+    // Another deck opens adding to its main deck.
+    setAddBoard('main');
     loadDeckDetails(Number(deckParam)).then(ok => {
       if (!ok) setTabParam('deckbuilder', null, { replace: true });
     });
@@ -213,11 +217,16 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     }
   };
 
-  const handleAddCardToDeck = async (card) => {
+  // The deck's row for a card in one board ('main' or 'side'), and all its copies
+  // in both: the copies owned and the copy limit are shared between the boards.
+  const deckRow = (cardId, board) => activeDeck?.cards.find(c => c.id === cardId && (isSideboard(c) ? 'side' : 'main') === board);
+  const copiesInDeck = (cardId) => (activeDeck?.cards || []).filter(c => c.id === cardId).reduce((n, c) => n + c.quantity, 0);
+
+  const handleAddCardToDeck = async (card, board = addBoard) => {
     if (!activeDeck || savingCard) return;
 
     // Find if card already exists in deck
-    const existing = activeDeck.cards.find(c => c.id === card.id);
+    const existing = deckRow(card.id, board);
     const newQty = existing ? existing.quantity + 1 : 1;
 
     setSavingCard(true);
@@ -225,11 +234,11 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       const response = await fetch(`/api/decks/${activeDeck.id}/cards`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ card_id: card.id, quantity: newQty })
+        body: JSON.stringify({ card_id: card.id, quantity: newQty, board })
       });
 
       if (response.ok) {
-        showToast(t('deck.addedCard', { name: displayName(card) }));
+        showToast(t(board === 'side' ? 'deck.addedCardSide' : 'deck.addedCard', { name: displayName(card) }));
         // Refresh details locally
         await loadDeckDetails(activeDeck.id);
       } else {
@@ -244,7 +253,8 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     }
   };
 
-  const handleUpdateCardQty = async (cardId, newQty) => {
+  // A card's count in one board: 'main', or 'side' for the sideboard.
+  const handleUpdateCardQty = async (cardId, newQty, board = 'main') => {
     if (!activeDeck || savingCard) return;
 
     // Guard against NaN/garbage from a manual quantity input before it reaches
@@ -252,18 +262,18 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     if (!Number.isFinite(newQty)) return;
 
     if (newQty <= 0) {
-      handleRemoveCard(cardId);
+      handleRemoveCard(cardId, board);
       return;
     }
 
-    // Check limits on increment
-    const card = activeDeck.cards.find(c => c.id === cardId);
+    // Check limits on increment: the copies owned go to both boards.
+    const card = deckRow(cardId, board);
     if (card && newQty > card.quantity) {
-      if (newQty > (card.owned_qty || 0)) {
+      if (copiesInDeck(cardId) - card.quantity + newQty > (card.owned_qty || 0)) {
         showToast(t('deck.errOwnedLimit', { count: card.owned_qty, name: displayName(card) }));
         return;
       }
-      
+
       if (atCopyLimit(card)) {
         showToast(copyLimitText(card));
         return;
@@ -275,7 +285,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       const response = await fetch(`/api/decks/${activeDeck.id}/cards`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ card_id: cardId, quantity: newQty })
+        body: JSON.stringify({ card_id: cardId, quantity: newQty, board })
       });
 
       if (response.ok) {
@@ -312,13 +322,40 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     }
   };
 
-  const handleRemoveCard = async (cardId) => {
+  // Move one copy of a deck card between the main deck and the sideboard. The
+  // copies owned and the copy limit count both boards, so nothing is checked.
+  const handleMoveCard = async (card) => {
+    if (!activeDeck || savingCard) return;
+    const from = isSideboard(card) ? 'side' : 'main';
+    const to = from === 'side' ? 'main' : 'side';
+    setSavingCard(true);
+    try {
+      const response = await fetch(`/api/decks/${activeDeck.id}/cards/${encodeURIComponent(card.id)}/move`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from, to, quantity: 1 })
+      });
+      if (response.ok) {
+        showToast(t(to === 'side' ? 'deck.movedToSideboard' : 'deck.movedToMain', { name: displayName(card) }));
+        await loadDeckDetails(activeDeck.id);
+      } else {
+        showToast(t('deck.errMove'));
+      }
+    } catch (err) {
+      console.error(err);
+      showToast(t('deck.errMove'));
+    } finally {
+      setSavingCard(false);
+    }
+  };
+
+  const handleRemoveCard = async (cardId, board = 'main') => {
     if (!activeDeck) return;
     const deckId = activeDeck.id;
-    const undo = deckCardUndo(deckId, activeDeck.cards.find(c => c.id === cardId));
+    const undo = deckCardUndo(deckId, deckRow(cardId, board));
 
     try {
-      const response = await fetch(`/api/decks/${activeDeck.id}/cards/${cardId}`, {
+      const response = await fetch(`/api/decks/${activeDeck.id}/cards/${encodeURIComponent(cardId)}${board === 'side' ? '?board=side' : ''}`, {
         method: 'DELETE'
       });
 
@@ -522,8 +559,9 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
 
     // Expand cards into full array based on quantities
     const fullDeck = [];
-    // Tokens kept in the list are never shuffled into the library (#184).
-    activeDeck.cards.filter(c => !isOutsideDeck(c, activeDeck.game || 'pokemon')).forEach(c => {
+    // Tokens kept in the list are never shuffled into the library (#184), and nor
+    // is the sideboard: a game starts with the main deck.
+    activeDeck.cards.filter(c => !isOutsideDeck(c, activeDeck.game || 'pokemon') && !isSideboard(c)).forEach(c => {
       for (let i = 0; i < c.quantity; i++) {
         fullDeck.push({ ...c });
       }
@@ -633,8 +671,11 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
           savingCard={savingCard}
           atCopyLimit={atCopyLimit}
           copyLimitText={copyLimitText}
+          addBoard={addBoard}
+          setAddBoard={setAddBoard}
           handleAddCardToDeck={handleAddCardToDeck}
           handleUpdateCardQty={handleUpdateCardQty}
+          handleMoveCard={handleMoveCard}
           handleToggleCommander={handleToggleCommander}
           cardDisplayMode={cardDisplayMode}
           setCardDisplayMode={setCardDisplayMode}
@@ -671,6 +712,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       {showExportModal && (
         <DeckExportDialog
           activeDeck={activeDeck}
+          deckRules={deckRules}
           exportFormat={exportFormat}
           setExportFormat={setExportFormat}
           setShowExportModal={setShowExportModal}
@@ -682,6 +724,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       {showImportModal && (
         <DeckImportDialog
           activeDeck={activeDeck}
+          deckRules={deckRules}
           importText={importText}
           setImportText={setImportText}
           importComparison={importComparison}

@@ -47,7 +47,7 @@ async function warnIfProviderSunsetting() {
 // The routers themselves are listed once, in routes/mounts.js (mounted below).
 const notify = require('./notify');
 const { authenticateToken } = require('./middleware/auth');
-const { startHttps, selfSignedTls } = require('./utils/tls');
+const { startHttps, selfSignedTls, viaSelfSignedTls } = require('./utils/tls');
 const { PWA_FILES, setPwaHeaders } = require('./utils/serviceWorkerHeaders');
 
 
@@ -672,6 +672,9 @@ mountApi({ public: false });
 // utils/serviceWorkerHeaders.js. A build without them falls through to the
 // catch-all like any other unknown path.
 app.get(PWA_FILES, (req, res, next) => {
+  // Our own self-signed HTTPS port gets no worker (utils/tls viaSelfSignedTls):
+  // serveFrontend answers /sw.js there with one that retires an earlier worker.
+  if (req.path === '/sw.js' && viaSelfSignedTls(req)) return next();
   setPwaHeaders(req, res);
   sendFileAt(res, path.join(__dirname, '../../frontend/dist', req.path), (err) => {
     if (err && !res.headersSent) next();
@@ -706,7 +709,8 @@ app.get('/models/cornelius.onnx', (req, res) => {
 // /ort/'s wasm, the manifest, index.html — is revalidated, so an upgrade is
 // picked up on the next load. utils/staticCache.js has the reasons.
 const frontendBuildPath = path.join(__dirname, '../../frontend/dist');
-app.use(serveFrontend(frontendBuildPath));
+// Without a service worker on our own self-signed HTTPS port (utils/tls).
+app.use(serveFrontend(frontendBuildPath, { noServiceWorker: viaSelfSignedTls }));
 
 // Generic error handler (e.g. rejected CORS origins) — never leak stack traces to clients
 app.use((err, req, res, next) => {

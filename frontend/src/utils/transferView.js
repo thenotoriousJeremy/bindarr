@@ -1,6 +1,7 @@
 // The pure half of the Trades area (components/transfers): who is who on a
 // transfer, the items the pickers offer, and how costs and dates read.
 import { currencySymbol, formatPrice } from './formatPrice.js';
+import { saleRequest } from './sale.js';
 import { parseSqliteUtc } from './undo.js';
 
 // ----------------------------------------------------------------- parties
@@ -194,11 +195,29 @@ export function parseRecipient(value) {
   return match ? { kind: match[1], id: match[2] } : { kind: null, id: null };
 }
 
+// The request a sale in the composer sends (utils/sale saleRequest), or null while
+// it is not complete: something sold, and a total or every item's price. The buyer
+// is the contact chosen, else the name typed, else nobody.
+export function composerSaleRequest(state) {
+  const { kind, id } = parseRecipient(state.recipient);
+  return saleRequest({
+    items: Object.values(state.offered || {}),
+    pricing: state.salePricing,
+    total: state.saleTotal,
+    prices: state.salePrices,
+    contactId: kind === 'contact' ? id : null,
+    buyerName: state.buyerName,
+    message: state.message,
+  });
+}
+
 // Whether the composer holds enough to send. A deal recorded with a contact
 // needs both sides for a trade, or the gift's one side; an offer to a member
-// needs something offered, and a counter something asked for too.
-export function composerReady({ recipient, type, giftDirection, offered = 0, requested = 0, received = 0, countering = false }) {
+// needs something offered, and a counter something asked for too. A sale needs
+// something sold and its prices (`priced`), and a contact or no buyer at all.
+export function composerReady({ recipient, type, giftDirection, offered = 0, requested = 0, received = 0, countering = false, priced = false }) {
   const { kind } = parseRecipient(recipient);
+  if (type === 'sale') return !countering && kind !== 'user' && offered > 0 && priced;
   if (kind === 'contact') {
     if (type === 'trade') return offered > 0 && received > 0;
     return giftDirection === 'received' ? received > 0 : offered > 0;

@@ -21,8 +21,9 @@ async function authenticateToken(req, res, next) {
 
   try {
     const columns = `u.username, u.role, u.share_token, u.share_enabled, u.share_locations,
-                     u.tcg_api_key, u.psa_api_token, u.graded_price_api_key, u.api_key, u.oidc_sub,
-                     u.nav_tabs`;
+                     u.tcg_api_key, u.psa_api_token, u.graded_price_api_key, u.pokeinvest_api_key,
+                     u.graded_price_provider, u.api_key, u.oidc_sub,
+                     u.nav_tabs, u.value_by_condition, u.condition_factors, u.default_price_paid`;
     // Sessions are stored hashed (authHelpers.hashSessionToken), so it is the
     // hash that is looked up -- the stored value itself is not a credential.
     const tokenHash = hashSessionToken(token);
@@ -63,9 +64,21 @@ async function authenticateToken(req, res, next) {
       tcg_api_key: session.tcg_api_key || '',
       psa_api_token: session.psa_api_token || '',
       graded_price_api_key: session.graded_price_api_key || '',
+      pokeinvest_api_key: session.pokeinvest_api_key || '',
+      // Which service, and so which of the two price keys above, a copy's value
+      // is fetched with (NULL: the default). The fetch route reads it, and GET /me
+      // reports it from here.
+      graded_price_provider: session.graded_price_provider ?? null,
       api_key: session.api_key || '',
       oidc_sub: session.oidc_sub || null,
       nav_tabs: session.nav_tabs ?? null,
+      // How the owner values copies (shared/copyAttributes.mjs valuationOf), read by
+      // every total and by an add's default price paid. Selected above for that,
+      // and GET /me reports them from here, so leaving them off read every account
+      // as the defaults whatever it had saved.
+      value_by_condition: session.value_by_condition,
+      condition_factors: session.condition_factors ?? null,
+      default_price_paid: session.default_price_paid,
       via_api_key: viaApiKey
     };
     // Which session this is, for the routes that end it (logout) or keep it while
@@ -173,16 +186,33 @@ const searchLimiter = rateLimit({
   message: { error: 'Too many searches. Please slow down and try again shortly.' }
 });
 
+// An import's preview (POST /import with `preview`), which writes nothing.
+const isImportPreview = (req) => !!(req.body && req.body.preview === true);
+
 // Import is heavy (up to 5000 rows, many serial writes each) and rare in normal
 // use, so it gets a tight ceiling. A backup restore shares it, and is counted
-// before its body is read (server.js).
+// before its body is read (server.js). A preview is counted by the limiter below.
 const importLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 20,
   keyGenerator: perUserKey,
+  skip: isImportPreview,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many imports. Please wait before importing again.' }
+});
+
+// A preview looks every row up as the import itself would, and a person may read
+// one file a few times over while choosing its columns, so previews have a budget
+// of their own beside the one above, which counts the import they lead to.
+const importPreviewLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 60,
+  keyGenerator: perUserKey,
+  skip: (req) => !isImportPreview(req),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many import previews. Please wait before trying again.' }
 });
 
 // Binder artwork uploads: each one is decoded and re-encoded by sharp.
@@ -211,5 +241,5 @@ const shareLimiter = rateLimit({
 
 module.exports = {
   authenticateToken, requireAdmin, authLimiter, loginLimiter, passwordLimiter, searchLimiter, importLimiter,
-  artUploadLimiter, shareLimiter, trustProxySetting
+  importPreviewLimiter, artUploadLimiter, shareLimiter, trustProxySetting
 };

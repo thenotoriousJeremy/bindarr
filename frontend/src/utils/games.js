@@ -29,6 +29,9 @@ export const gameInfo = (game) => byValue.get(String(game || '')) || null;
 // Whether a game's registry entry switches a feature on (shared/games.json
 // `features`); mirrors backend/src/utils/games.hasFeature.
 export const hasFeature = (game, feature) => !!gameInfo(game)?.features?.[feature];
+// How many copies of one card make a playset (a deck's limit): copies past it are
+// spares. 4 where the registry says nothing, as on the server (utils/games.js).
+export const playsetFor = (game) => (Number.isInteger(gameInfo(game)?.playset) ? gameInfo(game).playset : 4);
 
 // Games with preconstructed products to import whole (routes/precons.js), and
 // switched on here.

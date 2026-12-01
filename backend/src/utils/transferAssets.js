@@ -235,13 +235,15 @@ async function deckState(userId, cardIds) {
   const missing = new Map();
   const free = new Map();
   for (const part of chunks(ids)) {
+    // A deck's copies of a card in both boards, which checkout holds together.
     const needs = await db.all(
       `SELECT dc.card_id, d.name,
-              dc.quantity - COALESCE((SELECT SUM(a.quantity) FROM deck_allocations a
-                                       WHERE a.deck_id = d.id AND a.card_id = dc.card_id), 0) AS missing
+              SUM(dc.quantity) - COALESCE((SELECT SUM(a.quantity) FROM deck_allocations a
+                                            WHERE a.deck_id = d.id AND a.card_id = dc.card_id), 0) AS missing
          FROM decks d
          JOIN deck_cards dc ON dc.deck_id = d.id
-        WHERE d.user_id = ? AND d.checked_out = 1 AND dc.card_id IN (${holes(part)})`,
+        WHERE d.user_id = ? AND d.checked_out = 1 AND dc.card_id IN (${holes(part)})
+        GROUP BY d.id, dc.card_id`,
       [userId, ...part]
     );
     for (const row of needs) {
@@ -329,9 +331,11 @@ async function loadAsset(ownerId, item, options = {}) {
     : loadSealed(ownerId, item, options);
 }
 
+// Every price a copy's finish can be valued at (priceHelpers resolveCardPrice), and
+// the currency they are quoted in, so a sale can weigh copies against each other.
 const CARD_COLUMNS = `c.*, cc.name, cc.printed_name, cc.set_name, cc.number, cc.rarity, cc.image_url,
        cc.game AS card_game, cc.price_trend, cc.price_normal, cc.price_holofoil,
-       cc.price_reverse_holofoil, cc.price_1st_edition`;
+       cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched, cc.price_currency`;
 
 async function loadCard(ownerId, item, { asOwner = true, requireMarked = false, settled = false } = {}) {
   const quantity = item.quantity || 1;

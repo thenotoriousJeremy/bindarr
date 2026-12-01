@@ -185,17 +185,19 @@ function normalizeCard(raw, lang) {
   // one under the USD preference, so the pair stays one unit.
   const prices = raw.prices || {};
   const money = (v) => (v != null ? parseFloat(v) : null);
+  // An etched foil has a price of its own (usd_etched), which goes with the row's
+  // currency like the other two; Scryfall quotes no euro one for most of them.
   const quotes = {
-    USD: [money(prices.usd), money(prices.usd_foil)],
-    EUR: [money(prices.eur), money(prices.eur_foil)],
+    USD: [money(prices.usd), money(prices.usd_foil), money(prices.usd_etched)],
+    EUR: [money(prices.eur), money(prices.eur_foil), money(prices.eur_etched)],
   };
-  const has = (cur) => quotes[cur][0] != null || quotes[cur][1] != null;
+  const has = (cur) => quotes[cur].some(v => v != null);
   const preferred = mtgPriceSource === 'cardmarket' ? 'EUR' : 'USD';
   const other = preferred === 'EUR' ? 'USD' : 'EUR';
   // With neither quoted, the row is unpriced in the preferred currency — the same
   // label the USD path has always given an unpriced card.
   const currency = !has(preferred) && has(other) ? other : preferred;
-  const [normal, foil] = quotes[currency];
+  const [normal, foil, etched] = quotes[currency];
   const cmc = raw.cmc != null ? parseFloat(raw.cmc) : null;
   const colorIdentity = raw.color_identity || face.color_identity || [];
   // A multi-faced card carries its rules text per face, not at the top level, and a
@@ -222,9 +224,10 @@ function normalizeCard(raw, lang) {
     number: raw.collector_number || '',
     image_url: imgSrc.normal || imgSrc.large || imgSrc.small || '',
     image_url_back: backSrc ? (backSrc.normal || backSrc.large || backSrc.small || null) : null,
-    price_trend: normal != null ? normal : (foil != null ? foil : 0),
+    price_trend: normal != null ? normal : (foil != null ? foil : (etched != null ? etched : 0)),
     price_normal: normal,
     price_holofoil: foil,
+    price_etched: etched,
     price_reverse_holofoil: null,
     price_avg1: null,
     price_avg7: null,
@@ -295,7 +298,8 @@ async function cacheCards(cards) {
 
 
 // Look up many known cards in as few requests as possible. Rows are matched by
-// Scryfall id when we hold one, else set_id + number, else name. Returns
+// Scryfall id when we hold one, else set_id + number, else name within a set, else
+// name alone (Scryfall then answers with its own choice of printing). Returns
 // normalized cards plus, for each, the row it came from, so callers can write
 // back against their own ids without trusting the response to preserve order.
 //
@@ -335,6 +339,7 @@ async function bulkFetchByIdentifier(rows) {
       const num = row.number != null ? String(row.number) : '';
       if (uuid) want(`id:${uuid.toLowerCase()}`, row, { id: uuid });
       else if (setId && num) want(`sn:${setId}|${num.toLowerCase()}`, row, { set: setId, collector_number: num });
+      else if (setId && row.name) want(`ns:${setId}|${String(row.name).toLowerCase()}`, row, { name: row.name, set: setId });
       else want(`n:${String(row.name || '').toLowerCase()}`, row, { name: row.name || '' });
     }
 
@@ -343,9 +348,15 @@ async function bulkFetchByIdentifier(rows) {
     for (const raw of (resp.data && resp.data.data) || []) {
       const norm = normalizeCard(raw);
       cards.push(norm);
+      // A double-faced card is asked for by its front face or by both faces
+      // ("Delver of Secrets // Insectile Aberration"); normalizeCard names it by
+      // its front face, so both spellings are tried.
+      const names = [...new Set([norm.name, raw.name].filter(Boolean).map(n => String(n).toLowerCase()))];
+      const set = String(norm.set_id).toLowerCase();
       const matched = byKey.get(`id:${String(raw.id).toLowerCase()}`)
-        || byKey.get(`sn:${String(norm.set_id).toLowerCase()}|${String(norm.number).toLowerCase()}`)
-        || byKey.get(`n:${String(norm.name).toLowerCase()}`)
+        || byKey.get(`sn:${set}|${String(norm.number).toLowerCase()}`)
+        || names.map(n => byKey.get(`ns:${set}|${n}`)).find(Boolean)
+        || names.map(n => byKey.get(`n:${n}`)).find(Boolean)
         || [];
       for (const row of matched) pairs.push({ row, card: norm });
     }

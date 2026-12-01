@@ -201,6 +201,73 @@ test('the composer offers only contacts when trading is off', async () => {
   assert.match(on, /New proposal/);
 });
 
+test('the composer records a sale: to a contact, a typed name or nobody, never a member', async () => {
+  const { default: TransferComposer } = await load('/src/components/transfers/TransferComposer.jsx');
+  const state = {
+    recipient: '', type: 'sale', giftDirection: 'given', offered: { 'card:1': { type: 'card', id: 1, quantity: 1 } }, requested: {}, received: [],
+    message: '', countering: null, addingContact: false, newContactName: '', notice: '',
+    buyerName: '', salePricing: 'each', saleTotal: '', salePrices: { 'card:1': '12' },
+  };
+  const composer = {
+    state, patch: noop, reset: noop, setRecipient: noop, setType: noop, setSalePrice: noop, pickOffered: noop, pickRequested: noop,
+    setOfferedQuantity: noop, setRequestedQuantity: noop, setReceived: noop,
+  };
+  const props = {
+    me: 1, users: [{ id: 2, username: 'misty' }], contacts: [{ id: 4, name: 'Gary' }], ownItems: [card(1)], access: ON,
+    locationOptions: [], setsList: [], loading: false, saving: false,
+    onSubmit: noop, onAddContact: async () => null, onToggleSealedTrade: noop, onShowDetails: noop, locateCard: () => null,
+  };
+  const submit = (html) => (html.match(/<button type="submit"[^>]*>/) || [''])[0];
+  const html = render(TransferComposer, { ...props, composer });
+  assert.match(html, /Record a sale/);
+  assert.match(html, /Buyer \(optional\)/);
+  assert.match(html, /No buyer named/);
+  assert.match(html, /Gary/);
+  assert.doesNotMatch(html, /misty/, 'a sale is never to a member');
+  assert.match(html, /Buyer.{1,6}s name \(optional\)/, 'no contact: a name can be typed');
+  assert.doesNotMatch(html, />Received</, 'a sale receives nothing');
+  assert.match(html, /aria-label="Price for Card 1"/);
+  assert.match(html, /Proceeds \$12\.00 · Cost \$0\.00 · Gain \+\$12\.00/);
+  assert.match(html, /1 copy has no price paid/);
+  assert.doesNotMatch(submit(html), /disabled/, 'priced: ready to record');
+  assert.match(html, /Record sale/);
+
+  const unpriced = render(TransferComposer, { ...props, composer: { ...composer, state: { ...state, salePricing: 'total', salePrices: {} } } });
+  assert.match(unpriced, /Sale total/);
+  assert.match(unpriced, /Enter a total, or a price for every copy\./);
+  assert.match(submit(unpriced), /disabled=""/);
+
+  const toGary = render(TransferComposer, { ...props, composer: { ...composer, state: { ...state, recipient: 'contact:4' } } });
+  assert.doesNotMatch(toGary, /Buyer.{1,6}s name/, 'a saved contact is the buyer');
+  assert.doesNotMatch(submit(toGary), /disabled/);
+});
+
+test('a sale in the deal history: what it fetched, the gain, and what came back', async () => {
+  const { ExternalDealHistory } = await load('/src/components/transfers/ExternalDeals.jsx');
+  const sale = {
+    id: 9, contact_name: '', transaction_type: 'sale', sale_total: 20.5, created_at: '2026-11-04 09:00:00',
+    sale: { sold: 2, proceeds: 17.5, cost: 2, gain: 15.5, unknown_cost: 1, returned: 1 },
+    items: [
+      { id: 1, direction: 'given', item_type: 'card', quantity: 1, purchase_cost: 2, sale_price: 12, returned: false, item_snapshot: { name: 'Snorlax' } },
+      { id: 2, direction: 'given', item_type: 'card', quantity: 1, purchase_cost: null, sale_price: 5.5, returned: false, item_snapshot: { name: 'Eevee' } },
+      { id: 3, direction: 'given', item_type: 'card', quantity: 1, purchase_cost: 1, sale_price: 3, returned: true, item_snapshot: { name: 'Ditto' } },
+    ],
+  };
+  // Adjacent text, as it reads: react-dom marks the joins with empty comments.
+  const text = (props) => render(ExternalDealHistory, props).replace(/<!-- -->/g, '');
+  const html = text({ list: list([sale]), expandedIds: new Set(['9']), onToggle: noop });
+  assert.match(html, /No buyer named · Sale/);
+  assert.match(html, /Sold for \$17\.50 · Gain \+\$15\.50/, 'what is still sold, without opening it');
+  assert.match(html, /Sold: Snorlax/);
+  assert.match(html, /\$12\.00, paid \$2\.00/);
+  assert.match(html, /\$5\.50, no price paid/);
+  assert.match(html, /Brought back: Ditto/);
+  assert.match(html, /1 copy had no price paid, so its whole sale price counts as gain\./);
+  assert.match(html, /1 copy was brought back since, and is not counted\./);
+  const toShop = text({ list: list([{ ...sale, contact_name: 'Card Shop' }]), expandedIds: new Set(), onToggle: noop });
+  assert.match(toShop, /Card Shop · Sale/);
+});
+
 test('the past-trade dialog renders to record and to review', async () => {
   const { default: HistoricalTradeModal } = await load('/src/components/transfers/HistoricalTradeModal.jsx');
   const common = { user: ME, users: [{ id: 2, username: 'misty' }], cards: [card(1)], onClose: noop, onCreate: noop, onConfirm: noop, onReject: noop };

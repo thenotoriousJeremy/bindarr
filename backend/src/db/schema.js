@@ -130,7 +130,7 @@ module.exports = {
       card_id TEXT NOT NULL,
       quantity INTEGER DEFAULT 1,
       condition TEXT CHECK(condition IN ('Near Mint', 'Lightly Played', 'Moderately Played', 'Heavily Played', 'Damaged')) DEFAULT 'Near Mint',
-      printing TEXT CHECK(printing IN ('Normal', 'Holofoil', 'Reverse Holofoil', '1st Edition', 'Promo')) DEFAULT 'Normal',
+      printing TEXT CHECK(printing IN ('Normal', 'Holofoil', 'Reverse Holofoil', '1st Edition', 'Promo', 'Etched')) DEFAULT 'Normal',
       language TEXT DEFAULT 'English',
       purchase_price REAL,
       location_id INTEGER,
@@ -285,13 +285,20 @@ module.exports = {
     )
   `,
 
+  // One row per card per board (#200): 'main' is the deck itself, 'side' its
+  // sideboard. A card can be in both, so the board is part of the key, and every
+  // write that names a card names its board too. is_commander is only ever set on
+  // a main row. A database from before boards is rebuilt to this shape by initDb
+  // (migrations.js), every row it had becoming a main row.
   deck_cards: `
     CREATE TABLE IF NOT EXISTS deck_cards (
       deck_id INTEGER NOT NULL,
       card_id TEXT NOT NULL,
       quantity INTEGER DEFAULT 1,
       checked_out INTEGER DEFAULT 0,
-      PRIMARY KEY(deck_id, card_id),
+      is_commander INTEGER NOT NULL DEFAULT 0,
+      board TEXT NOT NULL DEFAULT 'main' CHECK(board IN ('main', 'side')),
+      PRIMARY KEY(deck_id, card_id, board),
       FOREIGN KEY(deck_id) REFERENCES decks(id) ON DELETE CASCADE
     )
   `,
@@ -761,7 +768,7 @@ module.exports = {
       user_id INTEGER NOT NULL,
       contact_id INTEGER,
       contact_name_snapshot TEXT NOT NULL,
-      transaction_type TEXT NOT NULL CHECK(transaction_type IN ('gift', 'trade')),
+      transaction_type TEXT NOT NULL CHECK(transaction_type IN ('gift', 'trade', 'sale')),
       message TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       completed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -898,4 +905,72 @@ module.exports = {
   `,
   idx_collection_trash_user_batch: `CREATE INDEX IF NOT EXISTS idx_collection_trash_user_batch ON collection_trash(user_id, batch_id)`,
   idx_collection_trash_deleted: `CREATE INDEX IF NOT EXISTS idx_collection_trash_deleted ON collection_trash(deleted_at)`,
+
+  // A user's own labels for copies ("Trade box 2", "Grading queue", "Cube"). The
+  // shape is the one the retired tags feature had, so an install that kept those
+  // tables (migrations.js left them in place) carries on with them. `shared`
+  // opens a tag's copies to the public share link (routes/shared.js ?list=tag).
+  tags: `
+    CREATE TABLE IF NOT EXISTS tags (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      color TEXT DEFAULT '#3B82F6',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      UNIQUE(user_id, name)
+    )
+  `,
+  // Which copies carry which tag. Keyed on the copy, so a deleted copy takes its
+  // tags into the trash with it (collectionTrash snapshots every table that points
+  // at collection) and a restore brings them back.
+  collection_tags: `
+    CREATE TABLE IF NOT EXISTS collection_tags (
+      collection_id INTEGER NOT NULL,
+      tag_id INTEGER NOT NULL,
+      PRIMARY KEY (collection_id, tag_id),
+      FOREIGN KEY (collection_id) REFERENCES collection(id) ON DELETE CASCADE,
+      FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
+    )
+  `,
+  // Not idx_collection_tags_tag_id: initDb drops that name on every boot (it was
+  // the retired feature's index, kept off while nothing read the table).
+  idx_collection_tags_tag: `CREATE INDEX IF NOT EXISTS idx_collection_tags_tag ON collection_tags(tag_id, collection_id)`,
+
+  // What happened to each copy: added, edited, moved, split, sold, deleted,
+  // restored. One row per copy per event, `changes` the fields that changed as
+  // JSON { field: [before, after] }. `batch_id` ties one action's rows together,
+  // which is what undoes a bulk edit (utils/collectionHistory.js): put every field
+  // back where it still holds the value the edit wrote. entry_id has no foreign key
+  // on purpose: the history of a copy outlives the copy.
+  collection_events: `
+    CREATE TABLE IF NOT EXISTS collection_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      entry_id INTEGER NOT NULL,
+      card_id TEXT,
+      event TEXT NOT NULL,
+      changes TEXT,
+      batch_id TEXT,
+      undone_at DATETIME,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `,
+  idx_collection_events_entry: `CREATE INDEX IF NOT EXISTS idx_collection_events_entry ON collection_events(user_id, entry_id, id)`,
+  idx_collection_events_batch: `CREATE INDEX IF NOT EXISTS idx_collection_events_batch ON collection_events(user_id, batch_id) WHERE batch_id IS NOT NULL`,
+
+  // A named collection view: the search, filters, sort, stacking and view mode the
+  // collection screen had when it was saved, as the JSON the screen wrote. Kept on
+  // the server so a view saved on the desktop is there on the phone.
+  saved_views: `
+    CREATE TABLE IF NOT EXISTS saved_views (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      config TEXT NOT NULL,
+      position INTEGER NOT NULL DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(user_id, name)
+    )
+  `,
 };

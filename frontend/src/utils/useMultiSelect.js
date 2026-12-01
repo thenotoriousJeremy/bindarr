@@ -14,7 +14,9 @@ import { bulkResultText } from './bulkResult';
 // string to block arming/bulk (e.g. a locked container) or a falsy value to
 // allow it; the message is shown as a toast. A delete or a move to Unsorted
 // carries an Undo button; undoing runs onChanged again with action 'undo'.
-export function useMultiSelect({ showToast, onChanged, guard } = {}) {
+// `membersOf(entryId)`, when given, names every copy a pressed tile stands for
+// (a stacked tile), so arming selection by holding it selects the whole stack.
+export function useMultiSelect({ showToast, onChanged, guard, membersOf } = {}) {
   const { t } = useT();
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
@@ -63,7 +65,41 @@ export function useMultiSelect({ showToast, onChanged, guard } = {}) {
     if (blocked) { showToast(blocked); return; }
     setSelectMode(true);
     anchorId.current = entryId;
-    setSelectedIds(prev => new Set(prev).add(entryId));
+    const ids = membersOf ? membersOf(entryId) : [entryId];
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      for (const id of ids) next.add(id);
+      return next;
+    });
+  };
+
+  // A stacked tile's copies, all on or all off; with shift, every tile between the
+  // last one clicked and this one (`orderedTiles`: each tile's member ids, in the
+  // order shown) is selected whole.
+  const toggleMany = (ids, orderedTiles = null, withShift = false) => {
+    const key = ids[0];
+    const anchor = anchorId.current;
+    if (withShift && orderedTiles && anchor != null && anchor !== key) {
+      const at = (id) => orderedTiles.findIndex(members => members.includes(id));
+      const from = at(anchor);
+      const to = at(key);
+      if (from !== -1 && to !== -1) {
+        const [lo, hi] = from <= to ? [from, to] : [to, from];
+        setSelectedIds(prev => {
+          const next = new Set(prev);
+          for (let i = lo; i <= hi; i++) for (const id of orderedTiles[i]) next.add(id);
+          return next;
+        });
+        return;
+      }
+    }
+    anchorId.current = key;
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      const all = ids.every(id => next.has(id));
+      for (const id of ids) { if (all) next.delete(id); else next.add(id); }
+      return next;
+    });
   };
 
   // Long-press arms select mode and selects the held card (shared gesture).
@@ -102,7 +138,7 @@ export function useMultiSelect({ showToast, onChanged, guard } = {}) {
   };
 
   return {
-    selectMode, setSelectMode, selectedIds, setSelectedIds, toggleSelect, selectAt, clearSelection, exitSelectMode, arm,
+    selectMode, setSelectMode, selectedIds, setSelectedIds, toggleSelect, toggleMany, selectAt, clearSelection, exitSelectMode, arm,
     bulkMoveTarget, setBulkMoveTarget, pressHandlers, longPressFired, runBulk,
   };
 }

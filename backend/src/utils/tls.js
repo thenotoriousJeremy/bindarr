@@ -77,6 +77,10 @@ async function loadOrCreateCert(dir) {
   return { key: pems.private, cert: pems.cert, selfSigned: true };
 }
 
+// Whether the TLS listener this process started uses the generated certificate,
+// which no browser trusts until the person clicks through its warning.
+let servingSelfSigned = false;
+
 // Starts the TLS listener when HTTPS_PORT is set. A failure here must not take
 // the HTTP server down with it — the app still works, just without scanning.
 async function startHttps(app, dir) {
@@ -84,6 +88,7 @@ async function startHttps(app, dir) {
   if (!port) return null;
   try {
     const { key, cert, selfSigned } = await loadOrCreateCert(dir);
+    servingSelfSigned = Boolean(selfSigned);
     const server = https.createServer({ key, cert }, app).listen(port, '0.0.0.0', () => {
       console.log(`HTTPS on port ${port}${selfSigned ? ' (self-signed — expect a one-time browser warning)' : ''}`);
       console.log(`Card scanning from phones needs this https:// address, not http://`);
@@ -104,4 +109,17 @@ const selfSignedTls = () => (
   Boolean(process.env.HTTPS_PORT) && !process.env.SSL_CERT_PATH && !process.env.TRUST_PROXY
 );
 
-module.exports = { startHttps, loadOrCreateCert, selfSignedTls };
+// True for a request that reached us over our own TLS listener while it serves
+// the generated certificate. Safari lets a page there register a service worker,
+// then makes the worker's own requests without the certificate exception the
+// person accepted, so every one fails ("FetchEvent.respondWith received an error:
+// TypeError: Load failed", issue #201); Chrome and Firefox refuse the worker
+// outright. So the frontend is served without one there (utils/staticCache). A
+// request a reverse proxy forwarded (TRUST_PROXY and an X-Forwarded-Proto)
+// reached the browser under the proxy's certificate instead.
+function viaSelfSignedTls(req) {
+  if (!servingSelfSigned || !req || !req.socket || !req.socket.encrypted) return false;
+  return !(process.env.TRUST_PROXY && req.headers && req.headers['x-forwarded-proto']);
+}
+
+module.exports = { startHttps, loadOrCreateCert, selfSignedTls, viaSelfSignedTls };

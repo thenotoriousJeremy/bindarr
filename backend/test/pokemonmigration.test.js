@@ -110,9 +110,11 @@ async function seed() {
   for (const id of ['sv1-1', 'sv2-11', 'pgo-11']) await copy(2, id, { price: 0.5 });
 
   const deck = (await db.run(`INSERT INTO decks (user_id, name, game) VALUES (1, 'Mixed', 'pokemon')`)).lastID;
-  // base1-58 is in a deck only and was never cached.
-  for (const [id, q] of [['sv1-1', 2], ['tcgdex-en-sv01-001', 1], ['sv3pt5-25', 1], ['base1-58', 3], ['sv2-11', 1]]) {
-    await db.run(`INSERT INTO deck_cards (deck_id, card_id, quantity) VALUES (?, ?, ?)`, [deck, id, q]);
+  // base1-58 is in a deck only and was never cached. Pineco is in the sideboard
+  // under both ids as well (#200): each board merges on its own.
+  for (const [id, q, board = 'main'] of [['sv1-1', 2], ['tcgdex-en-sv01-001', 1], ['sv3pt5-25', 1], ['base1-58', 3], ['sv2-11', 1],
+    ['sv1-1', 1, 'side'], ['tcgdex-en-sv01-001', 2, 'side'], ['sv3pt5-25', 1, 'side']]) {
+    await db.run(`INSERT INTO deck_cards (deck_id, card_id, quantity, board) VALUES (?, ?, ?, ?)`, [deck, id, q, board]);
   }
   const theirs = (await db.run(`INSERT INTO decks (user_id, name, game) VALUES (2, 'Alice', 'pokemon')`)).lastID;
   await db.run(`INSERT INTO deck_cards (deck_id, card_id, quantity) VALUES (?, 'pgo-11', 1)`, [theirs]);
@@ -154,7 +156,7 @@ async function snapshot() {
   const q = (sql) => db.all(sql);
   return {
     collection: await q(`SELECT * FROM collection ORDER BY id`),
-    deck_cards: await q(`SELECT * FROM deck_cards ORDER BY deck_id, card_id`),
+    deck_cards: await q(`SELECT * FROM deck_cards ORDER BY deck_id, card_id, board`),
     price_history: await q(`SELECT * FROM price_history ORDER BY card_id, recorded_at`),
     tcgplayer_product: await q(`SELECT * FROM tcgplayer_product ORDER BY card_id`),
     card_cache: await q(`SELECT * FROM card_cache ORDER BY id`),
@@ -225,7 +227,7 @@ async function main() {
   assert.strictEqual(report.counts.confirmed, 4, 'base1-4, sv1-1, sma-SV2 and the product-only fut20-5 agree on a TCGplayer product');
   assert.strictEqual(report.switches_provider, true);
   assert.strictEqual(report.rows.collection, 14, 'collection rows on ids that will move');
-  assert.strictEqual(report.rows.deck_cards, 4);
+  assert.strictEqual(report.rows.deck_cards, 6);
   assert.strictEqual(report.rows.sealed_contents, 1, 'the unknown table was found from the schema');
   assert.strictEqual(report.rows.card_art, 1, 'the uploaded art that will follow its card');
   assert.deepStrictEqual(report.unresolved.map(u => u.old_id).sort(), LEFT);
@@ -266,10 +268,15 @@ async function main() {
   }
   for (const id of LEFT) assert.ok(cardIds.has(id), `${id} is left exactly where it was`);
 
-  // The deck that held Pineco under both ids now holds three of one.
-  const deckRows = (deckId) => Object.fromEntries(after.deck_cards.filter(r => r.deck_id === deckId).map(r => [r.card_id, r.quantity]));
-  assert.deepStrictEqual(deckRows(1), { 'tcgdex-en-sv01-001': 3, 'tcgdex-en-sv03.5-025': 1, 'tcgdex-en-base1-58': 3, 'sv2-11': 1 });
-  assert.deepStrictEqual(deckRows(2), { 'tcgdex-en-swsh10.5-011': 1 });
+  // The deck that held Pineco under both ids now holds three of one, in the main
+  // deck and in the sideboard alike: a row merges into the new id's row of its own
+  // board, and a card in both boards moves as two rows.
+  const deckRows = (deckId) => Object.fromEntries(after.deck_cards.filter(r => r.deck_id === deckId).map(r => [`${r.card_id} ${r.board}`, r.quantity]));
+  assert.deepStrictEqual(deckRows(1), {
+    'tcgdex-en-sv01-001 main': 3, 'tcgdex-en-sv03.5-025 main': 1, 'tcgdex-en-base1-58 main': 3, 'sv2-11 main': 1,
+    'tcgdex-en-sv01-001 side': 3, 'tcgdex-en-sv03.5-025 side': 1,
+  });
+  assert.deepStrictEqual(deckRows(2), { 'tcgdex-en-swsh10.5-011 main': 1 });
 
   // History follows the card; the one point that collided keeps the target's.
   assert.strictEqual(after.price_history.length, before.price_history.length - 1);

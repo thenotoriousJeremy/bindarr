@@ -48,7 +48,8 @@ backend/
     pokemontcgapi.js        Optional Pokémon client: Western, Japanese and Simplified Chinese print lines
     tcgcsvApi.js           TCGCSV pricing + the tcgplayer_product id mapping
     psaApi.js              PSA cert lookup (what is in the slab), cached forever in psa_cert
-    gradedPrices.js        Graded-price lookup (what the slab is worth) via PokemonPriceTracker
+    gradedPrices.js        Graded-price lookup (what the slab is worth) via PokemonPriceTracker, or PokeInvest
+    pokeinvestApi.js       PokeInvest client: a slab's median sold price by grade, an ungraded copy's by condition
     cvScan.js              Image ID pipeline: cornelius corners -> dewarp -> milo embedding -> cosine over a catalog
     catalog.js             Catalog builds: cache every set's cards, then embed their artwork (Admin -> Catalogs)
     cardSets.js            Set discovery per game/language, and fetching a set's cards into card_cache
@@ -200,7 +201,7 @@ Authentication is DB-backed session tokens, not JWTs:
 - `authenticateToken` (`middleware/auth.js`) reads the `Bearer` token, looks up its SHA-256 (`authHelpers.hashSessionToken`; the table never holds the token itself) in `sessions` where `expires_at > now`, and sets `req.user = { id, username, role, tcg_api_key, ... }`.
 - `requireAdmin` gates admin-only routes on `req.user.role === 'admin'`.
 - A bearer token that matches no session is then checked against `users.api_key` — a long-lived read-only credential for external scripts (issue #33). It sets `req.user.via_api_key`, which makes `authenticateToken` refuse any non-GET (403) and `requireAdmin` refuse it outright. No user object the server returns (`/auth/me`, login, settings) carries a key: they report `has_*` flags and provider keys are write-only. The API key itself is stored as a SHA-256, like a session token, and shown once, in the response that creates it; `GET /auth/api-key` answers 410, and a lost key is replaced, not read back. Keys from before the change were hashed in place at boot and keep working. The gate's 401s carry `code: 'session_expired'`; a password change revokes the user's other sessions, an admin reset all of them. Read-only is the whole reason a non-expiring credential is acceptable here; anything that weakens it has to replace it with something scoped.
-- Rate limiters (`authLimiter`, `loginLimiter`, `passwordLimiter`, `searchLimiter`, `importLimiter`) protect login and expensive endpoints. Signed-in limits count per account, not per IP, so a household behind one router does not share a budget; sign-in counts failures only; a password change allows ten wrong current passwords per 15 minutes per account. Password hashing is asynchronous (off the event loop), and a lookup of an unknown or SSO-only user still runs one hash, so timing does not reveal which usernames exist. `TRUST_PROXY=true` is read as one hop: Express's `true` would trust the client's whole X-Forwarded-For.
+- Rate limiters (`authLimiter`, `loginLimiter`, `passwordLimiter`, `searchLimiter`, `importLimiter`, and `importPreviewLimiter` for import previews) protect login and expensive endpoints. Signed-in limits count per account, not per IP, so a household behind one router does not share a budget; sign-in counts failures only; a password change allows ten wrong current passwords per 15 minutes per account. Password hashing is asynchronous (off the event loop), and a lookup of an unknown or SSO-only user still runs one hash, so timing does not reveal which usernames exist. `TRUST_PROXY=true` is read as one hop: Express's `true` would trust the client's whole X-Forwarded-For.
 - Public share links have their own limiter (60 a minute per IP, artwork images exempt) and reuse a built view for 15 seconds, inside `routes/shared.js`.
 
 Every `/api` router is listed once in `routes/mounts.js`, and `server.js` mounts
@@ -220,15 +221,19 @@ if `card_cache` gains a writer other than `cacheNormalizedCards`;
 | Mount | File | Responsibility |
 |-------|------|----------------|
 | `/api/auth` | auth.js | `config` (incl. `setupCodeRequired`, `version`), `bootstrap`, `register`, `login`, `logout`, `me`, `PUT /settings` (per-user, e.g. `tcg_api_key`), `POST/DELETE /api-key` (read-only external key, shown once) |
-| `/api` | collection.js | Card `search`, `scan-match`, `collection/cert/:certNumber`; `collection` CRUD + `bulk` + `:id/market-value/fetch`; `locations` & `compartments` CRUD; `recommend(-batch)`, `apply-all`, `resort`; `stats`, `stats/history`, `stats/networth`, `export`, `import`; `cards/:id/price-history` |
-| `/api/decks` | decks.js | Deck CRUD, `:id/cards`, `:id/checkout`, `:id/return`, `:id/locations` (checkout/check-in locator payload) |
+| `/api` | collection.js | Card `search`, `scan-match`, `collection/cert/:certNumber`; `collection` CRUD + `bulk` + `edit` (any fields on chosen copies, or `count` of them) + `lookup` + `:id/history` + `history/:batch/undo` + `:id/market-value/fetch`; `locations` & `compartments` CRUD; `recommend(-batch)`, `apply-all`, `resort`; `stats`, `stats/history`, `stats/networth`, `export` (`?ecosystem=` Bindarr's own layout, or another app's: moxfield, archidekt, deckbox, manabox, tcgplayer, dragonshield), `import` (`preview: true` describes the file and writes nothing; `preset`, `mapping` and `game` say how to read a CSV; `choices` sends back the cards a preview found and the ones picked for ambiguous rows; the write is one history batch, `batch_id`; `utils/importPipeline.js`); `cards/:id/price-history` |
+| `/api/decks` | decks.js | Deck CRUD, `:id/cards` (POST takes a `board`, `main` or `side`; DELETE `?board=side`, else the main row), `:id/cards/:card_id/move` (`{from, to, quantity}` between boards), `:id/checkout`, `:id/return`, `:id/locations` (checkout/check-in locator payload). The deck list's `total_cards`/`total_card_types` count the main deck, `side_cards` the sideboard; a deck's cards carry their `board` and per-row `allocated_qty`/`missing_qty` |
 | `/api/sets` | sets.js | Set catalog for dividers and scan scoping; non-English Pokémon set lists come from TCGdex, whose ids differ per language; `tcgplayer-unpublished` (sets TCGplayer lists before the Pokémon provider does) |
+| `/api/tags` | tags.js | A user's tags: list (with copy counts), create, rename/recolour/share, delete. Which copies carry a tag is set through `/api/collection/edit` |
+| `/api/views` | views.js | Saved collection views: name + the screen's config JSON, in order |
+| `/api` | lists.js | Lists (`/lists`, the default Wishlist at `/lists/default`, buylists, `decks/:id/missing-list`): items CRUD; `lists/:id/items/:itemId/acquire` ("Got it") adds the copies still wanted through `addCardToCollection`, and takes a wishlist item the collection now covers off its list |
+| `/api/set-completion` | setCompletion.js | A set's checklist against the collection (by card, or by finish), `sets`; `remove` sends one copy of a set's card to the trash: one in no container first, then one no checked-out deck holds, then the newest |
 | `/api/settings` | settings.js | App-wide settings (read any; write requires admin) |
 | `/api/notifications` | notifications.js | Per-user notification channels (Discord/ntfy/webhook/Apprise; URL and token write-only, reported as `has_url`/`has_token`), `channels/:id/test`, price-move thresholds (`PUT /prefs`) |
 | `/api/shared` | shared.js | Public, read-only collection view by `share_token` (no auth); `?list=trade` the copies for trade, `?list=wishlist` the owner's default Wishlist in the same row shape |
 | `/api` | transfers.js | Trades and gifts between members: `/transfers` (list, propose), `/transfers/:id/counter`, `accept`, `reject`, `cancel`; `/transfers/users` (members who trade), `/transfers/marked/:userId` (what a member marked for trade), `/transfers/sealed/:unitId/trade`. Opt-in per member (`users.trades_enabled`); refused to API keys; at accept the offered copies must be unchanged and not held by a checked-out deck; 501 on the phone |
 | `/api` | historicalTrades.js | Trades made before Bindarr, recorded by one member and confirmed or declined by the other (`/transfers/history`, `:id/confirm`, `:id/reject`) |
-| `/api` | externalTransfers.js | Deals with people outside Bindarr, one account's own record (`/transfers/external`, `/transfers/external/contacts`); runs on the phone too |
+| `/api` | externalTransfers.js | Deals with people outside Bindarr, one account's own record (`/transfers/external`, `/transfers/external/contacts`), sales among them (`transaction_type: 'sale'`: given copies only, an optional buyer, one `sale_total` split by each copy's value or a `sale_price` on each); runs on the phone too |
 | `/api` | backup.js | `GET /backup` (the whole account as one JSON file, outside deals included), `POST /backup/restore` (replace the account's contents from one; ids renumbered, card data only ever added; provenance pointing at another account's history is dropped) |
 | `/api/admin` | admin.js | User management, admin-only collection and runtime metrics, card cache seeding, `catalogs` (list / `build` / `stop` / `progress`), DB backups |
 
@@ -946,12 +951,20 @@ set), so a browsed-but-unowned set reads 0.00 until a card from it is added.
 
 `market_value` is written from two places and read as one number: the owner types
 it (`PUT /collection/:id`, source `manual`) or fetches it
-(`POST /collection/:id/market-value/fetch`, source `pokemonpricetracker`). The
-fetch path lives in `gradedPrices.js` and exists because no card API prices
-slabs. It is per-request and never swept: the only free provider meters at 100
-lookups a day. Its sale prices are in US dollars and are converted to the card's
-own `price_currency` before they are stored, because a copy's `market_value` is
-read in that currency (409 when there is no exchange rate yet).
+(`POST /collection/:id/market-value/fetch`, source `pokemonpricetracker` or
+`pokeinvest`, the owner's `graded_price_provider`). The fetch path lives in
+`gradedPrices.js` and exists because no card API prices slabs. It is per-request
+and never swept: PokemonPriceTracker's free tier meters at 100 lookups a day,
+PokeInvest's at 1,000 a month. PokeInvest (`pokeinvestApi.js`) is asked by
+TCGplayer product id, and an answer naming another product is refused; a slab
+takes the median for its grader and plain numeric grade (never a Pristine 10 or a
+Black Label for a plain 10), an ungraded copy the median for its own condition. A
+Near Mint copy with too few sales falls back to every ungraded sale, a played one
+does not, and a Damaged one is refused before any call (PokeInvest has no such
+bucket). Sale prices are in US dollars and are converted to the card's own
+`price_currency` before they are stored (`gradedPrices.inCurrency`), because a
+copy's `market_value` is read in that currency (409 when there is no exchange rate
+yet).
 
 A price sweep in which every request failed throws instead of being recorded as
 done, so the failure notification fires and the sweep is retried within the
@@ -960,6 +973,19 @@ has any, else Cardmarket), so a row never mixes dollars and euros, and the price
 chart plots Cardmarket's 1/7/30-day averages only beside a trend in their
 currency. `frontend/src/utils/resolveCardPrice.js` mirrors the same order
 for cards not yet saved.
+
+**What a copy is worth to its owner** is one more step on top:
+`priceHelpers.copyValue(row, valuation)` (and `copyValueSql` for queries that sum
+or rank in SQL), from `shared/copyAttributes.mjs`. A proxy is worth 0; a value set
+on the copy stands; a slab keeps its raw price; otherwise, when the owner values by
+condition (`users.value_by_condition`, on by default), the finish's price times the
+condition's share of Near Mint (defaults LP 0.85, MP 0.75, HP 0.60, Damaged 0.40,
+`users.condition_factors` to change them). Collection rows carry it as
+`price_trend` and the unadjusted price as `market_price`; the dashboard, net worth,
+timeline and public share all read it. `users.default_price_paid` (on by default)
+fills a copy added without a price paid with that day's copy value, so its gain
+starts at zero; copies opened from a sealed unit are left at 0 for the unit's cost
+allocation.
 
 ### Notifications
 
@@ -1002,21 +1028,24 @@ always refused.
 
 | Table | Purpose / key columns |
 |-------|-----------------------|
-| `users` | `id`, `username`, `password_hash` (PBKDF2, iterations embedded), `role`, `share_token`, `share_enabled`, `trades_enabled` (listed to other members and offered trades only when set), `tcg_api_key`, `psa_api_token`, `graded_price_api_key`, `api_key` (SHA-256 of the read-only external credential, which is shown once) |
+| `users` | `id`, `username`, `password_hash` (PBKDF2, iterations embedded), `role`, `share_token`, `share_enabled`, `trades_enabled` (listed to other members and offered trades only when set), `tcg_api_key`, `psa_api_token`, `graded_price_api_key`, `pokeinvest_api_key`, `graded_price_provider` (where Fetch graded/sold price asks: NULL = PokemonPriceTracker, or `pokeinvest`; `shared/gradedPriceProviders.mjs`), `api_key` (SHA-256 of the read-only external credential, which is shown once); valuation settings `value_by_condition`, `condition_factors` (JSON shares of the Near Mint price, null = defaults) and `default_price_paid`, both on by default (see Prices) |
 | `sessions` | `user_id`, `token` (`sha256:` + hash of the bearer token), `expires_at` — Bearer-token auth |
 | `card_cache` | Normalized card metadata keyed by provider `id`: `name` (searchable) and `printed_name` (as printed), `language`, `set_id`/`set_name`, `number`, `image_url`, `types`/`subtypes`/`supertype`, `rarity`, `cmc`, `color_identity`, `price_*` with `price_source`/`price_currency`, `tcgplayer_product_id`, `tcgplayer_url`/`cardmarket_url`, `game`, `last_updated`. Written only through `utils/cardCache.cacheNormalizedCards`, which upserts — `INSERT OR REPLACE` re-created the row and reset every column outside the provider's own list — and keeps a fuller row's data, product ids and TCGCSV prices on a re-cache (see Card data sources) |
-| `collection` | One row per owned stack: `id` (entry_id), `user_id`, `card_id`→card_cache, `quantity`, `condition`, `printing`, `language`, `purchase_price`, `location_id`, `compartment_id`, `position`, `list_type` (always `collection`: a wanted card is an item on the user's default Wishlist, see `card_lists`; the `wishlist` rows older releases wrote are moved there at boot by `utils/wishlistMigration.js`, and readers still count only `collection` as owned, `utils/collectionMetrics.OWNED_SQL`), `is_trade`, `game`, `added_at`; acquisition provenance (`sealed_unit_id`, `acquired_via_transfer_item_id`, `acquired_via_historical_trade_item_id`, `acquired_via_external_item_id`, each SET NULL so deleting the history keeps the card); per-copy grading (`grader`, `grade`, `cert_number`) and per-copy value (`market_value`, `market_value_source`, `market_value_at`) |
+| `collection` | One row per physical copy (`quantity` is 1; `splitStackedRows` splits any older stacked row at boot): `id` (entry_id), `user_id`, `card_id`→card_cache, `quantity`, `condition`, `printing` (CHECK list in `shared/copyAttributes.mjs` PRINTINGS; which of them a game has is its registry `printings` kind), `language`, flags `signed`/`altered`/`misprint`/`proxy`, `purchase_price`, `location_id`, `compartment_id`, `position`, `list_type` (always `collection`: a wanted card is an item on the user's default Wishlist, see `card_lists`; the `wishlist` rows older releases wrote are moved there at boot by `utils/wishlistMigration.js`, and readers still count only `collection` as owned, `utils/collectionMetrics.OWNED_SQL`), `is_trade`, `game`, `added_at`; acquisition provenance (`sealed_unit_id`, `acquired_via_transfer_item_id`, `acquired_via_historical_trade_item_id`, `acquired_via_external_item_id`, each SET NULL so deleting the history keeps the card); per-copy grading (`grader`, `grade`, `cert_number`) and per-copy value (`market_value`, `market_value_source`, `market_value_at`) |
+| `tags` / `collection_tags` | A user's own labels (`name`, `color`, `shared` for the public share link's `?list=tag`) and which copies carry them. Keyed on the copy, so a trashed copy takes its tags with it and a restore brings them back. Set through the edit engine (`tags_add`/`tags_remove`), managed at `/api/tags` |
+| `collection_events` | Each copy's history (`utils/collectionHistory.js`): `entry_id` (no foreign key: the history outlives the copy), `event` (`added`, `edited`, `moved`, `deleted`, `restored`, `sold`, `undone`...), `changes` JSON `{ field: [before, after] }`, `batch_id` (one action), `undone_at` |
+| `saved_views` | Named collection views: `name`, `config` (the screen's own JSON), `position`. `/api/views` |
 | `card_lists` / `card_list_items` | Wishlists, buylists, "missing" lists (`kind`, optional `game`, `deck_id`); one item per wanted card (`quantity_wanted`, `any_printing`, `condition_min`, `language`, `notes`), owned/missing worked out against `collection` on read (`utils/listOwnership.js`). `is_default` marks each user's default Wishlist: the hearts, Collection › Wishlist and the public wishlist link all read it, and every request that still says `list_type: 'wishlist'` (older apps, files and trash) lands on it (`utils/defaultWishlist.js`) |
 | `user_transfers` | A trade or gift proposed between two members: `proposer_id`, `recipient_id` (SET NULL when an account is deleted; `proposer_name`/`recipient_name` keep the names), `transfer_type` (`gift`/`trade`), `status` (`pending`, `accepted`, `rejected`, `cancelled`, `countered`), `response_to_transfer_id` (the offer a counter answers) |
 | `user_transfer_items` | What moves in a transfer and to whom: `item_type` (`card`/`sealed`), `source_collection_id` / `source_sealed_unit_id` (SET NULL), `quantity`, `item_snapshot` (the copy as offered, which accept compares the live copy against), `purchase_cost` (the sender's, never shown to the other side) and `received_cost` |
 | `historical_trades` | Backfilled completed trades between Bindarr users; remains pending until the other participant confirms, and can be declined. `creator_name`/`recipient_name` keep the names when an account is deleted |
 | `historical_trade_items` | Card snapshots and per-participant collection mappings for a historical trade; confirmation applies only the selected per-item inventory changes and does not transfer purchase cost |
-| `external_contacts` / `external_transactions` / `external_transaction_items` | Deals with people outside Bindarr, one account's own record: the contact (name only), each deal (`transaction_type`, `contact_name_snapshot`) and what was `given` or `received`. In the account backup, unlike the member-to-member tables, which belong to two accounts |
+| `external_contacts` / `external_transactions` / `external_transaction_items` | Deals with people outside Bindarr, one account's own record: the contact (name only), each deal (`transaction_type` gift, trade or sale; `contact_name_snapshot`; a sale's `sale_total`) and what was `given` or `received` (a sold line's `sale_price` beside its `purchase_cost`). In the account backup, unlike the member-to-member tables, which belong to two accounts. A sold copy leaves through the trash, so its line loses `source_collection_id` until Undo or a restore brings the copy back; a line whose copy is back counts as taken back, and `utils/sales.js` leaves it out of the sale's takings and of the realized gain (`/api/stats` `summary.realized`, `/api/stats/networth` `realizedGain`) |
 | `locations` | Physical containers: `user_id`, `name`, `type`, `sort_order`, `foil_sorting`, `rule_type`, `rule_config`, `game` |
 | `compartments` | Pages/rows within a location: `location_id`, `idx`, `label`, `capacity`, `rule_config` |
 | `compartment_assignments` | Maps sort categories to specific compartments (category→page filing) |
 | `decks` | `user_id`, `name`, `description`, `checked_out`, `checked_out_at`, `created_at` |
-| `deck_cards` | Deck contents: `deck_id`, `card_id`, `quantity` |
+| `deck_cards` | Deck contents: `deck_id`, `card_id`, `board` (`main` or `side`; key `(deck_id, card_id, board)`, so a card can be in both; an older table is rebuilt at boot with every row `main`), `quantity`, `is_commander` (main rows only). Which games keep a sideboard, and how big per format, is `deck.sideboard` in `shared/games.json` (`{ max, formats: { name: { max, companionOnly } } }`, `null` unchecked, `0` none), read by `sideboardRule`/`offersSideboard` in `shared/deckRules.mjs`. Every decklist is read by one section-aware reader, `shared/decklist.mjs` (`readDecklist`, also `writeDecklist` for exports), for deck creation, the deck builder's import, precons and the collection import |
 | `price_history` | Per-card price points over time, powering trend charts |
 | `notification_channels` | Per-user destinations: `type`, `url`/`token` (secrets, never returned), ntfy `topic`, `enabled`, `events_price`, `events_admin` |
 | `notification_prefs` / `notification_price_state` | Per-user price-move thresholds; the last price each user was notified about, per card |
@@ -1029,9 +1058,25 @@ always refused.
 | `binder_art_layers` | One per binder page: `compartment_id` (unique), `artwork_id`, placement in mm (`x_mm`, `y_mm`, `width_mm`, `rotation_deg`), `spread` (continues onto the next page), `mask` (JSON `[{side,row,col}]` of artwork pockets), `pocket_w_mm`/`pocket_h_mm`/`gap_mm`. Never joined to `collection` |
 
 **Entry identity**: a `collection.id` (`entry_id`) uniquely identifies one
-physical stack. Features that track individual copies (checkout locator, storage
-highlighting) key on `entry_id`, never on `card_id + position` (which can collide
-across compartments).
+physical copy. Features that track individual copies (checkout locator, storage
+highlighting, history, tags) key on `entry_id`, never on `card_id + position`
+(which can collide across compartments).
+
+**Editing copies**: every field change goes through one engine,
+`routes/collection/edit.js` `applyCopyChanges` (`POST /api/collection/edit`): any
+set of fields on chosen copies, or on `count` of them (a split), checked per copy
+(a finish its game lacks is skipped and counted), re-sorting the compartments it
+touches, recorded as one history batch that `POST /api/collection/history/:batch/undo`
+puts back wherever nothing has changed since. The older one-field bulk actions
+(`/collection/bulk`) and the single edit (`PUT /collection/:id`) record history
+the same way. The screens show a stack as one tile (`frontend/src/utils/stackTiles.js`),
+but every edit names the copies it is for.
+
+**Changing a CHECK constraint**: SQLite cannot alter one, so `widenCheck` in
+`db/migrations.js` rebuilds the table from its own CREATE statement with the list
+widened (`rebuildTable`: foreign keys off outside the transaction, copy, drop,
+rename the new table into place, put the indexes back, keep the AUTOINCREMENT
+mark, roll back on any new foreign-key violation).
 
 ---
 

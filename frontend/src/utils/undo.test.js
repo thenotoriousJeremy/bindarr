@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { undoFor, placementUndo, deckCardUndo, runUndo, undoResult, undoToast, parseSqliteUtc, daysLeft } from './undo.js';
+import { undoFor, placementUndo, deckCardUndo, addedUndo, runUndo, undoResult, undoToast, parseSqliteUtc, daysLeft } from './undo.js';
 
 test('a delete offers its trash batch back, other bulk actions offer nothing', () => {
   assert.deepEqual(undoFor('delete', null, { trash_batch: 'b-1' }), { kind: 'trash', batch: 'b-1' });
@@ -23,6 +23,8 @@ test('single-copy unfile and deck removal build their own undo', () => {
   });
   assert.equal(placementUndo({ entry_id: 9, location_id: null, compartment_id: null }), null);
   assert.deepEqual(deckCardUndo(5, { id: 'mtg-x', quantity: 3 }), { kind: 'deckCard', deckId: 5, cardId: 'mtg-x', quantity: 3 });
+  assert.deepEqual(deckCardUndo(5, { id: 'mtg-x', quantity: 2, board: 'side' }),
+    { kind: 'deckCard', deckId: 5, cardId: 'mtg-x', quantity: 2, board: 'side' }, 'a sideboard card goes back to the sideboard');
   assert.equal(deckCardUndo(5, { id: 'mtg-x', quantity: 0 }), null);
   assert.equal(deckCardUndo(null, { id: 'mtg-x', quantity: 1 }), null);
 });
@@ -36,10 +38,12 @@ test('runUndo calls the inverse endpoint and never throws', async () => {
   assert.deepEqual(await runUndo({ kind: 'trash', batch: 'a/b' }, fake), { ok: true, data: { restored: 2 } });
   await runUndo({ kind: 'placement', placements: [{ entry_id: 1 }] }, fake);
   await runUndo({ kind: 'deckCard', deckId: 4, cardId: 'c', quantity: 2 }, fake);
+  await runUndo({ kind: 'deckCard', deckId: 4, cardId: 'c', quantity: 1, board: 'side' }, fake);
   assert.deepEqual(calls, [
     ['/api/collection/trash/a%2Fb/restore', 'POST', undefined],
     ['/api/collection/restore-placement', 'POST', JSON.stringify({ placements: [{ entry_id: 1 }] })],
     ['/api/decks/4/cards', 'POST', JSON.stringify({ card_id: 'c', quantity: 2 })],
+    ['/api/decks/4/cards', 'POST', JSON.stringify({ card_id: 'c', quantity: 1, board: 'side' })],
   ]);
   const down = async () => { throw new Error('offline'); };
   assert.deepEqual(await runUndo({ kind: 'trash', batch: 'x' }, down), { ok: false, data: {} });
@@ -61,6 +65,39 @@ test('undoResult says when a restored wishlist row went back on the Wishlist', (
     { key: 'undo.wishlisted', values: { count: 2 } }, 'not "Restored 0 cards"');
   assert.deepEqual(undoResult(trash, { ok: true, data: { restored: 3, unsorted: 0, wishlisted: 1 } }),
     { key: 'undo.restoredSomeWishlisted', values: { count: 3, wishlisted: 1 } });
+});
+
+test('an add is undone by deleting its copies for good, then putting the list item back', async () => {
+  assert.equal(addedUndo([]), null, 'nothing added, nothing to undo');
+  assert.equal(addedUndo(null), null);
+  assert.deepEqual(addedUndo([4, 5]), { kind: 'added', ids: [4, 5], listItem: null });
+  const item = { card_id: 'sv1-1', quantity_wanted: 2, any_printing: 0, condition_min: null, language: null, notes: '' };
+  const undo = addedUndo([4, 5, 6], { listId: 9, item });
+  assert.deepEqual(undo.listItem, { listId: 9, item });
+
+  const calls = [];
+  const fake = (status = {}) => async (url, init) => {
+    calls.push([url, init.method, init.body]);
+    const code = status[url] ?? 200;
+    return { ok: code < 300, status: code, json: async () => ({}) };
+  };
+  const result = await runUndo(undo, fake({ '/api/collection/5?trash=0': 404 }));
+  assert.deepEqual(result, { ok: true, data: { removed: 3, relisted: true } }, 'a copy already gone counts as deleted');
+  assert.deepEqual(calls, [
+    ['/api/collection/4?trash=0', 'DELETE', undefined],
+    ['/api/collection/5?trash=0', 'DELETE', undefined],
+    ['/api/collection/6?trash=0', 'DELETE', undefined],
+    ['/api/lists/9/items', 'POST', JSON.stringify(item)],
+  ]);
+
+  calls.length = 0;
+  const failed = await runUndo(undo, fake({ '/api/collection/4?trash=0': 500 }));
+  assert.equal(failed.ok, false);
+  assert.ok(!calls.some(([url]) => url.startsWith('/api/lists')), 'the item stays off the list while copies remain');
+
+  assert.deepEqual(undoResult(undo, { ok: true, data: { removed: 3, relisted: true } }), { key: 'addFlow.undoneGotIt', values: { count: 3 } });
+  assert.deepEqual(undoResult(addedUndo([1]), { ok: true, data: { removed: 1, relisted: false } }), { key: 'addFlow.undoneAdd', values: { count: 1 } });
+  assert.deepEqual(undoResult(undo, failed), { key: 'undo.failed', values: {} });
 });
 
 test('undoToast gives no button without an undo', () => {

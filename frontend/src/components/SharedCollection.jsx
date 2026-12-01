@@ -82,6 +82,8 @@ const SharedTile = memo(function SharedTile({ card, shareLocations, onOpen, t })
 function SharedCollection({ shareToken }) {
   const { t, locale } = useT();
   const getInitialList = () => new URLSearchParams(window.location.search).get('list') || 'collection';
+  // A tag the owner shared (?list=tag&tag=<id>): their copies carrying it.
+  const [tagId] = useState(() => new URLSearchParams(window.location.search).get('tag'));
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -114,7 +116,8 @@ function SharedCollection({ shareToken }) {
       try {
         setLoading(true);
         setError(null);
-        const response = await fetch(`/api/shared/${shareToken}?list=${listType}`);
+        const tagQuery = listType === 'tag' && tagId ? `&tag=${encodeURIComponent(tagId)}` : '';
+        const response = await fetch(`/api/shared/${shareToken}?list=${listType}${tagQuery}`);
         if (!response.ok) {
           const errData = await response.json();
           throw new Error(apiErrorText(t, errData, 'shared.errLoad'));
@@ -128,7 +131,7 @@ function SharedCollection({ shareToken }) {
       }
     };
     fetchSharedData();
-  }, [shareToken, listType, t]);
+  }, [shareToken, listType, tagId, t]);
 
   const collection = useMemo(() => data?.collection || [], [data]);
   const shareLocations = data?.shareLocations;
@@ -221,7 +224,8 @@ function SharedCollection({ shareToken }) {
     setListType(type);
     const themeParam = new URLSearchParams(window.location.search).get('theme');
     const qTheme = themeParam ? `&theme=${encodeURIComponent(themeParam)}` : '';
-    const newUrl = `${window.location.protocol}//${window.location.host}${window.location.pathname}?list=${type}${qTheme}`;
+    const qTag = type === 'tag' && tagId ? `&tag=${encodeURIComponent(tagId)}` : '';
+    const newUrl = `${window.location.protocol}//${window.location.host}${window.location.pathname}?list=${type}${qTag}${qTheme}`;
     window.history.pushState({ path: newUrl }, '', newUrl);
   };
 
@@ -230,8 +234,9 @@ function SharedCollection({ shareToken }) {
   const kind = ['collection', 'wishlist', 'trade'].includes(listType) ? listType : 'collection';
   const valueLabel = t(`shared.${kind}.valueLabel`);
   const qtyLabel = t(`shared.${kind}.qtyLabel`);
-  const listTitle = t(`shared.${kind}.title`);
-  const listBlurb = t(`shared.${kind}.blurb`);
+  const sharedTag = listType === 'tag' ? data?.tag : null;
+  const listTitle = sharedTag ? sharedTag.name : t(`shared.${kind}.title`);
+  const listBlurb = sharedTag ? t('shared.tag.blurb') : t(`shared.${kind}.blurb`);
 
   const donut = (chartData, title, colorKey) => (
     <div className="glass-panel">
@@ -269,6 +274,11 @@ function SharedCollection({ shareToken }) {
             {t(`shared.${val}.tab`)}
           </button>
         ))}
+        {tagId && (
+          <button className={`sub-nav-tab ${listType === 'tag' ? 'active' : ''}`} onClick={() => handleTabChange('tag')}>
+            {data?.tag?.name || t('tags.title')}
+          </button>
+        )}
       </div>
 
       {/* Title block */}

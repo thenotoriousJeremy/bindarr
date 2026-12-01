@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { shouldRegisterSw } from './registerSw.js';
+import { shouldRegisterSw, workerDisabledByServer } from './registerSw.js';
 import { inlinePolicy, precacheList } from '../../scripts/swPlugin.mjs';
 
 const root = new URL('../../', import.meta.url);
@@ -59,8 +59,19 @@ test('the worker registers only on a production web build', () => {
   assert.equal(shouldRegisterSw({ ...ok, prod: false }), false, 'dev: would fight hot reload');
   assert.equal(shouldRegisterSw({ ...ok, demo: 'true' }), false, 'demo runs on a sub-path with a fetch shim');
   assert.equal(shouldRegisterSw({ ...ok, supported: false }), false);
+  assert.equal(shouldRegisterSw({ ...ok, disabled: true }), false, "the server's own self-signed HTTPS port (#201)");
   assert.match(read('src/main.jsx'), /registerServiceWorker\(\{ native: isNative, device: canRunOnDevice/);
   assert.match(read('vite.config.js'), /deviceWeb \? \[servePublicOrt\] : \[serviceWorker\(\{ version: pkg\.version \}\)\]/);
+});
+
+test('index.html marked by the server means no worker', () => {
+  // The server adds the meta on its own self-signed HTTPS port, where Safari's
+  // worker cannot reach it (backend/src/utils/staticCache.js NO_WORKER_META).
+  const doc = (metas) => ({ querySelector: (sel) => metas.find(m => sel === 'meta[name="bindarr-sw"][content="off"]' && m.name === 'bindarr-sw' && m.content === 'off') || null });
+  assert.equal(workerDisabledByServer(doc([{ name: 'bindarr-sw', content: 'off' }])), true);
+  assert.equal(workerDisabledByServer(doc([{ name: 'theme-color', content: '#0a0f1d' }])), false);
+  assert.equal(workerDisabledByServer(null), false, 'no document (a test, a worker)');
+  assert.ok(!html.includes('bindarr-sw'), 'the built page registers one; only the server marks it');
 });
 
 test('the build precaches hashed js/css only, never maps, /ort or oversized chunks', () => {

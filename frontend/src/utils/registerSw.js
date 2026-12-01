@@ -5,13 +5,44 @@
 // and the VITE_DEVICE_WEB harness, where /api never reaches a server), not in
 // the demo (served from a sub-path with a fixture fetch shim), and not in dev,
 // where a cached shell would fight Vite's hot reload.
-export function shouldRegisterSw({ native, device, prod, demo, supported }) {
-  return !native && !device && !!prod && !demo && !!supported;
+// Nor where the server says the page must have none (`disabled`): its own
+// self-signed HTTPS port, where Safari's worker could not reach it (issue #201).
+export function shouldRegisterSw({ native, device, prod, demo, supported, disabled = false }) {
+  return !native && !device && !!prod && !demo && !!supported && !disabled;
+}
+
+// The server marks index.html when the page must run without a worker
+// (backend/src/utils/staticCache.js NO_WORKER_META).
+export function workerDisabledByServer(doc) {
+  return !!(doc && typeof doc.querySelector === 'function' && doc.querySelector('meta[name="bindarr-sw"][content="off"]'));
+}
+
+// A worker registered here before the server said not to: unregistered, its
+// offline caches deleted, and the page reloaded once if it was controlling it,
+// since its requests go through that worker until then.
+function retireWorkers() {
+  const RELOADED = 'bindarr_sw_retired';
+  (async () => {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(registrations.map(r => r.unregister()));
+    if (typeof caches !== 'undefined') {
+      const names = await caches.keys();
+      await Promise.all(names.filter(n => n.startsWith('bindarr-')).map(n => caches.delete(n)));
+    }
+    let reloaded = null;
+    try { reloaded = sessionStorage.getItem(RELOADED); } catch { /* storage blocked */ }
+    if (navigator.serviceWorker.controller && !reloaded) {
+      try { sessionStorage.setItem(RELOADED, '1'); } catch { return; }
+      window.location.reload();
+    }
+  })().catch(() => {});
 }
 
 export function registerServiceWorker({ native, device, env }) {
   const supported = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
-  if (!shouldRegisterSw({ native, device, prod: env.PROD, demo: env.VITE_DEMO, supported })) return;
+  const disabled = workerDisabledByServer(typeof document !== 'undefined' ? document : null);
+  if (disabled && supported) retireWorkers();
+  if (!shouldRegisterSw({ native, device, prod: env.PROD, demo: env.VITE_DEMO, supported, disabled })) return;
   // After load, so the worker's precache downloads never compete with the
   // first paint.
   window.addEventListener('load', () => {

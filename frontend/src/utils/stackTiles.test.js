@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { duplicateRowFilter, stackCollectionRows, stackPocketCards } from './stackTiles.js';
+import { duplicateRowFilter, stackCollectionRows, stackPocketCards, stackExtras, groupCopies, mixedFields, spareCopyIds } from './stackTiles.js';
 
 const row = (entry_id, extra = {}) => ({
   entry_id, card_id: 'mtg-a', quantity: 1, condition: 'Near Mint', printing: 'Normal', language: 'English', ...extra,
@@ -68,4 +68,55 @@ test('duplicates: a card counts when its copies add up to more than one', () => 
   const byPrinting = duplicateRowFilter(rows, { byPrinting: true });
   assert.deepEqual(rows.filter(byPrinting).map(r => r.entry_id), [2, 3, 4],
     'split by printing: a foil and a non-foil are not duplicates');
+});
+
+test('a slab never stacks with raw copies, nor one language with another', () => {
+  const rows = [
+    row(1), row(2, { grader: 'PSA', grade: 10 }), row(3, { grader: 'PSA', grade: 9 }),
+    row(4, { language: 'Japanese' }), row(5, { grader: 'Raw' }),
+  ];
+  const tiles = stackCollectionRows(rows);
+  assert.deepEqual(tiles.map(t => t.member_ids), [[1, 5], [2], [3], [4]]);
+});
+
+test('a tile counts what its copies are, so a mixed stack can say so', () => {
+  const rows = [
+    row(1), row(2, { printing: 'Holofoil', is_trade: 1 }), row(3, { condition: 'Lightly Played', favorite: 1 }), row(4, { proxy: 1 }),
+  ];
+  const [tile] = stackCollectionRows(rows);
+  assert.equal(tile.quantity, 4);
+  assert.deepEqual(tile.stack.printings, { Normal: 3, Holofoil: 1 });
+  assert.equal(tile.stack.mixedPrinting, true);
+  assert.equal(tile.stack.mixedCondition, true);
+  assert.equal(tile.stack.trade, 1);
+  assert.equal(tile.stack.favorite, 1);
+  assert.deepEqual(tile.stack.flags, { proxy: 1 });
+  assert.deepEqual(stackExtras(tile.stack), [{ printing: 'Holofoil', count: 1 }], 'the odd one out is the badge');
+  const [plain] = stackCollectionRows([row(1), row(2)]);
+  assert.equal(plain.stack.mixedPrinting, false);
+  assert.deepEqual(stackExtras(plain.stack), []);
+});
+
+test('the copies of a stack group by everything that tells them apart', () => {
+  const copies = [
+    row(1), row(2), row(3, { printing: 'Holofoil' }), row(4, { location_id: 7, compartment_id: 70 }), row(5),
+  ];
+  const groups = groupCopies(copies);
+  assert.deepEqual(groups.map(g => [g.count, g.ids]), [[3, [1, 2, 5]], [1, [3]], [1, [4]]]);
+  assert.equal(groups[1].sample.printing, 'Holofoil');
+  assert.deepEqual(mixedFields(copies, ['printing', 'condition', 'language']), ['printing']);
+});
+
+test('spares: the copies past a playset, keeping the best', () => {
+  const rows = [
+    row(1, { condition: 'Damaged', game: 'mtg', added_at: '2024-01-01' }),
+    row(2, { game: 'mtg', added_at: '2024-01-02' }),
+    row(3, { game: 'mtg', added_at: '2024-01-03', location_id: 4 }),
+    row(4, { game: 'mtg', added_at: '2024-01-04' }),
+    row(5, { game: 'mtg', added_at: '2024-01-05', grader: 'PSA', grade: 10 }),
+    row(6, { game: 'mtg', card_id: 'mtg-b' }),
+  ];
+  const spares = spareCopyIds(rows, () => 3);
+  assert.deepEqual([...spares].sort(), [1, 4], 'the slab, the filed copy and the oldest NM stay; the damaged and newest NM go');
+  assert.equal(spareCopyIds(rows, () => 10).size, 0);
 });

@@ -4,6 +4,11 @@
 // mistaken record loses nothing for 30 days), received ones arrive unsorted and
 // traced to the deal (collection.acquired_via_external_item_id).
 //
+// A sale is a deal too: copies given for money, to a buyer who may be a contact, a
+// name typed for that sale, or nobody in particular. Each copy's line records what
+// it fetched (sale_price) beside what it cost (purchase_cost); utils/sales.js adds
+// them up, for the deal history and the realized gain on the dashboard.
+//
 // One member's own record, so the phone runs it too (routes/mounts.js): nothing here
 // may reach for a Node API outside embedded/aliases.js. What it shares with the
 // offers between members is utils/transferAssets.js, including the error codes.
@@ -15,11 +20,16 @@ const { withTransaction } = require('../db');
 const cardApi = require('../utils/cardApi');
 const games = require('../utils/games');
 const { splitPrice } = require('../utils/splitPrice');
-const { resolveCardPrice, recordPrice } = require('../utils/priceHelpers');
+const { resolveCardPrice, recordPrice, copyValue, valuationOf } = require('../utils/priceHelpers');
+const { convert, pickUnit } = require('../utils/fx');
+const fxRates = require('../fxRates');
 const { trashEntries } = require('../utils/collectionTrash');
+const { saleSummary, backInCollectionSql, cents, money } = require('../utils/sales');
 const { resolveCardForAdd } = require('./collection/add');
 const { AddCardError, CONDITIONS, PRINTINGS } = require('./collection/shared');
 const T = require('../utils/transferAssets');
+
+const DEAL_TYPES = ['gift', 'trade', 'sale'];
 
 const router = express.Router();
 router.use('/transfers/external', T.refuseApiKeys);
@@ -118,6 +128,82 @@ function parseReceivedItems(items) {
   return parsed;
 }
 
+// An amount typed for a sale, in the owner's display currency (no currency is
+// stored with it, as none is with a price paid): a number from 0 to a billion,
+// kept to the cent.
+const MAX_AMOUNT = 1e9;
+function readAmount(value, label) {
+  const parsed = typeof value === 'number' || (typeof value === 'string' && value.trim() !== '') ? Number(value) : NaN;
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > MAX_AMOUNT) {
+    throw T.invalid(`${label} must be a number from 0 to ${MAX_AMOUNT}`);
+  }
+  return money(cents(parsed));
+}
+
+const present = (value) => value != null && value !== '';
+
+// How a sale is priced: `sale_price` on every given item (what each of its copies
+// fetched), or one `sale_total` for the whole sale, split across the copies by what
+// they are worth. Never both, so nothing has to decide which of the two wins. Only
+// a sale has prices. `rawItems` is the request's given_items, in the order
+// T.parseItems read them.
+function readSalePricing(type, rawItems, saleTotal) {
+  const priced = rawItems.map(item => !!item && present(item.sale_price));
+  if (type !== 'sale') {
+    if (present(saleTotal) || priced.some(Boolean)) throw T.invalid('Only a sale has a sale_total or sale prices');
+    return null;
+  }
+  if (present(saleTotal)) {
+    if (priced.some(Boolean)) throw T.invalid('Give every item a sale_price, or the sale a sale_total, not both');
+    return { total: readAmount(saleTotal, 'sale_total') };
+  }
+  if (!rawItems.length || !priced.every(Boolean)) {
+    throw T.invalid('A sale needs a sale_price on every given item, or a sale_total');
+  }
+  return { each: rawItems.map(item => readAmount(item.sale_price, 'sale_price')) };
+}
+
+// What each copy of a sale fetched, by asset (T.assetKey) in the order its copies
+// are recorded. Prices given per item follow the items as listed, so an entry named
+// twice keeps each line's price for its own copies. A total is split across the
+// copies by what each is worth to its owner (copyValue: by condition when they value
+// that way, nothing for a proxy) or, for a sealed unit, its market value; splitPrice
+// falls back to an even split when nothing has a value. Values quoted in different
+// currencies are compared at the day's rate where one is known.
+async function salePrices(user, assets, items, pricing) {
+  const prices = new Map();
+  if (pricing.each) {
+    items.forEach((item, index) => {
+      const key = T.assetKey(item.type, item.id);
+      if (!prices.has(key)) prices.set(key, []);
+      for (let copy = 0; copy < item.quantity; copy++) prices.get(key).push(pricing.each[index]);
+    });
+    return prices;
+  }
+
+  const valuation = valuationOf(user);
+  const copies = [];
+  for (const asset of assets) {
+    const value = asset.item_type === 'card'
+      ? { amount: copyValue(asset.row, valuation), currency: asset.row.price_currency || 'USD' }
+      : { amount: asset.market_value, currency: 'USD' };
+    for (let copy = 0; copy < asset.quantity; copy++) copies.push({ asset, value });
+  }
+  const fx = await fxRates.latestRates();
+  const unit = pickUnit(new Set(copies.filter(c => c.value.amount > 0).map(c => c.value.currency)), 'USD', fx);
+  const weight = ({ amount, currency }) => (unit ? convert(amount, currency, unit, fx) ?? amount : amount);
+  const shares = splitPrice(copies.map(c => weight(c.value)), pricing.total);
+  copies.forEach(({ asset }, index) => {
+    const key = assetKeyOf(asset);
+    if (!prices.has(key)) prices.set(key, []);
+    prices.get(key).push(shares[index]);
+  });
+  return prices;
+}
+
+const assetKeyOf = (asset) => T.assetKey(asset.item_type,
+  asset.item_type === 'card' ? asset.source_collection_id : asset.source_sealed_unit_id);
+
 // The cards received, resolved the way every add resolves one (routes/collection/add
 // resolveCardForAdd: hydrate, fetch if uncached, the printing in the copy's
 // language). It may reach a provider, so it runs before the write transaction.
@@ -159,26 +245,41 @@ async function splitOff(entryId, quantity, userId) {
   return copy.lastID;
 }
 
-async function saveExternalTransaction(user, { contactId, type, message, givenItems, receivedItems }) {
-  if (!['gift', 'trade'].includes(type)) throw T.invalid('transaction_type must be gift or trade');
+// `rawGiven` is the request's given_items as sent, for a sale's prices on them;
+// `buyerName`, a sale's buyer typed for that sale alone, when no contact is named.
+async function saveExternalTransaction(user, {
+  contactId, buyerName, type, message, givenItems, receivedItems, rawGiven, saleTotal,
+}) {
+  if (!DEAL_TYPES.includes(type)) throw T.invalid(`transaction_type must be one of: ${DEAL_TYPES.join(', ')}`);
   if (type === 'trade' && (!givenItems.length || !receivedItems.length)) {
     throw T.invalid('A trade must include items both given and received');
   }
   if (type === 'gift' && (givenItems.length > 0) === (receivedItems.length > 0)) {
     throw T.invalid('A gift must be either given or received, not both');
   }
-  const knownContact = await db.get(`SELECT id FROM external_contacts WHERE id = ? AND user_id = ?`, [contactId, user.id]);
-  if (!knownContact) throw T.notFound('Contact not found');
+  if (type === 'sale' && (!givenItems.length || receivedItems.length)) {
+    throw T.invalid('A sale has items given and none received');
+  }
+  const pricing = readSalePricing(type, rawGiven, saleTotal);
+  // Only a sale may name no contact.
+  if (contactId != null) {
+    const knownContact = await db.get(`SELECT id FROM external_contacts WHERE id = ? AND user_id = ?`, [contactId, user.id]);
+    if (!knownContact) throw T.notFound('Contact not found');
+  }
   await resolveReceivedCards(user, receivedItems);
 
   return withTransaction(async () => {
-    const contact = await db.get(`SELECT id, name FROM external_contacts WHERE id = ? AND user_id = ?`, [contactId, user.id]);
-    if (!contact) throw T.notFound('Contact not found');
+    let contact = { id: null, name: buyerName || '' };
+    if (contactId != null) {
+      contact = await db.get(`SELECT id, name FROM external_contacts WHERE id = ? AND user_id = ?`, [contactId, user.id]);
+      if (!contact) throw T.notFound('Contact not found');
+    }
 
     // What leaves is the member's own, checked the way an offer is: theirs under the
     // claim rule, unopened, and not held by a checked-out deck.
     const given = [];
     for (const item of T.mergeItems(givenItems)) given.push(await T.loadAsset(user.id, item, { asOwner: true }));
+    const sold = pricing ? await salePrices(user, given, givenItems, pricing) : null;
 
     const received = [];
     for (const item of receivedItems) {
@@ -187,9 +288,9 @@ async function saveExternalTransaction(user, { contactId, type, message, givenIt
 
     // A gift costs nothing. A trade's received copies share what the given ones cost,
     // weighted by market value (splitPrice's default); one unknown cost makes them
-    // unknown.
+    // unknown. A sale receives nothing.
     let costs;
-    if (type === 'gift') {
+    if (type !== 'trade') {
       costs = received.map(() => 0);
     } else if (given.some(asset => asset.purchase_cost == null)) {
       costs = received.map(() => null);
@@ -204,42 +305,59 @@ async function saveExternalTransaction(user, { contactId, type, message, givenIt
       .filter(asset => asset.item_type === 'card')
       .map(asset => ({ userId: user.id, cardId: asset.row.card_id, name: asset.snapshot.name, quantity: asset.quantity })));
 
+    // The row each card's copies leave as: its whole entry, or those copies split off
+    // it. Split before the deal is recorded, so a line names the copies that left
+    // (the ones an Undo brings back), not the ones that stay.
+    for (const asset of given) {
+      if (asset.item_type !== 'card') continue;
+      asset.leaving_id = asset.quantity === asset.row.quantity
+        ? asset.source_collection_id
+        : await splitOff(asset.source_collection_id, asset.quantity, user.id);
+    }
+
+    // A sale's total is what its copies fetched, added in cents.
+    const saleTotalFetched = sold
+      ? money([...sold.values()].flat().reduce((sum, price) => sum + cents(price), 0))
+      : null;
     const transaction = await db.run(
       `INSERT INTO external_transactions
-         (user_id, contact_id, contact_name_snapshot, transaction_type, message)
-       VALUES (?, ?, ?, ?, ?)`,
-      [user.id, contact.id, contact.name, type, message]
+         (user_id, contact_id, contact_name_snapshot, transaction_type, message, sale_total)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [user.id, contact.id, contact.name, type, message, saleTotalFetched]
     );
     const transactionId = transaction.lastID;
 
     // Recorded before the copies leave, while the rows they point at still exist.
     for (const asset of given) {
+      const prices = sold ? sold.get(assetKeyOf(asset)) : null;
       for (let copy = 0; copy < asset.quantity; copy++) {
         await db.run(
           `INSERT INTO external_transaction_items
              (transaction_id, direction, item_type, source_collection_id, source_sealed_unit_id,
-              quantity, purchase_cost, item_snapshot)
-           VALUES (?, 'given', ?, ?, ?, 1, ?, ?)`,
-          [transactionId, asset.item_type, asset.source_collection_id, asset.source_sealed_unit_id,
-            asset.purchase_cost, JSON.stringify(asset.snapshot)]
+              quantity, purchase_cost, sale_price, item_snapshot)
+           VALUES (?, 'given', ?, ?, ?, 1, ?, ?, ?)`,
+          [transactionId, asset.item_type, asset.item_type === 'card' ? asset.leaving_id : null,
+            asset.source_sealed_unit_id, asset.purchase_cost, prices ? prices[copy] : null,
+            JSON.stringify(asset.snapshot)]
         );
       }
     }
 
     // Given cards go to the trash, one batch for the deal, restorable for 30 days
-    // (utils/collectionTrash). A sealed unit has no trash: it leaves its purchase.
+    // (utils/collectionTrash); their history says sold for a sale. A sealed unit has
+    // no trash: it leaves its purchase.
     const leaving = [];
     for (const asset of given) {
       if (asset.item_type === 'card') {
-        leaving.push(asset.quantity === asset.row.quantity
-          ? asset.source_collection_id
-          : await splitOff(asset.source_collection_id, asset.quantity, user.id));
+        leaving.push(asset.leaving_id);
       } else {
         await db.run(`DELETE FROM sealed_units WHERE id = ?`, [asset.source_sealed_unit_id]);
         await db.run(`UPDATE sealed_purchases SET quantity = MAX(0, quantity - 1) WHERE id = ?`, [asset.row.purchase_id]);
       }
     }
-    const { batchId } = leaving.length ? await trashEntries(leaving, user.id) : { batchId: null };
+    const { batchId } = leaving.length
+      ? await trashEntries(leaving, user.id, type === 'sale' ? { event: 'sold' } : {})
+      : { batchId: null };
 
     // Received copies arrive unsorted, each traced to its line of the deal. Where a
     // sealed product came from is the deal itself (GET /sealed/purchases reads it),
@@ -316,27 +434,37 @@ async function saveExternalTransaction(user, { contactId, type, message, givenIt
 }
 
 const TRANSACTION_SELECT = `
-  SELECT id, contact_name_snapshot AS contact_name, transaction_type, message, created_at, completed_at
+  SELECT id, contact_name_snapshot AS contact_name, transaction_type, message, sale_total, created_at, completed_at
     FROM external_transactions`;
 
 // Deals with their lines, in two queries however many deals (this was one per deal).
-async function hydrateTransactions(transactions) {
+// A sale also carries its takings (`sale`, utils/sales saleSummary), and each copy it
+// sold says whether it has been brought back since (`returned`). `userId` owns them.
+async function hydrateTransactions(transactions, userId) {
   if (transactions.length === 0) return [];
   const rows = [];
   for (const part of T.chunks(transactions.map(transaction => transaction.id))) {
     rows.push(...await db.all(
-      `SELECT id, transaction_id, direction, item_type, quantity, purchase_cost, received_cost, item_snapshot
-         FROM external_transaction_items WHERE transaction_id IN (${T.holes(part)}) ORDER BY id`,
-      part
+      `SELECT i.id, i.transaction_id, i.direction, i.item_type, i.quantity, i.purchase_cost, i.received_cost,
+              i.sale_price, i.item_snapshot,
+              CASE WHEN ${backInCollectionSql('i', '?')} THEN 1 ELSE 0 END AS back_in_collection
+         FROM external_transaction_items i WHERE i.transaction_id IN (${T.holes(part)}) ORDER BY i.id`,
+      [userId, ...part]
     ));
   }
+  const sales = new Set(transactions.filter(transaction => transaction.transaction_type === 'sale').map(transaction => transaction.id));
   const byTransaction = new Map();
   for (const row of rows) {
-    const { transaction_id: transactionId, ...item } = row;
+    const { transaction_id: transactionId, back_in_collection: back, ...item } = row;
+    const line = { ...item, item_snapshot: JSON.parse(item.item_snapshot) };
+    if (sales.has(transactionId) && item.direction === 'given') line.returned = !!back;
     if (!byTransaction.has(transactionId)) byTransaction.set(transactionId, []);
-    byTransaction.get(transactionId).push({ ...item, item_snapshot: JSON.parse(item.item_snapshot) });
+    byTransaction.get(transactionId).push(line);
   }
-  return transactions.map(transaction => ({ ...transaction, items: byTransaction.get(transaction.id) || [] }));
+  return transactions.map((transaction) => {
+    const items = byTransaction.get(transaction.id) || [];
+    return sales.has(transaction.id) ? { ...transaction, items, sale: saleSummary(items) } : { ...transaction, items };
+  });
 }
 
 router.get('/transfers/external/contacts', async (req, res) => {
@@ -407,7 +535,7 @@ router.get('/transfers/external', async (req, res) => {
       [req.user.id, ...(cursor ? [cursor.id] : []), limit + 1]
     );
     const { page, nextCursor } = T.pageOf(rows, limit, T.idCursor.make);
-    res.json({ transactions: await hydrateTransactions(page), next_cursor: nextCursor });
+    res.json({ transactions: await hydrateTransactions(page, req.user.id), next_cursor: nextCursor });
   } catch (error) {
     T.respondError(res, error, 'Failed to retrieve the outside deals');
   }
@@ -415,19 +543,36 @@ router.get('/transfers/external', async (req, res) => {
 
 // Record a deal. `trash_batch` names the given cards' trash batch, for an Undo
 // (POST /api/collection/trash/:batch/restore).
+//
+// A sale ({ transaction_type: 'sale' }) gives items and receives none. Its buyer is
+// optional: contact_id names a saved contact, else contact_name (optional) is kept
+// as typed. It is priced by sale_price on every given item (each copy's price) or
+// by sale_total, split across the copies by what they are worth (readSalePricing).
 router.post('/transfers/external', async (req, res) => {
   try {
-    const contactId = T.positiveInt(req.body?.contact_id, 'contact_id');
+    const type = req.body?.transaction_type;
+    const contactId = type === 'sale' && !present(req.body?.contact_id)
+      ? null
+      : T.positiveInt(req.body?.contact_id, 'contact_id');
+    const buyerName = type === 'sale' ? optionalText(req.body?.contact_name, 'contact_name', 100) : null;
     const message = optionalText(req.body?.message, 'message', 1000);
     const givenItems = req.body?.given_items == null || (Array.isArray(req.body.given_items) && !req.body.given_items.length)
       ? []
       : T.parseItems(req.body.given_items, 'given_items', { required: true });
     const receivedItems = parseReceivedItems(req.body?.received_items ?? []);
     const result = await saveExternalTransaction(req.user, {
-      contactId, type: req.body?.transaction_type, message, givenItems, receivedItems,
+      contactId,
+      buyerName,
+      type,
+      message,
+      givenItems,
+      receivedItems,
+      rawGiven: givenItems.length ? req.body.given_items : [],
+      saleTotal: req.body?.sale_total,
     });
     const [transaction] = await hydrateTransactions(
-      await db.all(`${TRANSACTION_SELECT} WHERE id = ?`, [result.transactionId])
+      await db.all(`${TRANSACTION_SELECT} WHERE id = ?`, [result.transactionId]),
+      req.user.id
     );
     res.status(201).json({ transaction, warnings: result.warnings, trash_batch: result.trashBatch });
   } catch (error) {

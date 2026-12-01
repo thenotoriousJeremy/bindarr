@@ -2,6 +2,7 @@ import { useState, useRef } from 'react';
 import { Plus, Minus, Trash2, MoreVertical, Settings, RefreshCw, Lock, LayoutGrid, Upload, BookOpen, GalleryHorizontal } from 'lucide-react';
 import { useT } from '../../utils/i18n';
 import { containerTypeKey } from '../../utils/cardOptions';
+import StorageBulkEdit from './StorageBulkEdit';
 
 // The Storage header: which container is open (and creating/importing one),
 // the view switches, Select / Arrange, and the container's kebab menu. Below it,
@@ -12,7 +13,7 @@ export default function ContainerList({
   isBinderType, isCustom, filingMode, moveMode, setMoveMode, setPickedEntryId,
   containerViewMode, setContainerViewMode, viewMode, containerCardScale, setContainerCardScale, storage,
   setShowCreate, handleContainerImportFile, handleToggleContainerLock, handleAddCompartment, handleRemoveCompartment,
-  startResort, openContainerSettings, handleDeleteLocation,
+  startResort, openContainerSettings, handleDeleteLocation, onBulkEdited, showToast,
 }) {
   const { t } = useT();
   const containerImportInput = useRef(null);
@@ -187,6 +188,10 @@ export default function ContainerList({
           >
             {t('loc.removeFromStorage')}
           </button>
+          {onBulkEdited && (
+            <StorageBulkEdit rows={cardsInActiveLocation.filter(c => storage.selectedIds.has(c.entry_id))} locations={locations}
+              onDone={onBulkEdited} showToast={showToast} style={{ fontSize: '0.68rem', padding: '0.25rem 0.6rem' }} />
+          )}
           <button
             className="btn btn-danger"
             style={{ fontSize: '0.68rem', padding: '0.25rem 0.6rem' }}

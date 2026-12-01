@@ -95,14 +95,34 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   // correct row usually exists already from a post-fix rebuild — same set, same
   // number, proper "tcgdex-en-" prefix — so the repair is to point the collection
   // at it rather than to fetch anything.
+  // A deck that already lists the target card in the same board takes the old
+  // row's copies onto it: deck, card and board are deck_cards' key, so the two rows
+  // cannot both stay. A database from before sideboards has no board column.
+  const boards = (await db.all(`PRAGMA table_info(deck_cards)`)).some(c => c.name === 'board');
+  const sameBoard = (a, b) => (boards ? `AND ${a}.board = ${b}.board` : '');
   let remapped = 0;
   for (const r of referenced) {
     const target = `tcgdex-en-${r.id}`;
     const good = await db.get(`SELECT id FROM card_cache WHERE id = ? AND image_url != '' LIMIT 1`, [target]);
     if (!good) continue;
     if (APPLY) {
-      await db.run(`UPDATE collection SET card_id = ? WHERE card_id = ?`, [target, r.id]);
-      await db.run(`UPDATE deck_cards SET card_id = ? WHERE card_id = ?`, [target, r.id]);
+      await db.withTransaction(async () => {
+        await db.run(`UPDATE collection SET card_id = ? WHERE card_id = ?`, [target, r.id]);
+        await db.run(
+          `UPDATE deck_cards SET quantity = COALESCE(quantity, 1) + (
+             SELECT COALESCE(o.quantity, 1) FROM deck_cards o
+              WHERE o.card_id = ? AND o.deck_id = deck_cards.deck_id ${sameBoard('o', 'deck_cards')})
+            WHERE card_id = ? AND EXISTS (
+             SELECT 1 FROM deck_cards o WHERE o.card_id = ? AND o.deck_id = deck_cards.deck_id ${sameBoard('o', 'deck_cards')})`,
+          [r.id, target, r.id]
+        );
+        await db.run(
+          `DELETE FROM deck_cards WHERE card_id = ? AND EXISTS (
+             SELECT 1 FROM deck_cards n WHERE n.card_id = ? AND n.deck_id = deck_cards.deck_id ${sameBoard('n', 'deck_cards')})`,
+          [r.id, target]
+        );
+        await db.run(`UPDATE deck_cards SET card_id = ? WHERE card_id = ?`, [target, r.id]);
+      });
     }
     remapped++;
     console.log(`  ${APPLY ? 'remapped' : 'would remap'} ${r.id} -> ${target}  ${r.name}`);

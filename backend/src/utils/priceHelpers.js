@@ -34,7 +34,40 @@ function resolveCardPrice(card) {
   if (card.printing === '1st Edition' && card.price_1st_edition !== null && card.price_1st_edition > 0) {
     return card.price_1st_edition;
   }
+  // A Magic etched foil, which Scryfall prices on its own (scryfallApi). Without
+  // one, the traditional foil's price is the nearest real quote.
+  if (card.printing === 'Etched') {
+    if (card.price_etched != null && card.price_etched > 0) return card.price_etched;
+    if (card.price_holofoil != null && card.price_holofoil > 0) return card.price_holofoil;
+  }
   return card.price_trend || 0;
+}
+
+// What one owned copy is worth to its owner: its finish's market price
+// (resolveCardPrice), then the owner's valuation (shared/copyAttributes.mjs
+// copyValueFrom): a proxy is worth nothing, a value set on the copy stands, and
+// valued by condition a played copy is worth its share of the Near Mint price.
+// `valuation` is valuationOf(user); without one a copy is valued by condition at
+// the default shares, as a new account is.
+const { copyValueFrom, valuationOf, conditionFactor } = require('../../../shared/copyAttributes.mjs');
+function copyValue(row, valuation = valuationOf(null)) {
+  if (!row) return 0;
+  return copyValueFrom(resolveCardPrice({ ...row, market_value: null }), row, valuation);
+}
+
+// The same in SQL, for queries that sum or rank in the database: COPY_PRICE_SQL
+// (the finish's price, a value on the copy first), times the condition's share
+// when the owner values by condition, and 0 for a proxy. The shares are numbers
+// read through readConditionFactors, so they are inlined, not bound.
+function copyValueSql(valuation = valuationOf(null)) {
+  const { COPY_PRICE_SQL } = require('./collectionMetrics');
+  const factor = valuation && valuation.byCondition
+    ? `(CASE WHEN COALESCE(c.grader, 'Raw') <> 'Raw' THEN 1 ${['Lightly Played', 'Moderately Played', 'Heavily Played', 'Damaged']
+      .map(cond => `WHEN c.condition = '${cond}' THEN ${Number(conditionFactor(cond, valuation.factors))}`).join(' ')} ELSE 1 END)`
+    : '1';
+  return `(CASE WHEN COALESCE(c.proxy, 0) = 1 THEN 0
+      WHEN c.market_value IS NOT NULL AND c.market_value > 0 THEN c.market_value
+      ELSE ROUND(COALESCE(${COPY_PRICE_SQL}, 0) * ${factor}, 2) END)`;
 }
 
 // Hydrate a raw card_cache row: its array columns are stored as JSON strings,
@@ -247,6 +280,9 @@ module.exports = {
   DEFAULT_PRICE_REFRESH_DAYS,
   PRICE_SWEEP_INTERVAL_MS,
   resolveCardPrice,
+  copyValue,
+  copyValueSql,
+  valuationOf,
   parseCardRow,
   rebalanceCompartmentPositions,
   isVintageSet,

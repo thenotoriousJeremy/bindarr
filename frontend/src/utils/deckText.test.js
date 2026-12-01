@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { buildDeckExport, parseDeckLine, pickDeckLineCard } from './deckText.js';
+import { buildDeckExport, parseDeckLine, parseDeckList, pickDeckLineCard } from './deckText.js';
 
 const cards = [
   { quantity: 4, name: 'Pikachu ex', set_id: 'svi', number: '63', supertype: 'Pokémon' },
@@ -73,5 +73,62 @@ const bl = buildDeckExport([
   { quantity: 3, name: 'Iono', owned_qty: 0 },
 ], 'buylist');
 assert.strictEqual(bl, '3 Pikachu ex\n3 Iono', 'buylist shortfall lines');
+// A card in both boards wants all its copies, against the copies owned once.
+assert.strictEqual(buildDeckExport([
+  { id: 'bolt', quantity: 3, name: 'Lightning Bolt', owned_qty: 2, board: 'main' },
+  { id: 'bolt', quantity: 1, name: 'Lightning Bolt', owned_qty: 2, board: 'side' },
+], 'buylist'), '2 Lightning Bolt');
 
 console.log('deckText buylist check passed');
+
+// #200: the sideboard is written as its own section, and every export reads back
+// as the deck it came from, board by board.
+const deck = [
+  { id: 'krenko', quantity: 1, name: 'Krenko, Mob Boss', set_id: 'ddt', number: '52', supertype: 'MTG', board: 'main', is_commander: 1 },
+  { id: 'bolt', quantity: 3, name: 'Lightning Bolt', set_id: '2x2', number: '117', supertype: 'MTG', board: 'main' },
+  { id: 'bolt', quantity: 1, name: 'Lightning Bolt', set_id: '2x2', number: '117', supertype: 'MTG', board: 'side' },
+  { id: 'pyro', quantity: 2, name: 'Pyroblast', set_id: 'ice', number: '213', supertype: 'MTG', board: 'side' },
+];
+const arena = buildDeckExport(deck, 'mtga');
+assert.strictEqual(arena, [
+  'Commander', '1 Krenko, Mob Boss (DDT) 52', '',
+  'Deck', '3 Lightning Bolt (2X2) 117', '',
+  'Sideboard', '1 Lightning Bolt (2X2) 117', '2 Pyroblast (ICE) 213',
+].join('\n'));
+assert.ok(!buildDeckExport(deck, 'mtga', { commanders: false }).includes('Commander'), 'no command zone, no Commander section');
+assert.strictEqual(buildDeckExport(deck, 'plain'), '1 Krenko, Mob Boss\n3 Lightning Bolt\n\nSideboard\n1 Lightning Bolt\n2 Pyroblast');
+assert.ok(buildDeckExport(deck, 'ptcgl').includes('Sideboard: 3\n1 Lightning Bolt 2X2 117'), 'Pokémon TCG Live: a Sideboard group');
+assert.ok(buildDeckExport(deck, 'ptcgl').trim().endsWith('Total Cards: 4'), 'the total is the main deck');
+
+const read = (text) => parseDeckList(text).map(l => [l.qty, l.name, l.board, l.commander]);
+const written = (cards, format) => cards.map(c => [c.quantity, c.name, c.board, format === 'mtga' && !!c.is_commander]);
+for (const format of ['mtga', 'plain']) {
+  assert.deepStrictEqual(read(buildDeckExport(deck, format)), written(deck, format), `${format} reads back as the same deck`);
+}
+// Pokémon TCG Live's line reads a letters-only set code (it is Pokémon's format).
+const pokemonDeck = [
+  { id: 'pika', quantity: 4, name: 'Pikachu ex', set_id: 'svi', number: '63', supertype: 'Pokémon', board: 'main' },
+  { id: 'iono', quantity: 2, name: 'Iono', set_id: 'pal', number: '185', supertype: 'Trainer', board: 'main' },
+  { id: 'boss', quantity: 1, name: "Boss's Orders", set_id: 'pal', number: '172', supertype: 'Trainer', board: 'side' },
+];
+assert.deepStrictEqual(read(buildDeckExport(pokemonDeck, 'ptcgl')), written(pokemonDeck, 'ptcgl'), 'ptcgl reads back as the same deck');
+
+// Every way a list marks its sideboard, and a list with none.
+for (const [form, text] of [
+  ['//SIDEBOARD', '4 Lightning Bolt\n//SIDEBOARD\n2 Pyroblast'],
+  ['// Sideboard', '4 Lightning Bolt\n// Sideboard\n2 Pyroblast'],
+  ['[SIDEBOARD]', '4 Lightning Bolt\n[SIDEBOARD]\n2 Pyroblast'],
+  ['SIDEBOARD:', '4 Lightning Bolt\nSIDEBOARD:\n2 Pyroblast'],
+  ['Arena', 'Deck\n4 Lightning Bolt\n\nSideboard\n2 Pyroblast'],
+  ['SB:', '4 Lightning Bolt\nSB: 2 Pyroblast'],
+]) {
+  assert.deepStrictEqual(read(text), [[4, 'Lightning Bolt', 'main', false], [2, 'Pyroblast', 'side', false]], form);
+}
+assert.deepStrictEqual(read('4 Lightning Bolt\n\n2 Pyroblast'), [[4, 'Lightning Bolt', 'main', false], [2, 'Pyroblast', 'main', false]],
+  'a blank line alone is no sideboard');
+// Arena's Commander and Companion, and a Maybeboard nobody plays.
+assert.deepStrictEqual(read('Companion\n1 Lurrus of the Dream-Den\n\nCommander\n1 Kenrith\n\nDeck\n1 Sol Ring\n\nMaybeboard\n1 Opt'), [
+  [1, 'Lurrus of the Dream-Den', 'side', false], [1, 'Kenrith', 'main', true], [1, 'Sol Ring', 'main', false], [1, 'Opt', null, false],
+]);
+
+console.log('deckText sideboard check passed');

@@ -7,7 +7,7 @@ import { CURRENCIES, getCurrency, setCurrency } from '../utils/formatPrice';
 import { LOCALES, localeName, useT } from '../utils/i18n';
 import { apiErrorText } from '../utils/apiError';
 import { backupForUpload } from '../utils/backupUpload';
-import { importFormatFor, readFileText, importCardFile } from '../utils/collectionImport';
+import { importFormatFor, readFileText, EXPORT_APPS } from '../utils/collectionImport';
 import { REPO_URL } from '../utils/repo';
 import { saveFile } from '../utils/saveFile';
 import NotificationSettings from './NotificationSettings';
@@ -15,7 +15,11 @@ import { isDeviceMode } from '../apiBase';
 import { tradesEnabledFor } from '../utils/tradeAccess';
 import InstanceSettings from './InstanceSettings';
 import PreconImportModal from './PreconImportModal';
+import ImportPreviewModal from './ImportPreviewModal';
 import NavTabsSettings from './NavTabsSettings';
+import ValuationSettings from './ValuationSettings';
+import { useShownTrigger } from '../utils/useShownTrigger';
+import { readGradedPriceProvider } from '../../../shared/gradedPriceProviders.mjs';
 
 // Device mode only; a server-mode build never loads the download manager.
 const DeviceScanSetup = lazy(() => import('./DeviceScanSetup'));
@@ -108,7 +112,7 @@ function SettingsSwitch({ label, hint, checked, onChange, disabled }) {
 
 // onDataChanged: an import, restore or precon import wrote cards, so the other
 // open tabs (and useApi's cache) must refetch.
-function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged }) {
+function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, onLeaveDevice, onDataChanged }) {
   const { locale, setLocale, t } = useT();
   const dataChanged = () => { if (onDataChanged) onDataChanged(); };
   // Device mode (no server): sharing, passwords and the read-only API key all
@@ -131,7 +135,12 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
   const [tcgApiKey, setTcgApiKey] = useState('');
   const [psaToken, setPsaToken] = useState('');
   const [gradedKey, setGradedKey] = useState('');
+  const [pokeinvestKey, setPokeinvestKey] = useState('');
   const [keysLoading, setKeysLoading] = useState(false);
+  // Which service the card popup fetches a copy's value from
+  // (shared/gradedPriceProviders.mjs). Saved as soon as it is picked, like the
+  // switches; back to what it was if the save fails.
+  const [gradedProvider, setGradedProvider] = useState(() => readGradedPriceProvider(user?.graded_price_provider));
   // The read-only API key. The server keeps only its hash, so the key itself is
   // here only right after it is made, the one time it is shown; otherwise the
   // stored user object knows only that one exists.
@@ -282,6 +291,12 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
     }
   };
 
+  // A card list being imported: previewed first (ImportPreviewModal), imported
+  // once the person confirms.
+  const [importFile, setImportFile] = useState(null);
+  // The app the "Export for another app" button writes for.
+  const [exportApp, setExportApp] = useState(EXPORT_APPS[0].id);
+
   const handleImportFile = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -305,18 +320,20 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
         return;
       }
     }
-    if (await importCardFile({ fileName: file.name, format, data: fileData, t, showToast })) dataChanged();
+    setImportFile({ name: file.name, format, data: fileData });
   };
 
+  const shownTrigger = useShownTrigger(statsTrigger, active);
   // Containers to offer share links for. Only fetched once both share toggles are
-  // on, because that is the only state the links work in.
+  // on, because that is the only state the links work in, and again when this
+  // tab is shown after a change elsewhere (a container added in Storage).
   useEffect(() => {
     if (!shareEnabled || !shareLocations) { setContainers([]); return; }
     fetch('/api/locations')
       .then(res => (res.ok ? res.json() : []))
       .then(list => setContainers(Array.isArray(list) ? list : []))
       .catch(() => setContainers([]));
-  }, [shareEnabled, shareLocations]);
+  }, [shareEnabled, shareLocations, shownTrigger]);
 
   useEffect(() => {
     if (user) {
@@ -366,14 +383,21 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
     }
   };
 
-  const handleExport = async (format) => {
+  // `app`: another app's layout (EXPORT_APPS), instead of Bindarr's own.
+  const handleExport = async (format, app = null) => {
     try {
-      const response = await fetch(`/api/export?format=${format}`);
+      const response = await fetch(`/api/export?format=${format}${app ? `&ecosystem=${encodeURIComponent(app)}` : ''}`);
       if (!response.ok) {
         showToast(t('settings.errExport'));
         return;
       }
-      await saveFile(await response.blob(), `bindarr_collection.${format === 'json' ? 'json' : 'csv'}`);
+      const blob = await response.blob();
+      // A Magic app's layout holds the Magic copies only, which may be none.
+      if (app && blob.size === 0) {
+        showToast(t('importer.exportNothing', { app: (EXPORT_APPS.find(a => a.id === app) || {}).name || app }));
+        return;
+      }
+      await saveFile(blob, app ? `bindarr_collection_${app}.csv` : `bindarr_collection.${format === 'json' ? 'json' : 'csv'}`);
     } catch (err) {
       console.error(err);
       showToast(t('settings.errExportGeneric'));
@@ -493,7 +517,7 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
   // One PUT for the provider keys. The keys are write-only, so it carries only the
   // ones typed into: an empty box means "keep the saved key", not "delete it".
   const typedKeys = Object.fromEntries(
-    [['tcg_api_key', tcgApiKey], ['psa_api_token', psaToken], ['graded_price_api_key', gradedKey]]
+    [['tcg_api_key', tcgApiKey], ['psa_api_token', psaToken], ['graded_price_api_key', gradedKey], ['pokeinvest_api_key', pokeinvestKey]]
       .filter(([, value]) => value.trim())
   );
   const putKeys = async (keys, okMessage) => {
@@ -511,6 +535,7 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
         if ('tcg_api_key' in keys) setTcgApiKey('');
         if ('psa_api_token' in keys) setPsaToken('');
         if ('graded_price_api_key' in keys) setGradedKey('');
+        if ('pokeinvest_api_key' in keys) setPokeinvestKey('');
         showToast(t(okMessage));
       } else {
         showToast(data?.error || t('settings.errKeys'));
@@ -533,6 +558,35 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
   const handleClearKey = (field) => {
     if (!window.confirm(t('settings.keyConfirmClear'))) return;
     putKeys({ [field]: '' }, 'settings.keyCleared');
+  };
+
+  // The price service a copy's value is fetched from. Its own save, at once, as
+  // the switches above do: it is a choice, not a key to type in first.
+  const handleGradedProvider = async (next) => {
+    const before = gradedProvider;
+    setGradedProvider(next);
+    setKeysLoading(true);
+    try {
+      const response = await fetch('/api/auth/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ graded_price_provider: next })
+      });
+      const data = await response.json().catch(() => null);
+      if (response.ok) {
+        onUpdateUser(data.user);
+        showToast(t('settings.gradedSourceSaved'));
+      } else {
+        setGradedProvider(before);
+        showToast(apiErrorText(t, data, 'settings.errGradedSource'));
+      }
+    } catch (err) {
+      console.error(err);
+      setGradedProvider(before);
+      showToast(t('settings.errGradedSource'));
+    } finally {
+      setKeysLoading(false);
+    }
   };
 
   // Create/rotate/revoke the read-only API key. Rotating and revoking both break
@@ -586,6 +640,9 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       {showPrecons && <PreconImportModal onClose={() => setShowPrecons(false)} showToast={showToast} onImported={dataChanged} />}
+      {/* Out here, not in the backup panel: a glass panel's backdrop-filter makes it
+          the box a fixed overlay is placed in, so the dialog was drawn inside it. */}
+      {importFile && <ImportPreviewModal file={importFile} onClose={() => setImportFile(null)} onImported={dataChanged} showToast={showToast} />}
       {/* Title Panel */}
       <div className="glass-panel">
         <h2 style={{ fontSize: '1.25rem', color: 'var(--text-strong)' }}>{t('settings.title')}</h2>
@@ -855,9 +912,9 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
             <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem' }}>{t('settings.keysTitle')}</h3>
           </div>
 
-          {/* One form and one save for all three: they are all "keys for outside
-              services", and three separate saves was three round trips to set up
-              an account once. */}
+          {/* One form and one save for every key: they are all "keys for outside
+              services", and a save each was a round trip each to set up an
+              account once. */}
           <form onSubmit={handleSaveKeys} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
             <KeyField
               id="settings-tcg-api-key" label={t('settings.apiKeyTitle')} hint={t('settings.apiKeyIntro')}
@@ -872,11 +929,36 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
               configured={!!user?.has_psa_api_token} onClear={() => handleClearKey('psa_api_token')}
               value={psaToken} onChange={setPsaToken} disabled={keysLoading} t={t}
             />
+            {/* Two services value a copy from its sales, each on its own key; the
+                card popup asks the one picked here. PokemonPriceTracker stays the
+                default, so an account that never picks keeps what it had. */}
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label htmlFor="settings-graded-source">{t('settings.gradedSourceTitle')}</label>
+              <select
+                id="settings-graded-source"
+                className="select-control"
+                value={gradedProvider}
+                onChange={(e) => handleGradedProvider(e.target.value)}
+                disabled={keysLoading}
+              >
+                <option value="pokemonpricetracker">{t('settings.gradedSourcePpt')}</option>
+                <option value="pokeinvest">{t('settings.gradedSourcePokeinvest')}</option>
+              </select>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.35rem', lineHeight: 1.45 }}>
+                {t('settings.gradedSourceHint')}
+              </div>
+            </div>
             <KeyField
               id="settings-graded-key" label={t('settings.gradedKeyTitle')} hint={t('settings.gradedKeyIntro')}
               link="https://www.pokemonpricetracker.com/api" linkLabel={t('settings.gradedKeyGetOne')}
               configured={!!user?.has_graded_price_api_key} onClear={() => handleClearKey('graded_price_api_key')}
               value={gradedKey} onChange={setGradedKey} disabled={keysLoading} t={t}
+            />
+            <KeyField
+              id="settings-pokeinvest-key" label={t('settings.pokeinvestKeyTitle')} hint={t('settings.pokeinvestKeyIntro')}
+              link="https://www.pokeinvest.io/data-api" linkLabel={t('settings.pokeinvestKeyGetOne')}
+              configured={!!user?.has_pokeinvest_api_key} onClear={() => handleClearKey('pokeinvest_api_key')}
+              value={pokeinvestKey} onChange={setPokeinvestKey} disabled={keysLoading} t={t}
             />
 
             <button
@@ -1027,7 +1109,38 @@ function Settings({ user, onUpdateUser, showToast, onLeaveDevice, onDataChanged 
               </button>
             )}
           </div>
+
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>{t('importer.formatsHint')}</div>
+
+          {/* Another app's layout: identical copies on one line, a Magic app given the
+              Magic copies only (utils/csvExporters on the server). */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
+            <label htmlFor="settings-export-app" style={{ fontSize: '0.85rem', fontWeight: 600 }}>{t('importer.exportFor')}</label>
+            <select
+              id="settings-export-app"
+              className="select-control"
+              value={exportApp}
+              onChange={(e) => setExportApp(e.target.value)}
+              style={{ flex: '0 1 14rem' }}
+            >
+              {EXPORT_APPS.map(app => (
+                <option key={app.id} value={app.id}>{app.magicOnly ? t('importer.magicOnlyApp', { app: app.name }) : app.name}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => handleExport('csv', exportApp)}
+              className="btn btn-secondary"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}
+            >
+              <Download size={14} />
+              <span>{t('importer.exportDownload')}</span>
+            </button>
+          </div>
         </div>
+
+        {/* Valuation: how copies are valued, saved on the account. */}
+        <ValuationSettings user={user} onUpdateUser={onUpdateUser} showToast={showToast} onChanged={dataChanged} />
 
         {/* Preferences Panel */}
         <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>

@@ -194,8 +194,10 @@ function riftboundCopyLimit(card) {
   return RB.copies;
 }
 
-// Everything a Riftbound deck still breaks, each { code: 'rb_*', ...details }.
-function riftboundWarnings(list) {
+// Everything a Riftbound deck still breaks, each { code: 'rb_*', ...details }. The
+// sideboard's cards are Main Deck cards brought in between games, so their copies
+// count with the Main Deck's toward the copy limit, and toward nothing else.
+function riftboundWarnings(list, side = []) {
   const warnings = [];
   const add = (code, details = {}) => warnings.push({ code: `rb_${code}`, ...details });
   const by = { legend: [], main: [], rune: [], battlefield: [], token: [] };
@@ -216,7 +218,7 @@ function riftboundWarnings(list) {
     add('noChosenChampion', { champion: championLabel });
   }
   const copies = new Map();
-  for (const c of by.main) {
+  for (const c of [...by.main, ...side.filter(s => riftboundZone(s) === 'main')]) {
     const e = copies.get(rbKey(c)) || { name: c.name, n: 0 };
     e.n += Number(c.quantity);
     copies.set(rbKey(c), e);
@@ -270,7 +272,7 @@ function riftboundWarnings(list) {
 //   cardLimit    a per-card copy limit, replacing `copies` (Riftbound, by zone).
 //   copyKey      what counts as one card for the copy limit (default: its name).
 //   warnings     the game's own construction rules, replacing the generic size
-//                and copy checks.
+//                and copy checks: (main deck, sideboard) -> warnings.
 //   sizeExcludes cards kept in the list that the size rule does not count (Gundam's
 //                separate resource deck).
 //   outsideDeck  cards a list may hold that are not part of the deck at all
@@ -279,6 +281,8 @@ function riftboundWarnings(list) {
 //                under their own heading.
 //   targetSize   a new deck's target when the list holds more than `size` counts:
 //                the whole list a player assembles.
+// How big a sideboard each format allows is not here but in the game registry
+// (shared/games.json deck.sideboard), as data; sideboardRule below reads it.
 export const DECK_GAMES = {
   pokemon: {
     rules: { size: { exact: 60 }, copies: 4 },
@@ -336,8 +340,8 @@ export const DECK_GAMES = {
   // constructed rules only — deck size and the copy limit — counted by card
   // name with TCGplayer's printing suffixes taken off (tcgplayerCardName).
   yugioh: {
-    // Main Deck 40-60; Extra and Side Decks are kept in the same list, so only
-    // the minimum is checked.
+    // Main Deck 40-60; the Extra Deck is kept in the same list, so only the
+    // minimum is checked. The Side Deck is the deck's sideboard.
     rules: { size: { min: 40 }, copies: 3 },
     copyKey: (card) => tcgplayerCardName(card && card.name),
     sameCard: (a, b) => tcgplayerCardName(a && a.name) === tcgplayerCardName(b && b.name),
@@ -448,6 +452,34 @@ export function isOutsideDeck(card, game) {
   return !!(card && entry.outsideDeck && entry.outsideDeck(card));
 }
 
+// Whether a deck card is in the deck's sideboard (deck_cards.board) rather than
+// the deck itself. A card from a server older than sideboards has no board: main.
+export const isSideboard = (card) => !!card && card.board === 'side';
+
+// The sideboard a deck's format allows, read from the game's registry entry
+// (shared/games.json deck.sideboard). Handed in rather than imported, as every
+// table this module reads from elsewhere is: the backend import()s this file, and
+// bare Node cannot import JSON without an import attribute. `format` is the rules'
+// own format name (rulesFor(...).format). The answer:
+//   null                     no sideboard Bindarr knows of: none is offered, and
+//                            a list that has one anyway is not judged on it
+//   { max: n }               up to n cards; 0 for a format that uses none
+//   { max: null }            a sideboard of any size
+//   { companionOnly: true }  only a companion may wait outside the deck
+// A format the registry names takes its own entry (null there is "none known"),
+// any other the game's.
+export function sideboardRule(spec, format) {
+  if (!spec) return null;
+  const formats = spec.formats || {};
+  const rule = Object.prototype.hasOwnProperty.call(formats, format) ? formats[format] : spec;
+  if (!rule) return null;
+  return { max: Number.isInteger(rule.max) ? rule.max : null, companionOnly: !!rule.companionOnly };
+}
+
+// Whether a deck under `rule` keeps a sideboard at all, so the deck builder
+// offers one.
+export const offersSideboard = (rule) => !!rule && rule.max !== 0;
+
 // How many copies of this card (by name, across printings) a deck under `rules`
 // may hold. Infinity for the exempt.
 export function copyLimit(card, rules) {
@@ -518,6 +550,11 @@ export function pairingAbilities(card) {
   return out;
 }
 
+// A companion ("Companion — Each permanent card in your starting deck has mana value
+// 2 or less."): the one card a Commander deck may keep outside it. Read from the
+// card's own text, so a companion printed next year needs no edit here.
+export const isCompanion = (card) => keywordLines(card).some(line => /^companion\s*[—–-]/i.test(line));
+
 // May these two lead one deck together? Only judged from text the cache actually
 // holds — see deckWarnings.
 export function isLegalPair(a, b) {
@@ -557,12 +594,44 @@ export function canBeCommander(card, rules) {
 // Everything wrong with a deck under its format, as warnings: an unfinished deck is
 // the normal state of one being built, so nothing here refuses a write. Each is
 // { code, ...details } for the deck builder to put into words.
-export function deckWarnings({ game, format, cards }) {
+//
+// `cards` are the deck's rows, its sideboard's among them (`board`), and `sideboard`
+// is what the format allows of one (sideboardRule). The sideboard never counts
+// toward the deck's size; a card's copies are counted in the deck and its sideboard
+// together, as every game with a sideboard counts them (Magic's rule 100.4a); and
+// in a Commander deck a companion waiting outside it still keeps to the commander's
+// colours.
+export function deckWarnings({ game, format, cards, sideboard = null }) {
   const rules = rulesFor(game, format);
   // Tokens and the like ride in the list but are no part of the deck.
-  const list = (cards || []).filter(c => c && Number(c.quantity) > 0 && !isOutsideDeck(c, game));
+  const inList = (cards || []).filter(c => c && Number(c.quantity) > 0 && !isOutsideDeck(c, game));
+  const list = inList.filter(c => !isSideboard(c));
+  const side = inList.filter(isSideboard);
   const own = gameEntry(game).warnings;
-  if (own) return own(list);
+  const warnings = own ? own(list, side) : formatWarnings(rules, game, list, side);
+  return [...warnings, ...sideboardWarnings(sideboard, side)];
+}
+
+// What a sideboard breaks of `rule` (sideboardRule). A format with no rule says
+// nothing about a sideboard it does not know.
+function sideboardWarnings(rule, side) {
+  if (!rule) return [];
+  const warnings = [];
+  const count = side.reduce((n, c) => n + Number(c.quantity), 0);
+  if (rule.max != null && count > rule.max) {
+    warnings.push({ code: 'sideboard_size', max: rule.max, count, ...(rule.companionOnly ? { companionOnly: true } : {}) });
+  }
+  if (rule.companionOnly) {
+    // Judged only where the cache holds the card's text, as a commander's pairing is.
+    const names = side.filter(c => c.oracle_text && !isCompanion(c)).map(c => c.name);
+    if (names.length) warnings.push({ code: 'sideboard_not_companion', names });
+  }
+  return warnings;
+}
+
+// The generic rules: size, copies per card, and a command zone where the format
+// has one.
+function formatWarnings(rules, game, list, side) {
   const warnings = [];
 
   const excluded = gameEntry(game).sizeExcludes;
@@ -576,12 +645,13 @@ export function deckWarnings({ game, format, cards }) {
   }
 
   // Copies are counted per card as the game defines one, across every printing of
-  // it: by name (copyKey's default), by name less TCGplayer's printing suffix for
-  // the TCGplayer-catalogue games, by card number for Gundam. The same key the
-  // server enforces additions with (utils/deckRules.validateDeckAddition), so a
-  // warning never disagrees with what an add was allowed to do.
+  // it and both boards: by name (copyKey's default), by name less TCGplayer's
+  // printing suffix for the TCGplayer-catalogue games, by card number for Gundam.
+  // The same key the server enforces additions with
+  // (utils/deckRules.validateDeckAddition), so a warning never disagrees with what
+  // an add was allowed to do.
   const byCard = new Map();
-  for (const c of list) {
+  for (const c of [...list, ...side]) {
     const key = copyKey(c, game);
     const seen = byCard.get(key);
     if (seen) seen.count += Number(c.quantity);
@@ -621,7 +691,7 @@ export function deckWarnings({ game, format, cards }) {
   const identity = new Set();
   for (const c of commanders) for (const color of colorIdentity(c)) identity.add(color);
   const outside = [];
-  for (const c of list) {
+  for (const c of [...list, ...side]) {
     if (c.is_commander) continue;
     const off = inWubrg(colorIdentity(c)).filter(color => !identity.has(color));
     if (off.length) outside.push({ name: c.name, colors: off });

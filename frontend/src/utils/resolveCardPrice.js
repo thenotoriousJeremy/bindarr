@@ -13,5 +13,7 @@ export function resolveCardPrice(card, printing) {
   if (printing === 'Reverse Holofoil' && card.price_reverse_holofoil > 0) return card.price_reverse_holofoil;
   if (printing === 'Normal' && card.price_normal > 0) return card.price_normal;
   if (printing === '1st Edition' && card.price_1st_edition > 0) return card.price_1st_edition;
+  if (printing === 'Etched' && card.price_etched > 0) return card.price_etched;
+  if (printing === 'Etched' && card.price_holofoil > 0) return card.price_holofoil;
   return card.price_trend || 0;
 }

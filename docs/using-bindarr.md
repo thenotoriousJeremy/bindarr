@@ -1,23 +1,90 @@
 # Using Bindarr
 
-- [Importing a collection](#importing-a-collection)
+- [Adding cards](#adding-cards)
+- [Managing your collection](#managing-your-collection)
+- [Importing and exporting](#importing-and-exporting)
 - [Decks](#decks)
 - [Binders and boxes](#binders-and-boxes)
 - [Sealed product](#sealed-product)
 - [Trades and gifts](#trades-and-gifts)
 - [API access](#api-access)
 
-## Importing a collection
+## Adding cards
 
-**Settings → Import Backup** takes a ManaBox `.txt` export, or a CSV from ManaBox, Dragon Shield, TCGplayer, Moxfield or Archidekt. Columns are matched by name. A Scryfall ID picks the exact printing. A TCGplayer export doesn't name its game, so it's read as Pokémon unless it has a Game or Product Line column.
+**Search & Add.** Open a card from the results. The drawer has − and + for each finish the game has, with that finish's price, so two Normal and one Reverse Holofoil go in with one press. Leave price paid blank and the copies are recorded at that day's value (see **Value** below). The toast has Undo. The scanner's add drawer works the same way.
 
-The same screen restores a full backup made with **Export full backup** (see [Backups](backups.md)).
+**Rapid add.** Pin a set, then type card numbers and press Enter. A letter after the number picks the finish: `f` foil and `e` etched (Magic), `h` holofoil, `r` reverse holofoil and `p` promo (Pokémon). `123x3` or `3x123` adds three copies; with plain numbers on both sides, the smaller is the count. A finish the game doesn't have is refused. If the number with its letter is itself a card in the set, such as a Magic promo-pack `123p`, that card is added.
+
+**Set checklists.** Under **Collection → Browse**, every card of a set has − and + (and every finish does, with **Count every printing** on). + adds a Near Mint copy in the set's language; − sends one copy to the trash, with Undo. Select cards to add one of each, or press **Add all missing** to add every card (or printing) you don't have yet.
+
+**Lists and the wishlist.** **Got it** on a list item adds the copies still wanted, in the item's language and minimum condition. A wishlist card you now have enough of leaves the list; Undo puts both back.
+
+## Managing your collection
+
+Bindarr keeps every physical copy as its own entry, and the collection shows copies of the same card as one stack. Slabs and different languages never share a stack. A stack that mixes finishes or conditions says so on its tile: **+1 FOIL**, or **Mix** for conditions.
+
+**Changing some copies of a stack.** Open the stack. The card's popup lists the copies inside it, grouped by finish, condition, language, grade and container:
+
+- **−** and **+** remove one copy like a group (to the trash) or add one more like it.
+- **Edit these** edits just that group.
+- **Split** (or **Split off…** for the whole stack) asks how many copies, then edits only those. To make one of four copies foil: Split, 1, set the printing to Foil, save.
+- **Edit all N copies** edits the whole stack. Fields where the copies differ show **Mixed** and stay as they are unless you change them.
+
+On a stack, **For trade** is a count ("2 of 4") with − and +, Favorite marks every copy, and Delete and Sell ask whether to take one copy or all of them. Each group of copies has its own **Sell** too, which asks how many.
+
+**Editing many cards at once.** Press **Select** (or long-press a card). A tap selects a whole stack; − and + on it select fewer or more. **Select spares** picks the copies past a playset of each card (4 in most games, 3 in Yu-Gi-Oh!, Flesh and Blood, Star Wars: Unlimited and Riftbound). **Edit…** changes any field on all of them: condition, finish, language, price paid, value, notes, for trade, favorite, signed/altered/misprint/proxy, date added, container, tags, grading, or another printing of the same card. The dialog says how many copies will change and which will be skipped, such as a finish a game doesn't have. Storage's selection bars have **Edit…** too.
+
+**Undo.** Every edit, bulk or single, can be undone from its toast. Undo puts each field back unless that copy has been changed again since. A card's popup shows its history under **History**.
+
+**Selling.** **Sell** (in a card's popup, beside a stack's groups, in the selection bar and in Storage) records a sale: the copies leave your collection, and the sale is kept under **Trades & Gifts** with an optional buyer. Give one total, which is split across the copies by what each is worth, or a price for each. The Dashboard's **Realized Gain** is what your sales fetched less what the copies cost; a copy sold with no price paid counts in full. Undo, or restoring the copies from the trash, takes them back out of the sale.
+
+**Tags.** **Tags** in the collection header creates, renames, recolours and deletes tags. Tag cards from a card's popup or with **Edit…**. A tag can be shared: with sharing on (Settings), it gets a public link listing just those cards.
+
+**Views.** Gallery, list or **table**. The table has columns you choose, sorting by any column, and in-place editing of finish, condition, language, quantity and price paid. The screen remembers its search, filters, sort and view; **Save view…** names one, and saved views sync between your devices.
+
+**Finding cards.** Filters include tags, flags, price paid, gain, date added, in a deck or in none, and at least N copies. Sorts include condition, price paid and gain. The search box also takes search terms, in every game:
+
+| Term | Finds |
+| --- | --- |
+| `cond:lp`, `cond>=lp`, `cond<nm` | A condition, or better / worse than one (nm, lp, mp, hp, dmg) |
+| `finish:foil`, `finish:reverse`, `finish:etched` | One finish (normal, foil, reverse, etched, 1st, promo) |
+| `is:foil`, `is:trade`, `is:fav`, `is:graded`, `is:proxy`, `is:signed`, `is:unsorted` | Copies marked that way (also altered, misprint, filed, etched, reverse, 1st) |
+| `qty>=4` | Stacks of at least four copies |
+| `paid>5`, `value<1`, `gain>10` | Price paid, value, or value less price paid |
+| `note:signed`, `tag:"trade box"`, `box:binder` | Text in the notes, a tag, or text in the container's name |
+| `added>=2026-01-01`, `added<30d` | Added on or after a date, or within the last 30 days (d, w, m, y) |
+
+Terms combine (`cond<nm is:trade`), `-` negates one (`-is:graded`), and `or` and parentheses work as on Scryfall. Magic's own Scryfall terms (`t:creature c:g cmc<=3`) still work for Magic cards.
+
+**Value.** A copy is valued at its finish's market price. By default a played copy is worth a share of the Near Mint price (Lightly Played 85%, Moderately Played 75%, Heavily Played 60%, Damaged 40%), and a proxy is worth nothing. A card added without a price paid is recorded at that day's value, so its gain starts at zero. **Settings → Valuation** turns either off and sets how much each condition takes off the Near Mint price.
+
+## Importing and exporting
+
+**Importing.** **Settings → Import Backup**, or **Have a list?** under Add Cards, reads:
+
+- a CSV from Moxfield, Archidekt, Deckbox, ManaBox, CardSphere, DeckStats, TappedOut, Dragon Shield, TCGplayer, Dreamborn.ink (Lorcana) or TCG Collector;
+- a ManaBox `.txt` export or other decklist text, or a plain list of names (`1 Sol Ring`, `4 Lightning Bolt (LEA)`);
+- Bindarr's own CSV or JSON.
+
+The app a CSV came from is recognised by its header row, and **Read as** picks another. TCG Collector files are never recognised, so pick it there. A CSV Bindarr doesn't recognise asks which column is which, and **Choose columns…** remaps any CSV; a name column alone is enough. Semicolon- and tab-separated files work too. A Scryfall ID picks the exact printing. A TCGplayer export doesn't name its game, so it's read as Pokémon unless it has a Game or Product Line column.
+
+Nothing is written until you have seen a preview. It shows what will be added (copies, finishes, marks, graded copies, tags) and what will be left out and why: rows that match no card, slabs whose cert number you already have, rows of 0 copies, a finish the card's game doesn't have. A row that could be more than one card asks which. A Magic card named without its set and number gets its usual printing (the preview says how many did; change one from its card afterwards); another game's name offers its printings to pick from. A text list is read as Magic unless you pick its game under **Cards from**. **Download as CSV** saves the rows left out, to fix and import again. **Import** writes the rest, and its toast can undo the whole import. Copies with no price paid get that day's value (see **Value** above), except from Bindarr's own files, where a blank price stays blank.
+
+**Bindarr's own CSV and JSON** carry everything about a copy: notes, for trade, favorite, grading and cert number, your own value, the signed/altered/misprint/proxy marks, its finish and its tags. They import back the same, creating any tags you don't have.
+
+**Exporting.** Settings has **Export CSV**, **Export JSON** and **Export full backup**. **Export for another app** writes the import layout of Moxfield, Archidekt, Deckbox or ManaBox (Magic cards only), TCGplayer or Dragon Shield, one line per identical set of copies. In the collection, **Export shown** downloads just the cards on screen.
+
+The same Settings screen restores a full backup made with **Export full backup** (see [Backups](backups.md)).
 
 ## Decks
 
 **Deck Builder → Create Deck** starts an empty deck, or **Quick Import Decklist** reads a pasted list or a ManaBox export. Decks are built from cards you own and checked against the format's rules: size, copy limits, Commander colour identity, and each game's own rules. A Magic list can keep tokens, which don't count toward the deck.
 
-**Check Out for Play** reserves a deck's cards. A copy that another checked-out deck holds is flagged with that deck's name.
+**Sideboards.** Magic, Yu-Gi-Oh! (its Side Deck), Star Wars: Unlimited and Riftbound decks have a **Sideboard** under the main list, with its own count ("60 + 15"). The arrow beside a card moves one copy between the deck and the sideboard, and **Add to: Main deck | Sideboard** picks where a new card goes. The sideboard never counts toward the deck's size or its charts, but copy limits count both together. Deck Health warns when a sideboard is over its format's limit: 15 in Magic constructed, 15 in Yu-Gi-Oh!, 10 in Star Wars: Unlimited Premier and Riftbound Constructed. A Commander or Brawl deck's sideboard holds only its companion. Casual formats have no limit, and games without sideboards don't offer one.
+
+Imported lists keep their sideboard. Bindarr reads `Sideboard`, `//SIDEBOARD`, `[SIDEBOARD]`, `SIDEBOARD:` and `Sideboard (15)` headings, MTGO's `SB: 2 Card` lines, Archidekt's `[Sideboard]` tags, and MTG Arena's `Deck`, `Commander` and `Companion` headings. A blank line alone doesn't start a sideboard, and a Maybeboard is left out of the deck. Exports write the sideboard as its own section after a blank line, the way MTG Arena, Moxfield and MTGO read it back.
+
+**Check Out for Play** reserves a deck's cards, its sideboard's included. A copy that another checked-out deck holds is flagged with that deck's name. The missing list and **Add to collection** count the sideboard too.
 
 ## Binders and boxes
 
@@ -41,7 +108,7 @@ Magic and Lorcana sealed prices are off by default: turn them on under **Admin �
 
 ## Trades and gifts
 
-Under **Add/Remove Cards → Trades & Gifts**, offer cards or sealed units to another member as a gift or a trade, then accept, decline, counter or cancel. Each member opts in under **Settings**. Trades with people outside Bindarr can be recorded too; they move the cards in or out of your collection.
+Under **Add/Remove Cards → Trades & Gifts**, offer cards or sealed units to another member as a gift or a trade, then accept, decline, counter or cancel. Each member opts in under **Settings**. Trades with people outside Bindarr can be recorded too; they move the cards in or out of your collection. So can sales: choose **Sale** under **New**, or use **Sell** in the collection (see [Selling](#managing-your-collection)).
 
 ## API access
 
@@ -58,4 +125,4 @@ curl -H "Authorization: Bearer <key>" http://localhost:3001/api/stats/networth
   "currencies": ["USD"], "asOf": "2026-08-17T17:55:40.898Z" }
 ```
 
-Keys are read-only: anything but `GET` is refused, and so is every admin endpoint. `?game=pokemon` narrows the figures. `/api/stats` returns the whole dashboard and `/api/collection` every card. More than one entry in `currencies` means the total adds prices quoted in different currencies. Revoking a key takes effect immediately.
+Keys are read-only: anything but `GET` is refused, and so is every admin endpoint. `?game=pokemon` narrows the figures. `realizedGain`, `proceeds` and `soldCount` report what sold copies fetched. `/api/stats` returns the whole dashboard (its `summary.realized` holds the same) and `/api/collection` every card. More than one entry in `currencies` means the total adds prices quoted in different currencies. Revoking a key takes effect immediately.

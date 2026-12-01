@@ -1,7 +1,6 @@
 // One action over many selected entries: delete, move, trade, relabel, redate,
 // split a price, add to a deck, link to a sealed unit.
 const db = require('../../db');
-const languages = require('../../utils/languages');
 const { rebalanceCompartments } = require('../../utils/compartmentSort');
 const { placeCopies } = require('../../utils/collectionHelpers');
 const { validateDeckAddition } = require('../../utils/deckRules');
@@ -11,10 +10,27 @@ const { allocateSealedUnitCost } = require('../../utils/sealedCostAllocation');
 const { unitCardProgress } = require('../../utils/sealedContents');
 const { getOwnedUnit } = require('../../utils/sealedOwnership');
 const { trashEntries } = require('../../utils/collectionTrash');
-const { conflictingSealedLinks, cardIdForLanguage, moveCopiesToWishlist, readAddedAt, LIST_TYPES, CONDITIONS, PRINTINGS } = require('./shared');
+const { conflictingSealedLinks, moveCopiesToWishlist, LIST_TYPES, CONDITIONS, PRINTINGS } = require('./shared');
+const { applyCopyChanges, EditRefusal } = require('./edit');
+const { recordEvents, diff, newBatchId } = require('../../utils/collectionHistory');
 
 // 5b. Bulk actions
 const BULK_ACTIONS = ['delete', 'move', 'trade', 'untrade', 'list_type', 'condition', 'printing', 'language', 'added_at', 'purchase_split', 'add_to_deck', 'set_sealed_unit', 'link_sealed_unit'];
+// The actions that only set fields: done by the edit engine (./edit.js), so they
+// check each copy's game, re-sort the containers they touch and record a history
+// batch (history_batch) an Undo puts back, like every other edit.
+const FIELD_ACTIONS = {
+  trade: () => ({ is_trade: true }),
+  untrade: () => ({ is_trade: false }),
+  condition: (value) => ({ condition: value }),
+  printing: (value) => ({ printing: value }),
+  language: (value) => ({ language: value }),
+  added_at: (value) => ({ added_at: value }),
+};
+const FIELD_VERBS = {
+  trade: 'Updated', untrade: 'Updated', condition: 'Set condition on', printing: 'Set printing on',
+  language: 'Set language on', added_at: 'Set the date added on',
+};
 // Allowed field values: the lists the single edit checks against (./shared), which
 // mirror the collection table CHECK constraints in db.js.
 const BULK_CONDITIONS = CONDITIONS;
@@ -127,17 +143,18 @@ async function bulkAction(req, res) {
 
         let added = 0;
         const rejected = [];
+        // Into the main deck; the deck builder moves a card to the sideboard.
         for (const [cardId, totalQty] of totals) {
-          const existing = await db.get(`SELECT quantity FROM deck_cards WHERE deck_id = ? AND card_id = ?`, [deckId, cardId]);
+          const existing = await db.get(`SELECT quantity FROM deck_cards WHERE deck_id = ? AND card_id = ? AND board = 'main'`, [deckId, cardId]);
           const current = existing ? existing.quantity : 0;
           const newQty = current + totalQty;
           // Enforce deck rules (owned cap + the format's copy limit) so this path
           // can't bypass the limits the deck builder enforces.
-          const check = await validateDeckAddition({ deckId, userId: req.user.id, cardId, newQty });
+          const check = await validateDeckAddition({ deckId, userId: req.user.id, cardId, newQty, board: 'main' });
           if (!check.ok) { rejected.push(check.error); continue; }
           await db.run(
-            `INSERT INTO deck_cards (deck_id, card_id, quantity) VALUES (?, ?, ?)
-             ON CONFLICT(deck_id, card_id) DO UPDATE SET quantity = excluded.quantity`,
+            `INSERT INTO deck_cards (deck_id, card_id, board, quantity) VALUES (?, ?, 'main', ?)
+             ON CONFLICT(deck_id, card_id, board) DO UPDATE SET quantity = excluded.quantity`,
             [deckId, cardId, newQty]
           );
           added += totalQty;
@@ -158,9 +175,21 @@ async function bulkAction(req, res) {
       return res.json({ message: `Deleted ${trashed} card(s)`, affected: trashed, trash_batch: batchId });
     }
 
-    if (action === 'trade' || action === 'untrade') {
-      const changes = await db.withTransaction(() => updateOwned('is_trade = ?', [action === 'trade' ? 1 : 0], ids, req.user.id));
-      return res.json({ message: `Updated ${changes} card(s)`, affected: changes });
+    if (FIELD_ACTIONS[action]) {
+      if (action === 'condition' && !BULK_CONDITIONS.includes(value)) return res.status(400).json({ error: 'Invalid condition' });
+      if (action === 'printing' && !BULK_PRINTINGS.includes(value)) return res.status(400).json({ error: 'Invalid printing' });
+      const result = await applyCopyChanges(req.user, ids, FIELD_ACTIONS[action](value));
+      const skipped = Object.values(result.skipped).reduce((n, v) => n + v, 0);
+      // The copies the action applied to, as this answer always counted them: a
+      // copy that already had the value is one of them.
+      const applied = Math.max(0, result.matched - skipped);
+      return res.json({
+        message: `${FIELD_VERBS[action]} ${applied} card(s)${skipped ? `; ${skipped} skipped` : ''}`,
+        affected: applied,
+        changed: result.affected,
+        skipped: result.skipped,
+        history_batch: result.batch_id,
+      });
     }
 
     // Only older apps send this: the current one adds to the Wishlist (lists.js)
@@ -180,62 +209,6 @@ async function bulkAction(req, res) {
       return res.json({ message: `Moved ${changes} card(s) to ${value}`, affected: changes });
     }
 
-    if (action === 'condition' || action === 'printing') {
-      const allowed = action === 'condition' ? BULK_CONDITIONS : BULK_PRINTINGS;
-      if (!allowed.includes(value)) return res.status(400).json({ error: `Invalid ${action}` });
-      // Column name is action, drawn from the BULK_ACTIONS whitelist (not user
-      // input), so it is safe to interpolate.
-      const changes = await db.withTransaction(() => updateOwned(`${action} = ?`, [value], ids, req.user.id));
-      return res.json({ message: `Set ${action} on ${changes} card(s)`, affected: changes });
-    }
-
-    // Same semantics as the single edit: a copy whose language changes moves to
-    // that language's printing when one exists. A game never printed in the
-    // language (Lorcana has no Spanish) is skipped rather than mislabelled.
-    if (action === 'language') {
-      if (!languages.LANGUAGES.some(l => l.name === value)) return res.status(400).json({ error: 'Invalid language' });
-      const entries = await selectOwned(`SELECT c.id, c.card_id, c.language, c.game FROM collection c WHERE c.id IN (%IDS%) AND c.user_id = ?`, ids, req.user.id);
-      // The printing lookups can reach a card provider, so they all happen before
-      // the write transaction; then one UPDATE per printing rather than per copy.
-      const targetCard = new Map();
-      const byTarget = new Map();
-      for (const entry of entries) {
-        if (!languages.isLanguageSupported(entry.game, value)) continue;
-        if (!targetCard.has(entry.card_id)) {
-          targetCard.set(entry.card_id, value === entry.language ? entry.card_id : await cardIdForLanguage(entry.card_id, value));
-        }
-        const cardId = value === entry.language ? entry.card_id : targetCard.get(entry.card_id);
-        if (!byTarget.has(cardId)) byTarget.set(cardId, []);
-        byTarget.get(cardId).push(entry.id);
-      }
-      let changed = 0;
-      await db.withTransaction(async () => {
-        for (const [cardId, entryIds] of byTarget) {
-          changed += await updateOwned('language = ?, card_id = ?', [value, cardId], entryIds, req.user.id);
-        }
-      });
-      return res.json({ message: `Set language on ${changed} card(s)`, affected: changed });
-    }
-
-    // One date added for the whole selection (read as the single edit reads it,
-    // shared.readAddedAt). Containers can be sorted by date added, so the
-    // compartments the copies sit in are re-sorted in the same transaction.
-    if (action === 'added_at') {
-      const addedAt = readAddedAt(value);
-      if (addedAt.error) return res.status(400).json({ error: addedAt.error, code: 'invalid_added_at' });
-      const changes = await db.withTransaction(async () => {
-        const filed = await selectOwned(
-          `SELECT DISTINCT c.compartment_id FROM collection c
-            WHERE c.compartment_id IS NOT NULL AND c.id IN (%IDS%) AND c.user_id = ?`,
-          ids, req.user.id
-        );
-        const changed = await updateOwned('added_at = ?', [addedAt.value], ids, req.user.id);
-        await rebalanceCompartments(db, filed.map(r => r.compartment_id));
-        return changed;
-      });
-      return res.json({ message: `Set the date added on ${changes} card(s)`, affected: changes });
-    }
-
     // Distribute a total price paid (a pack/deck) across the selected entries,
     // writing each entry's per-card purchase_price. method 'weighted' splits
     // proportional to market value (price_trend); 'equal' splits evenly. Weighted
@@ -245,7 +218,7 @@ async function bulkAction(req, res) {
       const method = value && value.method === 'equal' ? 'equal' : 'weighted';
       if (!(total >= 0)) return res.status(400).json({ error: 'total must be a non-negative number' });
       const rows = await selectOwned(
-        `SELECT c.id, COALESCE(cc.price_trend, 0) AS price FROM collection c
+        `SELECT c.id, c.card_id, c.purchase_price, COALESCE(cc.price_trend, 0) AS price FROM collection c
          LEFT JOIN card_cache cc ON cc.id = c.card_id
          WHERE c.id IN (%IDS%) AND c.user_id = ?`,
         ids, req.user.id
@@ -254,8 +227,14 @@ async function bulkAction(req, res) {
       const sum = rows.reduce((s, r) => s + (r.price || 0), 0);
       const weighted = method === 'weighted' && sum > 0;
       const shares = splitPrice(rows.map(r => r.price || 0), total, method);
-      await db.withTransaction(() => updateEach('purchase_price', new Map(rows.map((r, i) => [r.id, shares[i]])), req.user.id));
-      return res.json({ message: `Split $${total.toFixed(2)} across ${rows.length} card(s) (${weighted ? 'by value' : 'evenly'})`, affected: rows.length });
+      const historyBatch = newBatchId();
+      await db.withTransaction(async () => {
+        await updateEach('purchase_price', new Map(rows.map((r, i) => [r.id, shares[i]])), req.user.id);
+        await recordEvents(req.user.id, rows.map((r, i) => ({
+          entry_id: r.id, card_id: r.card_id, event: 'edited', changes: diff(r, { purchase_price: shares[i] }),
+        })).filter(e => Object.keys(e.changes).length), { batchId: historyBatch });
+      });
+      return res.json({ message: `Split $${total.toFixed(2)} across ${rows.length} card(s) (${weighted ? 'by value' : 'evenly'})`, affected: rows.length, history_batch: historyBatch });
     }
 
     // Link (or unlink, value null) the selected entries to the sealed unit they
@@ -346,7 +325,12 @@ async function bulkAction(req, res) {
           .filter(e => e.location_id || e.compartment_id)
           .map(e => ({ entry_id: e.id, location_id: e.location_id, compartment_id: e.compartment_id, position: e.position }));
         await updateOwned('location_id = NULL, compartment_id = NULL, position = 0', [], ordered.map(e => e.id), req.user.id);
-        return { moved: ordered.length, noRoom: 0, refused: 0, previous };
+        const historyBatch = newBatchId();
+        await recordEvents(req.user.id, ordered
+          .filter(e => e.location_id || e.compartment_id)
+          .map(e => ({ entry_id: e.id, card_id: e.card_id, event: 'moved', changes: diff(e, { location_id: null, compartment_id: null, position: 0 }) })),
+        { batchId: historyBatch });
+        return { moved: ordered.length, noRoom: 0, refused: 0, previous, historyBatch: previous.length ? historyBatch : null };
       }
 
       const { placements, plan } = await placeCopies({
@@ -374,7 +358,15 @@ async function bulkAction(req, res) {
         await updateEach(field, new Map([...moves].map(([id, p]) => [id, pick(p)])), req.user.id);
       }
       if (plan) await rebalanceCompartments(db, plan.touched());
-      return { moved: moves.size, noRoom, refused };
+      const historyBatch = newBatchId();
+      await recordEvents(req.user.id, ordered.filter(e => moves.has(e.id)).map(e => {
+        const p = moves.get(e.id);
+        return {
+          entry_id: e.id, card_id: e.card_id, event: 'moved',
+          changes: diff(e, { location_id: p.compartment_id ? (p.location_id ?? locationId) : null, compartment_id: p.compartment_id, position: p.position }),
+        };
+      }), { batchId: historyBatch });
+      return { moved: moves.size, noRoom, refused, historyBatch: moves.size ? historyBatch : null };
     });
 
     const { moved, noRoom, refused } = outcome;
@@ -386,10 +378,12 @@ async function bulkAction(req, res) {
       affected: moved,
       container_full: noRoom > 0,
       rule_rejected: refused,
+      history_batch: outcome.historyBatch,
       ...(locationId ? {} : { previous: outcome.previous })
     });
   } catch (error) {
     if (error instanceof Refusal) return res.status(error.status).json({ error: error.message });
+    if (error instanceof EditRefusal) return res.status(error.status).json({ error: error.message, code: error.code });
     console.error(error);
     res.status(500).json({ error: 'Bulk action failed' });
   }

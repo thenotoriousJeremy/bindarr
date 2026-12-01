@@ -32,11 +32,16 @@ async function loadDeckState(deck, userId) {
   const game = deck.game || 'pokemon';
   const anyPrinting = !!deck.any_printing && rules.supportsAnyPrinting(game);
 
+  // The sideboard's cards with the deck's: a deck goes to the table with its
+  // sideboard, so a checkout holds those copies too. Which board a copy is for
+  // makes no difference to which copy it is, so a card listed in both boards is
+  // one entry, wanting the copies of both.
   const cards = await db.all(`
-    SELECT dc.card_id, dc.quantity, cc.name, cc.printed_name, cc.oracle_id
+    SELECT dc.card_id, SUM(dc.quantity) AS quantity, cc.name, cc.printed_name, cc.oracle_id
     FROM deck_cards dc JOIN card_cache cc ON cc.id = dc.card_id
     WHERE dc.deck_id = ? AND dc.quantity > 0
-    ORDER BY dc.rowid
+    GROUP BY dc.card_id
+    ORDER BY MIN(dc.rowid)
   `, [deck.id]);
 
   // Every copy that could fill one of those cards, once, with whichever checked-out

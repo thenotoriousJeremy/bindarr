@@ -18,6 +18,8 @@ const entries = require('./collection/entries');
 const add = require('./collection/add');
 const placement = require('./collection/placement');
 const bulk = require('./collection/bulk');
+const editModule = require('./collection/edit');
+const history = require('./collection/history');
 const { AddCardError } = require('./collection/shared');
 
 const router = express.Router();
@@ -28,9 +30,12 @@ entries.register(router);
 add.register(router);
 placement.register(router);
 bulk.register(router);
+editModule.register(router);
+history.register(router);
 
 router.normalizeSearchParams = search.normalizeSearchParams;
 router.addCardToCollection = add.addCardToCollection;
 router.resolveCardForAdd = add.resolveCardForAdd;
 router.AddCardError = AddCardError;
+router.applyCopyChanges = editModule.applyCopyChanges;
 module.exports = router;

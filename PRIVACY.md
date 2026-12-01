@@ -70,6 +70,7 @@ conditions, prices paid and storage locations never go with them.
 | GitHub releases | `github.com` and its download servers | Bindarr's own scan catalogs, when an admin (or, in device mode, you) downloads one, then a daily check for the week's new cards in those installed; and, on an install using TCGdex, the small list of Pokémon sets TCGdex lacks, at most daily. `CATALOG_RELEASE_URL` points it elsewhere, or `off` | Nothing beyond the request |
 | PSA | `api.psacard.com` | Looking up a graded slab's certificate, if you entered a PSA token | The certificate number and your token |
 | PokemonPriceTracker | `www.pokemonpricetracker.com` | Prices for graded cards, on request, if you entered an API key | The card (its TCGplayer id, or its name), the grade, and your key |
+| PokeInvest | `www.pokeinvest.io` | Sold prices for a copy, on request, if you entered a PokeInvest key and chose it | The card's TCGplayer product id and your key |
 
 ### Services you set up
 

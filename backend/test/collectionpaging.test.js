@@ -147,8 +147,12 @@ async function main() {
     assert.ok(key in holo, `grid row keeps ${key}`);
   }
   assert.deepStrictEqual(holo.types, ['Lightning'], 'JSON columns are parsed as before');
-  for (const key of ['notes', 'cert_number', 'tcgplayer_url', 'purchase_price', 'price_holofoil', 'market_value',
-    'location_name', 'compartment_label', 'sealed_product_notes']) {
+  // Notes, price paid and the copy's own value are grid columns now: the notes
+  // search, the gain filters and the table view read them.
+  for (const key of ['notes', 'purchase_price', 'market_value', 'market_price', 'tag_ids', 'proxy']) {
+    assert.ok(key in holo, `grid row keeps ${key}`);
+  }
+  for (const key of ['cert_number', 'tcgplayer_url', 'price_holofoil', 'location_name', 'compartment_label', 'sealed_product_notes']) {
     assert.ok(!(key in holo), `grid row drops ${key}`);
   }
   const fullBytes = JSON.stringify(full).length;
@@ -211,9 +215,11 @@ async function main() {
   assert.strictEqual(one6.compartment_id, row1);
   assert.strictEqual(one6.purchase_price, 2.5);
   for (const key of ['notes', 'cert_number', 'oracle_text', 'type_line', 'keywords', 'sealed_unit_id', 'sealed_product_name',
-    'location_name', 'compartment_label', 'market_value', 'price_holofoil', 'tcgplayer_url']) {
+    'location_name', 'compartment_label', 'price_holofoil', 'tcgplayer_url']) {
     assert.ok(!(key in one6), `storage row drops ${key}`);
   }
+  // The copy's own value stays: what a slab is worth is what its pocket shows.
+  assert.ok('market_value' in one6 && 'market_price' in one6, 'storage row keeps the copy value and the market price');
   const storageBytes = JSON.stringify(unsorted).length;
   const fullUnsorted = await (await get('/collection?location_id=none')).json();
   assert.deepStrictEqual(ids(fullUnsorted), ids(unsorted), 'the filter works without the slim columns too');

@@ -5,7 +5,7 @@ import { lazyNamed } from '../../utils/lazyWithReload';
 import ChartFallback from '../charts/ChartFallback';
 import { CARD_COLORS } from '../../utils/cardColors';
 import { cardGroup as cardGroupFor, deckGroupLabel } from './deckHelpers';
-import { isOutsideDeck } from '../../utils/deckRules';
+import { isOutsideDeck, isSideboard } from '../../utils/deckRules';
 
 // The analytics plots are code-split (charts/DeckCharts), so recharts is fetched
 // when a deck's stats are first drawn rather than with the deck list.
@@ -21,12 +21,15 @@ const MTG_COLORS = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
 const BASIC_LAND_COLORS = { Plains: 'White', Island: 'Blue', Swamp: 'Black', Mountain: 'Red', Forest: 'Green' };
 
 // The open deck's statistics panels: cost curve, supertype breakdown and the
-// energy / color distribution. Each panel is drawn only when it has data.
+// energy / color distribution, of the main deck. Each panel is drawn only when it
+// has data.
 export default function DeckStats({ activeDeck, deckGame }) {
   const { t } = useT();
   const cardGroup = (card) => cardGroupFor(deckGame, card);
-  // Tokens kept in the list are no part of the deck, so no chart counts them (#184).
-  const deckCards = (activeDeck?.cards || []).filter(c => !isOutsideDeck(c, deckGame));
+  // Tokens kept in the list are no part of the deck, so no chart counts them (#184),
+  // and the charts describe the deck a game starts with: the sideboard is left out
+  // (Deck Health says so).
+  const deckCards = (activeDeck?.cards || []).filter(c => !isOutsideDeck(c, deckGame) && !isSideboard(c));
 
   // --- CHART DATA GENERATION ---
   const getSupertypeChartData = () => {

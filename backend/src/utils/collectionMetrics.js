@@ -17,6 +17,8 @@ const COPY_PRICE_SQL = `CASE
         WHEN c.printing = 'Reverse Holofoil' AND cc.price_reverse_holofoil IS NOT NULL AND cc.price_reverse_holofoil > 0 THEN cc.price_reverse_holofoil
         WHEN c.printing = 'Normal' AND cc.price_normal IS NOT NULL AND cc.price_normal > 0 THEN cc.price_normal
         WHEN c.printing = '1st Edition' AND cc.price_1st_edition IS NOT NULL AND cc.price_1st_edition > 0 THEN cc.price_1st_edition
+        WHEN c.printing = 'Etched' AND cc.price_etched IS NOT NULL AND cc.price_etched > 0 THEN cc.price_etched
+        WHEN c.printing = 'Etched' AND cc.price_holofoil IS NOT NULL AND cc.price_holofoil > 0 THEN cc.price_holofoil
         ELSE cc.price_trend
       END`;
 

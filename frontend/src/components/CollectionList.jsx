@@ -1,21 +1,21 @@
 import { memo, useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Search, Trash2, Edit2, LayoutGrid, List, SlidersHorizontal, X, MousePointerClick } from 'lucide-react';
+import { Search, Trash2, Edit2, LayoutGrid, List, SlidersHorizontal, X, MousePointerClick, Table2, Minus, Plus, Tags } from 'lucide-react';
 import { getCardDisplayName, translateJapaneseName, hasJapaneseText } from '../utils/langHelper';
 import { useNameDictionaries } from '../utils/useNameDictionaries';
 import { priceText } from '../utils/formatPrice';
 import Price from './Price';
 import { useFx } from '../utils/useFx';
 import { totalPrices } from '../utils/convertPrice';
-import { CONDITIONS, PRINTINGS, GRADERS, getLanguageNamesForGame, conditionLabel, conditionShort, printingLabel } from '../utils/cardOptions';
+import { CONDITIONS, GRADERS, COPY_FLAGS, printingsFor, conditionLabel, conditionShort, printingLabel } from '../utils/cardOptions';
 import { getPrintingBadgeLabel, getPrintingBadgeStyle, getFoilOverlayClass } from '../utils/cardPrinting';
 import { getCardRarityBorder, getRarityBadgeLabel, getRarityBadgeStyle } from '../utils/cardRarity';
 import { sortCardsByOrder } from '../utils/cardSort';
 import { compileCollectionFilter, syntaxErrorText } from '../utils/scryfallSyntax';
 import ScryfallSyntaxHelp from './ScryfallSyntaxHelp';
 import { useMultiSelect } from '../utils/useMultiSelect';
-import { undoToast } from '../utils/undo';
-import { duplicateRowFilter, stackCollectionRows } from '../utils/stackTiles';
-import { defaultGameFilter, gameOptions, isGameEnabled, showGamePicker } from '../utils/games';
+import { undoToast, historyUndo } from '../utils/undo';
+import { duplicateRowFilter, stackCollectionRows, stackCounts, stackKeyOf, stackExtras, spareCopyIds } from '../utils/stackTiles';
+import { defaultGameFilter, gameOptions, isGameEnabled, showGamePicker, playsetFor } from '../utils/games';
 import { useT } from '../utils/i18n';
 import { onActivateKey } from '../utils/a11y';
 import { useApi } from '../utils/useApi';
@@ -23,9 +23,12 @@ import { LatestRequest, fetchJson, isAbortError } from '../utils/request';
 import { loadCollectionPages } from '../utils/collectionPages';
 import { useStableCallback } from '../utils/useStableCallback';
 import { useShownTrigger } from '../utils/useShownTrigger';
+import { apiErrorText } from '../utils/apiError';
+import { useTags } from '../utils/useTags';
+import { loadStoredUser } from '../utils/storedUser';
+import { readColumns, sortRows } from '../utils/collectionTable';
 import VirtualGrid from './VirtualGrid';
 import SelectionBar, { BarDivider } from './SelectionBar';
-import BulkDateAdded from './BulkDateAdded';
 import ViewToggle from './ViewToggle';
 import CardInspectorModal from './CardInspectorModal';
 import TrashModal from './TrashModal';
@@ -37,13 +40,20 @@ import ExportShownButton from './ExportShownButton';
 import PackPriceSplitter from './PackPriceSplitter';
 import CardImage from './CardImage';
 import MultiSelectDropdown from './MultiSelectDropdown';
+import BulkEditDialog from './BulkEditDialog';
+import SellCopiesDialog from './SellCopiesDialog';
+import CollectionTable from './CollectionTable';
+import SavedViews from './SavedViews';
+import TagManager from './TagManager';
 
 const labelStyle = { fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.03em' };
+const barButton = { fontSize: '0.72rem', padding: '0.3rem 0.6rem' };
+const barSelect = { fontSize: '0.72rem', maxWidth: '170px', padding: '0.3rem 0.4rem' };
 
 // Maps each Sort By option to sortCardsByOrder criteria so ordering matches the
 // storage engine (set = chronological via setsList, type = POKEMON_TYPE_ORDER or
-// the MTG card-type order, color = WUBRG).
-// 'qty-desc' isn't a card-order scheme, handled separately.
+// the MTG card-type order, color = WUBRG). The sorts on what a copy cost and
+// what it gained are not card-order schemes and are handled below (CUSTOM_SORTS).
 const SORT_CRITERIA = {
   'added-newest': [{ by: 'added_at', dir: 'desc' }, { by: 'entry_id', dir: 'desc' }],
   'added-oldest': [{ by: 'added_at', dir: 'asc' }],
@@ -63,6 +73,42 @@ const SORT_CRITERIA = {
   'language-asc': [{ by: 'language', dir: 'asc' }, { by: 'name', dir: 'asc' }],
   'favorite-first': [{ by: 'favorite', dir: 'desc' }, { by: 'added_at', dir: 'desc' }],
 };
+const CONDITION_RANK = { 'Near Mint': 0, 'Lightly Played': 1, 'Moderately Played': 2, 'Heavily Played': 3, 'Damaged': 4 };
+const gainOf = (item) => (Number(item.purchase_price) > 0 ? (Number(item.price_trend) || 0) - Number(item.purchase_price) : null);
+const nullsLast = (x, y, dir) => (x == null ? (y == null ? 0 : 1) : y == null ? -1 : (x - y) * dir);
+const CUSTOM_SORTS = {
+  'qty-desc': (a, b) => (b.quantity || 0) - (a.quantity || 0),
+  'paid-desc': (a, b) => nullsLast(Number(a.purchase_price) || null, Number(b.purchase_price) || null, -1),
+  'paid-asc': (a, b) => nullsLast(Number(a.purchase_price) || null, Number(b.purchase_price) || null, 1),
+  'gain-desc': (a, b) => nullsLast(gainOf(a), gainOf(b), -1),
+  'gain-asc': (a, b) => nullsLast(gainOf(a), gainOf(b), 1),
+  'condition-asc': (a, b) => (CONDITION_RANK[a.condition] ?? 9) - (CONDITION_RANK[b.condition] ?? 9),
+};
+const SORT_KEYS = ['added-newest', 'added-oldest', 'name-asc', 'name-desc', 'price-desc', 'price-asc', 'qty-desc', 'set-asc',
+  'number-asc', 'type-asc', 'color-asc', 'rarity-desc', 'rarity-asc', 'language-asc', 'favorite-first', 'condition-asc',
+  'paid-desc', 'paid-asc', 'gain-desc', 'gain-asc'];
+
+// Everything the screen's view is: what a saved view stores and what the screen
+// remembers between visits (in this browser). Defaults are a fresh screen.
+const VIEW_DEFAULTS = {
+  searchFilter: '', locationFilter: [], rarityFilter: [], conditionFilter: [], graderFilter: [], printingFilter: [],
+  setFilter: [], typeFilter: [], supertypeFilter: [], cmcFilter: [], languageFilter: [], sealedLinkFilter: [],
+  tagFilter: [], flagFilter: [], minPriceFilter: '', maxPriceFilter: '', paidMin: '', paidMax: '', gainMin: '', gainMax: '',
+  addedFrom: '', addedTo: '', deckFilter: '', minQty: '', sortBy: 'added-newest',
+  tradeOnly: false, favoriteOnly: false, duplicatesOnly: false, notCheckedOutOnly: false, sparesOnly: false,
+  stackCards: true, stackByCondition: false, stackByPrinting: false, viewMode: 'gallery',
+  columns: null, tableSort: null,
+};
+const viewStoreKey = () => `bindarr_collection_view_${(loadStoredUser() || {}).id || 'anon'}`;
+function readStoredView() {
+  try {
+    const raw = localStorage.getItem(viewStoreKey());
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
 
 // Small labelled field wrapper to keep the filter grid uniform.
 function Field({ label, children }) {
@@ -74,22 +120,57 @@ function Field({ label, children }) {
   );
 }
 
+const smallBadge = { fontSize: '0.6rem', fontWeight: 800, padding: '2px 5px', borderRadius: '3px', textTransform: 'uppercase' };
+
 // One gallery tile. Memoized, and every prop is either the row itself, a
-// boolean, or a stable callback, so a render of the list around it (a toast, a
-// keystroke in a filter that leaves this row in place, a scroll mounting new
-// rows) skips it entirely.
-const CollectionTile = memo(function CollectionTile({ item, selected, selectMode, onActivate, pressHandlers, t }) {
-  const foilClass = getFoilOverlayClass(item.printing);
+// boolean, a number, a string or a stable callback, so a render of the list
+// around it skips it entirely. A stacked tile that holds copies of more than one
+// finish or condition says so ("+1 FOIL", "MIX") instead of wearing its first
+// copy's badges for all of them; in select mode it shows how many of its copies
+// are chosen, with −/+ to choose fewer or more.
+const CollectionTile = memo(function CollectionTile({ item, selectedCount, selectMode, onActivate, onStep, pressHandlers, tagColors, t }) {
+  // A mixed stack looks like most of its copies; the rest are on the badges.
+  const mixedFinish = item.stack && item.stack.mixedPrinting;
+  const shownPrinting = mixedFinish ? item.stack.dominantPrinting : item.printing;
+  const foilClass = getFoilOverlayClass(shownPrinting);
+  const total = item.member_ids ? item.member_ids.length : 1;
+  const selected = selectedCount > 0 && selectedCount >= total;
+  const partly = selectedCount > 0 && selectedCount < total;
+  const extras = stackExtras(item.stack);
+  const mixedCondition = item.stack && item.stack.mixedCondition;
+  const flags = COPY_FLAGS.filter(f => (item.stack ? item.stack.flags[f] : Number(item[f])));
   return (
     <div
       className="tcg-card tilt-card-wrapper"
       style={{ cursor: 'pointer', touchAction: 'pan-y' }}
-      role="button" tabIndex={0} onClick={(e) => onActivate(item, e)} onKeyDown={onActivateKey((e) => onActivate(item, e))}
+      role="button" tabIndex={0} aria-pressed={selectMode ? selected : undefined}
+      onClick={(e) => onActivate(item, e)} onKeyDown={onActivateKey((e) => onActivate(item, e))}
       {...pressHandlers(item.entry_id)}
     >
-      <div className="tcg-card-inner" style={{ ...getCardRarityBorder(item.rarity), ...(selected ? { outline: '3px solid var(--accent-red)', outlineOffset: '2px' } : {}) }}>
+      <div className="tcg-card-inner" style={{
+        ...getCardRarityBorder(item.rarity),
+        ...(selected ? { outline: '3px solid var(--accent-red)', outlineOffset: '2px' } : {}),
+        ...(partly ? { outline: '3px dashed var(--accent-red)', outlineOffset: '2px' } : {}),
+      }}>
         {selectMode && (
-          <div style={{ position: 'absolute', top: '6px', right: '6px', zIndex: 20, width: '22px', height: '22px', borderRadius: '50%', background: selected ? 'var(--accent-red)' : 'rgba(0,0,0,0.6)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-strong)', fontSize: '0.8rem', fontWeight: 900 }}>{selected ? '✓' : ''}</div>
+          <div style={{ position: 'absolute', top: '6px', right: '6px', zIndex: 20, minWidth: '22px', height: '22px', borderRadius: '11px', padding: '0 5px', background: selectedCount ? 'var(--accent-red)' : 'rgba(0,0,0,0.6)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-strong)', fontSize: '0.72rem', fontWeight: 900 }}>
+            {partly ? `${selectedCount}/${total}` : selected ? '✓' : ''}
+          </div>
+        )}
+        {selectMode && selectedCount > 0 && total > 1 && (
+          <div style={{ position: 'absolute', top: '34px', right: '6px', zIndex: 20, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+            <button type="button" className="btn btn-secondary btn-icon-only" aria-label={t('stack.selectMore')} disabled={selectedCount >= total}
+              onClick={(e) => { e.stopPropagation(); onStep(item, 1); }} style={{ width: 22, height: 22, padding: 0 }}><Plus size={11} /></button>
+            <button type="button" className="btn btn-secondary btn-icon-only" aria-label={t('stack.selectFewer')}
+              onClick={(e) => { e.stopPropagation(); onStep(item, -1); }} style={{ width: 22, height: 22, padding: 0 }}><Minus size={11} /></button>
+          </div>
+        )}
+        {!selectMode && tagColors && (
+          <div aria-hidden="true" style={{ position: 'absolute', top: '8px', right: '8px', zIndex: 15, display: 'flex', gap: '3px' }}>
+            {tagColors.split(',').slice(0, 4).map((color, i) => (
+              <span key={i} style={{ width: 9, height: 9, borderRadius: '50%', background: color, border: '1px solid rgba(0,0,0,0.4)' }} />
+            ))}
+          </div>
         )}
         <CardImage card={item} className="tcg-card-image" loading="lazy" draggable={false} />
         {foilClass && (
@@ -101,77 +182,46 @@ const CollectionTile = memo(function CollectionTile({ item, selected, selectMode
 
         {/* Rarity badge (shared tier system, matches Storage view) */}
         <span style={{
-          position: 'absolute',
-          top: '6px',
-          left: '6px',
-          fontSize: '0.55rem',
-          fontWeight: 900,
-          padding: '2px 4px',
-          borderRadius: '3px',
-          zIndex: 10,
-          textTransform: 'uppercase',
-          letterSpacing: '0.5px',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.5)',
+          position: 'absolute', top: '6px', left: '6px', fontSize: '0.55rem', fontWeight: 900, padding: '2px 4px',
+          borderRadius: '3px', zIndex: 10, textTransform: 'uppercase', letterSpacing: '0.5px', boxShadow: '0 1px 3px rgba(0,0,0,0.5)',
           ...getRarityBadgeStyle(item.rarity)
         }}>
           {getRarityBadgeLabel(item.rarity)}
         </span>
 
         {/* Overlay Tags */}
-        <div style={{
-          position: 'absolute',
-          bottom: '6px',
-          left: '6px',
-          right: '6px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          gap: '4px',
-          pointerEvents: 'none'
-        }}>
+        <div style={{ position: 'absolute', bottom: '6px', left: '6px', right: '6px', display: 'flex', justifyContent: 'space-between', gap: '4px', pointerEvents: 'none', flexWrap: 'wrap' }}>
           {/* One badge in this slot, not two: a slab's grade replaces the
               condition rather than sitting beside it, because they answer
               the same question and the grader's answer is the one that
-              counts. Coloured, because 'PSA 10' in the same grey as 'NM'
-              would bury the distinction that matters most in a grid. */}
+              counts. A stack of several conditions says "mixed". */}
           {item.grader && item.grader !== 'Raw' ? (
-            <span style={{
-              fontSize: '0.6rem',
-              fontWeight: 800,
-              padding: '2px 5px',
-              borderRadius: '3px',
-              background: 'rgba(250, 204, 21, 0.9)',
-              color: '#1a1a1a',
-              border: '1px solid rgba(255, 255, 255, 0.25)',
-              textTransform: 'uppercase'
-            }}>
+            <span style={{ ...smallBadge, background: 'rgba(250, 204, 21, 0.9)', color: '#1a1a1a', border: '1px solid rgba(255, 255, 255, 0.25)' }}>
               {item.grader}{item.grade != null ? ` ${item.grade}` : ''}
             </span>
           ) : (
-            <span style={{
-              fontSize: '0.6rem',
-              fontWeight: 800,
-              padding: '2px 5px',
-              borderRadius: '3px',
-              background: 'rgba(0, 0, 0, 0.75)',
-              color: 'var(--text-strong)',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
-              textTransform: 'uppercase'
-            }}>
-              {conditionShort(t, item.condition)}
+            <span title={mixedCondition ? Object.entries(item.stack.conditions).map(([c, n]) => `${n} ${conditionShort(t, c)}`).join(' · ') : undefined}
+              style={{ ...smallBadge, background: 'rgba(0, 0, 0, 0.75)', color: 'var(--text-strong)', border: '1px solid rgba(255, 255, 255, 0.1)' }}>
+              {mixedCondition ? t('stack.mixedBadge') : conditionShort(t, item.condition)}
             </span>
           )}
-          {item.printing !== 'Normal' && (
-            <span style={{
-              fontSize: '0.6rem',
-              fontWeight: 800,
-              padding: '2px 5px',
-              borderRadius: '3px',
-              ...getPrintingBadgeStyle(item.printing),
-              border: '1px solid rgba(255, 255, 255, 0.2)'
-            }}>
-              {getPrintingBadgeLabel(item.printing, t)}
-            </span>
-          )}
+          <span style={{ display: 'flex', gap: '3px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            {flags.map(f => (
+              <span key={f} style={{ ...smallBadge, background: f === 'proxy' ? 'rgba(239, 68, 68, 0.85)' : 'rgba(0,0,0,0.75)', color: '#fff', border: '1px solid rgba(255,255,255,0.15)' }}>
+                {t(`copyFlag.short.${f}`)}
+              </span>
+            ))}
+            {shownPrinting !== 'Normal' && (
+              <span style={{ ...smallBadge, ...getPrintingBadgeStyle(shownPrinting), border: '1px solid rgba(255, 255, 255, 0.2)' }}>
+                {getPrintingBadgeLabel(shownPrinting, t, item.game)}
+              </span>
+            )}
+            {extras.map(({ printing, count }) => (
+              <span key={printing} style={{ ...smallBadge, ...getPrintingBadgeStyle(printing), border: '1px solid rgba(255, 255, 255, 0.2)' }}>
+                +{count} {getPrintingBadgeLabel(printing, t, item.game) || t('sets.normalBadge')}
+              </span>
+            ))}
+          </span>
         </div>
       </div>
       <div className="tcg-card-info">
@@ -180,7 +230,7 @@ const CollectionTile = memo(function CollectionTile({ item, selected, selectMode
             height, which is what lets the grid mount only the rows in view. */}
         <div className="tcg-card-meta tcg-card-meta-single">
           <span style={{ fontSize: '0.7rem' }}>{item.set_name} • #{item.number}</span>
-          <span className="tcg-card-price"><Price value={item.price_trend} currency={item.price_currency} /></span>
+          <span className="tcg-card-price"><Price value={mixedFinish ? item.stack.dominantPrice : item.price_trend} currency={item.price_currency} /></span>
         </div>
       </div>
     </div>
@@ -188,9 +238,17 @@ const CollectionTile = memo(function CollectionTile({ item, selected, selectMode
 });
 
 // One list-view row; memoized on the same terms as the tile.
-const CollectionRow = memo(function CollectionRow({ item, selected, selectMode, onActivate, onToggle, onEdit, onDelete, pressHandlers, t }) {
+const CollectionRow = memo(function CollectionRow({ item, selectedCount, selectMode, onActivate, onEdit, onDelete, pressHandlers, t }) {
   const foilClass = getFoilOverlayClass(item.printing);
   const name = getCardDisplayName(item.name, item.language, item.printed_name);
+  const total = item.member_ids ? item.member_ids.length : 1;
+  const selected = selectedCount > 0 && selectedCount >= total;
+  const finishes = item.stack && item.stack.mixedPrinting
+    ? Object.entries(item.stack.printings).map(([p, n]) => `${n} ${printingLabel(t, p, item.game)}`).join(' + ')
+    : printingLabel(t, item.printing, item.game);
+  const conditions = item.stack && item.stack.mixedCondition
+    ? Object.entries(item.stack.conditions).map(([c, n]) => `${n} ${conditionShort(t, c)}`).join(' + ')
+    : conditionLabel(t, item.condition);
   return (
     <tr style={selected ? { background: 'rgba(255,71,71,0.12)' } : undefined}>
       <td>
@@ -199,7 +257,9 @@ const CollectionRow = memo(function CollectionRow({ item, selected, selectMode, 
             <input
               type="checkbox"
               checked={selected}
-              onChange={() => onToggle(item.entry_id)}
+              ref={(el) => { if (el) el.indeterminate = selectedCount > 0 && !selected; }}
+              onChange={(e) => onActivate(item, e)}
+              aria-label={name}
               style={{ width: '18px', height: '18px', flexShrink: 0, cursor: 'pointer' }}
             />
           )}
@@ -222,7 +282,7 @@ const CollectionRow = memo(function CollectionRow({ item, selected, selectMode, 
               </span>
             </div>
             <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {printingLabel(t, item.printing, item.game)} • {conditionLabel(t, item.condition)}
+              {finishes} • {conditions}
             </div>
             {!selectMode && (
               <div style={{ display: 'flex', gap: '0.35rem', marginTop: '2px' }}>
@@ -259,6 +319,11 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
   const locations = useMemo(() => (Array.isArray(locationsData) ? locationsData : []), [locationsData]);
   const { data: setsData } = useApi('/api/sets', null, { deps: [shownTrigger] });
   const setsList = useMemo(() => (Array.isArray(setsData) ? setsData : []), [setsData]);
+  const { tags, byId: tagById, create: createTag, reload: reloadTags } = useTags({ deps: [shownTrigger] });
+
+  // The view as it was last left in this browser (a saved view can replace it).
+  const [stored] = useState(readStoredView);
+  const initial = (key) => (stored[key] !== undefined ? stored[key] : VIEW_DEFAULTS[key]);
 
   useEffect(() => {
     if (selectedCardFilter) {
@@ -270,66 +335,90 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
   }, [selectedCardFilter]);
 
   // UX view state
-  const [viewMode, setViewMode] = useState('gallery'); // 'gallery' or 'list'
+  const [viewMode, setViewMode] = useState(() => initial('viewMode')); // 'gallery', 'list' or 'table'
   const [inspectorCard, setInspectorCard] = useState(null);
   const [inspectorStartEdit, setInspectorStartEdit] = useState(false);
   const [subTab, setSubTab] = useState('collection'); // 'collection', 'wishlist'
   const [showTrash, setShowTrash] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [showTagManager, setShowTagManager] = useState(false);
+  const [bulkEditing, setBulkEditing] = useState(false);
+  const [bulkSelling, setBulkSelling] = useState(false);
 
   // Search & Filter state
-  const [searchFilter, setSearchFilter] = useState('');
+  const [searchFilter, setSearchFilter] = useState(() => initial('searchFilter'));
   // '' | 'pokemon' | 'mtg'. Falls back to a visible game if the Settings default
   // has since been hidden.
   const [gameFilter, setGameFilter] = useState(() => (isGameEnabled(localStorage.getItem('default_game')) ? localStorage.getItem('default_game') : defaultGameFilter()));
-  const [locationFilter, setLocationFilter] = useState([]);
-  const [rarityFilter, setRarityFilter] = useState([]);
-  const [conditionFilter, setConditionFilter] = useState([]);
-  const [graderFilter, setGraderFilter] = useState([]);
-  const [printingFilter, setPrintingFilter] = useState([]);
-  const [setFilter, setSetFilter] = useState([]);
-  const [typeFilter, setTypeFilter] = useState([]);
-  const [supertypeFilter, setSupertypeFilter] = useState([]);
-  const [cmcFilter, setCmcFilter] = useState([]);
-  const [languageFilter, setLanguageFilter] = useState([]);
-  const [sealedLinkFilter, setSealedLinkFilter] = useState([]);
-  const [minPriceFilter, setMinPriceFilter] = useState('');
-  const [maxPriceFilter, setMaxPriceFilter] = useState('');
-  const [sortBy, setSortBy] = useState('added-newest');
-  const [tradeOnly, setTradeOnly] = useState(false);
-  const [favoriteOnly, setFavoriteOnly] = useState(false);
-  const [duplicatesOnly, setDuplicatesOnly] = useState(false);
-  const [notCheckedOutOnly, setNotCheckedOutOnly] = useState(false);
+  const [locationFilter, setLocationFilter] = useState(() => initial('locationFilter'));
+  const [rarityFilter, setRarityFilter] = useState(() => initial('rarityFilter'));
+  const [conditionFilter, setConditionFilter] = useState(() => initial('conditionFilter'));
+  const [graderFilter, setGraderFilter] = useState(() => initial('graderFilter'));
+  const [printingFilter, setPrintingFilter] = useState(() => initial('printingFilter'));
+  const [setFilter, setSetFilter] = useState(() => initial('setFilter'));
+  const [typeFilter, setTypeFilter] = useState(() => initial('typeFilter'));
+  const [supertypeFilter, setSupertypeFilter] = useState(() => initial('supertypeFilter'));
+  const [cmcFilter, setCmcFilter] = useState(() => initial('cmcFilter'));
+  const [languageFilter, setLanguageFilter] = useState(() => initial('languageFilter'));
+  const [sealedLinkFilter, setSealedLinkFilter] = useState(() => initial('sealedLinkFilter'));
+  const [tagFilter, setTagFilter] = useState(() => initial('tagFilter'));
+  const [flagFilter, setFlagFilter] = useState(() => initial('flagFilter'));
+  const [minPriceFilter, setMinPriceFilter] = useState(() => initial('minPriceFilter'));
+  const [maxPriceFilter, setMaxPriceFilter] = useState(() => initial('maxPriceFilter'));
+  const [paidMin, setPaidMin] = useState(() => initial('paidMin'));
+  const [paidMax, setPaidMax] = useState(() => initial('paidMax'));
+  const [gainMin, setGainMin] = useState(() => initial('gainMin'));
+  const [gainMax, setGainMax] = useState(() => initial('gainMax'));
+  const [addedFrom, setAddedFrom] = useState(() => initial('addedFrom'));
+  const [addedTo, setAddedTo] = useState(() => initial('addedTo'));
+  const [deckFilter, setDeckFilter] = useState(() => initial('deckFilter'));
+  const [minQty, setMinQty] = useState(() => initial('minQty'));
+  const [sortBy, setSortBy] = useState(() => (SORT_KEYS.includes(initial('sortBy')) ? initial('sortBy') : 'added-newest'));
+  const [tradeOnly, setTradeOnly] = useState(() => initial('tradeOnly'));
+  const [favoriteOnly, setFavoriteOnly] = useState(() => initial('favoriteOnly'));
+  const [duplicatesOnly, setDuplicatesOnly] = useState(() => initial('duplicatesOnly'));
+  const [notCheckedOutOnly, setNotCheckedOutOnly] = useState(() => initial('notCheckedOutOnly'));
+  const [sparesOnly, setSparesOnly] = useState(() => initial('sparesOnly'));
 
   // Stacking state (default to stacked)
-  const [stackCards, setStackCards] = useState(true);
-  const [stackByCondition, setStackByCondition] = useState(false);
-  const [stackByPrinting, setStackByPrinting] = useState(false);
+  const [stackCards, setStackCards] = useState(() => initial('stackCards'));
+  const [stackByCondition, setStackByCondition] = useState(() => initial('stackByCondition'));
+  const [stackByPrinting, setStackByPrinting] = useState(() => initial('stackByPrinting'));
+  // Table view: its columns and the heading it is sorted by.
+  const [columns, setColumns] = useState(() => readColumns(initial('columns')));
+  const [tableSort, setTableSort] = useState(() => initial('tableSort'));
 
-  // Multi-select / bulk actions — shared long-press + /api/collection/bulk logic.
-  const {
-    selectMode, setSelectMode, selectedIds, setSelectedIds, toggleSelect, selectAt, clearSelection, exitSelectMode,
-    bulkMoveTarget, setBulkMoveTarget, pressHandlers, longPressFired, runBulk,
-  } = useMultiSelect({
-    showToast,
-    onChanged: ({ ids, action }) => {
-      // Gone from the grid at once; the refetch onUpdate triggers confirms it.
-      if (action === 'delete') { const gone = new Set(ids); mutate(rows => (rows || []).filter(r => !gone.has(r.entry_id))); }
-      onUpdate();
-    },
-  });
-
-  // Opened, not-yet-linked sealed units, for the "link to sealed purchase" bulk
-  // action — only worth fetching once selection mode is actually in use.
-  const [sealedUnits, setSealedUnits] = useState([]);
+  // The whole view, for a saved view and for coming back to it next time.
+  const viewConfig = useMemo(() => ({
+    searchFilter, locationFilter, rarityFilter, conditionFilter, graderFilter, printingFilter, setFilter, typeFilter,
+    supertypeFilter, cmcFilter, languageFilter, sealedLinkFilter, tagFilter, flagFilter, minPriceFilter, maxPriceFilter,
+    paidMin, paidMax, gainMin, gainMax, addedFrom, addedTo, deckFilter, minQty, sortBy, tradeOnly, favoriteOnly,
+    duplicatesOnly, notCheckedOutOnly, sparesOnly, stackCards, stackByCondition, stackByPrinting, viewMode, columns, tableSort,
+  }), [searchFilter, locationFilter, rarityFilter, conditionFilter, graderFilter, printingFilter, setFilter, typeFilter,
+    supertypeFilter, cmcFilter, languageFilter, sealedLinkFilter, tagFilter, flagFilter, minPriceFilter, maxPriceFilter,
+    paidMin, paidMax, gainMin, gainMax, addedFrom, addedTo, deckFilter, minQty, sortBy, tradeOnly, favoriteOnly,
+    duplicatesOnly, notCheckedOutOnly, sparesOnly, stackCards, stackByCondition, stackByPrinting, viewMode, columns, tableSort]);
   useEffect(() => {
-    if (!selectMode) return;
-    let cancelled = false;
-    fetchJson('/api/sealed/units?opened=1&unlinked=1')
-      .then(({ data }) => { if (!cancelled) setSealedUnits(Array.isArray(data?.units) ? data.units : []); })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [selectMode]);
+    try { localStorage.setItem(viewStoreKey(), JSON.stringify(viewConfig)); } catch { /* private mode: not remembered */ }
+  }, [viewConfig]);
+  const SETTERS = {
+    searchFilter: setSearchFilter, locationFilter: setLocationFilter, rarityFilter: setRarityFilter, conditionFilter: setConditionFilter,
+    graderFilter: setGraderFilter, printingFilter: setPrintingFilter, setFilter: setSetFilter, typeFilter: setTypeFilter,
+    supertypeFilter: setSupertypeFilter, cmcFilter: setCmcFilter, languageFilter: setLanguageFilter, sealedLinkFilter: setSealedLinkFilter,
+    tagFilter: setTagFilter, flagFilter: setFlagFilter, minPriceFilter: setMinPriceFilter, maxPriceFilter: setMaxPriceFilter,
+    paidMin: setPaidMin, paidMax: setPaidMax, gainMin: setGainMin, gainMax: setGainMax, addedFrom: setAddedFrom, addedTo: setAddedTo,
+    deckFilter: setDeckFilter, minQty: setMinQty, sortBy: setSortBy, tradeOnly: setTradeOnly, favoriteOnly: setFavoriteOnly,
+    duplicatesOnly: setDuplicatesOnly, notCheckedOutOnly: setNotCheckedOutOnly, sparesOnly: setSparesOnly, stackCards: setStackCards,
+    stackByCondition: setStackByCondition, stackByPrinting: setStackByPrinting, viewMode: setViewMode,
+    columns: (v) => setColumns(readColumns(v)), tableSort: setTableSort,
+  };
+  // A saved view: every field it names, and the default for any it does not (a
+  // view saved before a filter existed leaves that filter off).
+  const applyView = (config) => {
+    for (const [key, set] of Object.entries(SETTERS)) {
+      set(config && config[key] !== undefined ? config[key] : VIEW_DEFAULTS[key]);
+    }
+  };
 
   // The grid's rows: the slim column set, a first page to paint the first
   // screen, then the rest in a few large pages committed together. A refetch
@@ -344,8 +433,59 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
     ({ signal, hasData, push }) => loadCollectionPages(collectionUrl, { signal, push: hasData ? null : push }),
     { deps: [shownTrigger] }
   );
-  const collection = useMemo(() => collectionData || [], [collectionData]);
+  const collectionRaw = useMemo(() => collectionData || [], [collectionData]);
+
+  const stackOptions = useMemo(
+    () => (stackCards ? { byCondition: stackByCondition, byPrinting: stackByPrinting } : {}),
+    [stackCards, stackByCondition, stackByPrinting]
+  );
+
+  // Every row with what the search terms and the table read beyond the row itself:
+  // how many copies its stack holds (over the whole collection), its tags' names
+  // and its container's name.
+  const locationNames = useMemo(() => new Map(locations.map(l => [l.id, l.name])), [locations]);
+  const collection = useMemo(() => {
+    const counts = stackCounts(collectionRaw, stackOptions);
+    return collectionRaw.map(item => ({
+      ...item,
+      stack_count: counts.get(stackKeyOf(item, stackOptions)) || 1,
+      tag_names: (item.tag_ids || []).map(id => tagById.get(id)?.name).filter(Boolean),
+      location_name: item.location_id ? (locationNames.get(item.location_id) || null) : null,
+    }));
+  }, [collectionRaw, stackOptions, tagById, locationNames]);
   const loading = firstLoad && !collectionData;
+
+  // The ids of every tile's copies, for selecting whole stacks (filled below,
+  // read through a ref so the long-press handler stays one stable function).
+  const membersRef = useRef(new Map());
+  const membersOf = useCallback((entryId) => membersRef.current.get(entryId) || [entryId], []);
+
+  // Multi-select / bulk actions — shared long-press + /api/collection/bulk logic.
+  const {
+    selectMode, setSelectMode, selectedIds, setSelectedIds, toggleMany, clearSelection, exitSelectMode,
+    bulkMoveTarget, setBulkMoveTarget, pressHandlers, longPressFired, runBulk,
+  } = useMultiSelect({
+    showToast,
+    membersOf,
+    onChanged: ({ ids, action }) => {
+      // Gone from the grid at once; the refetch onUpdate triggers confirms it.
+      if (action === 'delete') { const gone = new Set(ids); mutate(rows => (rows || []).filter(r => !gone.has(r.entry_id))); }
+      onUpdate();
+    },
+  });
+
+  // Opened, not-yet-linked sealed units, for the "link to sealed purchase" bulk
+  // action — only worth fetching once selection mode is actually in use, and
+  // again after a change elsewhere (a pack opened in the Sealed tab).
+  const [sealedUnits, setSealedUnits] = useState([]);
+  useEffect(() => {
+    if (!selectMode) return;
+    let cancelled = false;
+    fetchJson('/api/sealed/units?opened=1&unlinked=1')
+      .then(({ data }) => { if (!cancelled) setSealedUnits(Array.isArray(data?.units) ? data.units : []); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [selectMode, shownTrigger]);
 
   useEffect(() => {
     if (loadError) {
@@ -355,8 +495,18 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
   // eslint-disable-next-line react-hooks/exhaustive-deps -- toast once per failure
   }, [loadError]);
 
-  const handleDelete = async (entryId, cardName) => {
-    if (!window.confirm(t('collection.confirmDeleteCard', { name: cardName }))) {
+  const refresh = () => { onUpdate(); fetchCollection(); };
+
+  // Delete from a row's trash icon: one copy, or (a stacked row) one or all of
+  // them, asked rather than guessed.
+  const handleDelete = async (item, cardName) => {
+    const members = item.member_ids || [item.entry_id];
+    let ids = [item.entry_id];
+    if (members.length > 1) {
+      const all = window.confirm(t('stack.confirmDeleteAll', { count: members.length, name: cardName }));
+      if (!all && !window.confirm(t('collection.confirmDeleteCard', { name: cardName }))) return;
+      ids = all ? members : [item.entry_id];
+    } else if (!window.confirm(t('collection.confirmDeleteCard', { name: cardName }))) {
       return;
     }
 
@@ -365,17 +515,20 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
     let refused = false;
     try {
       let data = {};
+      const gone = new Set(ids);
       await optimistic(
-        rows => (rows || []).filter(r => r.entry_id !== entryId),
+        rows => (rows || []).filter(r => !gone.has(r.entry_id)),
         async () => {
-          const response = await fetch(`/api/collection/${entryId}`, { method: 'DELETE' });
+          const response = ids.length > 1
+            ? await fetch('/api/collection/bulk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entry_ids: ids, action: 'delete' }) })
+            : await fetch(`/api/collection/${ids[0]}`, { method: 'DELETE' });
           if (!response.ok) { refused = true; throw new Error(`HTTP ${response.status}`); }
           data = await response.json().catch(() => ({}));
         }
       );
-      showToast(t('collection.cardRemoved', { name: cardName }), undoToast(
+      showToast(ids.length > 1 ? t('stack.deletedAll', { count: ids.length, name: cardName }) : t('collection.cardRemoved', { name: cardName }), undoToast(
         data.trash_batch && { kind: 'trash', batch: data.trash_batch },
-        { showToast, t, onDone: () => { onUpdate(); fetchCollection(); } }
+        { showToast, t, onDone: refresh }
       ));
       onUpdate();
     } catch (err) {
@@ -387,8 +540,8 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
   // The grid holds slim rows; the popup edits every field (notes, cert,
   // purchase price), so it opens on the full row, fetched by id. Opened on the
   // slim row, its edit form would start blank for those fields and save the
-  // blanks back. A stacked tile keeps its own quantity and member ids, which
-  // are the stack's, not the one row's.
+  // blanks back. A stacked tile keeps its own quantity, member ids and summary,
+  // which are the stack's, not the one row's.
   const inspectorReq = useRef(null);
   if (!inspectorReq.current) inspectorReq.current = new LatestRequest();
   useEffect(() => () => inspectorReq.current.cancel(), []);
@@ -397,7 +550,7 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
     try {
       const { data: full } = await fetchJson(`/api/collection/${item.entry_id}`, { signal: req.signal });
       if (!req.isLatest()) return;
-      setInspectorCard({ ...item, ...full, quantity: item.quantity, ...(item.member_ids ? { member_ids: item.member_ids } : {}) });
+      setInspectorCard({ ...item, ...full, quantity: item.quantity, ...(item.member_ids ? { member_ids: item.member_ids, stack: item.stack } : {}) });
       setInspectorStartEdit(edit);
     } catch (err) {
       if (isAbortError(err) || !req.isLatest()) return;
@@ -406,18 +559,69 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
     }
   };
 
+  // Edit in place (the table view): every copy the row stands for.
+  const editRow = useStableCallback(async (item, changes) => {
+    try {
+      const res = await fetch('/api/collection/edit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entry_ids: item.member_ids || [item.entry_id], changes }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { showToast(apiErrorText(t, data, 'bulkEdit.errApply')); return; }
+      const skipped = Object.entries(data.skipped || {}).map(([reason, n]) => t(`bulkEdit.skipped.${reason}`, { count: n })).join(' ');
+      showToast(`${t('bulkEdit.done', { count: data.affected || 0 })}${skipped ? ` ${skipped}` : ''}`,
+        undoToast(historyUndo(data), { showToast, t, onDone: refresh }));
+      refresh();
+    } catch (err) {
+      console.error(err);
+      showToast(t('bulkEdit.errApply'));
+    }
+  });
+  const setRowQuantity = useStableCallback(async (item, quantity) => {
+    try {
+      // A new copy is made from the one that looks like most of the stack.
+      const target = (item.stack && item.stack.dominantId) || item.entry_id;
+      const res = await fetch(`/api/collection/${target}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ quantity, stack_entry_ids: item.member_ids || [item.entry_id] }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { showToast(apiErrorText(t, data, 'inspector.errUpdate')); return; }
+      const undo = data.trash_batch ? { kind: 'trash', batch: data.trash_batch } : historyUndo({ history_batch: data.added_batch });
+      showToast(t(data.unplaced_copies ? 'stack.addedOneUnsorted' : 'inspector.entryUpdated'), undoToast(undo, { showToast, t, onDone: refresh }));
+      refresh();
+    } catch (err) {
+      console.error(err);
+      showToast(t('inspector.errUpdateGeneric'));
+    }
+  });
+
   // Stable identities for the memoized tiles below: a toast, a filter panel
   // opening or a selection change elsewhere must not re-render every tile.
   const openEdit = useStableCallback((item) => openInspector(item, true));
-  const onToggle = useStableCallback(toggleSelect);
-  const confirmDelete = useStableCallback((item) => handleDelete(item.entry_id, getCardDisplayName(item.name, item.language, item.printed_name)));
+  const confirmDelete = useStableCallback((item) => handleDelete(item, getCardDisplayName(item.name, item.language, item.printed_name)));
 
-  // Tap: swallowed if a long-press just armed selection; otherwise toggle (in
-  // select mode) or open the inspector.
+  // Tap: swallowed if a long-press just armed selection; otherwise select the
+  // whole stack (in select mode, shift for every tile between) or open the popup.
   const activateCard = useStableCallback((item, event) => {
     if (longPressFired.current) { longPressFired.current = false; return; }
-    if (selectMode) selectAt(item.entry_id, displayCards.map(i => i.entry_id), event?.shiftKey);
+    if (selectMode) toggleMany(item.member_ids || [item.entry_id], displayCards.map(i => i.member_ids || [i.entry_id]), event?.shiftKey);
     else openInspector(item, false);
+  });
+  // −/+ on a selected stack: choose one copy fewer, or one more.
+  const stepSelection = useStableCallback((item, delta) => {
+    const members = item.member_ids || [item.entry_id];
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (delta > 0) {
+        const one = members.find(id => !next.has(id));
+        if (one != null) next.add(one);
+      } else {
+        const chosen = members.filter(id => next.has(id));
+        if (chosen.length) next.delete(chosen[chosen.length - 1]);
+      }
+      return next;
+    });
   });
 
   const handleViewStorage = (card) => {
@@ -434,26 +638,11 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
   };
 
   // Extract unique filter values from the loaded collection.
-  const uniqueRarities = useMemo(
-    () => Array.from(new Set(collection.map(item => item.rarity).filter(Boolean))).sort(),
-    [collection]
-  );
-  const uniqueSets = useMemo(
-    () => Array.from(new Set(collection.map(item => item.set_name).filter(Boolean))).sort(),
-    [collection]
-  );
-  const uniqueTypes = useMemo(
-    () => Array.from(new Set(collection.flatMap(item => item.types || []).filter(Boolean))).sort(),
-    [collection]
-  );
-  const uniqueSupertypes = useMemo(
-    () => Array.from(new Set(collection.map(item => item.supertype).filter(Boolean))).sort(),
-    [collection]
-  );
-  const uniqueLanguages = useMemo(
-    () => Array.from(new Set(collection.map(item => item.language).filter(Boolean))).sort(),
-    [collection]
-  );
+  const uniqueRarities = useMemo(() => Array.from(new Set(collection.map(item => item.rarity).filter(Boolean))).sort(), [collection]);
+  const uniqueSets = useMemo(() => Array.from(new Set(collection.map(item => item.set_name).filter(Boolean))).sort(), [collection]);
+  const uniqueTypes = useMemo(() => Array.from(new Set(collection.flatMap(item => item.types || []).filter(Boolean))).sort(), [collection]);
+  const uniqueSupertypes = useMemo(() => Array.from(new Set(collection.map(item => item.supertype).filter(Boolean))).sort(), [collection]);
+  const uniqueLanguages = useMemo(() => Array.from(new Set(collection.map(item => item.language).filter(Boolean))).sort(), [collection]);
   const uniqueCmcs = useMemo(
     () => Array.from(new Set(collection.map(item => item.cmc).filter(v => v !== null && v !== undefined))).sort((a, b) => a - b),
     [collection]
@@ -471,39 +660,39 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
     });
     return Array.from(units.values()).sort((a, b) => a.label.localeCompare(b.label));
   }, [collection, t]);
+  // The finishes the printing filter offers: the chosen game's, else every game's.
+  const printingOptions = useMemo(
+    () => printingsFor(gameFilter ? [gameFilter] : [...new Set(collection.map(item => item.game || 'pokemon'))]),
+    [gameFilter, collection]
+  );
 
   const activeFilterCount =
     [locationFilter, rarityFilter, conditionFilter, graderFilter, printingFilter,
-    setFilter, typeFilter, supertypeFilter, cmcFilter, languageFilter]
+      setFilter, typeFilter, supertypeFilter, cmcFilter, languageFilter, tagFilter, flagFilter]
       .filter(v => v.length > 0).length
     + (gameFilter !== '' ? 1 : 0)
-    + (minPriceFilter !== '' ? 1 : 0)
-    + (maxPriceFilter !== '' ? 1 : 0)
+    + [minPriceFilter, maxPriceFilter, paidMin, paidMax, gainMin, gainMax, addedFrom, addedTo, deckFilter, minQty].filter(v => v !== '').length
     + (sealedLinkFilter.length > 0 ? 1 : 0)
-    + (tradeOnly ? 1 : 0)
-    + (favoriteOnly ? 1 : 0)
-    + (duplicatesOnly ? 1 : 0)
-    + (notCheckedOutOnly ? 1 : 0);
+    + [tradeOnly, favoriteOnly, duplicatesOnly, notCheckedOutOnly, sparesOnly].filter(Boolean).length;
 
   const clearAllFilters = () => {
     setSearchFilter('');
     setGameFilter('');
     setLocationFilter([]); setRarityFilter([]); setConditionFilter([]); setGraderFilter([]);
     setPrintingFilter([]); setSetFilter([]); setTypeFilter([]); setSupertypeFilter([]);
-    setCmcFilter([]); setLanguageFilter([]);
+    setCmcFilter([]); setLanguageFilter([]); setTagFilter([]); setFlagFilter([]);
     setSealedLinkFilter([]);
-    setMinPriceFilter(''); setMaxPriceFilter('');
+    setMinPriceFilter(''); setMaxPriceFilter(''); setPaidMin(''); setPaidMax(''); setGainMin(''); setGainMax('');
+    setAddedFrom(''); setAddedTo(''); setDeckFilter(''); setMinQty('');
     setTradeOnly(false); setFavoriteOnly(false); setDuplicatesOnly(false);
-    setNotCheckedOutOnly(false);
+    setNotCheckedOutOnly(false); setSparesOnly(false);
   };
 
-  // With Magic picked, the search box also takes Scryfall syntax (t:creature c:g
-  // cmc<=3), answered from the loaded rows. Compiled once per edit, not per card;
-  // null for a plain search, which keeps its name / set / number match below.
-  const syntaxFilter = useMemo(
-    () => (gameFilter === 'mtg' ? compileCollectionFilter(searchFilter) : null),
-    [gameFilter, searchFilter]
-  );
+  // The search box takes the collection's search syntax in every game (cond:lp,
+  // is:trade, tag:"Trade box", t:creature for Magic...), answered from the loaded
+  // rows. Compiled once per edit, not per card; null for a plain search, which
+  // keeps its name / set / number match below.
+  const syntaxFilter = useMemo(() => compileCollectionFilter(searchFilter), [searchFilter]);
 
   // A Japanese query is matched through the English name the name dictionaries
   // map it to; they are fetched the first time one is typed.
@@ -512,11 +701,12 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
   // "Duplicates only" (#164): counted over the whole collection, grouped the way
   // the tiles stack (by card, split by condition/printing when those are on).
   const isDuplicate = useMemo(
-    () => (duplicatesOnly
-      ? duplicateRowFilter(collection, stackCards ? { byCondition: stackByCondition, byPrinting: stackByPrinting } : {})
-      : null),
-    [duplicatesOnly, collection, stackCards, stackByCondition, stackByPrinting]
+    () => (duplicatesOnly ? duplicateRowFilter(collection, stackOptions) : null),
+    [duplicatesOnly, collection, stackOptions]
   );
+  // "Spares": copies past a playset of their card (the game's deck limit), the
+  // ones a collector would trade away; the best copies are kept.
+  const spares = useMemo(() => (sparesOnly ? spareCopyIds(collection, playsetFor) : null), [sparesOnly, collection]);
 
   // Filter + sort
   const filteredCollection = useMemo(() => {
@@ -525,106 +715,139 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
     // translated one: a Japanese Magic card is stored under its English `name`,
     // so typing 稲妻 only finds it via printed_name.
     const rawSearch = searchFilter.toLowerCase();
+    const num = (v) => (v === '' || v == null ? null : parseFloat(v));
+    const [pMin, pMax, gMin, gMax, qMin] = [num(paidMin), num(paidMax), num(gainMin), num(gainMax), num(minQty)];
     const result = collection.filter(item => {
       const matchesSearch = syntaxFilter ? syntaxFilter.matches(item) :
                             item.name.toLowerCase().includes(translatedSearch) ||
                             (item.printed_name || '').toLowerCase().includes(rawSearch) ||
                             (item.set_name || '').toLowerCase().includes(translatedSearch) ||
-                            (item.number || '').includes(searchFilter);
-      const matchesLocation = locationFilter.length === 0 ? true :
-                              locationFilter.some(f => f === 'unassigned' ? !item.location_id : item.location_id == f);
+                            (item.number || '').includes(searchFilter) ||
+                            (item.notes || '').toLowerCase().includes(rawSearch);
+      if (!matchesSearch) return false;
+      if (locationFilter.length && !locationFilter.some(f => (f === 'unassigned' ? !item.location_id : item.location_id == f))) return false;
       // "All games" still means only the games the user has chosen to see: a hidden
       // game's cards stay in the collection (and in exports) but are out of view.
       const itemGame = item.game || 'pokemon';
-      const matchesGame = gameFilter === '' ? isGameEnabled(itemGame) : itemGame === gameFilter;
-      const matchesRarity = rarityFilter.length === 0 ? true : rarityFilter.includes(item.rarity);
-      const matchesCondition = conditionFilter.length === 0 ? true : conditionFilter.includes(item.condition);
-      const matchesPrinting = printingFilter.length === 0 ? true : printingFilter.includes(item.printing);
-      const matchesSet = setFilter.length === 0 ? true : setFilter.includes(item.set_name);
-      const matchesType = typeFilter.length === 0 ? true : typeFilter.some(t => (item.types || []).includes(t));
-      const matchesSupertype = supertypeFilter.length === 0 ? true : supertypeFilter.includes(item.supertype);
-      const matchesCmc = cmcFilter.length === 0 ? true : cmcFilter.includes(String(item.cmc));
-      const matchesLanguage = languageFilter.length === 0 ? true : languageFilter.includes(item.language);
-      const matchesSealedLink = sealedLinkFilter.length === 0 ||
-        (item.sealed_unit_id == null
-          ? sealedLinkFilter.includes('__unlinked')
-          : sealedLinkFilter.includes(item.sealed_unit_id));
-      const matchesFavorite = favoriteOnly ? item.favorite === 1 : true;
-      const matchesDuplicate = !isDuplicate || isDuplicate(item);
+      if (gameFilter === '' ? !isGameEnabled(itemGame) : itemGame !== gameFilter) return false;
+      if (rarityFilter.length && !rarityFilter.includes(item.rarity)) return false;
+      if (conditionFilter.length && !conditionFilter.includes(item.condition)) return false;
+      if (printingFilter.length && !printingFilter.includes(item.printing)) return false;
+      if (setFilter.length && !setFilter.includes(item.set_name)) return false;
+      if (typeFilter.length && !typeFilter.some(type => (item.types || []).includes(type))) return false;
+      if (supertypeFilter.length && !supertypeFilter.includes(item.supertype)) return false;
+      if (cmcFilter.length && !cmcFilter.includes(String(item.cmc))) return false;
+      if (languageFilter.length && !languageFilter.includes(item.language)) return false;
+      if (tagFilter.length && !tagFilter.some(id => (item.tag_ids || []).includes(id))) return false;
+      if (flagFilter.length && !flagFilter.some(flag => Number(item[flag]))) return false;
+      if (sealedLinkFilter.length && !(item.sealed_unit_id == null
+        ? sealedLinkFilter.includes('__unlinked')
+        : sealedLinkFilter.includes(item.sealed_unit_id))) return false;
+      if (favoriteOnly && item.favorite !== 1) return false;
+      if (isDuplicate && !isDuplicate(item)) return false;
+      if (spares && !spares.has(item.entry_id)) return false;
       // Rows written before grading existed have a NULL grader, which means raw —
       // so the comparison defaults rather than treating NULL as its own category.
       const itemGrader = item.grader || 'Raw';
-      const matchesGrader = graderFilter.length === 0 ? true
-        : graderFilter.some(f => f === '__graded' ? itemGrader !== 'Raw' : itemGrader === f);
-
+      if (graderFilter.length && !graderFilter.some(f => (f === '__graded' ? itemGrader !== 'Raw' : itemGrader === f))) return false;
       const price = item.price_trend || 0;
-      const matchesMinPrice = minPriceFilter === '' ? true : price >= parseFloat(minPriceFilter);
-      const matchesMaxPrice = maxPriceFilter === '' ? true : price <= parseFloat(maxPriceFilter);
-      const matchesNotCheckedOut = !notCheckedOutOnly || (item.checked_out_qty || 0) === 0;
-
-      return matchesSearch && matchesGame && matchesLocation && matchesRarity && matchesCondition &&
-             matchesPrinting && matchesSet && matchesType && matchesSupertype &&
-             matchesCmc && matchesLanguage && matchesSealedLink && matchesFavorite && matchesDuplicate &&
-             matchesGrader && matchesMinPrice && matchesMaxPrice && matchesNotCheckedOut;
+      if (minPriceFilter !== '' && price < parseFloat(minPriceFilter)) return false;
+      if (maxPriceFilter !== '' && price > parseFloat(maxPriceFilter)) return false;
+      const paid = Number(item.purchase_price) || 0;
+      if (pMin != null && paid < pMin) return false;
+      if (pMax != null && paid > pMax) return false;
+      if (gMin != null || gMax != null) {
+        const gain = gainOf(item);
+        if (gain == null || (gMin != null && gain < gMin) || (gMax != null && gain > gMax)) return false;
+      }
+      const day = String(item.added_at || '').slice(0, 10);
+      if (addedFrom && day < addedFrom) return false;
+      if (addedTo && day > addedTo) return false;
+      if (deckFilter === 'in' && !(item.deck_count > 0)) return false;
+      if (deckFilter === 'none' && item.deck_count > 0) return false;
+      if (qMin != null && item.stack_count < qMin) return false;
+      if (notCheckedOutOnly && (item.checked_out_qty || 0) !== 0) return false;
+      return true;
     });
 
-    if (sortBy === 'qty-desc') {
-      result.sort((a, b) => (b.quantity || 0) - (a.quantity || 0));
+    if (CUSTOM_SORTS[sortBy]) {
+      result.sort(CUSTOM_SORTS[sortBy]);
     } else {
       sortCardsByOrder(result, SORT_CRITERIA[sortBy] || SORT_CRITERIA['added-newest'], undefined, setsList);
     }
     return result;
-  }, [collection, searchFilter, syntaxFilter, gameFilter, locationFilter, rarityFilter, conditionFilter, printingFilter, setFilter, typeFilter, supertypeFilter, cmcFilter, languageFilter, sealedLinkFilter, favoriteOnly, isDuplicate, graderFilter, minPriceFilter, maxPriceFilter, notCheckedOutOnly, sortBy, setsList, namesReady]);
+  }, [collection, searchFilter, syntaxFilter, gameFilter, locationFilter, rarityFilter, conditionFilter, printingFilter, setFilter,
+    typeFilter, supertypeFilter, cmcFilter, languageFilter, tagFilter, flagFilter, sealedLinkFilter, favoriteOnly, isDuplicate, spares,
+    graderFilter, minPriceFilter, maxPriceFilter, paidMin, paidMax, gainMin, gainMax, addedFrom, addedTo, deckFilter, minQty,
+    notCheckedOutOnly, sortBy, setsList, namesReady]);
 
   // Group duplicate cards if stack option is active. Each tile keeps the ids of
-  // the rows it stands for, which is what a quantity edit in the popup works on.
-  const processedCollection = useMemo(() => {
-    if (!stackCards) return filteredCollection;
-    return stackCollectionRows(filteredCollection, { byCondition: stackByCondition, byPrinting: stackByPrinting });
-  }, [filteredCollection, stackCards, stackByCondition, stackByPrinting]);
-
-  // In select mode, render the unstacked list so every entry is individually
-  // selectable and bulk actions hit real entry_ids (stacking merges rows).
-  const displayCards = selectMode ? filteredCollection : processedCollection;
+  // the rows it stands for and what they are (finishes, conditions), which is
+  // what the popup and the selection work on. Select mode keeps the stacks: a
+  // tap chooses the whole stack, and −/+ on it chooses fewer.
+  const processedCollection = useMemo(
+    () => (stackCards ? stackCollectionRows(filteredCollection, stackOptions) : filteredCollection),
+    [filteredCollection, stackCards, stackOptions]
+  );
+  const displayCards = useMemo(
+    () => (viewMode === 'table' && tableSort ? sortRows(processedCollection, tableSort) : processedCollection),
+    [processedCollection, viewMode, tableSort]
+  );
+  membersRef.current = useMemo(() => new Map(displayCards.map(item => [item.entry_id, item.member_ids || [item.entry_id]])), [displayCards]);
 
   // Summed per currency and converted into the display currency; a Cardmarket
   // euro and a TCGplayer dollar are never added as they stand.
   const { fx, currency: displayCurrency } = useFx();
   const totalValue = useMemo(
     () => totalPrices(
-      displayCards.map(item => ({ amount: (item.price_trend || 0) * (item.quantity || 1), currency: item.price_currency })),
+      filteredCollection.map(item => ({ amount: (item.price_trend || 0) * (item.quantity || 1), currency: item.price_currency })),
       displayCurrency, fx
     ),
-    [displayCards, displayCurrency, fx]
+    [filteredCollection, displayCurrency, fx]
   );
 
+  // The selected copies, as the grid holds them, for the Edit dialog.
+  const selectedRows = useMemo(
+    () => (bulkEditing ? filteredCollection.filter(item => selectedIds.has(item.entry_id)) : []),
+    [bulkEditing, filteredCollection, selectedIds]
+  );
+
+  // How many of a tile's copies are selected, for its badge.
+  const selectedCountOf = (item) => (item.member_ids || [item.entry_id]).reduce((n, id) => n + (selectedIds.has(id) ? 1 : 0), 0);
+
   // Stable across renders unless the selection or select mode changes, and the
-  // memoized tiles then re-render only where `selected` actually flipped.
+  // memoized tiles then re-render only where their selected count actually changed.
   const renderTile = useCallback((item) => (
     <CollectionTile
       key={item.entry_id}
       item={item}
-      selected={selectedIds.has(item.entry_id)}
+      selectedCount={selectedCountOf(item)}
       selectMode={selectMode}
       onActivate={activateCard}
+      onStep={stepSelection}
       pressHandlers={pressHandlers}
+      tagColors={(item.tag_ids || []).map(id => tagById.get(id)?.color).filter(Boolean).join(',') || null}
       t={t}
     />
-  ), [selectedIds, selectMode, activateCard, pressHandlers, t]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- selectedCountOf reads selectedIds, listed
+  ), [selectedIds, selectMode, activateCard, stepSelection, pressHandlers, tagById, t]);
   const renderRow = useCallback((item) => (
     <CollectionRow
       key={item.entry_id}
       item={item}
-      selected={selectedIds.has(item.entry_id)}
+      selectedCount={selectedCountOf(item)}
       selectMode={selectMode}
       onActivate={activateCard}
-      onToggle={onToggle}
       onEdit={openEdit}
       onDelete={confirmDelete}
       pressHandlers={pressHandlers}
       t={t}
     />
-  ), [selectedIds, selectMode, activateCard, onToggle, openEdit, confirmDelete, pressHandlers, t]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- selectedCountOf reads selectedIds, listed
+  ), [selectedIds, selectMode, activateCard, openEdit, confirmDelete, pressHandlers, t]);
+
+  // Click a table heading: ascending, then descending, then back to Sort By.
+  const sortTable = (key) => setTableSort(prev => (!prev || prev.key !== key ? { key, dir: 'asc' } : prev.dir === 'asc' ? { key, dir: 'desc' } : null));
 
   const subTabs = (
     <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -651,10 +874,17 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
     return (
       <div>
         <div style={headerStyle}>{subTabs}</div>
-        <WishlistTab active={active} statsTrigger={shownTrigger} showToast={showToast} />
+        <WishlistTab active={active} statsTrigger={shownTrigger} showToast={showToast} onUpdate={refresh} />
       </div>
     );
   }
+
+  const checkbox = (id, checked, onChange, label, color) => (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+      <input type="checkbox" id={id} checked={checked} onChange={(e) => onChange(e.target.checked)} style={{ width: '14px', height: '14px', cursor: 'pointer' }} />
+      <label htmlFor={id} style={{ cursor: 'pointer', margin: 0, fontSize: '0.75rem', color: color || 'var(--text-secondary)', fontWeight: 600 }}>{label}</label>
+    </div>
+  );
 
   return (
     <div>
@@ -663,6 +893,10 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
         {subTabs}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button className="btn btn-secondary" onClick={() => setShowTagManager(true)}
+            style={{ fontSize: '0.8rem', padding: '0.4rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+            <Tags size={14} /> {t('tags.title')}
+          </button>
           <button
             className="btn btn-secondary"
             onClick={() => setShowTrash(true)}
@@ -685,6 +919,7 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
           <ViewToggle value={viewMode} onChange={setViewMode} options={[
             { value: 'gallery', label: t('collection.galleryView'), icon: LayoutGrid },
             { value: 'list', label: t('collection.listView'), icon: List },
+            { value: 'table', label: t('collection.tableView'), icon: Table2 },
           ]} />
         </div>
       </div>
@@ -708,9 +943,8 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
           </Field>
 
           <Field label={t('collection.sortBy')}>
-            <select className="select-control" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-              {['added-newest', 'added-oldest', 'name-asc', 'name-desc', 'price-desc', 'price-asc', 'qty-desc', 'set-asc', 'number-asc', 'type-asc', 'color-asc', 'rarity-desc', 'rarity-asc', 'language-asc', 'favorite-first']
-                .map(key => <option key={key} value={key}>{t(`collection.sort.${key}`)}</option>)}
+            <select className="select-control" value={sortBy} onChange={(e) => { setSortBy(e.target.value); setTableSort(null); }}>
+              {SORT_KEYS.map(key => <option key={key} value={key}>{t(`collection.sort.${key}`)}</option>)}
             </select>
           </Field>
 
@@ -735,9 +969,10 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
             {syntaxErrorText(t, syntaxFilter.error)}
           </div>
         )}
-        {gameFilter === 'mtg' && (
-          <div style={{ marginTop: '0.5rem' }}><ScryfallSyntaxHelp context="collection" /></div>
-        )}
+        <div style={{ marginTop: '0.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <ScryfallSyntaxHelp context="collection" game={gameFilter} />
+          <SavedViews current={viewConfig} onApply={applyView} showToast={showToast} />
+        </div>
 
         {showFilters && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-glass)' }}>
@@ -754,135 +989,109 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
               )}
 
               <Field label={t('collection.fLocation')}>
-                <MultiSelectDropdown
-                  label={t('collection.fLocation')}
-                  allLabel={t('collection.allLocations')}
-                  value={locationFilter}
-                  onChange={setLocationFilter}
-                  options={[
-                    { value: 'unassigned', label: t('bulk.unassignedPile') },
-                    ...locations.map(loc => ({ value: loc.id, label: loc.name }))
-                  ]}
-                />
+                <MultiSelectDropdown label={t('collection.fLocation')} allLabel={t('collection.allLocations')} value={locationFilter} onChange={setLocationFilter}
+                  options={[{ value: 'unassigned', label: t('bulk.unassignedPile') }, ...locations.map(loc => ({ value: loc.id, label: loc.name }))]} />
+              </Field>
+
+              <Field label={t('tags.title')}>
+                <MultiSelectDropdown label={t('tags.title')} allLabel={t('collection.allTags')} value={tagFilter} onChange={setTagFilter}
+                  options={tags.map(tag => ({ value: tag.id, label: tag.name }))} />
               </Field>
 
               <Field label={t('collection.fSealedLink')}>
-                <MultiSelectDropdown
-                  label={t('collection.fSealedLink')}
-                  allLabel={t('collection.allSealedLinks')}
-                  value={sealedLinkFilter}
-                  onChange={setSealedLinkFilter}
-                  options={[
-                    { value: '__unlinked', label: t('collection.notLinkedToSealed') },
-                    ...sealedUnitOptions,
-                  ]}
-                />
+                <MultiSelectDropdown label={t('collection.fSealedLink')} allLabel={t('collection.allSealedLinks')} value={sealedLinkFilter} onChange={setSealedLinkFilter}
+                  options={[{ value: '__unlinked', label: t('collection.notLinkedToSealed') }, ...sealedUnitOptions]} />
               </Field>
 
               <Field label={t('collection.fSet')}>
-                <MultiSelectDropdown
-                  label={t('collection.fSet')}
-                  allLabel={t('collection.allSets')}
-                  value={setFilter}
-                  onChange={setSetFilter}
-                  options={uniqueSets.map(s => ({ value: s, label: s }))}
-                />
+                <MultiSelectDropdown label={t('collection.fSet')} allLabel={t('collection.allSets')} value={setFilter} onChange={setSetFilter}
+                  options={uniqueSets.map(s => ({ value: s, label: s }))} />
               </Field>
 
               <Field label={t('collection.fSupertype')}>
-                <MultiSelectDropdown
-                  label={t('collection.fSupertype')}
-                  allLabel={t('collection.allSupertypes')}
-                  value={supertypeFilter}
-                  onChange={setSupertypeFilter}
-                  options={uniqueSupertypes.map(s => ({ value: s, label: s }))}
-                />
+                <MultiSelectDropdown label={t('collection.fSupertype')} allLabel={t('collection.allSupertypes')} value={supertypeFilter} onChange={setSupertypeFilter}
+                  options={uniqueSupertypes.map(s => ({ value: s, label: s }))} />
               </Field>
 
               <Field label={t('collection.fType')}>
-                <MultiSelectDropdown
-                  label={t('collection.fType')}
-                  allLabel={t('collection.allTypes')}
-                  value={typeFilter}
-                  onChange={setTypeFilter}
-                  options={uniqueTypes.map(t => ({value: t, label: t}))}
-                />
+                <MultiSelectDropdown label={t('collection.fType')} allLabel={t('collection.allTypes')} value={typeFilter} onChange={setTypeFilter}
+                  options={uniqueTypes.map(type => ({ value: type, label: type }))} />
               </Field>
 
               <Field label={t('collection.fRarity')}>
-                <MultiSelectDropdown
-                  label={t('collection.fRarity')}
-                  allLabel={t('collection.allRarities')}
-                  value={rarityFilter}
-                  onChange={setRarityFilter}
-                  options={uniqueRarities.map(r => ({value: r, label: r}))}
-                />
+                <MultiSelectDropdown label={t('collection.fRarity')} allLabel={t('collection.allRarities')} value={rarityFilter} onChange={setRarityFilter}
+                  options={uniqueRarities.map(r => ({ value: r, label: r }))} />
               </Field>
 
               <Field label={t('card.condition')}>
-                <MultiSelectDropdown
-                  label={t('card.condition')}
-                  allLabel={t('collection.allConditions')}
-                  value={conditionFilter}
-                  onChange={setConditionFilter}
-                  options={CONDITIONS.map(c => ({value: c, label: conditionLabel(t, c)}))}
-                />
+                <MultiSelectDropdown label={t('card.condition')} allLabel={t('collection.allConditions')} value={conditionFilter} onChange={setConditionFilter}
+                  options={CONDITIONS.map(c => ({ value: c, label: conditionLabel(t, c) }))} />
               </Field>
 
               <Field label={t('card.printing')}>
-                <MultiSelectDropdown
-                  label={t('card.printing')}
-                  allLabel={t('collection.allPrintings')}
-                  value={printingFilter}
-                  onChange={setPrintingFilter}
-                  options={PRINTINGS.map(p => ({value: p, label: printingLabel(t, p)}))}
-                />
+                <MultiSelectDropdown label={t('card.printing')} allLabel={t('collection.allPrintings')} value={printingFilter} onChange={setPrintingFilter}
+                  options={printingOptions.map(p => ({ value: p.value, label: printingLabel(t, p.value, gameFilter || undefined) }))} />
               </Field>
 
               {/* 'Any graded' earns its own entry above the per-company options:
                   "show me my slabs" is the question people actually ask, and
                   answering it otherwise means selecting each grader in turn. */}
               <Field label={t('card.grader')}>
-                <MultiSelectDropdown
-                  label={t('card.grader')}
-                  allLabel={t('collection.allGraders')}
-                  value={graderFilter}
-                  onChange={setGraderFilter}
-                  options={[
-                    { value: '__graded', label: t('collection.anyGraded') },
-                    ...GRADERS.map(g => ({ value: g, label: g === 'Raw' ? t('card.graderRaw') : g }))
-                  ]}
-                />
+                <MultiSelectDropdown label={t('card.grader')} allLabel={t('collection.allGraders')} value={graderFilter} onChange={setGraderFilter}
+                  options={[{ value: '__graded', label: t('collection.anyGraded') }, ...GRADERS.map(g => ({ value: g, label: g === 'Raw' ? t('card.graderRaw') : g }))]} />
+              </Field>
+
+              <Field label={t('copyFlag.group')}>
+                <MultiSelectDropdown label={t('copyFlag.group')} allLabel={t('collection.anyMarks')} value={flagFilter} onChange={setFlagFilter}
+                  options={COPY_FLAGS.map(f => ({ value: f, label: t(`copyFlag.${f}`) }))} />
               </Field>
 
               {uniqueCmcs.length > 0 && (
                 <Field label={t('collection.fManaValue')}>
-                  <MultiSelectDropdown
-                    label={t('collection.fManaValue')}
-                    allLabel={t('collection.allManaValues')}
-                    value={cmcFilter}
-                    onChange={setCmcFilter}
-                    options={uniqueCmcs.map(c => ({ value: String(c), label: String(c) }))}
-                  />
+                  <MultiSelectDropdown label={t('collection.fManaValue')} allLabel={t('collection.allManaValues')} value={cmcFilter} onChange={setCmcFilter}
+                    options={uniqueCmcs.map(c => ({ value: String(c), label: String(c) }))} />
                 </Field>
               )}
 
               <Field label={t('card.language')}>
-                <MultiSelectDropdown
-                  label={t('card.language')}
-                  allLabel={t('collection.allLanguages')}
-                  value={languageFilter}
-                  onChange={setLanguageFilter}
-                  options={uniqueLanguages.map(l => ({ value: l, label: l }))}
-                />
+                <MultiSelectDropdown label={t('card.language')} allLabel={t('collection.allLanguages')} value={languageFilter} onChange={setLanguageFilter}
+                  options={uniqueLanguages.map(l => ({ value: l, label: l }))} />
+              </Field>
+
+              <Field label={t('collection.fDecks')}>
+                <select className="select-control" value={deckFilter} onChange={(e) => setDeckFilter(e.target.value)}>
+                  <option value="">{t('collection.deckAny')}</option>
+                  <option value="in">{t('collection.deckIn')}</option>
+                  <option value="none">{t('collection.deckNone')}</option>
+                </select>
               </Field>
 
               <Field label={t('collection.fMinPrice')}>
                 <input type="number" className="input-control" placeholder={t('collection.minPricePlaceholder')} value={minPriceFilter} onChange={(e) => setMinPriceFilter(e.target.value)} />
               </Field>
-
               <Field label={t('collection.fMaxPrice')}>
                 <input type="number" className="input-control" placeholder={t('collection.maxPricePlaceholder')} value={maxPriceFilter} onChange={(e) => setMaxPriceFilter(e.target.value)} />
+              </Field>
+              <Field label={t('collection.fPaidMin')}>
+                <input type="number" min="0" className="input-control" value={paidMin} onChange={(e) => setPaidMin(e.target.value)} />
+              </Field>
+              <Field label={t('collection.fPaidMax')}>
+                <input type="number" min="0" className="input-control" value={paidMax} onChange={(e) => setPaidMax(e.target.value)} />
+              </Field>
+              <Field label={t('collection.fGainMin')}>
+                <input type="number" className="input-control" value={gainMin} onChange={(e) => setGainMin(e.target.value)} />
+              </Field>
+              <Field label={t('collection.fGainMax')}>
+                <input type="number" className="input-control" value={gainMax} onChange={(e) => setGainMax(e.target.value)} />
+              </Field>
+              <Field label={t('collection.fAddedFrom')}>
+                <input type="date" className="input-control" value={addedFrom} onChange={(e) => setAddedFrom(e.target.value)} />
+              </Field>
+              <Field label={t('collection.fAddedTo')}>
+                <input type="date" className="input-control" value={addedTo} onChange={(e) => setAddedTo(e.target.value)} />
+              </Field>
+              <Field label={t('collection.fMinQty')}>
+                <input type="number" min="1" className="input-control" value={minQty} onChange={(e) => setMinQty(e.target.value)} />
               </Field>
             </div>
 
@@ -894,52 +1103,13 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
                   {t('collection.stackDuplicates')}
                 </label>
               </div>
-
-              {stackCards && (
-                <>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <input type="checkbox" id="stackByConditionOpt" checked={stackByCondition} onChange={(e) => setStackByCondition(e.target.checked)} style={{ width: '14px', height: '14px', cursor: 'pointer' }} />
-                    <label htmlFor="stackByConditionOpt" style={{ cursor: 'pointer', margin: 0, fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                      {t('collection.splitByCondition')}
-                    </label>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <input type="checkbox" id="stackByPrintingOpt" checked={stackByPrinting} onChange={(e) => setStackByPrinting(e.target.checked)} style={{ width: '14px', height: '14px', cursor: 'pointer' }} />
-                    <label htmlFor="stackByPrintingOpt" style={{ cursor: 'pointer', margin: 0, fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                      {t('collection.splitByPrinting')}
-                    </label>
-                  </div>
-                </>
-              )}
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <input type="checkbox" id="tradeOnlyOpt" checked={tradeOnly} onChange={(e) => setTradeOnly(e.target.checked)} style={{ width: '14px', height: '14px', cursor: 'pointer' }} />
-                <label htmlFor="tradeOnlyOpt" style={{ cursor: 'pointer', margin: 0, fontSize: '0.75rem', color: 'var(--accent-yellow)', fontWeight: 600 }}>
-                  {t('collection.tradeOnly')}
-                </label>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <input type="checkbox" id="favoriteOnlyOpt" checked={favoriteOnly} onChange={(e) => setFavoriteOnly(e.target.checked)} style={{ width: '14px', height: '14px', cursor: 'pointer' }} />
-                <label htmlFor="favoriteOnlyOpt" style={{ cursor: 'pointer', margin: 0, fontSize: '0.75rem', color: '#facc15', fontWeight: 600 }}>
-                  {t('collection.favoritesOnly')}
-                </label>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <input type="checkbox" id="duplicatesOnlyOpt" checked={duplicatesOnly} onChange={(e) => setDuplicatesOnly(e.target.checked)} style={{ width: '14px', height: '14px', cursor: 'pointer' }} />
-                <label htmlFor="duplicatesOnlyOpt" title={t('collection.duplicatesOnlyHint')} style={{ cursor: 'pointer', margin: 0, fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                  {t('collection.duplicatesOnly')}
-                </label>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <input type="checkbox" id="notCheckedOutOpt" checked={notCheckedOutOnly} onChange={(e) => setNotCheckedOutOnly(e.target.checked)} style={{ width: '14px', height: '14px', cursor: 'pointer' }} />
-                <label htmlFor="notCheckedOutOpt" style={{ cursor: 'pointer', margin: 0, fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                  {t('collection.notInCheckedOutDeck')}
-                </label>
-              </div>
+              {stackCards && checkbox('stackByConditionOpt', stackByCondition, setStackByCondition, t('collection.splitByCondition'))}
+              {stackCards && checkbox('stackByPrintingOpt', stackByPrinting, setStackByPrinting, t('collection.splitByPrinting'))}
+              {checkbox('tradeOnlyOpt', tradeOnly, setTradeOnly, t('collection.tradeOnly'), 'var(--accent-yellow)')}
+              {checkbox('favoriteOnlyOpt', favoriteOnly, setFavoriteOnly, t('collection.favoritesOnly'), '#facc15')}
+              <span title={t('collection.duplicatesOnlyHint')}>{checkbox('duplicatesOnlyOpt', duplicatesOnly, setDuplicatesOnly, t('collection.duplicatesOnly'))}</span>
+              <span title={t('collection.sparesOnlyHint')}>{checkbox('sparesOnlyOpt', sparesOnly, setSparesOnly, t('collection.sparesOnly'))}</span>
+              {checkbox('notCheckedOutOpt', notCheckedOutOnly, setNotCheckedOutOnly, t('collection.notInCheckedOutDeck'))}
 
               {activeFilterCount > 0 && (
                 <button className="btn btn-secondary" onClick={clearAllFilters} style={{ marginLeft: 'auto', fontSize: '0.72rem', padding: '0.3rem 0.7rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
@@ -978,67 +1148,65 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
           onSelectAll={() => setSelectedIds(new Set(filteredCollection.map(i => i.entry_id)))}
           onClear={clearSelection}
           onDone={exitSelectMode}
+          selectExtras={(
+            <button type="button" className="btn btn-secondary" style={barButton} title={t('collection.sparesOnlyHint')}
+              onClick={() => {
+                const spareIds = spareCopyIds(collection, playsetFor);
+                setSelectedIds(new Set(filteredCollection.filter(i => spareIds.has(i.entry_id)).map(i => i.entry_id)));
+              }}>
+              {t('bulk.selectSpares')}
+            </button>
+          )}
         >
           <BarDivider />
-          <button className="btn btn-danger" style={{ fontSize: '0.72rem', padding: '0.3rem 0.6rem' }} disabled={!selectedIds.size} onClick={() => runBulk('delete', null, t('bulk.confirmDelete', { count: selectedIds.size }))}>{t('bulk.delete')}</button>
-          <button className="btn btn-secondary" style={{ fontSize: '0.72rem', padding: '0.3rem 0.6rem' }} disabled={!selectedIds.size} onClick={() => runBulk('trade', null)}>{t('bulk.markTrade')}</button>
-          <button className="btn btn-secondary" style={{ fontSize: '0.72rem', padding: '0.3rem 0.6rem' }} disabled={!selectedIds.size} onClick={() => runBulk('untrade', null)}>{t('bulk.untrade')}</button>
+          <button className="btn btn-primary" style={barButton} disabled={!selectedIds.size} onClick={() => setBulkEditing(true)}>{t('bulk.edit')}</button>
+          <button className="btn btn-secondary" style={barButton} disabled={!selectedIds.size} onClick={() => setBulkSelling(true)}>{t('sale.sell')}</button>
+          <button className="btn btn-danger" style={barButton} disabled={!selectedIds.size} onClick={() => runBulk('delete', null, t('bulk.confirmDelete', { count: selectedIds.size }))}>{t('bulk.delete')}</button>
+          <button className="btn btn-secondary" style={barButton} disabled={!selectedIds.size} onClick={() => runBulk('trade', null)}>{t('bulk.markTrade')}</button>
+          <button className="btn btn-secondary" style={barButton} disabled={!selectedIds.size} onClick={() => runBulk('untrade', null)}>{t('bulk.untrade')}</button>
           {/* Wants the cards and leaves the copies where they are. */}
           <AddSelectedToWishlist
             cardIds={() => filteredCollection.filter(i => selectedIds.has(i.entry_id)).map(i => i.card_id)}
             showToast={showToast}
             disabled={!selectedIds.size}
-            style={{ fontSize: '0.72rem', padding: '0.3rem 0.6rem' }}
+            style={barButton}
           />
           <BarDivider />
-          <select className="select-control" value="" disabled={!selectedIds.size} onChange={(e) => { if (e.target.value) runBulk('condition', e.target.value); e.target.value = ''; }} style={{ fontSize: '0.72rem', maxWidth: '150px', padding: '0.3rem 0.4rem' }}>
-            <option value="">{t('bulk.setCondition')}</option>
-            {CONDITIONS.map(c => <option key={c} value={c}>{conditionLabel(t, c)}</option>)}
-          </select>
-          <select className="select-control" value="" disabled={!selectedIds.size} onChange={(e) => { if (e.target.value) runBulk('printing', e.target.value); e.target.value = ''; }} style={{ fontSize: '0.72rem', maxWidth: '150px', padding: '0.3rem 0.4rem' }}>
-            <option value="">{t('bulk.setPrinting')}</option>
-            {PRINTINGS.map(p => <option key={p} value={p}>{printingLabel(t, p)}</option>)}
-          </select>
-          <select className="select-control" value="" disabled={!selectedIds.size} onChange={(e) => { if (e.target.value) runBulk('language', e.target.value); e.target.value = ''; }} style={{ fontSize: '0.72rem', maxWidth: '150px', padding: '0.3rem 0.4rem' }}>
-            <option value="">{t('bulk.setLanguage')}</option>
-            {getLanguageNamesForGame(gameFilter).map(l => <option key={l} value={l}>{l}</option>)}
-          </select>
-          <BulkDateAdded onApply={runBulk} disabled={!selectedIds.size} />
-          <BarDivider />
-          <PackPriceSplitter
-            entryIds={Array.from(selectedIds)}
-            showToast={showToast}
-            onApplied={() => { clearSelection(); onUpdate(); fetchCollection(); }}
-          />
-          <select className="select-control" value="" disabled={!selectedIds.size || !sealedUnits.length}
-            onChange={(e) => { if (e.target.value) runBulk('set_sealed_unit', e.target.value); e.target.value = ''; }}
-            style={{ fontSize: '0.72rem', maxWidth: '180px', padding: '0.3rem 0.4rem' }}>
-            <option value="">{t('bulk.linkSealedUnit')}</option>
-            {sealedUnits.map(u => (
-              <option key={u.id} value={u.id}>
-                {u.product_name}{u.store ? ` \u00b7 ${u.store}` : ''}{u.unit_price != null ? ` \u00b7 $${Number(u.unit_price).toFixed(2)}` : ''}
-                {u.expected_cards != null ? ` \u00b7 ${t('sealed.linkedOfExpected', { linked: u.linked_cards, expected: u.expected_cards })}` : ''}
-              </option>
-            ))}
-          </select>
-          <select className="select-control" value={bulkMoveTarget} onChange={(e) => setBulkMoveTarget(e.target.value)} style={{ fontSize: '0.72rem', maxWidth: '170px', padding: '0.3rem 0.4rem' }}>
+          <select className="select-control" value={bulkMoveTarget} onChange={(e) => setBulkMoveTarget(e.target.value)} style={barSelect}>
             <option value="">{t('bulk.moveToContainer')}</option>
             <option value="unassign">{t('bulk.unassignedPile')}</option>
             {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
-          <button className="btn btn-primary" style={{ fontSize: '0.72rem', padding: '0.3rem 0.6rem' }} disabled={!bulkMoveTarget || !selectedIds.size} onClick={() => runBulk('move', bulkMoveTarget === 'unassign' ? null : bulkMoveTarget)}>{t('bulk.applyMove')}</button>
+          <button className="btn btn-primary" style={barButton} disabled={!bulkMoveTarget || !selectedIds.size} onClick={() => runBulk('move', bulkMoveTarget === 'unassign' ? null : bulkMoveTarget)}>{t('bulk.applyMove')}</button>
+          <BarDivider />
+          <PackPriceSplitter
+            entryIds={Array.from(selectedIds)}
+            showToast={showToast}
+            onApplied={() => { clearSelection(); refresh(); }}
+          />
+          <select className="select-control" value="" disabled={!selectedIds.size || !sealedUnits.length}
+            onChange={(e) => { if (e.target.value) runBulk('set_sealed_unit', e.target.value); e.target.value = ''; }}
+            style={{ ...barSelect, maxWidth: '180px' }}>
+            <option value="">{t('bulk.linkSealedUnit')}</option>
+            {sealedUnits.map(u => (
+              <option key={u.id} value={u.id}>
+                {u.product_name}{u.store ? ` · ${u.store}` : ''}{u.unit_price != null ? ` · $${Number(u.unit_price).toFixed(2)}` : ''}
+                {u.expected_cards != null ? ` · ${t('sealed.linkedOfExpected', { linked: u.linked_cards, expected: u.expected_cards })}` : ''}
+              </option>
+            ))}
+          </select>
           <BarDivider />
           <AddToDeckSelect
             onAdd={(id) => runBulk('add_to_deck', id)}
             disabled={!selectedIds.size}
-            style={{ fontSize: '0.72rem', maxWidth: '160px', padding: '0.3rem 0.4rem' }}
+            style={{ ...barSelect, maxWidth: '160px' }}
           />
           <AddToListSelect
             cardIds={() => filteredCollection.filter(i => selectedIds.has(i.entry_id)).map(i => i.card_id)}
             game={gameFilter || undefined}
             showToast={showToast}
             disabled={!selectedIds.size}
-            style={{ fontSize: '0.72rem', maxWidth: '160px', padding: '0.3rem 0.4rem' }}
+            style={{ ...barSelect, maxWidth: '160px' }}
           />
         </SelectionBar>
       )}
@@ -1052,6 +1220,21 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
       ) : viewMode === 'gallery' ? (
         /* Visual Cards Grid Gallery View: only the rows near the viewport are mounted. */
         <VirtualGrid items={displayCards} renderItem={renderTile} className="card-grid" />
+      ) : viewMode === 'table' ? (
+        <CollectionTable
+          rows={displayCards}
+          columns={columns}
+          onColumns={(next) => setColumns(readColumns(next))}
+          sort={tableSort}
+          onSort={sortTable}
+          selectMode={selectMode}
+          selectedIds={selectedIds}
+          onActivate={activateCard}
+          onEdit={editRow}
+          onQuantity={setRowQuantity}
+          pressHandlers={pressHandlers}
+          tagById={tagById}
+        />
       ) : (
         /* Traditional List Table View */
         <div className="glass-panel" style={{ padding: 0, overflow: 'hidden' }}>
@@ -1074,17 +1257,42 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
         card={inspectorCard}
         startInEdit={inspectorStartEdit}
         onClose={() => { setInspectorCard(null); setInspectorStartEdit(false); }}
-        onUpdate={onUpdate}
+        onUpdate={() => { onUpdate(); fetchCollection(); }}
         showToast={showToast}
         onViewStorage={handleViewStorage}
         onProposeTrade={onProposeTrade}
         onViewTrade={onViewTrade}
       />
 
+      {bulkEditing && (
+        <BulkEditDialog
+          rows={selectedRows}
+          locations={locations}
+          tags={tags}
+          onCreateTag={createTag}
+          showToast={showToast}
+          onClose={() => setBulkEditing(false)}
+          onApplied={(result) => { if (!result || !result.undone) clearSelection(); refresh(); reloadTags(); }}
+        />
+      )}
+
+      {bulkSelling && (
+        <SellCopiesDialog
+          entryIds={[...selectedIds]}
+          showToast={showToast}
+          onClose={() => setBulkSelling(false)}
+          onDone={(result) => { if (!result || !result.undone) clearSelection(); refresh(); }}
+        />
+      )}
+
+      {showTagManager && (
+        <TagManager tags={tags} showToast={showToast} onChanged={() => { reloadTags(); fetchCollection(); }} onClose={() => setShowTagManager(false)} />
+      )}
+
       {showTrash && (
         <TrashModal
           onClose={() => setShowTrash(false)}
-          onRestored={() => { onUpdate(); fetchCollection(); }}
+          onRestored={refresh}
           showToast={showToast}
         />
       )}

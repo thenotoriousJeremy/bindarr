@@ -213,10 +213,17 @@ async function compartmentRoom(dbClient, userId, row) {
 // `target` copies. Growing inserts single-card rows (one physical card = one row),
 // filed where the edited row is while its compartment has room and in Unsorted
 // past that: three more copies of a card on a full page used to all go onto that
-// page. Shrinking removes the trim candidates first and only then reduces the
-// edited row's own quantity, which a legacy stacked row can still have above 1.
-// Returns { change, ids, unplaced }, unplaced being the copies left in Unsorted.
+// page. A new copy is the edited one again: finish, condition, language, price
+// paid, flags, grade (never the cert, which names one slab) and tags. Shrinking
+// moves the trim candidates to the trash, where they can be restored (they used to
+// be deleted outright), and only then reduces the edited row's own quantity, which
+// a legacy stacked row can still have above 1. Returns { change, ids, unplaced,
+// trash_batch, history_batch }, unplaced being the copies left in Unsorted.
 async function reconcileStack(dbClient, userId, row, siblings, target) {
+  const { recordEvents, newBatchId } = require('./collectionHistory');
+  const historyBatch = newBatchId();
+  const created = [];
+  const leaving = [];
   const start = (row.quantity || 1) + siblings.reduce((n, s) => n + (s.quantity || 1), 0);
   let current = start;
   const ids = [row.id, ...siblings.map(s => s.id)];
@@ -242,14 +249,23 @@ async function reconcileStack(dbClient, userId, row, siblings, target) {
     const added = await dbClient.run(`
       INSERT INTO collection (
         card_id, user_id, quantity, condition, printing, language, purchase_price,
-        location_id, compartment_id, position, is_trade, favorite, list_type, game
-      ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        location_id, compartment_id, position, is_trade, favorite, list_type, game,
+        signed, altered, misprint, proxy, grader, grade
+      ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
       row.card_id, userId, row.condition, row.printing, row.language, row.purchase_price,
       place.location_id, place.compartment_id, place.position,
-      row.is_trade, row.favorite, row.list_type, row.game
+      row.is_trade, row.favorite, row.list_type, row.game,
+      row.signed || 0, row.altered || 0, row.misprint || 0, row.proxy || 0, row.grader || 'Raw', row.grade ?? null,
     ]);
-    if (added) ids.push(added.lastID);
+    if (added) {
+      ids.push(added.lastID);
+      created.push(added.lastID);
+      await dbClient.run(
+        `INSERT OR IGNORE INTO collection_tags (collection_id, tag_id) SELECT ?, tag_id FROM collection_tags WHERE collection_id = ?`,
+        [added.lastID, row.id]
+      );
+    }
   }
 
   for (const s of siblings) {
@@ -258,7 +274,7 @@ async function reconcileStack(dbClient, userId, row, siblings, target) {
     const drop = Math.min(have, current - target);
     current -= drop;
     if (drop >= have) {
-      await dbClient.run(`DELETE FROM collection WHERE id = ? AND user_id = ?`, [s.id, userId]);
+      leaving.push(s.id);
       ids.splice(ids.indexOf(s.id), 1);
     } else {
       await dbClient.run(`UPDATE collection SET quantity = quantity - ? WHERE id = ? AND user_id = ?`, [drop, s.id, userId]);
@@ -270,7 +286,28 @@ async function reconcileStack(dbClient, userId, row, siblings, target) {
     current = target;
   }
 
-  return { change: current - start, ids, unplaced };
+  // The trash and the history live in the app's database; a caller that hands in
+  // another client (a test's stand-in) gets the plain delete it always had.
+  let trashBatch = null;
+  const real = dbClient === db;
+  if (leaving.length && real) {
+    const { trashEntries } = require('./collectionTrash');
+    trashBatch = (await trashEntries(leaving, userId)).batchId;
+  } else {
+    for (const id of leaving) await dbClient.run(`DELETE FROM collection WHERE id = ? AND user_id = ?`, [id, userId]);
+  }
+  if (real) {
+    await recordEvents(userId, created.map(entryId => ({
+      entry_id: entryId, card_id: row.card_id, event: 'added',
+      changes: { created: [null, true], printing: [null, row.printing], condition: [null, row.condition] },
+    })), { batchId: historyBatch });
+  }
+
+  return {
+    change: current - start, ids, unplaced,
+    trash_batch: trashBatch,
+    history_batch: created.length ? historyBatch : null,
+  };
 }
 
 // The rows a client says a stacked tile stands for (PUT /collection/:id's

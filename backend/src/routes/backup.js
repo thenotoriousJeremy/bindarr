@@ -44,6 +44,7 @@ const express = require('express');
 const db = require('../db');
 const cardApi = require('../utils/cardApi');
 const { wantCards } = require('../utils/defaultWishlist');
+const { boardOf } = require('../utils/deckBoards');
 
 const router = express.Router();
 
@@ -59,11 +60,16 @@ const MAX_CARD_LOOKUPS = 5000;
 // backup made before they existed has none of these sections (see the restore).
 const EXTERNAL_TABLES = ['external_contacts', 'external_transactions', 'external_transaction_items'];
 
+// The account's tags (and which copies carry them), saved collection views and
+// each copy's history. A backup made before they existed has none of these
+// sections, and the account's own then stay as they are, like the outside deals.
+const ORGANIZER_TABLES = ['tags', 'collection_tags', 'saved_views', 'collection_events'];
+
 // Every table a restore writes.
 const RESTORED_TABLES = ['locations', 'compartments', 'compartment_assignments', 'collection', 'decks',
   'deck_cards', 'notes', 'card_cache', 'price_history', 'tcgplayer_product', 'sealed_templates',
   'sealed_template_components', 'sealed_purchases', 'sealed_units', 'card_lists', 'card_list_items',
-  ...EXTERNAL_TABLES];
+  ...EXTERNAL_TABLES, ...ORGANIZER_TABLES];
 
 // What a restore writes to `table`: the columns this schema has (not the id, which
 // is renumbered, except card_cache's, which is the card's own), and which of them
@@ -119,6 +125,10 @@ router.get('/backup', async (req, res) => {
     const deals = await db.all(`SELECT * FROM external_transactions WHERE user_id = ? ORDER BY id`, [uid]);
     const dealItems = (await rowsWhereIn('external_transaction_items', 'transaction_id', deals.map(d => d.id)))
       .sort((a, b) => a.id - b.id);
+    const tags = await db.all(`SELECT * FROM tags WHERE user_id = ? ORDER BY id`, [uid]);
+    const collectionTags = await rowsWhereIn('collection_tags', 'collection_id', collection.map(c => c.id));
+    const savedViews = await db.all(`SELECT * FROM saved_views WHERE user_id = ? ORDER BY position, id`, [uid]);
+    const events = await db.all(`SELECT * FROM collection_events WHERE user_id = ? ORDER BY id`, [uid]);
 
     // The cards those rows name, so the backup restores onto an install that has
     // never cached them — a new phone, or a server that has never seen this game.
@@ -145,6 +155,7 @@ router.get('/backup', async (req, res) => {
         sealed_purchases: sealedPurchases, sealed_units: sealedUnits,
         card_lists: lists, card_list_items: listItems,
         external_contacts: contacts, external_transactions: deals, external_transaction_items: dealItems,
+        tags, collection_tags: collectionTags, saved_views: savedViews, collection_events: events,
         card_cache: cards, price_history: priceHistory, tcgplayer_product: products,
       },
     });
@@ -247,6 +258,7 @@ router.post('/backup/restore', async (req, res) => {
   // A backup made before outside deals were recorded says nothing about them, so
   // the account's own stay as they are; one that has them replaces them.
   const hasDeals = EXTERNAL_TABLES.some(t => Array.isArray(backup.data[t]));
+  const has = (key) => Array.isArray(backup.data[key]);
 
   try {
     let fetchedCards = null;
@@ -308,6 +320,9 @@ router.post('/backup/restore', async (req, res) => {
         await db.run(`DELETE FROM external_transactions WHERE user_id = ?`, [uid]);
         await db.run(`DELETE FROM external_contacts WHERE user_id = ?`, [uid]);
       }
+      if (has('tags')) await db.run(`DELETE FROM tags WHERE user_id = ?`, [uid]);
+      if (has('saved_views')) await db.run(`DELETE FROM saved_views WHERE user_id = ?`, [uid]);
+      if (has('collection_events')) await db.run(`DELETE FROM collection_events WHERE user_id = ?`, [uid]);
 
       const locMap = new Map();
       for (const row of list('locations')) {
@@ -452,14 +467,43 @@ router.post('/backup/restore', async (req, res) => {
           await db.run(`UPDATE external_transaction_items SET source_collection_id = ? WHERE id = ?`, [copyId, itemId]);
         }
       }
+
+      // Tags, then which restored copies carry them. A backup without tags keeps the
+      // account's own (their copies, replaced above, carried them away).
+      const tagMap = new Map();
+      for (const row of list('tags')) {
+        if (!row || typeof row.name !== 'string') continue;
+        tagMap.set(row.id, await insert(shape.tags, row, { user_id: uid }));
+      }
+      for (const row of list('collection_tags')) {
+        const copyId = copyMap.get(row && row.collection_id);
+        const tagId = tagMap.get(row && row.tag_id);
+        if (copyId == null || tagId == null) continue;
+        await insert(shape.collection_tags, row, { collection_id: copyId, tag_id: tagId }, 'INSERT OR IGNORE');
+      }
+      for (const row of list('saved_views')) {
+        if (!row || typeof row.name !== 'string' || typeof row.config !== 'string') continue;
+        await insert(shape.saved_views, row, { user_id: uid }, 'INSERT OR IGNORE');
+      }
+      // A copy's history follows it to its new id. Events of copies the backup does
+      // not hold (deleted before it was made) have nothing to belong to and stay out;
+      // none of it can be undone across a restore, so the batches go.
+      for (const row of list('collection_events')) {
+        const copyId = copyMap.get(row && row.entry_id);
+        if (copyId == null) continue;
+        await insert(shape.collection_events, row, { user_id: uid, entry_id: copyId, batch_id: null });
+      }
       const deckMap = new Map();
       for (const row of list('decks')) {
         deckMap.set(row.id, await insert(shape.decks, row, { user_id: uid }));
       }
+      // A card's board comes back as it was. A backup from before sideboards has
+      // none, and every card in it was the main deck's; a board this schema does
+      // not know is read as the main deck rather than losing the card to the CHECK.
       for (const row of list('deck_cards')) {
         const deckId = deckMap.get(row.deck_id);
         if (deckId == null || !(await cardKnown(row.card_id))) continue;
-        await insert(shape.deck_cards, row, { deck_id: deckId }, 'INSERT OR IGNORE');
+        await insert(shape.deck_cards, row, { deck_id: deckId, board: boardOf(row.board) }, 'INSERT OR IGNORE');
       }
       // Lists after decks: a deck's missing-cards list points at the deck. Items
       // naming a card the backup could not supply are skipped, as copies are.
