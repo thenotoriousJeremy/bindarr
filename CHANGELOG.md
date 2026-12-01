@@ -6,6 +6,8 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+## [1.10.4] - 2026-12-01
+
 ### Added
 - **Change some copies of a stack.** A stacked card's popup lists the copies inside it, grouped by finish, condition, language, grade and container, each group with − and +, **Edit these**, **Split** and **Sell**. To make one of four copies foil: Split, 1, set the printing to Foil. **Edit all N copies** edits the whole stack, and fields where the copies differ show **Mixed** and stay as they are unless changed. On a stack, For trade is a count with − and +, and Delete and Sell ask whether to take one copy or all of them (`POST /api/collection/edit` with `entry_ids`, `changes` and an optional `count`).
 - **Edit many copies at once.** **Edit…** in the selection bar (and in Storage's) changes any field on the selected copies: condition, finish, language, price paid, value, notes, for trade, favorite, the new flags, date added, container, tags, grading, or another printing of the same card. It says how many copies will change and which will be skipped, such as a finish a game doesn't have. A tap selects a whole stack, − and + select fewer or more of it, and **Select spares** picks the copies past a playset of each card.
@@ -41,7 +43,7 @@ release also carries fuller notes on its
 
 ### Fixed
 - **Tabs show what changed in another tab without a reload.** A change a view made without telling the others (opening a pack in Sealed, say) is now picked up when you switch tabs, so the tab you switch to refetches instead of showing what it loaded before. Collection's list of opened sealed units, an expanded Sealed purchase and its open panel, the Trades inventories, and Settings' share containers now refetch on such a change too. Reloading also lost your filters and sort, and is no longer needed. Thanks [@sargonas](https://github.com/sargonas) ([#204](https://github.com/thenotoriousJeremy/bindarr/pull/204)).
-- **The dashboard failed to load in Safari on the HTTPS port** ([#201](https://github.com/thenotoriousJeremy/bindarr/issues/201)), with "FetchEvent.respondWith received an error: TypeError: Load failed". Safari let the page register its offline service worker over the self-signed certificate, then sent the worker's requests without the exception the person had accepted, so they all failed. The built-in self-signed port now serves no worker, and retires one registered there before. Offline mode stays on the HTTP port, with your own certificate, or behind a reverse proxy.
+- **The dashboard failed to load in Safari on the HTTPS port** ([#201](https://github.com/thenotoriousJeremy/bindarr/issues/201)), with "FetchEvent.respondWith received an error: TypeError: Load failed". Safari let the page register its offline service worker over the self-signed certificate, then sent the worker's requests without the exception the person had accepted, so they all failed. The built-in self-signed port now serves no worker, and retires one registered there before. With your own certificate, or behind a reverse proxy, offline mode works as before.
 - **Editing a stacked card changed only one copy.** Setting Foil, or marking For Trade, from the popup of a ×4 stack changed 1 of the 4.
 - **TCGplayer and Dragon Shield exports wrote Reverse Holofoil and 1st Edition copies as Normal.**
 - **Downloads were named `pokedexrr_collection_*`**; they are `bindarr_collection_*`.
