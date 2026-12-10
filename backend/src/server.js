@@ -4,8 +4,8 @@
 // deployments — this only rescues the case where the server was launched by
 // absolute path from some other directory, which silently ignored the file and
 // left settings like HTTPS_PORT looking as though they had no effect.
-require('dotenv').config();
-require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
+require('dotenv').config({ quiet: true });
+require('dotenv').config({ path: require('path').join(__dirname, '..', '.env'), quiet: true });
 
 const express = require('express');
 const cors = require('cors');

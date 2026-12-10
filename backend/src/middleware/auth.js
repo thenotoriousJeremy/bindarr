@@ -1,4 +1,4 @@
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const db = require('../db');
 
 async function authenticateToken(req, res, next) {
