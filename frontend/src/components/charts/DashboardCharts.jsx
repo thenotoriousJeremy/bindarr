@@ -30,16 +30,37 @@ export function ValueTimeline({ data, symbol }) {
   );
 }
 
+// A Magic set is labelled by its set code (MH3, LTR), which fits on one line
+// where its full name wraps; the name shows on hover, over the label and in the
+// bar's tooltip. Other games keep the set name.
+function setAxisLabel(set) {
+  return set.game === 'mtg' && set.id ? String(set.id).toUpperCase() : set.name;
+}
+
+function SetTick({ x, y, payload, index, data }) {
+  const set = data[index];
+  return (
+    <text x={x} y={y} dy="0.35em" textAnchor="end" fill="var(--text-secondary)" fontSize="0.8rem">
+      {set && set.label !== set.name && <title>{set.name}</title>}
+      {payload.value}
+    </text>
+  );
+}
+
 export function SetValueBars({ data, symbol }) {
   const { t } = useT();
+  const rows = data.map(set => ({ ...set, label: setAxisLabel(set) }));
+  // Codes alone need a much narrower axis than names.
+  const codesOnly = rows.every(set => set.label !== set.name);
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={data} layout="vertical" margin={{ left: 10, right: 30, top: 10, bottom: 10 }}>
+      <BarChart data={rows} layout="vertical" margin={{ left: 10, right: 30, top: 10, bottom: 10 }}>
         <XAxis type="number" stroke="var(--text-secondary)" tickFormatter={(v) => `${symbol}${v}`} />
-        <YAxis dataKey="name" type="category" width={120} stroke="var(--text-secondary)" tickLine={false} axisLine={false} style={{ fontSize: '0.8rem' }} />
+        <YAxis dataKey="label" type="category" width={codesOnly ? 56 : 120} stroke="var(--text-secondary)" tickLine={false} axisLine={false} tick={<SetTick data={rows} />} />
         <Tooltip
           contentStyle={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-glass)' }}
           labelStyle={{ color: 'var(--text-primary)' }}
+          labelFormatter={(label, payload) => payload?.[0]?.payload?.name ?? label}
           formatter={(v) => [`${symbol}${v}`, t('dash.value')]}
         />
         <Bar dataKey="value" fill="var(--accent-red)" radius={[0, 4, 4, 0]} />
