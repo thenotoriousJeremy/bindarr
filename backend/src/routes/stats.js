@@ -255,7 +255,7 @@ router.get('/stats', async (req, res) => {
       // Set
       const set = row.set_name || 'Other';
       if (!setCounts[row.set_id]) {
-        setCounts[row.set_id] = { name: set, count: 0, value: 0 };
+        setCounts[row.set_id] = { name: set, game: row.game, count: 0, value: 0 };
       }
       setCounts[row.set_id].count += qty;
       setCounts[row.set_id].value += value;
@@ -392,6 +392,7 @@ router.get('/stats', async (req, res) => {
       sets: Object.keys(setCounts).map(id => ({
         id,
         name: setCounts[id].name,
+        game: setCounts[id].game,
         count: setCounts[id].count,
         value: unit ? roundMoney(setCounts[id].value, unit) : null
       })).sort((a, b) => (b.value || 0) - (a.value || 0) || b.count - a.count).slice(0, 8),
