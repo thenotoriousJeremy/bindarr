@@ -135,6 +135,8 @@ process.env.DB_PATH = require('path').join(
   // checking. TCGdex-configured installs differ only in that both calls are TCGdex,
   // one per language.
   await db.run(`UPDATE app_settings SET pokemon_provider = 'pokemontcg' WHERE id = 1`);
+  // While pokemontcg.io is still serving, whatever today's date is.
+  require('../src/utils/pokemonProvider').clock.now = () => Date.parse('2026-12-01T00:00:00Z');
 
   const cvScan = require('../src/cvScan');
   const tcgplayerCatalog = require('../src/tcgplayerCatalog');

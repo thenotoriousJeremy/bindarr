@@ -1,4 +1,5 @@
 import { getActiveLocale } from './translate.js';
+import { ApiError } from './request.js';
 
 // What to show for a failed API call. Server errors carry an English `error`
 // (for logs, scripts and older clients) and, for the ones a user commonly meets,
@@ -121,4 +122,13 @@ export function apiErrorText(t, body, fallbackKey, fallbackVars) {
   }
   if (body && typeof body.error === 'string' && body.error) return body.error;
   return t(fallbackKey, fallbackVars);
+}
+
+// The same for what fetchJson and sendJson throw: a refusal says why. A request
+// that never got an answer, or that broke the server (a 500, whose English says
+// only that it failed), is logged and shows the caller's message.
+export function failureText(t, err, key) {
+  if (err instanceof ApiError && (err.status !== 500 || apiErrorKey(err.body))) return apiErrorText(t, err.body, key);
+  console.error(err);
+  return t(key);
 }

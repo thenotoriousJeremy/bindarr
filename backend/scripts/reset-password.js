@@ -11,8 +11,8 @@
 // no such user and 2 on bad usage, so a script can tell the two apart.
 //
 // Safe beside a running server: one short transaction through SQLite's own
-// locking. No initDb(), for the reason repairThinPokemonCache.js gives: the server
-// made the schema, and migrations do not belong in a side process.
+// locking. No initDb(): the server made the schema, and migrations do not belong
+// in a side process.
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');

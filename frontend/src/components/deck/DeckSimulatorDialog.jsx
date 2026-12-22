@@ -14,7 +14,7 @@ export default function DeckSimulatorDialog({
 
   return (
     <Modal onClose={() => setShowSimulator(false)} label={t('deck.handSimulator')} closeOnBackdrop={false}
-      className="glass-panel" style={{ maxWidth: '1000px', width: '100%', maxHeight: '90vh', overflowY: 'auto', overscrollBehavior: 'contain', padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.5rem', position: 'relative' }}>
+      className="glass-panel deck-dialog" style={{ maxWidth: '1000px', width: '100%', maxHeight: '90vh', overflowY: 'auto', overscrollBehavior: 'contain', padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.5rem', position: 'relative' }}>
         <button className="btn btn-secondary btn-icon-only" onClick={() => setShowSimulator(false)} aria-label={t('common.close')} style={{ position: 'absolute', top: '1rem', right: '1rem', borderRadius: '50%' }}>
           <X size={16} />
         </button>
@@ -66,7 +66,7 @@ export default function DeckSimulatorDialog({
             <h4 style={{ fontSize: '0.85rem', color: 'var(--accent-yellow)', margin: '0 0 0.5rem 0' }}>{t('deck.prizeCardsPokemon')}</h4>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
               {prizeCards.map((pCard, pIdx) => (
-                <div key={pIdx} style={{ width: '70px', height: '98px', borderRadius: '4px', background: 'linear-gradient(135deg, #1e293b, #0f172a)', border: '1px dashed var(--accent-yellow)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', color: 'var(--accent-yellow)', fontWeight: 700 }}>
+                <div key={pIdx} style={{ width: '70px', height: '98px', borderRadius: '4px', background: 'linear-gradient(135deg, #1e293b, #0f172a)', border: '1px dashed var(--accent-yellow)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', color: 'var(--accent-yellow)', fontWeight: 700 }}>
                   {t('deck.prizeSlot', { n: pIdx + 1 })}
                 </div>
               ))}

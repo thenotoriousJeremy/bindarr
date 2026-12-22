@@ -6,7 +6,7 @@ export default function AnyPrintingField({ t, checked, onChange }) {
       <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} style={{ marginTop: '2px' }} />
       <span>
         <span style={{ fontWeight: 700 }}>{t('deck.anyPrinting')}</span>
-        <span style={{ display: 'block', fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '2px' }}>{t('deck.anyPrintingHint')}</span>
+        <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>{t('deck.anyPrintingHint')}</span>
       </span>
     </label>
   );

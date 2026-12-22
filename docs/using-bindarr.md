@@ -129,9 +129,12 @@ Imported lists keep their sideboard. Bindarr reads `Sideboard`, `//SIDEBOARD`, `
 
 ## Binders and boxes
 
-Create containers in **Storage**: binders by page and pocket (up to 12 pockets per page), boxes by row and divider. Each one files cards by a sort order you choose, or by hand.
+Create containers in **Storage**: binders by page and pocket (up to 12 pockets per page), boxes by row and divider. A new binder keeps each card in its pocket; a new box sorts by name.
 
-- **Arrange by hand:** set a binder's order to **Custom**, then drag cards from Unsorted into pockets, between pockets (an occupied pocket swaps), or back to Unsorted. On a phone, turn on **Arrange** and tap the card, then the pocket.
+- **Pockets or sorting:** a binder either keeps each card in its pocket or sorts automatically. Keeping pockets (what new binders do): a new card takes the next empty pocket, and nothing already filed moves. Sorting: cards stay in the order you choose, so a new card can move others to another pocket. Choose when you create the binder, or later in **Container Settings**; binders made before this choice stay as they were.
+- **Arrange by hand:** in a binder that keeps pockets, drag cards from Unsorted into pockets, between pockets (an occupied pocket swaps), or back to Unsorted. On a phone, turn on **Arrange** and tap the card, then the pocket.
+- **File cards:** one button on the Unsorted list files into the open container. It says how many cards and where, then either shows you where each card goes, one at a time, or files them all at once, and remembers which you chose.
+- **Pages and rows:** the menu button on a binder page or box row holds what you can do to it: add pages beside it, rename it, choose which cards go in it, change its size, lock it, move or remove it. A small lock marks a locked page.
 - **Import a box from ManaBox:** the upload button beside **Create Container** turns a ManaBox `.txt` export into a box, filing the cards you already have in Unsorted.
 - **Binder artwork:** open a page and choose **Artwork** to lay your own picture across its pockets. **Print** produces the inserts at real size, with cut marks. Print at 100% with *Fit to page* off, and check the 50 mm test line.
 
@@ -144,12 +147,19 @@ Deleted cards stay in the trash for 30 days, and restoring one puts it back in i
 - **Recipes** list a product's guaranteed contents. They're shared across the server, and only their creator or an admin can edit them. Opening a unit adds its recipe's cards to your collection, linked to that unit.
 - **Sharing:** a purchase can be made available to every account. The first person to open a unit claims it and gets its contents.
 - **Value:** market value is tracked separately from what you paid, and only unopened units count toward it. Catalog-linked products can refresh their value from TCGplayer data.
+- **Currency:** what you paid and a value you typed are shown in your chosen currency (**Settings**) as they are, never converted. A value refreshed from TCGplayer is in US dollars and is converted at the day's rate; without a rate it stays in dollars, and the total lists the two amounts instead of adding them.
 
 Magic and Lorcana sealed prices are off by default: turn them on under **Admin → Instance Settings**.
 
 ## Trades and gifts
 
 Under **Add/Remove Cards → Trades & Gifts**, offer cards or sealed units to another member as a gift or a trade, then accept, decline, counter or cancel. Each member opts in under **Settings**. Trades with people outside Bindarr can be recorded too; they move the cards in or out of your collection. So can sales: choose **Sale** under **New**, or use **Sell** in the collection (see [Selling](#managing-your-collection)).
+
+The pickers show how many items match. They draw only the ones on screen, so your browser's own page search finds only those: use the search box above the list.
+
+## Settings
+
+**Preferences** (language, navigation bar, theme, currency, card types) come first. The list of sections beside the page, or the **Sections** button on a phone, jumps to the rest, and each has its own address, for example `/settings#backup`.
 
 ## API access
 

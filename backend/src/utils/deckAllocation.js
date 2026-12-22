@@ -17,14 +17,15 @@
 const db = require('../db');
 const { loadRules } = require('./deckRules');
 const { compartmentLabel } = require('./compartmentSort');
+const { Refusal } = require('./route');
 
-class DeckAllocationError extends Error {
+class DeckAllocationError extends Refusal {
   constructor(status, message, details, code) {
-    super(message);
-    this.status = status;
-    this.details = details || null;
-    this.code = code; // for the UI to translate (frontend utils/apiError.js)
+    super(status, message, code);
+    this.details = details || undefined;
   }
+
+  get body() { return { ...super.body, details: this.details }; }
 }
 
 async function loadDeckState(deck, userId) {

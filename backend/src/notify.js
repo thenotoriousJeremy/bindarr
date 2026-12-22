@@ -13,6 +13,7 @@
 //   price_sweep_done      { summary? } a round of price sweeps finished (the
 //                         utils/priceSweeps summary); look for price moves
 //   price_sweep_failed    { source, error }     admins only
+//   pokemontcg_closed     {}                    admins only
 //   backup_failed         { error }             admins only
 //   catalog_build_failed  { game, lang, error } admins only
 //
@@ -36,7 +37,7 @@ const PRICE_COOLDOWN_MS = 20 * 60 * 60 * 1000;
 // The same admin failure (same job, same source) is reported once per window.
 // A sweep that fails every hour should be one message, not twenty-four.
 const ADMIN_DEDUPE_MS = 6 * 60 * 60 * 1000;
-const ADMIN_EVENTS = ['price_sweep_failed', 'backup_failed', 'catalog_build_failed'];
+const ADMIN_EVENTS = ['price_sweep_failed', 'backup_failed', 'catalog_build_failed', 'pokemontcg_closed'];
 
 const DEFAULT_PREFS = { price_enabled: 1, price_pct: 15, price_abs: 5, min_price: 1, include_wishlist: 1 };
 

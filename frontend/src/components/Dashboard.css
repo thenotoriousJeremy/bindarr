@@ -1,0 +1,57 @@
+/* Sizes for the Dashboard alone: nothing below 12px, amounts that fit a phone
+   and buttons big enough to press. */
+
+/* A figure shrinks to its card instead of being cut off: --chars is how many
+   characters it has, and 160cqi / --chars makes it about as wide as the card at
+   most. */
+.dashboard .metric-card { container-type: inline-size; }
+.dashboard .metric-card .metric-value {
+  font-size: min(1.75rem, calc(160cqi / var(--chars, 10)));
+  white-space: nowrap;
+}
+.dashboard .metric-card.accent-networth .metric-value {
+  font-size: min(2.15rem, calc(160cqi / var(--chars, 10)));
+}
+
+/* The trend's arrow stands beside its amount, not against it. */
+.networth-change .metric-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.networth-change .metric-footer svg { flex: none; }
+
+.range-buttons {
+  display: flex;
+  gap: 4px;
+  padding: 2px;
+  margin-bottom: 0.6rem;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+}
+.range-buttons button {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.range-buttons button[aria-pressed='true'] { background: var(--type-grass); }
+
+@media (pointer: coarse) {
+  .range-buttons button { min-height: 44px; }
+}
+
+/* On a phone Net Worth takes a row of its own, and the last card fills the
+   row that leaves short. */
+@media (max-width: 767px) {
+  .dashboard .metric-card.accent-networth { grid-column: 1 / -1; }
+  .dashboard .metrics-grid:not(.metrics-grid--five) > :last-child { grid-column: 1 / -1; }
+  .dashboard .metrics-grid.metrics-grid--five > :last-child { grid-column: auto; }
+}

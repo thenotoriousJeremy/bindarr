@@ -19,6 +19,7 @@ const REGISTRATION_ENABLED = process.env.ALLOW_REGISTRATION === 'true';
 // The running build's version (backend/package.json, which the release bumps), so
 // the phone app can tell it is talking to an older server than it was built for.
 const APP_VERSION = require('../../package.json').version;
+const { route } = require('../utils/route');
 
 // --- Claiming a fresh install -------------------------------------------------
 //
@@ -355,7 +356,7 @@ router.get('/oidc/callback', authLimiter, async (req, res) => {
 // when this browser started the login. Public by necessity -- the caller is not
 // signed in yet -- and rate limited like every other credential exchange. Same
 // response shape as POST /login, so sign-in completes through the same path.
-router.post('/oidc/exchange', authLimiter, async (req, res) => {
+router.post('/oidc/exchange', authLimiter, route('Login failed', async (req, res) => {
   if (!oidc.isOidcEnabled()) {
     return res.status(404).json({ error: 'OIDC authentication is not enabled.' });
   }
@@ -373,18 +374,13 @@ router.post('/oidc/exchange', authLimiter, async (req, res) => {
     return res.status(400).json({ error: 'This sign-in link is invalid or has expired. Please try again.' });
   }
 
-  try {
-    const user = await db.get(`SELECT * FROM users WHERE id = ?`, [userId]);
-    if (!user) {
-      return res.status(400).json({ error: 'This sign-in link is invalid or has expired. Please try again.' });
-    }
-    const token = await generateSession(user.id);
-    res.json({ message: 'Login successful', token, user: sessionUser(user) });
-  } catch (error) {
-    console.error('OIDC code exchange failed:', error);
-    res.status(500).json({ error: 'Login failed' });
+  const user = await db.get(`SELECT * FROM users WHERE id = ?`, [userId]);
+  if (!user) {
+    return res.status(400).json({ error: 'This sign-in link is invalid or has expired. Please try again.' });
   }
-});
+  const token = await generateSession(user.id);
+  res.json({ message: 'Login successful', token, user: sessionUser(user) });
+}));
 
 // The user object the client is handed -- by every sign-in path, GET /me and a
 // settings save, so they can never drift apart. The SPA keeps it in localStorage,
@@ -445,7 +441,7 @@ function valuationSettings(user) {
 // adoption looks the account up by that name.
 const OWNER_USERNAME = 'admin';
 
-router.post('/bootstrap', authLimiter, async (req, res) => {
+router.post('/bootstrap', authLimiter, route('Failed to create the owner account', async (req, res) => {
   const { password } = req.body;
   if (!password || typeof password !== 'string') {
     return res.status(400).json({ error: 'A password is required' });
@@ -454,43 +450,38 @@ router.post('/bootstrap', authLimiter, async (req, res) => {
     return res.status(400).json({ error: 'Password must be at least 8 characters' });
   }
 
-  try {
-    const row = await db.get(`SELECT COUNT(*) as count FROM users`);
-    if (row.count > 0) {
-      return res.status(409).json({ error: 'This instance is already set up. Log in instead.' });
-    }
-    const refusal = setupRefusal(req, req.body.setup_code);
-    if (refusal) {
-      return res.status(403).json({ error: SETUP_ERRORS[refusal], code: refusal });
-    }
-
-    const passwordHash = await hashPassword(password);
-    // Checked again after the hash: two requests racing past the count above
-    // would otherwise both create an owner.
-    if ((await db.get(`SELECT COUNT(*) as count FROM users`)).count > 0) {
-      return res.status(409).json({ error: 'This instance is already set up. Log in instead.' });
-    }
-    const shareToken = crypto.randomBytes(16).toString('hex');
-    const result = await db.run(`
-      INSERT INTO users (username, password_hash, role, share_token, share_enabled)
-      VALUES (?, ?, ?, ?, ?)
-    `, [OWNER_USERNAME, passwordHash, 'admin', shareToken, 0]);
-
-    // Both skipped by initDb, which found no account to hand them to.
-    await db.adoptOrphanRows(result.lastID);
-    await db.seedStarterLocations(result.lastID);
-
-    const token = await generateSession(result.lastID);
-    res.status(201).json({
-      message: 'Setup complete',
-      token,
-      user: sessionUser({ id: result.lastID, username: OWNER_USERNAME, role: 'admin', share_token: shareToken, share_enabled: 0, share_locations: 0 })
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to create the owner account' });
+  const row = await db.get(`SELECT COUNT(*) as count FROM users`);
+  if (row.count > 0) {
+    return res.status(409).json({ error: 'This instance is already set up. Log in instead.' });
   }
-});
+  const refusal = setupRefusal(req, req.body.setup_code);
+  if (refusal) {
+    return res.status(403).json({ error: SETUP_ERRORS[refusal], code: refusal });
+  }
+
+  const passwordHash = await hashPassword(password);
+  // Checked again after the hash: two requests racing past the count above
+  // would otherwise both create an owner.
+  if ((await db.get(`SELECT COUNT(*) as count FROM users`)).count > 0) {
+    return res.status(409).json({ error: 'This instance is already set up. Log in instead.' });
+  }
+  const shareToken = crypto.randomBytes(16).toString('hex');
+  const result = await db.run(`
+    INSERT INTO users (username, password_hash, role, share_token, share_enabled)
+    VALUES (?, ?, ?, ?, ?)
+  `, [OWNER_USERNAME, passwordHash, 'admin', shareToken, 0]);
+
+  // Both skipped by initDb, which found no account to hand them to.
+  await db.adoptOrphanRows(result.lastID);
+  await db.seedStarterLocations(result.lastID);
+
+  const token = await generateSession(result.lastID);
+  res.status(201).json({
+    message: 'Setup complete',
+    token,
+    user: sessionUser({ id: result.lastID, username: OWNER_USERNAME, role: 'admin', share_token: shareToken, share_enabled: 0, share_locations: 0 })
+  });
+}));
 
 // A JSON body can carry any type, and these routes are unauthenticated: a number
 // or object where a string belongs used to throw on `.trim()` outside the try,
@@ -500,7 +491,7 @@ function isCredential(value) {
 }
 
 // Register a new user
-router.post('/register', authLimiter, async (req, res) => {
+router.post('/register', authLimiter, route('Failed to register', async (req, res) => {
   if (!REGISTRATION_ENABLED) {
     return res.status(403).json({ error: 'Registration is disabled. Ask an administrator for an account.', code: 'registration_disabled' });
   }
@@ -509,88 +500,73 @@ router.post('/register', authLimiter, async (req, res) => {
     return res.status(400).json({ error: 'Username and password are required' });
   }
 
-  try {
-    const cleanUsername = username.trim().toLowerCase();
-    if (cleanUsername.length < 3) {
-      return res.status(400).json({ error: 'Username must be at least 3 characters' });
-    }
-    if (password.length < 8) {
-      return res.status(400).json({ error: 'Password must be at least 8 characters' });
-    }
-
-    const existingUser = await db.get(`SELECT id FROM users WHERE username = ?`, [cleanUsername]);
-    if (existingUser) {
-      return res.status(400).json({ error: 'Username is already taken', code: 'username_taken' });
-    }
-
-    const passwordHash = await hashPassword(password);
-    const shareToken = crypto.randomBytes(16).toString('hex');
-
-    const result = await db.run(`
-      INSERT INTO users (username, password_hash, role, share_token, share_enabled)
-      VALUES (?, ?, ?, ?, ?)
-    `, [cleanUsername, passwordHash, 'member', shareToken, 0]);
-    // A binder and a box to put the first card in, as every new account gets.
-    await db.seedStarterLocations(result.lastID);
-
-    const token = await generateSession(result.lastID);
-
-    res.status(201).json({
-      message: 'Registration successful',
-      token,
-      user: sessionUser({ id: result.lastID, username: cleanUsername, role: 'member', share_token: shareToken, share_enabled: 0, share_locations: 0 })
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to register' });
+  const cleanUsername = username.trim().toLowerCase();
+  if (cleanUsername.length < 3) {
+    return res.status(400).json({ error: 'Username must be at least 3 characters' });
   }
-});
+  if (password.length < 8) {
+    return res.status(400).json({ error: 'Password must be at least 8 characters' });
+  }
+
+  const existingUser = await db.get(`SELECT id FROM users WHERE username = ?`, [cleanUsername]);
+  if (existingUser) {
+    return res.status(400).json({ error: 'Username is already taken', code: 'username_taken' });
+  }
+
+  const passwordHash = await hashPassword(password);
+  const shareToken = crypto.randomBytes(16).toString('hex');
+
+  const result = await db.run(`
+    INSERT INTO users (username, password_hash, role, share_token, share_enabled)
+    VALUES (?, ?, ?, ?, ?)
+  `, [cleanUsername, passwordHash, 'member', shareToken, 0]);
+  // A binder and a box to put the first card in, as every new account gets.
+  await db.seedStarterLocations(result.lastID);
+
+  const token = await generateSession(result.lastID);
+
+  res.status(201).json({
+    message: 'Registration successful',
+    token,
+    user: sessionUser({ id: result.lastID, username: cleanUsername, role: 'member', share_token: shareToken, share_enabled: 0, share_locations: 0 })
+  });
+}));
 
 // Login user
-router.post('/login', loginLimiter, async (req, res) => {
+router.post('/login', loginLimiter, route('Login failed', async (req, res) => {
   const { username, password } = req.body;
   if (!isCredential(username) || !isCredential(password)) {
     return res.status(400).json({ error: 'Username and password are required' });
   }
 
-  try {
-    const cleanUsername = username.trim().toLowerCase();
-    const user = await db.get(`SELECT * FROM users WHERE username = ?`, [cleanUsername]);
-    // Checked whether or not the user exists: checkPassword does the same work
-    // for no account (or an SSO-only one) as for a real password, so how long
-    // this takes does not say which usernames are taken.
-    const valid = await checkPassword(password, user ? user.password_hash : null);
-    if (!user || !valid) {
-      return res.status(401).json({ error: 'Invalid username or password', code: 'invalid_credentials' });
-    }
-
-    const token = await generateSession(user.id);
-
-    res.json({
-      message: 'Login successful',
-      token,
-      user: sessionUser(user)
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Login failed' });
+  const cleanUsername = username.trim().toLowerCase();
+  const user = await db.get(`SELECT * FROM users WHERE username = ?`, [cleanUsername]);
+  // Checked whether or not the user exists: checkPassword does the same work
+  // for no account (or an SSO-only one) as for a real password, so how long
+  // this takes does not say which usernames are taken.
+  const valid = await checkPassword(password, user ? user.password_hash : null);
+  if (!user || !valid) {
+    return res.status(401).json({ error: 'Invalid username or password', code: 'invalid_credentials' });
   }
-});
+
+  const token = await generateSession(user.id);
+
+  res.json({
+    message: 'Login successful',
+    token,
+    user: sessionUser(user)
+  });
+}));
 
 // Logout user
-router.post('/logout', authenticateToken, async (req, res) => {
-  try {
-    // The session this request came in on. Stored hashed, so it is the hash the
-    // middleware already computed that names the row.
-    if (req.sessionTokenHash) {
-      await db.run(`DELETE FROM sessions WHERE token = ?`, [req.sessionTokenHash]);
-    }
-    res.json({ message: 'Logged out successfully' });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Logout failed' });
+router.post('/logout', authenticateToken, route('Logout failed', async (req, res) => {
+  // The session this request came in on. Stored hashed, so it is the hash the
+  // middleware already computed that names the row.
+  if (req.sessionTokenHash) {
+    await db.run(`DELETE FROM sessions WHERE token = ?`, [req.sessionTokenHash]);
   }
-});
+  res.json({ message: 'Logged out successfully' });
+}));
 
 // Get current user profile. The same secret-free shape as a sign-in (sessionUser):
 // this used to return req.user whole, provider keys and API key included, and the
@@ -598,16 +574,11 @@ router.post('/logout', authenticateToken, async (req, res) => {
 //
 // trades_enabled is read here: the authentication gate (middleware/auth.js) does
 // not carry it on req.user.
-router.get('/me', authenticateToken, async (req, res) => {
-  try {
-    const row = await db.get(`SELECT trades_enabled FROM users WHERE id = ?`, [req.user.id]);
-    const user = { ...req.user, trades_enabled: row ? row.trades_enabled : 0 };
-    res.json({ user: { id: req.user.id, ...sessionUser(user), oidc_sub: req.user.oidc_sub } });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to load your profile' });
-  }
-});
+router.get('/me', authenticateToken, route('Failed to load your profile', async (req, res) => {
+  const row = await db.get(`SELECT trades_enabled FROM users WHERE id = ?`, [req.user.id]);
+  const user = { ...req.user, trades_enabled: row ? row.trades_enabled : 0 };
+  res.json({ user: { id: req.user.id, ...sessionUser(user), oidc_sub: req.user.oidc_sub } });
+}));
 
 // The API key used to be readable again here, which meant storing it as-is: a
 // copy of the database, or an admin backup, then held a working key to every
@@ -625,27 +596,17 @@ router.get('/api-key', authenticateToken, (req, res) => {
 // tracker needs a credential that outlives a login session. The response is the
 // only time the key is ever shown: only its hash is kept. Losing it means
 // replacing it, which read-only is what keeps cheap.
-router.post('/api-key', authenticateToken, async (req, res) => {
-  try {
-    const key = `bnd_${crypto.randomBytes(24).toString('hex')}`;
-    await db.run(`UPDATE users SET api_key = ? WHERE id = ?`, [hashApiKey(key), req.user.id]);
-    res.set('Cache-Control', 'no-store');
-    res.json({ api_key: key });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to create API key' });
-  }
-});
+router.post('/api-key', authenticateToken, route('Failed to create API key', async (req, res) => {
+  const key = `bnd_${crypto.randomBytes(24).toString('hex')}`;
+  await db.run(`UPDATE users SET api_key = ? WHERE id = ?`, [hashApiKey(key), req.user.id]);
+  res.set('Cache-Control', 'no-store');
+  res.json({ api_key: key });
+}));
 
-router.delete('/api-key', authenticateToken, async (req, res) => {
-  try {
-    await db.run(`UPDATE users SET api_key = NULL WHERE id = ?`, [req.user.id]);
-    res.json({ message: 'API key revoked' });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to revoke API key' });
-  }
-});
+router.delete('/api-key', authenticateToken, route('Failed to revoke API key', async (req, res) => {
+  await db.run(`UPDATE users SET api_key = NULL WHERE id = ?`, [req.user.id]);
+  res.json({ message: 'API key revoked' });
+}));
 
 // The per-user provider keys PUT /settings writes, each with its own statement.
 const PROVIDER_KEY_UPDATES = {
@@ -657,7 +618,7 @@ const PROVIDER_KEY_UPDATES = {
 
 // Update settings (password, sharing). passwordLimiter counts the wrong current
 // passwords a password change is sent with, per account.
-router.put('/settings', authenticateToken, passwordLimiter, async (req, res) => {
+router.put('/settings', authenticateToken, passwordLimiter, route('Failed to update settings', async (req, res) => {
   const { current_password, password, share_enabled, share_locations, trades_enabled, regenerate_share_token,
     value_by_condition, default_price_paid } = req.body;
 
@@ -724,90 +685,85 @@ router.put('/settings', authenticateToken, passwordLimiter, async (req, res) => 
     }
   }
 
-  try {
-    if (password !== undefined) {
-      if (typeof password !== 'string' || password.length < 8) {
-        return res.status(400).json({ error: 'Password must be at least 8 characters' });
-      }
-      const currentUser = await db.get(`SELECT password_hash FROM users WHERE id = ?`, [req.user.id]);
-      // 400, never 401: a 401 here read as "your session has expired", and the app
-      // signed the user out for mistyping their current password.
-      if (typeof current_password !== 'string' || !current_password
-        || !(await checkPassword(current_password, currentUser.password_hash))) {
-        res.locals.wrongPassword = true;   // what passwordLimiter counts
-        return res.status(400).json({ error: 'Current password is incorrect', code: 'wrong_password' });
-      }
-      const newHash = await hashPassword(password);
-      await db.run(`UPDATE users SET password_hash = ? WHERE id = ?`, [newHash, req.user.id]);
-      // A password change is often because the old one got out, and whoever had it
-      // may hold a session made with it. Sign out every other device; this one
-      // stays, since it has just proved it knows the password.
-      await revokeSessions(req.user.id, { exceptTokenHash: req.sessionTokenHash });
+  if (password !== undefined) {
+    if (typeof password !== 'string' || password.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters' });
     }
-
-    if (share_enabled !== undefined) {
-      await db.run(`UPDATE users SET share_enabled = ? WHERE id = ?`, [share_enabled ? 1 : 0, req.user.id]);
+    const currentUser = await db.get(`SELECT password_hash FROM users WHERE id = ?`, [req.user.id]);
+    // 400, never 401: a 401 here read as "your session has expired", and the app
+    // signed the user out for mistyping their current password.
+    if (typeof current_password !== 'string' || !current_password
+      || !(await checkPassword(current_password, currentUser.password_hash))) {
+      res.locals.wrongPassword = true;   // what passwordLimiter counts
+      return res.status(400).json({ error: 'Current password is incorrect', code: 'wrong_password' });
     }
-
-    if (share_locations !== undefined) {
-      await db.run(`UPDATE users SET share_locations = ? WHERE id = ?`, [share_locations ? 1 : 0, req.user.id]);
-    }
-
-    // Turning trading off settles nothing by itself: the offers already open stay
-    // visible to this member, who can still reject or cancel them.
-    if (trades_enabled !== undefined) {
-      await db.run(`UPDATE users SET trades_enabled = ? WHERE id = ?`, [trades_enabled ? 1 : 0, req.user.id]);
-    }
-
-    for (const [sql, value] of keyUpdates) {
-      await db.run(sql, [value, req.user.id]);
-    }
-
-    if (gradedPriceProvider !== undefined) {
-      await db.run(`UPDATE users SET graded_price_provider = ? WHERE id = ?`, [gradedPriceProvider, req.user.id]);
-    }
-
-    if (navTabs !== undefined) {
-      await db.run(`UPDATE users SET nav_tabs = ? WHERE id = ?`, [navTabs, req.user.id]);
-    }
-
-    // Merged per key, so saving one preference keeps the others. Read and write
-    // in one transaction: two devices saving at once must not drop either.
-    if (uiPrefs !== undefined) {
-      await db.withTransaction(async () => {
-        const row = await db.get(`SELECT ui_prefs FROM users WHERE id = ?`, [req.user.id]);
-        await db.run(`UPDATE users SET ui_prefs = ? WHERE id = ?`, [mergeUiPrefs(row.ui_prefs, uiPrefs), req.user.id]);
-      });
-    }
-
-    if (value_by_condition !== undefined) {
-      await db.run(`UPDATE users SET value_by_condition = ? WHERE id = ?`, [value_by_condition ? 1 : 0, req.user.id]);
-    }
-    if (conditionFactors !== undefined) {
-      await db.run(`UPDATE users SET condition_factors = ? WHERE id = ?`, [conditionFactors, req.user.id]);
-    }
-    if (default_price_paid !== undefined) {
-      await db.run(`UPDATE users SET default_price_paid = ? WHERE id = ?`, [default_price_paid ? 1 : 0, req.user.id]);
-    }
-
-    let newShareToken = req.user.share_token;
-    if (regenerate_share_token) {
-      newShareToken = crypto.randomBytes(16).toString('hex');
-      await db.run(`UPDATE users SET share_token = ? WHERE id = ?`, [newShareToken, req.user.id]);
-    }
-
-    // Retrieve updated info: the whole session user, id and trades_enabled included,
-    // which is what the app saves in place of the one it had.
-    const updatedUser = await db.get(`SELECT id, username, role, share_token, share_enabled, share_locations, tcg_api_key, psa_api_token, graded_price_api_key, pokeinvest_api_key, graded_price_provider, api_key, nav_tabs, ui_prefs, trades_enabled, value_by_condition, condition_factors, default_price_paid FROM users WHERE id = ?`, [req.user.id]);
-    res.json({
-      message: 'Settings updated successfully',
-      user: sessionUser(updatedUser)
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to update settings' });
+    const newHash = await hashPassword(password);
+    await db.run(`UPDATE users SET password_hash = ? WHERE id = ?`, [newHash, req.user.id]);
+    // A password change is often because the old one got out, and whoever had it
+    // may hold a session made with it. Sign out every other device; this one
+    // stays, since it has just proved it knows the password.
+    await revokeSessions(req.user.id, { exceptTokenHash: req.sessionTokenHash });
   }
-});
+
+  if (share_enabled !== undefined) {
+    await db.run(`UPDATE users SET share_enabled = ? WHERE id = ?`, [share_enabled ? 1 : 0, req.user.id]);
+  }
+
+  if (share_locations !== undefined) {
+    await db.run(`UPDATE users SET share_locations = ? WHERE id = ?`, [share_locations ? 1 : 0, req.user.id]);
+  }
+
+  // Turning trading off settles nothing by itself: the offers already open stay
+  // visible to this member, who can still reject or cancel them.
+  if (trades_enabled !== undefined) {
+    await db.run(`UPDATE users SET trades_enabled = ? WHERE id = ?`, [trades_enabled ? 1 : 0, req.user.id]);
+  }
+
+  for (const [sql, value] of keyUpdates) {
+    await db.run(sql, [value, req.user.id]);
+  }
+
+  if (gradedPriceProvider !== undefined) {
+    await db.run(`UPDATE users SET graded_price_provider = ? WHERE id = ?`, [gradedPriceProvider, req.user.id]);
+  }
+
+  if (navTabs !== undefined) {
+    await db.run(`UPDATE users SET nav_tabs = ? WHERE id = ?`, [navTabs, req.user.id]);
+  }
+
+  // Merged per key, so saving one preference keeps the others. Read and write
+  // in one transaction: two devices saving at once must not drop either.
+  if (uiPrefs !== undefined) {
+    await db.withTransaction(async () => {
+      const row = await db.get(`SELECT ui_prefs FROM users WHERE id = ?`, [req.user.id]);
+      await db.run(`UPDATE users SET ui_prefs = ? WHERE id = ?`, [mergeUiPrefs(row.ui_prefs, uiPrefs), req.user.id]);
+    });
+  }
+
+  if (value_by_condition !== undefined) {
+    await db.run(`UPDATE users SET value_by_condition = ? WHERE id = ?`, [value_by_condition ? 1 : 0, req.user.id]);
+  }
+  if (conditionFactors !== undefined) {
+    await db.run(`UPDATE users SET condition_factors = ? WHERE id = ?`, [conditionFactors, req.user.id]);
+  }
+  if (default_price_paid !== undefined) {
+    await db.run(`UPDATE users SET default_price_paid = ? WHERE id = ?`, [default_price_paid ? 1 : 0, req.user.id]);
+  }
+
+  let newShareToken = req.user.share_token;
+  if (regenerate_share_token) {
+    newShareToken = crypto.randomBytes(16).toString('hex');
+    await db.run(`UPDATE users SET share_token = ? WHERE id = ?`, [newShareToken, req.user.id]);
+  }
+
+  // Retrieve updated info: the whole session user, id and trades_enabled included,
+  // which is what the app saves in place of the one it had.
+  const updatedUser = await db.get(`SELECT id, username, role, share_token, share_enabled, share_locations, tcg_api_key, psa_api_token, graded_price_api_key, pokeinvest_api_key, graded_price_provider, api_key, nav_tabs, ui_prefs, trades_enabled, value_by_condition, condition_factors, default_price_paid FROM users WHERE id = ?`, [req.user.id]);
+  res.json({
+    message: 'Settings updated successfully',
+    user: sessionUser(updatedUser)
+  });
+}));
 
 module.exports = router;
 // server.js prints the setup code at boot, once the database can say whether any

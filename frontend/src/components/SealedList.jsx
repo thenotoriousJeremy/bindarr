@@ -3,12 +3,16 @@ import { createPortal } from 'react-dom';
 import { Plus, Package, ChevronDown, ChevronUp, Unlock, Lock, Trash2, X, Pencil, RefreshCw, Link2, Share2, Search, SlidersHorizontal, LayoutGrid, List, MousePointerClick, ArrowLeftRight } from 'lucide-react';
 import { useT } from '../utils/i18n';
 import { gameLabel, gameOptions } from '../utils/games';
-import { formatPrice } from '../utils/formatPrice';
+import { priceText } from '../utils/formatPrice';
+import { useFx } from '../utils/useFx';
+import { marketValueCurrency, unopenedValue } from '../utils/sealedValue';
+import Price from './Price';
 import { provenanceText } from '../utils/transferView';
 import { printingLabel } from '../utils/cardOptions';
 import { useLongPress } from '../utils/useLongPress';
 import { useApi } from '../utils/useApi';
-import { LatestRequest, fetchJson, isAbortError } from '../utils/request';
+import { LatestRequest, fetchJson, isAbortError, sendJson } from '../utils/request';
+import { failureText } from '../utils/apiError';
 import { useShownTrigger } from '../utils/useShownTrigger';
 import { linkableCardsUrl, purchasesUrl, purchasesFrom } from '../utils/sealedQueries';
 import SealedPurchaseForm from './SealedPurchaseForm';
@@ -125,32 +129,26 @@ function LinkSourcePanel({ purchase, refreshKey, showToast, onSaved }) {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    fetch('/api/sealed/units?opened=1')
-      .then(async res => {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || t('sealed.errLoad'));
-        setUnits(data.units || []);
-      })
-      .catch(() => showToast?.(t('sealed.errLoad')))
-      .finally(() => setLoading(false));
+    let live = true;
+    fetchJson('/api/sealed/units?opened=1')
+      .then(({ data }) => { if (live) setUnits(data.units || []); })
+      .catch(err => { if (live) showToast?.(failureText(t, err, 'sealed.errLoad')); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
   }, [showToast, t, refreshKey]);
 
   const save = async () => {
     setSaving(true);
     try {
-      const res = await fetch(`/api/sealed/purchases/${purchase.id}/source-unit`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ source_unit_id: selectedUnitId ? Number(selectedUnitId) : null }),
+      const { data } = await sendJson(`/api/sealed/purchases/${purchase.id}/source-unit`, 'PUT', {
+        source_unit_id: selectedUnitId ? Number(selectedUnitId) : null,
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast?.(data.error || t('sealed.errSave')); return; }
       showToast?.(data.unit_price == null
         ? t('sealed.sourceLinkUpdated')
-        : t('sealed.sourcePriceAllocated', { price: `$${formatPrice(data.unit_price)}` }));
+        : t('sealed.sourcePriceAllocated', { price: priceText(data.unit_price) }));
       onSaved?.();
-    } catch {
-      showToast?.(t('sealed.errSave'));
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errSave'));
     } finally {
       setSaving(false);
     }
@@ -214,13 +212,13 @@ function LinkedCardsPanel({ unitId, expectedCards, refreshKey, showToast, onChan
   useEffect(load, [unitId, refreshKey]);
 
   const unlink = async (entryId) => {
-    const res = await fetch(`/api/collection/${entryId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sealed_unit_id: null }),
-    });
-    if (res.ok) { load(); onChanged?.(); }
-    else showToast?.(t('sealed.errSave'));
+    try {
+      await sendJson(`/api/collection/${entryId}`, 'PUT', { sealed_unit_id: null });
+      load();
+      onChanged?.();
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errSave'));
+    }
   };
 
   if (cards == null) return <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{t('common.loading')}</div>;
@@ -244,7 +242,7 @@ function LinkedCardsPanel({ unitId, expectedCards, refreshKey, showToast, onChan
             <div key={c.entry_id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--text-strong)' }}>
               <span>{c.quantity > 1 ? `${c.quantity}x ` : ''}{c.name} <span style={{ color: 'var(--text-secondary)' }}>· {c.set_name} · {printingLabel(t, c.printing, c.game)}</span></span>
               <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                {c.purchase_price != null && <span style={{ color: 'var(--text-secondary)' }}>${formatPrice(c.purchase_price)}</span>}
+                {c.purchase_price != null && <span style={{ color: 'var(--text-secondary)' }}>{priceText(c.purchase_price)}</span>}
                 <button type="button" className="btn btn-secondary btn-icon-only" title={t('sealed.unlink')} aria-label={t('sealed.unlink')}
                   onClick={() => unlink(c.entry_id)} style={{ padding: '0.2rem', color: 'var(--accent-red)' }}>
                   <X size={12} />
@@ -317,15 +315,16 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
 
   const toggleUnit = async (unit) => {
     const opening = !unit.opened_at;
-    const res = await fetch(`/api/sealed/units/${unit.id}/open`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ opened: opening }),
-    });
-    if (!res.ok) { showToast?.(t('sealed.errSave')); return; }
-    const data = await res.json().catch(() => ({}));
+    let data;
+    try {
+      ({ data } = await sendJson(`/api/sealed/units/${unit.id}/open`, 'PUT', { opened: opening }));
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errSave'));
+      return;
+    }
     loadUnits();
     onChanged?.();
-    if (opening && Array.isArray(data.applied) && data.applied.length > 0) {
+    if (opening && Array.isArray(data?.applied) && data.applied.length > 0) {
       const cardCount = data.applied.filter(c => c.component_type === 'card').reduce((n, c) => n + (c.quantity || 1), 0);
       const productCount = data.applied.filter(c => c.component_type === 'product').reduce((n, c) => n + (c.quantity || 1), 0);
       // Two counts, so each is its own plural phrase inside the sentence.
@@ -339,14 +338,12 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
   const openAll = async () => {
     setOpeningAll(true);
     try {
-      const res = await fetch(`/api/sealed/purchases/${purchase.id}/open-all`, { method: 'PUT' });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast?.(data.error || t('sealed.errSave')); return; }
+      const { data } = await sendJson(`/api/sealed/purchases/${purchase.id}/open-all`, 'PUT');
       loadUnits();
       onChanged?.();
       showToast?.(t('sealed.markedOpen', { count: Number(data.opened) || 0 }));
-    } catch {
-      showToast?.(t('sealed.errSave'));
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errSave'));
     } finally {
       setOpeningAll(false);
     }
@@ -355,19 +352,10 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
   const toggleSharing = async () => {
     setSavingAvailability(true);
     try {
-      const res = await fetch(`/api/sealed/purchases/${purchase.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ available_to_all: !purchase.available_to_all }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        showToast?.(data.error || t('sealed.errSave'));
-        return;
-      }
+      await sendJson(`/api/sealed/purchases/${purchase.id}`, 'PUT', { available_to_all: !purchase.available_to_all });
       onChanged?.();
-    } catch {
-      showToast?.(t('sealed.errSave'));
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errSave'));
     } finally {
       setSavingAvailability(false);
     }
@@ -375,21 +363,22 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
 
   const remove = async () => {
     if (!window.confirm(t('sealed.confirmDelete'))) return;
-    const res = await fetch(`/api/sealed/purchases/${purchase.id}`, { method: 'DELETE' });
-    if (res.ok) onChanged?.();
-    else showToast?.(t('sealed.errSave'));
+    try {
+      await sendJson(`/api/sealed/purchases/${purchase.id}`, 'DELETE');
+      onChanged?.();
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errDelete'));
+    }
   };
 
   const refreshMarketValue = async () => {
     setRefreshingValue(true);
     try {
-      const res = await fetch(`/api/sealed/purchases/${purchase.id}/refresh-value`, { method: 'POST' });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast?.(data.error || t('sealed.errSave')); return; }
+      await sendJson(`/api/sealed/purchases/${purchase.id}/refresh-value`, 'POST');
       showToast?.(t('sealed.valueRefreshed'));
       onChanged?.();
-    } catch {
-      showToast?.(t('sealed.errSave'));
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errRefresh'));
     } finally {
       setRefreshingValue(false);
     }
@@ -399,6 +388,7 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
   // someone outside Bindarr, says so from its acquired_* fields; the server no
   // longer writes "Transfer from X" into store and notes.
   const receivedFrom = provenanceText(t, purchase);
+  const valueCurrency = marketValueCurrency(purchase, useFx().currency);
   const total = purchase.unit_price == null ? null : Number(purchase.unit_price) * Number(purchase.quantity);
   const unopenedMarketValue = purchase.market_value == null ? null : purchase.market_value * (purchase.sealed_count || 0);
   const hasSealedUnits = (purchase.sealed_count || 0) > 0;
@@ -426,12 +416,12 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
   const purchaseFinancials = (
     <div className="sealed-purchase-card-financials">
       <div style={{ color: 'var(--text-strong)', fontWeight: 600 }}>
-        {t('sealed.totalSpent')}: {total == null ? '—' : `$${formatPrice(total)}`}
+        {t('sealed.totalSpent')}: {total == null ? '—' : priceText(total)}
       </div>
       <div style={{ color: 'var(--text-secondary)' }}>
-        {t('sealed.unopenedMarketValue')}: {unopenedMarketValue == null ? '—' : `$${formatPrice(unopenedMarketValue)}`}
+        {t('sealed.unopenedMarketValue')}: {unopenedMarketValue == null ? '—' : <Price value={unopenedMarketValue} currency={valueCurrency} />}
       </div>
-      {purchase.market_value != null && <div style={{ color: 'var(--text-secondary)' }}>{t('sealed.marketValuePerUnit')}: ${formatPrice(purchase.market_value)}</div>}
+      {purchase.market_value != null && <div style={{ color: 'var(--text-secondary)' }}>{t('sealed.marketValuePerUnit')}: <Price value={purchase.market_value} currency={valueCurrency} /></div>}
     </div>
   );
 
@@ -750,7 +740,9 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
     purchase => showClaimedByOthers || !purchase.is_owner || purchase.visible_unit_count > 0
   );
   const totalSpent = purchases.reduce((s, p) => s + (p.is_owner ? (p.unit_price || 0) * p.quantity : 0), 0);
-  const unopenedMarketValue = visiblePurchases.reduce((sum, p) => sum + (p.market_value || 0) * (p.sealed_count || 0), 0);
+  const { fx, currency } = useFx();
+  const marketTotal = unopenedValue(visiblePurchases, currency, fx);
+  const subtotalTexts = marketTotal.subtotals.map(x => priceText(x.amount, x.currency));
   const hasMarketValue = visiblePurchases.some(p => p.market_value != null && p.sealed_count > 0);
   const totalSealed = visiblePurchases.reduce((s, p) => s + (p.sealed_count || 0), 0);
   const totalOpened = visiblePurchases.reduce((s, p) => s + (p.opened_count || 0), 0);
@@ -815,21 +807,12 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
 
     setSavingSharing(true);
     try {
-      const res = await fetch('/api/sealed/purchases/bulk-sharing', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ purchase_ids: ids, available_to_all: availableToAll }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        showToast?.(data.error || t('sealed.errSave'));
-        return;
-      }
+      const { data } = await sendJson('/api/sealed/purchases/bulk-sharing', 'PUT', { purchase_ids: ids, available_to_all: availableToAll });
       setSelectedPurchaseIds(new Set());
       showToast?.(t('sealed.sharingUpdated', { count: Number(data.updated) || 0 }));
       load();
-    } catch {
-      showToast?.(t('sealed.errSave'));
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errSave'));
     } finally {
       setSavingSharing(false);
     }
@@ -837,11 +820,11 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem 1rem' }}>
         <h2 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-strong)' }}>
           <Package size={20} /> {t('nav.sealed')}
         </h2>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
           {viewMode === 'gallery' && (
             <button type="button" className={`btn ${selectMode ? 'btn-primary' : 'btn-secondary'}`}
               onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
@@ -856,8 +839,18 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
       </div>
 
       <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-        <span>{t('sealed.totalSpent')}: <strong style={{ color: 'var(--text-strong)' }}>${formatPrice(totalSpent)}</strong></span>
-        <span>{t('sealed.unopenedMarketValue')}: <strong style={{ color: 'var(--text-strong)' }}>{hasMarketValue ? `$${formatPrice(unopenedMarketValue)}` : '—'}</strong></span>
+        <span>{t('sealed.totalSpent')}: <strong style={{ color: 'var(--text-strong)' }}>{priceText(totalSpent)}</strong></span>
+        <span>{t('sealed.unopenedMarketValue')}: <strong
+          style={{ color: 'var(--text-strong)' }}
+          title={marketTotal.converted
+            ? `${t('fx.convertedTotal', { currency: marketTotal.currency, date: marketTotal.date })} · ${t('fx.subtotals', { list: subtotalTexts.join(' · ') })}`
+            : undefined}
+        >
+          {!hasMarketValue ? '—'
+            : marketTotal.total != null ? priceText(marketTotal.total, marketTotal.currency)
+              : subtotalTexts.join(' + ')}
+        </strong></span>
+        {hasMarketValue && marketTotal.total == null && <span>{t('fx.noRatesTotal')}</span>}
         <span>{t('sealed.sealedLabel')}: <strong style={{ color: 'var(--text-strong)' }}>{totalSealed}</strong></span>
         <span>{t('sealed.openedLabel')}: <strong style={{ color: 'var(--text-strong)' }}>{totalOpened}</strong></span>
       </div>

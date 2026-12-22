@@ -1,0 +1,77 @@
+.deck-list .btn {
+  min-height: 28px;
+  min-width: 28px;
+}
+
+.deck-list .tab-count-badge {
+  font-size: 0.75rem;
+}
+
+.deck-card-footer {
+  border-top: 1px solid var(--border-glass);
+  padding-top: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.deck-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.deck-card-actions .btn {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.deck-card-actions .deck-card-delete {
+  margin-right: 0.75rem;
+}
+
+@media (max-width: 768px) {
+  .deck-list .sub-nav-tab,
+  .deck-list .select-control,
+  .deck-list .input-control {
+    min-height: 40px;
+  }
+
+  /* Five games do not fit one row of a phone: the labels ran into each other. */
+  .deck-list .sub-nav-tabs {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .deck-list .sub-nav-tab {
+    flex: 1 0 auto;
+    padding-inline: 0.5rem;
+    white-space: nowrap;
+  }
+
+  .deck-card-actions {
+    width: 100%;
+  }
+
+  .deck-card-actions .btn {
+    min-height: 44px;
+    min-width: 44px;
+    font-size: 0.85rem;
+  }
+
+  /* The rest of the row: the main thing to do with a deck. */
+  .deck-card-actions .deck-card-open {
+    flex: 1;
+  }
+
+  .deck-card-actions .deck-card-delete {
+    margin-right: auto;
+  }
+}

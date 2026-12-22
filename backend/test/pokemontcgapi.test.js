@@ -10,6 +10,8 @@ const policy = require('../src/utils/pokemonProvider');
 const cardApi = require('../src/utils/cardApi');
 const cardSets = require('../src/cardSets');
 const { resolveCardPrice } = require('../src/utils/priceHelpers');
+// pokemontcg.io is still serving in this test, whatever today's date is.
+require('../src/utils/pokemonProvider').clock.now = () => Date.parse('2026-12-01T00:00:00Z');
 const raw = require('./fixtures/pokemontcgapi/card.json');
 const sets = require('./fixtures/pokemontcgapi/sets.json');
 const axios = require('axios');

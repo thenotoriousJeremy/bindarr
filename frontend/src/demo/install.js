@@ -8,6 +8,8 @@ import { demoFind } from './find.js';
 // Route = '/api/' + fixture basename with '_' -> '/'. Capture filenames were
 // chosen so this mapping is exact: stats_history -> /api/stats/history,
 // locations_43_compartments -> /api/locations/43/compartments, etc.
+import { demoTimeline } from './timeline';
+
 const files = import.meta.glob('./fixtures/*.json', { eager: true, import: 'default' });
 const routes = {};
 for (const [path, data] of Object.entries(files)) {
@@ -42,6 +44,10 @@ window.fetch = (input, opts = {}) => {
   const method = (opts.method || 'GET').toUpperCase();
   const path = (url.replace(/^https?:\/\/[^/]+/, '').split('?')[0].replace(/\/+$/, '')) || '/';
 
+  // The Dashboard asks the history for its detailed shape; one capture serves both.
+  if (method === 'GET' && path === '/api/stats/history' && /[?&]detail=1(&|$)/.test(url)) {
+    return Promise.resolve(json(demoTimeline(routes[path], routes['/api/stats'].summary.totalValue)));
+  }
   if (method === 'GET' && routes[path]) return Promise.resolve(json(routes[path]));
   if (method === 'GET' && path.startsWith('/api/find')) {
     const found = demoFind(path, new URLSearchParams(url.split('?')[1]), { collection: routes['/api/collection'], locations: routes['/api/locations'] });
@@ -79,7 +85,7 @@ window.fetch = (input, opts = {}) => {
   // views render instead of crashing. List-ish paths get [], everything else {}.
   if (method === 'GET') {
     if (path === '/api/notes') return Promise.resolve(json({ notes: [] }));
-    const listish = /\/(collection|locations|decks|sets|search|users|compartments|notes)/.test(path);
+    const listish = /\/(collection|locations|decks|sets|search|users|compartments|notes|lists|tags)/.test(path);
     return Promise.resolve(json(listish ? [] : {}));
   }
   return Promise.resolve(json({ message: 'Demo mode: changes are not saved.' }));

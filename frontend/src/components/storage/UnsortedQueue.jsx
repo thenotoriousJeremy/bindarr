@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { LayoutGrid, List, MousePointerClick } from 'lucide-react';
 import { getFoilOverlayClass, getPrintingBadgeLabel, getPrintingBadgeStyle } from '../../utils/cardPrinting';
@@ -5,9 +6,11 @@ import { getCardRarityBorder, getRarityBadgeStyle, getRarityBadgeLabel } from '.
 import { conditionLabel } from '../../utils/cardOptions';
 import { displayName } from '../../utils/languages';
 import CardImage from '../CardImage';
+import Price from '../Price';
 import VirtualGrid from '../VirtualGrid';
 import { useT } from '../../utils/i18n';
 import StorageBulkEdit from './StorageBulkEdit';
+import FileCardsDialog from './FileCardsDialog';
 
 // An Unsorted-queue card that can be dragged into a binder pocket. Split in two
 // so the hook only mounts when dragging is on — the queue also renders for
@@ -58,7 +61,7 @@ function UnsortedDropZone({ enabled, children }) {
 }
 
 // The Unsorted queue: cards with no container, with search/sort, multi-select
-// filing, Sort & File / Auto-file, and (custom-order binders) drag into a
+// filing, the File cards button, and (custom-order binders) drag into a
 // pocket. Rendered inside LocationManager's DndContext; the queue's state is
 // LocationManager's, since filing and locating a card read it too.
 export default function UnsortedQueue({
@@ -70,6 +73,8 @@ export default function UnsortedQueue({
   onBulkEdited, showToast,
 }) {
   const { t } = useT();
+  const [fileDialog, setFileDialog] = useState(false);
+  const target = locations.find(l => l.id === activeLocationId);
   return (
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -179,28 +184,20 @@ export default function UnsortedQueue({
       </div>
 
       {unsortedCards.length > 0 && !unsortedSelectMode && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={startFilingMode}
-            disabled={!activeLocationId}
-            title={t(activeLocationId ? 'loc.fileWalkHint' : 'loc.selectContainerFirst')}
-            style={{ fontSize: '0.8rem', padding: '0.45rem', width: '100%' }}
-          >
-            {t('loc.sortAndFile')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={handleApplyAll}
-            disabled={!activeLocationId}
-            title={t(activeLocationId ? 'loc.autoFileHint' : 'loc.selectContainerFirst')}
-            style={{ fontSize: '0.7rem', padding: '0.35rem', width: '100%' }}
-          >
-            {t('loc.autoFileAll')}
-          </button>
-        </div>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => setFileDialog(true)}
+          disabled={!activeLocationId}
+          title={activeLocationId ? undefined : t('loc.selectContainerFirst')}
+          style={{ fontSize: '0.85rem', padding: '0.5rem', width: '100%', minHeight: '44px' }}
+        >
+          {t('loc.fileCards')}
+        </button>
+      )}
+      {fileDialog && target && (
+        <FileCardsDialog count={unsortedCards.length} target={target}
+          onGuided={startFilingMode} onAll={handleApplyAll} onClose={() => setFileDialog(false)} />
       )}
 
       {/* Drop a filed card here to take it back out of the container. */}
@@ -317,7 +314,7 @@ export default function UnsortedQueue({
                   </div>
                   <div style={{ fontSize: '0.62rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{card.set_name || ''}</span>
-                    {card.price_trend > 0 && <span style={{ color: 'var(--accent-yellow)', fontWeight: 600, flexShrink: 0 }}>${card.price_trend.toFixed(2)}</span>}
+                    {card.price_trend > 0 && <span style={{ color: 'var(--accent-yellow)', fontWeight: 600, flexShrink: 0 }}><Price value={card.price_trend} currency={card.price_currency} /></span>}
                   </div>
                 </div>
               </DraggableCard>
@@ -394,7 +391,7 @@ export default function UnsortedQueue({
 
                 {card.price_trend > 0 && (
                   <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--accent-yellow)', flexShrink: 0 }}>
-                    ${card.price_trend.toFixed(2)}
+                    <Price value={card.price_trend} currency={card.price_currency} />
                   </span>
                 )}
               </DraggableCard>

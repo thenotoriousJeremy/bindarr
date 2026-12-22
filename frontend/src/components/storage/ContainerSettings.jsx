@@ -1,6 +1,7 @@
 import { Plus, X } from 'lucide-react';
 import { SortBuilder, FilterBuilder } from '../SortFilterBuilder';
 import PageColumnsSelect from '../PageColumnsSelect';
+import SortChoice from './SortChoice';
 import Modal from '../Modal';
 import { useT } from '../../utils/i18n';
 import { fillParts } from '../../utils/translate';
@@ -200,15 +201,19 @@ export default function ContainerSettingsModal({
           <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.1rem' }}>
             <li>{t('loc.ruleNoteResort', { containerType: isBinderType ? t('loc.binderLower') : t('loc.boxLower') })}</li>
             <li>{t('loc.ruleNoteFilter')}</li>
-            <li>{t('loc.ruleNoteCustom')}</li>
-            <li>{t('loc.ruleNoteShrink', { unitType: isBinderType ? t('loc.pageLower') : t('loc.rowLower') })}</li>
+            <li>{t(isBinderType ? 'loc.ruleNoteKeep' : 'loc.ruleNoteCustom')}</li>
+            <li>{t('loc.ruleNoteShrink', { compartment: isBinderType ? t('loc.pageLower') : t('loc.rowLower') })}</li>
           </ul>
         </div>
 
-        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-          {t('loc.sortHint')}
-        </span>
-        <SortBuilder value={sortDraft} onChange={setSortDraft} />
+        {isBinderType ? <SortChoice value={sortDraft} onChange={setSortDraft} /> : (
+          <>
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+              {t('loc.sortHint')}
+            </span>
+            <SortBuilder value={sortDraft} onChange={setSortDraft} />
+          </>
+        )}
         <FilterBuilder value={filterDraft} onChange={setFilterDraft} setsList={setsList} fieldOptions={filterFieldOptions} />
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem' }}>

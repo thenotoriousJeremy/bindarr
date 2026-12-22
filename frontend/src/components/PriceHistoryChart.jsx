@@ -2,10 +2,11 @@ import { useState, useEffect, useMemo, Suspense } from 'react';
 import { lazyWithReload } from '../utils/lazyWithReload';
 import { useFx } from '../utils/useFx';
 import { useT } from '../utils/i18n';
+import { fetchJson } from '../utils/request';
 
-// recharts is the largest dependency in the app, and every view that can open a
-// card's inspector reaches this component, so the chart itself is code-split:
-// the header and range buttons draw at once and the plot follows.
+// Every view that can open a card's inspector reaches this component, so the
+// chart itself is code-split: the header and range buttons draw at once and the
+// plot follows.
 const PriceAreaChart = lazyWithReload(() => import('./charts/PriceAreaChart'));
 
 // Selectable chart windows. Default is 1 Year so price movement is visible; a
@@ -47,19 +48,16 @@ export default function PriceHistoryChart({
     (async () => {
       try {
         setLoading(true);
-        const response = await fetch(`/api/cards/${cardId}/price-history?range=${range}`);
-        if (response.ok) {
-          const json = await response.json();
-          if (!cancelled) {
-            setData(json.data ?? []);
-            setInsufficientHistory(!!json.insufficientHistory);
-            setCoverage({
-              spanDays: json.spanDays ?? 0,
-              windowDays: json.windowDays ?? null,
-              marketCount: json.marketCount ?? 0,
-              recordedCount: json.recordedCount ?? 0,
-            });
-          }
+        const { data: json } = await fetchJson(`/api/cards/${cardId}/price-history?range=${range}`);
+        if (!cancelled) {
+          setData(json.data ?? []);
+          setInsufficientHistory(!!json.insufficientHistory);
+          setCoverage({
+            spanDays: json.spanDays ?? 0,
+            windowDays: json.windowDays ?? null,
+            marketCount: json.marketCount ?? 0,
+            recordedCount: json.recordedCount ?? 0,
+          });
         }
       } catch (err) {
         console.error('Error fetching price history:', err);

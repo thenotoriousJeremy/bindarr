@@ -78,13 +78,28 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > release.keystore
             export BINDARR_KEYSTORE_FILE="$PWD/release.keystore"
-            ./gradlew bundleRelease assembleRelease
+            # Two runs: -PphoneAbisOnly is for the APK and must not reach the bundle.
+            ./gradlew bundleRelease
+            ./gradlew assembleRelease -PphoneAbisOnly
             echo "APK=frontend/android/app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_ENV"
             echo "AAB=frontend/android/app/build/outputs/bundle/release/app-release.aab" >> "$GITHUB_ENV"
           else
             echo "No keystore secret set — building a debug APK (installable, debug-signed)."
-            ./gradlew assembleDebug
+            ./gradlew assembleDebug -PphoneAbisOnly
             echo "APK=frontend/android/app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_ENV"
+          fi
+
+      # The APK is attached to the release as built: hold it to phone processors.
+      - name: Check the APK's processors
+        run: |
+          libs=$(unzip -Z1 "$GITHUB_WORKSPACE/$APK" | awk -F/ '$1 == "lib" { print $2 }' | sort -u)
+          echo "lib/ folders in the APK:"
+          echo "$libs"
+          if ! grep -qx 'arm64-v8a' <<< "$libs"; then
+            echo "::error::The APK has no arm64-v8a libraries."; exit 1
+          fi
+          if grep -q '^x86' <<< "$libs"; then
+            echo "::error::The APK carries x86 libraries; build it with -PphoneAbisOnly."; exit 1
           fi
 
       - uses: actions/upload-artifact@v7

@@ -45,6 +45,7 @@ const db = require('../db');
 const cardApi = require('../utils/cardApi');
 const { wantCards } = require('../utils/defaultWishlist');
 const { boardOf } = require('../utils/deckBoards');
+const { route, Refusal } = require('../utils/route');
 
 const router = express.Router();
 
@@ -95,75 +96,70 @@ async function rowsWhereIn(table, column, values) {
   return out;
 }
 
-router.get('/backup', async (req, res) => {
-  try {
-    const uid = req.user.id;
-    const locations = await db.all(`SELECT * FROM locations WHERE user_id = ?`, [uid]);
-    const compartments = await rowsWhereIn('compartments', 'location_id', locations.map(l => l.id));
-    const assignments = await rowsWhereIn('compartment_assignments', 'compartment_id', compartments.map(c => c.id));
-    const collection = await db.all(`SELECT * FROM collection WHERE user_id = ?`, [uid]);
-    const decks = await db.all(`SELECT * FROM decks WHERE user_id = ?`, [uid]);
-    const deckCards = await rowsWhereIn('deck_cards', 'deck_id', decks.map(d => d.id));
-    const notes = await db.all(`SELECT * FROM notes WHERE user_id = ?`, [uid]);
-    const sealedPurchases = await db.all(`SELECT * FROM sealed_purchases WHERE user_id = ?`, [uid]);
-    const sealedUnits = await rowsWhereIn('sealed_units', 'purchase_id', sealedPurchases.map(p => p.id));
-    // The recipes this account made, and the ones its purchases follow, whoever made
-    // them: recipes are shared, one per product (#168), and a restore maps each onto
-    // the server's own recipe for that product, or creates it where there is none.
-    const sealedTemplates = await db.all(
-      `SELECT * FROM sealed_templates
-        WHERE user_id = ? OR id IN (SELECT template_id FROM sealed_purchases WHERE user_id = ?)
-        ORDER BY id`,
-      [uid, uid]
-    );
-    const sealedComponents = await rowsWhereIn('sealed_template_components', 'template_id', sealedTemplates.map(t => t.id));
-    const lists = await db.all(`SELECT * FROM card_lists WHERE user_id = ?`, [uid]);
-    const listItems = await rowsWhereIn('card_list_items', 'list_id', lists.map(l => l.id));
-    // In the order they were made: a restore renumbers rows in file order, and the
-    // deal history breaks ties between deals made the same second by id.
-    const contacts = await db.all(`SELECT * FROM external_contacts WHERE user_id = ? ORDER BY id`, [uid]);
-    const deals = await db.all(`SELECT * FROM external_transactions WHERE user_id = ? ORDER BY id`, [uid]);
-    const dealItems = (await rowsWhereIn('external_transaction_items', 'transaction_id', deals.map(d => d.id)))
-      .sort((a, b) => a.id - b.id);
-    const tags = await db.all(`SELECT * FROM tags WHERE user_id = ? ORDER BY id`, [uid]);
-    const collectionTags = await rowsWhereIn('collection_tags', 'collection_id', collection.map(c => c.id));
-    const savedViews = await db.all(`SELECT * FROM saved_views WHERE user_id = ? ORDER BY position, id`, [uid]);
-    const events = await db.all(`SELECT * FROM collection_events WHERE user_id = ? ORDER BY id`, [uid]);
+router.get('/backup', route('Backup failed', async (req, res) => {
+  const uid = req.user.id;
+  const locations = await db.all(`SELECT * FROM locations WHERE user_id = ?`, [uid]);
+  const compartments = await rowsWhereIn('compartments', 'location_id', locations.map(l => l.id));
+  const assignments = await rowsWhereIn('compartment_assignments', 'compartment_id', compartments.map(c => c.id));
+  const collection = await db.all(`SELECT * FROM collection WHERE user_id = ?`, [uid]);
+  const decks = await db.all(`SELECT * FROM decks WHERE user_id = ?`, [uid]);
+  const deckCards = await rowsWhereIn('deck_cards', 'deck_id', decks.map(d => d.id));
+  const notes = await db.all(`SELECT * FROM notes WHERE user_id = ?`, [uid]);
+  const sealedPurchases = await db.all(`SELECT * FROM sealed_purchases WHERE user_id = ?`, [uid]);
+  const sealedUnits = await rowsWhereIn('sealed_units', 'purchase_id', sealedPurchases.map(p => p.id));
+  // The recipes this account made, and the ones its purchases follow, whoever made
+  // them: recipes are shared, one per product (#168), and a restore maps each onto
+  // the server's own recipe for that product, or creates it where there is none.
+  const sealedTemplates = await db.all(
+    `SELECT * FROM sealed_templates
+      WHERE user_id = ? OR id IN (SELECT template_id FROM sealed_purchases WHERE user_id = ?)
+      ORDER BY id`,
+    [uid, uid]
+  );
+  const sealedComponents = await rowsWhereIn('sealed_template_components', 'template_id', sealedTemplates.map(t => t.id));
+  const lists = await db.all(`SELECT * FROM card_lists WHERE user_id = ?`, [uid]);
+  const listItems = await rowsWhereIn('card_list_items', 'list_id', lists.map(l => l.id));
+  // In the order they were made: a restore renumbers rows in file order, and the
+  // deal history breaks ties between deals made the same second by id.
+  const contacts = await db.all(`SELECT * FROM external_contacts WHERE user_id = ? ORDER BY id`, [uid]);
+  const deals = await db.all(`SELECT * FROM external_transactions WHERE user_id = ? ORDER BY id`, [uid]);
+  const dealItems = (await rowsWhereIn('external_transaction_items', 'transaction_id', deals.map(d => d.id)))
+    .sort((a, b) => a.id - b.id);
+  const tags = await db.all(`SELECT * FROM tags WHERE user_id = ? ORDER BY id`, [uid]);
+  const collectionTags = await rowsWhereIn('collection_tags', 'collection_id', collection.map(c => c.id));
+  const savedViews = await db.all(`SELECT * FROM saved_views WHERE user_id = ? ORDER BY position, id`, [uid]);
+  const events = await db.all(`SELECT * FROM collection_events WHERE user_id = ? ORDER BY id`, [uid]);
 
-    // The cards those rows name, so the backup restores onto an install that has
-    // never cached them — a new phone, or a server that has never seen this game.
-    const cardIds = [...new Set([
-      ...collection.map(c => c.card_id), ...deckCards.map(d => d.card_id),
-      ...sealedComponents.map(c => c.card_id).filter(Boolean),
-      ...listItems.map(i => i.card_id),
-    ])];
-    const cards = await rowsWhereIn('card_cache', 'id', cardIds);
-    const priceHistory = await rowsWhereIn('price_history', 'card_id', cardIds);
-    const products = await rowsWhereIn('tcgplayer_product', 'card_id', cardIds);
+  // The cards those rows name, so the backup restores onto an install that has
+  // never cached them — a new phone, or a server that has never seen this game.
+  const cardIds = [...new Set([
+    ...collection.map(c => c.card_id), ...deckCards.map(d => d.card_id),
+    ...sealedComponents.map(c => c.card_id).filter(Boolean),
+    ...listItems.map(i => i.card_id),
+  ])];
+  const cards = await rowsWhereIn('card_cache', 'id', cardIds);
+  const priceHistory = await rowsWhereIn('price_history', 'card_id', cardIds);
+  const products = await rowsWhereIn('tcgplayer_product', 'card_id', cardIds);
 
-    const stamp = new Date().toISOString().slice(0, 10);
-    res.setHeader('Content-Disposition', `attachment; filename=bindarr_backup_${stamp}.json`);
-    res.json({
-      format: FORMAT,
-      version: VERSION,
-      app_version: require('../../package.json').version,
-      exported_at: new Date().toISOString(),
-      data: {
-        locations, compartments, compartment_assignments: assignments, collection,
-        decks, deck_cards: deckCards, notes,
-        sealed_templates: sealedTemplates, sealed_template_components: sealedComponents,
-        sealed_purchases: sealedPurchases, sealed_units: sealedUnits,
-        card_lists: lists, card_list_items: listItems,
-        external_contacts: contacts, external_transactions: deals, external_transaction_items: dealItems,
-        tags, collection_tags: collectionTags, saved_views: savedViews, collection_events: events,
-        card_cache: cards, price_history: priceHistory, tcgplayer_product: products,
-      },
-    });
-  } catch (error) {
-    console.error('Backup failed:', error);
-    res.status(500).json({ error: 'Backup failed' });
-  }
-});
+  const stamp = new Date().toISOString().slice(0, 10);
+  res.setHeader('Content-Disposition', `attachment; filename=bindarr_backup_${stamp}.json`);
+  res.json({
+    format: FORMAT,
+    version: VERSION,
+    app_version: require('../../package.json').version,
+    exported_at: new Date().toISOString(),
+    data: {
+      locations, compartments, compartment_assignments: assignments, collection,
+      decks, deck_cards: deckCards, notes,
+      sealed_templates: sealedTemplates, sealed_template_components: sealedComponents,
+      sealed_purchases: sealedPurchases, sealed_units: sealedUnits,
+      card_lists: lists, card_list_items: listItems,
+      external_contacts: contacts, external_transactions: deals, external_transaction_items: dealItems,
+      tags, collection_tags: collectionTags, saved_views: savedViews, collection_events: events,
+      card_cache: cards, price_history: priceHistory, tcgplayer_product: products,
+    },
+  });
+}));
 
 // Insert one row with only the columns this schema has (`shape`, from shapeOf),
 // overriding some. A reference the caller does not override would carry the
@@ -241,10 +237,9 @@ async function fetchMissingCards(ids, user) {
 
 // A refusal the client can act on, thrown from inside the transaction so that
 // nothing it already did is kept.
-const refusal = (status, code, message) => Object.assign(new Error(message), { clientStatus: status, code });
 
 // Counted against the import budget by server.js before the body is parsed.
-router.post('/backup/restore', async (req, res) => {
+router.post('/backup/restore', route('Restore failed. Nothing was changed.', async (req, res) => {
   const backup = req.body && req.body.backup;
   if (!isBackup(backup)) {
     return res.status(400).json({ error: 'Not a Bindarr backup file.' });
@@ -260,295 +255,290 @@ router.post('/backup/restore', async (req, res) => {
   const hasDeals = EXTERNAL_TABLES.some(t => Array.isArray(backup.data[t]));
   const has = (key) => Array.isArray(backup.data[key]);
 
-  try {
-    let fetchedCards = null;
-    if (!trusted) {
-      const uncached = await uncachedCardIds(referencedCardIds(list));
-      if (uncached.length > MAX_CARD_LOOKUPS) {
-        return res.status(413).json({
-          error: `This backup names ${uncached.length} cards this server has not seen, and a restore looks up at most ${MAX_CARD_LOOKUPS}. `
-            + 'An admin can restore it: an admin\'s restore takes the card data from the file.',
-          code: 'restore_too_many_cards',
-          params: { count: uncached.length, max: MAX_CARD_LOOKUPS },
-        });
-      }
-      fetchedCards = await fetchMissingCards(uncached, req.user);
+  let fetchedCards = null;
+  if (!trusted) {
+    const uncached = await uncachedCardIds(referencedCardIds(list));
+    if (uncached.length > MAX_CARD_LOOKUPS) {
+      return res.status(413).json({
+        error: `This backup names ${uncached.length} cards this server has not seen, and a restore looks up at most ${MAX_CARD_LOOKUPS}. `
+          + 'An admin can restore it: an admin\'s restore takes the card data from the file.',
+        code: 'restore_too_many_cards',
+        params: { count: uncached.length, max: MAX_CARD_LOOKUPS },
+      });
     }
-    const shape = {};
-    for (const t of RESTORED_TABLES) shape[t] = await shapeOf(t);
-    const counts = {};
-    const cardKnown = async (id) => !!(await db.get(`SELECT 1 FROM card_cache WHERE id = ?`, [id]));
+    fetchedCards = await fetchMissingCards(uncached, req.user);
+  }
+  const shape = {};
+  for (const t of RESTORED_TABLES) shape[t] = await shapeOf(t);
+  const counts = {};
+  const cardKnown = async (id) => !!(await db.get(`SELECT 1 FROM card_cache WHERE id = ?`, [id]));
 
-    await db.withTransaction(async () => {
-      // Replacing the account's sealed purchases deletes their units, and a unit
-      // another account has claimed is that account's box. sealed.js refuses to
-      // delete such a purchase; a restore, which deletes all of them, is refused
-      // for the same reason.
-      const claimedByOthers = await db.get(
-        `SELECT 1 FROM sealed_units u JOIN sealed_purchases p ON p.id = u.purchase_id
-          WHERE p.user_id = ? AND u.claimed_by_user_id IS NOT NULL AND u.claimed_by_user_id != ? LIMIT 1`,
-        [uid, uid]
-      );
-      if (claimedByOthers) {
-        throw refusal(409, 'restore_claimed_units',
-          'Some of your sealed purchases have units claimed by other users, and a restore would delete them. Nothing was changed.');
-      }
+  await db.withTransaction(async () => {
+    // Replacing the account's sealed purchases deletes their units, and a unit
+    // another account has claimed is that account's box. sealed.js refuses to
+    // delete such a purchase; a restore, which deletes all of them, is refused
+    // for the same reason.
+    const claimedByOthers = await db.get(
+      `SELECT 1 FROM sealed_units u JOIN sealed_purchases p ON p.id = u.purchase_id
+        WHERE p.user_id = ? AND u.claimed_by_user_id IS NOT NULL AND u.claimed_by_user_id != ? LIMIT 1`,
+      [uid, uid]
+    );
+    if (claimedByOthers) {
+      throw new Refusal(409,
+        'Some of your sealed purchases have units claimed by other users, and a restore would delete them. Nothing was changed.',
+        'restore_claimed_units');
+    }
 
-      // Shared card data first, from an admin's file only (top of this file): the
-      // collection's card_id references card_cache.
-      for (const row of trusted ? list('card_cache') : []) {
-        if (row && row.id) await insert(shape.card_cache, row, {}, 'INSERT OR IGNORE');
-      }
-      for (const row of trusted ? list('price_history') : []) {
-        if (row && row.card_id) await insert(shape.price_history, row, {}, 'INSERT OR IGNORE');
-      }
-      for (const row of trusted ? list('tcgplayer_product') : []) {
-        if (row && row.card_id) await insert(shape.tcgplayer_product, row, {}, 'INSERT OR IGNORE');
-      }
+    // Shared card data first, from an admin's file only (top of this file): the
+    // collection's card_id references card_cache.
+    for (const row of trusted ? list('card_cache') : []) {
+      if (row && row.id) await insert(shape.card_cache, row, {}, 'INSERT OR IGNORE');
+    }
+    for (const row of trusted ? list('price_history') : []) {
+      if (row && row.card_id) await insert(shape.price_history, row, {}, 'INSERT OR IGNORE');
+    }
+    for (const row of trusted ? list('tcgplayer_product') : []) {
+      if (row && row.card_id) await insert(shape.tcgplayer_product, row, {}, 'INSERT OR IGNORE');
+    }
 
-      // Then out with this account's own rows. Compartments and their filing rules
-      // go with their locations (ON DELETE CASCADE); deck cards with their decks;
-      // units with their purchases, list items with their lists, deal items with
-      // their deals. Not the recipes it made: those are shared (below).
-      await db.run(`DELETE FROM card_lists WHERE user_id = ?`, [uid]);
-      await db.run(`DELETE FROM collection WHERE user_id = ?`, [uid]);
-      await db.run(`DELETE FROM sealed_purchases WHERE user_id = ?`, [uid]);
-      await db.run(`DELETE FROM decks WHERE user_id = ?`, [uid]);
-      await db.run(`DELETE FROM notes WHERE user_id = ?`, [uid]);
-      await db.run(`DELETE FROM locations WHERE user_id = ?`, [uid]);
-      if (hasDeals) {
-        await db.run(`DELETE FROM external_transactions WHERE user_id = ?`, [uid]);
-        await db.run(`DELETE FROM external_contacts WHERE user_id = ?`, [uid]);
-      }
-      if (has('tags')) await db.run(`DELETE FROM tags WHERE user_id = ?`, [uid]);
-      if (has('saved_views')) await db.run(`DELETE FROM saved_views WHERE user_id = ?`, [uid]);
-      if (has('collection_events')) await db.run(`DELETE FROM collection_events WHERE user_id = ?`, [uid]);
+    // Then out with this account's own rows. Compartments and their filing rules
+    // go with their locations (ON DELETE CASCADE); deck cards with their decks;
+    // units with their purchases, list items with their lists, deal items with
+    // their deals. Not the recipes it made: those are shared (below).
+    await db.run(`DELETE FROM card_lists WHERE user_id = ?`, [uid]);
+    await db.run(`DELETE FROM collection WHERE user_id = ?`, [uid]);
+    await db.run(`DELETE FROM sealed_purchases WHERE user_id = ?`, [uid]);
+    await db.run(`DELETE FROM decks WHERE user_id = ?`, [uid]);
+    await db.run(`DELETE FROM notes WHERE user_id = ?`, [uid]);
+    await db.run(`DELETE FROM locations WHERE user_id = ?`, [uid]);
+    if (hasDeals) {
+      await db.run(`DELETE FROM external_transactions WHERE user_id = ?`, [uid]);
+      await db.run(`DELETE FROM external_contacts WHERE user_id = ?`, [uid]);
+    }
+    if (has('tags')) await db.run(`DELETE FROM tags WHERE user_id = ?`, [uid]);
+    if (has('saved_views')) await db.run(`DELETE FROM saved_views WHERE user_id = ?`, [uid]);
+    if (has('collection_events')) await db.run(`DELETE FROM collection_events WHERE user_id = ?`, [uid]);
 
-      const locMap = new Map();
-      for (const row of list('locations')) {
-        locMap.set(row.id, await insert(shape.locations, row, { user_id: uid }));
-      }
-      const compMap = new Map();
-      for (const row of list('compartments')) {
-        const locationId = locMap.get(row.location_id);
-        if (locationId == null) continue;
-        compMap.set(row.id, await insert(shape.compartments, row, { location_id: locationId }));
-      }
-      for (const row of list('compartment_assignments')) {
-        const compartmentId = compMap.get(row.compartment_id);
-        if (compartmentId == null) continue;
-        await insert(shape.compartment_assignments, row, { compartment_id: compartmentId }, 'INSERT OR IGNORE');
-      }
+    const locMap = new Map();
+    for (const row of list('locations')) {
+      locMap.set(row.id, await insert(shape.locations, row, { user_id: uid }));
+    }
+    const compMap = new Map();
+    for (const row of list('compartments')) {
+      const locationId = locMap.get(row.location_id);
+      if (locationId == null) continue;
+      compMap.set(row.id, await insert(shape.compartments, row, { location_id: locationId }));
+    }
+    for (const row of list('compartment_assignments')) {
+      const compartmentId = compMap.get(row.compartment_id);
+      if (compartmentId == null) continue;
+      await insert(shape.compartment_assignments, row, { compartment_id: compartmentId }, 'INSERT OR IGNORE');
+    }
 
-      // Sealed product before the collection, whose copies can name the unit they
-      // were opened from. A purchase that was itself opened out of another unit
-      // points at that unit, which only exists once every purchase's units do.
-      //
-      // Recipes first, which the purchases follow. A recipe is shared, one per
-      // product and game (#168), and other accounts' purchases follow it too, so a
-      // restore never deletes or changes one, whoever made it. Each recipe in the
-      // file is the server's own recipe for that product, by the identity its
-      // unique indexes give it, where there is one; only a product with none gets
-      // the file's recipe, components and all, as the restorer's.
-      const templateMap = new Map();
-      const createdTemplates = new Set();
-      for (const row of list('sealed_templates')) {
-        const game = row.game || 'pokemon';
-        const same = row.product_id != null
-          ? await db.get(`SELECT id FROM sealed_templates WHERE game = ? AND product_id = ?`, [game, row.product_id])
-          : await db.get(
-            `SELECT id FROM sealed_templates WHERE game = ? AND product_id IS NULL AND product_name = ? COLLATE NOCASE`,
-            [game, row.product_name]
-          );
-        if (same) {
-          templateMap.set(row.id, same.id);
-          continue;
-        }
-        templateMap.set(row.id, await insert(shape.sealed_templates, row, { user_id: uid, game }));
-        createdTemplates.add(row.id);
+    // Sealed product before the collection, whose copies can name the unit they
+    // were opened from. A purchase that was itself opened out of another unit
+    // points at that unit, which only exists once every purchase's units do.
+    //
+    // Recipes first, which the purchases follow. A recipe is shared, one per
+    // product and game (#168), and other accounts' purchases follow it too, so a
+    // restore never deletes or changes one, whoever made it. Each recipe in the
+    // file is the server's own recipe for that product, by the identity its
+    // unique indexes give it, where there is one; only a product with none gets
+    // the file's recipe, components and all, as the restorer's.
+    const templateMap = new Map();
+    const createdTemplates = new Set();
+    for (const row of list('sealed_templates')) {
+      const game = row.game || 'pokemon';
+      const same = row.product_id != null
+        ? await db.get(`SELECT id FROM sealed_templates WHERE game = ? AND product_id = ?`, [game, row.product_id])
+        : await db.get(
+          `SELECT id FROM sealed_templates WHERE game = ? AND product_id IS NULL AND product_name = ? COLLATE NOCASE`,
+          [game, row.product_name]
+        );
+      if (same) {
+        templateMap.set(row.id, same.id);
+        continue;
       }
-      for (const row of list('sealed_template_components')) {
-        if (!createdTemplates.has(row.template_id)) continue;   // an existing recipe keeps its own
-        if (row.card_id && !(await cardKnown(row.card_id))) continue;
-        await insert(shape.sealed_template_components, row, { template_id: templateMap.get(row.template_id) });
+      templateMap.set(row.id, await insert(shape.sealed_templates, row, { user_id: uid, game }));
+      createdTemplates.add(row.id);
+    }
+    for (const row of list('sealed_template_components')) {
+      if (!createdTemplates.has(row.template_id)) continue;   // an existing recipe keeps its own
+      if (row.card_id && !(await cardKnown(row.card_id))) continue;
+      await insert(shape.sealed_template_components, row, { template_id: templateMap.get(row.template_id) });
+    }
+    const purchaseMap = new Map();
+    for (const row of list('sealed_purchases')) {
+      purchaseMap.set(row.id, await insert(shape.sealed_purchases, row, {
+        user_id: uid,
+        template_id: row.template_id == null ? null : (templateMap.get(row.template_id) ?? null),
+        source_unit_id: null,
+      }));
+    }
+    // A unit's claim names an account on the install the file came from. Only
+    // the file owner's own claim means anything here, and it becomes the
+    // restorer's; any other is dropped. Copied as written, a member's file
+    // could put a box into whichever account it named.
+    const fileOwnerOf = new Map(list('sealed_purchases').map(p => [p && p.id, p && p.user_id]));
+    const unitMap = new Map();
+    for (const row of list('sealed_units')) {
+      const purchaseId = purchaseMap.get(row.purchase_id);
+      if (purchaseId == null) continue;
+      const fileOwner = fileOwnerOf.get(row.purchase_id);
+      const ownClaim = row.claimed_by_user_id != null && fileOwner != null && Number(row.claimed_by_user_id) === Number(fileOwner);
+      unitMap.set(row.id, await insert(shape.sealed_units, row, {
+        purchase_id: purchaseId,
+        claimed_by_user_id: ownClaim ? uid : null,
+      }));
+    }
+    for (const row of list('sealed_purchases')) {
+      const unitId = row.source_unit_id == null ? null : unitMap.get(row.source_unit_id);
+      if (unitId != null) await db.run(`UPDATE sealed_purchases SET source_unit_id = ? WHERE id = ?`, [unitId, purchaseMap.get(row.id)]);
+    }
+
+    // The account's outside deals, after the units their items name and before
+    // the copies, which name the item that brought them in. Which copy an item
+    // gave away or brought in is filled in once the copies are back, below.
+    const contactMap = new Map();
+    const dealMap = new Map();
+    const dealItemMap = new Map();
+    if (hasDeals) {
+      for (const row of list('external_contacts')) {
+        // Names are unique per account, ignoring case: a second "Sam" is the first.
+        const same = await db.get(`SELECT id FROM external_contacts WHERE user_id = ? AND name = ? COLLATE NOCASE`, [uid, row.name]);
+        contactMap.set(row.id, same ? same.id : await insert(shape.external_contacts, row, { user_id: uid }));
       }
-      const purchaseMap = new Map();
-      for (const row of list('sealed_purchases')) {
-        purchaseMap.set(row.id, await insert(shape.sealed_purchases, row, {
+      for (const row of list('external_transactions')) {
+        dealMap.set(row.id, await insert(shape.external_transactions, row, {
           user_id: uid,
-          template_id: row.template_id == null ? null : (templateMap.get(row.template_id) ?? null),
-          source_unit_id: null,
+          contact_id: row.contact_id == null ? null : (contactMap.get(row.contact_id) ?? null),
         }));
-      }
-      // A unit's claim names an account on the install the file came from. Only
-      // the file owner's own claim means anything here, and it becomes the
-      // restorer's; any other is dropped. Copied as written, a member's file
-      // could put a box into whichever account it named.
-      const fileOwnerOf = new Map(list('sealed_purchases').map(p => [p && p.id, p && p.user_id]));
-      const unitMap = new Map();
-      for (const row of list('sealed_units')) {
-        const purchaseId = purchaseMap.get(row.purchase_id);
-        if (purchaseId == null) continue;
-        const fileOwner = fileOwnerOf.get(row.purchase_id);
-        const ownClaim = row.claimed_by_user_id != null && fileOwner != null && Number(row.claimed_by_user_id) === Number(fileOwner);
-        unitMap.set(row.id, await insert(shape.sealed_units, row, {
-          purchase_id: purchaseId,
-          claimed_by_user_id: ownClaim ? uid : null,
-        }));
-      }
-      for (const row of list('sealed_purchases')) {
-        const unitId = row.source_unit_id == null ? null : unitMap.get(row.source_unit_id);
-        if (unitId != null) await db.run(`UPDATE sealed_purchases SET source_unit_id = ? WHERE id = ?`, [unitId, purchaseMap.get(row.id)]);
-      }
-
-      // The account's outside deals, after the units their items name and before
-      // the copies, which name the item that brought them in. Which copy an item
-      // gave away or brought in is filled in once the copies are back, below.
-      const contactMap = new Map();
-      const dealMap = new Map();
-      const dealItemMap = new Map();
-      if (hasDeals) {
-        for (const row of list('external_contacts')) {
-          // Names are unique per account, ignoring case: a second "Sam" is the first.
-          const same = await db.get(`SELECT id FROM external_contacts WHERE user_id = ? AND name = ? COLLATE NOCASE`, [uid, row.name]);
-          contactMap.set(row.id, same ? same.id : await insert(shape.external_contacts, row, { user_id: uid }));
-        }
-        for (const row of list('external_transactions')) {
-          dealMap.set(row.id, await insert(shape.external_transactions, row, {
-            user_id: uid,
-            contact_id: row.contact_id == null ? null : (contactMap.get(row.contact_id) ?? null),
-          }));
-        }
-        for (const row of list('external_transaction_items')) {
-          const dealId = dealMap.get(row.transaction_id);
-          if (dealId == null) continue;
-          dealItemMap.set(row.id, await insert(shape.external_transaction_items, row, {
-            transaction_id: dealId,
-            source_sealed_unit_id: row.source_sealed_unit_id == null ? null : (unitMap.get(row.source_sealed_unit_id) ?? null),
-          }));
-        }
-      }
-
-      // A copy whose card the backup could not supply would break the card_cache
-      // foreign key; it is skipped and counted rather than failing the restore.
-      //
-      // A backup from before the collection's wishlist was retired holds wanted
-      // cards as rows with list_type 'wishlist'. Those are not copies: they go on
-      // the default Wishlist below, once the backup's own lists are back.
-      let skipped = 0;
-      let copies = 0;
-      const wanted = [];
-      const copyMap = new Map();
-      for (const row of list('collection')) {
-        const known = await db.get(`SELECT 1 FROM card_cache WHERE id = ?`, [row.card_id]);
-        if (!known) { skipped++; continue; }
-        if (row.list_type === 'wishlist') {
-          wanted.push({ card_id: row.card_id, quantity: row.quantity, notes: row.notes, added_at: row.added_at });
-          continue;
-        }
-        copyMap.set(row.id, await insert(shape.collection, row, {
-          user_id: uid,
-          list_type: 'collection',
-          location_id: row.location_id == null ? null : (locMap.get(row.location_id) ?? null),
-          compartment_id: row.compartment_id == null ? null : (compMap.get(row.compartment_id) ?? null),
-          sealed_unit_id: row.sealed_unit_id == null ? null : (unitMap.get(row.sealed_unit_id) ?? null),
-          acquired_via_transfer_item_id: await ownReceipt('transfer', row.acquired_via_transfer_item_id, uid),
-          acquired_via_historical_trade_item_id: await ownReceipt('historical', row.acquired_via_historical_trade_item_id, uid),
-          acquired_via_external_item_id: hasDeals
-            ? (row.acquired_via_external_item_id == null ? null : (dealItemMap.get(row.acquired_via_external_item_id) ?? null))
-            : await ownReceipt('external', row.acquired_via_external_item_id, uid),
-        }));
-        copies++;
       }
       for (const row of list('external_transaction_items')) {
-        const itemId = dealItemMap.get(row.id);
-        const copyId = row.source_collection_id == null ? null : copyMap.get(row.source_collection_id);
-        if (itemId != null && copyId != null) {
-          await db.run(`UPDATE external_transaction_items SET source_collection_id = ? WHERE id = ?`, [copyId, itemId]);
-        }
-      }
-
-      // Tags, then which restored copies carry them. A backup without tags keeps the
-      // account's own (their copies, replaced above, carried them away).
-      const tagMap = new Map();
-      for (const row of list('tags')) {
-        if (!row || typeof row.name !== 'string') continue;
-        tagMap.set(row.id, await insert(shape.tags, row, { user_id: uid }));
-      }
-      for (const row of list('collection_tags')) {
-        const copyId = copyMap.get(row && row.collection_id);
-        const tagId = tagMap.get(row && row.tag_id);
-        if (copyId == null || tagId == null) continue;
-        await insert(shape.collection_tags, row, { collection_id: copyId, tag_id: tagId }, 'INSERT OR IGNORE');
-      }
-      for (const row of list('saved_views')) {
-        if (!row || typeof row.name !== 'string' || typeof row.config !== 'string') continue;
-        await insert(shape.saved_views, row, { user_id: uid }, 'INSERT OR IGNORE');
-      }
-      // A copy's history follows it to its new id. Events of copies the backup does
-      // not hold (deleted before it was made) have nothing to belong to and stay out;
-      // none of it can be undone across a restore, so the batches go.
-      for (const row of list('collection_events')) {
-        const copyId = copyMap.get(row && row.entry_id);
-        if (copyId == null) continue;
-        await insert(shape.collection_events, row, { user_id: uid, entry_id: copyId, batch_id: null });
-      }
-      const deckMap = new Map();
-      for (const row of list('decks')) {
-        deckMap.set(row.id, await insert(shape.decks, row, { user_id: uid }));
-      }
-      // A card's board comes back as it was. A backup from before sideboards has
-      // none, and every card in it was the main deck's; a board this schema does
-      // not know is read as the main deck rather than losing the card to the CHECK.
-      for (const row of list('deck_cards')) {
-        const deckId = deckMap.get(row.deck_id);
-        if (deckId == null || !(await cardKnown(row.card_id))) continue;
-        await insert(shape.deck_cards, row, { deck_id: deckId, board: boardOf(row.board) }, 'INSERT OR IGNORE');
-      }
-      // Lists after decks: a deck's missing-cards list points at the deck. Items
-      // naming a card the backup could not supply are skipped, as copies are.
-      const listMap = new Map();
-      for (const row of list('card_lists')) {
-        listMap.set(row.id, await insert(shape.card_lists, row, {
-          user_id: uid,
-          deck_id: row.deck_id == null ? null : (deckMap.get(row.deck_id) ?? null),
+        const dealId = dealMap.get(row.transaction_id);
+        if (dealId == null) continue;
+        dealItemMap.set(row.id, await insert(shape.external_transaction_items, row, {
+          transaction_id: dealId,
+          source_sealed_unit_id: row.source_sealed_unit_id == null ? null : (unitMap.get(row.source_sealed_unit_id) ?? null),
         }));
       }
-      for (const row of list('card_list_items')) {
-        const listId = listMap.get(row.list_id);
-        if (listId == null) continue;
-        if (!(await db.get(`SELECT 1 FROM card_cache WHERE id = ?`, [row.card_id]))) continue;
-        await insert(shape.card_list_items, row, { list_id: listId }, 'INSERT OR IGNORE');
-      }
-      const onWishlist = wanted.length ? await wantCards(uid, wanted) : null;
-      for (const row of list('notes')) {
-        await insert(shape.notes, row, { user_id: uid });
-      }
+    }
 
-      Object.assign(counts, {
-        cards: copies,
-        ...(onWishlist ? { wishlisted: onWishlist.added + onWishlist.merged } : {}),
-        skipped,
-        locations: locMap.size,
-        decks: deckMap.size,
-        lists: listMap.size,
-        notes: list('notes').length,
-        sealed: purchaseMap.size,
-        external_deals: dealMap.size,
-        ...(fetchedCards ? { fetched_cards: fetchedCards.fetched } : {}),
-      });
+    // A copy whose card the backup could not supply would break the card_cache
+    // foreign key; it is skipped and counted rather than failing the restore.
+    //
+    // A backup from before the collection's wishlist was retired holds wanted
+    // cards as rows with list_type 'wishlist'. Those are not copies: they go on
+    // the default Wishlist below, once the backup's own lists are back.
+    let skipped = 0;
+    let copies = 0;
+    const wanted = [];
+    const copyMap = new Map();
+    for (const row of list('collection')) {
+      const known = await db.get(`SELECT 1 FROM card_cache WHERE id = ?`, [row.card_id]);
+      if (!known) { skipped++; continue; }
+      if (row.list_type === 'wishlist') {
+        wanted.push({ card_id: row.card_id, quantity: row.quantity, notes: row.notes, added_at: row.added_at });
+        continue;
+      }
+      copyMap.set(row.id, await insert(shape.collection, row, {
+        user_id: uid,
+        list_type: 'collection',
+        location_id: row.location_id == null ? null : (locMap.get(row.location_id) ?? null),
+        compartment_id: row.compartment_id == null ? null : (compMap.get(row.compartment_id) ?? null),
+        sealed_unit_id: row.sealed_unit_id == null ? null : (unitMap.get(row.sealed_unit_id) ?? null),
+        acquired_via_transfer_item_id: await ownReceipt('transfer', row.acquired_via_transfer_item_id, uid),
+        acquired_via_historical_trade_item_id: await ownReceipt('historical', row.acquired_via_historical_trade_item_id, uid),
+        acquired_via_external_item_id: hasDeals
+          ? (row.acquired_via_external_item_id == null ? null : (dealItemMap.get(row.acquired_via_external_item_id) ?? null))
+          : await ownReceipt('external', row.acquired_via_external_item_id, uid),
+      }));
+      copies++;
+    }
+    for (const row of list('external_transaction_items')) {
+      const itemId = dealItemMap.get(row.id);
+      const copyId = row.source_collection_id == null ? null : copyMap.get(row.source_collection_id);
+      if (itemId != null && copyId != null) {
+        await db.run(`UPDATE external_transaction_items SET source_collection_id = ? WHERE id = ?`, [copyId, itemId]);
+      }
+    }
+
+    // Tags, then which restored copies carry them. A backup without tags keeps the
+    // account's own (their copies, replaced above, carried them away).
+    const tagMap = new Map();
+    for (const row of list('tags')) {
+      if (!row || typeof row.name !== 'string') continue;
+      tagMap.set(row.id, await insert(shape.tags, row, { user_id: uid }));
+    }
+    for (const row of list('collection_tags')) {
+      const copyId = copyMap.get(row && row.collection_id);
+      const tagId = tagMap.get(row && row.tag_id);
+      if (copyId == null || tagId == null) continue;
+      await insert(shape.collection_tags, row, { collection_id: copyId, tag_id: tagId }, 'INSERT OR IGNORE');
+    }
+    for (const row of list('saved_views')) {
+      if (!row || typeof row.name !== 'string' || typeof row.config !== 'string') continue;
+      await insert(shape.saved_views, row, { user_id: uid }, 'INSERT OR IGNORE');
+    }
+    // A copy's history follows it to its new id. Events of copies the backup does
+    // not hold (deleted before it was made) have nothing to belong to and stay out;
+    // none of it can be undone across a restore, so the batches go.
+    for (const row of list('collection_events')) {
+      const copyId = copyMap.get(row && row.entry_id);
+      if (copyId == null) continue;
+      await insert(shape.collection_events, row, { user_id: uid, entry_id: copyId, batch_id: null });
+    }
+    const deckMap = new Map();
+    for (const row of list('decks')) {
+      deckMap.set(row.id, await insert(shape.decks, row, { user_id: uid }));
+    }
+    // A card's board comes back as it was. A backup from before sideboards has
+    // none, and every card in it was the main deck's; a board this schema does
+    // not know is read as the main deck rather than losing the card to the CHECK.
+    for (const row of list('deck_cards')) {
+      const deckId = deckMap.get(row.deck_id);
+      if (deckId == null || !(await cardKnown(row.card_id))) continue;
+      await insert(shape.deck_cards, row, { deck_id: deckId, board: boardOf(row.board) }, 'INSERT OR IGNORE');
+    }
+    // Lists after decks: a deck's missing-cards list points at the deck. Items
+    // naming a card the backup could not supply are skipped, as copies are.
+    const listMap = new Map();
+    for (const row of list('card_lists')) {
+      listMap.set(row.id, await insert(shape.card_lists, row, {
+        user_id: uid,
+        deck_id: row.deck_id == null ? null : (deckMap.get(row.deck_id) ?? null),
+      }));
+    }
+    for (const row of list('card_list_items')) {
+      const listId = listMap.get(row.list_id);
+      if (listId == null) continue;
+      if (!(await db.get(`SELECT 1 FROM card_cache WHERE id = ?`, [row.card_id]))) continue;
+      await insert(shape.card_list_items, row, { list_id: listId }, 'INSERT OR IGNORE');
+    }
+    const onWishlist = wanted.length ? await wantCards(uid, wanted) : null;
+    for (const row of list('notes')) {
+      await insert(shape.notes, row, { user_id: uid });
+    }
+
+    Object.assign(counts, {
+      cards: copies,
+      ...(onWishlist ? { wishlisted: onWishlist.added + onWishlist.merged } : {}),
+      skipped,
+      locations: locMap.size,
+      decks: deckMap.size,
+      lists: listMap.size,
+      notes: list('notes').length,
+      sealed: purchaseMap.size,
+      external_deals: dealMap.size,
+      ...(fetchedCards ? { fetched_cards: fetchedCards.fetched } : {}),
     });
+  });
 
-    // The in-memory set order compartment sorting reads may now be missing sets
-    // the restored cards belong to; cheap to reload.
-    await require('../utils/compartmentSort').loadSetsCache(db).catch(() => {});
-    res.json({ message: 'Backup restored', ...counts });
-  } catch (error) {
-    if (error.clientStatus) return res.status(error.clientStatus).json({ error: error.message, code: error.code });
-    console.error('Restore failed:', error);
-    res.status(500).json({ error: 'Restore failed. Nothing was changed.' });
-  }
-});
+  // The in-memory set order compartment sorting reads may now be missing sets
+  // the restored cards belong to; cheap to reload.
+  await require('../utils/compartmentSort').loadSetsCache(db).catch(() => {});
+  res.json({ message: 'Backup restored', ...counts });
+}));
 
 module.exports = router;
 module.exports.FORMAT = FORMAT;

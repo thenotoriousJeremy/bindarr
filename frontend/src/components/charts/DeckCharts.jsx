@@ -1,64 +1,46 @@
-import { ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
+import BarChart from './BarChart';
+import Donut from './Donut';
+import { useT } from '../../utils/i18n';
 
-// The deck analytics plots, in their own module so recharts is fetched when a
+// The deck analytics plots, in their own module so they are fetched when a
 // deck's stats are first drawn instead of with the deck list. Each one fills the
 // sized box its caller wraps it in.
 
-// Themed: a fixed dark box under --text-strong was unreadable in the light theme.
-const TOOLTIP_STYLE = { background: 'var(--bg-secondary)', border: '1px solid var(--border-glass)', borderRadius: '4px', fontSize: '0.8rem', color: 'var(--text-strong)' };
-
 export function CostCurveBars({ data }) {
+  const { t } = useT();
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
-        <XAxis dataKey="cost" stroke="var(--text-muted)" fontSize={10} tickLine={false} />
-        <YAxis stroke="var(--text-muted)" fontSize={10} tickLine={false} />
-        <Tooltip contentStyle={TOOLTIP_STYLE} />
-        <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-      </BarChart>
-    </ResponsiveContainer>
+    <BarChart
+      items={data.map(d => ({ name: d.cost, label: d.cost, value: d.count }))}
+      label={t('deck.costCurve')}
+      color="var(--accent-blue)"
+      whole
+    />
   );
 }
 
 // `colors` is shared with the legend the caller draws beside it.
 export function SupertypeDonut({ data, colors }) {
+  const { t } = useT();
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <PieChart>
-        <Pie
-          data={data}
-          cx="50%"
-          cy="50%"
-          innerRadius={50}
-          outerRadius={70}
-          paddingAngle={3}
-          dataKey="value"
-        >
-          {data.map((entry, index) => (
-            <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />
-          ))}
-        </Pie>
-        <Tooltip contentStyle={TOOLTIP_STYLE} />
-      </PieChart>
-    </ResponsiveContainer>
+    <Donut
+      items={data.map((d, i) => ({ name: d.name, value: d.value, color: colors[i % colors.length] }))}
+      label={t('deck.supertypeBreakdown')}
+      innerRadius={50}
+      outerRadius={70}
+    />
   );
 }
 
 // Each datum brings its own `color` (deck/DeckStats, from utils/cardColors), so
 // its label can be translated without losing it.
 export function TypeBars({ data }) {
+  const { t } = useT();
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
-        <XAxis dataKey="name" stroke="var(--text-muted)" fontSize={10} tickLine={false} />
-        <YAxis stroke="var(--text-muted)" fontSize={10} tickLine={false} />
-        <Tooltip contentStyle={TOOLTIP_STYLE} />
-        <Bar dataKey="value" fill="var(--accent-yellow)" radius={[4, 4, 0, 0]}>
-          {data.map((entry, idx) => (
-            <Cell key={`cell-${idx}`} fill={entry.color || 'var(--accent-yellow)'} />
-          ))}
-        </Bar>
-      </BarChart>
-    </ResponsiveContainer>
+    <BarChart
+      items={data.map(d => ({ name: d.name, label: d.name, value: d.value, color: d.color }))}
+      label={t('dash.cards')}
+      color="var(--accent-yellow)"
+      whole
+    />
   );
 }

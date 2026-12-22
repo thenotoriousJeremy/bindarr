@@ -2,7 +2,7 @@
 // module so the split route files (collection, storage, importExport) never have
 // to import each other.
 const db = require('../db');
-const { FilingPlan, compartmentLabel, isBinderType, locationAcceptsCard } = require('./compartmentSort');
+const { FilingPlan, compartmentLabel, isBinderType, locationAcceptsCard, stackKey } = require('./compartmentSort');
 
 // Default compartment plan by container type — used when a caller doesn't
 // specify one at creation time (see POST /locations).
@@ -105,8 +105,24 @@ async function ownedLocation(locationId, userId) {
 
 async function ownedCompartment(compartmentId, userId) {
   return db.get(`
-    SELECT cp.id, cp.location_id FROM compartments cp JOIN locations l ON l.id = cp.location_id
+    SELECT cp.id, cp.location_id, cp.capacity, l.type, l.sort_order, l.allow_stacking
+    FROM compartments cp JOIN locations l ON l.id = cp.location_id
     WHERE cp.id = ? AND l.user_id = ?`, [compartmentId, userId]);
+}
+
+// The position a copy takes on a page of a binder that keeps pockets, when the
+// page is named and the pocket is not: its own stack's, else the first empty one,
+// else null.
+async function emptyPocket(page, copy, userId) {
+  const there = await db.all(
+    `SELECT card_id, printing, language, position FROM collection WHERE compartment_id = ? AND user_id = ?`,
+    [page.id, userId]
+  );
+  const twin = page.allow_stacking && there.find(o => o.position >= 1000 && stackKey(o) === stackKey(copy));
+  if (twin) return twin.position;
+  const used = new Set(there.map(o => Math.floor(o.position / 1000)));
+  for (let pocket = 1; pocket <= page.capacity; pocket++) if (!used.has(pocket)) return pocket * 1000;
+  return null;
 }
 
 async function describePlacement(database, entryId, userId) {
@@ -340,6 +356,7 @@ module.exports = {
   describePlacement,
   ownedLocation,
   ownedCompartment,
+  emptyPocket,
   normalizeRuleConfig,
   setStackQuantity,
   reconcileIdenticalRows,

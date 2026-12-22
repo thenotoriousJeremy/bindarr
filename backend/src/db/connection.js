@@ -77,10 +77,20 @@ const dbConnection = new sqlite3.Database(dbPath, (err) => {
   const pragmas = ['PRAGMA busy_timeout = 5000', 'PRAGMA foreign_keys = ON', 'PRAGMA journal_mode = WAL'];
   const next = (i) => {
     if (i === pragmas.length) return settleOpen();
-    dbConnection.run(pragmas[i], (pragmaErr) => {
-      if (!pragmaErr) return next(i + 1);
-      console.error(`Error configuring database (${pragmas[i]}):`, pragmaErr.message);
-      settleOpen(pragmaErr);
+    dbConnection.get(pragmas[i], (pragmaErr, row) => {
+      if (pragmaErr) {
+        console.error(`Error configuring database (${pragmas[i]}):`, pragmaErr.message);
+        return settleOpen(pragmaErr);
+      }
+      // In WAL mode NORMAL syncs at checkpoints rather than at every commit, which
+      // is most of what a small write costs (9-19 ms down to 0.1 ms on one PC). A
+      // power cut can then lose the last few commits, never damage the file, and a
+      // crash of this process loses nothing. That promise holds for WAL only, so
+      // this waits for SQLite to say it is in it: a disk that cannot do WAL answers
+      // with another mode, and the phone's driver (deviceSqlite.js), where the
+      // platform picks the mode, answers with nothing.
+      if (row && row.journal_mode === 'wal') pragmas.push('PRAGMA synchronous = NORMAL');
+      next(i + 1);
     });
   };
   next(0);

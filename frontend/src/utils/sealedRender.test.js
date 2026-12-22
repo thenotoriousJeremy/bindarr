@@ -1,0 +1,42 @@
+// The sealed forms show money in the chosen currency, through Vite's SSR loader
+// and react-dom/server as in renderSmoke.test.js. No rates are loaded in a first
+// paint, which is also the case where a dollar amount must keep its sign.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { installBrowserGlobals, startRenderer } from './renderHarness.js';
+
+installBrowserGlobals();
+
+let renderer;
+before(async () => { renderer = await startRenderer(); });
+after(async () => { await renderer?.close(); });
+
+async function html(path, props, currency) {
+  localStorage.setItem('bindarr_currency', currency);
+  const { default: Component } = await renderer.load(path);
+  return renderer.render(Component, props).replace(/<!-- -->/g, '');
+}
+
+const purchase = { id: 1, product_name: 'Booster Box', game: 'pokemon', quantity: 1, unit_price: 100, market_value: 12 };
+const form = (source, currency) => html('/src/components/SealedPurchaseForm.jsx',
+  { initial: { ...purchase, market_value_source: source }, onSaved() {}, onCancel() {} }, currency);
+
+test('a value typed by hand is in the chosen currency', async () => {
+  const out = await form('manual', 'EUR');
+  assert.match(out, />€</);
+  assert.match(out, /value="12"/);
+  assert.doesNotMatch(out, /\$/);
+});
+
+test('a TCGplayer value that cannot be converted stays in dollars', async () => {
+  const out = await form('tcgcsv', 'EUR');
+  assert.match(out, /From TCGplayer: \$12\.00/);
+  assert.doesNotMatch(out, /value="12"/);
+  assert.match(await form('tcgcsv', 'USD'), /value="12"/);
+});
+
+test('the price splitter asks for the total in the chosen currency', async () => {
+  const out = await html('/src/components/PackPriceSplitter.jsx', { entryIds: [1], showToast() {} }, 'GBP');
+  assert.match(out, /£/);
+  assert.doesNotMatch(out, /\$/);
+});

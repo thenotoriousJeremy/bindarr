@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import { X, Search, ArrowLeft, PackageOpen } from 'lucide-react';
 import Modal from './Modal';
 import { useT } from '../utils/i18n';
+import { failureText } from '../utils/apiError';
+import { fetchJson, sendJson } from '../utils/request';
+import './deck/DeckEditor.css';
 
 // Import a preconstructed Magic deck or a Secret Lair drop, by name, from
 // MTGJSON's deck lists (routes/precons.js): pick one, check what is in it, then
@@ -39,14 +42,12 @@ export default function PreconImportModal({ onClose, showToast, onImported, init
       setLoading(true);
       try {
         const params = new URLSearchParams({ q, type, set: setCode, limit: '100' });
-        const res = await fetch(`/api/precons?${params}`);
-        const body = await res.json().catch(() => ({}));
+        const { data } = await fetchJson(`/api/precons?${params}`);
         if (cancelled) return;
-        if (!res.ok) throw new Error(body.error || t('precon.errList'));
-        setResults(body);
+        setResults(data);
         setError(null);
       } catch (err) {
-        if (!cancelled) setError(err.message || t('precon.errList'));
+        if (!cancelled) setError(failureText(t, err, 'precon.errList'));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -58,9 +59,8 @@ export default function PreconImportModal({ onClose, showToast, onImported, init
   // card, so it is not offered.
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/locations')
-      .then(r => (r.ok ? r.json() : []))
-      .then(rows => { if (!cancelled) setLocations((Array.isArray(rows) ? rows : []).filter(l => !l.game || l.game === 'any' || l.game === 'mtg')); })
+    fetchJson('/api/locations')
+      .then(({ data }) => { if (!cancelled) setLocations((Array.isArray(data) ? data : []).filter(l => !l.game || l.game === 'any' || l.game === 'mtg')); })
       .catch(() => {});
     return () => { cancelled = true; };
   }, []);
@@ -69,14 +69,9 @@ export default function PreconImportModal({ onClose, showToast, onImported, init
     if (!selected) { setDeck(null); return undefined; }
     let cancelled = false;
     setDeck(null);
-    fetch(`/api/precons/deck?file=${encodeURIComponent(selected)}`)
-      .then(async r => {
-        const body = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(body.error || t('precon.errDeck'));
-        return body;
-      })
-      .then(body => { if (!cancelled) { setDeck(body); setDeckName(body.name); setError(null); } })
-      .catch(err => { if (!cancelled) setError(err.message); });
+    fetchJson(`/api/precons/deck?file=${encodeURIComponent(selected)}`)
+      .then(({ data }) => { if (!cancelled) { setDeck(data); setDeckName(data.name); setError(null); } })
+      .catch(err => { if (!cancelled) setError(failureText(t, err, 'precon.errDeck')); });
     return () => { cancelled = true; };
   }, [selected, t]);
 
@@ -85,27 +80,20 @@ export default function PreconImportModal({ onClose, showToast, onImported, init
   const runImport = async () => {
     setImporting(true);
     try {
-      const res = await fetch('/api/precons/import', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          file: selected,
-          mode,
-          location_id: mode !== 'deck' && locationId ? Number(locationId) : null,
-          deck_name: mode !== 'collection' ? deckName : undefined,
-        }),
+      const { data } = await sendJson('/api/precons/import', 'POST', {
+        file: selected,
+        mode,
+        location_id: mode !== 'deck' && locationId ? Number(locationId) : null,
+        deck_name: mode !== 'collection' ? deckName : undefined,
       });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(body.error || t('precon.errImport'));
-        if (body.unresolved) setResult({ added: 0, unplaced: 0, deck: null, unresolved: body.unresolved, failed: true });
-        return;
-      }
-      setResult(body);
+      setResult(data);
       showToast(t('precon.imported', { name: deck ? deck.name : selected }));
       if (onImported) onImported();
     } catch (err) {
-      setError(err.message || t('precon.errImport'));
+      setError(failureText(t, err, 'precon.errImport'));
+      // None of its cards could be found: which ones.
+      const unresolved = err.body?.unresolved;
+      if (unresolved) setResult({ added: 0, unplaced: 0, deck: null, unresolved, failed: true });
     } finally {
       setImporting(false);
     }
@@ -117,15 +105,15 @@ export default function PreconImportModal({ onClose, showToast, onImported, init
 
   return (
     <Modal onClose={onClose} label={t('precon.title')} dirty={!!selected}
-      className="glass-panel" style={{ width: '620px', maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      className="glass-panel deck-dialog" style={{ width: '620px', maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           {selected && (
-            <button type="button" className="btn btn-secondary btn-icon-only" onClick={back} aria-label={t('common.back')} title={t('common.back')} style={{ width: '28px', height: '28px', padding: 0 }}>
+            <button type="button" className="btn btn-secondary btn-icon-only" onClick={back} aria-label={t('common.back')} title={t('common.back')} style={{ width: '32px', height: '32px', padding: 0 }}>
               <ArrowLeft size={15} />
             </button>
           )}
           <h3 style={{ margin: 0, flex: 1 }}>{t('precon.title')}</h3>
-          <button type="button" className="btn btn-secondary btn-icon-only" onClick={onClose} aria-label={t('common.close')} style={{ width: '28px', height: '28px', padding: 0 }}><X size={15} /></button>
+          <button type="button" className="btn btn-secondary btn-icon-only" onClick={onClose} aria-label={t('common.close')} style={{ width: '32px', height: '32px', padding: 0 }}><X size={15} /></button>
         </div>
 
         {error && <div style={{ fontSize: '0.8rem', color: 'var(--accent-red)' }}>{error}</div>}
@@ -133,7 +121,7 @@ export default function PreconImportModal({ onClose, showToast, onImported, init
         {!selected && (
           <>
             <p style={{ ...muted, margin: 0 }}>{t('precon.hint')}</p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1.4fr) minmax(70px, 0.6fr)', gap: '0.5rem' }}>
+            <div className="deck-precon-filters" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1.4fr) minmax(70px, 0.6fr)', gap: '0.5rem' }}>
               <div style={{ position: 'relative' }}>
                 <input type="text" className="input-control" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('precon.searchPlaceholder')}
                   aria-label={t('precon.searchPlaceholder')} style={{ width: '100%', paddingLeft: '2.2rem' }} autoFocus />
@@ -178,8 +166,8 @@ export default function PreconImportModal({ onClose, showToast, onImported, init
                     <div key={`${b}-${i}`} style={{ display: 'flex', gap: '0.4rem', color: 'var(--text-primary)' }}>
                       <span style={{ width: '1.8rem', textAlign: 'right', color: 'var(--text-muted)' }}>{c.count}</span>
                       <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
-                      {(c.isFoil || c.isEtched) && <span style={{ fontSize: '0.65rem', color: 'var(--accent-yellow)' }}>{t('precon.foil')}</span>}
-                      <code style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{c.setCode} {c.number}</code>
+                      {(c.isFoil || c.isEtched) && <span style={{ fontSize: '0.75rem', color: 'var(--accent-yellow)' }}>{t('precon.foil')}</span>}
+                      <code style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{c.setCode} {c.number}</code>
                     </div>
                   ))}
                 </div>
@@ -232,7 +220,7 @@ export default function PreconImportModal({ onClose, showToast, onImported, init
                 <div style={{ color: 'var(--accent-yellow)', marginBottom: '0.25rem' }}>{t('precon.resultUnresolved', { count: result.unresolved.length })}</div>
                 <div style={{ maxHeight: '25vh', overflowY: 'auto' }}>
                   {result.unresolved.map((u, i) => (
-                    <div key={i} style={{ color: 'var(--text-secondary)' }}>{u.count} {u.name} <code style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{u.set} {u.number}</code></div>
+                    <div key={i} style={{ color: 'var(--text-secondary)' }}>{u.count} {u.name} <code style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{u.set} {u.number}</code></div>
                   ))}
                 </div>
               </div>

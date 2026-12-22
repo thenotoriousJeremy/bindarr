@@ -8,10 +8,10 @@
 // contains everything.
 //
 // Which games exist at all is not decided here: it is shared/games.json, the one
-// registry the backend reads too (this imports its ESM twin, shared/games.js, so
-// the bare-Node tests can load it). Each entry carries its value and labels plus
+// registry the backend reads too (the import attribute is what lets the bare-Node
+// tests load it). Each entry carries its value and labels plus
 // what the game supports — see gameInfo below.
-import GAME_TABLE from '../../../shared/games.js';
+import GAME_TABLE from '../../../shared/games.json' with { type: 'json' };
 
 // A game marked `nativeApp: false` is left out of the store-distributed native
 // app. Riftbound is: Riot's fan policy (Legal Jibber Jabber, section 3) does not

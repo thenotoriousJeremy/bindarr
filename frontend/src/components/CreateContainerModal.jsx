@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X, BookOpen, Box, Package, Award, LayoutGrid, Layers, Archive, HelpCircle, ArrowLeft, ArrowRight } from 'lucide-react';
 import { SortBuilder, FilterBuilder } from './SortFilterBuilder';
 import PageColumnsSelect from './PageColumnsSelect';
+import SortChoice from './storage/SortChoice';
 import { isBinderType, containerTypeKey } from '../utils/cardOptions';
 import Modal from './Modal';
 import { gameOptions, showGamePicker } from '../utils/games';
@@ -87,7 +88,7 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
           {STEPS.map((s, i) => (
             <div key={s} style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
               <div style={{ height: '4px', borderRadius: '2px', background: i <= step ? 'var(--accent-red)' : 'var(--border-glass)' }} />
-              <span style={{ fontSize: '0.6rem', color: i === step ? '#fff' : 'var(--text-muted)', fontWeight: i === step ? 800 : 600 }}>{i + 1}. {t(`container.step.${s}`)}</span>
+              <span style={{ fontSize: '0.75rem', color: i === step ? 'var(--text-strong)' : 'var(--text-muted)', fontWeight: i === step ? 800 : 600 }}>{i + 1}. {t(`container.step.${s}`)}</span>
             </div>
           ))}
         </div>
@@ -109,9 +110,10 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
                 }}
               >
                 <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 800, fontSize: '0.8rem' }}>
-                  <meta.icon size={16} /> {typeLabel(meta)}
+                  <meta.icon size={16} style={{ flexShrink: 0 }} />
+                  <span style={{ minWidth: 0 }}>{typeLabel(meta)}</span>
                 </span>
-                <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', lineHeight: 1.3 }}>{t(`container.blurb.${containerTypeKey(meta.type)}`)}</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.3 }}>{t(`container.blurb.${containerTypeKey(meta.type)}`)}</span>
               </button>
             ))}
           </div>
@@ -162,14 +164,14 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
         )}
 
         {/* Step 3: Sort */}
-        {step === 2 && (
+        {step === 2 && (isBinderType(type) ? <SortChoice value={sortDraft} onChange={setSortDraft} /> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)', margin: 0 }}>
               {t('container.sortHint')}
             </p>
             <SortBuilder value={sortDraft} onChange={setSortDraft} />
           </div>
-        )}
+        ))}
 
         {/* Step 4: Filing rules */}
         {step === 3 && (

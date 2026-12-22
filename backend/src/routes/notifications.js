@@ -3,6 +3,7 @@ const db = require('../db');
 const notify = require('../notify');
 const { checkUrl, allowPrivate, needsLookup } = require('../utils/notifyGuard');
 const { CHANNEL_TYPES } = require('../utils/notifyPayloads');
+const { route } = require('../utils/route');
 
 const router = express.Router();
 
@@ -92,31 +93,26 @@ async function wishlistSupported() {
   return !!(await db.get(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'card_list_items'`));
 }
 
-router.get('/', async (req, res) => {
-  try {
-    const prefsRow = await db.get(`SELECT * FROM notification_prefs WHERE user_id = ?`, [req.user.id]);
-    const prefs = { ...notify.DEFAULT_PREFS, ...(prefsRow || {}) };
-    delete prefs.user_id;
-    res.json({
-      channels: (await loadChannels(req.user.id)).map(publicChannel),
-      prefs: {
-        price_enabled: !!prefs.price_enabled,
-        price_pct: prefs.price_pct,
-        price_abs: prefs.price_abs,
-        min_price: prefs.min_price,
-        include_wishlist: !!prefs.include_wishlist,
-      },
-      types: CHANNEL_TYPES,
-      allow_private: allowPrivate(),
-      wishlist_lists: await wishlistSupported(),
-    });
-  } catch (error) {
-    console.error('Failed to load notification settings:', error);
-    res.status(500).json({ error: 'Failed to load notification settings' });
-  }
-});
+router.get('/', route('Failed to load notification settings', async (req, res) => {
+  const prefsRow = await db.get(`SELECT * FROM notification_prefs WHERE user_id = ?`, [req.user.id]);
+  const prefs = { ...notify.DEFAULT_PREFS, ...(prefsRow || {}) };
+  delete prefs.user_id;
+  res.json({
+    channels: (await loadChannels(req.user.id)).map(publicChannel),
+    prefs: {
+      price_enabled: !!prefs.price_enabled,
+      price_pct: prefs.price_pct,
+      price_abs: prefs.price_abs,
+      min_price: prefs.min_price,
+      include_wishlist: !!prefs.include_wishlist,
+    },
+    types: CHANNEL_TYPES,
+    allow_private: allowPrivate(),
+    wishlist_lists: await wishlistSupported(),
+  });
+}));
 
-router.post('/channels', async (req, res) => {
+router.post('/channels', route('Failed to create notification channel', async (req, res) => {
   const b = req.body || {};
   const type = String(b.type || '');
   if (!CHANNEL_TYPES.includes(type)) return res.status(400).json({ error: 'Unknown channel type' });
@@ -124,114 +120,94 @@ router.post('/channels', async (req, res) => {
   if (type === 'ntfy' && !/^[A-Za-z0-9_-]{1,64}$/.test(topic)) {
     return res.status(400).json({ error: 'An ntfy topic is 1–64 letters, digits, - or _.' });
   }
-  try {
-    const { n } = await db.get(`SELECT COUNT(*) AS n FROM notification_channels WHERE user_id = ?`, [req.user.id]);
-    if (n >= MAX_CHANNELS) return res.status(400).json({ error: `At most ${MAX_CHANNELS} channels.` });
-    if (needsLookup(b.url) && !underLimit(lookupCalls, req.user.id)) {
-      return res.status(429).json({ error: TOO_MANY_LOOKUPS });
-    }
-    let url;
-    try {
-      url = await checkDestination(type, b.url);
-    } catch (err) {
-      return res.status(400).json({ error: err.message });
-    }
-    const token = cleanText(b.token, 512) || null;
-    const { lastID } = await db.run(
-      `INSERT INTO notification_channels (user_id, type, name, url, topic, token, enabled, events_price, events_admin)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [req.user.id, type, cleanText(b.name, 80) || null, url, type === 'ntfy' ? topic : null,
-        type === 'discord' ? null : token,
-        flag(b.enabled !== false), flag(b.events_price !== false),
-        // Instance failures are only ever sent to admins; a member's channel
-        // never subscribes to them.
-        flag(req.user.role === 'admin' && b.events_admin !== false)]
-    );
-    const row = (await loadChannels(req.user.id)).find(c => c.id === lastID);
-    res.status(201).json(publicChannel(row));
-  } catch (error) {
-    console.error('Failed to create notification channel:', error);
-    res.status(500).json({ error: 'Failed to create notification channel' });
+  const { n } = await db.get(`SELECT COUNT(*) AS n FROM notification_channels WHERE user_id = ?`, [req.user.id]);
+  if (n >= MAX_CHANNELS) return res.status(400).json({ error: `At most ${MAX_CHANNELS} channels.` });
+  if (needsLookup(b.url) && !underLimit(lookupCalls, req.user.id)) {
+    return res.status(429).json({ error: TOO_MANY_LOOKUPS });
   }
-});
+  let url;
+  try {
+    url = await checkDestination(type, b.url);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+  const token = cleanText(b.token, 512) || null;
+  const { lastID } = await db.run(
+    `INSERT INTO notification_channels (user_id, type, name, url, topic, token, enabled, events_price, events_admin)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [req.user.id, type, cleanText(b.name, 80) || null, url, type === 'ntfy' ? topic : null,
+      type === 'discord' ? null : token,
+      flag(b.enabled !== false), flag(b.events_price !== false),
+      // Instance failures are only ever sent to admins; a member's channel
+      // never subscribes to them.
+      flag(req.user.role === 'admin' && b.events_admin !== false)]
+  );
+  const row = (await loadChannels(req.user.id)).find(c => c.id === lastID);
+  res.status(201).json(publicChannel(row));
+}));
 
 // Partial update. A secret is replaced only when a new value is sent; an empty or
 // missing url/token keeps the stored one (the client never has it to send back).
 // clear_token removes the token.
-router.put('/channels/:id', async (req, res) => {
+router.put('/channels/:id', route('Failed to update notification channel', async (req, res) => {
   const b = req.body || {};
-  try {
-    const ch = await ownChannel(req);
-    if (!ch) return res.status(404).json({ error: 'Channel not found' });
-    const sets = [];
-    const vals = [];
-    if (b.name !== undefined) { sets.push('name = ?'); vals.push(cleanText(b.name, 80) || null); }
-    if (b.url) {
-      if (needsLookup(b.url) && !underLimit(lookupCalls, req.user.id)) {
-        return res.status(429).json({ error: TOO_MANY_LOOKUPS });
-      }
-      try {
-        sets.push('url = ?'); vals.push(await checkDestination(ch.type, b.url));
-      } catch (err) {
-        return res.status(400).json({ error: err.message });
-      }
+  const ch = await ownChannel(req);
+  if (!ch) return res.status(404).json({ error: 'Channel not found' });
+  const sets = [];
+  const vals = [];
+  if (b.name !== undefined) { sets.push('name = ?'); vals.push(cleanText(b.name, 80) || null); }
+  if (b.url) {
+    if (needsLookup(b.url) && !underLimit(lookupCalls, req.user.id)) {
+      return res.status(429).json({ error: TOO_MANY_LOOKUPS });
     }
-    if (b.topic !== undefined && ch.type === 'ntfy') {
-      const topic = cleanText(b.topic, 64);
-      if (!/^[A-Za-z0-9_-]{1,64}$/.test(topic)) return res.status(400).json({ error: 'An ntfy topic is 1–64 letters, digits, - or _.' });
-      sets.push('topic = ?'); vals.push(topic);
+    try {
+      sets.push('url = ?'); vals.push(await checkDestination(ch.type, b.url));
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
     }
-    if (ch.type !== 'discord') {
-      if (b.clear_token) { sets.push('token = NULL'); }
-      else if (b.token) { sets.push('token = ?'); vals.push(cleanText(b.token, 512)); }
-    }
-    if (b.enabled !== undefined) { sets.push('enabled = ?'); vals.push(flag(b.enabled)); }
-    if (b.events_price !== undefined) { sets.push('events_price = ?'); vals.push(flag(b.events_price)); }
-    if (b.events_admin !== undefined) { sets.push('events_admin = ?'); vals.push(flag(req.user.role === 'admin' && b.events_admin)); }
-    if (sets.length) {
-      await db.run(`UPDATE notification_channels SET ${sets.join(', ')} WHERE id = ? AND user_id = ?`, [...vals, ch.id, req.user.id]);
-    }
-    const row = (await loadChannels(req.user.id)).find(c => c.id === ch.id);
-    res.json(publicChannel(row));
-  } catch (error) {
-    console.error('Failed to update notification channel:', error);
-    res.status(500).json({ error: 'Failed to update notification channel' });
   }
-});
+  if (b.topic !== undefined && ch.type === 'ntfy') {
+    const topic = cleanText(b.topic, 64);
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(topic)) return res.status(400).json({ error: 'An ntfy topic is 1–64 letters, digits, - or _.' });
+    sets.push('topic = ?'); vals.push(topic);
+  }
+  if (ch.type !== 'discord') {
+    if (b.clear_token) { sets.push('token = NULL'); }
+    else if (b.token) { sets.push('token = ?'); vals.push(cleanText(b.token, 512)); }
+  }
+  if (b.enabled !== undefined) { sets.push('enabled = ?'); vals.push(flag(b.enabled)); }
+  if (b.events_price !== undefined) { sets.push('events_price = ?'); vals.push(flag(b.events_price)); }
+  if (b.events_admin !== undefined) { sets.push('events_admin = ?'); vals.push(flag(req.user.role === 'admin' && b.events_admin)); }
+  if (sets.length) {
+    await db.run(`UPDATE notification_channels SET ${sets.join(', ')} WHERE id = ? AND user_id = ?`, [...vals, ch.id, req.user.id]);
+  }
+  const row = (await loadChannels(req.user.id)).find(c => c.id === ch.id);
+  res.json(publicChannel(row));
+}));
 
-router.delete('/channels/:id', async (req, res) => {
-  try {
-    const ch = await ownChannel(req);
-    if (!ch) return res.status(404).json({ error: 'Channel not found' });
-    await db.run(`DELETE FROM notification_channels WHERE id = ? AND user_id = ?`, [ch.id, req.user.id]);
-    res.json({ message: 'Channel deleted' });
-  } catch (error) {
-    console.error('Failed to delete notification channel:', error);
-    res.status(500).json({ error: 'Failed to delete notification channel' });
-  }
-});
+router.delete('/channels/:id', route('Failed to delete notification channel', async (req, res) => {
+  const ch = await ownChannel(req);
+  if (!ch) return res.status(404).json({ error: 'Channel not found' });
+  await db.run(`DELETE FROM notification_channels WHERE id = ? AND user_id = ?`, [ch.id, req.user.id]);
+  res.json({ message: 'Channel deleted' });
+}));
 
 // A few test sends a minute per user (underLimit, above). The button is the one
 // way a member can make the server open a connection on demand, so it should not
 // be a port scanner.
-router.post('/channels/:id/test', async (req, res) => {
+router.post('/channels/:id/test', route('Failed to send test notification', async (req, res) => {
   if (!underLimit(testCalls, req.user.id)) return res.status(429).json({ error: 'Too many test sends. Try again in a minute.' });
+  const ch = await ownChannel(req);
+  if (!ch) return res.status(404).json({ error: 'Channel not found' });
   try {
-    const ch = await ownChannel(req);
-    if (!ch) return res.status(404).json({ error: 'Channel not found' });
-    try {
-      await notify.sendTest(ch);
-    } catch (err) {
-      // The status line or the guard's reason only. Never the receiver's response
-      // body: echoing it would let the test button read pages off the network.
-      return res.status(502).json({ error: `Send failed: ${err.message}` });
-    }
-    res.json({ message: 'Test notification sent' });
-  } catch (error) {
-    console.error('Failed to send test notification:', error);
-    res.status(500).json({ error: 'Failed to send test notification' });
+    await notify.sendTest(ch);
+  } catch (err) {
+    // The status line or the guard's reason only. Never the receiver's response
+    // body: echoing it would let the test button read pages off the network.
+    return res.status(502).json({ error: `Send failed: ${err.message}` });
   }
-});
+  res.json({ message: 'Test notification sent' });
+}));
 
 const num = (v, min, max) => {
   if (v === null || v === '') return null;
@@ -240,7 +216,7 @@ const num = (v, min, max) => {
   return n;
 };
 
-router.put('/prefs', async (req, res) => {
+router.put('/prefs', route('Failed to save notification settings', async (req, res) => {
   const b = req.body || {};
   const pct = num(b.price_pct, 0, 1000);
   const abs = num(b.price_abs, 0, 1000000);
@@ -248,19 +224,14 @@ router.put('/prefs', async (req, res) => {
   if (pct === undefined || abs === undefined || min === undefined) {
     return res.status(400).json({ error: 'Thresholds must be non-negative numbers' });
   }
-  try {
-    await db.run(
-      `INSERT INTO notification_prefs (user_id, price_enabled, price_pct, price_abs, min_price, include_wishlist)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(user_id) DO UPDATE SET price_enabled = excluded.price_enabled, price_pct = excluded.price_pct,
-         price_abs = excluded.price_abs, min_price = excluded.min_price, include_wishlist = excluded.include_wishlist`,
-      [req.user.id, flag(b.price_enabled !== false), pct, abs, min, flag(b.include_wishlist !== false)]
-    );
-    res.json({ message: 'Notification settings saved' });
-  } catch (error) {
-    console.error('Failed to save notification settings:', error);
-    res.status(500).json({ error: 'Failed to save notification settings' });
-  }
-});
+  await db.run(
+    `INSERT INTO notification_prefs (user_id, price_enabled, price_pct, price_abs, min_price, include_wishlist)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET price_enabled = excluded.price_enabled, price_pct = excluded.price_pct,
+       price_abs = excluded.price_abs, min_price = excluded.min_price, include_wishlist = excluded.include_wishlist`,
+    [req.user.id, flag(b.price_enabled !== false), pct, abs, min, flag(b.include_wishlist !== false)]
+  );
+  res.json({ message: 'Notification settings saved' });
+}));
 
 module.exports = router;

@@ -35,6 +35,8 @@ const { newSetCount, setsBehind, autoUpdates } = require('../src/catalog');
 const scryfallApi = require('../src/scryfallApi');
 const lorcastApi = require('../src/lorcastApi');
 const { tcgClient } = require('../src/tcgApi');
+// pokemontcg.io is still serving in this test, whatever today's date is.
+require('../src/utils/pokemonProvider').clock.now = () => Date.parse('2026-12-01T00:00:00Z');
 
 const reply = (data) => async (config) => ({ data, status: 200, statusText: 'OK', headers: {}, config, request: {} });
 // Scryfall's /sets: what the stub below fills in. Lorcast lists nothing.

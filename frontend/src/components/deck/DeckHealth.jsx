@@ -60,7 +60,7 @@ export default function DeckHealth({ activeDeck, deckGame, deckRules, totalDeckC
         )}
         {/* What the numbers here and the charts below count. */}
         {sideboardCount != null && (
-          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('deck.totalsMainOnly')}</span>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('deck.totalsMainOnly')}</span>
         )}
       </div>
 

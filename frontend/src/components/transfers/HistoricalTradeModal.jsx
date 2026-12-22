@@ -43,11 +43,14 @@ function CardItemEditor({ cards, items, onChange, direction, disabled }) {
   const searchReq = useRef(null);
   if (!searchReq.current) searchReq.current = new LatestRequest();
 
-  const localCards = cards.filter((card) => {
-    if (game && String(card.game || '').toLowerCase() !== game) return false;
-    const text = `${cardName(card)} ${card.set_name || ''} ${card.number || ''}`.toLowerCase();
-    return query.trim() && text.includes(query.trim().toLowerCase());
-  }).slice(0, 10);
+  // Nothing typed, nothing to look through: this runs on every render, over every card.
+  const wanted = query.trim().toLowerCase();
+  const localCards = [];
+  for (const card of wanted ? cards : []) {
+    if (game && String(card.game || '').toLowerCase() !== game) continue;
+    if (!`${cardName(card)} ${card.set_name || ''} ${card.number || ''}`.toLowerCase().includes(wanted)) continue;
+    if (localCards.push(card) === 10) break;
+  }
   const results = [
     ...localCards,
     ...remoteCards.filter(card => String(card.game || game).toLowerCase() === game && !localCards.some(local => local.card_id === card.id)),

@@ -12,7 +12,10 @@
     "predev": "node scripts/copy-ort.mjs && node scripts/build-device-backend.mjs",
     "build": "vite build",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
+    "lint:prune": "eslint . --prune-suppressions",
     "check:locales": "node scripts/check-locales.mjs",
+    "locales:fill": "node scripts/locales-fill.mjs",
+    "locales:reviewed": "node scripts/locales-reviewed.mjs",
     "preview": "vite preview",
     "test": "node --test \"src/utils/*.test.js\" && npm run check:locales",
     "test:utils": "node --test \"src/utils/*.test.js\""
@@ -36,8 +39,7 @@
     "lucide-react": "^1.73.0",
     "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "recharts": "^3.10.1"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",

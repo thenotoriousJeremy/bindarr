@@ -1,6 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useDroppable, useDraggable } from '@dnd-kit/core';
-import { Lock, Edit3 } from 'lucide-react';
 import { getPrintingBadgeStyle, getPrintingBadgeLabel, getFoilOverlayClass } from '../utils/cardPrinting';
 import { getCardRarityBorder, getRarityBadgeLabel, getRarityBadgeStyle } from '../utils/cardRarity';
 import { priceText } from '../utils/formatPrice';
@@ -12,6 +11,8 @@ import { useLongPress } from '../utils/useLongPress';
 import { pageColumns as resolvePageColumns, layoutPockets } from '../utils/binderLayout';
 import CardImage from './CardImage';
 import BinderArtPiece from './BinderArtPiece';
+import PageMenu from './storage/PageMenu';
+import PageState from './storage/PageState';
 import { useT } from '../utils/i18n';
 
 const infoChipStyle = { fontSize: '0.6rem', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', background: 'rgba(255,255,255,0.08)', color: 'var(--text-secondary)', whiteSpace: 'nowrap' };
@@ -170,8 +171,8 @@ export default function CompartmentView({
   onActiveEntryIdChange = null,
   hideFocusedCardInfo = false,
 
-  // Storage Management Props (can be omitted for read-only view)
-  hideHeader = false,
+  // Storage Management Props (can be omitted for read-only view). A binder page
+  // with onRename gets a header; a box row's header is BoxViewPanel's.
   onRename = null,
   onSetCapacity = null,
   onRemove = null,
@@ -254,18 +255,6 @@ export default function CompartmentView({
     return false;
   };
   const selectedOutline = { outline: '3px solid var(--accent-red)', outlineOffset: '1px' };
-
-  // How many per-compartment filing rules are set (for the Accepts button label).
-  const compRuleCount = (() => {
-    const cfg = compartment && compartment.rule_config;
-    if (!cfg) return 0;
-    try {
-      const p = typeof cfg === 'string' ? JSON.parse(cfg) : cfg;
-      const rules = Array.isArray(p) ? p : (p.rules || []);
-      return rules.length;
-    } catch { return 0; }
-  })();
-  const acceptsLabel = compRuleCount > 0 ? t('compartment.acceptsCount', { count: compRuleCount }) : t('compartment.accepts');
 
   const recIdx = recommendedSpot ? recommendedSpot.index : -1;
   const cardsWithGhost = [...cards];
@@ -458,7 +447,7 @@ export default function CompartmentView({
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', height: '100%' }}>
         {onRename && (
-          <div className="row-flash" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+          <div className="row-flash page-header">
             {editingLabel ? (
               <input
                 autoFocus
@@ -484,109 +473,24 @@ export default function CompartmentView({
               </span>
             )}
 
-            {onInsertBefore && onInsertAfter && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', marginLeft: 'auto' }}>
-                <button type="button" className="btn btn-secondary" onClick={onInsertBefore} disabled={containerLocked || compartment.locked} title={t('loc.insertBeforePage')} style={{ fontSize: '0.55rem', padding: '0.15rem 0.35rem' }}>
-                  {t('loc.insertBeforePage')}
-                </button>
-                <button type="button" className="btn btn-secondary" onClick={onInsertAfter} disabled={containerLocked || compartment.locked} title={t('loc.insertAfterPage')} style={{ fontSize: '0.55rem', padding: '0.15rem 0.35rem' }}>
-                  {t('loc.insertAfterPage')}
-                </button>
-              </div>
-            )}
-
-            {onReorderBefore && onReorderAfter && reorderTargets.length > 0 && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
-                <select
-                  className="select-control"
-                  value=""
-                  disabled={containerLocked || compartment.locked}
-                  onChange={(e) => {
-                    const targetId = Number(e.target.value);
-                    if (!targetId) return;
-                    onReorderBefore(targetId);
-                    e.target.value = '';
-                  }}
-                  title={t('loc.reorderBeforePage')}
-                  style={{ fontSize: '0.55rem', padding: '0.15rem 0.25rem', minWidth: '110px' }}
-                >
-                  <option value="">{t('loc.reorderBeforePage')}</option>
-                  {reorderTargets.map(page => (
-                    <option key={page.id} value={page.id}>{page.display_label || page.label || t('loc.pageName', { number: page.idx || 1 })}</option>
-                  ))}
-                </select>
-                <select
-                  className="select-control"
-                  value=""
-                  disabled={containerLocked || compartment.locked}
-                  onChange={(e) => {
-                    const targetId = Number(e.target.value);
-                    if (!targetId) return;
-                    onReorderAfter(targetId);
-                    e.target.value = '';
-                  }}
-                  title={t('loc.reorderAfterPage')}
-                  style={{ fontSize: '0.55rem', padding: '0.15rem 0.25rem', minWidth: '110px' }}
-                >
-                  <option value="">{t('loc.reorderAfterPage')}</option>
-                  {reorderTargets.map(page => (
-                    <option key={page.id} value={page.id}>{page.display_label || page.label || t('loc.pageName', { number: page.idx || 1 })}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {onEditRules && (
-              <button type="button" className="btn btn-secondary" onClick={() => onEditRules(compartment)} title={t('compartment.acceptsHintPage')} style={{ fontSize: '0.55rem', padding: '0.15rem 0.4rem', marginLeft: 'auto', ...(compRuleCount > 0 ? { borderColor: 'var(--accent-red)', color: 'var(--text-strong)' } : {}) }}>
-                {acceptsLabel}
-              </button>
-            )}
-
-            {onToggleLock && (
-              <button type="button" className="btn btn-secondary" onClick={onToggleLock} disabled={containerLocked} title={t(containerLocked ? 'compartment.lockContainer' : compartment.locked ? 'compartment.lockedHint' : 'compartment.lockHint')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', fontSize: '0.55rem', padding: '0.15rem 0.4rem', opacity: containerLocked ? 0.5 : 1, ...((compartment.locked || containerLocked) ? { borderColor: 'var(--accent-yellow)', color: 'var(--accent-yellow)' } : {}) }}>
-                <Lock size={11} /> {t(compartment.locked ? 'compartment.locked' : 'compartment.lock')}
-              </button>
-            )}
-
-            {onMoveToLocation && moveTargetLocations.length > 0 && (
-              <select
-                className="select-control"
-                value=""
-                disabled={containerLocked || compartment.locked}
-                onChange={(e) => {
-                  const targetId = Number(e.target.value);
-                  if (!targetId) return;
-                  onMoveToLocation(targetId);
-                  e.target.value = '';
-                }}
-                title={t('loc.movePageToBinder')}
-                style={{ fontSize: '0.55rem', padding: '0.15rem 0.25rem', minWidth: '112px' }}
-              >
-                <option value="">{t('loc.movePageToBinder')}</option>
-                {moveTargetLocations.map(loc => (
-                  <option key={loc.id} value={loc.id}>{loc.name}</option>
-                ))}
-              </select>
-            )}
-
-            {onSetCapacity && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.1rem', fontSize: '0.6rem', color: 'var(--text-muted)' }}>
-                <span>{compartment.count} /</span>
-                <input
-                  type="number" min="1" className="input-control" defaultValue={compartment.capacity}
-                  onBlur={(e) => { const v = parseInt(e.target.value, 10); if (v > 0 && v !== compartment.capacity) onSetCapacity(v); }}
-                  onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
-                  title={t('compartment.changeCapacity')}
-                  style={{ width: '40px', padding: '0 0.1rem', fontSize: '0.65rem', background: 'transparent', border: '1px solid transparent', color: 'inherit', textAlign: 'left' }}
-                />
-              </div>
-            )}
-            
-            {canRemove && onRemove && (
-              <button type="button" className="btn btn-danger btn-icon-only" onClick={onRemove} title={t('compartment.removePage')} aria-label={t('compartment.removePage')} style={{ width: '22px', height: '22px', padding: 0, marginLeft: 'auto' }}>
-                &times;
-              </button>
-            )}
+            <PageState compartment={compartment} containerLocked={containerLocked} />
+            <PageMenu
+              compartment={compartment}
+              containerLocked={containerLocked}
+              canRemove={canRemove}
+              reorderTargets={reorderTargets}
+              moveTargetLocations={moveTargetLocations}
+              onInsertBefore={onInsertBefore}
+              onInsertAfter={onInsertAfter}
+              onRename={() => { setLabelDraft(compartment.label || ''); setEditingLabel(true); }}
+              onEditRules={onEditRules}
+              onSetCapacity={onSetCapacity}
+              onToggleLock={onToggleLock}
+              onReorderBefore={onReorderBefore}
+              onReorderAfter={onReorderAfter}
+              onMoveToLocation={onMoveToLocation}
+              onRemove={onRemove}
+            />
           </div>
         )}
         
@@ -835,45 +739,6 @@ export default function CompartmentView({
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%', overflow: 'hidden' }}>
-        {!hideHeader && onRename && (
-          <div className="row-flash" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', background: 'rgba(0,0,0,0.1)', padding: '0.4rem 0.6rem', borderRadius: 'var(--radius-sm)', flexWrap: 'wrap' }}>
-            {editingLabel ? (
-              <input
-                autoFocus
-                className="input-control"
-                value={labelDraft}
-                onChange={(e) => setLabelDraft(e.target.value)}
-                onBlur={() => { if (editingLabel) { setEditingLabel(false); onRename(labelDraft); } }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') { setEditingLabel(false); onRename(labelDraft); }
-                  else if (e.key === 'Escape') { e.preventDefault(); setEditingLabel(false); }
-                }}
-                style={{ padding: '0.15rem 0.4rem', fontSize: '0.8rem', width: '150px' }}
-              />
-            ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <strong onDoubleClick={() => { setLabelDraft(compartment.label || ''); setEditingLabel(true); }} title={t('compartment.renameHint')} style={{ cursor: 'pointer', fontSize: '0.85rem' }}>
-                  {compartment.display_label}
-                </strong>
-                <button type="button" className="btn btn-secondary btn-icon-only" onClick={() => { setLabelDraft(compartment.label || ''); setEditingLabel(true); }} style={{ padding: 0, width: '20px', height: '20px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }} title={t('compartment.renamePageRow')} aria-label={t('compartment.renamePageRow')}>
-                  <Edit3 size={11} />
-                </button>
-              </div>
-            )}
-            {onEditRules && (
-              <button type="button" className="btn btn-secondary" onClick={() => onEditRules(compartment)} title={t('compartment.acceptsHintRow')} style={{ fontSize: '0.6rem', padding: '0.2rem 0.5rem', marginLeft: 'auto', ...(compRuleCount > 0 ? { borderColor: 'var(--accent-red)', color: 'var(--text-strong)' } : {}) }}>
-                {acceptsLabel}
-              </button>
-            )}
-
-            {onToggleLock && (
-              <button type="button" className="btn btn-secondary" onClick={onToggleLock} disabled={containerLocked} title={t(containerLocked ? 'compartment.lockContainerRow' : compartment.locked ? 'compartment.lockedHintRow' : 'compartment.lockHintRow')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', fontSize: '0.6rem', padding: '0.2rem 0.5rem', opacity: containerLocked ? 0.5 : 1, ...((compartment.locked || containerLocked) ? { borderColor: 'var(--accent-yellow)', color: 'var(--accent-yellow)' } : {}) }}>
-                <Lock size={12} /> {t(compartment.locked ? 'compartment.locked' : 'compartment.lock')}
-              </button>
-            )}
-          </div>
-        )}
-
         {renderedCards.length === 0 ? (
           <div className="glass-panel" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontStyle: 'italic', fontSize: '0.8rem' }}>
             {t('compartment.emptyRow')}

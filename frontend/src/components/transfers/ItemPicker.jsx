@@ -1,3 +1,4 @@
+import { useDeferredValue, useMemo } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { getFoilOverlayClass, getPrintingBadgeLabel, getPrintingBadgeStyle } from '../../utils/cardPrinting';
 import { conditionLabel, printingLabel } from '../../utils/cardOptions';
@@ -8,6 +9,7 @@ import { useT } from '../../utils/i18n';
 import { cardLocationLabel, gradeText, itemCollator, itemKey, itemLabel, matchesItemFilters } from '../../utils/transferView';
 import CardImage from '../CardImage';
 import TransferField from './TransferField';
+import VirtualRows from './VirtualRows';
 
 const SORT_CRITERIA = {
   'name-asc': [{ by: 'name', dir: 'asc' }],
@@ -30,6 +32,9 @@ function sortItems(items, sort, t, setsList) {
   }
   return sortCardsByOrder(normalized, SORT_CRITERIA[sort] || SORT_CRITERIA['name-asc'], undefined, setsList);
 }
+
+// A new list each render would make the sort below run on every key press.
+const NO_SETS = [];
 
 const ellipsis = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 const detailLine = { color: 'var(--text-secondary)', fontSize: '0.8rem', ...ellipsis };
@@ -147,15 +152,19 @@ export default function ItemPicker({
   onFiltersChange,
   isRequest = false,
   locationOptions = [],
-  setsList = [],
+  setsList = NO_SETS,
   emptyText,
   onShowDetails,
   onToggleSealedTrade,
   sealedTradeBusy = false,
 }) {
   const { t } = useT();
-  const filteredItems = sortItems(items.filter(item => matchesItemFilters(item, filters)), filters.sort, t, setsList);
-  const selectedItems = items.filter(item => selected[itemKey(item)]);
+  // Sorted once per inventory and order, not per key press: filtering keeps the
+  // order. The list follows the box a render later, so typing never waits on it.
+  const sorted = useMemo(() => sortItems(items, filters.sort, t, setsList), [items, filters.sort, t, setsList]);
+  const applied = useDeferredValue(filters);
+  const filteredItems = useMemo(() => sorted.filter(item => matchesItemFilters(item, applied)), [sorted, applied]);
+  const selectedItems = useMemo(() => items.filter(item => selected[itemKey(item)]), [items, selected]);
   const updateFilter = (key, value) => onFiltersChange(current => ({ ...current, [key]: value }));
 
   return (
@@ -208,21 +217,30 @@ export default function ItemPicker({
       </div>
       <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
         {t('transfer.selectedCount', { count: Object.keys(selected).length })}
+        {filteredItems.length > 0 && <span role="status">{` · ${t('transfer.shownCount', { count: filteredItems.length })}`}</span>}
       </div>
       {filteredItems.length === 0 ? (
         <div style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', padding: '0.5rem 0' }}>
           {items.length === 0 ? emptyText : t('transfer.noFilterResults')}
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '0.65rem', maxHeight: '24rem', overflowY: 'auto', padding: '0.1rem' }}>
-          {filteredItems.map((item) => {
+        <VirtualRows
+          items={filteredItems}
+          keyOf={itemKey}
+          resetKey={applied}
+          label={t('transfer.shownCount', { count: filteredItems.length })}
+          columns="repeat(auto-fill, minmax(260px, 1fr))"
+          gap="0.65rem"
+          style={{ maxHeight: '24rem', padding: '0.1rem' }}
+          renderItem={(item, index) => {
             const key = itemKey(item);
             const checked = Boolean(selected[key]);
             const label = itemLabel(item);
             const isCard = item.type === 'card';
             const heldByDeck = isCard ? Number(item.checked_out_qty) || 0 : 0;
             return (
-              <article key={key} className="glass-panel" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.6rem', minWidth: 0 }}>
+              <article key={key} data-index={index} role="listitem" aria-setsize={filteredItems.length} aria-posinset={index + 1}
+                className="glass-panel" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.6rem', minWidth: 0 }}>
                 <input type="checkbox" checked={checked} aria-label={label} onChange={event => onPick(item, event.target.checked)} />
                 <button
                   type="button"
@@ -256,8 +274,9 @@ export default function ItemPicker({
                       ? [item.set_name, item.number && `#${item.number}`].filter(Boolean).join(' · ')
                       : [item.sealed_type, item.origin_product_name && t('transfer.fromProduct', { product: item.origin_product_name })].filter(Boolean).join(' · ')}
                   </span>
+                  {/* Wraps: a condition cut off at "Moderately…" is no use in a trade. */}
                   {isCard && (
-                    <span style={detailLine}>
+                    <span style={{ ...detailLine, whiteSpace: 'normal' }}>
                       {[
                         item.printing && `${t('transfer.printing')}: ${printingLabel(t, item.printing, item.game)}`,
                         gradeText(item) || (item.condition && conditionLabel(t, item.condition)),
@@ -302,8 +321,8 @@ export default function ItemPicker({
                 </div>
               </article>
             );
-          })}
-        </div>
+          }}
+        />
       )}
     </div>
   );

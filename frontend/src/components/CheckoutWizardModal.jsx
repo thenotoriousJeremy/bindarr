@@ -7,6 +7,7 @@ import { onActivateKey } from '../utils/a11y';
 import { useT } from '../utils/i18n';
 import { useApi } from '../utils/useApi';
 import { fetchJson } from '../utils/request';
+import './deck/DeckEditor.css';
 
 // Slot number a stored position encodes (positions are slot * 1000).
 const slotOf = (position) => (position ? Math.floor(position / 1000) : null);
@@ -153,7 +154,7 @@ const CheckoutWizardModal = ({ locationsData, mode = 'checkout', onClose, onCanc
       <button
         type="button"
         onClick={() => setChecked(ids, !all)}
-        style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 600, padding: '0.2rem', flexShrink: 0 }}
+        style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 600, padding: '0.2rem', minHeight: '28px', flexShrink: 0 }}
       >
         <span style={{ width: '16px', height: '16px', borderRadius: '4px', border: all || some ? 'none' : '2px solid var(--text-muted)', background: all ? 'var(--accent-green)' : some ? 'var(--accent-blue)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', color: all ? '#000' : '#fff' }}>
           {all ? <Check size={11} strokeWidth={3} /> : some ? <Minus size={11} strokeWidth={3} /> : null}
@@ -240,7 +241,7 @@ const CheckoutWizardModal = ({ locationsData, mode = 'checkout', onClose, onCanc
       onClose={cancel}
       label={t(`wizard.${kind}.title`)}
       dirty={done.size > 0}
-      className="glass-panel"
+      className="glass-panel deck-dialog"
       style={{ maxWidth: '640px', width: '100%', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}
     >
         {/* Header */}

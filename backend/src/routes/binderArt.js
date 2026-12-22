@@ -3,6 +3,7 @@ const db = require('../db');
 const store = require('../utils/binderArtStore');
 const { sendFileAt } = require('../utils/sendFileAt');
 const { artUploadLimiter } = require('../middleware/auth');
+const { route } = require('../utils/route');
 
 const router = express.Router();
 
@@ -104,134 +105,103 @@ const artworkCount = async (userId) =>
 // The quota, checked before the upload is even read: decoding and re-encoding it
 // is the expensive part, and it used to be done in full for an upload the quota
 // then refused. Stale unreferenced uploads are swept first, so they do not count.
-async function withinQuota(req, res, next) {
+const withinQuota = route('Could not store that image.', async (req, res, next) => {
   const userId = req.user.id;
-  try {
-    const stale = await db.all(
-      `SELECT a.id FROM binder_artwork a
-        WHERE a.user_id = ? AND a.created_at < datetime('now', ?)
-          AND NOT EXISTS (SELECT 1 FROM binder_art_layers l WHERE l.artwork_id = a.id)`,
-      [userId, ORPHAN_AGE]
-    );
-    for (const row of stale) await store.dropIfUnused(userId, row.id);
-    if (await artworkCount(userId) >= MAX_ARTWORKS_PER_USER) return res.status(409).json({ error: TOO_MANY_ARTWORKS });
-    next();
-  } catch (error) {
-    console.error('Binder artwork upload failed:', error.message);
-    res.status(500).json({ error: 'Could not store that image.' });
-  }
-}
-
-router.post('/binder-art', artUploadLimiter, withinQuota, parseImage, async (req, res) => {
-  const userId = req.user.id;
-  try {
-    const prepared = await store.prepare(req.body);
-
-    // Again: another upload may have been stored while this one was decoded.
-    if (await artworkCount(userId) >= MAX_ARTWORKS_PER_USER) return res.status(409).json({ error: TOO_MANY_ARTWORKS });
-
-    const inserted = await db.run(
-      `INSERT INTO binder_artwork (user_id, mime, width, height, bytes) VALUES (?, ?, ?, ?, ?)`,
-      [userId, prepared.mime, prepared.width, prepared.height, prepared.bytes]
-    );
-    try {
-      store.write(userId, inserted.lastID, prepared.data);
-    } catch (err) {
-      await db.run(`DELETE FROM binder_artwork WHERE id = ? AND user_id = ?`, [inserted.lastID, userId]);
-      throw err;
-    }
-    res.status(201).json({
-      artwork: { id: inserted.lastID, mime: prepared.mime, width: prepared.width, height: prepared.height, bytes: prepared.bytes },
-    });
-  } catch (error) {
-    if (error.status === 400) return res.status(400).json({ error: error.message });
-    console.error('Binder artwork upload failed:', error.message);
-    res.status(500).json({ error: 'Could not store that image.' });
-  }
+  const stale = await db.all(
+    `SELECT a.id FROM binder_artwork a
+      WHERE a.user_id = ? AND a.created_at < datetime('now', ?)
+        AND NOT EXISTS (SELECT 1 FROM binder_art_layers l WHERE l.artwork_id = a.id)`,
+    [userId, ORPHAN_AGE]
+  );
+  for (const row of stale) await store.dropIfUnused(userId, row.id);
+  if (await artworkCount(userId) >= MAX_ARTWORKS_PER_USER) return res.status(409).json({ error: TOO_MANY_ARTWORKS });
+  next();
 });
 
-router.get('/binder-art/:id/image', async (req, res) => {
+router.post('/binder-art', artUploadLimiter, withinQuota, parseImage, route('Could not store that image.', async (req, res) => {
+  const userId = req.user.id;
+  const prepared = await store.prepare(req.body);
+
+  // Again: another upload may have been stored while this one was decoded.
+  if (await artworkCount(userId) >= MAX_ARTWORKS_PER_USER) return res.status(409).json({ error: TOO_MANY_ARTWORKS });
+
+  const inserted = await db.run(
+    `INSERT INTO binder_artwork (user_id, mime, width, height, bytes) VALUES (?, ?, ?, ?, ?)`,
+    [userId, prepared.mime, prepared.width, prepared.height, prepared.bytes]
+  );
+  try {
+    store.write(userId, inserted.lastID, prepared.data);
+  } catch (err) {
+    await db.run(`DELETE FROM binder_artwork WHERE id = ? AND user_id = ?`, [inserted.lastID, userId]);
+    throw err;
+  }
+  res.status(201).json({
+    artwork: { id: inserted.lastID, mime: prepared.mime, width: prepared.width, height: prepared.height, bytes: prepared.bytes },
+  });
+}));
+
+router.get('/binder-art/:id/image', route('Could not read that image.', async (req, res) => {
   const id = posInt(req.params.id);
   if (!id) return res.status(404).json({ error: 'Artwork not found' });
-  try {
-    const row = await db.get(`SELECT id, mime FROM binder_artwork WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-    const file = row && store.resolve(req.user.id, row.id);
-    if (!file) return res.status(404).json({ error: 'Artwork not found' });
-    res.set('Content-Type', row.mime);
-    res.set('Cache-Control', 'private, max-age=3600');
-    sendFileAt(res, file);
-  } catch (error) {
-    console.error('Binder artwork read failed:', error.message);
-    res.status(500).json({ error: 'Could not read that image.' });
-  }
-});
+  const row = await db.get(`SELECT id, mime FROM binder_artwork WHERE id = ? AND user_id = ?`, [id, req.user.id]);
+  const file = row && store.resolve(req.user.id, row.id);
+  if (!file) return res.status(404).json({ error: 'Artwork not found' });
+  res.set('Content-Type', row.mime);
+  res.set('Cache-Control', 'private, max-age=3600');
+  sendFileAt(res, file);
+}));
 
-router.get('/locations/:id/binder-art', async (req, res) => {
+router.get('/locations/:id/binder-art', route('Could not read the artwork on this binder.', async (req, res) => {
   const id = posInt(req.params.id);
   if (!id) return res.status(404).json({ error: 'Container not found' });
-  try {
-    const location = await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-    if (!location) return res.status(404).json({ error: 'Container not found' });
-    res.json({ layers: await store.layersForLocation(location.id, req.user.id) });
-  } catch (error) {
-    console.error('Binder artwork layers failed:', error.message);
-    res.status(500).json({ error: 'Could not read the artwork on this binder.' });
-  }
-});
+  const location = await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
+  if (!location) return res.status(404).json({ error: 'Container not found' });
+  res.json({ layers: await store.layersForLocation(location.id, req.user.id) });
+}));
 
-router.put('/compartments/:id/binder-art', async (req, res) => {
+router.put('/compartments/:id/binder-art', route('Could not save that artwork.', async (req, res) => {
   const userId = req.user.id;
   const compartmentId = posInt(req.params.id);
   if (!compartmentId) return res.status(404).json({ error: 'Page not found' });
   const parsed = parseLayer(req.body);
   if (parsed.error) return res.status(400).json({ error: parsed.error });
   const l = parsed.layer;
-  try {
-    const compartment = await ownedCompartment(compartmentId, userId);
-    if (!compartment) return res.status(404).json({ error: 'Page not found' });
-    const artwork = await db.get(`SELECT id FROM binder_artwork WHERE id = ? AND user_id = ?`, [l.artworkId, userId]);
-    if (!artwork) return res.status(400).json({ error: 'Artwork not found' });
+  const compartment = await ownedCompartment(compartmentId, userId);
+  if (!compartment) return res.status(404).json({ error: 'Page not found' });
+  const artwork = await db.get(`SELECT id FROM binder_artwork WHERE id = ? AND user_id = ?`, [l.artworkId, userId]);
+  if (!artwork) return res.status(400).json({ error: 'Artwork not found' });
 
-    const previous = await db.get(`SELECT artwork_id FROM binder_art_layers WHERE compartment_id = ?`, [compartmentId]);
-    await db.run(
-      `INSERT INTO binder_art_layers
-         (user_id, compartment_id, artwork_id, x_mm, y_mm, width_mm, rotation_deg, spread, mask, pocket_w_mm, pocket_h_mm, gap_mm)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(compartment_id) DO UPDATE SET
-         artwork_id = excluded.artwork_id, x_mm = excluded.x_mm, y_mm = excluded.y_mm,
-         width_mm = excluded.width_mm, rotation_deg = excluded.rotation_deg, spread = excluded.spread,
-         mask = excluded.mask, pocket_w_mm = excluded.pocket_w_mm, pocket_h_mm = excluded.pocket_h_mm,
-         gap_mm = excluded.gap_mm, updated_at = CURRENT_TIMESTAMP`,
-      [userId, compartmentId, artwork.id, l.x, l.y, l.width, l.rotation, l.spread, JSON.stringify(l.mask), l.pocketW, l.pocketH, l.gap]
-    );
-    if (previous && previous.artwork_id !== artwork.id) await store.dropIfUnused(userId, previous.artwork_id);
+  const previous = await db.get(`SELECT artwork_id FROM binder_art_layers WHERE compartment_id = ?`, [compartmentId]);
+  await db.run(
+    `INSERT INTO binder_art_layers
+       (user_id, compartment_id, artwork_id, x_mm, y_mm, width_mm, rotation_deg, spread, mask, pocket_w_mm, pocket_h_mm, gap_mm)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(compartment_id) DO UPDATE SET
+       artwork_id = excluded.artwork_id, x_mm = excluded.x_mm, y_mm = excluded.y_mm,
+       width_mm = excluded.width_mm, rotation_deg = excluded.rotation_deg, spread = excluded.spread,
+       mask = excluded.mask, pocket_w_mm = excluded.pocket_w_mm, pocket_h_mm = excluded.pocket_h_mm,
+       gap_mm = excluded.gap_mm, updated_at = CURRENT_TIMESTAMP`,
+    [userId, compartmentId, artwork.id, l.x, l.y, l.width, l.rotation, l.spread, JSON.stringify(l.mask), l.pocketW, l.pocketH, l.gap]
+  );
+  if (previous && previous.artwork_id !== artwork.id) await store.dropIfUnused(userId, previous.artwork_id);
 
-    const layers = await store.layersForLocation(compartment.location_id, userId);
-    res.json({ layer: layers.find(row => row.compartment_id === compartmentId) || null });
-  } catch (error) {
-    console.error('Binder artwork save failed:', error.message);
-    res.status(500).json({ error: 'Could not save that artwork.' });
-  }
-});
+  const layers = await store.layersForLocation(compartment.location_id, userId);
+  res.json({ layer: layers.find(row => row.compartment_id === compartmentId) || null });
+}));
 
-router.delete('/compartments/:id/binder-art', async (req, res) => {
+router.delete('/compartments/:id/binder-art', route('Could not remove that artwork.', async (req, res) => {
   const userId = req.user.id;
   const compartmentId = posInt(req.params.id);
   if (!compartmentId) return res.status(404).json({ error: 'Page not found' });
-  try {
-    const layer = await db.get(
-      `SELECT artwork_id FROM binder_art_layers WHERE compartment_id = ? AND user_id = ?`,
-      [compartmentId, userId]
-    );
-    if (!layer) return res.status(404).json({ error: 'No artwork on this page' });
-    await db.run(`DELETE FROM binder_art_layers WHERE compartment_id = ? AND user_id = ?`, [compartmentId, userId]);
-    await store.dropIfUnused(userId, layer.artwork_id);
-    res.json({ success: true });
-  } catch (error) {
-    console.error('Binder artwork delete failed:', error.message);
-    res.status(500).json({ error: 'Could not remove that artwork.' });
-  }
-});
+  const layer = await db.get(
+    `SELECT artwork_id FROM binder_art_layers WHERE compartment_id = ? AND user_id = ?`,
+    [compartmentId, userId]
+  );
+  if (!layer) return res.status(404).json({ error: 'No artwork on this page' });
+  await db.run(`DELETE FROM binder_art_layers WHERE compartment_id = ? AND user_id = ?`, [compartmentId, userId]);
+  await store.dropIfUnused(userId, layer.artwork_id);
+  res.json({ success: true });
+}));
 
 module.exports = router;
 module.exports.parseLayer = parseLayer;

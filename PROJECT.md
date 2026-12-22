@@ -16,7 +16,7 @@ deck.
 - **Card data**: Pokémon TCG API / TCGdex / optional pokemontcgapi.com (Pokémon), Scryfall (MTG), and Lorcast (Disney Lorcana), cached locally in `card_cache`.
 - **Image ID**: two small ONNX models — `cornelius` finds the card's corners, `milo` embeds the dewarped card as a 128-d unit vector — then a brute-force cosine sweep over a prebuilt catalog of every cached card's artwork. Corner detection also runs in the browser, so the outline on screen is the crop that gets matched.
 
-Stack: React + Vite + Recharts on the front, Express + `sqlite3` + Helmet +
+Stack: React + Vite (charts are our own SVG, `components/charts/`) on the front, Express + `sqlite3` + Helmet +
 `express-rate-limit` on the back, `onnxruntime-node` + `sharp` for images on the
 server and `onnxruntime-web` in a worker on the client, Docker + GitHub Actions
 to ship.
@@ -62,14 +62,15 @@ backend/
       npz.js               Minimal .npz reader, for the published (not locally built) catalogs
       pokemonProvider.js   The single Pokémon provider decision for this language
       languages.js         Language code/name resolution
-      priceSweeps.js       The ordered price-sweep list and its sequential, single-flight runner
+      priceSweeps.js       The steps every price sweep takes, the ordered list and its single-flight runner
       shutdown.js          SIGTERM/SIGINT: close listeners, stop jobs, bounded wait, close SQLite
       staticCache.js       Cache headers for frontend/dist (hashed assets/ immutable, the rest revalidated)
       syncJobs.js          Set sync and the price-sweep entry point, shared by server.js and embedded/
     embedded/              Device mode: the composition root the phone app runs instead of server.js,
                            plus stand-ins for the Node modules a phone lacks (see "Device mode" below)
     backup.js              Atomic, verified VACUUM INTO snapshots in BACKUP_DIR; pre-migration snapshots
-  scripts/                 fetch-models.mjs, catalog builders, the scan-gate measurement harness
+  scripts/                 fetch-models.mjs, build-catalog.mjs, the scan-gate measurement harness
+                           and prune-onnxruntime.mjs (packaging: keeps one platform's scan libraries)
   data/models/             cornelius.onnx, milo.onnx and the built catalogs (CV_MODEL_DIR)
   test/                    Node test suites and an e2e runner under test/e2e/
 frontend/
@@ -159,7 +160,7 @@ and a failure is recorded and retried after an hour.
 | `tcgcsv-sync` | 1 hour | `tcgcsvApi.syncIfUpdated`, whose own gate reads `last-updated.txt` at most daily. A 403 cooldown is not an error. Off with `BINDARR_DISABLE_TCGCSV_SYNC=1`. |
 | `price-sweeps` | 1 hour | `utils/priceSweeps.runPriceSweeps`: one ordered list, sequential, TCGCSV last, single-flight, failures isolated. Each provider's `shouldSweepPrices` gate decides whether it is actually due. |
 | `session-purge` | 1 day | Deletes expired sessions. |
-| `backup` | `BACKUP_INTERVAL_HOURS` | First period counted from the newest existing backup, or from first boot on a new database. |
+| `backup` | `BACKUP_INTERVAL_HOURS` | First period counted from the newest existing backup, or from first boot on a new database. A stored backup is followed by thinning old prices (below). |
 
 ### Backups
 
@@ -167,6 +168,14 @@ and a failure is recorded and retried after an hour.
 (default `backups/` beside the database), verifies it with `PRAGMA quick_check`
 and a table count on a separate read-only connection, then renames it to `.bak`;
 on failure the temporary file is removed and older backups are untouched.
+A regular backup is then made smaller (`utils/backupTrim.js`, on a second copy,
+with its own connection): cached `mtg-`, `tcgdex-` and `lorcana-` cards that
+nothing refers to are removed with their price history and set listings, and the
+result is checked (`quick_check`, `foreign_key_check`, row counts). Any failure
+stores the full copy. A new table or column that names a card must be listed in
+`utils/cardReferences.js` (`test/cardreferences.test.js` fails otherwise). The
+file is fsynced before it is renamed. Pre-migration snapshots, of the schema or
+of card ids, are complete.
 Snapshots are serialised. Regular ones rotate to `BACKUP_KEEP_LAST`;
 `pre-migration-<db>-<from>-to-<to>-<time>.bak` keep their own last three, and at
 most one is taken per upgrade, so a restart loop on a failing migration cannot
@@ -377,9 +386,8 @@ asks TCGdex for them.
 
 #### The game registry
 
-Which games exist is one table, `shared/games.json` (with an ESM twin,
-`shared/games.js`, for the frontend and bare-Node tests; `test/games.test.js`
-fails if they differ). Each entry carries the game's value and labels, card-id
+Which games exist is one table, `shared/games.json`, which both halves load (the
+frontend with `with { type: 'json' }`, so its bare-Node tests can too). Each entry carries the game's value and labels, card-id
 prefixes, provider, printed languages, printing scheme, feature flags (prices,
 scan, grading, graded prices, decks), default deck format and size, card-back
 key, marketplace link kinds and how a published scan catalog keys its rows.
@@ -477,8 +485,18 @@ currencies, quota backoff and cache fallback. No live key is needed by the tests
 
 #### Migrating pokemontcg.io card ids
 
-pokemontcg.io shuts down on `pokemonProvider.POKEMONTCG_SUNSET` (1 March 2027),
-and `cardApi` cannot translate its ids: a provider switch leaves every owned row
+pokemontcg.io shuts down on `pokemonProvider.POKEMONTCG_SUNSET` (1 March 2027).
+From then `decide()`/`configured()` answer TCGdex whatever is stored, `tcgApi`
+answers from the cache and its client refuses to send (all read
+`pokemonProvider.clock`, which tests move), and `utils/pokemontcgShutdown`
+(boot, an hourly scheduler job, the phone's launch and upkeep) rewrites a stored
+`pokemontcg` setting once, records it in `job_runs` (`pokemontcg-auto-switch`),
+runs the same `followProviderSwitch` as Settings, emits `pokemontcg_closed` to
+admins and gives old cards TCGplayer art where TCGCSV can place them. It never
+renumbers. The pokemontcg.io client, its branches and that module are to be
+removed after the date.
+
+`cardApi` cannot translate pokemontcg.io ids: a provider switch leaves every owned row
 on them. `pokemonMigration.js` is the one-off, admin-triggered move
 (`/api/admin/pokemon-migration/{status,preview,apply,revert}`, mounted inside
 `routes/admin.js`). The target is `pokemonProvider.migrationTarget(setting)`:
@@ -970,6 +988,22 @@ currencies as-is; `/api/stats/networth` reports `currencies` so a consumer can t
 read only points in the card's current one, so a currency switch starts a new series
 rather than drawing a price move.
 
+The timeline (`/api/stats/history`) reads only the moments it draws
+(`utils/valueHistory.js`). Its bare `{ date, value }` array holds one price per
+card. `?detail=1` is what the Dashboard uses: `{ points, change, recordedSince }`,
+where a copy is worth at a past moment its value today times the card's recorded
+price then over its recorded price now, so the last point equals Net Worth, and
+`change.price + change.added` is what the line rose.
+
+**Price history storage and thinning.** `price_history` is `WITHOUT ROWID`, keyed
+`(card_id, recorded_at)`, so the key is not stored twice; a database made before is
+rewritten once by `initDb` (one transaction, retried at the next start if it fails).
+`utils/priceThinning.js` keeps, per card and currency, every point of the last
+`PRICE_HISTORY_DAILY_DAYS` days, the last point of each older week and the first
+point. It runs only from `backup.runScheduledBackup`, after that run's backup is
+stored, a few cards per transaction. Device mode has no scheduled backup, so never
+thins.
+
 `tcgcsv-en` exists because TCGplayer has no German, Korean or Chinese Pokémon
 catalogue: those cards are priced off the English product for the same set and
 number. That is the closest real quote and much better than 0.00, but it is not the
@@ -1048,10 +1082,11 @@ always refused.
 
 - A **location** (binder/box/etc.) contains ordered **compartments** (binder pages / box rows).
 - Filing is planned in memory (`FilingPlan`): the container is read once and sorted once with the comparator in `shared/cardSort.mjs` (the one the frontend draws with too), then every card is placed in one pass that honours capacity, the per-compartment `rule_config` filters, stacking and fixed slots. A re-sort is planned before its transaction and written in chunked UPDATEs, so 1,000 cards take about 0.2 s instead of half a minute holding the database. `recommendSlot()` answers the same question for one card.
-- Custom-order binders are never renumbered: a new card takes the first empty pocket. Stacking containers count pockets, not rows, and give each stack one position. A write that cannot place everything says so instead of overfilling a page: `unplaced` on an add, `unplaced_copies` on a quantity change, `rule_rejected` on a bulk move (a refused card stays where it was).
+- Binders (`Binder`, `Toploader Binder`) start in `custom` order (`defaultSortOrder`); other containers start sorted by name. A custom-order binder keeps pockets: a new card takes the first empty one, fixed slots included, and nothing renumbers its pages. Only an explicit move or re-sort changes a filed card's pocket. Stacking containers count pockets, not rows, and give each stack one position. A write that cannot place everything says so instead of overfilling a page: `unplaced` on an add, `unplaced_copies` on a quantity change, `rule_rejected` on a bulk move (a refused card stays where it was).
 - **Slot encoding**: a card's `position` is `slot * 1000` (slot 1 → 1000, slot 2 → 2000). `Math.floor(position / 1000)` recovers the human slot number. The gaps leave room for manual reordering.
 - Sort schemes are either `custom` (manual order, honored via stored `position`) or structured (name / set-number / price / type-color / language), optionally foil-aware (`foil_sorting`). Structured schemes also drive the visual set/category **dividers** in the binder view.
 - The Storage view holds only what it shows: `GET /api/collection?location_id=none&fields=storage` (Unsorted) and `?location_id=<open container>&fields=storage`, slim rows; opening another container swaps its copies in, and one-card actions re-read just the compartments and entries they touched (`utils/storageQueries.js`). The card popup reads the full row by id.
+- The deck builder's **Browse collection** asks for `GET /api/collection?game=<game>&fields=grid`, the Collection screen's slim rows, and groups them into one result per card (`components/deck/ownedCards.js`). `PICKER_FIELDS` there names every field it reads; `collectionpaging.test.js` fails if the slim rows stop carrying one.
 
 ---
 
@@ -1103,6 +1138,10 @@ puts back wherever nothing has changed since. The older one-field bulk actions
 (`/collection/bulk`) and the single edit (`PUT /collection/:id`) record history
 the same way. The screens show a stack as one tile (`frontend/src/utils/stackTiles.js`),
 but every edit names the copies it is for.
+In `routes/collection/`, the single edit is `updateRequest.js` (reading and
+checking the request) and `updateEntry.js` (provider lookups, then one
+transaction); `bulk.js` lists the bulk actions, moving in `bulkMove.js` and
+sealed links in `bulkSealed.js`.
 
 **Changing a CHECK constraint**: SQLite cannot alter one, so `widenCheck` in
 `db/migrations.js` rebuilds the table from its own CREATE statement with the list
@@ -1168,9 +1207,12 @@ place go through `utils/mixedGames.js`.
 | `CardSearch` | Name/number text search against the card APIs |
 | `CardInspectorModal` | Card detail: pricing, types, printing/rarity, location |
 | `CollectionList` | Browse/filter/sort the collection; bulk actions |
-| `LocationManager` | Manage containers; binder/box views; filing mode; storage select |
+| `LocationManager` | The Storage screen: puts together the parts below and the hooks in `components/storage/` |
+| `storage/use*` | One concern each: `useStorageData` (reads and refreshes), `useContainerView` (page, row, layout), `useContainerRouting` (which container is open, locating a card), `useFiling`, `useCardMoves` (arrange, drag and drop, move, delete), `useCompartmentActions` (a page or row), `useContainerActions`, `useContainerSettings`, `useUnsortedQueue`, `useContainerContents`, `useCardPopup` |
 | `CompartmentView` | Renders one compartment (binder pocket grid or box coverflow); highlights cards by `entry_id`; greys checked-out cards |
 | `BoxMap` | Every row of a box as a strip of card colors and rarities with divider tabs; seeks the row's coverflow (`seekTo`) and follows it (`onActiveSlotChange`) |
+| `storage/PageMenu`, `storage/PageState` | The menu of a binder page or box row (actions listed by `utils/pageActions`), and its fill, rules and lock marks |
+| `MenuButton` | The one menu button: keyboard, Esc, outside click; drawn in `<body>`. Used by the nav's More, the container's and each page's menu |
 | `ContainerOverview` | "All cards": a container's cards in physical order, box rows split at dividers, binder pages with their pockets |
 | `CreateContainerModal` | New-container wizard |
 | `BinderArtworkEditor` | Binder artwork: upload, place over a page or spread, choose artwork pockets, print actual-size inserts (canvas pieces + `window.print()`) |
@@ -1178,7 +1220,8 @@ place go through `utils/mixedGames.js`.
 | `CheckoutWizardModal` | Checkout **and** check-in locator (mode prop): grouped by container→page, grid highlight, select-all per page/container/all |
 | `SortFilterBuilder` | Drag-and-drop sort scheme + filter rule builders |
 | `CatalogPanel` | Scan catalogs: what is built per game/language, coverage against the provider's own totals, build/stop with live progress |
-| `Settings`, `AdminPanel`, `SharedCollection`, `PriceHistoryChart` | Preferences, user admin, public view, price charts |
+| `Settings` | The Settings page: one file per section in `components/settings/`; `settings/sections.js` lists them in page order and feeds the section links (`/settings#backup`) |
+| `AdminPanel`, `SharedCollection`, `PriceHistoryChart` | User admin, public view, price charts |
 
 Client utils (`utils/`): `cardSort` (shared sort comparators + `sortCardsByOrder`),
 `sortCategories` (divider categories and where they change, shared by every
@@ -1212,8 +1255,8 @@ only `decks.checked_out` changes.
 ## Conventions & gotchas
 
 - **Backend has no auto-reload** in production/local `node src/server.js`; restart it after backend changes so new routes/data load. Frontend uses Vite HMR.
-- **SQLite runs in WAL mode** — checkpoint/stop before file-level backups so `-wal`/`-shm` are flushed. A clean stop (SIGTERM/SIGINT) closes the connection, which does the checkpoint.
-- **Background work goes in `server.js`'s scheduler job list**, not a new `setInterval`: an in-memory timer resets on every restart. A new price provider is one `utils/priceSweeps.js` entry plus its `SWEEP_COLUMN` key (`test/pricesweeplist.test.js` holds the two together).
+- **SQLite runs in WAL mode** — checkpoint/stop before file-level backups so `-wal`/`-shm` are flushed. A clean stop (SIGTERM/SIGINT) closes the connection, which does the checkpoint. `synchronous` is `NORMAL` there, so commits do not wait for the disk: after a power cut the last few may be missing, but the file is never damaged. Where WAL is not in force (`db/connection.js` asks) SQLite's own `FULL` stays.
+- **Background work goes in `server.js`'s scheduler job list**, not a new `setInterval`: an in-memory timer resets on every restart. A new price provider is one `utils/priceSweeps.js` entry plus its `SWEEP_COLUMN` key (`test/pricesweeplist.test.js` holds the two together). Its `updateCollectionPrices` runs through `runSweep` (due, mark, failure report), with `cardsToPriceSql` and `priceOneByOne` where they fit; `test/pricesweepsteps.test.js` pins each provider's requests, rows and logs.
 - **Everything is game-scoped** (the values in `shared/games.json`); new card fields must be threaded through every provider's normalization, and a new game is a registry entry first.
 - **`position = slot * 1000`** is the single source of truth for slot order; never assume packed array index equals slot.
 - **Scanning needs a catalog**: the two ONNX models identify nothing on their own, and there is no second matcher to fall back to. `/api/scan-match` answers `503 notBuilt` with the fix in the message rather than an empty candidate list, which reads to the user as "your card could not be identified". A catalog is per (game, language) and only as complete as the provider's data for that language.

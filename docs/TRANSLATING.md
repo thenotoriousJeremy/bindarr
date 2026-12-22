@@ -75,9 +75,12 @@ of its three integer forms. A plural can also carry a
 `{count}`, in which case every form needs it:
 
 ```json
-"bulk.confirmDelete.one":   "Delete {count} selected card? This cannot be undone.",
-"bulk.confirmDelete.other": "Delete {count} selected cards? This cannot be undone."
+"bulk.confirmDelete.one":   "Delete {count} selected card? You can restore it from the Trash for 30 days.",
+"bulk.confirmDelete.other": "Delete {count} selected cards? You can restore them from the Trash for 30 days."
 ```
+
+Where English leaves the number out for one ("Removed the copy just added."), your
+form may still name it. Russian uses `.one` for 21 and 31 as well, so there it has to.
 
 Which forms your language needs is not a judgement call - it comes from
 [Unicode's plural rules](https://www.unicode.org/cldr/charts/47/supplemental/language_plural_rules.html),
@@ -109,10 +112,18 @@ If you have Node installed:
 cd frontend && npm run check:locales
 ```
 
-It reports how many keys you have covered and fails on the things that actually
-break the interface - invalid JSON, a key that does not exist in `en.json`, a
-dropped or invented `{placeholder}`, a half-finished plural. Untranslated keys are
-only counted, never an error.
+It fails on the things that actually break the interface - invalid JSON, a key
+that does not exist in `en.json`, a dropped or invented `{placeholder}`, a
+half-finished plural - and prints how complete every language is. Untranslated
+keys are only counted, never an error.
+
+To see what your language still needs, add its tag. This lists each text that is
+missing and each one [a machine wrote](#texts-a-machine-wrote), next to the
+English:
+
+```bash
+npm run check:locales -- de
+```
 
 The same check runs automatically on your pull request, so running it yourself is
 optional - it is just faster than waiting.
@@ -127,6 +138,37 @@ then pick your language in Settings, under Preferences. Watch for text that no
 longer fits its button - German and Russian commonly run 30% longer than English.
 If something overflows, say so in the pull request rather than shortening the
 translation into something unnatural; the layout is our problem to fix.
+
+## Texts a machine wrote
+
+Where nobody had translated a text yet, a machine did, so that the app is not half
+in English. Those texts are waiting for somebody who speaks the language, and ideally
+plays the game, to read them: card-game terms are where a machine goes wrong.
+
+- **A text is wrong or sounds odd?** Correct it in your language's file. That is
+  all: a text you have changed no longer counts as machine-written.
+- **You read some and they were fine as they are?** Say so in your pull request
+  ("I checked everything starting with `deck.`"), or take them off the list
+  yourself. This approves every text whose key starts with `deck.`:
+
+  ```bash
+  npm run locales:reviewed -- de deck.
+  ```
+
+The list is in `frontend/scripts/machine-translated/`, one file per language, and
+is not part of the app. A translation you write yourself never goes on it.
+
+When texts have been added or reworded in English, this writes the ones your
+language lacks to a file. Have a machine translate the right-hand sides, then run the
+same command again to put them in and on the list:
+
+```bash
+npm run locales:fill -- de todo.json
+```
+
+It changes nothing a person wrote, corrected or approved. A machine's text whose
+English has been reworded since counts as out of date: the checker says how many
+there are, and this command offers them again.
 
 ## What is not translatable yet
 
@@ -156,6 +198,5 @@ German while collecting Japanese cards, so changing one never changes the other.
 
 Same process: edit the file, open a pull request. When new English strings are
 added, existing translations keep working and the new keys show in English until
-somebody fills them in. Run the checker to see which ones those are - it prints
-the count, and any key present in `en.json` but absent from your file is one of
-them.
+somebody fills them in. Run the checker with your language's tag, as above, to see
+which ones those are.

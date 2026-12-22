@@ -242,7 +242,11 @@ npx cap open ios        # opens Xcode (macOS only)
 as the Docker image) and on manual `workflow_dispatch`. It builds:
 
 - **Android** -> `.apk` (signed release if the keystore secrets are set, otherwise
-  a debug-signed APK so builds work before you set anything up).
+  a debug-signed APK so builds work before you set anything up). This APK is for
+  phone processors only (`arm64-v8a`, `armeabi-v7a`), so it does not install on
+  an emulator or an Intel/AMD Chromebook; the Play `.aab` keeps every processor.
+  For an emulator, build your own: a plain `./gradlew assembleDebug` includes
+  x86.
 - **iOS** -> App Store / TestFlight-signed `.ipa` (only when the Apple signing
   secrets are present; the job self-skips if not).
 

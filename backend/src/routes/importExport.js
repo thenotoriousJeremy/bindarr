@@ -10,6 +10,7 @@ const games = require('../utils/games');
 const { importLimiter, importPreviewLimiter } = require('../middleware/auth');
 const { MAX_QUANTITY, clampImportQuantity } = require('../utils/requestBounds');
 const pipeline = require('../utils/importPipeline');
+const { route } = require('../utils/route');
 
 const { MAX_IMPORT_ROWS, MAX_IMPORT_COPIES } = pipeline;
 // Rows of no copies do not count against MAX_IMPORT_ROWS (Dreamborn's export
@@ -35,124 +36,118 @@ async function sendExport(req, res, entryIds = null) {
     return res.status(400).json({ error: `Unknown export format. One of: ${Object.keys(EXPORT_FORMATS).join(', ')}` });
   }
 
-  try {
-    const query = `
-      SELECT
-        c.id AS entry_id,
-        c.quantity,
-        c.condition,
-        c.printing,
-        c.language,
-        c.purchase_price,
-        c.added_at,
-        c.notes,
-        c.is_trade,
-        c.favorite,
-        c.signed,
-        c.altered,
-        c.misprint,
-        c.proxy,
-        cc.id as card_id,
-        cc.game,
-        cc.name as name,
-        cc.supertype,
-        cc.types,
-        cc.rarity,
-        cc.set_id as set_code,
-        cc.set_name,
-        cc.number as collector_number,
-        cc.image_url,
-        cc.tcgplayer_product_id,
-        c.grader,
-        c.grade,
-        c.cert_number,
-        c.market_value,
-        c.market_value_source,
-        c.market_value_at,
-        cc.price_trend,
-        cc.price_normal,
-        cc.price_holofoil,
-        cc.price_reverse_holofoil,
-        cc.price_1st_edition,
-        cc.price_etched,
-        l.name as location_name,
-        l.type as location_type,
-        cp.idx as compartment_idx,
-        cp.label as compartment_label,
-        c.position
-      FROM collection c
-      ${entryIds ? 'JOIN json_each(?) sel ON sel.value = c.id' : ''}
-      JOIN card_cache cc ON c.card_id = cc.id
-      LEFT JOIN locations l ON c.location_id = l.id
-      LEFT JOIN compartments cp ON c.compartment_id = cp.id
-      WHERE c.user_id = ? AND c.list_type = 'collection'
-      ORDER BY ${entryIds ? 'sel.key' : 'c.id'}
-    `;
-    const raw = await db.all(query, entryIds ? [JSON.stringify(entryIds), req.user.id] : [req.user.id]);
-    // Each copy's tags, by name: names are what another install (or this one, after
-    // a tag is renamed) can match, where ids mean nothing.
-    const tagsOf = new Map();
-    for (const link of await db.all(
-      `SELECT ct.collection_id, t.name FROM collection_tags ct JOIN tags t ON t.id = ct.tag_id
-        WHERE t.user_id = ? ORDER BY t.name COLLATE NOCASE`,
-      [req.user.id]
-    )) {
-      if (!tagsOf.has(link.collection_id)) tagsOf.set(link.collection_id, []);
-      tagsOf.get(link.collection_id).push(link.name);
-    }
-    // market_price is the market's price for the copy's finish (resolveCardPrice,
-    // the copy's own value left out); market_value is the value the owner set on the
-    // copy, which is what a round trip has to carry back. It used to be
-    // cc.price_trend flat, which exported the wrong number for every foil, every 1st
-    // Edition and every slab. price_trend is destructured OUT along with the
-    // per-printing columns: the CSV strategies read `item.price_trend ||
-    // item.market_price`, so leaving it in would win over the resolved number.
-    const rows = raw.map(({ price_trend, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_etched, entry_id, ...keep }) => ({
-      ...keep,
-      market_price: resolveCardPrice({ price_trend, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_etched, ...keep, market_value: null }),
-      tags: tagsOf.get(entry_id) || [],
-      // The two sub-location columns the exporters read. They used to be selected
-      // straight off the collection table as sub_location_1/2 — columns db.js has
-      // DROPPED the table to remove, so every export answered
-      // "no such column: c.sub_location_1" and 500'd. Rebuilt from the compartment
-      // the card actually lives in, the same way the collection view labels it.
-      sub_location_1: keep.compartment_idx == null
-        ? ''
-        : (keep.compartment_label || `${isBinderType(keep.location_type) ? 'Page' : 'Row'} ${keep.compartment_idx}`),
-      sub_location_2: keep.position >= 1000 ? String(Math.floor(keep.position / 1000)) : '',
-    }));
-
-    if (asJson) {
-      res.setHeader('Content-Type', 'application/json');
-      res.setHeader('Content-Disposition', `attachment; filename=bindarr_collection_${targetFormat}.json`);
-      return res.json(rows);
-    }
-
-    const csvContent = generateExportCSV(rows, targetFormat);
-
-    res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', `attachment; filename=bindarr_collection_${targetFormat}.csv`);
-    res.send(csvContent);
-  } catch (error) {
-    // The detail is SQLite's, and stays in the log.
-    console.error('Export failed:', error);
-    res.status(500).json({ error: 'Export failed' });
+  const query = `
+    SELECT
+      c.id AS entry_id,
+      c.quantity,
+      c.condition,
+      c.printing,
+      c.language,
+      c.purchase_price,
+      c.added_at,
+      c.notes,
+      c.is_trade,
+      c.favorite,
+      c.signed,
+      c.altered,
+      c.misprint,
+      c.proxy,
+      cc.id as card_id,
+      cc.game,
+      cc.name as name,
+      cc.supertype,
+      cc.types,
+      cc.rarity,
+      cc.set_id as set_code,
+      cc.set_name,
+      cc.number as collector_number,
+      cc.image_url,
+      cc.tcgplayer_product_id,
+      c.grader,
+      c.grade,
+      c.cert_number,
+      c.market_value,
+      c.market_value_source,
+      c.market_value_at,
+      cc.price_trend,
+      cc.price_normal,
+      cc.price_holofoil,
+      cc.price_reverse_holofoil,
+      cc.price_1st_edition,
+      cc.price_etched,
+      l.name as location_name,
+      l.type as location_type,
+      cp.idx as compartment_idx,
+      cp.label as compartment_label,
+      c.position
+    FROM collection c
+    ${entryIds ? 'JOIN json_each(?) sel ON sel.value = c.id' : ''}
+    JOIN card_cache cc ON c.card_id = cc.id
+    LEFT JOIN locations l ON c.location_id = l.id
+    LEFT JOIN compartments cp ON c.compartment_id = cp.id
+    WHERE c.user_id = ? AND c.list_type = 'collection'
+    ORDER BY ${entryIds ? 'sel.key' : 'c.id'}
+  `;
+  const raw = await db.all(query, entryIds ? [JSON.stringify(entryIds), req.user.id] : [req.user.id]);
+  // Each copy's tags, by name: names are what another install (or this one, after
+  // a tag is renamed) can match, where ids mean nothing.
+  const tagsOf = new Map();
+  for (const link of await db.all(
+    `SELECT ct.collection_id, t.name FROM collection_tags ct JOIN tags t ON t.id = ct.tag_id
+      WHERE t.user_id = ? ORDER BY t.name COLLATE NOCASE`,
+    [req.user.id]
+  )) {
+    if (!tagsOf.has(link.collection_id)) tagsOf.set(link.collection_id, []);
+    tagsOf.get(link.collection_id).push(link.name);
   }
+  // market_price is the market's price for the copy's finish (resolveCardPrice,
+  // the copy's own value left out); market_value is the value the owner set on the
+  // copy, which is what a round trip has to carry back. It used to be
+  // cc.price_trend flat, which exported the wrong number for every foil, every 1st
+  // Edition and every slab. price_trend is destructured OUT along with the
+  // per-printing columns: the CSV strategies read `item.price_trend ||
+  // item.market_price`, so leaving it in would win over the resolved number.
+  const rows = raw.map(({ price_trend, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_etched, entry_id, ...keep }) => ({
+    ...keep,
+    market_price: resolveCardPrice({ price_trend, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_etched, ...keep, market_value: null }),
+    tags: tagsOf.get(entry_id) || [],
+    // The two sub-location columns the exporters read. They used to be selected
+    // straight off the collection table as sub_location_1/2 — columns db.js has
+    // DROPPED the table to remove, so every export answered
+    // "no such column: c.sub_location_1" and 500'd. Rebuilt from the compartment
+    // the card actually lives in, the same way the collection view labels it.
+    sub_location_1: keep.compartment_idx == null
+      ? ''
+      : (keep.compartment_label || `${isBinderType(keep.location_type) ? 'Page' : 'Row'} ${keep.compartment_idx}`),
+    sub_location_2: keep.position >= 1000 ? String(Math.floor(keep.position / 1000)) : '',
+  }));
+
+  if (asJson) {
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', `attachment; filename=bindarr_collection_${targetFormat}.json`);
+    return res.json(rows);
+  }
+
+  const csvContent = generateExportCSV(rows, targetFormat);
+
+  res.setHeader('Content-Type', 'text/csv');
+  res.setHeader('Content-Disposition', `attachment; filename=bindarr_collection_${targetFormat}.csv`);
+  res.send(csvContent);
 }
-router.get('/export', (req, res) => sendExport(req, res));
+router.get('/export', route('Export failed', (req, res) => sendExport(req, res)));
 
 // Export exactly the rows a filtered collection view is showing: the client
 // sends their entry ids (too many for a query string). Rows that are not the
 // caller's are dropped by the user_id predicate like any other.
 const EXPORT_SELECTION_MAX = 50000;
-router.post('/export', (req, res) => {
+router.post('/export', route('Export failed', async (req, res) => {
   const raw = req.body && req.body.entry_ids;
   if (!Array.isArray(raw) || raw.length === 0) return res.status(400).json({ error: 'entry_ids is required' });
   if (raw.length > EXPORT_SELECTION_MAX) return res.status(400).json({ error: `Cannot export more than ${EXPORT_SELECTION_MAX} rows at once.` });
   const ids = [...new Set(raw.map(n => Number(n)).filter(n => Number.isInteger(n) && n > 0))];
   if (ids.length === 0) return res.status(400).json({ error: 'No valid entry_ids' });
   return sendExport(req, res, ids);
-});
+}));
 
 // The card picked for each row a preview showed, as { key: card id } (see
 // utils/importPipeline keyOf): { value: Map } or { error }.
@@ -215,7 +210,7 @@ function importMessage({ count, wishlisted, noCopies, clamped, undated, unresolv
 // A preview is counted against a budget of its own (importPreviewLimiter); the
 // import it leads to against the import budget, as every import was. Each limiter
 // skips the other's requests.
-router.post('/import', importLimiter, importPreviewLimiter, async (req, res) => {
+router.post('/import', importLimiter, importPreviewLimiter, route({ error: 'Import failed', code: 'import_failed' }, async (req, res) => {
   const body = req.body || {};
   const { format = 'internal', data } = body;
   if (!data) {
@@ -235,155 +230,145 @@ router.post('/import', importLimiter, importPreviewLimiter, async (req, res) => 
     return res.status(400).json({ error: 'Unknown game', code: 'import_invalid' });
   }
 
-  try {
-    const file = pipeline.readImportFile({ format, data, preset: body.preset || null, mapping: body.mapping || null, game: body.game || null });
-    if (file.error) return res.status(file.error.status).json(file.error.body);
+  const file = pipeline.readImportFile({ format, data, preset: body.preset || null, mapping: body.mapping || null, game: body.game || null });
+  if (file.error) return res.status(file.error.status).json(file.error.body);
 
-    // A CSV whose columns no preset knows and no mapping names: the preview asks
-    // which is which. An import sent without asking reads it as it always did, and
-    // reports the rows it could not match.
-    if (file.needsMapping && preview) {
-      return res.json({
-        preview: true, kind: file.kind, needs_mapping: true,
-        headers: file.headers, columns: file.columns, samples: file.samples, detected: file.detected, preset: file.preset,
-      });
-    }
-
-    let items = file.items.map(pipeline.normalizeItem);
-    if (items.length > MAX_FILE_ROWS) return tooManyRows(res, items.length);
-    const noCopies = items.filter(item => !(pipeline.statedCopies(item) >= 1)).length;
-    items = items.filter(item => pipeline.statedCopies(item) >= 1);
-    if (items.length === 0 && noCopies) {
-      return res.status(400).json({ error: 'No rows to import: no row has a quantity of 1 or more.', code: 'import_no_copies' });
-    }
-    if (items.length > MAX_IMPORT_ROWS) return tooManyRows(res, items.length);
-
-    // Before any row is looked up, so a file that asks for too many copies costs
-    // no provider requests either.
-    const totalCopies = items.reduce((n, item) => n + clampImportQuantity(item.quantity).copies, 0);
-    if (totalCopies > MAX_IMPORT_COPIES) {
-      return res.status(413).json({ error: `Too many copies (${totalCopies}). Import at most ${MAX_IMPORT_COPIES} at a time.` });
-    }
-
-    const resolved = await pipeline.resolveItems(items, req.user, choices.value);
-    const plan = await pipeline.planImport(items, resolved, req.user);
-    if (preview) return res.json(await pipeline.describeImport(file, plan, req.user, { noCopies }));
-
-    // Rows not imported, by name: unmatched ones and ambiguous ones nobody picked a
-    // card for.
-    const unresolved = [
-      ...plan.unmatched.map(r => ({ row: r.row, name: r.name, set: r.set, number: r.number, quantity: r.quantity, reason: r.reason })),
-      ...[...plan.ambiguous.values()].map(g => ({ row: g.rows[0], name: g.name, set: g.set || g.set_name, number: g.number, quantity: g.quantity, reason: 'ambiguous' })),
-    ];
-    if (plan.owned.length === 0 && plan.wanted.length === 0) {
-      if (plan.certConflicts.length) {
-        return res.status(409).json({
-          error: 'Every graded card in the file is already in your collection under its cert number.',
-          code: 'import_certs_owned', cert_conflicts: plan.certConflicts, unresolved,
-        });
-      }
-      if (file.kind === 'text') return res.status(400).json({ error: 'No ManaBox cards matched Scryfall', code: 'manabox_no_match', unresolved });
-      return res.status(400).json({
-        error: 'None of the rows could be matched to a card. Each row needs a set and a card number (or a Bindarr card ID).',
-        code: 'import_no_match',
-        unresolved,
-      });
-    }
-
-    const written = await pipeline.writeImport(req.user, plan, { ownFormat: file.ownFormat });
+  // A CSV whose columns no preset knows and no mapping names: the preview asks
+  // which is which. An import sent without asking reads it as it always did, and
+  // reports the rows it could not match.
+  if (file.needsMapping && preview) {
     return res.json({
-      success: true,
-      count: written.count,
-      wishlisted: written.wishlisted,
-      clamped: plan.clamped,
-      undated: plan.undated,
-      unresolved,
-      cert_conflicts: plan.certConflicts,
-      tags_created: written.tagsCreated,
-      tags_skipped: written.tagsSkipped,
-      skipped_zero: noCopies,
-      // The history batch of the copies made: POST /collection/history/:batch/undo
-      // takes the whole import back out.
-      batch_id: written.batchId,
-      message: importMessage({
-        count: written.count, wishlisted: written.wishlisted, noCopies, clamped: plan.clamped, undated: plan.undated,
-        unresolved, certConflicts: plan.certConflicts, tagsCreated: written.tagsCreated,
-      }),
+      preview: true, kind: file.kind, needs_mapping: true,
+      headers: file.headers, columns: file.columns, samples: file.samples, detected: file.detected, preset: file.preset,
     });
-  } catch (error) {
-    console.error('Import failed:', error);
-    return res.status(500).json({ error: 'Import failed', code: 'import_failed' });
   }
-});
+
+  let items = file.items.map(pipeline.normalizeItem);
+  if (items.length > MAX_FILE_ROWS) return tooManyRows(res, items.length);
+  const noCopies = items.filter(item => !(pipeline.statedCopies(item) >= 1)).length;
+  items = items.filter(item => pipeline.statedCopies(item) >= 1);
+  if (items.length === 0 && noCopies) {
+    return res.status(400).json({ error: 'No rows to import: no row has a quantity of 1 or more.', code: 'import_no_copies' });
+  }
+  if (items.length > MAX_IMPORT_ROWS) return tooManyRows(res, items.length);
+
+  // Before any row is looked up, so a file that asks for too many copies costs
+  // no provider requests either.
+  const totalCopies = items.reduce((n, item) => n + clampImportQuantity(item.quantity).copies, 0);
+  if (totalCopies > MAX_IMPORT_COPIES) {
+    return res.status(413).json({ error: `Too many copies (${totalCopies}). Import at most ${MAX_IMPORT_COPIES} at a time.` });
+  }
+
+  const resolved = await pipeline.resolveItems(items, req.user, choices.value);
+  const plan = await pipeline.planImport(items, resolved, req.user);
+  if (preview) return res.json(await pipeline.describeImport(file, plan, req.user, { noCopies }));
+
+  // Rows not imported, by name: unmatched ones and ambiguous ones nobody picked a
+  // card for.
+  const unresolved = [
+    ...plan.unmatched.map(r => ({ row: r.row, name: r.name, set: r.set, number: r.number, quantity: r.quantity, reason: r.reason })),
+    ...[...plan.ambiguous.values()].map(g => ({ row: g.rows[0], name: g.name, set: g.set || g.set_name, number: g.number, quantity: g.quantity, reason: 'ambiguous' })),
+  ];
+  if (plan.owned.length === 0 && plan.wanted.length === 0) {
+    if (plan.certConflicts.length) {
+      return res.status(409).json({
+        error: 'Every graded card in the file is already in your collection under its cert number.',
+        code: 'import_certs_owned', cert_conflicts: plan.certConflicts, unresolved,
+      });
+    }
+    if (file.kind === 'text') return res.status(400).json({ error: 'No ManaBox cards matched Scryfall', code: 'manabox_no_match', unresolved });
+    return res.status(400).json({
+      error: 'None of the rows could be matched to a card. Each row needs a set and a card number (or a Bindarr card ID).',
+      code: 'import_no_match',
+      unresolved,
+    });
+  }
+
+  const written = await pipeline.writeImport(req.user, plan, { ownFormat: file.ownFormat });
+  return res.json({
+    success: true,
+    count: written.count,
+    wishlisted: written.wishlisted,
+    clamped: plan.clamped,
+    undated: plan.undated,
+    unresolved,
+    cert_conflicts: plan.certConflicts,
+    tags_created: written.tagsCreated,
+    tags_skipped: written.tagsSkipped,
+    skipped_zero: noCopies,
+    // The history batch of the copies made: POST /collection/history/:batch/undo
+    // takes the whole import back out.
+    batch_id: written.batchId,
+    message: importMessage({
+      count: written.count, wishlisted: written.wishlisted, noCopies, clamped: plan.clamped, undated: plan.undated,
+      unresolved, certConflicts: plan.certConflicts, tagsCreated: written.tagsCreated,
+    }),
+  });
+}));
 
 // Build a physical box from matching, unfiled cards the user already owns.
-router.post('/import-container', importLimiter, async (req, res) => {
+router.post('/import-container', importLimiter, route({ error: 'Failed to import container', code: 'import_failed' }, async (req, res) => {
   const { data, name } = req.body;
   const containerName = String(name || '').trim();
   if (!data || !containerName) {
     return res.status(400).json({ error: 'Container name and ManaBox data are required' });
   }
 
-  try {
-    const items = parseManaboxText(data);
-    if (items.length === 0) return res.status(400).json({ error: 'No ManaBox cards found', code: 'manabox_empty' });
-    if (items.length > MAX_IMPORT_ROWS) return tooManyRows(res, items.length);
-    const duplicate = await db.get(`SELECT id FROM locations WHERE name = ? AND user_id = ?`, [containerName, req.user.id]);
-    if (duplicate) return res.status(400).json({ error: 'A location with this name already exists', code: 'location_name_taken' });
+  const items = parseManaboxText(data);
+  if (items.length === 0) return res.status(400).json({ error: 'No ManaBox cards found', code: 'manabox_empty' });
+  if (items.length > MAX_IMPORT_ROWS) return tooManyRows(res, items.length);
+  const duplicate = await db.get(`SELECT id FROM locations WHERE name = ? AND user_id = ?`, [containerName, req.user.id]);
+  if (duplicate) return res.status(400).json({ error: 'A location with this name already exists', code: 'location_name_taken' });
 
-    const { pairs } = await scryfallApi.bulkFetchByIdentifier(items.map(item => ({
-      ...item,
-      set_id: item.set_code,
-      number: item.collector_number
-    })));
-    if (pairs.length === 0) return res.status(400).json({ error: 'No ManaBox cards matched Scryfall', code: 'manabox_no_match' });
+  const { pairs } = await scryfallApi.bulkFetchByIdentifier(items.map(item => ({
+    ...item,
+    set_id: item.set_code,
+    number: item.collector_number
+  })));
+  if (pairs.length === 0) return res.status(400).json({ error: 'No ManaBox cards matched Scryfall', code: 'manabox_no_match' });
 
-    const requested = pairs.reduce((total, { row }) => total + row.quantity, 0);
-    let locationId;
-    let count = 0;
-    await db.withTransaction(async () => {
-      const entries = [];
-      for (const { row, card } of pairs) {
-        let remaining = row.quantity;
-        const owned = await db.all(`
-          SELECT id FROM collection
-          WHERE user_id = ? AND card_id = ? AND printing = ? AND list_type = 'collection'
-            AND location_id IS NULL AND quantity = 1
-          ORDER BY id
-          LIMIT ?
-        `, [req.user.id, card.id, row.printing || 'Normal', remaining]);
-        for (const entry of owned) {
-          entries.push(entry.id);
-          remaining--;
-        }
+  const requested = pairs.reduce((total, { row }) => total + row.quantity, 0);
+  let locationId;
+  let count = 0;
+  await db.withTransaction(async () => {
+    const entries = [];
+    for (const { row, card } of pairs) {
+      let remaining = row.quantity;
+      const owned = await db.all(`
+        SELECT id FROM collection
+        WHERE user_id = ? AND card_id = ? AND printing = ? AND list_type = 'collection'
+          AND location_id IS NULL AND quantity = 1
+        ORDER BY id
+        LIMIT ?
+      `, [req.user.id, card.id, row.printing || 'Normal', remaining]);
+      for (const entry of owned) {
+        entries.push(entry.id);
+        remaining--;
       }
+    }
 
-      count = entries.length;
-      const location = await db.run(`
-        INSERT INTO locations (name, type, sort_order, foil_sorting, rule_type, game, user_id)
-        VALUES (?, 'Box', 'custom', 'normals_first', 'any', 'mtg', ?)
-      `, [containerName, req.user.id]);
-      locationId = location.lastID;
-      const compartment = await db.run(
-        `INSERT INTO compartments (location_id, idx, capacity) VALUES (?, 1, ?)`,
-        [locationId, Math.max(1, count)]
+    count = entries.length;
+    const location = await db.run(`
+      INSERT INTO locations (name, type, sort_order, foil_sorting, rule_type, game, user_id)
+      VALUES (?, 'Box', 'custom', 'normals_first', 'any', 'mtg', ?)
+    `, [containerName, req.user.id]);
+    locationId = location.lastID;
+    const compartment = await db.run(
+      `INSERT INTO compartments (location_id, idx, capacity) VALUES (?, 1, ?)`,
+      [locationId, Math.max(1, count)]
+    );
+
+    for (let index = 0; index < entries.length; index++) {
+      await db.run(
+        `UPDATE collection SET location_id = ?, compartment_id = ?, position = ? WHERE id = ? AND user_id = ?`,
+        [locationId, compartment.lastID, (index + 1) * 1000, entries[index], req.user.id]
       );
+    }
+  });
 
-      for (let index = 0; index < entries.length; index++) {
-        await db.run(
-          `UPDATE collection SET location_id = ?, compartment_id = ?, position = ? WHERE id = ? AND user_id = ?`,
-          [locationId, compartment.lastID, (index + 1) * 1000, entries[index], req.user.id]
-        );
-      }
-    });
-
-    const missing = requested - count;
-    const skipped = missing ? ` ${missing} card${missing === 1 ? '' : 's'} not found in Unsorted.` : '';
-    res.status(201).json({ id: locationId, count, missing, message: `Created ${containerName} with ${count} cards.${skipped}` });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to import container', code: 'import_failed' });
-  }
-});
+  const missing = requested - count;
+  const skipped = missing ? ` ${missing} card${missing === 1 ? '' : 's'} not found in Unsorted.` : '';
+  res.status(201).json({ id: locationId, count, missing, message: `Created ${containerName} with ${count} cards.${skipped}` });
+}));
 
 module.exports = router;

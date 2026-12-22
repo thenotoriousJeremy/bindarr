@@ -313,3 +313,19 @@ test('Settings carries the trade-offers switch next to sharing', async () => {
     assert.doesNotMatch(off, /checked=""/);
   }
 });
+
+test('a picker over thousands of copies draws a screenful and says how many there are', async () => {
+  const { default: ItemPicker } = await load('/src/components/transfers/ItemPicker.jsx');
+  const items = Array.from({ length: 5000 }, (_, i) => card(i + 1));
+  const html = render(ItemPicker, {
+    idPrefix: 'offer', items, selected: { 'card:4999': { type: 'card', id: 4999, quantity: 1 } },
+    onPick: noop, onQuantity: noop, onFiltersChange: noop, onShowDetails: noop,
+    filters: { query: '', game: '', type: 'all', location: '', sort: 'name-asc' },
+  });
+  const tiles = html.match(/<article /g).length;
+  assert.ok(tiles > 0 && tiles < 20, `${tiles} tiles drawn`);
+  assert.match(html, /aria-label="5,000 items shown"/);
+  assert.match(html, /aria-setsize="5000" aria-posinset="1"/);
+  assert.match(html, /1 selected/);
+  assert.match(html, /Card 4999/, 'a ticked item out of view is still in the selected strip');
+});

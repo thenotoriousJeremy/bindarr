@@ -168,22 +168,32 @@ export function requestOptions(marked, counterItems = []) {
   });
 }
 
+// What the search box looks through, built once per item: with 20,000 cards it
+// is read on every key press.
+const searchTexts = new WeakMap();
+function searchText(item) {
+  let text = searchTexts.get(item);
+  if (text === undefined) {
+    text = [
+      item.name,
+      item.printed_name,
+      item.product_name,
+      item.set_name,
+      item.number,
+      item.sealed_type,
+      item.origin_product_name,
+    ].filter(Boolean).join(' ').toLowerCase();
+    searchTexts.set(item, text);
+  }
+  return text;
+}
+
 export function matchesItemFilters(item, filters) {
   if (filters.type !== 'all' && item.type !== filters.type) return false;
   if (filters.game && String(item.game || '').toLowerCase() !== filters.game) return false;
   if (filters.location && (item.type !== 'card' || locationFilterKey(item) !== filters.location)) return false;
   const query = String(filters.query || '').trim().toLowerCase();
-  if (!query) return true;
-  const haystack = [
-    item.name,
-    item.printed_name,
-    item.product_name,
-    item.set_name,
-    item.number,
-    item.sealed_type,
-    item.origin_product_name,
-  ].filter(Boolean).join(' ').toLowerCase();
-  return haystack.includes(query);
+  return !query || searchText(item).includes(query);
 }
 
 // ----------------------------------------------------------------- composer

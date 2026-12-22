@@ -214,192 +214,172 @@ async function applyHistoricalMapping(userId, items, field) {
 // The caller's records, newest trade first. Paged like offers (utils/transferAssets
 // readPage): the first page also holds every record still awaiting confirmation. A
 // record the other member declined stays its creator's to see.
-router.get('/transfers/history', async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const { limit, cursor } = T.readPage(req.query, tradeCursor.parse);
-    const visible = `(h.creator_id = ? OR h.recipient_id = ?) AND (h.status != 'rejected' OR h.creator_id = ?)`;
-    const open = cursor ? [] : await db.all(
-      `${TRADE_SELECT} WHERE ${visible} AND h.status = 'pending_confirmation'
-        ORDER BY h.completed_at DESC, h.id DESC`,
-      [userId, userId, userId]
-    );
-    const closed = await db.all(
-      `${TRADE_SELECT} WHERE ${visible} AND h.status != 'pending_confirmation'
-        ${cursor ? 'AND (h.completed_at < ? OR (h.completed_at = ? AND h.id < ?))' : ''}
-        ORDER BY h.completed_at DESC, h.id DESC LIMIT ?`,
-      [userId, userId, userId, ...(cursor ? [cursor.completedAt, cursor.completedAt, cursor.id] : []), limit + 1]
-    );
-    const { page, nextCursor } = T.pageOf(closed, limit, tradeCursor.make);
-    const trades = [...open, ...page].sort(newestFirst);
-    res.json({ trades: await hydrateTrades(trades, userId), next_cursor: nextCursor });
-  } catch (error) {
-    T.respondError(res, error, 'Failed to retrieve trade records');
-  }
-});
+router.get('/transfers/history', T.tradeRoute('Failed to retrieve trade records', async (req, res) => {
+  const userId = req.user.id;
+  const { limit, cursor } = T.readPage(req.query, tradeCursor.parse);
+  const visible = `(h.creator_id = ? OR h.recipient_id = ?) AND (h.status != 'rejected' OR h.creator_id = ?)`;
+  const open = cursor ? [] : await db.all(
+    `${TRADE_SELECT} WHERE ${visible} AND h.status = 'pending_confirmation'
+      ORDER BY h.completed_at DESC, h.id DESC`,
+    [userId, userId, userId]
+  );
+  const closed = await db.all(
+    `${TRADE_SELECT} WHERE ${visible} AND h.status != 'pending_confirmation'
+      ${cursor ? 'AND (h.completed_at < ? OR (h.completed_at = ? AND h.id < ?))' : ''}
+      ORDER BY h.completed_at DESC, h.id DESC LIMIT ?`,
+    [userId, userId, userId, ...(cursor ? [cursor.completedAt, cursor.completedAt, cursor.id] : []), limit + 1]
+  );
+  const { page, nextCursor } = T.pageOf(closed, limit, tradeCursor.make);
+  const trades = [...open, ...page].sort(newestFirst);
+  res.json({ trades: await hydrateTrades(trades, userId), next_cursor: nextCursor });
+}));
 
-router.post('/transfers/history', async (req, res) => {
-  try {
-    await T.assertTradesEnabled(req.user.id);
-    const recipientId = T.positiveInt(req.body?.recipient_id, 'recipient_id');
-    if (recipientId === req.user.id) throw T.invalid('You cannot record a trade with yourself');
-    const completedAt = readCompletedAt(req.body?.completed_at);
-    const requestItems = validateHistoricalItems(req.body?.items);
-    const message = T.readMessage(req.body?.message);
-    const tradeId = await withTransaction(async () => {
-      const recipient = await T.tradingMember(recipientId);
-      const creator = await db.get(`SELECT username FROM users WHERE id = ?`, [req.user.id]);
-      await assertPendingRoom(req.user.id, recipientId);
-      const trade = await db.run(
-        `INSERT INTO historical_trades (creator_id, recipient_id, creator_name, recipient_name, completed_at, message)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [req.user.id, recipientId, creator.username, recipient.username, completedAt, message]
+router.post('/transfers/history', T.tradeRoute('Failed to record the trade', async (req, res) => {
+  await T.assertTradesEnabled(req.user.id);
+  const recipientId = T.positiveInt(req.body?.recipient_id, 'recipient_id');
+  if (recipientId === req.user.id) throw T.invalid('You cannot record a trade with yourself');
+  const completedAt = readCompletedAt(req.body?.completed_at);
+  const requestItems = validateHistoricalItems(req.body?.items);
+  const message = T.readMessage(req.body?.message);
+  const tradeId = await withTransaction(async () => {
+    const recipient = await T.tradingMember(recipientId);
+    const creator = await db.get(`SELECT username FROM users WHERE id = ?`, [req.user.id]);
+    await assertPendingRoom(req.user.id, recipientId);
+    const trade = await db.run(
+      `INSERT INTO historical_trades (creator_id, recipient_id, creator_name, recipient_name, completed_at, message)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [req.user.id, recipientId, creator.username, recipient.username, completedAt, message]
+    );
+    const items = [];
+    for (const item of requestItems) {
+      const card = await db.get(
+        `SELECT id, name, printed_name, set_name, number, rarity, image_url, game
+           FROM card_cache WHERE id = ?`,
+        [item.cardId]
       );
-      const items = [];
-      for (const item of requestItems) {
-        const card = await db.get(
-          `SELECT id, name, printed_name, set_name, number, rarity, image_url, game
-             FROM card_cache WHERE id = ?`,
-          [item.cardId]
+      if (!card) throw T.notFound('A selected card was not found');
+      let copy = null;
+      if (item.collectionId != null) {
+        copy = await db.get(
+          `SELECT id, card_id, condition, printing, language
+             FROM collection WHERE id = ? AND user_id = ? AND list_type = 'collection'`,
+          [item.collectionId, req.user.id]
         );
-        if (!card) throw T.notFound('A selected card was not found');
-        let copy = null;
-        if (item.collectionId != null) {
-          copy = await db.get(
-            `SELECT id, card_id, condition, printing, language
-               FROM collection WHERE id = ? AND user_id = ? AND list_type = 'collection'`,
-            [item.collectionId, req.user.id]
-          );
-          if (!copy || copy.card_id !== item.cardId) {
-            throw T.assetChanged('A linked collection card is no longer available');
-          }
+        if (!copy || copy.card_id !== item.cardId) {
+          throw T.assetChanged('A linked collection card is no longer available');
         }
-        const fromUserId = item.direction === 'given' ? req.user.id : recipientId;
-        const toUserId = item.direction === 'given' ? recipientId : req.user.id;
-        const snapshot = {
-          card_id: card.id,
-          name: card.printed_name || card.name,
-          set_name: card.set_name,
-          number: card.number,
-          rarity: card.rarity,
-          image_url: card.image_url,
-          game: card.game,
-          condition: copy?.condition || null,
-          printing: copy?.printing || null,
-          language: copy?.language || null,
-        };
-        const inserted = await db.run(
-          `INSERT INTO historical_trade_items
-             (trade_id, from_user_id, to_user_id, card_id, quantity, item_snapshot, creator_collection_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [trade.lastID, fromUserId, toUserId, card.id, item.quantity, JSON.stringify(snapshot), item.collectionId]
-        );
-        items.push({
-          id: inserted.lastID,
-          from_user_id: fromUserId,
-          to_user_id: toUserId,
-          card_id: card.id,
-          quantity: item.quantity,
-          creator_collection_id: item.collectionId,
-        });
       }
-      await validateHistoricalMapping(req.user.id, items, 'creator_collection_id', { asOwner: true });
-      return trade.lastID;
-    });
-    res.status(201).json({ trade: await tradeById(tradeId, req.user.id) });
-  } catch (error) {
-    T.respondError(res, error, 'Failed to record the trade');
-  }
-});
+      const fromUserId = item.direction === 'given' ? req.user.id : recipientId;
+      const toUserId = item.direction === 'given' ? recipientId : req.user.id;
+      const snapshot = {
+        card_id: card.id,
+        name: card.printed_name || card.name,
+        set_name: card.set_name,
+        number: card.number,
+        rarity: card.rarity,
+        image_url: card.image_url,
+        game: card.game,
+        condition: copy?.condition || null,
+        printing: copy?.printing || null,
+        language: copy?.language || null,
+      };
+      const inserted = await db.run(
+        `INSERT INTO historical_trade_items
+           (trade_id, from_user_id, to_user_id, card_id, quantity, item_snapshot, creator_collection_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [trade.lastID, fromUserId, toUserId, card.id, item.quantity, JSON.stringify(snapshot), item.collectionId]
+      );
+      items.push({
+        id: inserted.lastID,
+        from_user_id: fromUserId,
+        to_user_id: toUserId,
+        card_id: card.id,
+        quantity: item.quantity,
+        creator_collection_id: item.collectionId,
+      });
+    }
+    await validateHistoricalMapping(req.user.id, items, 'creator_collection_id', { asOwner: true });
+    return trade.lastID;
+  });
+  res.status(201).json({ trade: await tradeById(tradeId, req.user.id) });
+}));
 
 // The other member confirms, naming for each card which of their copies it was (or
 // none). Both members' copies are checked again and reconciled in one transaction.
-router.put('/transfers/history/:id/confirm', async (req, res) => {
-  try {
-    await T.assertTradesEnabled(req.user.id);
-    const id = T.positiveInt(req.params.id, 'trade record id');
-    await withTransaction(async () => {
-      const trade = await loadPendingTrade(id, req.user.id, 'recipient', 'Only the other member can confirm this record');
-      const items = await db.all(
-        `SELECT id, from_user_id, to_user_id, card_id, quantity, creator_collection_id
-           FROM historical_trade_items WHERE trade_id = ? ORDER BY id`,
-        [id]
+router.put('/transfers/history/:id/confirm', T.tradeRoute('Failed to confirm the trade record', async (req, res) => {
+  await T.assertTradesEnabled(req.user.id);
+  const id = T.positiveInt(req.params.id, 'trade record id');
+  await withTransaction(async () => {
+    const trade = await loadPendingTrade(id, req.user.id, 'recipient', 'Only the other member can confirm this record');
+    const items = await db.all(
+      `SELECT id, from_user_id, to_user_id, card_id, quantity, creator_collection_id
+         FROM historical_trade_items WHERE trade_id = ? ORDER BY id`,
+      [id]
+    );
+    const mappings = req.body?.items;
+    if (!Array.isArray(mappings) || mappings.length !== items.length) {
+      throw T.invalid('Choose how to reconcile every card');
+    }
+    const mappingById = new Map();
+    for (const mapping of mappings) {
+      const itemId = T.positiveInt(mapping?.id, 'item id');
+      if (mappingById.has(itemId)) throw T.invalid('Each card can only be mapped once');
+      mappingById.set(itemId, mapping.collection_entry_id == null || mapping.collection_entry_id === ''
+        ? null
+        : T.positiveInt(mapping.collection_entry_id, 'collection_entry_id'));
+    }
+    for (const item of items) {
+      if (!mappingById.has(item.id)) throw T.invalid('Choose how to reconcile every card');
+      item.recipient_collection_id = mappingById.get(item.id);
+    }
+    // The record's creator is gone (SET NULL): nothing of theirs to reconcile.
+    if (trade.creator_id != null) {
+      await validateHistoricalMapping(trade.creator_id, items, 'creator_collection_id', { asOwner: false });
+    }
+    await validateHistoricalMapping(trade.recipient_id, items, 'recipient_collection_id', { asOwner: true });
+    for (const item of items) {
+      await db.run(
+        `UPDATE historical_trade_items SET recipient_collection_id = ? WHERE id = ?`,
+        [item.recipient_collection_id, item.id]
       );
-      const mappings = req.body?.items;
-      if (!Array.isArray(mappings) || mappings.length !== items.length) {
-        throw T.invalid('Choose how to reconcile every card');
-      }
-      const mappingById = new Map();
-      for (const mapping of mappings) {
-        const itemId = T.positiveInt(mapping?.id, 'item id');
-        if (mappingById.has(itemId)) throw T.invalid('Each card can only be mapped once');
-        mappingById.set(itemId, mapping.collection_entry_id == null || mapping.collection_entry_id === ''
-          ? null
-          : T.positiveInt(mapping.collection_entry_id, 'collection_entry_id'));
-      }
-      for (const item of items) {
-        if (!mappingById.has(item.id)) throw T.invalid('Choose how to reconcile every card');
-        item.recipient_collection_id = mappingById.get(item.id);
-      }
-      // The record's creator is gone (SET NULL): nothing of theirs to reconcile.
-      if (trade.creator_id != null) {
-        await validateHistoricalMapping(trade.creator_id, items, 'creator_collection_id', { asOwner: false });
-      }
-      await validateHistoricalMapping(trade.recipient_id, items, 'recipient_collection_id', { asOwner: true });
-      for (const item of items) {
-        await db.run(
-          `UPDATE historical_trade_items SET recipient_collection_id = ? WHERE id = ?`,
-          [item.recipient_collection_id, item.id]
-        );
-      }
-      if (trade.creator_id != null) await applyHistoricalMapping(trade.creator_id, items, 'creator_collection_id');
-      await applyHistoricalMapping(trade.recipient_id, items, 'recipient_collection_id');
-      const updated = await db.run(
-        `UPDATE historical_trades SET status = 'confirmed', confirmed_at = CURRENT_TIMESTAMP
-          WHERE id = ? AND status = 'pending_confirmation'`,
-        [id]
-      );
-      if (updated.changes !== 1) throw T.notPending('This record is no longer awaiting confirmation');
-    });
-    res.json({ trade: await tradeById(id, req.user.id) });
-  } catch (error) {
-    T.respondError(res, error, 'Failed to confirm the trade record');
-  }
-});
+    }
+    if (trade.creator_id != null) await applyHistoricalMapping(trade.creator_id, items, 'creator_collection_id');
+    await applyHistoricalMapping(trade.recipient_id, items, 'recipient_collection_id');
+    const updated = await db.run(
+      `UPDATE historical_trades SET status = 'confirmed', confirmed_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND status = 'pending_confirmation'`,
+      [id]
+    );
+    if (updated.changes !== 1) throw T.notPending('This record is no longer awaiting confirmation');
+  });
+  res.json({ trade: await tradeById(id, req.user.id) });
+}));
 
-router.put('/transfers/history/:id/reject', async (req, res) => {
-  try {
-    const id = T.positiveInt(req.params.id, 'trade record id');
-    await withTransaction(async () => {
-      await loadPendingTrade(id, req.user.id, 'recipient', 'Only the other member can decline this record');
-      const updated = await db.run(
-        `UPDATE historical_trades SET status = 'rejected' WHERE id = ? AND status = 'pending_confirmation'`,
-        [id]
-      );
-      if (updated.changes !== 1) throw T.notPending('This record is no longer awaiting confirmation');
-    });
-    res.json({ message: 'Historical trade rejected' });
-  } catch (error) {
-    T.respondError(res, error, 'Failed to decline the trade record');
-  }
-});
+router.put('/transfers/history/:id/reject', T.tradeRoute('Failed to decline the trade record', async (req, res) => {
+  const id = T.positiveInt(req.params.id, 'trade record id');
+  await withTransaction(async () => {
+    await loadPendingTrade(id, req.user.id, 'recipient', 'Only the other member can decline this record');
+    const updated = await db.run(
+      `UPDATE historical_trades SET status = 'rejected' WHERE id = ? AND status = 'pending_confirmation'`,
+      [id]
+    );
+    if (updated.changes !== 1) throw T.notPending('This record is no longer awaiting confirmation');
+  });
+  res.json({ message: 'Historical trade rejected' });
+}));
 
 // Its creator withdraws a record nobody has confirmed yet.
-router.delete('/transfers/history/:id', async (req, res) => {
-  try {
-    const id = T.positiveInt(req.params.id, 'trade record id');
-    await withTransaction(async () => {
-      await loadPendingTrade(id, req.user.id, 'creator', 'Only the member who recorded this can cancel it');
-      const deleted = await db.run(
-        `DELETE FROM historical_trades WHERE id = ? AND status = 'pending_confirmation'`,
-        [id]
-      );
-      if (deleted.changes !== 1) throw T.notPending('This record can no longer be cancelled');
-    });
-    res.json({ message: 'Historical trade cancelled' });
-  } catch (error) {
-    T.respondError(res, error, 'Failed to cancel the trade record');
-  }
-});
+router.delete('/transfers/history/:id', T.tradeRoute('Failed to cancel the trade record', async (req, res) => {
+  const id = T.positiveInt(req.params.id, 'trade record id');
+  await withTransaction(async () => {
+    await loadPendingTrade(id, req.user.id, 'creator', 'Only the member who recorded this can cancel it');
+    const deleted = await db.run(
+      `DELETE FROM historical_trades WHERE id = ? AND status = 'pending_confirmation'`,
+      [id]
+    );
+    if (deleted.changes !== 1) throw T.notPending('This record can no longer be cancelled');
+  });
+  res.json({ message: 'Historical trade cancelled' });
+}));
 
 module.exports = router;

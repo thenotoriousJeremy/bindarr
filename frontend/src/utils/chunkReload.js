@@ -56,9 +56,22 @@ export const reloadingImport = (factory, reloadOnce) => () => factory().catch((e
 });
 
 let appReloader = null;
+let held = 0;
+
+// For a load whose caller handles failure itself (switching language,
+// utils/i18n.jsx): no reload is triggered while it runs.
+export async function withoutStaleReload(task) {
+  held += 1;
+  try {
+    return await task();
+  } finally {
+    held -= 1;
+  }
+}
 
 // The app's own reloader, created on first use because a node test has no window.
 export function reloadForStaleBuild() {
+  if (held) return false;
   if (!appReloader) {
     let storage = null;
     try { storage = window.sessionStorage; } catch { /* blocked: no guard, so no reload */ }

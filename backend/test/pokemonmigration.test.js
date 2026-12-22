@@ -28,6 +28,8 @@ const tcgcsvApi = require('../src/tcgcsvApi');
 const cardArt = require('../src/cardArt');
 const tcgplayerCatalog = require('../src/tcgplayerCatalog');
 const migration = require('../src/pokemonMigration');
+// pokemontcg.io is still serving in this test, whatever today's date is.
+require('../src/utils/pokemonProvider').clock.now = () => Date.parse('2026-12-01T00:00:00Z');
 const fixture = require('./fixtures/pokemonmigration/tcgdex-en.json');
 const legacy = require('./fixtures/pokemonmigration/pokemontcgio-cards.json');
 
@@ -192,6 +194,22 @@ async function call(method, url, token, body) {
   return { status: res.status, body: await res.json() };
 }
 
+// Makes every table of the open database hold what a new regular backup holds:
+// nothing, for one the backup leaves out because the server fetches it again.
+async function restoreFromBackup() {
+  const backup = require('../src/backup');
+  const made = await backup.createBackup();
+  await db.run(`PRAGMA foreign_keys = OFF`);
+  await db.run(`ATTACH DATABASE ? AS bak`, [path.join(backup.BACKUP_DIR, made.file)]);
+  const held = new Set((await db.all(`SELECT name FROM bak.sqlite_master WHERE type = 'table'`)).map(r => r.name));
+  for (const { name } of await db.all(`SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`)) {
+    await db.run(`DELETE FROM main."${name}"`);
+    if (held.has(name)) await db.run(`INSERT INTO main."${name}" SELECT * FROM bak."${name}"`);
+  }
+  await db.run(`DETACH DATABASE bak`);
+  await db.run(`PRAGMA foreign_keys = ON`);
+}
+
 async function main() {
   await seed();
   const app = express();
@@ -333,6 +351,13 @@ async function main() {
   assert.strictEqual((await db.get(`SELECT COUNT(*) AS n FROM pokemon_id_migration_runs`)).n, 1, 'and records no second run');
   assert.ok(after2.card_cache.find(r => r.id === 'tcgdex-en-swsh9tg-TG01').last_updated > '2000', 'but retries the card details that failed');
 
+  // --- restored from a backup that left out the unused cards --------------------------
+  // The undo below runs on what such a backup holds, so it must hold everything the
+  // journal and the changed rows need.
+  await db.run(`INSERT INTO card_cache (id, name, game) VALUES ('mtg-nobody', 'Nobody', 'mtg')`);
+  await restoreFromBackup();
+  assert.strictEqual(await db.get(`SELECT id FROM card_cache WHERE id = 'mtg-nobody'`), undefined, 'the backup left it out');
+
   // --- revert -------------------------------------------------------------------------
   const undone = await call('POST', '/revert', admin, {});
   assert.strictEqual(undone.status, 200, JSON.stringify(undone.body));
@@ -345,6 +370,18 @@ async function main() {
   assert.ok(undone.body.reverted.reverted_at);
   assert.strictEqual((await call('POST', '/revert', admin, {})).status, 404, 'nothing left to undo');
   assert.strictEqual((await call('GET', '/status', admin)).body.pending.ids, 18);
+
+  // An undo after pokemontcg.io has closed gives the cards their old ids back, but
+  // never sets the install back to a provider that is gone.
+  const planAgain = await call('GET', '/preview', admin);
+  assert.strictEqual((await call('POST', '/apply', admin, { plan_id: planAgain.body.plan_id })).status, 200);
+  await settle();
+  require('../src/utils/pokemonProvider').clock.now = () => Date.parse('2027-03-02T00:00:00Z');
+  const late = await call('POST', '/revert', admin, {});
+  assert.strictEqual(late.status, 200, JSON.stringify(late.body));
+  await settle();
+  assert.strictEqual((await db.get(`SELECT pokemon_provider AS p FROM app_settings WHERE id = 1`)).p, 'tcgdex');
+  assert.strictEqual((await call('GET', '/status', admin)).body.pending.ids, 18, 'the cards are back on their old ids');
 
   server.close();
   console.log(`pokemonmigration.test.js: all assertions passed (${tcgdexCalls.length} TCGdex requests, all from fixtures)`);

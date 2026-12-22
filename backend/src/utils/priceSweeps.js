@@ -1,4 +1,5 @@
-// The automatic price sweeps, and the one place that decides their order.
+// The automatic price sweeps: the steps they all take (runSweep, below) and the
+// one place that decides their order.
 //
 // They used to be six bare calls in server.js, written out twice (the hourly
 // tick and the boot catch-up) and awaited in neither. So all six ran at once,
@@ -27,6 +28,87 @@
 //
 // Providers are required when their sweep runs rather than at load, as the calls
 // in server.js always were.
+const { shouldSweepPrices, markPricesSwept, WISHLIST_CARDS_SQL } = require('./priceHelpers');
+
+// What price() resolves to when it did not get through its work: the sweep stays
+// due, and the next tick tries again.
+const LEFT_DUE = Symbol('left due');
+const leftDue = (result) => ({ [LEFT_DUE]: true, result });
+
+// The steps every provider's price sweep takes; the provider supplies its own
+// part of each. Resolves to what price() returned.
+//
+//   key       the sweep's SWEEP_COLUMN gate
+//   force     run although not due
+//   prepare   before asking whether it is due: resolves to what price() is given,
+//             or null when there is nothing to price (then `nothing`, in silence)
+//   notDue    { log, result } for a sweep that is not due yet
+//   price     ask the provider and write the prices. Returning marks the sweep
+//             done, unless it returns leftDue(); throwing leaves it due
+//   source    the provider's name in the admin's "price sweep failed" notice.
+//             Without one, an error is the caller's to handle
+//   expected  says so itself and returns true for an error that only means wait
+//   failed    logs any other error; its value is the sweep's result
+async function runSweep({ key, force = false, prepare, nothing, notDue = {}, price, source, expected, failed }) {
+  try {
+    const work = prepare ? await prepare() : undefined;
+    if (work === null) return nothing;
+    if (!force && !(await shouldSweepPrices(key))) {
+      if (notDue.log) console.log(notDue.log);
+      return notDue.result;
+    }
+    const result = await price(work);
+    if (result && result[LEFT_DUE]) return result.result;
+    await markPricesSwept(key);
+    return result;
+  } catch (err) {
+    if (!source) throw err;
+    if (expected && expected(err)) return undefined;
+    const result = failed(err);
+    require('../notify').emit({ type: 'price_sweep_failed', source, error: err.message });
+    return result;
+  }
+}
+
+// Which cards a sweep prices: those held, those in decks and those wishlisted
+// (price alerts watch them). `columns(alias)` is selected from each of the three,
+// `where` filters their card_cache rows (cc).
+function cardsToPriceSql(columns, where) {
+  const from = (table, alias) => `SELECT DISTINCT ${columns(alias)} FROM ${table} ${alias}
+      JOIN card_cache cc ON ${alias}.card_id = cc.id WHERE ${where}`;
+  return [from('collection', 'c'), from('deck_cards', 'd'), from(`(${WISHLIST_CARDS_SQL})`, 'w')].join('\nUNION\n');
+}
+
+// For a provider with no bulk endpoint: one request per card. `price(card, got)`
+// calls got() once the card is priced. Not one card priced by the time
+// `abortAfter` have failed, or by the end of the list, is the provider being
+// down, not a few cards missing: that throws, so the sweep is reported and stays
+// due, and a large collection is not walked through hours of timeouts.
+// Resolves to { priced, stopped }.
+async function priceOneByOne(cards, price, { name, abortAfter, warn, gapMs = 0, stop = () => false }) {
+  let priced = 0;
+  let failed = 0;
+  let lastError = null;
+  const got = () => { priced++; };
+  for (let i = 0; i < cards.length; i++) {
+    if (stop()) return { priced, stopped: true };
+    try {
+      await price(cards[i], got);
+    } catch (err) {
+      failed++;
+      lastError = err;
+      warn(cards[i], err);
+    }
+    if (!priced && failed >= abortAfter) break;
+    // Between requests, not after the last: the pause is for the rate limit.
+    if (gapMs && i < cards.length - 1) await new Promise(r => setTimeout(r, gapMs));
+  }
+  if (!priced && failed) {
+    throw new Error(`every ${name} request failed (${failed} of ${cards.length} cards tried): ${lastError.message}`);
+  }
+  return { priced, stopped: false };
+}
+
 const PRICE_SWEEPS = [
   { key: 'pokemon', run: () => require('../tcgApi').updateCollectionPrices() },
   { key: 'mtg', run: () => require('../scryfallApi').updateCollectionPrices() },
@@ -100,4 +182,4 @@ function requestStop() {
 
 const current = () => running;
 
-module.exports = { PRICE_SWEEPS, runPriceSweeps, requestStop, current };
+module.exports = { PRICE_SWEEPS, runPriceSweeps, requestStop, current, runSweep, leftDue, cardsToPriceSql, priceOneByOne };

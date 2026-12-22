@@ -19,6 +19,7 @@ const games = require('../utils/games');
 const { buildCompletion, copiesToRemove } = require('../utils/setCompletion');
 const { trashEntries } = require('../utils/collectionTrash');
 const { PRINTINGS } = require('../../../shared/copyAttributes.mjs');
+const { route } = require('../utils/route');
 
 const router = express.Router();
 
@@ -143,38 +144,33 @@ router.get('/', async (req, res) => {
   }
 });
 
-router.get('/sets', async (req, res) => {
+router.get('/sets', route('Failed to list your sets', async (req, res) => {
   const game = req.query.game ? String(req.query.game).toLowerCase() : null;
-  try {
-    const rows = await db.all(
-      `SELECT cc.game, cc.set_id, cc.language, MAX(cc.set_name) AS set_name, COUNT(DISTINCT cc.number) AS owned
-         FROM collection c JOIN card_cache cc ON cc.id = c.card_id
-        WHERE c.user_id = ? AND c.list_type = 'collection' AND COALESCE(cc.set_id, '') <> ''
-          ${game ? 'AND cc.game = ?' : ''}
-        GROUP BY cc.game, cc.set_id, cc.language`,
-      game ? [req.user.id, game] : [req.user.id]
-    );
-    // One entry per set. A Pokémon set's language is the one most of its copies
-    // are in; distinct numbers are summed across languages as an upper bound for
-    // ordering only — the set view itself is what counts.
-    const bySet = new Map();
-    for (const r of rows) {
-      if (!setListing.supports(r.game)) continue;
-      const key = `${r.game}|${String(r.set_id).toLowerCase()}`;
-      const entry = bySet.get(key) || { game: r.game, set_id: r.set_id, set_name: r.set_name, owned: 0, lang: 'en', best: -1 };
-      entry.owned += r.owned;
-      if (r.game === 'pokemon' && r.owned > entry.best) { entry.best = r.owned; entry.lang = languages.toCode(r.language); }
-      bySet.set(key, entry);
-    }
-    const sets = [...bySet.values()]
-      .map(({ best, ...s }) => s)
-      .sort((a, b) => b.owned - a.owned || String(a.set_name).localeCompare(String(b.set_name)));
-    res.json(sets.slice(0, 300));
-  } catch (error) {
-    console.error('Listing owned sets failed:', error.message);
-    res.status(500).json({ error: 'Failed to list your sets' });
+  const rows = await db.all(
+    `SELECT cc.game, cc.set_id, cc.language, MAX(cc.set_name) AS set_name, COUNT(DISTINCT cc.number) AS owned
+       FROM collection c JOIN card_cache cc ON cc.id = c.card_id
+      WHERE c.user_id = ? AND c.list_type = 'collection' AND COALESCE(cc.set_id, '') <> ''
+        ${game ? 'AND cc.game = ?' : ''}
+      GROUP BY cc.game, cc.set_id, cc.language`,
+    game ? [req.user.id, game] : [req.user.id]
+  );
+  // One entry per set. A Pokémon set's language is the one most of its copies
+  // are in; distinct numbers are summed across languages as an upper bound for
+  // ordering only — the set view itself is what counts.
+  const bySet = new Map();
+  for (const r of rows) {
+    if (!setListing.supports(r.game)) continue;
+    const key = `${r.game}|${String(r.set_id).toLowerCase()}`;
+    const entry = bySet.get(key) || { game: r.game, set_id: r.set_id, set_name: r.set_name, owned: 0, lang: 'en', best: -1 };
+    entry.owned += r.owned;
+    if (r.game === 'pokemon' && r.owned > entry.best) { entry.best = r.owned; entry.lang = languages.toCode(r.language); }
+    bySet.set(key, entry);
   }
-});
+  const sets = [...bySet.values()]
+    .map(({ best, ...s }) => s)
+    .sort((a, b) => b.owned - a.owned || String(a.set_name).localeCompare(String(b.set_name)));
+  res.json(sets.slice(0, 300));
+}));
 
 // The cards the set view lists beside `card`, to tell whether its number is shared:
 // a stored listing naming it, else the cached rows of its set in its language and
@@ -202,7 +198,7 @@ async function listedWith(card, game) {
 // `printing` when one is named (a variant badge) or in any finish (a card tile),
 // one in no container first, then one no deck holds, then the newest. The pick and
 // the trashing are one transaction, so two quick taps take two different copies.
-router.post('/remove', async (req, res) => {
+router.post('/remove', route({ error: 'Failed to remove the card', code: 'delete_failed' }, async (req, res) => {
   const body = req.body || {};
   const cardId = typeof body.card_id === 'string' ? body.card_id.trim() : '';
   if (!cardId || cardId.length > 200) return res.status(400).json({ error: 'card_id is required', code: 'invalid' });
@@ -210,44 +206,39 @@ router.post('/remove', async (req, res) => {
   if (printing !== null && !PRINTINGS.includes(printing)) {
     return res.status(400).json({ error: `Invalid printing. One of: ${PRINTINGS.join(', ')}`, code: 'invalid' });
   }
-  try {
-    const card = await db.get(`SELECT id, game, language, set_id, set_name, number FROM card_cache WHERE id = ?`, [cardId]);
-    if (!card) return res.status(404).json({ error: 'That card could not be found.', code: 'card_not_found' });
-    const game = games.isGame(card.game) ? card.game : (games.gameOfId(card.id) || games.LEGACY_GAME);
-    const set = { id: card.set_id, name: card.set_name };
-    // As GET / reads them: Pokémon by game (the matcher joins the providers'
-    // numberings of a set), every other game by its set code.
-    const narrow = game === 'pokemon' ? '' : 'AND LOWER(cc.set_id) = LOWER(?)';
-    const params = game === 'pokemon' ? [req.user.id, game] : [req.user.id, game, card.set_id];
-    const cards = await listedWith(card, game);
-    const result = await db.withTransaction(async () => {
-      const rows = await db.all(
-        `SELECT c.id, c.card_id, c.printing, c.location_id, c.compartment_id, c.list_type,
-                cc.name, cc.set_id, cc.set_name, cc.number,
-                EXISTS (SELECT 1 FROM deck_allocations da WHERE da.entry_id = c.id) AS in_deck
-           FROM collection c JOIN card_cache cc ON cc.id = c.card_id
-          WHERE c.user_id = ? AND c.list_type = 'collection' AND cc.game = ? ${narrow}`,
-        params
-      );
-      const [copy] = copiesToRemove(rows, { set, game, number: card.number, printing, cardId: card.id, cards });
-      if (!copy) return null;
-      const { batchId } = await trashEntries([copy.id], req.user.id);
-      return { copy, batchId };
-    });
-    if (!result) {
-      return res.status(404).json({ error: 'You have no copy of this card to remove.', code: 'no_copy', params: { printing } });
-    }
-    res.json({
-      removed: 1,
-      entry_id: result.copy.id,
-      card_id: result.copy.card_id,
-      printing: result.copy.printing || 'Normal',
-      trash_batch: result.batchId,
-    });
-  } catch (error) {
-    console.error(`Set completion remove failed for ${cardId}:`, error);
-    res.status(500).json({ error: 'Failed to remove the card', code: 'delete_failed' });
+  const card = await db.get(`SELECT id, game, language, set_id, set_name, number FROM card_cache WHERE id = ?`, [cardId]);
+  if (!card) return res.status(404).json({ error: 'That card could not be found.', code: 'card_not_found' });
+  const game = games.isGame(card.game) ? card.game : (games.gameOfId(card.id) || games.LEGACY_GAME);
+  const set = { id: card.set_id, name: card.set_name };
+  // As GET / reads them: Pokémon by game (the matcher joins the providers'
+  // numberings of a set), every other game by its set code.
+  const narrow = game === 'pokemon' ? '' : 'AND LOWER(cc.set_id) = LOWER(?)';
+  const params = game === 'pokemon' ? [req.user.id, game] : [req.user.id, game, card.set_id];
+  const cards = await listedWith(card, game);
+  const result = await db.withTransaction(async () => {
+    const rows = await db.all(
+      `SELECT c.id, c.card_id, c.printing, c.location_id, c.compartment_id, c.list_type,
+              cc.name, cc.set_id, cc.set_name, cc.number,
+              EXISTS (SELECT 1 FROM deck_allocations da WHERE da.entry_id = c.id) AS in_deck
+         FROM collection c JOIN card_cache cc ON cc.id = c.card_id
+        WHERE c.user_id = ? AND c.list_type = 'collection' AND cc.game = ? ${narrow}`,
+      params
+    );
+    const [copy] = copiesToRemove(rows, { set, game, number: card.number, printing, cardId: card.id, cards });
+    if (!copy) return null;
+    const { batchId } = await trashEntries([copy.id], req.user.id);
+    return { copy, batchId };
+  });
+  if (!result) {
+    return res.status(404).json({ error: 'You have no copy of this card to remove.', code: 'no_copy', params: { printing } });
   }
-});
+  res.json({
+    removed: 1,
+    entry_id: result.copy.id,
+    card_id: result.copy.card_id,
+    printing: result.copy.printing || 'Normal',
+    trash_batch: result.batchId,
+  });
+}));
 
 module.exports = router;

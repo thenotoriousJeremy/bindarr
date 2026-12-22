@@ -131,7 +131,7 @@ function DeviceScanSetup({ gate = false, children = null, showToast }) {
         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>{t('deviceScan.productMap')}</div>
       )}
 
-      <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.72rem', lineHeight: 1.45 }}>
+      <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.75rem', lineHeight: 1.45 }}>
         {t('deviceScan.license')}
       </p>
     </div>

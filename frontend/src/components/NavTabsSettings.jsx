@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { OPTIONAL_NAV_TABS, pinnedTabs, toggleNavTab, isCollectionView } from '../utils/navTabs';
 import { NAV_TAB_META } from '../utils/navTabMeta';
 import { useT } from '../utils/i18n';
+import { sendJson } from '../utils/request';
 
 // Which tabs the nav bar shows (utils/navTabs.js). Saved on the account, so the
 // bar is the same on every device; Dashboard and Collection always show, and an
@@ -15,16 +16,10 @@ export default function NavTabsSettings({ user, onUpdateUser, showToast }) {
   const save = async (navTabs) => {
     setSaving(true);
     try {
-      const res = await fetch('/api/auth/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nav_tabs: navTabs }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.user) { showToast(data.error || t('navTabs.errSave')); return; }
+      const { data } = await sendJson('/api/auth/settings', 'PUT', { nav_tabs: navTabs });
       onUpdateUser({ ...user, nav_tabs: data.user.nav_tabs });
-    } catch {
-      showToast(t('navTabs.errSave'));
+    } catch (err) {
+      showToast(err.body?.error || t('navTabs.errSave'));
     } finally {
       setSaving(false);
     }
@@ -54,10 +49,10 @@ export default function NavTabsSettings({ user, onUpdateUser, showToast }) {
               onChange={() => save(toggleNavTab(user && user.nav_tabs, tab))}
               style={{ width: '16px', height: '16px', accentColor: 'var(--accent-red)' }}
             />
-            <span style={{ display: 'flex', flexDirection: 'column' }}>
+            <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, overflowWrap: 'anywhere' }}>
               <span style={{ color: 'var(--text-primary)', fontSize: '0.85rem' }}>{t(NAV_TAB_META[tab][0])}</span>
               {isCollectionView(tab) && (
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem', textTransform: 'none', fontWeight: 400, letterSpacing: 'normal' }}>{t('navTabs.alsoInCollection')}</span>
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'none', fontWeight: 400, letterSpacing: 'normal' }}>{t('navTabs.alsoInCollection')}</span>
               )}
             </span>
           </label>
