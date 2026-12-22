@@ -96,11 +96,11 @@ async function main() {
   const count = async () => (await db.get(`SELECT (SELECT COUNT(*) FROM card_cache) c, (SELECT COUNT(*) FROM price_history) p`));
   const live = await count();
 
-  // The search index of the redesign: deleting a card must not run it.
-  await db.run(`CREATE TABLE card_name_keys (id TEXT PRIMARY KEY)`);
-  await db.run(`CREATE VIRTUAL TABLE card_name_fts USING fts5(name)`);
-  await db.run(`CREATE TRIGGER card_cache_names_ad AFTER DELETE ON card_cache BEGIN
-    INSERT INTO card_name_keys (id) VALUES (old.id); DELETE FROM card_name_fts WHERE name = old.name; END`);
+  // The search box's lists of card names, which a server fetches again.
+  for (const table of ['card_name_list', 'card_name_lists']) {
+    await db.run(`CREATE TABLE IF NOT EXISTS ${table} (game TEXT NOT NULL, language TEXT NOT NULL, source TEXT, ref TEXT, name TEXT)`);
+  }
+  await db.run(`INSERT INTO card_name_lists (game, language, source) VALUES ('mtg', 'en', 'scryfall')`);
 
   // Full copies first: nothing about these changes.
   const whole = await backup.createBackup({ complete: true });
@@ -142,13 +142,13 @@ async function main() {
   assert.deepStrictEqual((await read(small.file, `SELECT card_id FROM price_history`)).map(r => r.card_id), [referenced[0]]);
   assert.strictEqual((await read(small.file, `SELECT COUNT(*) n FROM tcgplayer_product`))[0].n, 0);
   assert.deepStrictEqual((await read(small.file, `SELECT set_id FROM set_listings`)).map(r => r.set_id), ['whole']);
-  assert.deepStrictEqual(await read(small.file, `SELECT name FROM sqlite_master WHERE name LIKE 'card\\_name%' ESCAPE '\\' OR type = 'trigger'`), [],
-    'the search index and its triggers are dropped, to be built again');
+  assert.deepStrictEqual(await read(small.file, `SELECT name FROM sqlite_master WHERE name LIKE 'card\\_name%' ESCAPE '\\'`), [],
+    'the lists of card names are left out');
   assert.strictEqual((await read(small.file, `PRAGMA quick_check`))[0].quick_check, 'ok');
   assert.ok(small.size < whole.size);
 
   assert.deepStrictEqual(await count(), live, 'the live database keeps every card');
-  assert.strictEqual((await db.get(`SELECT COUNT(*) n FROM card_name_keys`)).n, 0);
+  assert.strictEqual((await db.get(`SELECT COUNT(*) n FROM card_name_lists`)).n, 1, 'and its lists of names');
 
   // Whatever goes wrong, the whole copy is stored.
   const full = async (why) => {

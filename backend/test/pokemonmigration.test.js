@@ -194,15 +194,17 @@ async function call(method, url, token, body) {
   return { status: res.status, body: await res.json() };
 }
 
-// Makes every table of the open database hold what a new regular backup holds.
+// Makes every table of the open database hold what a new regular backup holds:
+// nothing, for one the backup leaves out because the server fetches it again.
 async function restoreFromBackup() {
   const backup = require('../src/backup');
   const made = await backup.createBackup();
   await db.run(`PRAGMA foreign_keys = OFF`);
   await db.run(`ATTACH DATABASE ? AS bak`, [path.join(backup.BACKUP_DIR, made.file)]);
+  const held = new Set((await db.all(`SELECT name FROM bak.sqlite_master WHERE type = 'table'`)).map(r => r.name));
   for (const { name } of await db.all(`SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`)) {
     await db.run(`DELETE FROM main."${name}"`);
-    await db.run(`INSERT INTO main."${name}" SELECT * FROM bak."${name}"`);
+    if (held.has(name)) await db.run(`INSERT INTO main."${name}" SELECT * FROM bak."${name}"`);
   }
   await db.run(`DETACH DATABASE bak`);
   await db.run(`PRAGMA foreign_keys = ON`);

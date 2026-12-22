@@ -44,7 +44,7 @@ const violations = async (conn) => (await conn.all(`PRAGMA foreign_key_check`)).
 
 async function rowCounts(conn) {
   const counts = new Map();
-  for (const { name } of await conn.all(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'card\\_name%' ESCAPE '\\' AND sql NOT LIKE 'CREATE VIRTUAL%'`)) {
+  for (const { name } of await conn.all(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'card\\_name%' ESCAPE '\\'`)) {
     if (TRIMMED_TABLES.has(name)) continue;
     const [{ n }] = await conn.all(`SELECT COUNT(*) AS n FROM ${quote(name)}`);
     counts.set(name, n);
@@ -52,17 +52,11 @@ async function rowCounts(conn) {
   return counts;
 }
 
-// The search index over cached cards (tables named card_name*, with triggers on
-// card_cache) goes first, so deleting cards does not run it. A restored database
-// builds it again when the server starts.
-async function dropSearchIndex(conn) {
-  for (const { name } of await conn.all(`SELECT name FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%card\\_name%' ESCAPE '\\'`)) {
-    await conn.run(`DROP TRIGGER ${quote(name)}`);
-  }
-  // Virtual tables first: each takes its own shadow tables with it.
-  for (const which of [`AND sql LIKE 'CREATE VIRTUAL%'`, '']) {
-    const tables = await conn.all(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'card\\_name%' ESCAPE '\\' ${which}`);
-    for (const { name } of tables) await conn.run(`DROP TABLE IF EXISTS ${quote(name)}`);
+// The search box's lists of card names (tables named card_name*) go too: they hold
+// nothing of anyone's, and a restored server creates and fetches them again.
+async function dropNameLists(conn) {
+  for (const { name } of await conn.all(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'card\\_name%' ESCAPE '\\'`)) {
+    await conn.run(`DROP TABLE ${quote(name)}`);
   }
 }
 
@@ -93,7 +87,7 @@ async function trimBackup(full, { work, out, artIds = [] }) {
     await conn.run(`PRAGMA foreign_keys = OFF`);
     fullCounts = await rowCounts(conn);
     fullViolations = await violations(conn);
-    await dropSearchIndex(conn);
+    await dropNameLists(conn);
 
     await conn.run(`CREATE TEMP TABLE kept (id TEXT PRIMARY KEY) WITHOUT ROWID`);
     const { plain, json } = await referenceColumns(conn.all);
