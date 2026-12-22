@@ -853,6 +853,8 @@
   "prefs.themeHint": "アプリの配色をすぐに切り替えます。",
   "prefs.themeSet": "テーマを {theme} に設定しました。",
   "prefs.title": "環境設定",
+  "prefs.syncHint": "カードの種類、既定のカードの種類、通貨はアカウントに保存され、どの端末でも同じになります。テーマ、言語、スキャナーの設定はこの端末にのみ保存されます。",
+  "prefs.errSave": "この設定をアカウントに保存できませんでした。",
   "prefs.translateCta": "ほかの言語を話せますか？翻訳はコミュニティによるもので、大歓迎です。",
   "prefs.translateCtaLink": "Bindarr の翻訳方法",
   "priceHistory.insufficient": "この期間の価格履歴はまだ足りません。",

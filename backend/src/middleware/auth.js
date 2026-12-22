@@ -23,7 +23,7 @@ async function authenticateToken(req, res, next) {
     const columns = `u.username, u.role, u.share_token, u.share_enabled, u.share_locations,
                      u.tcg_api_key, u.psa_api_token, u.graded_price_api_key, u.pokeinvest_api_key,
                      u.graded_price_provider, u.api_key, u.oidc_sub,
-                     u.nav_tabs, u.value_by_condition, u.condition_factors, u.default_price_paid`;
+                     u.nav_tabs, u.ui_prefs, u.value_by_condition, u.condition_factors, u.default_price_paid`;
     // Sessions are stored hashed (authHelpers.hashSessionToken), so it is the
     // hash that is looked up -- the stored value itself is not a credential.
     const tokenHash = hashSessionToken(token);
@@ -72,6 +72,7 @@ async function authenticateToken(req, res, next) {
       api_key: session.api_key || '',
       oidc_sub: session.oidc_sub || null,
       nav_tabs: session.nav_tabs ?? null,
+      ui_prefs: session.ui_prefs ?? null,
       // How the owner values copies (shared/copyAttributes.mjs valuationOf), read by
       // every total and by an add's default price paid. Selected above for that,
       // and GET /me reports them from here, so leaving them off read every account

@@ -1,11 +1,11 @@
 // Which card games the UI shows (issue #26). A collector who only keeps Pokémon
 // should not have to look at MTG tabs in every corner of the app.
 //
-// Stored in localStorage next to `theme`, `default_game` and
-// `scanner_auto_confirm` — it is a per-device display preference, not collection
-// data, and nothing on the server needs to know about it. Hiding a game hides its
-// pickers and its cards from the browsing views; nothing is deleted, and export
-// still contains everything.
+// Read from localStorage, which holds a copy of the account's choice: it follows
+// the account to other devices (utils/uiPrefs.js), unlike `theme` and the
+// scanner's settings, which stay on each one. Hiding a game hides its pickers and
+// its cards from the browsing views; nothing is deleted, and export still
+// contains everything.
 //
 // Which games exist at all is not decided here: it is shared/games.json, the one
 // registry the backend reads too (this imports its ESM twin, shared/games.js, so
@@ -67,14 +67,15 @@ const ALL = GAMES.map(g => g.value);
 // Preferences say the others exist and switch them on.
 export const DEFAULT_GAMES = GAMES.filter(g => g.defaultEnabled !== false).map(g => g.value);
 
-const readList = (key) => {
+const readRaw = (key) => {
   try {
     const raw = JSON.parse(localStorage.getItem(key));
-    return Array.isArray(raw) ? raw.filter(g => ALL.includes(g)) : [];
+    return Array.isArray(raw) ? raw : [];
   } catch {
     return []; // malformed value: fall back to the defaults rather than hide the app
   }
 };
+const readList = (key) => readRaw(key).filter(g => ALL.includes(g));
 const readHidden = () => readList(KEY);
 const readShown = () => readList(SHOWN_KEY);
 
@@ -101,8 +102,10 @@ export const gameOptions = () => GAMES.filter(g => isGameEnabled(g.value));
 // Persist the choice. Refuses to hide the last visible game.
 export function setGameEnabled(game, enabled) {
   if (!ALL.includes(game)) return false;
-  const hidden = new Set(readHidden());
-  const shown = new Set(readShown());
+  // Read unfiltered: the account's choice for a game this build leaves out
+  // (Riftbound in the store app) has to survive the write.
+  const hidden = new Set(readRaw(KEY));
+  const shown = new Set(readRaw(SHOWN_KEY));
   if (enabled) { hidden.delete(game); shown.add(game); } else { hidden.add(game); shown.delete(game); }
   const visible = ALL.filter(g => shown.has(g) || (DEFAULT_GAMES.includes(g) && !hidden.has(g)));
   if (!visible.length) return false;

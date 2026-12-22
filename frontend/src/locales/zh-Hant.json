@@ -854,6 +854,8 @@
   "prefs.themeHint": "立即變更應用程式的配色。",
   "prefs.themeSet": "主題已設為 {theme}。",
   "prefs.title": "偏好設定",
+  "prefs.syncHint": "卡牌類型、預設卡牌類型和貨幣會隨你的帳戶同步到所有裝置。主題、語言和掃描器設定僅保留在本裝置上。",
+  "prefs.errSave": "無法將此偏好設定儲存到你的帳戶。",
   "prefs.translateCta": "會說其他語言嗎？翻譯由社群完成，非常歡迎參與。",
   "prefs.translateCtaLink": "如何翻譯 Bindarr",
   "priceHistory.insufficient": "這個期間的價格記錄還不夠。",
