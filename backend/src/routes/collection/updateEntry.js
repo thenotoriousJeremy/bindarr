@@ -6,9 +6,10 @@ const tcgdexApi = require('../../tcgdexApi');
 const cardApi = require('../../utils/cardApi');
 const { recordPrice } = require('../../utils/priceHelpers');
 const { recordEvents, diff, newBatchId } = require('../../utils/collectionHistory');
+const { route, Refusal } = require('../../utils/route');
 const { rebalanceCompartmentByScheme, isBinderType } = require('../../utils/compartmentSort');
 const { resolveCompartmentAndPosition, describePlacement, reconcileIdenticalRows, setTileQuantity, tileMembers, ownedLocation, ownedCompartment, emptyPocket } = require('../../utils/collectionHelpers');
-const { readUpdate, Refusal, refuse } = require('./updateRequest');
+const { readUpdate } = require('./updateRequest');
 const {
   conflictingSealedLinks, moveCopiesToWishlist, ownsSealedUnit, cardIdForLanguage,
   certInUse, certInUseMessage, sameCardName, placedAt,
@@ -26,14 +27,14 @@ const SQL_NOW = Symbol('CURRENT_TIMESTAMP');
 
 async function findEntry(id, userId) {
   const entry = await db.get(`SELECT * FROM collection WHERE id = ? AND user_id = ?`, [id, userId]);
-  if (!entry) throw refuse(404, 'Collection entry not found', 'entry_not_found');
+  if (!entry) throw new Refusal(404, 'Collection entry not found', 'entry_not_found');
   return entry;
 }
 
 // The card goes on the default Wishlist and the copy to the trash.
 async function toWishlist(entry, userId) {
   const moved = await moveCopiesToWishlist([entry.id], userId);
-  if (moved.trashed === 0) throw refuse(422, 'This card could not be put on your wishlist.', 'wishlist_failed');
+  if (moved.trashed === 0) throw new Refusal(422, 'This card could not be put on your wishlist.', 'wishlist_failed');
   return { message: 'Card moved to your wishlist', wishlisted: moved.cards, trash_batch: moved.batchId };
 }
 
@@ -49,13 +50,13 @@ async function otherPrinting(cardId, entry, user) {
   if (target) await cardApi.hydrate(target);
   let next = target && (await db.get(`SELECT * FROM card_cache WHERE id = ?`, [target]));
   if (target && !next) next = await cardApi.getCardById(target, { tcgApiKey: user.tcg_api_key });
-  if (!next) throw refuse(404, `Card ID ${target} not found.`, 'card_not_found');
+  if (!next) throw new Refusal(404, `Card ID ${target} not found.`, 'card_not_found');
   if ((next.game || cardApi.gameOf(next.id)) !== (entry.game || cardApi.gameOf(entry.card_id))) {
-    throw refuse(400, 'A printing can only be changed to one from the same game.', 'printing_other_game');
+    throw new Refusal(400, 'A printing can only be changed to one from the same game.', 'printing_other_game');
   }
   next = await tcgdexApi.learnEnglishName(next);
   if (current && !sameCardName(next, current)) {
-    throw refuse(400, `${next.name} is a different card. Pick a printing of ${current.name}.`);
+    throw new Refusal(400, `${next.name} is a different card. Pick a printing of ${current.name}.`);
   }
   return next;
 }
@@ -84,7 +85,7 @@ async function planMove(row, update, userId) {
     if (locationId === null || locationId === '') {
       return { isMoving: true, writes: true, target: { location_id: null, compartment_id: null, position: 0 } };
     }
-    if (!(await ownedLocation(locationId, userId))) throw refuse(404, 'Location not found');
+    if (!(await ownedLocation(locationId, userId))) throw new Refusal(404, 'Location not found');
     const resolved = await resolveCompartmentAndPosition({
       locationId,
       userId,
@@ -105,7 +106,7 @@ async function planMove(row, update, userId) {
   // compartments, and the copy takes that compartment's container with it, so
   // location_id can never name a different one.
   const comp = compartmentId === null ? null : await ownedCompartment(compartmentId, userId);
-  if (compartmentId !== null && !comp) throw refuse(404, 'Compartment not found');
+  if (compartmentId !== null && !comp) throw new Refusal(404, 'Compartment not found');
   let { position } = row;
   if (comp && comp.id !== row.compartment_id && comp.sort_order === 'custom' && isBinderType(comp.type)) {
     // Its old pocket number may be another card's on this page.
@@ -128,7 +129,7 @@ async function planMove(row, update, userId) {
 async function readTile(row, update, userId) {
   if (update.quantity === null) return null;
   const tile = await tileMembers(db, userId, row, update.stack_entry_ids);
-  if (tile && tile.error) throw refuse(400, tile.error);
+  if (tile && tile.error) throw new Refusal(400, tile.error);
   return tile;
 }
 
@@ -136,19 +137,19 @@ async function readTile(row, update, userId) {
 // expose another user's purchase through GET /collection.
 async function checkSealedLink(id, row, unitId, userId) {
   if (unitId == null) return;
-  if (!(await ownsSealedUnit(unitId, userId))) throw refuse(404, 'Sealed unit not found');
+  if (!(await ownsSealedUnit(unitId, userId))) throw new Refusal(404, 'Sealed unit not found');
   if (unitId === Number(row.sealed_unit_id)) return;
   const conflicts = await conflictingSealedLinks([id], userId, unitId);
   if (conflicts.length) {
     const products = [...new Set(conflicts.map(c => c.product_name))].join(', ');
-    throw refuse(409, `This card is already linked to another sealed product${products ? ` (${products})` : ''}. Unlink it first before linking to this one.`);
+    throw new Refusal(409, `This card is already linked to another sealed product${products ? ` (${products})` : ''}. Unlink it first before linking to this one.`);
   }
 }
 
 async function checkCert(id, grading, userId) {
   if (!grading || !grading.cert) return;
   if (await certInUse(userId, grading, id)) {
-    throw refuse(409, certInUseMessage(grading), 'cert_in_use', { grader: grading.grader, cert: grading.cert });
+    throw new Refusal(409, certInUseMessage(grading), 'cert_in_use', { grader: grading.grader, cert: grading.cert });
   }
 }
 
@@ -293,20 +294,14 @@ async function writeUpdate(id, userId, update, cards) {
   };
 }
 
-async function updateEntry(req, res) {
+const updateEntry = route({ error: 'Failed to update entry', code: 'update_failed' }, async (req, res) => {
   const { id } = req.params;
   const userId = req.user.id;
-  try {
-    const entry = await findEntry(id, userId);
-    const { toWishlist: wanted, update } = readUpdate(req.body, entry);
-    if (wanted) return res.json(await toWishlist(entry, userId));
-    const cards = await lookupCards(update, entry, req.user);
-    res.json(await db.withTransaction(() => writeUpdate(id, userId, update, cards)));
-  } catch (error) {
-    if (error instanceof Refusal) return res.status(error.status).json(error.body);
-    console.error(error);
-    res.status(500).json({ error: 'Failed to update entry', code: 'update_failed' });
-  }
-}
+  const entry = await findEntry(id, userId);
+  const { toWishlist: wanted, update } = readUpdate(req.body, entry);
+  if (wanted) return res.json(await toWishlist(entry, userId));
+  const cards = await lookupCards(update, entry, req.user);
+  res.json(await db.withTransaction(() => writeUpdate(id, userId, update, cards)));
+});
 
 module.exports = { updateEntry };

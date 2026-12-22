@@ -7,6 +7,7 @@ const tcgdexApi = require('../../tcgdexApi');
 const { getOwnedUnit } = require('../../utils/sealedOwnership');
 const { wantCards } = require('../../utils/defaultWishlist');
 const { trashEntries } = require('../../utils/collectionTrash');
+const { Refusal } = require('../../utils/route');
 
 // Ids per statement. A selection can be the whole collection, past SQLite's limit
 // on bound variables for one IN (...).
@@ -58,9 +59,7 @@ async function attachOwnedQty(cards, userId) {
 // resolution, rebalance, price history). Throws AddCardError for caller-visible
 // failures; anything else is a genuine 500.
 // `code` (and `params` for its placeholders) lets the UI say it in the user's language.
-class AddCardError extends Error {
-  constructor(status, message, code, params) { super(message); this.status = status; this.code = code; this.params = params; }
-}
+class AddCardError extends Refusal {}
 
 // Mirrors the collection.grader CHECK constraint in db.js. 'Raw' is the default
 // and means an ungraded card, not a missing value.

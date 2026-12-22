@@ -7,9 +7,10 @@ const { syncDeckAllocation } = require('../../utils/deckAllocation');
 const { splitPrice } = require('../../utils/splitPrice');
 const { trashEntries } = require('../../utils/collectionTrash');
 const { recordEvents, diff, newBatchId } = require('../../utils/collectionHistory');
+const { route, Refusal } = require('../../utils/route');
 const { moveCopiesToWishlist, LIST_TYPES, CONDITIONS, PRINTINGS } = require('./shared');
-const { applyCopyChanges, EditRefusal } = require('./edit');
-const { Refusal, selectOwned, updateOwned, updateEach } = require('./bulkRows');
+const { applyCopyChanges } = require('./edit');
+const { selectOwned, updateOwned, updateEach } = require('./bulkRows');
 const { move } = require('./bulkMove');
 const { setSealedUnit, linkSealedUnit } = require('./bulkSealed');
 
@@ -166,17 +167,10 @@ function readRequest({ entry_ids = [], action, value }) {
   return { run: ACTIONS[action], ids, value };
 }
 
-async function bulkAction(req, res) {
-  try {
-    const { run, ids, value } = readRequest(req.body);
-    res.json(await run(ids, value, req.user));
-  } catch (error) {
-    if (error instanceof Refusal) return res.status(error.status).json({ error: error.message });
-    if (error instanceof EditRefusal) return res.status(error.status).json({ error: error.message, code: error.code });
-    console.error(error);
-    res.status(500).json({ error: 'Bulk action failed' });
-  }
-}
+const bulkAction = route('Bulk action failed', async (req, res) => {
+  const { run, ids, value } = readRequest(req.body);
+  res.json(await run(ids, value, req.user));
+});
 
 function register(router) {
   router.post('/collection/bulk', bulkAction);

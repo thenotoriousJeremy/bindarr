@@ -5,8 +5,9 @@ const db = require('../../db');
 const { allocateSealedUnitCost } = require('../../utils/sealedCostAllocation');
 const { unitCardProgress } = require('../../utils/sealedContents');
 const { getOwnedUnit } = require('../../utils/sealedOwnership');
+const { Refusal } = require('../../utils/route');
 const { conflictingSealedLinks, chunks, holes } = require('./shared');
-const { Refusal, readTargetId, selectOwned, updateOwned } = require('./bulkRows');
+const { readTargetId, selectOwned, updateOwned } = require('./bulkRows');
 
 const copiesIn = (rows) => rows.reduce((sum, row) => sum + (Number(row.quantity) || 1), 0);
 

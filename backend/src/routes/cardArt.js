@@ -3,6 +3,7 @@ const db = require('../db');
 const cardArt = require('../cardArt');
 const { authenticateToken, requireAdmin } = require('../middleware/auth');
 const { sendFileAt } = require('../utils/sendFileAt');
+const { route } = require('../utils/route');
 
 const router = express.Router();
 
@@ -82,15 +83,10 @@ router.post('/:cardId', parseArt, async (req, res) => {
 });
 
 // Drop this instance's copy, falling back to bundled art if the repo has some.
-router.delete('/:cardId', (req, res) => {
-  try {
-    const removed = cardArt.remove(req.params.cardId);
-    if (!removed) return res.status(404).json({ error: 'No uploaded art for this card' });
-    res.json({ success: true, hasBundled: !!cardArt.resolve(req.params.cardId) });
-  } catch (error) {
-    console.error('Card art delete failed:', error.message);
-    res.status(500).json({ error: 'Could not remove that art' });
-  }
-});
+router.delete('/:cardId', route('Could not remove that art', (req, res) => {
+  const removed = cardArt.remove(req.params.cardId);
+  if (!removed) return res.status(404).json({ error: 'No uploaded art for this card' });
+  res.json({ success: true, hasBundled: !!cardArt.resolve(req.params.cardId) });
+}));
 
 module.exports = router;

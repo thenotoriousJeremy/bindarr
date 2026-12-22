@@ -31,6 +31,7 @@ const tcgdexApi = require('../../tcgdexApi');
 const { rebalanceCompartments } = require('../../utils/compartmentSort');
 const { placeCopies, ownedLocation } = require('../../utils/collectionHelpers');
 const { recordEvents, diff, newBatchId, SORTED_BY } = require('../../utils/collectionHistory');
+const { route, Refusal } = require('../../utils/route');
 const {
   CONDITIONS, PRINTINGS, COPY_FLAGS, readPurchasePrice, readAddedAt, cardIdForLanguage, printingAllowed,
   chunks, holes, readGrading, readMarketValue, certInUse, certInUseMessage, sameCardName, placedAt,
@@ -39,14 +40,11 @@ const {
 const MAX_IDS = 50000;
 const NOTES_MAX = 4000;
 
-class EditRefusal extends Error {
-  constructor(status, message, code, params) { super(message); this.status = status; this.code = code; this.params = params; }
-}
-const refuse = (message, code, params) => new EditRefusal(400, message, code, params);
+const refuse = (message, code, params) => new Refusal(400, message, code, params);
 
 const now = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
 
-// `changes`, checked and normalized, or an EditRefusal. `oneCopy` says whether the
+// `changes`, checked and normalized, or a Refusal. `oneCopy` says whether the
 // edit reaches exactly one copy, which a cert number needs.
 function readChanges(raw, { oneCopy }) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw refuse('changes is required');
@@ -149,7 +147,7 @@ async function loadPrinting(cardId, user) {
 
 // Apply `rawChanges` to the user's copies among `entryIds` (see the top of this
 // file). Resolves { affected, skipped, batch_id, entry_ids, container_full,
-// rule_rejected }, or throws an EditRefusal for a request that cannot be done.
+// rule_rejected }, or throws a Refusal for a request that cannot be done.
 async function applyCopyChanges(user, entryIds, rawChanges, { count = null, event = 'edited' } = {}) {
   const ids = [...new Set((Array.isArray(entryIds) ? entryIds : []).map(n => Number(n)).filter(n => Number.isSafeInteger(n) && n > 0))];
   if (ids.length === 0) throw refuse('entry_ids is required', 'no_entries');
@@ -174,17 +172,17 @@ async function applyCopyChanges(user, entryIds, rawChanges, { count = null, even
   let version = null;
   if (changes.card_id) {
     version = await loadPrinting(changes.card_id, user);
-    if (!version) throw new EditRefusal(404, `Card ID ${changes.card_id} not found.`, 'card_not_found');
+    if (!version) throw new Refusal(404, `Card ID ${changes.card_id} not found.`, 'card_not_found');
   }
   let tagIds = null;
   if (changes.tags_add || changes.tags_remove) {
     const asked = [...new Set([...(changes.tags_add || []), ...(changes.tags_remove || [])])];
     const own = await db.all(`SELECT id FROM tags WHERE user_id = ? AND id IN (${holes(asked)})`, [user.id, ...asked]);
-    if (own.length !== asked.length) throw new EditRefusal(404, 'Tag not found', 'tag_not_found');
+    if (own.length !== asked.length) throw new Refusal(404, 'Tag not found', 'tag_not_found');
     tagIds = asked;
   }
   if (changes.location_id) {
-    if (!(await ownedLocation(changes.location_id, user.id))) throw new EditRefusal(404, 'Container not found', 'location_not_found');
+    if (!(await ownedLocation(changes.location_id, user.id))) throw new Refusal(404, 'Container not found', 'location_not_found');
   }
 
   return db.withTransaction(async () => {
@@ -200,7 +198,7 @@ async function applyCopyChanges(user, entryIds, rawChanges, { count = null, even
     };
 
     if (changes.grading && changes.grading.cert && await certInUse(user.id, changes.grading, rows[0].id)) {
-      throw new EditRefusal(409, certInUseMessage(changes.grading), 'cert_in_use');
+      throw new Refusal(409, certInUseMessage(changes.grading), 'cert_in_use');
     }
 
     for (const row of rows) {
@@ -345,20 +343,14 @@ async function applyCopyChanges(user, entryIds, rawChanges, { count = null, even
   });
 }
 
-async function editCopies(req, res) {
-  try {
-    const body = req.body || {};
-    const result = await applyCopyChanges(req.user, body.entry_ids, body.changes, { count: body.count ?? null });
-    res.json(result);
-  } catch (error) {
-    if (error instanceof EditRefusal) return res.status(error.status).json({ error: error.message, code: error.code, params: error.params });
-    console.error('Edit failed:', error);
-    res.status(500).json({ error: 'Failed to edit the cards', code: 'edit_failed' });
-  }
-}
+const editCopies = route({ error: 'Failed to edit the cards', code: 'edit_failed' }, async (req, res) => {
+  const body = req.body || {};
+  const result = await applyCopyChanges(req.user, body.entry_ids, body.changes, { count: body.count ?? null });
+  res.json(result);
+});
 
 function register(router) {
   router.post('/collection/edit', editCopies);
 }
 
-module.exports = { register, applyCopyChanges, EditRefusal, readChanges, pickCopies };
+module.exports = { register, applyCopyChanges, readChanges, pickCopies };

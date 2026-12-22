@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const db = require('../db');
+const { Refusal } = require('./route');
 
 // Binder artwork files, kept beside the database like card art so they ride the
 // same persistent volume. One directory per user, one file per artwork row,
@@ -19,11 +20,7 @@ const MAX_EDGE = 6000;
 const MAX_INPUT_PIXELS = 8000 * 8000;
 const FORMATS = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
-function badImage(message) {
-  const err = new Error(message);
-  err.status = 400;
-  return err;
-}
+const badImage = (message) => new Refusal(400, message);
 
 function fileFor(userId, artworkId) {
   const user = Number(userId);

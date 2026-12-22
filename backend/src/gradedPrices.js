@@ -16,6 +16,7 @@
 // back to a name search capped at a handful. There is no sweep and no background
 // refresh, and there must not be one.
 const { createProviderClient } = require('./utils/providerClient');
+const { Refusal } = require('./utils/route');
 
 const API_BASE_URL = 'https://www.pokemonpricetracker.com/api/v2';
 // Cap on the fallback name search. Each card costs credits, so this trades a few
@@ -32,9 +33,7 @@ const { client } = createProviderClient({
   serial: false,
 });
 
-class GradedPriceError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
-}
+class GradedPriceError extends Refusal {}
 
 // grader + grade -> the bucket key this provider uses: PSA 10 -> 'psa10',
 // BGS 9.5 -> 'bgs9_5'. Half grades are real on BGS and CGC labels and the

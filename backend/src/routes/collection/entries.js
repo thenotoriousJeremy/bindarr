@@ -10,6 +10,7 @@ const { compartmentLabel, isBinderType } = require('../../utils/compartmentSort'
 const { checkedOutAllocation } = require('../../utils/collectionHelpers');
 const { trashEntries } = require('../../utils/collectionTrash');
 const { updateEntry } = require('./updateEntry');
+const { route } = require('../../utils/route');
 
 // A copy's tags, as a comma-separated list of tag ids (formatCollectionRows turns
 // it into an array). The primary key (collection_id, tag_id) answers it per row.
@@ -336,149 +337,134 @@ function readPagingInt(value, fallback) {
   return Number.isInteger(n) && n >= 0 ? n : null;
 }
 
-async function listCollection(req, res) {
-  try {
-    const listType = req.query.list_type || 'collection';
-    const isTrade = req.query.is_trade;
-    const compId = req.query.compartment_id;
-    const locationId = req.query.location_id;
-    const game = req.query.game;
-    const fields = req.query.fields;
-    if (fields !== undefined && !Object.prototype.hasOwnProperty.call(COLUMN_SETS, fields)) {
-      return res.status(400).json({ error: 'fields must be "grid" or "storage" when given' });
-    }
-    if (locationId !== undefined && locationId !== 'none' && !/^\d+$/.test(String(locationId))) {
-      return res.status(400).json({ error: 'location_id must be a container id or "none"' });
-    }
-    const slim = fields !== undefined;
-
-    const paged = req.query.limit !== undefined || req.query.offset !== undefined;
-    const limit = readPagingInt(req.query.limit, COLLECTION_PAGE_MAX);
-    const offset = readPagingInt(req.query.offset, 0);
-    if (paged && (limit == null || limit < 1 || limit > COLLECTION_PAGE_MAX || offset == null)) {
-      return res.status(400).json({ error: `limit must be 1-${COLLECTION_PAGE_MAX} and offset a non-negative integer` });
-    }
-
-    let filterSql = `WHERE c.user_id = ? AND c.list_type = ?`;
-    const filterParams = [req.user.id, listType];
-
-    if (isTrade !== undefined) {
-      filterSql += ` AND c.is_trade = ?`;
-      filterParams.push(isTrade === 'true' || isTrade === '1' ? 1 : 0);
-    }
-    if (compId !== undefined) {
-      filterSql += ` AND c.compartment_id = ?`;
-      filterParams.push(compId);
-    }
-    // A container that is not the user's simply holds none of their copies.
-    if (locationId === 'none') {
-      filterSql += ` AND c.location_id IS NULL`;
-    } else if (locationId !== undefined) {
-      filterSql += ` AND c.location_id = ?`;
-      filterParams.push(Number(locationId));
-    }
-    // The deck builder has always sent ?game= and been handed every game back.
-    // A card cached before multi-game support carries no game, and every one of
-    // those is Pokémon, the same default the clients apply to item.game.
-    if (game) {
-      filterSql += ` AND COALESCE(cc.game, 'pokemon') = ?`;
-      filterParams.push(String(game));
-    }
-
-    // The grid's "in a deck / in no deck" filter: how many of the user's decks list
-    // each card, worked out once per request rather than once per row.
-    const deckCounts = fields === 'grid';
-    const query = `
-      SELECT ${slim ? COLUMN_SETS[fields] : COLLECTION_FULL_COLUMNS}${deckCounts ? ', COALESCE(dk.n, 0) AS deck_count' : ''}
-      FROM collection c
-      JOIN card_cache cc ON c.card_id = cc.id
-      ${deckCounts ? `LEFT JOIN (SELECT dc.card_id, COUNT(DISTINCT dc.deck_id) AS n FROM deck_cards dc
-        JOIN decks d ON d.id = dc.deck_id WHERE d.user_id = ? GROUP BY dc.card_id) dk ON dk.card_id = c.card_id` : ''}
-      ${slim ? '' : `LEFT JOIN locations l ON c.location_id = l.id
-      LEFT JOIN compartments cp ON c.compartment_id = cp.id`}
-      ${fields === 'storage' ? '' : COLLECTION_SEALED_JOINS}
-      ${slim ? '' : COLLECTION_TRADE_JOINS}
-      ${filterSql}
-      ORDER BY c.added_at DESC, c.id DESC
-      ${paged ? 'LIMIT ? OFFSET ?' : ''}
-    `;
-    const params = [...(deckCounts ? [req.user.id] : []), ...filterParams, ...(paged ? [limit, offset] : [])];
-    const rows = await db.all(query, params);
-
-    if (paged) {
-      const counted = await db.get(
-        `SELECT COUNT(*) AS n FROM collection c JOIN card_cache cc ON c.card_id = cc.id ${filterSql}`,
-        filterParams
-      );
-      // Header, not the body: a page is still the bare array every caller reads.
-      res.set('X-Total-Count', String(counted.n));
-      res.set('Access-Control-Expose-Headers', 'X-Total-Count');
-    }
-
-    const alloc = await checkedOutAllocation(req.user.id);
-    res.json(formatCollectionRows(rows, alloc, slim, valuationOf(req.user)));
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to fetch collection' });
+const listCollection = route('Failed to fetch collection', async (req, res) => {
+  const listType = req.query.list_type || 'collection';
+  const isTrade = req.query.is_trade;
+  const compId = req.query.compartment_id;
+  const locationId = req.query.location_id;
+  const game = req.query.game;
+  const fields = req.query.fields;
+  if (fields !== undefined && !Object.prototype.hasOwnProperty.call(COLUMN_SETS, fields)) {
+    return res.status(400).json({ error: 'fields must be "grid" or "storage" when given' });
   }
-}
+  if (locationId !== undefined && locationId !== 'none' && !/^\d+$/.test(String(locationId))) {
+    return res.status(400).json({ error: 'location_id must be a container id or "none"' });
+  }
+  const slim = fields !== undefined;
+
+  const paged = req.query.limit !== undefined || req.query.offset !== undefined;
+  const limit = readPagingInt(req.query.limit, COLLECTION_PAGE_MAX);
+  const offset = readPagingInt(req.query.offset, 0);
+  if (paged && (limit == null || limit < 1 || limit > COLLECTION_PAGE_MAX || offset == null)) {
+    return res.status(400).json({ error: `limit must be 1-${COLLECTION_PAGE_MAX} and offset a non-negative integer` });
+  }
+
+  let filterSql = `WHERE c.user_id = ? AND c.list_type = ?`;
+  const filterParams = [req.user.id, listType];
+
+  if (isTrade !== undefined) {
+    filterSql += ` AND c.is_trade = ?`;
+    filterParams.push(isTrade === 'true' || isTrade === '1' ? 1 : 0);
+  }
+  if (compId !== undefined) {
+    filterSql += ` AND c.compartment_id = ?`;
+    filterParams.push(compId);
+  }
+  // A container that is not the user's simply holds none of their copies.
+  if (locationId === 'none') {
+    filterSql += ` AND c.location_id IS NULL`;
+  } else if (locationId !== undefined) {
+    filterSql += ` AND c.location_id = ?`;
+    filterParams.push(Number(locationId));
+  }
+  // The deck builder has always sent ?game= and been handed every game back.
+  // A card cached before multi-game support carries no game, and every one of
+  // those is Pokémon, the same default the clients apply to item.game.
+  if (game) {
+    filterSql += ` AND COALESCE(cc.game, 'pokemon') = ?`;
+    filterParams.push(String(game));
+  }
+
+  // The grid's "in a deck / in no deck" filter: how many of the user's decks list
+  // each card, worked out once per request rather than once per row.
+  const deckCounts = fields === 'grid';
+  const query = `
+    SELECT ${slim ? COLUMN_SETS[fields] : COLLECTION_FULL_COLUMNS}${deckCounts ? ', COALESCE(dk.n, 0) AS deck_count' : ''}
+    FROM collection c
+    JOIN card_cache cc ON c.card_id = cc.id
+    ${deckCounts ? `LEFT JOIN (SELECT dc.card_id, COUNT(DISTINCT dc.deck_id) AS n FROM deck_cards dc
+      JOIN decks d ON d.id = dc.deck_id WHERE d.user_id = ? GROUP BY dc.card_id) dk ON dk.card_id = c.card_id` : ''}
+    ${slim ? '' : `LEFT JOIN locations l ON c.location_id = l.id
+    LEFT JOIN compartments cp ON c.compartment_id = cp.id`}
+    ${fields === 'storage' ? '' : COLLECTION_SEALED_JOINS}
+    ${slim ? '' : COLLECTION_TRADE_JOINS}
+    ${filterSql}
+    ORDER BY c.added_at DESC, c.id DESC
+    ${paged ? 'LIMIT ? OFFSET ?' : ''}
+  `;
+  const params = [...(deckCounts ? [req.user.id] : []), ...filterParams, ...(paged ? [limit, offset] : [])];
+  const rows = await db.all(query, params);
+
+  if (paged) {
+    const counted = await db.get(
+      `SELECT COUNT(*) AS n FROM collection c JOIN card_cache cc ON c.card_id = cc.id ${filterSql}`,
+      filterParams
+    );
+    // Header, not the body: a page is still the bare array every caller reads.
+    res.set('X-Total-Count', String(counted.n));
+    res.set('Access-Control-Expose-Headers', 'X-Total-Count');
+  }
+
+  const alloc = await checkedOutAllocation(req.user.id);
+  res.json(formatCollectionRows(rows, alloc, slim, valuationOf(req.user)));
+});
 
 // 2a. One entry with every column: what the card popup shows when the grid it
 // was opened from loaded only the grid's columns. A plain :id rather than
 // Express's :id(\\d+), because the on-device router (embedded/router.js) has no
 // inline patterns: anything not a number is passed on to whichever route owns
 // that /collection/<word>.
-async function getEntry(req, res, next) {
+const getEntry = route('Failed to fetch collection entry', async (req, res, next) => {
   if (!/^\d+$/.test(req.params.id)) return next();
-  try {
-    const row = await db.get(`
-      SELECT ${COLLECTION_FULL_COLUMNS}
-      FROM collection c
-      JOIN card_cache cc ON c.card_id = cc.id
-      LEFT JOIN locations l ON c.location_id = l.id
-      LEFT JOIN compartments cp ON c.compartment_id = cp.id
-      ${COLLECTION_SEALED_JOINS}
-      ${COLLECTION_TRADE_JOINS}
-      WHERE c.id = ? AND c.user_id = ?
-    `, [req.params.id, req.user.id]);
-    if (!row) return res.status(404).json({ error: 'Collection entry not found' });
-    const alloc = await checkedOutAllocation(req.user.id);
-    res.json(formatCollectionRows([row], alloc, false, valuationOf(req.user))[0]);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to fetch collection entry' });
-  }
-}
+  const row = await db.get(`
+    SELECT ${COLLECTION_FULL_COLUMNS}
+    FROM collection c
+    JOIN card_cache cc ON c.card_id = cc.id
+    LEFT JOIN locations l ON c.location_id = l.id
+    LEFT JOIN compartments cp ON c.compartment_id = cp.id
+    ${COLLECTION_SEALED_JOINS}
+    ${COLLECTION_TRADE_JOINS}
+    WHERE c.id = ? AND c.user_id = ?
+  `, [req.params.id, req.user.id]);
+  if (!row) return res.status(404).json({ error: 'Collection entry not found' });
+  const alloc = await checkedOutAllocation(req.user.id);
+  res.json(formatCollectionRows([row], alloc, false, valuationOf(req.user))[0]);
+});
 
 // 2b. Several entries with every column, in the order asked: the card popup on a
 // stack reads all of its copies at once to show what they are (finish, condition,
 // container, price paid...) and edit some of them. Other users' ids are dropped.
 const LOOKUP_MAX = 2000;
-async function lookupEntries(req, res) {
+const lookupEntries = route('Failed to fetch collection entries', async (req, res) => {
   const raw = req.body && req.body.entry_ids;
   if (!Array.isArray(raw) || raw.length === 0) return res.status(400).json({ error: 'entry_ids is required' });
   if (raw.length > LOOKUP_MAX) return res.status(400).json({ error: `Look up at most ${LOOKUP_MAX} entries at once` });
   const ids = [...new Set(raw.map(Number).filter(n => Number.isSafeInteger(n) && n > 0))];
-  try {
-    const rows = await db.all(`
-      SELECT ${COLLECTION_FULL_COLUMNS}
-      FROM collection c
-      JOIN json_each(?) sel ON sel.value = c.id
-      JOIN card_cache cc ON c.card_id = cc.id
-      LEFT JOIN locations l ON c.location_id = l.id
-      LEFT JOIN compartments cp ON c.compartment_id = cp.id
-      ${COLLECTION_SEALED_JOINS}
-      ${COLLECTION_TRADE_JOINS}
-      WHERE c.user_id = ?
-      ORDER BY sel.key
-    `, [JSON.stringify(ids), req.user.id]);
-    const alloc = await checkedOutAllocation(req.user.id);
-    res.json(formatCollectionRows(rows, alloc, false, valuationOf(req.user)));
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to fetch collection entries' });
-  }
-}
+  const rows = await db.all(`
+    SELECT ${COLLECTION_FULL_COLUMNS}
+    FROM collection c
+    JOIN json_each(?) sel ON sel.value = c.id
+    JOIN card_cache cc ON c.card_id = cc.id
+    LEFT JOIN locations l ON c.location_id = l.id
+    LEFT JOIN compartments cp ON c.compartment_id = cp.id
+    ${COLLECTION_SEALED_JOINS}
+    ${COLLECTION_TRADE_JOINS}
+    WHERE c.user_id = ?
+    ORDER BY sel.key
+  `, [JSON.stringify(ids), req.user.id]);
+  const alloc = await checkedOutAllocation(req.user.id);
+  res.json(formatCollectionRows(rows, alloc, false, valuationOf(req.user)));
+});
 
 // 4a. Fetch this copy's value from its owner's price service and store it.
 //
@@ -491,91 +477,74 @@ async function lookupEntries(req, res) {
 // shared/gradedPriceProviders.mjs), each on the owner's own key. PokemonPriceTracker
 // prices slabs only; PokeInvest also prices an ungraded copy from what copies in
 // its condition sold for.
-async function fetchMarketValue(req, res) {
-  try {
-    const entry = await db.get(`
-      SELECT c.id, c.grade, c.grader, c.condition, cc.name, cc.set_name, cc.number, cc.game, cc.tcgplayer_product_id,
-             cc.price_currency
-      FROM collection c JOIN card_cache cc ON cc.id = c.card_id
-      WHERE c.id = ? AND c.user_id = ?`, [req.params.id, req.user.id]);
-    if (!entry) return res.status(404).json({ error: 'Collection entry not found', code: 'entry_not_found' });
-    const provider = readGradedPriceProvider(req.user.graded_price_provider);
-    const graded = !!entry.grader && entry.grader !== 'Raw';
-    if (!graded && !GRADED_PRICE_PROVIDERS[provider].pricesRaw) {
-      return res.status(400).json({ error: 'This copy is not graded. Graded prices apply to slabs only.' });
-    }
-    // market_value is read in the card's own currency, so a USD sale price is
-    // converted to it here (a 409 when there is no exchange rate yet).
-    const currency = entry.price_currency || undefined;
-
-    const result = provider === 'pokeinvest'
-      ? await pokeinvestApi.fetchPokeInvestPrice({
-        game: entry.game,
-        name: entry.name,
-        grader: entry.grader,
-        grade: entry.grade,
-        condition: entry.condition,
-        // PokeInvest looks a card up by its TCGplayer product id and nothing else
-        // Bindarr has, so a card without one is refused before a call is spent.
-        tcgPlayerId: entry.tcgplayer_product_id,
-        apiKey: req.user.pokeinvest_api_key,
-        currency,
-      })
-      : await gradedPrices.fetchGradedPrice({
-        game: entry.game,
-        name: entry.name,
-        setName: entry.set_name,
-        number: entry.number,
-        grader: entry.grader,
-        grade: entry.grade,
-        // The exact-card lookup: one card returned instead of a page of them, which
-        // is the difference between 2 credits and a hundred.
-        tcgPlayerId: entry.tcgplayer_product_id,
-        apiKey: req.user.graded_price_api_key,
-        currency,
-      });
-
-    await db.run(
-      `UPDATE collection SET market_value = ?, market_value_source = ?, market_value_at = CURRENT_TIMESTAMP
-       WHERE id = ? AND user_id = ?`,
-      [result.price, result.source, req.params.id, req.user.id]
-    );
-    res.json({ market_value: result.price, source: result.source, basis: result.basis, currency: result.currency });
-  } catch (error) {
-    // A refusal from either price module (a GradedPriceError) carries its own
-    // status and a message written for the user. Anything else is ours, and its
-    // text (a SQLite message, say) is logged, not sent.
-    if (error.status) {
-      if (error.status >= 500) console.error('graded price fetch failed:', error.message);
-      return res.status(error.status).json({ error: error.message || 'Failed to fetch graded price' });
-    }
-    console.error('graded price fetch failed:', error);
-    res.status(500).json({ error: 'Failed to fetch graded price' });
+const fetchMarketValue = route('Failed to fetch graded price', async (req, res) => {
+  const entry = await db.get(`
+    SELECT c.id, c.grade, c.grader, c.condition, cc.name, cc.set_name, cc.number, cc.game, cc.tcgplayer_product_id,
+           cc.price_currency
+    FROM collection c JOIN card_cache cc ON cc.id = c.card_id
+    WHERE c.id = ? AND c.user_id = ?`, [req.params.id, req.user.id]);
+  if (!entry) return res.status(404).json({ error: 'Collection entry not found', code: 'entry_not_found' });
+  const provider = readGradedPriceProvider(req.user.graded_price_provider);
+  const graded = !!entry.grader && entry.grader !== 'Raw';
+  if (!graded && !GRADED_PRICE_PROVIDERS[provider].pricesRaw) {
+    return res.status(400).json({ error: 'This copy is not graded. Graded prices apply to slabs only.' });
   }
-}
+  // market_value is read in the card's own currency, so a USD sale price is
+  // converted to it here (a 409 when there is no exchange rate yet).
+  const currency = entry.price_currency || undefined;
+
+  const result = provider === 'pokeinvest'
+    ? await pokeinvestApi.fetchPokeInvestPrice({
+      game: entry.game,
+      name: entry.name,
+      grader: entry.grader,
+      grade: entry.grade,
+      condition: entry.condition,
+      // PokeInvest looks a card up by its TCGplayer product id and nothing else
+      // Bindarr has, so a card without one is refused before a call is spent.
+      tcgPlayerId: entry.tcgplayer_product_id,
+      apiKey: req.user.pokeinvest_api_key,
+      currency,
+    })
+    : await gradedPrices.fetchGradedPrice({
+      game: entry.game,
+      name: entry.name,
+      setName: entry.set_name,
+      number: entry.number,
+      grader: entry.grader,
+      grade: entry.grade,
+      // The exact-card lookup: one card returned instead of a page of them, which
+      // is the difference between 2 credits and a hundred.
+      tcgPlayerId: entry.tcgplayer_product_id,
+      apiKey: req.user.graded_price_api_key,
+      currency,
+    });
+
+  await db.run(
+    `UPDATE collection SET market_value = ?, market_value_source = ?, market_value_at = CURRENT_TIMESTAMP
+     WHERE id = ? AND user_id = ?`,
+    [result.price, result.source, req.params.id, req.user.id]
+  );
+  res.json({ market_value: result.price, source: result.source, basis: result.basis, currency: result.currency });
+});
 
 // 5. Delete Card from Collection
 // Into the trash, so it can be undone (utils/collectionTrash.js). ?trash=0 skips
 // the trash, for a client undoing its own add: that copy never existed as far as
 // the user is concerned, and listing it in the trash would only be noise.
-async function deleteEntry(req, res) {
+const deleteEntry = route({ error: 'Failed to remove card', code: 'delete_failed' }, async (req, res) => {
   const { id } = req.params;
-  try {
-    if (req.query.trash === '0') {
-      const result = await db.run(`DELETE FROM collection WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-      if (result.changes === 0) return res.status(404).json({ error: 'Collection entry not found', code: 'entry_not_found' });
-      return res.json({ message: 'Card removed from collection' });
-    }
-    const { batchId, trashed } = await trashEntries([id], req.user.id);
-    if (trashed === 0) {
-      return res.status(404).json({ error: 'Collection entry not found', code: 'entry_not_found' });
-    }
-    res.json({ message: 'Card removed from collection', trash_batch: batchId });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to remove card', code: 'delete_failed' });
+  if (req.query.trash === '0') {
+    const result = await db.run(`DELETE FROM collection WHERE id = ? AND user_id = ?`, [id, req.user.id]);
+    if (result.changes === 0) return res.status(404).json({ error: 'Collection entry not found', code: 'entry_not_found' });
+    return res.json({ message: 'Card removed from collection' });
   }
-}
+  const { batchId, trashed } = await trashEntries([id], req.user.id);
+  if (trashed === 0) {
+    return res.status(404).json({ error: 'Collection entry not found', code: 'entry_not_found' });
+  }
+  res.json({ message: 'Card removed from collection', trash_batch: batchId });
+});
 
 function register(router) {
   router.get('/collection', listCollection);

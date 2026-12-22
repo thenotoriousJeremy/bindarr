@@ -60,9 +60,10 @@ async function assertContactNameFree(userId, name, exceptId = null) {
 // node-sqlite3 sets code SQLITE_CONSTRAINT, but the phone's SQLite plugin rejects
 // with a bare message (Android: "Run: " + the SQLite message) and no code at all,
 // which made a taken name a 500 there.
-function isDuplicateContactError(error) {
+function refuseDuplicateContact(error) {
   const message = String((error && error.message) || '');
-  return /UNIQUE constraint failed/i.test(message) && /external_contacts\b/.test(message);
+  if (/UNIQUE constraint failed/i.test(message) && /external_contacts\b/.test(message)) throw nameTaken();
+  throw error;
 }
 
 // Every game the registry knows (utils/games): absent means the legacy game, an
@@ -467,79 +468,61 @@ async function hydrateTransactions(transactions, userId) {
   });
 }
 
-router.get('/transfers/external/contacts', async (req, res) => {
-  try {
-    const contacts = await db.all(
-      `SELECT id, name, created_at FROM external_contacts WHERE user_id = ? ORDER BY name COLLATE NOCASE`,
-      [req.user.id]
-    );
-    res.json({ contacts });
-  } catch (error) {
-    T.respondError(res, error, 'Failed to retrieve contacts');
-  }
-});
+router.get('/transfers/external/contacts', T.tradeRoute('Failed to retrieve contacts', async (req, res) => {
+  const contacts = await db.all(
+    `SELECT id, name, created_at FROM external_contacts WHERE user_id = ? ORDER BY name COLLATE NOCASE`,
+    [req.user.id]
+  );
+  res.json({ contacts });
+}));
 
 // The name check and the write in one transaction, so nothing else on this
 // connection can take the name in between; the constraint is the backstop.
-router.post('/transfers/external/contacts', async (req, res) => {
-  try {
-    const name = optionalText(req.body?.name, 'name', 100);
-    if (!name) throw T.invalid('name is required');
-    const result = await withTransaction(async () => {
-      await assertContactNameFree(req.user.id, name);
-      return db.run(`INSERT INTO external_contacts (user_id, name) VALUES (?, ?)`, [req.user.id, name]);
-    });
-    res.status(201).json({ contact: { id: result.lastID, name } });
-  } catch (error) {
-    T.respondError(res, isDuplicateContactError(error) ? nameTaken() : error, 'Failed to create the contact');
-  }
-});
+router.post('/transfers/external/contacts', T.tradeRoute('Failed to create the contact', async (req, res) => {
+  const name = optionalText(req.body?.name, 'name', 100);
+  if (!name) throw T.invalid('name is required');
+  const result = await withTransaction(async () => {
+    await assertContactNameFree(req.user.id, name);
+    return db.run(`INSERT INTO external_contacts (user_id, name) VALUES (?, ?)`, [req.user.id, name])
+      .catch(refuseDuplicateContact);
+  });
+  res.status(201).json({ contact: { id: result.lastID, name } });
+}));
 
-router.put('/transfers/external/contacts/:id', async (req, res) => {
-  try {
-    const id = T.positiveInt(req.params.id, 'contact id');
-    const name = optionalText(req.body?.name, 'name', 100);
-    if (!name) throw T.invalid('name is required');
-    await withTransaction(async () => {
-      const contact = await db.get(`SELECT id FROM external_contacts WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-      if (!contact) throw T.notFound('Contact not found');
-      // Its own name in another case is a rename, not a clash.
-      await assertContactNameFree(req.user.id, name, id);
-      await db.run(`UPDATE external_contacts SET name = ? WHERE id = ? AND user_id = ?`, [name, id, req.user.id]);
-    });
-    res.json({ contact: { id, name } });
-  } catch (error) {
-    T.respondError(res, isDuplicateContactError(error) ? nameTaken() : error, 'Failed to update the contact');
-  }
-});
+router.put('/transfers/external/contacts/:id', T.tradeRoute('Failed to update the contact', async (req, res) => {
+  const id = T.positiveInt(req.params.id, 'contact id');
+  const name = optionalText(req.body?.name, 'name', 100);
+  if (!name) throw T.invalid('name is required');
+  await withTransaction(async () => {
+    const contact = await db.get(`SELECT id FROM external_contacts WHERE id = ? AND user_id = ?`, [id, req.user.id]);
+    if (!contact) throw T.notFound('Contact not found');
+    // Its own name in another case is a rename, not a clash.
+    await assertContactNameFree(req.user.id, name, id);
+    await db.run(`UPDATE external_contacts SET name = ? WHERE id = ? AND user_id = ?`, [name, id, req.user.id])
+      .catch(refuseDuplicateContact);
+  });
+  res.json({ contact: { id, name } });
+}));
 
 // The deals keep the name the contact had then (contact_name_snapshot).
-router.delete('/transfers/external/contacts/:id', async (req, res) => {
-  try {
-    const id = T.positiveInt(req.params.id, 'contact id');
-    const result = await db.run(`DELETE FROM external_contacts WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-    if (!result.changes) throw T.notFound('Contact not found');
-    res.json({ message: 'Contact deleted' });
-  } catch (error) {
-    T.respondError(res, error, 'Failed to delete the contact');
-  }
-});
+router.delete('/transfers/external/contacts/:id', T.tradeRoute('Failed to delete the contact', async (req, res) => {
+  const id = T.positiveInt(req.params.id, 'contact id');
+  const result = await db.run(`DELETE FROM external_contacts WHERE id = ? AND user_id = ?`, [id, req.user.id]);
+  if (!result.changes) throw T.notFound('Contact not found');
+  res.json({ message: 'Contact deleted' });
+}));
 
 // The member's deals, newest first, paged (utils/transferAssets readPage). A deal is
 // settled the moment it is recorded, so there is nothing open to carry on page one.
-router.get('/transfers/external', async (req, res) => {
-  try {
-    const { limit, cursor } = T.readPage(req.query, T.idCursor.parse);
-    const rows = await db.all(
-      `${TRANSACTION_SELECT} WHERE user_id = ? ${cursor ? 'AND id < ?' : ''} ORDER BY id DESC LIMIT ?`,
-      [req.user.id, ...(cursor ? [cursor.id] : []), limit + 1]
-    );
-    const { page, nextCursor } = T.pageOf(rows, limit, T.idCursor.make);
-    res.json({ transactions: await hydrateTransactions(page, req.user.id), next_cursor: nextCursor });
-  } catch (error) {
-    T.respondError(res, error, 'Failed to retrieve the outside deals');
-  }
-});
+router.get('/transfers/external', T.tradeRoute('Failed to retrieve the outside deals', async (req, res) => {
+  const { limit, cursor } = T.readPage(req.query, T.idCursor.parse);
+  const rows = await db.all(
+    `${TRANSACTION_SELECT} WHERE user_id = ? ${cursor ? 'AND id < ?' : ''} ORDER BY id DESC LIMIT ?`,
+    [req.user.id, ...(cursor ? [cursor.id] : []), limit + 1]
+  );
+  const { page, nextCursor } = T.pageOf(rows, limit, T.idCursor.make);
+  res.json({ transactions: await hydrateTransactions(page, req.user.id), next_cursor: nextCursor });
+}));
 
 // Record a deal. `trash_batch` names the given cards' trash batch, for an Undo
 // (POST /api/collection/trash/:batch/restore).
@@ -548,36 +531,32 @@ router.get('/transfers/external', async (req, res) => {
 // optional: contact_id names a saved contact, else contact_name (optional) is kept
 // as typed. It is priced by sale_price on every given item (each copy's price) or
 // by sale_total, split across the copies by what they are worth (readSalePricing).
-router.post('/transfers/external', async (req, res) => {
-  try {
-    const type = req.body?.transaction_type;
-    const contactId = type === 'sale' && !present(req.body?.contact_id)
-      ? null
-      : T.positiveInt(req.body?.contact_id, 'contact_id');
-    const buyerName = type === 'sale' ? optionalText(req.body?.contact_name, 'contact_name', 100) : null;
-    const message = optionalText(req.body?.message, 'message', 1000);
-    const givenItems = req.body?.given_items == null || (Array.isArray(req.body.given_items) && !req.body.given_items.length)
-      ? []
-      : T.parseItems(req.body.given_items, 'given_items', { required: true });
-    const receivedItems = parseReceivedItems(req.body?.received_items ?? []);
-    const result = await saveExternalTransaction(req.user, {
-      contactId,
-      buyerName,
-      type,
-      message,
-      givenItems,
-      receivedItems,
-      rawGiven: givenItems.length ? req.body.given_items : [],
-      saleTotal: req.body?.sale_total,
-    });
-    const [transaction] = await hydrateTransactions(
-      await db.all(`${TRANSACTION_SELECT} WHERE id = ?`, [result.transactionId]),
-      req.user.id
-    );
-    res.status(201).json({ transaction, warnings: result.warnings, trash_batch: result.trashBatch });
-  } catch (error) {
-    T.respondError(res, error, 'Failed to record the outside deal');
-  }
-});
+router.post('/transfers/external', T.tradeRoute('Failed to record the outside deal', async (req, res) => {
+  const type = req.body?.transaction_type;
+  const contactId = type === 'sale' && !present(req.body?.contact_id)
+    ? null
+    : T.positiveInt(req.body?.contact_id, 'contact_id');
+  const buyerName = type === 'sale' ? optionalText(req.body?.contact_name, 'contact_name', 100) : null;
+  const message = optionalText(req.body?.message, 'message', 1000);
+  const givenItems = req.body?.given_items == null || (Array.isArray(req.body.given_items) && !req.body.given_items.length)
+    ? []
+    : T.parseItems(req.body.given_items, 'given_items', { required: true });
+  const receivedItems = parseReceivedItems(req.body?.received_items ?? []);
+  const result = await saveExternalTransaction(req.user, {
+    contactId,
+    buyerName,
+    type,
+    message,
+    givenItems,
+    receivedItems,
+    rawGiven: givenItems.length ? req.body.given_items : [],
+    saleTotal: req.body?.sale_total,
+  });
+  const [transaction] = await hydrateTransactions(
+    await db.all(`${TRANSACTION_SELECT} WHERE id = ?`, [result.transactionId]),
+    req.user.id
+  );
+  res.status(201).json({ transaction, warnings: result.warnings, trash_batch: result.trashBatch });
+}));
 
 module.exports = router;

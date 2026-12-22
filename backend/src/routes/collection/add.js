@@ -12,6 +12,7 @@ const { placeCopies, describePlacement } = require('../../utils/collectionHelper
 const { readQuantity } = require('../../utils/requestBounds');
 const { wantCards } = require('../../utils/defaultWishlist');
 const { AddCardError, GRADERS, CONDITIONS, PRINTINGS, COPY_FLAGS, LIST_TYPES, readPurchasePrice, ownsSealedUnit, printingAllowed } = require('./shared');
+const { route } = require('../../utils/route');
 
 // The provider-facing half of an add: hydrate a thin cached row, fetch an
 // uncached card, swap to the printing in `language`, learn its English name.
@@ -266,24 +267,16 @@ async function wantInstead(user, body) {
 }
 
 // 3. Add Card to Collection
-async function addCard(req, res) {
-  try {
-    if (req.body && req.body.list_type === 'wishlist') return res.status(200).json(await wantInstead(req.user, req.body));
-    res.status(200).json(await addCardToCollection(req.user, req.body));
-  } catch (error) {
-    if (error instanceof AddCardError) {
-      return res.status(error.status).json({ error: error.message, code: error.code, params: error.params });
-    }
-    console.error(error);
-    res.status(500).json({ error: 'Failed to add card', code: 'add_failed' });
-  }
-}
+const addCard = route({ error: 'Failed to add card', code: 'add_failed' }, async (req, res) => {
+  if (req.body && req.body.list_type === 'wishlist') return res.status(200).json(await wantInstead(req.user, req.body));
+  res.status(200).json(await addCardToCollection(req.user, req.body));
+});
 
 // 3b. Bulk add: one shared condition/printing/quantity across many cards, so a
 // set browse can be added in one action instead of one drawer per card.
 const BULK_ADD_MAX = 250;
 const BULK_ADD_MAX_COPIES = 10 * BULK_ADD_MAX;
-async function bulkAdd(req, res) {
+const bulkAdd = route({ error: 'Failed to add cards', code: 'add_failed' }, async (req, res) => {
   const { card_ids = [], ...shared } = req.body;
   if (!Array.isArray(card_ids) || card_ids.length === 0) {
     return res.status(400).json({ error: 'card_ids is required' });
@@ -327,16 +320,11 @@ async function bulkAdd(req, res) {
   // A bulk add to the wishlist (see wantInstead): the cards go on the default
   // Wishlist, and no copies are made.
   if (shared.list_type === 'wishlist') {
-    try {
-      const { missing } = await db.withTransaction(() => wantCards(req.user.id,
-        ready.map(({ resolvedCard }) => ({ card_id: resolvedCard.cardId, quantity: qty.value }))));
-      for (const { card_id, resolvedCard } of ready) {
-        if (missing.includes(resolvedCard.cardId)) failure(card_id, new AddCardError(404, `Card ID ${card_id} not found.`, 'card_not_found'));
-        else added.push({ card_id, id: null });
-      }
-    } catch (error) {
-      console.error('Bulk add to the wishlist failed:', error);
-      return res.status(500).json({ error: 'Failed to add cards', code: 'add_failed' });
+    const { missing } = await db.withTransaction(() => wantCards(req.user.id,
+      ready.map(({ resolvedCard }) => ({ card_id: resolvedCard.cardId, quantity: qty.value }))));
+    for (const { card_id, resolvedCard } of ready) {
+      if (missing.includes(resolvedCard.cardId)) failure(card_id, new AddCardError(404, `Card ID ${card_id} not found.`, 'card_not_found'));
+      else added.push({ card_id, id: null });
     }
     return res.status(added.length || !failed.length ? 200 : failed[0].status).json({
       message: `Added ${added.length} card${added.length === 1 ? '' : 's'} to your wishlist.${failed.length ? ` ${failed.length} failed.` : ''}`,
@@ -347,21 +335,16 @@ async function bulkAdd(req, res) {
   // Then every add in one transaction, sequentially — placement resolves against
   // the rows already inserted — and each in its own savepoint, so a card that fails
   // does not take the others with it.
-  try {
-    await db.withTransaction(async () => {
-      for (const { card_id, resolvedCard } of ready) {
-        try {
-          const result = await addCardToCollection(req.user, { ...shared, card_id }, { resolvedCard });
-          added.push({ card_id, id: result.id });
-        } catch (error) {
-          failure(card_id, error);
-        }
+  await db.withTransaction(async () => {
+    for (const { card_id, resolvedCard } of ready) {
+      try {
+        const result = await addCardToCollection(req.user, { ...shared, card_id }, { resolvedCard });
+        added.push({ card_id, id: result.id });
+      } catch (error) {
+        failure(card_id, error);
       }
-    });
-  } catch (error) {
-    console.error('Bulk add failed:', error);
-    return res.status(500).json({ error: 'Failed to add cards', code: 'add_failed' });
-  }
+    }
+  });
   // Nothing added: answer with the failures' own status when they all agree it
   // was the request (a 400 for a bad condition), not a blanket 500.
   const allClient = failed.every(f => f.status < 500);
@@ -372,7 +355,7 @@ async function bulkAdd(req, res) {
     added: added.length,
     failed
   });
-}
+});
 
 function register(router) {
   router.post('/collection', addCard);

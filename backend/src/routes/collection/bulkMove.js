@@ -3,8 +3,9 @@ const db = require('../../db');
 const { rebalanceCompartments } = require('../../utils/compartmentSort');
 const { placeCopies, ownedLocation } = require('../../utils/collectionHelpers');
 const { recordEvents, diff, newBatchId } = require('../../utils/collectionHistory');
+const { Refusal } = require('../../utils/route');
 const { placedAt } = require('./shared');
-const { Refusal, readTargetId, selectOwned, updateOwned, updateEach } = require('./bulkRows');
+const { readTargetId, selectOwned, updateOwned, updateEach } = require('./bulkRows');
 
 const UNSORTED = { location_id: null, compartment_id: null, position: 0 };
 const isFiled = (copy) => copy.location_id || copy.compartment_id;

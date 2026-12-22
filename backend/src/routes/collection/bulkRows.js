@@ -1,12 +1,7 @@
-// What the bulk actions share: the refusal they throw, and reads and writes over
-// a selection of ids, in chunks.
+// What the bulk actions share: reads and writes over a selection of ids, in chunks.
 const db = require('../../db');
+const { Refusal } = require('../../utils/route');
 const { chunks, holes } = require('./shared');
-
-// A refused action, with its status. Thrown inside a transaction, it rolls it back.
-class Refusal extends Error {
-  constructor(status, message) { super(message); this.status = status; }
-}
 
 // The id a request's `value` names. null when it names none (null, '' or 0: move
 // to Unsorted, unlink). Anything else that is not a number is refused: read as
@@ -51,4 +46,4 @@ async function updateEach(column, valuesById, userId) {
   }
 }
 
-module.exports = { Refusal, readTargetId, selectOwned, updateOwned, updateEach };
+module.exports = { readTargetId, selectOwned, updateOwned, updateEach };

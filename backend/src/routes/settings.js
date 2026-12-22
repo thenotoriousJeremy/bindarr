@@ -15,6 +15,7 @@ const POKEMON_PROVIDERS = ['tcgdex', 'pokemontcg', 'pokemontcgapi'];
 // backend/package.json is what the release workflow bumps, so it is the running
 // build's version. The repo-root package.json is not bumped and would lie.
 const APP_VERSION = require('../../package.json').version;
+const { route } = require('../utils/route');
 const RELEASES_API = 'https://api.github.com/repos/thenotoriousJeremy/bindarr/releases/latest';
 const RELEASES_PAGE = 'https://github.com/thenotoriousJeremy/bindarr/releases';
 // GitHub allows 60 unauthenticated calls/hour per IP, shared by every user of
@@ -115,29 +116,19 @@ async function getEffectiveSettings() {
 
 // What the closing of pokemontcg.io means for the person asking: their own cards
 // that still carry its numbers. Any logged-in user; local reads only.
-router.get('/pokemontcg-notice', async (req, res) => {
-  try {
-    if (!pokemonProvider.pokemontcgClosed()) return res.json({ closed: false, cards: 0, unpriced: 0 });
-    const { ids, unpriced } = await require('../pokemonMigration').legacyCards(req.user.id);
-    res.json({ closed: true, cards: ids.size, unpriced });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to retrieve the notice' });
-  }
-});
+router.get('/pokemontcg-notice', route('Failed to retrieve the notice', async (req, res) => {
+  if (!pokemonProvider.pokemontcgClosed()) return res.json({ closed: false, cards: 0, unpriced: 0 });
+  const { ids, unpriced } = await require('../pokemonMigration').legacyCards(req.user.id);
+  res.json({ closed: true, cards: ids.size, unpriced });
+}));
 
 // Any logged-in user can read effective settings (needed to render share links)
-router.get('/', async (req, res) => {
-  try {
-    res.json(await getEffectiveSettings());
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to retrieve settings' });
-  }
-});
+router.get('/', route('Failed to retrieve settings', async (req, res) => {
+  res.json(await getEffectiveSettings());
+}));
 
 // Only admins can override settings
-router.put('/', requireAdmin, async (req, res) => {
+router.put('/', requireAdmin, route('Failed to update settings', async (req, res) => {
   const {
     public_base_url,
     pokemon_provider,
@@ -208,69 +199,64 @@ router.put('/', requireAdmin, async (req, res) => {
     baseUrl = trimmed.replace(/\/+$/, '');
   }
 
-  try {
-    const before = await db.get(`SELECT mtg_price_source, pokemon_provider FROM app_settings WHERE id = 1`);
-    // Then every write, in one transaction: all of the save or none of it.
-    const flag = (v) => (v ? 1 : 0);
-    const writes = [
-      ['mtg_price_source', mtg_price_source],
-      ['pokemon_provider', provider],
-      ['price_refresh_days', refreshDays],
-      ['scan_exclude_tokens', scan_exclude_tokens === undefined ? undefined : flag(scan_exclude_tokens)],
-      ['scan_exclude_art_cards', scan_exclude_art_cards === undefined ? undefined : flag(scan_exclude_art_cards)],
-      ['scan_exclude_jumpstart', scan_exclude_jumpstart === undefined ? undefined : flag(scan_exclude_jumpstart)],
-      ['scan_exclude_promos', scan_exclude_promos === undefined ? undefined : flag(scan_exclude_promos)],
-      ['scan_exclude_digital', scan_exclude_digital === undefined ? undefined : flag(scan_exclude_digital)],
-      ['setup_complete', setup_complete === undefined ? undefined : flag(setup_complete)],
-      ['setup_step', setup_step],
-      ['public_base_url', baseUrl],
-    ].filter(([, value]) => value !== undefined);
-    await db.withTransaction(async () => {
-      for (const [column, value] of writes) {
-        await db.run(`UPDATE app_settings SET ${column} = ? WHERE id = 1`, [value]);
-      }
-    });
-
-    // What the saved values set in motion, once they are saved.
-    if (mtg_price_source !== undefined) {
-      // Takes effect for every card normalized from here on (normalizeCard reads
-      // the in-memory copy), then re-prices what is already cached so collections
-      // switch currency too. In the background: it is a Scryfall sweep, and the
-      // admin's save should not wait on it.
-      scryfallApi.setPriceSource(mtg_price_source);
-      if (((before && before.mtg_price_source) || 'tcgplayer') !== mtg_price_source) {
-        console.log(`MTG price source changed to ${mtg_price_source} — re-pricing cached Magic cards.`);
-        // utils/backgroundWork: on a phone, a background job of its own.
-        require('../utils/backgroundWork').start('Magic re-price', () => scryfallApi.repriceForSourceChange()).catch(e => {
-          console.error(`MTG re-price after price source change failed: ${e.message}`);
-        });
-      }
+  const before = await db.get(`SELECT mtg_price_source, pokemon_provider FROM app_settings WHERE id = 1`);
+  // Then every write, in one transaction: all of the save or none of it.
+  const flag = (v) => (v ? 1 : 0);
+  const writes = [
+    ['mtg_price_source', mtg_price_source],
+    ['pokemon_provider', provider],
+    ['price_refresh_days', refreshDays],
+    ['scan_exclude_tokens', scan_exclude_tokens === undefined ? undefined : flag(scan_exclude_tokens)],
+    ['scan_exclude_art_cards', scan_exclude_art_cards === undefined ? undefined : flag(scan_exclude_art_cards)],
+    ['scan_exclude_jumpstart', scan_exclude_jumpstart === undefined ? undefined : flag(scan_exclude_jumpstart)],
+    ['scan_exclude_promos', scan_exclude_promos === undefined ? undefined : flag(scan_exclude_promos)],
+    ['scan_exclude_digital', scan_exclude_digital === undefined ? undefined : flag(scan_exclude_digital)],
+    ['setup_complete', setup_complete === undefined ? undefined : flag(setup_complete)],
+    ['setup_step', setup_step],
+    ['public_base_url', baseUrl],
+  ].filter(([, value]) => value !== undefined);
+  await db.withTransaction(async () => {
+    for (const [column, value] of writes) {
+      await db.run(`UPDATE app_settings SET ${column} = ? WHERE id = 1`, [value]);
     }
-    // Switching provider re-numbers everything downstream of it, and leaving the
-    // old numbering in place is worse than the switch itself: the `sets` table
-    // would list one provider's ids while new cards cache under the other's, and
-    // the TCGplayer product map resolves scans through set ids it took FROM that
-    // table. Both are rebuilt here, in the background — the set walk is one
-    // request plus a detail pass, the map is ~30 seconds.
-    // An unset or unknown stored value is read as TCGdex, the default.
-    const previous = POKEMON_PROVIDERS.includes(before && before.pokemon_provider) ? before.pokemon_provider : 'tcgdex';
-    if (provider !== undefined && previous !== provider) {
-      console.log(`Pokémon provider changed to ${provider} — re-syncing sets and the TCGplayer product map.`);
+  });
+
+  // What the saved values set in motion, once they are saved.
+  if (mtg_price_source !== undefined) {
+    // Takes effect for every card normalized from here on (normalizeCard reads
+    // the in-memory copy), then re-prices what is already cached so collections
+    // switch currency too. In the background: it is a Scryfall sweep, and the
+    // admin's save should not wait on it.
+    scryfallApi.setPriceSource(mtg_price_source);
+    if (((before && before.mtg_price_source) || 'tcgplayer') !== mtg_price_source) {
+      console.log(`MTG price source changed to ${mtg_price_source} — re-pricing cached Magic cards.`);
       // utils/backgroundWork: on a phone, a background job of its own.
-      require('../utils/backgroundWork').start('Pokémon provider switch', pokemonProvider.followProviderSwitch);
+      require('../utils/backgroundWork').start('Magic re-price', () => scryfallApi.repriceForSourceChange()).catch(e => {
+        console.error(`MTG re-price after price source change failed: ${e.message}`);
+      });
     }
-    // Its own write, which also queues the fetch of newly enabled categories, so
-    // it runs after the transaction rather than inside it.
-    if (sealed_tcg_extra_enabled !== undefined) {
-      await require('../tcgcsvApi').setSealedExtraEnabled(sealed_tcg_extra_enabled);
-    }
-
-    res.json(await getEffectiveSettings());
-  } catch (error) {
-    console.error('Failed to update settings:', error);
-    res.status(500).json({ error: 'Failed to update settings' });
   }
-});
+  // Switching provider re-numbers everything downstream of it, and leaving the
+  // old numbering in place is worse than the switch itself: the `sets` table
+  // would list one provider's ids while new cards cache under the other's, and
+  // the TCGplayer product map resolves scans through set ids it took FROM that
+  // table. Both are rebuilt here, in the background — the set walk is one
+  // request plus a detail pass, the map is ~30 seconds.
+  // An unset or unknown stored value is read as TCGdex, the default.
+  const previous = POKEMON_PROVIDERS.includes(before && before.pokemon_provider) ? before.pokemon_provider : 'tcgdex';
+  if (provider !== undefined && previous !== provider) {
+    console.log(`Pokémon provider changed to ${provider} — re-syncing sets and the TCGplayer product map.`);
+    // utils/backgroundWork: on a phone, a background job of its own.
+    require('../utils/backgroundWork').start('Pokémon provider switch', pokemonProvider.followProviderSwitch);
+  }
+  // Its own write, which also queues the fetch of newly enabled categories, so
+  // it runs after the transaction rather than inside it.
+  if (sealed_tcg_extra_enabled !== undefined) {
+    await require('../tcgcsvApi').setSealedExtraEnabled(sealed_tcg_extra_enabled);
+  }
+
+  res.json(await getEffectiveSettings());
+}));
 
 module.exports = router;
 // Exported for tests.
