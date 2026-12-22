@@ -47,6 +47,10 @@ export default function CardArtEditor({ card, hasProviderArt, showToast, onChang
   // Contributing only downloads the public art and opens an issue, so members
   // keep it. With nothing to contribute and no edit rights, a card with no
   // picture says who can add one: silence reads as a removed feature.
+  // A custom card exists on this install only: its art is no use upstream, and it
+  // is its creator's to change, not only an admin's.
+  const customCard = String(cardId).startsWith('custom-');
+  if (!canEdit && customCard) return null;
   if (!canEdit && !hasCustom) {
     if (hasProviderArt) return null;
     return (
@@ -163,10 +167,12 @@ export default function CardArtEditor({ card, hasProviderArt, showToast, onChang
 
       {hasCustom && (
         <>
-          <button className="btn btn-secondary" style={btn} onClick={onContribute} disabled={busy}>
-            <Share2 size={13} />
-            {t('art.contribute')}
-          </button>
+          {!customCard && (
+            <button className="btn btn-secondary" style={btn} onClick={onContribute} disabled={busy}>
+              <Share2 size={13} />
+              {t('art.contribute')}
+            </button>
+          )}
           {canEdit && (
             <button className="btn btn-secondary" style={{ ...btn, color: 'var(--accent-red)' }} onClick={onRemove} disabled={busy}>
               <Trash2 size={13} />
