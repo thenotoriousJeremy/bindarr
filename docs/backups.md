@@ -14,6 +14,8 @@ Bindarr remembers every card it has ever looked up. A regular backup, automatic 
 
 The smaller copy is only attempted while the disk has at least three times the full copy's size still free.
 
+After restoring such a backup, a scan limited to certain sets recognises only the cards that were kept. Opening a set's page under **Browse** brings the rest of that set back; a scan catalog built on your own server fetches them all at its next weekly update.
+
 ## Old prices
 
 Bindarr keeps every price change for 90 days, then the last price of each week, and always a card's first price. Removing old prices can't be undone, so it happens only straight after an automatic backup has been checked and saved. If backups are off or fail, and in the phone app without a server, every price is kept. `PRICE_HISTORY_DAILY_DAYS` changes the number of days; `0` keeps every price.
