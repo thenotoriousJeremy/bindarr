@@ -283,6 +283,8 @@
   "dash.noSetData": "No set value data for this filter yet.",
   "dash.value": "Value",
   "dash.cards": "Cards",
+  "chart.arrowKeys": "Use the arrow keys to read each value.",
+  "chart.lineSummary": "{label}: from {first} on {start} to {last} on {end}, between {low} and {high}.",
   "dash.typeDistribution": "Energy Type Distribution",
   "dash.domainDistribution": "Domain Distribution",
   "dash.colorDistribution": "Color Distribution",

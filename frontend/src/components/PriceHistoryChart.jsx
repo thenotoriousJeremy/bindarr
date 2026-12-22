@@ -3,9 +3,9 @@ import { lazyWithReload } from '../utils/lazyWithReload';
 import { useFx } from '../utils/useFx';
 import { useT } from '../utils/i18n';
 
-// recharts is the largest dependency in the app, and every view that can open a
-// card's inspector reaches this component, so the chart itself is code-split:
-// the header and range buttons draw at once and the plot follows.
+// Every view that can open a card's inspector reaches this component, so the
+// chart itself is code-split: the header and range buttons draw at once and the
+// plot follows.
 const PriceAreaChart = lazyWithReload(() => import('./charts/PriceAreaChart'));
 
 // Selectable chart windows. Default is 1 Year so price movement is visible; a

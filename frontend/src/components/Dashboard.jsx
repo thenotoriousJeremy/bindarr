@@ -1,5 +1,5 @@
 import { memo, Suspense, useState } from 'react';
-import { TrendingUp, Coins, Library, Trophy, Plus, ArrowUpRight, HandCoins } from 'lucide-react';
+import { TrendingUp, TrendingDown, Coins, Library, Trophy, Plus, ArrowUpRight, HandCoins } from 'lucide-react';
 import { getCardDisplayName } from '../utils/langHelper';
 import { priceText, currencySymbol } from '../utils/formatPrice';
 import { readTimeline, changeSince, shortDay } from '../utils/valueTimeline';
@@ -11,8 +11,8 @@ import { onActivateKey } from '../utils/a11y';
 import { lazyNamed, lazyWithReload } from '../utils/lazyWithReload';
 import ChartFallback from './charts/ChartFallback';
 
-// The plots are code-split (charts/DashboardCharts): recharts is the largest
-// dependency in the app, and the numbers and lists here should not wait for it.
+// The plots are code-split (charts/DashboardCharts), so the numbers and lists
+// here do not wait for them.
 const charts = () => import('./charts/DashboardCharts');
 const ValueTimeline = lazyNamed(charts, 'ValueTimeline');
 const SetValueBars = lazyNamed(charts, 'SetValueBars');
@@ -332,7 +332,7 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
                   <div className="chart-empty">{t('dash.noRarityData')}</div>
                 ) : (
                 <Suspense fallback={<ChartFallback />}>
-                  <DistributionDonut data={rarityChartData} colorKey="fill" innerRadius={45} outerRadius={78} legendEllipsis />
+                  <DistributionDonut data={rarityChartData} colorKey="fill" innerRadius={45} outerRadius={78} />
                 </Suspense>
                 )}
               </div>
@@ -505,7 +505,7 @@ export function NetWorthChange({ timeline, currency }) {
         <div className="metric-footer"><span>{t('dash.pricesFromNow')}</span></div>
       ) : (
         <div className={`metric-footer ${change.price > 0 ? 'positive' : falling ? 'negative' : ''}`}>
-          <TrendingUp size={12} aria-hidden="true" style={{ transform: falling ? 'rotate(180deg)' : 'none' }} />
+          {falling ? <TrendingDown size={12} aria-hidden="true" /> : <TrendingUp size={12} aria-hidden="true" />}
           <span>
             {signed(change.price)}{change.percent != null && ` (${change.percent > 0 ? '+' : ''}${change.percent.toLocaleString(locale)}%)`}
             {since && ` ${t('dash.changeSince', { date: shortDay(since, locale) })}`}

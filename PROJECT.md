@@ -16,7 +16,7 @@ deck.
 - **Card data**: Pokémon TCG API / TCGdex / optional pokemontcgapi.com (Pokémon), Scryfall (MTG), and Lorcast (Disney Lorcana), cached locally in `card_cache`.
 - **Image ID**: two small ONNX models — `cornelius` finds the card's corners, `milo` embeds the dewarped card as a 128-d unit vector — then a brute-force cosine sweep over a prebuilt catalog of every cached card's artwork. Corner detection also runs in the browser, so the outline on screen is the crop that gets matched.
 
-Stack: React + Vite + Recharts on the front, Express + `sqlite3` + Helmet +
+Stack: React + Vite (charts are our own SVG, `components/charts/`) on the front, Express + `sqlite3` + Helmet +
 `express-rate-limit` on the back, `onnxruntime-node` + `sharp` for images on the
 server and `onnxruntime-web` in a worker on the client, Docker + GitHub Actions
 to ship.
