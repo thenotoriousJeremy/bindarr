@@ -192,6 +192,20 @@ async function call(method, url, token, body) {
   return { status: res.status, body: await res.json() };
 }
 
+// Makes every table of the open database hold what a new regular backup holds.
+async function restoreFromBackup() {
+  const backup = require('../src/backup');
+  const made = await backup.createBackup();
+  await db.run(`PRAGMA foreign_keys = OFF`);
+  await db.run(`ATTACH DATABASE ? AS bak`, [path.join(backup.BACKUP_DIR, made.file)]);
+  for (const { name } of await db.all(`SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`)) {
+    await db.run(`DELETE FROM main."${name}"`);
+    await db.run(`INSERT INTO main."${name}" SELECT * FROM bak."${name}"`);
+  }
+  await db.run(`DETACH DATABASE bak`);
+  await db.run(`PRAGMA foreign_keys = ON`);
+}
+
 async function main() {
   await seed();
   const app = express();
@@ -332,6 +346,13 @@ async function main() {
   assert.deepStrictEqual(userData(after2), userData(after), 're-running changes no user data');
   assert.strictEqual((await db.get(`SELECT COUNT(*) AS n FROM pokemon_id_migration_runs`)).n, 1, 'and records no second run');
   assert.ok(after2.card_cache.find(r => r.id === 'tcgdex-en-swsh9tg-TG01').last_updated > '2000', 'but retries the card details that failed');
+
+  // --- restored from a backup that left out the unused cards --------------------------
+  // The undo below runs on what such a backup holds, so it must hold everything the
+  // journal and the changed rows need.
+  await db.run(`INSERT INTO card_cache (id, name, game) VALUES ('mtg-nobody', 'Nobody', 'mtg')`);
+  await restoreFromBackup();
+  assert.strictEqual(await db.get(`SELECT id FROM card_cache WHERE id = 'mtg-nobody'`), undefined, 'the backup left it out');
 
   // --- revert -------------------------------------------------------------------------
   const undone = await call('POST', '/revert', admin, {});

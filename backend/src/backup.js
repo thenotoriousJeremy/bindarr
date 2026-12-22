@@ -5,6 +5,9 @@ const db = require('./db');
 
 // VACUUM INTO writes a consistent snapshot of the live DB (incl. WAL) to a new
 // file with no locking issues, even while the server is serving requests.
+//
+// A regular backup then leaves out cached cards nobody uses (utils/backupTrim).
+// Snapshots taken before a migration, of the schema or of card ids, are complete.
 
 // Beside the database unless BACKUP_DIR says otherwise, e.g. a second disk or a
 // mount that is itself backed up off the box. Resolved once, here, and used by
@@ -93,9 +96,45 @@ async function verifySnapshot(file, { tables = 0 } = {}) {
 function removeStaleTemps() {
   if (!fs.existsSync(BACKUP_DIR)) return;
   for (const f of fs.readdirSync(BACKUP_DIR)) {
-    if (f.endsWith('.bak.tmp')) {
+    if (/\.bak(\.work|\.small)?\.tmp$/.test(f)) {
       try { fs.rmSync(path.join(BACKUP_DIR, f), { force: true }); } catch { /* locked; next time */ }
     }
+  }
+}
+
+// Wait until the file is on the disk. SQLite does not do this for the output of
+// VACUUM INTO, so without it a power cut could leave a .bak that is not all there.
+function syncFile(file) {
+  const fd = fs.openSync(file, 'r+');
+  try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+}
+// The rename too, where the system can sync a directory (not Windows).
+function syncDir(dir) {
+  try {
+    const fd = fs.openSync(dir, 'r');
+    try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  } catch { /* not supported here */ }
+}
+
+// The full snapshot at `tmp` made smaller, or `tmp` itself when there is nothing
+// to leave out or anything goes wrong: a bigger backup is better than none.
+async function smaller(tmp, dest) {
+  const work = `${dest}.work.tmp`;
+  const out = `${dest}.small.tmp`;
+  try {
+    const removed = await require('./utils/backupTrim').trimBackup(tmp, {
+      work, out, artIds: require('./cardArt').listIds(),
+    });
+    if (!removed) return tmp;
+    fs.rmSync(tmp, { force: true });
+    console.log(`Backup: left out ${removed} cached card(s) nothing uses.`);
+    return out;
+  } catch (err) {
+    console.warn(`Backup: kept the full copy, the smaller one could not be made: ${err.message}`);
+    try { fs.rmSync(out, { force: true }); } catch { /* next time */ }
+    return tmp;
+  } finally {
+    try { fs.rmSync(work, { force: true }); } catch { /* next time */ }
   }
 }
 
@@ -106,7 +145,7 @@ function removeStaleTemps() {
 // not whole never gets a .bak name: the temporary file is removed, the error is
 // thrown, and every earlier backup is left alone (pruning only runs after a
 // success). `verify` is replaceable for tests.
-async function writeSnapshot(fileName, { verify = verifySnapshot } = {}) {
+async function writeSnapshot(fileName, { verify = verifySnapshot, trim = false } = {}) {
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
   removeStaleTemps();
   const dest = path.join(BACKUP_DIR, fileName);
@@ -116,7 +155,10 @@ async function writeSnapshot(fileName, { verify = verifySnapshot } = {}) {
     // Exclusive: VACUUM fails outright while any other statement is in flight.
     await db.runExclusive(`VACUUM INTO ?`, [tmp]);
     await verify(tmp, { tables });
-    fs.renameSync(tmp, dest);
+    const made = trim ? await smaller(tmp, dest) : tmp;
+    syncFile(made);
+    fs.renameSync(made, dest);
+    syncDir(BACKUP_DIR);
   } catch (err) {
     try { fs.rmSync(tmp, { force: true }); } catch { /* nothing to remove */ }
     throw err;
@@ -151,17 +193,17 @@ const pending = () => (active > 0 ? queue : null);
 
 // Create a snapshot, prune to the newest KEEP_LAST. Returns the new file's meta.
 // A second call while one is being written gets that one rather than a copy of
-// it a second later.
-let regularInFlight = null;
-function createBackup(options = {}) {
-  if (regularInFlight) return regularInFlight;
+// it a second later. `complete` keeps the unused cached cards too.
+const inFlight = new Map();   // complete -> promise
+function createBackup({ complete = false, ...options } = {}) {
+  if (inFlight.has(complete)) return inFlight.get(complete);
   const run = serially(async () => {
-    const meta = await writeSnapshot(`${dbBase()}.${stampNow()}.bak`, options);
+    const meta = await writeSnapshot(`${dbBase()}.${stampNow()}.bak`, { trim: !complete, ...options });
     prune('regular', KEEP_LAST);
     return meta;
   });
-  regularInFlight = run;
-  const clear = () => { regularInFlight = null; };
+  inFlight.set(complete, run);
+  const clear = () => { inFlight.delete(complete); };
   run.then(clear, clear);
   return run;
 }

@@ -166,6 +166,14 @@ and a failure is recorded and retried after an hour.
 (default `backups/` beside the database), verifies it with `PRAGMA quick_check`
 and a table count on a separate read-only connection, then renames it to `.bak`;
 on failure the temporary file is removed and older backups are untouched.
+A regular backup is then made smaller (`utils/backupTrim.js`, on a second copy,
+with its own connection): cached `mtg-`, `tcgdex-` and `lorcana-` cards that
+nothing refers to are removed with their price history and set listings, and the
+result is checked (`quick_check`, `foreign_key_check`, row counts). Any failure
+stores the full copy. A new table or column that names a card must be listed in
+`utils/cardReferences.js` (`test/cardreferences.test.js` fails otherwise). The
+file is fsynced before it is renamed. Pre-migration snapshots, of the schema or
+of card ids, are complete.
 Snapshots are serialised. Regular ones rotate to `BACKUP_KEEP_LAST`;
 `pre-migration-<db>-<from>-to-<to>-<time>.bak` keep their own last three, and at
 most one is taken per upgrade, so a restart loop on a failing migration cannot
