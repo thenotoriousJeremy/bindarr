@@ -78,8 +78,8 @@ router.get('/', async (req, res) => {
       game ? [req.user.id, setId, game] : [req.user.id, setId]
     );
     // Failing that, the prefix the sets table gives Magic and Lorcana ids.
-    if (!game) game = mine.length ? mine[0].game : ((/^(mtg|lorcana)-/i.exec(setId) || [])[1] || '').toLowerCase() || null;
-    if (!game || !setListing.supports(game)) return res.status(400).json({ error: 'Which game is this set from? Pass game=pokemon, mtg, lorcana or riftbound.' });
+    if (!game) game = mine.length ? mine[0].game : ((/^(mtg|lorcana|custom)-/i.exec(setId) || [])[1] || '').toLowerCase() || null;
+    if (!game || !setListing.supports(game)) return res.status(400).json({ error: 'Which game is this set from? Pass game=pokemon, mtg, lorcana, riftbound or custom.' });
     const lang = req.query.lang
       ? languages.toCode(req.query.lang)
       : (game === 'pokemon' ? languages.toCode(dominantLanguage(mine.filter(r => r.game === game))) : 'en');
@@ -112,13 +112,13 @@ router.get('/', async (req, res) => {
     const narrow = game === 'pokemon' ? '' : 'AND LOWER(cc.set_id) = LOWER(?)';
     const params = game === 'pokemon' ? [req.user.id, game] : [req.user.id, game, set.id];
     const owned = await db.all(
-      `SELECT c.quantity, c.printing, cc.set_id, cc.set_name, cc.number
+      `SELECT c.quantity, c.printing, cc.id AS card_id, cc.set_id, cc.set_name, cc.number
          FROM collection c JOIN card_cache cc ON cc.id = c.card_id
         WHERE c.user_id = ? AND c.list_type = 'collection' AND cc.game = ? ${narrow}`,
       params
     );
     const wanted = await db.all(
-      `SELECT cc.set_id, cc.set_name, cc.number
+      `SELECT cc.id AS card_id, cc.set_id, cc.set_name, cc.number
          FROM card_list_items i JOIN card_lists l ON l.id = i.list_id JOIN card_cache cc ON cc.id = i.card_id
         WHERE l.user_id = ? AND l.kind = 'wishlist' AND cc.game = ? ${narrow}`,
       params
@@ -147,7 +147,7 @@ router.get('/sets', async (req, res) => {
   const game = req.query.game ? String(req.query.game).toLowerCase() : null;
   try {
     const rows = await db.all(
-      `SELECT cc.game, cc.set_id, cc.language, MAX(cc.set_name) AS set_name, COUNT(DISTINCT cc.number) AS owned
+      `SELECT cc.game, cc.set_id, cc.language, MAX(cc.set_name) AS set_name, COUNT(DISTINCT CASE WHEN cc.game = 'custom' THEN cc.id ELSE cc.number END) AS owned
          FROM collection c JOIN card_cache cc ON cc.id = c.card_id
         WHERE c.user_id = ? AND c.list_type = 'collection' AND COALESCE(cc.set_id, '') <> ''
           ${game ? 'AND cc.game = ?' : ''}
@@ -207,7 +207,7 @@ router.post('/remove', async (req, res) => {
           WHERE c.user_id = ? AND c.list_type = 'collection' AND cc.game = ? ${narrow}`,
         params
       );
-      const [copy] = copiesToRemove(rows, { set, game, number: card.number, printing });
+      const [copy] = copiesToRemove(rows, { set, game, number: card.number, cardId: card.id, printing });
       if (!copy) return null;
       const { batchId } = await trashEntries([copy.id], req.user.id);
       return { copy, batchId };

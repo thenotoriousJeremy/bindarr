@@ -65,7 +65,11 @@ function knownVariants(card) {
     .map(v => ({ printing: v.printing, price: known(card[v.column]) }));
 }
 
-// The rows of `rows` that belong to this set, each with its number key. A row
+// What makes two rows the same card of a set. The collector number, except for
+// custom cards, which may have none or share one, and have only ever one id.
+const cardKey = (row, game) => (game === 'custom' ? String(row.card_id || row.id || '') : numberKey(row.number));
+
+// The rows of `rows` that belong to this set, each with its card key. A row
 // belongs to the set when its set id or name matches it under the same three
 // keys the scan catalogue joins providers with — only Pokémon gets the name key,
 // because only Pokémon has two providers that number the same set differently
@@ -75,7 +79,7 @@ function inSet(rows, set, game) {
   const match = matcher([{ id: set.id, name: game === 'pokemon' ? set.name : null }]);
   return (rows || [])
     .filter(r => match(r.set_id, game === 'pokemon' ? r.set_name : null))
-    .map(r => ({ row: r, key: numberKey(r.number) }))
+    .map(r => ({ row: r, key: cardKey(r, game) }))
     .filter(r => r.key);
 }
 
@@ -109,8 +113,8 @@ const wantedNumbers = (rows, set, game) => new Set(inSet(rows, set, game).map(r 
 // The order: a copy in no container first (taking it moves nothing out of a
 // binder), then one no deck is holding, then the newest, which is the one a + just
 // added.
-function copiesToRemove(rows, { set, game, number, printing = null }) {
-  const key = numberKey(number);
+function copiesToRemove(rows, { set, game, number, cardId, printing = null }) {
+  const key = cardKey({ number, card_id: cardId }, game);
   const filed = (r) => (r.location_id != null || r.compartment_id != null ? 1 : 0);
   const held = (r) => (Number(r.in_deck) ? 1 : 0);
   return inSet(rows, set, game)
@@ -161,7 +165,7 @@ function buildCompletion({ game, set, cards, owned, wanted = [] }) {
   let hasVariantData = false;
 
   const out = (cards || []).map(card => {
-    const own = byNumber.get(numberKey(card.number)) || { quantity: 0, printings: {} };
+    const own = byNumber.get(cardKey(card, game)) || { quantity: 0, printings: {} };
     let variants = [];
     if (withVariants) {
       const listed = knownVariants(card);
@@ -188,7 +192,7 @@ function buildCompletion({ game, set, cards, owned, wanted = [] }) {
       tcgplayer_product_id: card.tcgplayer_product_id || null,
       owned: own.quantity,
       owned_printings: own.printings,
-      wishlisted: wantedKeys.has(numberKey(card.number)),
+      wishlisted: wantedKeys.has(cardKey(card, game)),
       variants,
     };
   }).sort((a, b) => compareNumbers(a.number, b.number));
