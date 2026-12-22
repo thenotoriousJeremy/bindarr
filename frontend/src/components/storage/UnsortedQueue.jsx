@@ -6,6 +6,7 @@ import { getCardRarityBorder, getRarityBadgeStyle, getRarityBadgeLabel } from '.
 import { conditionLabel } from '../../utils/cardOptions';
 import { displayName } from '../../utils/languages';
 import CardImage from '../CardImage';
+import Price from '../Price';
 import VirtualGrid from '../VirtualGrid';
 import { useT } from '../../utils/i18n';
 import StorageBulkEdit from './StorageBulkEdit';
@@ -313,7 +314,7 @@ export default function UnsortedQueue({
                   </div>
                   <div style={{ fontSize: '0.62rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{card.set_name || ''}</span>
-                    {card.price_trend > 0 && <span style={{ color: 'var(--accent-yellow)', fontWeight: 600, flexShrink: 0 }}>${card.price_trend.toFixed(2)}</span>}
+                    {card.price_trend > 0 && <span style={{ color: 'var(--accent-yellow)', fontWeight: 600, flexShrink: 0 }}><Price value={card.price_trend} currency={card.price_currency} /></span>}
                   </div>
                 </div>
               </DraggableCard>
@@ -390,7 +391,7 @@ export default function UnsortedQueue({
 
                 {card.price_trend > 0 && (
                   <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--accent-yellow)', flexShrink: 0 }}>
-                    ${card.price_trend.toFixed(2)}
+                    <Price value={card.price_trend} currency={card.price_currency} />
                   </span>
                 )}
               </DraggableCard>
