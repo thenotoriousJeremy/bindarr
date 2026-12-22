@@ -5,6 +5,9 @@ const db = require('./db');
 
 // VACUUM INTO writes a consistent snapshot of the live DB (incl. WAL) to a new
 // file with no locking issues, even while the server is serving requests.
+//
+// A regular backup then leaves out cached cards nobody uses (utils/backupTrim).
+// Snapshots taken before a migration, of the schema or of card ids, are complete.
 
 // Beside the database unless BACKUP_DIR says otherwise, e.g. a second disk or a
 // mount that is itself backed up off the box. Resolved once, here, and used by
@@ -93,9 +96,46 @@ async function verifySnapshot(file, { tables = 0 } = {}) {
 function removeStaleTemps() {
   if (!fs.existsSync(BACKUP_DIR)) return;
   for (const f of fs.readdirSync(BACKUP_DIR)) {
-    if (f.endsWith('.bak.tmp')) {
+    if (/\.bak(\.work|\.small)?\.tmp$/.test(f)) {
       try { fs.rmSync(path.join(BACKUP_DIR, f), { force: true }); } catch { /* locked; next time */ }
     }
+  }
+}
+
+// Wait until the file is on the disk. SQLite does not do this for the output of
+// VACUUM INTO, so without it a power cut could leave a .bak that is not all there.
+// Asynchronous: on an SD card this takes seconds, and requests must not wait.
+async function syncFile(file) {
+  const handle = await fs.promises.open(file, 'r+');
+  try { await handle.sync(); } finally { await handle.close(); }
+}
+// The rename too, where the system can sync a directory (not Windows).
+async function syncDir(dir) {
+  try {
+    const handle = await fs.promises.open(dir, 'r');
+    try { await handle.sync(); } finally { await handle.close(); }
+  } catch { /* not supported here */ }
+}
+
+// The full snapshot at `tmp` made smaller, or `tmp` itself when there is nothing
+// to leave out or anything goes wrong: a bigger backup is better than none.
+async function smaller(tmp, dest) {
+  const work = `${dest}.work.tmp`;
+  const out = `${dest}.small.tmp`;
+  try {
+    const removed = await require('./utils/backupTrim').trimBackup(tmp, {
+      work, out, artIds: require('./cardArt').listIds(),
+    });
+    if (!removed) return tmp;
+    await fs.promises.rm(tmp, { force: true });
+    console.log(`Backup: left out ${removed} cached card(s) nothing uses.`);
+    return out;
+  } catch (err) {
+    console.warn(`Backup: kept the full copy, the smaller one could not be made: ${err.message}`);
+    await fs.promises.rm(out, { force: true }).catch(() => { /* next time */ });
+    return tmp;
+  } finally {
+    await fs.promises.rm(work, { force: true }).catch(() => { /* next time */ });
   }
 }
 
@@ -106,7 +146,7 @@ function removeStaleTemps() {
 // not whole never gets a .bak name: the temporary file is removed, the error is
 // thrown, and every earlier backup is left alone (pruning only runs after a
 // success). `verify` is replaceable for tests.
-async function writeSnapshot(fileName, { verify = verifySnapshot } = {}) {
+async function writeSnapshot(fileName, { verify = verifySnapshot, trim = false } = {}) {
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
   removeStaleTemps();
   const dest = path.join(BACKUP_DIR, fileName);
@@ -116,7 +156,10 @@ async function writeSnapshot(fileName, { verify = verifySnapshot } = {}) {
     // Exclusive: VACUUM fails outright while any other statement is in flight.
     await db.runExclusive(`VACUUM INTO ?`, [tmp]);
     await verify(tmp, { tables });
-    fs.renameSync(tmp, dest);
+    const made = trim ? await smaller(tmp, dest) : tmp;
+    await syncFile(made);
+    fs.renameSync(made, dest);
+    await syncDir(BACKUP_DIR);
   } catch (err) {
     try { fs.rmSync(tmp, { force: true }); } catch { /* nothing to remove */ }
     throw err;
@@ -151,17 +194,17 @@ const pending = () => (active > 0 ? queue : null);
 
 // Create a snapshot, prune to the newest KEEP_LAST. Returns the new file's meta.
 // A second call while one is being written gets that one rather than a copy of
-// it a second later.
-let regularInFlight = null;
-function createBackup(options = {}) {
-  if (regularInFlight) return regularInFlight;
+// it a second later. `complete` keeps the unused cached cards too.
+const inFlight = new Map();   // complete -> promise
+function createBackup({ complete = false, ...options } = {}) {
+  if (inFlight.has(complete)) return inFlight.get(complete);
   const run = serially(async () => {
-    const meta = await writeSnapshot(`${dbBase()}.${stampNow()}.bak`, options);
+    const meta = await writeSnapshot(`${dbBase()}.${stampNow()}.bak`, { trim: !complete, ...options });
     prune('regular', KEEP_LAST);
     return meta;
   });
-  regularInFlight = run;
-  const clear = () => { regularInFlight = null; };
+  inFlight.set(complete, run);
+  const clear = () => { inFlight.delete(complete); };
   run.then(clear, clear);
   return run;
 }
@@ -240,6 +283,8 @@ async function runScheduledBackup() {
     throw err;   // the scheduler records it and retries
   }
   console.log(`Auto-backup created: ${b.file} (${b.size} bytes).`);
+  // Only here: thinning cannot be undone, so it follows a backup of this very run.
+  await require('./utils/priceThinning').thinAfterBackup();
   return b;
 }
 

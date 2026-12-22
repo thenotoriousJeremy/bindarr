@@ -85,6 +85,7 @@ Node reads it once at startup, so it must be in the container's environment, not
 | `BACKUP_DIR` | `backups/` beside the database | Where backups go. |
 | `BACKUP_INTERVAL_HOURS` | `24` | Automatic backup interval. `0` turns it off. |
 | `BACKUP_KEEP_LAST` | `10` | Regular backups to keep. Pre-upgrade backups are kept separately (the newest 3). |
+| `PRICE_HISTORY_DAILY_DAYS` | `90` | Days every price change is kept. Older ones are thinned to one a week. `0` keeps every price. See [Old prices](backups.md#old-prices). |
 | `NOTIFY_ALLOW_PRIVATE` | | `true` lets notifications reach private-network addresses, such as your own ntfy or Apprise server. |
 | `METRICS_ENABLED` | `false` | `true` adds a Metrics panel to Admin. |
 | `PROMETHEUS_METRICS_ENABLED` | `false` | `true` serves metrics at `/metrics` on `PROMETHEUS_PORT`. They include usernames and collection values: set a token. |

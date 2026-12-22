@@ -147,13 +147,15 @@ module.exports = {
     )
   `,
 
+  // WITHOUT ROWID: the key is the table, so it is not stored a second time as an
+  // index. In key order, which is how it is read: one card, over a stretch of time.
   price_history: `
     CREATE TABLE IF NOT EXISTS price_history (
       card_id TEXT NOT NULL,
       price REAL NOT NULL,
       recorded_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY(card_id, recorded_at)
-    )
+    ) WITHOUT ROWID
   `,
 
   // The ECB's daily euro reference rates (fxRates.js), one row per currency per

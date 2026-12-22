@@ -747,7 +747,7 @@ async function apply(planId, { background = true } = {}) {
       // A file-level copy first, from the backup module the Admin button uses.
       // Taken before the transaction because VACUUM INTO cannot run inside one,
       // and if it fails nothing has been touched.
-      const snapshot = await backup.createBackup();
+      const snapshot = await backup.createBackup({ complete: true });
       done = await rekey(plan, moving, snapshot, configured);
     }
   } finally {
@@ -1043,7 +1043,7 @@ async function revert(runId = null) {
   busy = 'revert';
   let out;
   try {
-    const snapshot = await backup.createBackup();
+    const snapshot = await backup.createBackup({ complete: true });
     out = await undoInTransaction(run);
     out.backup_file = snapshot ? snapshot.file : null;
   } finally {

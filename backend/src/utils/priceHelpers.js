@@ -148,7 +148,7 @@ async function recordPrice(cardId, price) {
   if (res && res.changes === 0) {
     await db.run(
       `INSERT OR IGNORE INTO price_history (card_id, price, currency, recorded_at)
-       VALUES (?, ?, ?, strftime('%Y-%m-%d %H:%M:%f', 'now', '+1 millisecond'))`,
+       VALUES (?, ?, ?, strftime('%Y-%m-%d %H:%M:%f', 'now', '+0.001 seconds'))`,
       [cardId, price, currency]
     );
   }
