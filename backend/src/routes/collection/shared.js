@@ -8,19 +8,26 @@ const { getOwnedUnit } = require('../../utils/sealedOwnership');
 const { wantCards } = require('../../utils/defaultWishlist');
 const { trashEntries } = require('../../utils/collectionTrash');
 
-// In chunks of ids: a selection can be the whole collection, past SQLite's limit
+// Ids per statement. A selection can be the whole collection, past SQLite's limit
 // on bound variables for one IN (...).
+const CHUNK = 500;
+function chunks(list) {
+  const out = [];
+  for (let i = 0; i < list.length; i += CHUNK) out.push(list.slice(i, i + CHUNK));
+  return out;
+}
+const holes = (list) => list.map(() => '?').join(',');
+
 async function conflictingSealedLinks(ids, userId, unitId) {
   if (!unitId) return [];
   const names = new Set();
-  for (let i = 0; i < ids.length; i += 500) {
-    const part = ids.slice(i, i + 500);
+  for (const part of chunks(ids)) {
     const rows = await db.all(
       `SELECT DISTINCT p.product_name
          FROM collection c
          JOIN sealed_units u ON u.id = c.sealed_unit_id
          JOIN sealed_purchases p ON p.id = u.purchase_id
-        WHERE c.id IN (${part.map(() => '?').join(',')})
+        WHERE c.id IN (${holes(part)})
           AND c.user_id = ? AND c.sealed_unit_id IS NOT NULL AND c.sealed_unit_id != ?`,
       [...part, userId, unitId]
     );
@@ -78,10 +85,9 @@ async function moveCopiesToWishlist(entryIds, userId) {
   const ids = [...new Set((entryIds || []).map(n => parseInt(n, 10)).filter(Number.isInteger))];
   return db.withTransaction(async () => {
     const rows = [];
-    for (let i = 0; i < ids.length; i += 500) {
-      const part = ids.slice(i, i + 500);
+    for (const part of chunks(ids)) {
       rows.push(...await db.all(
-        `SELECT id, card_id FROM collection WHERE id IN (${part.map(() => '?').join(',')}) AND user_id = ?`,
+        `SELECT id, card_id FROM collection WHERE id IN (${holes(part)}) AND user_id = ?`,
         [...part, userId]
       ));
     }
@@ -128,6 +134,53 @@ function readAddedAt(raw) {
   return { value: instant.toISOString().slice(0, 19).replace('T', ' ') };
 }
 
+// A grading as a request states it: { value: { grader, grade, cert } } or
+// { error, code }. The three columns move together: grader 'Raw' clears the grade
+// and cert, or the copy keeps a grade it no longer claims. Cracking a slab is a
+// real thing people do.
+function readGrading(grader, grade, certNumber) {
+  if (!GRADERS.includes(grader)) return { error: `Invalid grader. One of: ${GRADERS.join(', ')}`, code: 'invalid_grader' };
+  const raw = grader === 'Raw';
+  const number = raw || grade == null || grade === '' ? null : Number(grade);
+  if (number != null && !(number > 0 && number <= 10)) return { error: 'grade must be between 0 and 10', code: 'invalid_grade' };
+  return { value: { grader, grade: number, cert: raw || !certNumber ? null : String(certNumber).trim() } };
+}
+
+// What a copy is worth as its owner typed it. null and '' drop it, back to the
+// provider price: the field is a text input, and clearing it has to be possible
+// or a mistyped 10000 is permanent. { value } or { error, code }.
+function readMarketValue(raw) {
+  if (raw === null || raw === '') return { value: null };
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return { error: 'market_value must be a number of 0 or more', code: 'invalid_market_value' };
+  return { value: n };
+}
+
+// Whether another copy of the user's already carries this certification number.
+async function certInUse(userId, { grader, cert }, entryId) {
+  return !!(await db.get(
+    `SELECT id FROM collection WHERE user_id = ? AND grader = ? AND cert_number = ? AND id != ?`,
+    [userId, grader, cert, entryId]
+  ));
+}
+const certInUseMessage = ({ grader, cert }) => `${grader} cert ${cert} is already in your collection.`;
+
+// Whether two cards are printings of one card: they share a name, printed or not.
+function sameCardName(a, b) {
+  const namesOf = (card) => [card.name, card.printed_name].filter(Boolean).map(n => String(n).trim().toLowerCase());
+  return namesOf(a).some(n => namesOf(b).includes(n));
+}
+
+// The columns that file a copy where `placement` (placeCopies' answer) put it in
+// container `locationId`. A copy with no compartment is in Unsorted.
+function placedAt(placement, locationId) {
+  return {
+    location_id: placement.compartment_id ? (placement.location_id ?? locationId) : null,
+    compartment_id: placement.compartment_id,
+    position: placement.position,
+  };
+}
+
 // A sealed unit id is only ever linked to a card when the unit belongs to the
 // same user. Shared by every write path (single add, bulk add, edit), so none of
 // them can link a card to, and then read through, another user's purchase.
@@ -153,6 +206,14 @@ function printingAllowed(game, printing) {
 }
 
 module.exports = {
+  chunks,
+  holes,
+  readGrading,
+  readMarketValue,
+  certInUse,
+  certInUseMessage,
+  sameCardName,
+  placedAt,
   conflictingSealedLinks,
   attachOwnedQty,
   AddCardError,

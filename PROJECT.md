@@ -1071,6 +1071,10 @@ puts back wherever nothing has changed since. The older one-field bulk actions
 (`/collection/bulk`) and the single edit (`PUT /collection/:id`) record history
 the same way. The screens show a stack as one tile (`frontend/src/utils/stackTiles.js`),
 but every edit names the copies it is for.
+In `routes/collection/`, the single edit is `updateRequest.js` (reading and
+checking the request) and `updateEntry.js` (provider lookups, then one
+transaction); `bulk.js` lists the bulk actions, moving in `bulkMove.js` and
+sealed links in `bulkSealed.js`.
 
 **Changing a CHECK constraint**: SQLite cannot alter one, so `widenCheck` in
 `db/migrations.js` rebuilds the table from its own CREATE statement with the list
