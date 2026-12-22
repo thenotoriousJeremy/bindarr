@@ -273,6 +273,23 @@ async function fillArt(meta, cardId = null) {
       WHERE id LIKE ? AND (image_url IS NULL OR image_url = '')${cardId ? ' AND id = ?' : ''}`,
     [`tcgdex-${meta.code}-%`, ...(cardId ? [cardId] : [])]
   );
+  return borrowArt(meta, bare, `(image_url IS NULL OR image_url = '')`);
+}
+
+// Cards still numbered by pokemontcg.io have their pictures on it too. Once it has
+// closed they take TCGplayer's, wherever TCGCSV can place the card; the rest keep
+// the address they had. Ids and every owned row are left alone.
+const OLD_ART = `image_url LIKE 'https://images.pokemontcg.io/%'`;
+async function replacePokemontcgArt() {
+  const rows = await db.all(
+    `SELECT id, name, number, set_id, set_name FROM card_cache WHERE game = 'pokemon' AND ${OLD_ART}`
+  );
+  return borrowArt(langMeta('English'), rows, OLD_ART);
+}
+
+// TCGplayer's picture for each of `bare`, matched within its set's group, written
+// only where `stillSql` still holds.
+async function borrowArt(meta, bare, stillSql) {
   if (!bare.length) return 0;
   let groups;
   try {
@@ -302,7 +319,7 @@ async function fillArt(meta, cardId = null) {
       const p = productFor(card, products, byNumber);
       if (!p || p.imageUrl === null) continue;   // null: TCGplayer has no picture either
       const r = await db.run(
-        `UPDATE card_cache SET image_url = ? WHERE id = ? AND (image_url IS NULL OR image_url = '')`,
+        `UPDATE card_cache SET image_url = ? WHERE id = ? AND ${stillSql}`,
         [p.imageUrl || productImageUrl(p.productId), card.id]
       );
       art += (r && r.changes) || 0;
@@ -588,5 +605,5 @@ async function fallbackSets(lang) {
 
 module.exports = {
   isFallbackId, idFor, productIdOf, setIdFor, coverageAsset, finishOf, quotesByProduct,
-  computeCoverage, knownSetIds, loadCoverage, materialize, fillArtForCard, ensure, refresh, getCardById, fallbackSets, activeLanguages, LANGS,
+  computeCoverage, knownSetIds, loadCoverage, materialize, fillArtForCard, replacePokemontcgArt, ensure, refresh, getCardById, fallbackSets, activeLanguages, LANGS,
 };

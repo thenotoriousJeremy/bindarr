@@ -26,6 +26,8 @@ const { authenticateToken } = require('../src/middleware/auth');
 const pokemonProvider = require('../src/utils/pokemonProvider');
 const { MODEL_ID } = require('../src/utils/modelAssets');
 const releases = require('../src/catalogReleases');
+// pokemontcg.io is still serving in this test, whatever today's date is.
+require('../src/utils/pokemonProvider').clock.now = () => Date.parse('2026-12-01T00:00:00Z');
 
 // The provider's set walk fails, the step that runs before the product map.
 let walks = 0;

@@ -396,6 +396,12 @@ const scheduler = createScheduler({
       },
     },
     {
+      // pokemontcg.io closing (utils/pokemontcgShutdown). Nothing before the date.
+      name: 'pokemontcg-shutdown',
+      every: () => HOUR,
+      run: () => require('./utils/pokemontcgShutdown').afterPokemontcgCloses(),
+    },
+    {
       // Prices. Hourly, and NOT forced — shouldSweepPrices decides whether each
       // provider is actually due, from the admin's price_refresh_days.
       //
@@ -524,6 +530,10 @@ function warmScanCatalogs() {
 // what the server needs in order to answer requests, so a failure here is logged
 // and the boot carries on.
 async function startupTasks() {
+  // Before anything asks a provider: an install that was off when pokemontcg.io
+  // closed switches away from it now.
+  await require('./utils/pokemontcgShutdown').afterPokemontcgCloses();
+
   // Sets, first, as they always have been. When the weekly refresh is overdue —
   // on the first boot that has never run it, and on an install that restarts
   // more often than weekly, which the old in-memory timer never refreshed at all

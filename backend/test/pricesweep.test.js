@@ -30,6 +30,8 @@ const GAP_MS = Number(process.env.POKEMON_PRICE_GAP_MS);
 
 const db = require('../src/db');
 const { updateCollectionPrices, tcgClient } = require('../src/tcgApi');
+// pokemontcg.io is still serving in this test, whatever today's date is.
+require('../src/utils/pokemonProvider').clock.now = () => Date.parse('2026-12-01T00:00:00Z');
 
 // How many inter-request gaps a sweep sleeps, counted at the timer rather than
 // read off a stopwatch. Timing the whole sweep also times the HTTP round trip and

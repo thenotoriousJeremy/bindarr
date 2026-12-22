@@ -2,6 +2,7 @@ const express = require('express');
 const axios = require('axios');
 const db = require('../db');
 const { requireAdmin } = require('../middleware/auth');
+const pokemonProvider = require('../utils/pokemonProvider');
 
 const router = express.Router();
 
@@ -73,7 +74,11 @@ async function getEffectiveSettings() {
   const public_base_url = (row && row.public_base_url) || process.env.PUBLIC_BASE_URL || '';
   // TCGdex unless the row explicitly holds another provider: pokemontcg.io is only
   // ever the upgrade pin for installs whose data it numbers (db.js), never a default.
-  const pokemon_provider = POKEMON_PROVIDERS.includes(row && row.pokemon_provider) ? row.pokemon_provider : 'tcgdex';
+  let pokemon_provider = POKEMON_PROVIDERS.includes(row && row.pokemon_provider) ? row.pokemon_provider : 'tcgdex';
+  // What is in use, not what is stored: from the closing on, nothing uses pokemontcg.io.
+  const pokemontcg_closed = pokemonProvider.pokemontcgClosed();
+  if (pokemontcg_closed && pokemon_provider === 'pokemontcg') pokemon_provider = 'tcgdex';
+  const pokemontcg_switched_at = await require('../utils/pokemontcgShutdown').switchedAt();
   const mtg_price_source = row && row.mtg_price_source === 'cardmarket' ? 'cardmarket' : 'tcgplayer';
   const scan_exclude_tokens = !!(row && row.scan_exclude_tokens);
   const scan_exclude_art_cards = !!(row && row.scan_exclude_art_cards);
@@ -93,6 +98,8 @@ async function getEffectiveSettings() {
   return {
     public_base_url,
     pokemon_provider,
+    pokemontcg_closed,
+    pokemontcg_switched_at,
     mtg_price_source,
     price_refresh_days,
     scan_exclude_tokens,
@@ -105,6 +112,19 @@ async function getEffectiveSettings() {
     sealed_tcg_extra_enabled,
   };
 }
+
+// What the closing of pokemontcg.io means for the person asking: their own cards
+// that still carry its numbers. Any logged-in user; local reads only.
+router.get('/pokemontcg-notice', async (req, res) => {
+  try {
+    if (!pokemonProvider.pokemontcgClosed()) return res.json({ closed: false, cards: 0, unpriced: 0 });
+    const { ids, unpriced } = await require('../pokemonMigration').legacyCards(req.user.id);
+    res.json({ closed: true, cards: ids.size, unpriced });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Failed to retrieve the notice' });
+  }
+});
 
 // Any logged-in user can read effective settings (needed to render share links)
 router.get('/', async (req, res) => {
@@ -150,6 +170,9 @@ router.put('/', requireAdmin, async (req, res) => {
       return res.status(400).json({ error: `Pokémon provider must be one of: ${POKEMON_PROVIDERS.join(', ')}.` });
     }
     provider = pokemon_provider;
+    if (provider === 'pokemontcg' && pokemonProvider.pokemontcgClosed()) {
+      return res.status(400).json({ error: `pokemontcg.io closed on ${pokemonProvider.POKEMONTCG_SUNSET}. Choose TCGdex.` });
+    }
     if (provider === 'pokemontcgapi' && !require('../pokemontcgapi').hasKey()) {
       return res.status(400).json({ error: 'Set POKEMONTCGAPI_KEY on the server before selecting this provider.' });
     }
@@ -234,22 +257,7 @@ router.put('/', requireAdmin, async (req, res) => {
     if (provider !== undefined && previous !== provider) {
       console.log(`Pokémon provider changed to ${provider} — re-syncing sets and the TCGplayer product map.`);
       // utils/backgroundWork: on a phone, a background job of its own.
-      require('../utils/backgroundWork').start('Pokémon provider switch', async () => {
-        // First, and apart from the rest: Bindarr's Pokémon scan catalog is keyed by
-        // TCGdex ids, so it goes on with TCGdex and off without, whether or not the
-        // provider below can be reached. Local work only (state files).
-        await require('../catalogReleases').applyProvider().catch((e) => {
-          console.error(`Provider switch: the Pokémon scan catalog could not follow: ${e.message}`);
-        });
-        try {
-          const source = await require('../utils/pokemonProvider').apiFor('en');
-          await source.fetchAndCacheSets(true);
-          await require('../utils/compartmentSort').loadSetsCache(db);
-          require('../tcgplayerCatalog').start();
-        } catch (e) {
-          console.error(`Provider switch follow-up failed: ${e.message}`);
-        }
-      });
+      require('../utils/backgroundWork').start('Pokémon provider switch', pokemonProvider.followProviderSwitch);
     }
     // Its own write, which also queues the fetch of newly enabled categories, so
     // it runs after the transaction rather than inside it.

@@ -475,8 +475,18 @@ currencies, quota backoff and cache fallback. No live key is needed by the tests
 
 #### Migrating pokemontcg.io card ids
 
-pokemontcg.io shuts down on `pokemonProvider.POKEMONTCG_SUNSET` (1 March 2027),
-and `cardApi` cannot translate its ids: a provider switch leaves every owned row
+pokemontcg.io shuts down on `pokemonProvider.POKEMONTCG_SUNSET` (1 March 2027).
+From then `decide()`/`configured()` answer TCGdex whatever is stored, `tcgApi`
+answers from the cache and its client refuses to send (all read
+`pokemonProvider.clock`, which tests move), and `utils/pokemontcgShutdown`
+(boot, an hourly scheduler job, the phone's launch and upkeep) rewrites a stored
+`pokemontcg` setting once, records it in `job_runs` (`pokemontcg-auto-switch`),
+runs the same `followProviderSwitch` as Settings, emits `pokemontcg_closed` to
+admins and gives old cards TCGplayer art where TCGCSV can place them. It never
+renumbers. The pokemontcg.io client, its branches and that module are to be
+removed after the date.
+
+`cardApi` cannot translate pokemontcg.io ids: a provider switch leaves every owned row
 on them. `pokemonMigration.js` is the one-off, admin-triggered move
 (`/api/admin/pokemon-migration/{status,preview,apply,revert}`, mounted inside
 `routes/admin.js`). The target is `pokemonProvider.migrationTarget(setting)`:

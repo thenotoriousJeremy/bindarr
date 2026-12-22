@@ -27,6 +27,14 @@ const tcgClient = createProviderClient({
 // 401/403 are real answers, not transients: pass them through untouched so the
 // existing RATE_LIMIT_EXCEEDED / INVALID_API_KEY handling still fires.
 const TCG_MAX_RETRIES = 2;
+// From POKEMONTCG_SUNSET on, no request leaves. The functions below answer from
+// the cache before asking; this is what stops any caller they miss. Cancelled, so
+// the retry below leaves it alone.
+const closed = () => require('./utils/pokemonProvider').pokemontcgClosed();
+tcgClient.interceptors.request.use((config) => {
+  if (closed()) throw Object.assign(new Error('pokemontcg.io has closed'), { code: 'ERR_CANCELED' });
+  return config;
+});
 function isTransient(error) {
   if (error.response) return error.response.status >= 500;
   return error.code !== 'ERR_CANCELED'; // timeout / socket error / DNS
@@ -158,6 +166,7 @@ function formatCard(c) {
 // already populated — used by the weekly refresh so newly released sets show up
 // without a restart (INSERT OR REPLACE below upserts, so this is idempotent).
 async function fetchAndCacheSets(force = false) {
+  if (closed()) return;
   try {
     const existingSets = await db.get(`SELECT COUNT(*) as count FROM sets WHERE game = 'pokemon' OR game IS NULL`);
     if (!force && existingSets && existingSets.count > 0) {
@@ -335,7 +344,7 @@ async function runSearch(meta, nameQuery = '', numberQuery = '', setQuery = '', 
     // Stale prices (older than 3 days) are updated asynchronously in the background.
     if (localResults.length > 0) {
       const staleCards = localResults.filter(r => (new Date() - new Date(r.last_updated) > CACHE_AGE_LIMIT_MS));
-      const hasKey = apiKey || process.env.POKEMON_TCG_API_KEY;
+      const hasKey = !closed() && (apiKey || process.env.POKEMON_TCG_API_KEY);
       if (staleCards.length > 0 && hasKey) {
         // Not waited for (utils/backgroundWork: on a phone, a background job of its
         // own, which lets its turn go while it paces itself).
@@ -531,8 +540,10 @@ async function getCardById(id, apiKey = '') {
     return cached ? parseCardRow(cached) : null;
   }
 
-  // If cached and fresh, return it — no request, no rate limit spent.
-  if (cached && (new Date() - new Date(cached.last_updated) < CACHE_AGE_LIMIT_MS)) {
+  // If cached and fresh, return it — no request, no rate limit spent. Once
+  // pokemontcg.io has closed the cached row is all there is, however old.
+  if (closed() || (cached && (new Date() - new Date(cached.last_updated) < CACHE_AGE_LIMIT_MS))) {
+    if (!cached) return null;
     return parseCardRow(cached);
   }
 
@@ -563,6 +574,7 @@ async function getCardById(id, apiKey = '') {
 // get a large, varied pool (all types/rarities/trainers/energies in the set)
 // from one API request instead of N per-ID fetches.
 async function getCardsBySet(setId, apiKey = '') {
+  if (closed()) return [];
   try {
     console.log(`Querying Pokémon TCG API for full set: ${setId}`);
     const response = await tcgClient.get('/cards', {
@@ -606,6 +618,7 @@ async function getCardsBySet(setId, apiKey = '') {
 // `force` bypasses the once-a-day gate (used by the scheduled daily run, which
 // is already on the right cadence by construction).
 async function updateCollectionPrices(force = false) {
+  if (closed()) return;
   if (!process.env.POKEMON_TCG_API_KEY) {
     console.log('Skipping legacy pokemontcg.io price sweep (no POKEMON_TCG_API_KEY); Pokémon TCGplayer prices come from TCGCSV and need no key.');
     return;
@@ -659,6 +672,7 @@ async function updateCollectionPrices(force = false) {
     let failed = 0;
     let lastError = null;
     for (let i = 0; i < cardsInUse.length; i++) {
+      if (closed()) return; // closed while this run was going
       const item = cardsInUse[i];
       try {
         // Every selected row is stale, so this fetches; it throws when the request
