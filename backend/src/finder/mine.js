@@ -30,8 +30,9 @@ const FULL = `cc.*, c.id AS entry_id, c.quantity, c.condition, c.printing, c.lan
 //   worth               [{ sql, params }] on the copy's value (worthClause)
 //   card                { sql, params } on its card (alias cc)
 //   full                every column a typed filter reads, instead of the few a row shows
+//   value               SQL (worthSql) for what a copy is worth, to have that as `worth`
 async function copies(userId, game, want = {}) {
-  const { ids, states = [], places = [], tags = [], printing = [], condition = [], languages = [], grade = [], worth = [], card, full } = want;
+  const { ids, states = [], places = [], tags = [], printing = [], condition = [], languages = [], grade = [], worth = [], card, full, value } = want;
   const where = [`c.user_id = ?`, `c.list_type = 'collection'`];
   const params = [userId];
   const and = (sql, ...values) => { where.push(sql); params.push(...values); };
@@ -51,9 +52,9 @@ async function copies(userId, game, want = {}) {
   }
   for (const part of worth) and(part.sql, ...part.params);
   if (card) and(card.sql, ...card.params);
-  const joined = !ids || worth.length || card || full;
+  const joined = !ids || worth.length || card || full || value;
   return db.all(
-    `SELECT ${full ? FULL : LIGHT} FROM collection c
+    `SELECT ${full ? FULL : LIGHT}${value ? `, ${value} AS worth` : ''} FROM collection c
       ${joined ? 'JOIN card_cache cc ON cc.id = c.card_id' : ''}
       ${full ? 'LEFT JOIN locations l ON l.id = c.location_id' : ''}
       WHERE ${where.join(' AND ')}`,
@@ -61,9 +62,10 @@ async function copies(userId, game, want = {}) {
   );
 }
 
-// "over 20" on what a copy is worth, as the user values their copies. `rate` turns
-// a stored amount into the currency the user reads prices in, as SQL.
-const worthClause = (valuation, rate, cmp, amount) => ({ sql: `(${copyValueSql(valuation)}) * ${rate} ${cmp} ?`, params: [amount] });
+// What a copy is worth, as the user values their copies. `rate` turns a stored amount
+// into the currency the user reads prices in, as SQL. worthClause: "over 20" on that.
+const worthSql = (valuation, rate) => `(${copyValueSql(valuation)}) * ${rate}`;
+const worthClause = (valuation, rate, cmp, amount) => ({ sql: `${worthSql(valuation, rate)} ${cmp} ?`, params: [amount] });
 
 // Where copies are: Map entry id -> { id, name, type, page: { idx, label } | null, slot }.
 async function whereAre(entryIds) {
@@ -88,6 +90,22 @@ async function owned(userId, ids) {
       WHERE user_id = ? AND list_type = 'collection' AND card_id ${IN_LIST} GROUP BY card_id`, [userId, JSON.stringify(ids)]
   );
   return new Map(rows.map(r => [r.card_id, r.n]));
+}
+
+// The same with the copies themselves, the newest first: Map card id -> { n, entries }.
+async function held(userId, ids) {
+  if (!ids.length) return new Map();
+  const rows = await db.all(
+    `SELECT id, card_id, COALESCE(quantity, 1) AS n FROM collection
+      WHERE user_id = ? AND list_type = 'collection' AND card_id ${IN_LIST} ORDER BY id DESC`, [userId, JSON.stringify(ids)]
+  );
+  const out = new Map();
+  for (const r of rows) {
+    const one = out.get(r.card_id) || out.set(r.card_id, { n: 0, entries: [] }).get(r.card_id);
+    one.n += r.n;
+    one.entries.push(r.id);
+  }
+  return out;
 }
 
 // The cards on the user's wishlists in this game: Map card id -> the list's id.
@@ -134,4 +152,4 @@ async function sizes(places, decks) {
   };
 }
 
-module.exports = { copies, worthClause, whereAre, owned, wanted, named, sizes };
+module.exports = { copies, worthSql, worthClause, whereAre, owned, held, wanted, named, sizes };

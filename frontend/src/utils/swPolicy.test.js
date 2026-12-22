@@ -29,7 +29,7 @@ test('authenticated API reads are cached; anonymous, auth, admin and downloads a
   // Without a token there is no cache to put it in, and no user to key it by.
   assert.equal(classifyRequest(req('/api/collection')), 'bypass');
   for (const p of ['/api/auth/me', '/api/admin/users', '/api/admin/backups/x.db/download',
-    '/api/export?format=csv', '/api/shared/abc', '/api/card-art/index', '/api/scan']) {
+    '/api/export?format=csv', '/api/shared/abc', '/api/card-art/index', '/api/scan', '/api/find?q=char', '/api/find/all?q=char']) {
     assert.equal(classifyRequest(req(p, auth)), 'bypass', p);
     assert.equal(isCacheableApiPath(p), false, p);
   }

@@ -9,9 +9,10 @@ const pokemonProvider = require('../utils/pokemonProvider');
 const { rateFor } = require('../utils/fx');
 const { parseCardRow, copyValue, valuationOf } = require('../utils/priceHelpers');
 const library = require('./library');
+const lookup = require('./lookup');
 const mine = require('./mine');
 const { compareNumbers, isForeignScript } = require('../../../shared/cardFind.mjs');
-const { parseQuery, compileFilter } = require('../../../shared/scryfallQuery.mjs');
+const { parseQuery, compileFilter, asksPrinting, splitDirectives } = require('../../../shared/scryfallQuery.mjs');
 
 const TESTED = 4000; // cards a typed filter (t:goblin) is tried on for one answer
 const CONDITIONS = ['Near Mint', 'Lightly Played', 'Moderately Played', 'Heavily Played', 'Damaged'];
@@ -41,26 +42,51 @@ function filtersOf(reading) {
   // Only a card somebody has can be in a box, tagged, graded or up for trade.
   f.ownOnly = states.some(s => ['mine', 'trade', 'fav', 'dupes'].includes(s)) || !!(f.places.length || f.tags.length || f.grade.length);
   f.ofCard = !!(f.kinds.length || f.rarities.length || f.prices.length);
+  // About one printing of a card, not about the card whichever printing it is.
+  f.ofPrinting = !!(f.sets || f.years || f.numbers.length || f.languages.length || f.prices.length || states.length);
   return f;
 }
 
+// Filters the cards here cannot answer though Scryfall can: f:modern, otag:removal,
+// o:/^draw/. The parsed filter, or null when it is not one of those.
+const NOT_HERE = ['unsupportedKeyword', 'unsupportedValue', 'regexUnsupported'];
+function forScryfall(ask, chip, error) {
+  if (ask.game !== 'mtg' || ask.ownOnly || !NOT_HERE.includes(error.code)) return null;
+  try { return parseQuery(chip.v); } catch { return null; }
+}
+
 // The typed filters as tests: `copy` for the user's copies, `card` for a card nobody
-// has to own. One that cannot be read goes with the other mistakes, and the rest of
-// the line still counts.
-function compileTyped(reading, f) {
-  const out = { copy: [], card: [] };
+// has to own; `source` are those Scryfall has to be asked about. One that cannot be
+// read goes with the other mistakes, and the rest of the line still counts.
+function compileTyped(ask, reading, f) {
+  const out = { copy: [], card: [], source: [] };
+  const refuse = (chip, e) => {
+    if (!e) return;
+    reading.bad.push({ text: chip.val, at: chip.at, code: e.code, params: e.params || {} });
+    reading.chips.splice(reading.chips.indexOf(chip), 1);
+  };
   for (const chip of f.typed) {
     try {
-      out.copy.push(compileFilter(parseQuery(chip.v, { collection: true }), { languages: languages.LANGUAGES, collection: true }));
+      const query = parseQuery(chip.v, { collection: true });
+      out.copy.push(compileFilter(query, { languages: languages.LANGUAGES, collection: true }));
+      f.ofPrinting = f.ofPrinting || asksPrinting(query);
+      // How they are listed (order:cmc, unique:art) is for Scryfall to do too.
+      if (ask.game === 'mtg' && !ask.ownOnly && splitDirectives(chip.v).directives.length) out.source.push({ chip, e: null });
     } catch (e) {
       if (e.name !== 'QuerySyntaxError') throw e;
-      reading.bad.push({ text: chip.val, at: chip.at, code: e.code, params: e.params || {} });
-      reading.chips.splice(reading.chips.indexOf(chip), 1);
+      const query = forScryfall(ask, chip, e);
+      if (query) {
+        out.source.push({ chip, e });
+        f.ofPrinting = f.ofPrinting || asksPrinting(query);
+      } else refuse(chip, e);
       continue;
     }
     // qty>=4, tag:grail, paid>5: about a copy, so no card has it.
     try { out.card.push(compileFilter(chip.v, { languages: languages.LANGUAGES })); } catch { f.ownOnly = true; }
   }
+  // It cannot see what somebody has, and its answer is too long to compare with.
+  if (f.ownOnly) for (const { chip, e } of out.source.splice(0)) refuse(chip, e);
+  f.ordered = out.source.some(s => !s.e);
   return out;
 }
 
@@ -208,6 +234,7 @@ async function findCopies(ask, names, groups, f, tests, money) {
     languages: f.languages, grade: f.grade,
     worth: f.prices.map(p => mine.worthClause(valuation, money.sql, p.cmp, p.amount)),
     card: cardSql(game, f, money, true), full: tests.copy.length > 0,
+    value: ask.valued ? mine.worthSql(valuation, money.sql) : null,
   });
   let copies = rows;
   if (tests.copy.length) {
@@ -237,7 +264,7 @@ function stack(copies, lib, names) {
     if (!one) {
       byKey.set(key, one = {
         card_id: c.card_id, qty: 0, finish: c.printing || 'Normal', condition: c.condition || 'Near Mint', language: c.language || 'English',
-        ...(graded ? { grader: c.grader, grade: c.grade } : {}), entries: [], trade: false, favorite: false, row: row || { date: 0, set: '', no: '' },
+        ...(graded ? { grader: c.grader, grade: c.grade } : {}), entries: [], trade: false, favorite: false, worth: c.worth || 0, row: row || { date: 0, set: '', no: '' },
         rank: rank ? rank.get(row && row.entry) ?? 9 : 0,
       });
     }
@@ -323,15 +350,22 @@ function reworded(reading, text) {
 async function run(ask, reading) {
   const { lib, game, money } = ask;
   const f = filtersOf(reading);
-  const tests = compileTyped(reading, f);
+  const tests = compileTyped(ask, reading, f);
   if (!reading.words.length && !reading.chips.length) return { reading, f, names: null, all: [], groups: [], copies: [], list: null, more: false, found: 0 };
-  const names = reading.words.length ? lib.index.match(reading.words) : null;
+  const names = reading.words.length ? lib.index.match(reading.words, reading.exact) : null;
   const all = names && !names.length ? [] : gatherBest(lib, names, f);
 
-  const copies = names && !names.length ? [] : await findCopies(ask, names, all, f, tests, money);
+  let copies = names && !names.length ? [] : await findCopies(ask, names, all, f, tests, money);
   let groups = f.ownOnly ? [] : inLanguage(all.map(g => g.filter(ask.inUse)).filter(g => g.length), f, ask.language, ask.q);
   let more = false;
-  if (groups.length && (f.ofCard || tests.card.length)) {
+  const source = tests.source.length ? lookup.fitting(reading, ask.lang, ask.usd) : null;
+  if (source) {
+    // What Scryfall says fits the line, all of it. Of a card it names one printing.
+    const is = (row) => (f.ofPrinting ? row.id : row.entry);
+    const fits = new Set(source.ids.map(id => lib.byId.get(id)).filter(Boolean).map(is));
+    groups = groups.map(g => g.filter(r => fits.has(is(r)))).filter(g => g.length);
+    copies = source.whole ? copies.filter(c => lib.byId.has(c.card_id) && fits.has(is(lib.byId.get(c.card_id)))) : [];
+  } else if (groups.length && (f.ofCard || tests.card.length)) {
     const pass = await passing(game, groups, f, tests, money);
     more = pass.more;
     groups = groups.map(g => g.filter(r => pass.ids.has(r.id))).filter(g => g.length);
@@ -342,28 +376,46 @@ async function run(ask, reading) {
     const slots = new Set(all.flat().filter(r => have.has(r.id)).map(r => `${r.set}|${r.key}`));
     groups = groups.map(g => g.filter(r => !have.has(r.id) && !slots.has(`${r.set}|${r.key}`))).filter(g => g.length);
   }
-  const hit = { reading, f, names, all, groups, copies, more };
-  hit.list = names && ask.apart && !f.ownOnly ? nameList(hit) : null;
-  hit.found = copies.length + (hit.list ? hit.list.length : countOf(groups));
+  // `partly`: which of their own cards fit is not known, only some of them.
+  const hit = { reading, f, names, all, groups, copies, more, partly: !!source && !source.whole };
+  hit.list = ask.apart && !f.ownOnly && (names || (!f.ofPrinting && (f.ofCard || f.typed.length))) ? nameList(hit) : null;
+  if (f.ordered) inOrderOf(source.ids, hit, lib);
+  hit.found = copies.length + (hit.list ? hit.list.length : countOf(groups)) || (source && !source.asked ? 1 : 0);
   return hit;
+}
+
+// What was found in the order Scryfall sent it, whatever the names.
+function inOrderOf(ids, hit, lib) {
+  const place = new Map();
+  ids.forEach((id, i) => {
+    const row = lib.byId.get(id);
+    for (const what of row ? [row, row.entry] : []) if (!place.has(what)) place.set(what, i);
+  });
+  const by = (a, b) => (place.get(a) ?? ids.length) - (place.get(b) ?? ids.length);
+  if (hit.list) hit.list.sort((a, b) => by(a.entry, b.entry));
+  if (hit.groups.length) hit.groups = [Object.assign(hit.groups.flat().sort(by), { sorted: true })];
 }
 
 // A game whose cards have dozens of printings each (Magic) lists names first and the
 // printings of one beside them. The name itself comes first, then the well-known ones
 // that have the words, then those whose words were typed whole before one still being
-// typed; and among those the ones with most cards (library.js counts a much played
-// name as more).
+// typed; and among those the most played (library.js). Not the ones with most cards
+// here: a name would move as soon as its printings are looked up.
 const KNOWN = 20;
 const CLASS = [0, 2, 3, 2, 3, 4, 5];
-const nameClass = ({ entry, rank }) => (rank > 0 && rank < 5 && entry.n >= KNOWN ? 1 : CLASS[rank]);
+const weightOf = ({ entry }) => entry.weight || 0;
+const nameClass = (n) => (n.rank > 0 && n.rank < 5 && weightOf(n) >= KNOWN ? 1 : CLASS[n.rank]);
+const byName = (a, b) => (a.entry.name < b.entry.name ? -1 : a.entry.name > b.entry.name ? 1 : 0);
 function nameList({ f, groups, names }) {
   const rows = new Map();
   for (const g of groups) for (const r of g) { const list = rows.get(r.entry); if (list) list.push(r); else rows.set(r.entry, [r]); }
+  // Only filters ("t:goblin c:r"): the names that have a card they fit.
+  if (!names) return [...rows].map(([entry, own]) => ({ entry, rank: 0, rows: own })).sort((a, b) => weightOf(b) - weightOf(a) || byName(a, b));
   // A name nobody has looked up yet may well have a printing in the set asked for;
   // only a line with nothing but words can list it before that is known.
   const open = !f.ofCard && !f.typed.length && !f.sets && !f.years && !f.numbers.length && !f.states.length && !f.languages.length;
   return names.filter(n => rows.has(n.entry) || (open && n.entry.listed)).map(n => ({ ...n, rows: rows.get(n.entry) || [] }))
-    .sort((a, b) => nameClass(a) - nameClass(b) || b.entry.n - a.entry.n || a.rank - b.rank);
+    .sort((a, b) => nameClass(a) - nameClass(b) || weightOf(b) - weightOf(a) || a.rank - b.rank || byName(a, b));
 }
 
-module.exports = { run, moneyOf, fromSourceInUse, inLanguage, stack, slice, countOf, copyRows, cardsOf, setRows, reworded, inOrder, priceSql, RARITY };
+module.exports = { run, byName, moneyOf, fromSourceInUse, inLanguage, stack, slice, countOf, copyRows, cardsOf, setRows, reworded, inOrder, priceSql, RARITY };

@@ -54,6 +54,7 @@ backend/
     catalog.js             Catalog builds: cache every set's cards, then embed their artwork (Admin -> Catalogs)
     cardSets.js            Set discovery per game/language, and fetching a set's cards into card_cache
     cardArt.js             Per-card art overrides (user-supplied images)
+    finder/                The search box: a game's card names in memory, matching, look-ups (see "The search box")
     utils/
       compartmentSort.js   Placement engine: which compartment/slot a card files into; sort comparators
       priceHelpers.js      Price resolution across printings; vintage-set detection; UTC parsing
@@ -222,6 +223,7 @@ if `card_cache` gains a writer other than `cacheNormalizedCards`;
 |-------|------|----------------|
 | `/api/auth` | auth.js | `config` (incl. `setupCodeRequired`, `version`), `bootstrap`, `register`, `login`, `logout`, `me`, `PUT /settings` (per-user, e.g. `tcg_api_key`), `POST/DELETE /api-key` (read-only external key, shown once) |
 | `/api` | collection.js | Card `search`, `scan-match`, `collection/cert/:certNumber`; `collection` CRUD + `bulk` + `edit` (any fields on chosen copies, or `count` of them) + `lookup` + `:id/history` + `history/:batch/undo` + `:id/market-value/fetch`; `locations` & `compartments` CRUD; `recommend(-batch)`, `apply-all`, `resort`; `stats`, `stats/history`, `stats/networth`, `export` (`?ecosystem=` Bindarr's own layout, or another app's: moxfield, archidekt, deckbox, manabox, tcgplayer, dragonshield), `import` (`preview: true` describes the file and writes nothing; `preset`, `mapping` and `game` say how to read a CSV; `choices` sends back the cards a preview found and the ones picked for ambiguous rows; the write is one history batch, `batch_id`; `utils/importPipeline.js`); `cards/:id/price-history` |
+| `/api/find` | find.js | The search box: `/` as you type, `/all` every result a page at a time, `/printings` of one Magic name, `/elsewhere` how many cards the words find in other games |
 | `/api/decks` | decks.js | Deck CRUD, `:id/cards` (POST takes a `board`, `main` or `side`; DELETE `?board=side`, else the main row), `:id/cards/:card_id/move` (`{from, to, quantity}` between boards), `:id/checkout`, `:id/return`, `:id/locations` (checkout/check-in locator payload). The deck list's `total_cards`/`total_card_types` count the main deck, `side_cards` the sideboard; a deck's cards carry their `board` and per-row `allocated_qty`/`missing_qty` |
 | `/api/sets` | sets.js | Set catalog for dividers and scan scoping; non-English Pokémon set lists come from TCGdex, whose ids differ per language; `tcgplayer-unpublished` (sets TCGplayer lists before the Pokémon provider does) |
 | `/api/tags` | tags.js | A user's tags: list (with copy counts), create, rename/recolour/share, delete. Which copies carry a tag is set through `/api/collection/edit` |
@@ -909,6 +911,35 @@ whose columns move between them is measuring photo quality, not card identity.
 Both are optimistic — neither models glare or a shadow across the art — so prefer
 a gate that behaves the same in both over one tuned to either.
 
+### The search box
+
+`GET /api/find` (`routes/find.js`) answers each pause in typing from memory and the
+database; no request waits for a card source.
+
+- `shared/cardFind.mjs` reads the line, on the server, on the phone and in the
+  browser alike: which words are a name and which a set, number, finish, price,
+  container and so on (`parseLine`), and the index names are matched in, typing
+  mistakes included (`createNameIndex`). A line with two readings ("rare candy" is a
+  card and a rarity) is tried each way; the first that finds a card wins.
+- `finder/library.js` keeps the names, sets and numbers of the last four games
+  searched, read from `card_cache` and `card_name_list` once and then only what was
+  added. `finder/match.js` turns a reading into rows, `finder/mine.js` reads the
+  user's own copies, `finder/answer.js` puts the answer together.
+- `finder/lists.js` fetches a game's list of cards, in the background, the first time
+  it is searched and every three days after. TCGdex and Scryfall lists go into
+  `card_name_list`, never `card_cache`: a row there is a card the install uses, whose
+  price is kept up to date.
+- `finder/lookup.js` asks the source for what an answer lacks: a price, a picture,
+  Magic's printings of a name, and filters only Scryfall can answer (`f:modern`). Only
+  with `deep=1`, which the client sends once the line has rested; `asking` in the
+  answer says when to come back.
+- A game whose `finder` in `shared/games.json` is `names` (Magic) is answered by card
+  first, then by printing.
+
+In the frontend, `components/finder/` is the box and its panel, `FindPage` the results
+page, `utils/finder.js` the rows and addresses, and `utils/finderOffline.js` the same
+search over the user's own cards when the server cannot be reached.
+
 ### Prices
 
 `utils/priceHelpers.resolveCardPrice(row)` is the single answer to "what is this
@@ -1046,6 +1077,7 @@ always refused.
 | `compartment_assignments` | Maps sort categories to specific compartments (category→page filing) |
 | `decks` | `user_id`, `name`, `description`, `checked_out`, `checked_out_at`, `created_at` |
 | `deck_cards` | Deck contents: `deck_id`, `card_id`, `board` (`main` or `side`; key `(deck_id, card_id, board)`, so a card can be in both; an older table is rebuilt at boot with every row `main`), `quantity`, `is_commander` (main rows only). Which games keep a sideboard, and how big per format, is `deck.sideboard` in `shared/games.json` (`{ max, formats: { name: { max, companionOnly } } }`, `null` unchecked, `0` none), read by `sideboardRule`/`offersSideboard` in `shared/deckRules.mjs`. Every decklist is read by one section-aware reader, `shared/decklist.mjs` (`readDecklist`, also `writeDecklist` for exports), for deck creation, the deck builder's import, precons and the collection import |
+| `card_name_list` / `card_name_lists` | Cards a source lists that nobody here has looked up: `game`, `language`, `ref` (the card id, or the name for Scryfall), `name`, `set_id`, `number`, `image_url`; and when each list was fetched. For the search box only (`db/searchIndex.js`); fetched again if dropped |
 | `price_history` | Per-card price points over time, powering trend charts |
 | `notification_channels` | Per-user destinations: `type`, `url`/`token` (secrets, never returned), ntfy `topic`, `enabled`, `events_price`, `events_admin` |
 | `notification_prefs` / `notification_price_state` | Per-user price-move thresholds; the last price each user was notified about, per card |
@@ -1118,6 +1150,9 @@ app otherwise. The server's SPA fallback (`utils/staticCache.js`) serves
 | `Dashboard` | Collection value, net-worth trends, distributions, milestones |
 | `AddCards` | Wrapper toggling **CameraScanner** vs **CardSearch** |
 | `CameraScanner` | Camera capture, in-browser corner detection + dewarp, POST `/api/scan-match`, confidence gate + manual pick |
+| `finder/Finder` | The search box in the header of every page, with its panel, keys and opened card |
+| `FindPage` | Everything a search found (`/find`): filters, three views, `+`/`−` on every card |
+| `AddMenu` | "+ Add" in the header: every way to add cards |
 | `CardSearch` | Name/number text search against the card APIs |
 | `CardInspectorModal` | Card detail: pricing, types, printing/rarity, location |
 | `CollectionList` | Browse/filter/sort the collection; bulk actions |

@@ -84,7 +84,7 @@ test('with nothing pinned, More and the header still reach every tab (#107)', as
   try {
     const { default: App } = await load('/src/App.jsx');
     const html = render(App);
-    assert.match(html, /aria-haspopup="menu"[^>]*aria-expanded="false"|aria-expanded="false"[^>]*aria-haspopup="menu"/, 'a closed More button');
+    assert.match(html, /class="nav-tab nav-more"[^>]*aria-expanded="false"/, 'a closed More button');
     assert.match(html, /<button[^>]*header-tab-btn[^>]*aria-label="Settings"/);
     assert.match(html, /<button[^>]*header-tab-btn[^>]*aria-label="Admin"/);
     assert.doesNotMatch(html, /class="nav-tab[^"]*"[^>]*aria-label="Settings"/, 'Settings is no longer a bar tab');
@@ -95,8 +95,20 @@ test('with nothing pinned, More and the header still reach every tab (#107)', as
   try {
     const { default: App } = await load('/src/App.jsx');
     const html = render(App);
-    assert.doesNotMatch(html, /aria-haspopup="menu"/, 'the default bar leaves nothing for More');
+    assert.doesNotMatch(html, /nav-more"/, 'the default bar leaves nothing for More');
     assert.doesNotMatch(html, /aria-label="Admin"/, 'no Admin button for a member');
+  } finally {
+    signOut();
+  }
+});
+
+test('the search box and + Add are in the header of every page', async () => {
+  signIn();
+  try {
+    const { default: App } = await load('/src/App.jsx');
+    const header = render(App).split('class="nav-tabs"')[0];
+    assert.match(header, /<input[^>]*role="combobox"[^>]*aria-expanded="false"/);
+    assert.match(header, /<button[^>]*add-menu-button[^>]*aria-label="Add cards"/);
   } finally {
     signOut();
   }
@@ -125,6 +137,7 @@ test('the shared Toast component never renders an object', async () => {
 const VIEWS = {
   Dashboard: { statsTrigger: 0, onNavigate: noop, onOpenSet: noop, setSelectedLocationId: noop, setFocusEntryId: noop, onUpdate: noop, showToast: noop },
   AddCards: { active: true, onAddSuccess: noop, showToast: noop, setActiveTab: noop },
+  FindPage: { active: true, statsTrigger: 0, showToast: noop, nav: {}, onProposeTrade: noop, onViewTrade: noop },
   CollectionList: { statsTrigger: 0, onUpdate: noop, showToast: noop, selectedCardFilter: '', setSelectedCardFilter: noop, onNavigate: noop, setSelectedLocationId: noop, setFocusEntryId: noop },
   LocationManager: { statsTrigger: 0, onUpdate: noop, showToast: noop, selectedLocationId: null, setSelectedLocationId: noop, focusEntryId: null, setFocusEntryId: noop },
   SetCompletion: { focusSet: null, statsTrigger: 0, showToast: noop },
@@ -151,6 +164,64 @@ for (const [name, props] of Object.entries(VIEWS)) {
     }
   });
 }
+
+// The panel under the search box (components/finder/FinderPanel.jsx), drawn from
+// answers as GET /api/find gives them.
+const GENGAR = { id: 'sv3pt5-094', name: 'Gengar', game: 'pokemon', set_id: 'sv3pt5', set_name: '151', number: '094', language: 'English', rarity: 'Uncommon', price_trend: 0.5, price_holofoil: 0.5 };
+const OWN = { card: GENGAR, qty: 2, finish: 'Holofoil', condition: 'Near Mint', language: 'English', entries: [8, 7], place: { id: 5, name: 'Kanto binder', type: 'Binder', binder: true, page: { idx: 3, label: null }, slot: 7 }, places: 1, unplaced: 0 };
+const FOUND = {
+  game: 'pokemon', q: 'gengar', words: ['gengar'], chips: [], bad: [], also: [], fix: null, hints: [], list: { state: 'ready' }, asking: null, error: null,
+  have: { copies: 2, cards: 1, rows: [OWN] }, cards: { total: 41, more: true, rows: [{ card: { ...GENGAR, id: 'base3-5', set_name: 'Fossil', number: '5' }, have: 0, entries: [], want: true }] },
+  sets: [], places: [], decks: [], recent: [],
+};
+const NOTHING = { ...FOUND, q: 'zzzz', words: ['zzzz'], have: { copies: 0, cards: 0, rows: [] }, cards: { total: 0, more: false, rows: [] } };
+async function drawPanel(answer, more = {}) {
+  const { default: FinderPanel } = await load('/src/components/finder/FinderPanel.jsx');
+  const { sectionsOf } = await load('/src/utils/finder.js');
+  return render(FinderPanel, {
+    id: 'panel', rowId: (row) => row.id, chosen: null, line: answer?.q ?? 'gengar', game: 'pokemon', answer, error: null, settled: true, offline: false, phone: false,
+    sections: sectionsOf(answer, []), printings: null, sort: 'cheap', said: null, justAdded: null, on: {},
+    actions: { countOf: (row) => row.have ?? row.stack.qty, add: noop, remove: noop }, ...more,
+  });
+}
+const plain = (html) => html.replace(/<\/?b>/g, '').replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ');
+
+test('the search panel: the user\'s own copies with their place, then every card', async () => {
+  const html = await drawPanel(FOUND);
+  assert.match(plain(html), /You have 2 .*Gengar .*Kanto binder, page 3, slot 7.*All cards 41 See all 41 .*Fossil/);
+  assert.match(html, /class="finder-want"/, 'a heart on the one wanted');
+  assert.equal(html.match(/role="row"/g).length, 2);
+});
+
+test('the search panel says what it waits for, corrected, could not read or did not find', async () => {
+  const loading = plain(await drawPanel({ ...FOUND, list: { state: 'loading' } }));
+  assert.match(loading, /Getting the Pokémon card list.*All cards so far 41/);
+  assert.match(plain(await drawPanel({ ...FOUND, fix: { from: 'gegnar', to: 'gengar' } })), /gegnar.*gengar/);
+  const bad = plain(await drawPanel({ ...FOUND, q: 'gengar foo:1', bad: [{ text: 'foo:1', at: [1], code: 'unknownKeyword', params: { keyword: 'foo' } }] }));
+  assert.match(bad, /foo:1.*"foo" is not something to filter by\. The rest is still applied/);
+  assert.match(plain(await drawPanel(NOTHING)), /zzzz.*Scan/);
+  assert.match(plain(await drawPanel(NOTHING, { offline: true })), /offline/i);
+  assert.match(plain(await drawPanel(null, { error: new Error('x') })), /Try again/);
+});
+
+test('the search panel for Magic: names, and the printings of the one chosen', async () => {
+  const magic = { ...NOTHING, game: 'mtg', q: 'bolt', words: ['bolt'], names: { total: 3, rows: [{ name: 'Lightning Bolt', picture: null, printings: 59, have: 4 }, { name: 'Boltwing Marauder', picture: null, printings: null, have: 0 }] } };
+  const bolt = { id: 'printing|a', kind: 'printing', card: { ...GENGAR, id: 'mtg-a', game: 'mtg', name: 'Lightning Bolt', set_name: 'Masters 25', number: '141' }, have: 0, entries: [], want: false };
+  const printings = { name: 'Lightning Bolt', rows: [bolt], total: 59, asking: false };
+  const text = plain(await drawPanel(magic, { game: 'mtg', printings }));
+  assert.match(text, /Lightning Bolt 59 printings .*Boltwing Marauder/);
+  assert.match(text, /Masters 25 .*All 59 printings/);
+  const phone = plain(await drawPanel(magic, { game: 'mtg', printings, phone: true }));
+  assert.doesNotMatch(phone, /Boltwing Marauder/, 'on a phone the printings take the place of the names');
+});
+
+test('a stack whose copies cannot be read says so instead of loading for ever', async () => {
+  const { default: StackCopies } = await load('/src/components/StackCopies.jsx');
+  const draw = (copies) => render(StackCopies, { copies, count: 3, game: 'pokemon', busy: false, onAdjust: noop, onEditGroup: noop, onSplit: noop, onSell: noop });
+  assert.match(draw(null), /class="spinner"/);
+  assert.doesNotMatch(draw([]), /class="spinner"/);
+  assert.match(draw([]), /role="status"/);
+});
 
 // Settings → API Keys: which service the card inspector fetches a copy's value
 // from (shared/gradedPriceProviders.mjs), with the PokeInvest key beside

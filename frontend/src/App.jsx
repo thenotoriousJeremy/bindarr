@@ -4,11 +4,16 @@ import Login from './components/Login';
 import Logo from './components/Logo';
 import Toast from './components/Toast';
 import NavMoreMenu from './components/NavMoreMenu';
+import AddMenu from './components/AddMenu';
+import Finder from './components/finder/Finder';
 import { showToast as pushToast, dismissToast, getToast, subscribeToast } from './utils/toast';
 import { App as CapacitorApp } from '@capacitor/app';
-import { useRouteSync, goToTab, initialTab } from './utils/router';
+import { useRouteSync, goToTab, initialTab, setTabParam, useTabParam } from './utils/router';
+import { parseFindParam } from './utils/routes';
+import { forgetCurrentGame } from './utils/currentGame';
+import { forgetRecent } from './utils/finder';
 import { useT } from './utils/i18n';
-import { useStableCallback } from './utils/useStableCallback';
+import { useStableCallback, useStableHandlers } from './utils/useStableCallback';
 import { clearApiCache } from './utils/useApi';
 import { isAbortError } from './utils/request';
 import { isNative, isDeviceMode, setDeviceMode, getServerUrl } from './apiBase';
@@ -46,6 +51,7 @@ const Lists = lazyWithReload(() => import('./components/Lists'));
 const Notes = lazyWithReload(() => import('./components/Notes'));
 const SealedList = lazyWithReload(() => import('./components/SealedList'));
 const SetCompletion = lazyWithReload(() => import('./components/SetCompletion'));
+const FindPage = lazyWithReload(() => import('./components/FindPage'));
 
 // The header's Settings, Admin and log-out buttons share one look.
 const HEADER_BUTTON_STYLE = { padding: '0.4rem 0.5rem', borderRadius: 'var(--radius-sm)' };
@@ -175,6 +181,8 @@ function App() {
   const [selectedLocationId, setSelectedLocationId] = useState(null);
   const [focusEntryId, setFocusEntryId] = useState(null);
   const [selectedCardFilter, setSelectedCardFilter] = useState('');
+  // A way to add cards picked from the header, for Add/Remove Cards to open on.
+  const [addLaunch, setAddLaunch] = useState(null);
   const [transferLaunch, setTransferLaunch] = useState(null);
   const [transferHistoryFocus, setTransferHistoryFocus] = useState(null);
   // utils/toast.js holds it, so the login screen and the app draw the same one.
@@ -232,9 +240,12 @@ function App() {
     setMountedTabs(['dashboard']);
     setFocusSet(null);
     setLastCollectionView('collection');
+    setAddLaunch(null);
     setTransferLaunch(null);
     setTransferHistoryFocus(null);
     wishlist.reset();
+    forgetCurrentGame();
+    forgetRecent();
     scrollByTabRef.current = {};
     setSetupStep(null);
   };
@@ -274,6 +285,29 @@ function App() {
     });
     goTab('add-cards');
   });
+
+  // The header's "+ Add" (AddMenu.jsx) and the search box's camera.
+  const finderRef = useRef(null);
+  const addBy = useStableCallback(way => {
+    if (way === 'find') { finderRef.current?.focus(); return; }
+    if (way === 'sealed') { goTab('sealed'); return; }
+    setAddLaunch({ way });
+    goTab('add-cards');
+  });
+  const clearAddLaunch = useCallback(() => setAddLaunch(null), []);
+
+  // Where the search box and its results page lead (components/finder/).
+  const cardNav = useStableHandlers({
+    goTab,
+    openSet,
+    openPlace: (id) => { setSelectedLocationId(id); goTab('storage'); },
+    openDeck: (id) => { setTabParam('deckbuilder', id); goTab('deckbuilder'); },
+    // A copy, in the box it is in.
+    showCopy: (card) => { setSelectedLocationId(card.location_id || 'unsorted'); setFocusEntryId(card.entry_id || card.id); goTab('storage'); },
+    scan: () => addBy('scan'),
+  });
+  // The line whose results are on screen: the box shows it.
+  const resultsLine = parseFindParam(useTabParam('find')).q;
 
   const clearTransferLaunch = useStableCallback(requestId => {
     setTransferLaunch(current => current?.requestId === requestId ? null : current);
@@ -457,37 +491,25 @@ function App() {
   // Fit the tab bar by measuring, not by breakpoint. How much room the tabs
   // need depends on Android's system font scale (the WebView honours it), the
   // language (German and Russian labels run long) and how many tabs are pinned
-  // — no media query can see any of that. Each pass starts from the
-  // least compact state, so widening the window brings labels and the greeting
-  // back, then steps down only while something still doesn't fit:
-  //   .nav-tight on the header   -> greeting hidden (top bar only, index.css)
-  //   .nav-compact on the bar    -> icons only, except the active tab
-  //   .nav-tighter on the header -> "Bindarr" wordmark hidden, mark stays
-  //                                 (top bar only)
-  // and past that the bar's hidden-scrollbar overflow is the last resort.
-  // Layout effect + classList (no state): measured and settled before paint,
-  // so there is no flash and no re-render.
+  // — no media query can see any of that. Each pass starts with every label, so
+  // widening the window brings them back; when they do not fit, .nav-compact
+  // leaves only the active tab's (index.css), and past that the bar's
+  // hidden-scrollbar overflow is the last resort. Layout effect + classList (no
+  // state): measured and settled before paint, so there is no flash and no
+  // re-render.
   const navRef = useRef(null);
   useLayoutEffect(() => {
     const nav = navRef.current;
     if (!nav) return;
-    const header = nav.closest('.app-header');
     const fits = () => nav.scrollWidth <= nav.clientWidth + 1
       && ![...nav.querySelectorAll('.nav-tab-label')].some(l => l.scrollWidth > l.clientWidth + 1);
-    const steps = [[header, 'nav-tight'], [nav, 'nav-compact'], [header, 'nav-tighter']];
-    const step = () => {
-      for (const [el, cls] of steps) el?.classList.remove(cls);
-      for (const [el, cls] of steps) {
-        if (fits()) return;
-        el?.classList.add(cls);
-      }
-    };
-    // Tabs transition their padding; .nav-measuring switches that off so each
-    // fits() reads the real size, and the settled layout is flushed before it
-    // is switched back on so nothing animates afterwards.
+    // Tabs transition their padding; .nav-measuring switches that off so fits()
+    // reads the real size, and the settled layout is flushed before it is
+    // switched back on so nothing animates afterwards.
     const check = () => {
       nav.classList.add('nav-measuring');
-      step();
+      nav.classList.remove('nav-compact');
+      if (!fits()) nav.classList.add('nav-compact');
       void nav.offsetWidth;
       nav.classList.remove('nav-measuring');
     };
@@ -497,6 +519,18 @@ function App() {
     document.fonts?.ready.then(check).catch(() => {});
     return () => window.removeEventListener('resize', check);
   }, [token, user, activeTab, t]);
+
+  // The header stays in sight, so anything else that sticks to the top, or is
+  // scrolled into view, stops below it: its height, for index.css.
+  const headerRef = useRef(null);
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    if (!header) return undefined;
+    const { style } = document.documentElement;
+    const observer = new ResizeObserver(() => style.setProperty('--header-h', `${header.offsetHeight}px`));
+    observer.observe(header);
+    return () => { observer.disconnect(); style.removeProperty('--header-h'); };
+  }, [token, user]);
 
   // Put the shown tab's page offset back (see showTab). Before paint, so there
   // is no flash of the old offset, and declared after the fit check above on
@@ -725,6 +759,7 @@ function App() {
         return <Dashboard active={active} statsTrigger={statsTrigger} onNavigate={goTab} onOpenSet={openSet} setSelectedLocationId={setSelectedLocationId} setFocusEntryId={setFocusEntryId} onUpdate={triggerRefresh} showToast={showToast} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'add-cards':
         return <AddCards active={active} statsTrigger={statsTrigger} user={user} onAddSuccess={triggerRefresh} onDataChanged={handleDataChanged} onUpdateUser={handleUpdateUser} showToast={showToast} setActiveTab={goTab}
+          addLaunch={addLaunch} onAddLaunchHandled={clearAddLaunch}
           transferLaunch={transferLaunch} transferHistoryFocus={transferHistoryFocus}
           onInitialOfferHandled={clearTransferLaunch} onHistoryFocusHandled={clearTradeHistoryFocus} />;
       case 'collection':
@@ -769,6 +804,8 @@ function App() {
         return <Notes active={active} showToast={showToast} />;
       case 'sealed':
         return <SealedList active={active} statsTrigger={statsTrigger} showToast={showToast} onProposeTrade={proposeSealedTrade} />;
+      case 'find':
+        return <FindPage active={active} statsTrigger={statsTrigger} offline={offline && !deviceMode} showToast={showToast} nav={cardNav} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'settings':
         return <Settings active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={handleUpdateUser} showToast={showToast} onLeaveDevice={handleLeaveDevice} onDataChanged={handleDataChanged} />;
       case 'admin':
@@ -785,8 +822,8 @@ function App() {
           <SetupWizard key={prefsVersion} user={user} initialStep={setupStep} onUpdateUser={handleUpdateUser} showToast={showToast} onClose={() => setSetupStep(null)} />
         </Suspense>
       )}
-      {/* Premium Header */}
-      <header className="app-header">
+      {/* On every page, and always in sight: the search box and "+ Add". */}
+      <header ref={headerRef} className="app-header app-header--main">
         <div className="logo-section">
           <div className="logo-icon">
             <Logo />
@@ -794,31 +831,12 @@ function App() {
           <h1 className="logo-text">Bind<span>arr</span></h1>
         </div>
 
-        {/* Navigation Tabs (Nested inside header for unified layout). Each tab
-            carries its name as aria-label/title: on narrow screens, or when the
-            labels don't fit (navRef check above), the label span is hidden for
-            all but the active tab (index.css). More, last, holds the tabs the
-            bar leaves out. */}
-        <nav ref={navRef} className="nav-tabs" style={{ margin: 0 }}>
-          {barTabs.map(tab => {
-            const [labelKey, Icon] = NAV_TAB_META[tab];
-            const label = t(labelKey);
-            return (
-              <button
-                key={tab}
-                className={`nav-tab ${litTab === tab ? 'active' : ''}`}
-                onClick={() => goTab(tab === 'collection' ? collectionTarget(activeTab, lastCollectionView, barTabs) : tab)}
-                aria-label={label}
-                title={label}
-                aria-current={litTab === tab ? 'page' : undefined}
-              >
-                <Icon size={18} />
-                <span className="nav-tab-label">{label}</span>
-              </button>
-            );
-          })}
-          {moreItems.length > 0 && <NavMoreMenu items={moreItems} onSelect={goTab} />}
-        </nav>
+        <Finder
+          key={prefsVersion} ref={finderRef} owner={`${deviceMode ? 'device' : getServerUrl()}|${user.id}`} offline={offline && !deviceMode}
+          results={activeTab === 'find' ? resultsLine : null} onUpdate={triggerRefresh} showToast={showToast} nav={cardNav}
+          onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory}
+        />
+        <AddMenu onPick={addBy} />
 
         <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
           {deviceMode ? (
@@ -857,8 +875,33 @@ function App() {
         <div className="offline-banner" role="status">{t('offline.banner')}</div>
       )}
 
+      {/* Each tab carries its name as aria-label/title: on narrow screens, or when
+          the labels don't fit (navRef check above), the label span is hidden for
+          all but the active tab (index.css). More, last, holds the tabs the bar
+          leaves out. */}
+      <nav ref={navRef} className="nav-tabs">
+        {barTabs.map(tab => {
+          const [labelKey, Icon] = NAV_TAB_META[tab];
+          const label = t(labelKey);
+          return (
+            <button
+              key={tab}
+              className={`nav-tab ${litTab === tab ? 'active' : ''}`}
+              onClick={() => goTab(tab === 'collection' ? collectionTarget(activeTab, lastCollectionView, barTabs) : tab)}
+              aria-label={label}
+              title={label}
+              aria-current={litTab === tab ? 'page' : undefined}
+            >
+              <Icon size={18} />
+              <span className="nav-tab-label">{label}</span>
+            </button>
+          );
+        })}
+        {moreItems.length > 0 && <NavMoreMenu items={moreItems} onSelect={goTab} />}
+      </nav>
+
       {/* Main Content Area */}
-      <main style={{ flex: 1, marginTop: '1rem' }}>
+      <main style={{ flex: 1 }}>
         {/* Browse, Lists and Sealed live under Collection (utils/navTabs.js). */}
         {isCollectionView(activeTab) && <CollectionViews active={activeTab} onSelect={goTab} />}
         {/* One pane per tab opened so far (see mountedTabs). Inactive panes are

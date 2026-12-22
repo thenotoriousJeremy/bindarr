@@ -26,14 +26,15 @@ const QUERY_LANGUAGE = Symbol('the query names its own language');
 // contains a quote or a parenthesis.
 async function forSearch(text, { prints, image } = {}) {
   if (prints === '1' || prints === true || image) return null;
-  const { looksLikeSyntax, parseQuery, someTerm } = await load();
+  const { looksLikeSyntax, parseQuery, someTerm, splitDirectives } = await load();
   if (!looksLikeSyntax(text)) return null;
-  const query = String(text).trim();
-  const ast = parseQuery(query);
+  const ast = parseQuery(text);
+  const { query, directives } = splitDirectives(text);
   const has = (keyword, values) => someTerm(ast, n => n.type === 'term' && n.keyword === keyword
     && (!values || values.includes(String(n.value).toLowerCase())));
   return {
     query,
+    directives,
     ast,
     // What the user already chose, so the search does not add its own default.
     ownLanguage: has('lang'),
@@ -46,15 +47,17 @@ async function forSearch(text, { prints, image } = {}) {
 const scryValue = (v) => (/[\s()"]/.test(v) ? `"${String(v).replace(/"/g, '')}"` : v);
 
 // The q Scryfall receives for a syntax search from Search & Add: the user's query
-// in parentheses, ANDed with the form's set(s) and collector number, then the same
+// in parentheses, ANDed with the form's set(s) and collector number, then their
+// display options (order:cmc), which Scryfall refuses in parentheses, and the same
 // defaults a name search uses — every printing (the user is picking the one to
 // add) and no digital-only cards. A default the query already states is left out,
 // so `unique:cards` or `game:arena` mean what they say.
 function catalogQuery(syntax, { setList = [], number = '' } = {}) {
-  const parts = [`(${syntax.query})`];
+  const parts = syntax.query ? [`(${syntax.query})`] : [];
   if (setList.length === 1) parts.push(`set:${scryValue(setList[0])}`);
   else if (setList.length > 1) parts.push(`(${setList.map(s => `set:${scryValue(s)}`).join(' or ')})`);
   if (number) parts.push(`cn:${scryValue(number)}`);
+  parts.push(...syntax.directives);
   if (!syntax.ownUnique) parts.push('unique:prints');
   if (!syntax.ownDigital) parts.push('-is:digital');
   return parts.join(' ');

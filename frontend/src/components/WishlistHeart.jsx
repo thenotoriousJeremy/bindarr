@@ -7,7 +7,8 @@ import { useWishlist } from '../utils/useWishlist';
 // list is made on the first tap (utils/wishlist.js), so it works with no setup.
 // Sits inside clickable card tiles, so its clicks and keys stop here and never
 // open the card underneath. `variant` 'overlay' floats over a card image, in
-// its top or bottom right `corner`; 'button' is a labelled .btn (the inspector).
+// its top or bottom right `corner`; 'plain' stands beside other buttons; 'button' is a
+// labelled .btn (the inspector).
 export default function WishlistHeart({ card, showToast, variant = 'overlay', corner = 'top', size = 15 }) {
   const { t } = useT();
   const store = useWishlist();
@@ -49,7 +50,7 @@ export default function WishlistHeart({ card, showToast, variant = 'overlay', co
   return (
     <button
       type="button"
-      className={`wish-heart${corner === 'bottom' ? ' wish-heart-bottom' : ''}${on ? ' on' : ''}`}
+      className={`${variant === 'plain' ? 'finder-tool wish-heart-plain' : `wish-heart${corner === 'bottom' ? ' wish-heart-bottom' : ''}`}${on ? ' on' : ''}`}
       onClick={toggle}
       onKeyDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}

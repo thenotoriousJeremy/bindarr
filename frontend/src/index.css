@@ -823,6 +823,12 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The header stays in sight (.app-header--main): what is scrolled into view stops
+   below it. App.jsx keeps --header-h. */
+html {
+  scroll-padding-top: calc(var(--header-h, 0px) + 0.5rem);
+}
+
 body {
   background-color: var(--bg-primary);
   background-image: var(--bg-gradient);
@@ -914,6 +920,63 @@ button, input, select, textarea {
   -webkit-backdrop-filter: blur(5px);
 }
 
+/* A dialog that is a sheet from the bottom edge on a phone. */
+@media (max-width: 768px) {
+  .modal-overlay--sheet {
+    align-items: flex-end;
+    padding: calc(1rem + max(env(safe-area-inset-top, 0px), var(--sat, 0px))) 0 0;
+  }
+  .modal-overlay--sheet > .modal-dialog {
+    width: 100%;
+    max-width: none;
+    border-width: 1px 0 0;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    padding-bottom: calc(1.25rem + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px)));
+  }
+}
+
+/* The form that adds a card (AddCardDialog.jsx), and the one for a list. */
+.add-card-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: min(100%, 720px);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 1.5rem;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-md);
+}
+
+.add-card-art {
+  position: relative;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.add-card-art img {
+  display: block;
+  width: 75px;
+  aspect-ratio: 0.718;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.add-card-art svg {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  box-sizing: content-box;
+  padding: 3px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+}
+
 /* Glassmorphic Panel Component */
 .glass-panel {
   background: var(--bg-glass);
@@ -947,6 +1010,35 @@ button, input, select, textarea {
   margin-bottom: 2rem;
   border-bottom: 1px solid var(--border-glass);
   padding-bottom: 1rem;
+}
+
+/* The app's own: the search box and "+ Add", from edge to edge and always in sight.
+   Opaque, and with no filter or transform, which would trap the search panel in it. */
+@media (min-width: 769px) {
+  .app-header--main {
+    position: sticky;
+    top: 0;
+    z-index: 900;
+    justify-content: flex-start;
+    gap: 1rem;
+    margin: -1.5rem -2rem 1rem;
+    padding: 0.75rem 2rem;
+    background: var(--bg-primary);
+  }
+  .app-header--main .logo-icon {
+    width: 40px;
+    height: 40px;
+  }
+  .app-header--main .logo-text {
+    font-size: 1.5rem;
+  }
+}
+
+/* The greeting is the first to give up its room to the search box. */
+@media (max-width: 1360px) {
+  .header-greeting.header-user {
+    display: none !important;
+  }
 }
 
 .logo-section {
@@ -1180,25 +1272,21 @@ button, input, select, textarea {
 }
 
 @media (min-width: 769px) {
-  .logo-section {
-    flex-shrink: 0;
-  }
-
-  /* When the row is tight the greeting wraps first (down to its longest
-     word), before the tab bar gives up any width. */
+  .logo-section,
   .header-actions {
-    flex-shrink: 100;
+    flex-shrink: 0;
   }
 
   .nav-tabs {
     border-radius: var(--radius-sm);
     gap: 0.5rem;
-    padding: 0.5rem;
-    /* In the header the bar shares a row with the logo and the greeting, and
-       used to run off the right edge (a phone turned sideways lands here).
-       Shrink, then scroll as the last resort; the scrollbar stays hidden. */
-    flex: 0 1 auto;
-    min-width: 0;
+    padding: 0.35rem;
+    margin-bottom: 1rem;
+    /* As wide as its tabs. Too many of them scroll as the last resort (a phone
+       turned sideways lands here); the scrollbar stays hidden. */
+    align-self: flex-start;
+    max-width: 100%;
+    flex-shrink: 0;
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -1210,11 +1298,11 @@ button, input, select, textarea {
   .nav-tab {
     /* Content-sized in the top bar, shrinking only as far as a label wrapped
        onto two lines ("Deck / Builder") — never squashed or cut. Past that
-       App.jsx steps the header down, and the bar scrolls as a last resort. */
+       App.jsx leaves icons only, and the bar scrolls as a last resort. */
     flex: 0 1 auto;
     min-width: auto;
     flex-direction: row;
-    padding: 0.75rem 1.25rem;
+    padding: 0.55rem 1.1rem;
     font-size: 0.95rem;
     gap: 0.6rem;
   }
@@ -1232,23 +1320,11 @@ button, input, select, textarea {
   }
 }
 
-/* Top bar degrades in measured steps, not at fixed widths: how much room the
-   tabs need depends on the font scale, the language and whether the admin tab
-   is there, none of which a media query can see. App.jsx measures the bar and
-   adds, only when the previous step still doesn't fit:
-     1. .nav-tight on the header: the greeting goes (logout stays) — it is the
-        least useful thing in the row;
-     2. .nav-compact on the bar: icons only except the active tab (the rule is
-        shared with the bottom bar, below), with tighter tabs;
-     3. .nav-tighter on the header: the "Bindarr" wordmark goes, the logo mark
-        stays (a phone turned sideways with a large font needs this);
-     4. nothing more: the bar's hidden-scrollbar overflow-x is the last resort. */
+/* How much room the tabs need depends on the font scale, the language and whether the
+   admin tab is there, none of which a media query can see: App.jsx measures the bar
+   and adds .nav-compact when they do not fit. Icons only, then, except the active tab
+   (the rule is shared with the bottom bar, below), with tighter tabs. */
 @media (min-width: 769px) {
-  .app-header.nav-tight .header-greeting,
-  .app-header.nav-tighter .logo-text {
-    display: none !important;
-  }
-
   .nav-tabs.nav-compact {
     gap: 0.25rem;
   }
@@ -1374,15 +1450,6 @@ button, input, select, textarea {
 .header-tab-btn[aria-current="page"] {
   border-color: var(--accent-red);
   color: var(--text-primary);
-}
-
-/* A phone's header holds the logo and up to three buttons; the greeting is the
-   first thing to give up its room (the username is in Settings). Device mode's
-   "on this device" note has one button beside it and stays. */
-@media (max-width: 480px) {
-  .header-greeting.header-user {
-    display: none !important;
-  }
 }
 
 /* Dashboard Grid Cards */
@@ -3497,6 +3564,18 @@ button, input, select, textarea {
   main {
     margin-top: 0.25rem !important;
   }
+  /* The app's own has a second row, for the search box. */
+  .app-header--main {
+    flex-wrap: wrap;
+    gap: 0.35rem 0.6rem;
+  }
+  .app-header--main .logo-section {
+    margin-right: auto;
+  }
+  .app-header--main .finder {
+    order: 1;
+    flex: 1 0 100%;
+  }
 }
 
 .sub-nav-tabs {
@@ -3530,6 +3609,7 @@ button, input, select, textarea {
 
 /* Storage pane switcher (mobile): strict fixed 42px height grid container so the bounding box and buttons never scale vertically */
 .storage-pane-tabs {
+  top: var(--header-h, 0px) !important; /* it sticks, below the header */
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   align-items: center;

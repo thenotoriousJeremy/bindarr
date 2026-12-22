@@ -9,6 +9,7 @@ import { I18nProvider } from './utils/i18n.jsx'
 import { reloadForStaleBuild } from './utils/chunkReload.js'
 import './fonts.css' // self-hosted; see public/fonts/README.md
 import './index.css'
+import './finder.css' // the search box and its results page
 
 // Vite raises this for every dynamic import that fails — a view, a locale, the
 // name dictionaries. In a tab left open across an upgrade that is a chunk the

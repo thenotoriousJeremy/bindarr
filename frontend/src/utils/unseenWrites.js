@@ -11,10 +11,12 @@ import { isWriteMethod } from './offline.js';
 // refetched: it is on screen and keeps its own state.
 
 // Writes that change nothing another tab shows: signing in or out, a scan
-// match, a placement suggestion, an export, a test notification.
+// match, a placement suggestion, an export, a test notification, reading copies by
+// their ids.
 const READ_ONLY_WRITES = [
   /^\/api\/auth\//,
   /^\/api\/scan-match(\/|$)/,
+  /^\/api\/collection\/lookup$/,
   /^\/api\/locations\/[^/]+\/recommend(-batch)?$/,
   /^\/api\/export(\/|$)/,
   /^\/api\/notifications\/channels\/[^/]+\/test$/,

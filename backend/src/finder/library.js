@@ -59,7 +59,8 @@ function otherNames(game, row) {
 
 // Scryfall lists Magic's names without saying which matter, and "bolt" means
 // Lightning Bolt. So the most played ones (magicStaples.json, most played first, from
-// Scryfall's EDHREC order) count as more cards than they are here: 150 down to 1.
+// Scryfall's EDHREC order) have a weight, 150 down to 1, and count as that many more
+// cards than they are here.
 let played = null;
 function playedWeight(name) {
   if (!played) {
@@ -74,6 +75,8 @@ function playedWeight(name) {
 function put(lib, r, listed) {
   const known = lib.byId.get(r.id);
   if (known) { if (!listed) known.listed = false; return; }
+  const both = lib.fronts.get(r.name);
+  if (both && both.name !== r.name) lib.index.rename(both, r.name);
   const entry = lib.index.add(r.name, otherNames(lib.game, r));
   const row = {
     id: r.id, entry, set: bareSet(r.set_id), no: r.number == null ? '' : String(r.number), key: numberKey(r.number),
@@ -122,13 +125,25 @@ async function readCards(lib) {
 }
 
 // Cards nobody has looked at yet; from a source that lists names only, the names.
+//
+// Scryfall lists a card with two faces by both ("Delver of Secrets // Insectile
+// Aberration"), while such a card is kept by its front, and a split one ("Fire // Ice")
+// is not. Which it is shows once a card of it is here; until then the front finds the
+// same entry, unless it is a card of its own. `ref` is what Scryfall calls it.
 async function readList(lib) {
   const rows = await db.all(
     `SELECT ref AS id, name, printed_name, set_id, number, language, looked_at FROM card_name_list WHERE game = ?`, [lib.game]
   );
+  const listed = new Set(rows.map(r => r.name));
   for (const r of rows) {
     if (r.set_id) { put(lib, r, true); continue; }
-    const entry = lib.index.add(r.name, [], playedWeight(r.name));
+    const weight = playedWeight(r.name);
+    const [front, back] = r.name.split(' // ');
+    const two = !!back && !listed.has(front);
+    const entry = two && lib.index.get(front) ? lib.index.add(front, [r.name], weight) : lib.index.add(r.name, two ? [front] : [], weight);
+    if (two) lib.fronts.set(front, entry);
+    entry.ref = r.name;
+    entry.weight = weight;
     entry.listed = true;
     entry.lookedAt = r.looked_at ? Date.parse(`${r.looked_at.replace(' ', 'T')}Z`) : 0;
   }
@@ -176,7 +191,7 @@ const MAGIC_KINDS = { colorless: { value: '', label: 'Colorless' }, multicolor: 
 
 async function build(game) {
   const lib = {
-    game, index: createNameIndex(), rows: [], byId: new Map(), sets: [], setOf: new Map(), setNames: new Map(),
+    game, index: createNameIndex(), rows: [], byId: new Map(), fronts: new Map(), sets: [], setOf: new Map(), setNames: new Map(),
     kinds: new Map(), rarities: new Map(), seenTypes: new Set(), seen: 0, listed: 0, setsAt: 0, builtAt: Date.now(),
   };
   if (game === 'mtg') for (const [key, kind] of Object.entries(MAGIC_KINDS)) lib.kinds.set(key, kind);

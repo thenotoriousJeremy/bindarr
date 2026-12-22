@@ -19,6 +19,8 @@ export const TAB_PATHS = {
   sealed: 'sealed',
   settings: 'settings',
   admin: 'admin',
+  // The search box's results. Not on the bar: "See all" in the box opens it.
+  find: 'find',
 };
 
 // Tabs with a sub-view, and what each of its segments may be. Sets takes
@@ -34,6 +36,31 @@ const PARAM_PATTERNS = {
 // How many of a tab's segments are required.
 const PARAM_REQUIRED = { sets: 2 };
 
+// A search is a typed line, which may hold a slash ("199/165"), and many proxies
+// refuse %2F in a path. So it is the one sub-view kept in the query string:
+// /find?game=pokemon&q=charizard+holo&in=mine&sort=cheap
+const FIND_SCOPES = ['all', 'mine', 'wanted'];
+const FIND_SORTS = ['best', 'new', 'cheap', 'dear', 'name', 'added'];
+const known = (list, value) => (list.includes(value) ? value : list[0]);
+
+// { game, q, scope, sort } <-> that query, with whatever is the default left out.
+// No line, no param: the page with nothing asked yet.
+export function findParam({ game, q, scope, sort } = {}) {
+  const line = String(q || '').trim().slice(0, 200);
+  if (!line) return null;
+  const out = new URLSearchParams();
+  if (/^[a-z]{2,20}$/.test(game || '')) out.set('game', game);
+  out.set('q', line);
+  if (known(FIND_SCOPES, scope) !== 'all') out.set('in', scope);
+  if (known(FIND_SORTS, sort) !== 'best') out.set('sort', sort);
+  return out.toString();
+}
+
+export function parseFindParam(param) {
+  const p = new URLSearchParams(param || '');
+  return { game: p.get('game'), q: p.get('q') || '', scope: known(FIND_SCOPES, p.get('in')), sort: known(FIND_SORTS, p.get('sort')) };
+}
+
 const TAB_BY_SEGMENT = Object.fromEntries(Object.entries(TAB_PATHS).map(([tab, seg]) => [seg, tab]));
 
 // '/decks/12' -> { tab: 'deckbuilder', param: '12' }; '/' -> dashboard.
@@ -47,6 +74,7 @@ export function parseRoute(path) {
   if (parts.length === 0) return { tab: 'dashboard', param: null };
   const tab = TAB_BY_SEGMENT[parts[0]];
   if (!tab || tab === 'dashboard') return null;
+  if (tab === 'find') return parts.length > 1 ? null : { tab, param: findParam(parseFindParam(/\?([^#]*)/.exec(path)?.[1])) };
   if (parts.length === 1) return { tab, param: null };
   const patterns = PARAM_PATTERNS[tab];
   const rest = parts.slice(1);
@@ -55,11 +83,16 @@ export function parseRoute(path) {
 }
 
 // The inverse: routePath('deckbuilder', 12) -> '/decks/12'. A multi-segment
-// param is given joined ('pokemon/sv1') or as an array.
+// param is given joined ('pokemon/sv1') or as an array; a search as findParam's
+// query or as what that takes.
 export function routePath(tab, param = null) {
   const seg = TAB_PATHS[tab];
   if (seg == null) return '/';
   const base = `/${seg}`;
+  if (tab === 'find') {
+    const query = param && typeof param === 'object' ? findParam(param) : param;
+    return query ? `${base}?${query}` : base;
+  }
   if (param == null || param === '' || !PARAM_PATTERNS[tab]) return base;
   const parts = Array.isArray(param) ? param.filter(p => p != null && p !== '') : String(param).split('/');
   return `${base}/${parts.map(p => encodeURIComponent(String(p))).join('/')}`;
@@ -89,6 +122,14 @@ export function stripBase(pathname, base = '/') {
 
 export function withBase(path, base = '/') {
   return base.replace(/\/+$/, '') + path;
+}
+
+// The app path of the browser's address: with its query only for a search, the one
+// route whose query is part of it.
+export function appPath(pathname, search = '', base = '/') {
+  const path = stripBase(pathname, base);
+  const route = parseRoute(path + search);
+  return route && route.tab === 'find' ? routePath('find', route.param) : path;
 }
 
 // A deep link opened while signed out is kept here through the login screen

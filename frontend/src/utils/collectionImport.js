@@ -17,6 +17,16 @@ export function importFormatFor(fileName) {
   return 'csv';
 }
 
+// The same for pasted text, which has no name to go by: a collection export starts
+// with a bracket, a table's first line has at least two of its separators, and
+// anything else is a list of cards, one to a line.
+export function formatOfText(text) {
+  const [first = ''] = String(text || '').trim().split(/\r?\n/);
+  if (/^[[{]/.test(first)) return 'json';
+  if (/^\d+x?\s/i.test(first)) return 'manabox';
+  return [',', ';', '\t'].some(mark => first.split(mark).length > 2) ? 'csv' : 'manabox';
+}
+
 export function readFileText(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

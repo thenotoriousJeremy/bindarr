@@ -19,7 +19,7 @@ const world = (names, { sets, kindNames, finishes, places = [], tags = [], rarit
   return {
     index,
     ctx: {
-      isWord: index.isWord, isWholeWord: index.isWholeWord, isPhrase: index.isPhrase,
+      isWord: index.isWord, isWholeWord: index.isWholeWord, isPhrase: index.isPhrase, isName: index.isName,
       sets, kinds: kinds(kindNames), finishes, places: named(places), tags: named(tags),
       rarities: new Map(rarities.map(r => [fold(r), [r]])),
       years: (y) => (y === '2023' ? ['sv03.5', 'sv03'] : []),
@@ -39,7 +39,7 @@ const POKEMON = world([
     set('151', ['MEW', 'sv03.5'], ['sv03.5']), set('Base Set', ['BS', 'base1'], ['base1']), set('Base Set 2', ['B2', 'base4'], ['base4']),
     set('Surging Sparks', ['SSP', 'sv08'], ['sv08']), set('Prismatic Evolutions', ['PRE', 'sv08.5'], ['sv08.5']), set('Evolving Skies', ['EVS', 'swsh7'], ['swsh7']),
     set('Obsidian Flames', ['OBF', 'sv03'], ['sv03']), set('Fossil', ['FO', 'base3'], ['base3']), set('Team Rocket', ['TR', 'base5'], ['base5']),
-    set('Sword & Shield', ['SSH', 'swsh1'], ['swsh1']),
+    set('Sword & Shield', ['SSH', 'swsh1'], ['swsh1']), set('FireRed & LeafGreen', ['RG', 'ex6'], ['ex6']),
   ],
   kindNames: ['Fire', 'Water', 'Psychic', 'Dragon', 'Colorless'],
   finishes: ['Normal', 'Holofoil', 'Reverse Holofoil', '1st Edition', 'Promo'],
@@ -233,6 +233,10 @@ reads(GALAXY, [['r2-d2', 'r2 d2'], ['bb-8', 'bb 8'], ['sor 12', '[set Spark of R
 assert.strictEqual(parseLine('151', POKEMON.ctx).both.name, '151');
 assert.strictEqual(parseLine('mew 151', POKEMON.ctx).both, null);
 
+// A type typed whole is that type, not the start of a set's name; more of the name is
+// the set again.
+reads(POKEMON, [['151 fire', '[set 151] [kind Fire]'], ['firered', '[set FireRed & LeafGreen]'], ['slabs', '[grade]'], ['graded gengar', '[grade] gengar']], { filters: true });
+
 // Other ways to read a line are offered as lines of their own.
 const also = (w, line) => parseLine(line, w.ctx).also.map(a => `${a.k}: ${a.text}`);
 assert.deepStrictEqual(also(POKEMON, 'team rocket'), ['set: set:"team rocket"']);
@@ -240,7 +244,16 @@ assert.deepStrictEqual(also(POKEMON, 'fossil holo'), ['set: set:fossil holo']);
 assert.deepStrictEqual(also(POKEMON, 'fire over $20'), ['kind: type:fire over $20']);
 assert.deepStrictEqual(also(POKEMON, 'mew 151'), ['no: mew #151']);
 assert.deepStrictEqual(also(MAGIC, 'bolt foil'), ['fin: bolt finish:foil']);
+const CANDY = world([['Rare Candy', 9]], { sets: [], kindNames: [], finishes: [], rarities: ['Rare'] });
+assert.deepStrictEqual(also(CANDY, 'rare'), ['rar: rarity:rare']);
 assert.deepStrictEqual(also(POKEMON, 'charizard'), []);
+
+// A whole card name in quotes is that card alone; quotes round anything else are words.
+const exactly = (line) => { const p = parseLine(line, MAGIC.ctx); return [p.exact, MAGIC.index.match(p.words, p.exact).map(m => m.entry.name), p.chips.map(c => c.val), p.also.length]; };
+assert.deepStrictEqual(exactly('"lightning bolt"'), [true, ['Lightning Bolt'], [], 0]);
+assert.deepStrictEqual(exactly('"Foil" m10'), [true, ['Foil'], ['Magic 2010'], 0], 'a card, whatever else the word means');
+assert.deepStrictEqual(exactly('"lightning"'), [false, ['Lightning Bolt', 'Lightning Greaves', 'Lightning Helix', 'Lightning Strike'], [], 0]);
+assert.deepStrictEqual(exactly('"sol ring" bolt'), [false, [], [], 0]);
 
 // Taking a filter off gives the line without the words it was read from.
 const line = 'Charizard 151 Holo over $5';

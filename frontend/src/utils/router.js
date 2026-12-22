@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { createNavHistory } from './navHistory';
-import { parseRoute, routePath, stripBase, withBase, rememberIntended, clearIntended, takeIntended } from './routes';
+import { parseRoute, routePath, appPath, withBase, rememberIntended, clearIntended, takeIntended } from './routes';
 
 // The app's router: a small store over the History API (no react-router). The
 // URL is the source of truth for which tab is shown and what is open inside the
@@ -18,7 +18,7 @@ export function getNav() {
   return nav;
 }
 
-const readPath = () => stripBase(window.location.pathname, BASE);
+const readPath = () => appPath(window.location.pathname, window.location.search, BASE);
 
 let current = readPath();
 const lastPathByTab = {};

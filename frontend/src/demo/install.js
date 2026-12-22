@@ -3,6 +3,8 @@
 // read-only tour of the real UI. Only bundled when VITE_DEMO is set (see
 // main.jsx guard) so production/mobile builds carry none of this.
 
+import { demoFind } from './find.js';
+
 // Route = '/api/' + fixture basename with '_' -> '/'. Capture filenames were
 // chosen so this mapping is exact: stats_history -> /api/stats/history,
 // locations_43_compartments -> /api/locations/43/compartments, etc.
@@ -32,6 +34,14 @@ window.fetch = (input, opts = {}) => {
   const path = (url.replace(/^https?:\/\/[^/]+/, '').split('?')[0].replace(/\/+$/, '')) || '/';
 
   if (method === 'GET' && routes[path]) return Promise.resolve(json(routes[path]));
+  if (method === 'GET' && path.startsWith('/api/find')) {
+    const found = demoFind(path, new URLSearchParams(url.split('?')[1]), { collection: routes['/api/collection'], locations: routes['/api/locations'] });
+    return Promise.resolve(json(found || {}));
+  }
+  // Said where + and − are, rather than counting a card that is not kept.
+  if (method !== 'GET' && /^\/api\/collection(\/\d+)?$/.test(path)) {
+    return Promise.resolve(json({ error: 'Demo mode: changes are not saved.' }, 403));
+  }
 
   if (method === 'POST' && path === '/api/notes') {
     const body = opts.body ? JSON.parse(opts.body) : {};
@@ -75,7 +85,7 @@ function banner() {
   el.id = 'demo-banner';
   el.innerHTML =
     '<span><strong>Demo</strong> &mdash; sample data, nothing you change is saved. '
-    + 'Live features (card scanner, add/search, import &amp; export, price sync) are disabled.</span>'
+    + 'Live features (card scanner, adding cards, import &amp; export, price sync) are disabled.</span>'
     + '<button aria-label="Dismiss">×</button>';
   el.style.cssText =
     'position:fixed;left:0;right:0;bottom:0;z-index:9999;display:flex;gap:1rem;'

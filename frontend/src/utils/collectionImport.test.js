@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   importFormatFor, unmatchedCsv, rowsLeftOut, importBody, importChoices, copiesToImport, cleanMapping, mappingComplete,
-  IMPORT_APPS, EXPORT_APPS, appName,
+  IMPORT_APPS, EXPORT_APPS, appName, formatOfText,
 } from './collectionImport.js';
 
 test('the extension picks the import format', () => {
@@ -12,6 +12,17 @@ test('the extension picks the import format', () => {
   // A spreadsheet saved as CSV, or no extension at all: the CSV mappers sort it out.
   assert.equal(importFormatFor('cards'), 'csv');
   assert.equal(importFormatFor(undefined), 'csv');
+});
+
+test('pasted text is told apart by its first line', () => {
+  assert.equal(formatOfText('{"cards": []}'), 'json');
+  assert.equal(formatOfText('  [\n {"name": "Sol Ring"}]'), 'json');
+  assert.equal(formatOfText('Name,Set,Number\nSol Ring,C21,263'), 'csv');
+  assert.equal(formatOfText('Name\tSet\tNumber'), 'csv');
+  assert.equal(formatOfText('1 Sol Ring (C21) 263\n4 Lightning Bolt (2X2) 117'), 'manabox');
+  assert.equal(formatOfText('4x Kozilek, the Great Distortion, foil'), 'manabox', 'a count first is a list, commas or not');
+  assert.equal(formatOfText('Charizard ex'), 'manabox');
+  assert.equal(formatOfText(''), 'manabox');
 });
 
 // A preview, as POST /api/import answers one: two cards found, one row that could

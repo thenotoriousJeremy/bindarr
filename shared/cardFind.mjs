@@ -164,6 +164,7 @@ const called = (list, p) => {
 //   isWord(w)       some card name of the game has a word starting with w
 //   isWholeWord(w)  ... has exactly this word
 //   isPhrase(p)     some card name starts with these words
+//   isName(p)       these words are a whole card name
 //   sets            [{ name, key, codes, ids }]: key is fold(name), codes lower case
 //   places, tags    [{ id, name, key }] the user's boxes, binders and tags
 //   kinds           Map: folded word -> { value, label }  (fire, blue, amethyst)
@@ -179,12 +180,13 @@ const called = (list, p) => {
 //   chips  [{ k, v, val, at }]  k: set no year fin cond lang kind rar over under st loc
 //          tag grade syntax; val is what to show, at the pieces it was read from
 //   words  folded words to find in names; wordAt their pieces
+//   exact  the words are one whole card name in quotes: that card and no other
 //   bad    [{ text, at, code, params }] filters that could not be read; the rest applies
 //   also   [{ k, val, text }] another way to read it, as a line of its own
 //   both   the set a lone number is also the name of ("151")
 export function parseLine(text, ctx, { filters = false, setNumbers = true } = {}) {
   const src = splitLine(text).slice(0, 40);
-  const out = { src, chips: [], words: [], wordAt: [], bad: [], also: [], both: null };
+  const out = { src, chips: [], words: [], wordAt: [], exact: false, bad: [], also: [], both: null };
   if (isWholeQuery(src.join(' '))) {
     out.chips.push({ k: 'syntax', v: src.join(' '), val: src.join(' '), at: src.map((_, i) => i) });
     return out;
@@ -194,6 +196,8 @@ export function parseLine(text, ctx, { filters = false, setNumbers = true } = {}
   const tk = src.flatMap((raw, s) => {
     if (KEYWORD.test(raw) || COMPARE.test(raw) || /^[-!]["\p{L}\p{N}]/u.test(raw)) return [{ t: '', s, raw, op: true }];
     const said = unquote(raw);
+    const name = /^".+"$/.test(raw) && ctx.isName(fold(said));
+    if (name) return fold(said).split(' ').map(t => ({ t, s, raw: said, name }));
     if (NUMBER.test(said)) return [{ t: fold(said.split('/')[0]), s, raw: said, num: true }];
     return fold(said).split(' ').filter(Boolean).map(t => ({ t, s, raw: said }));
   });
@@ -235,7 +239,9 @@ export function parseLine(text, ctx, { filters = false, setNumbers = true } = {}
     const coded = setsCoded(w);
     if (coded.length && (sure || filters || !ctx.isWord(w))) return [1, coded];
     if (!sure && (w.length < 4 || num || (!filters && ctx.isWord(w)))) return null;
-    return longest(i, 6, p => (p.length > (sure ? 1 : 3) ? some(called(ctx.sets, p)) : null));
+    const begun = longest(i, 6, p => (p.length > (sure ? 1 : 3) ? some(called(ctx.sets, p)) : null));
+    // "151 fire" is the Fire cards of 151, not FireRed & LeafGreen as well.
+    return begun && begun[0] === 1 && !sure && ctx.kinds.has(w) ? null : begun;
   };
   const putSet = (i, l, hits, said) => {
     // A set has a name per language and one id, and an id per source and one name.
@@ -332,6 +338,7 @@ export function parseLine(text, ctx, { filters = false, setNumbers = true } = {}
     const { t: w, raw, num } = tk[i];
     const next = plain(i + 1) ? tk[i + 1].t : '';
     let hit;
+    if (tk[i].name) return asWords(i, tk.filter(x => x.s === tk[i].s).length);
 
     // A number that is also a set, alone in the box: both (the caller shows both).
     if (tk.length === 1 && /^\d+$/.test(raw)) [out.both = null] = setsExactly(w);
@@ -354,13 +361,13 @@ export function parseLine(text, ctx, { filters = false, setNumbers = true } = {}
       if (!taken(w) || i + l >= tk.length) return l;
     }
 
-    // psa 10, bgs 9.5, graded. "Ace" and "tag" are words, so they need the grade.
+    // psa 10, bgs 9.5, graded, slabs. "Ace" and "tag" are words, so they need the grade.
     if (own(GRADERS, w)) {
       const grade = /^\d{1,2}(\.5)?$/.test(next) && Number(next) <= 10 ? Number(next) : null;
       if (grade != null) return chip(i, 2, 'grade', { grader: GRADERS[w], grade }, `${GRADERS[w]} ${grade}`);
       if (!/^(ace|tag)$/.test(w) && !taken(w)) return chip(i, 1, 'grade', { grader: GRADERS[w], grade: null }, GRADERS[w]);
     }
-    if (w === 'graded' && !taken(w)) return chip(i, 1, 'grade', { grader: null, grade: null }, '');
+    if (/^(graded|slabs?)$/.test(w) && !taken(w)) return chip(i, 1, 'grade', { grader: null, grade: null }, '');
 
     // R2-D2, 1996 World Champion: a name, not a number.
     if (num && !filters && (hit = longest(i, 6, p => p.includes(' ') && ctx.isPhrase(p)))) return asWords(i, hit[0]);
@@ -395,21 +402,23 @@ export function parseLine(text, ctx, { filters = false, setNumbers = true } = {}
     i += used;
   }
 
+  out.exact = tk.some(x => x.name) && new Set(out.wordAt).size === 1;
+
   // What the line could mean instead, each as a line to press.
   const offer = (k, val, said, at) => {
     if (out.also.length < 2) out.also.push({ k, val, text: src.map((p, s) => (s === at[0] ? said : at.includes(s) ? null : p)).filter(p => p != null).join(' ') });
   };
-  if (!filters && out.words.length && out.words.length <= 6) {
+  if (!filters && !out.exact && out.words.length && out.words.length <= 6) {
     const [set] = setsExactly(out.words.join(' '));
     if (set) offer('set', set.name, `set:${quote(set.name.toLowerCase())}`, out.wordAt);
     out.words.forEach((w, i) => {
       const at = [out.wordAt[i]];
       if (out.wordAt.filter(s => s === at[0]).length > 1) return;
-      const kind = ctx.kinds.get(w);
       const [one] = set ? [] : setsExactly(w);
-      if (kind) offer('kind', kind.label, `type:${quote(w)}`, at);
-      else if (one) offer('set', one.name, `set:${quote(w)}`, at);
+      if (ctx.kinds.has(w)) offer('kind', ctx.kinds.get(w).label, `type:${w}`, at);
+      else if (one) offer('set', one.name, `set:${w}`, at);
       else if (finishOf(w)) offer('fin', finishOf(w), `finish:${w}`, at);
+      else if (rarityOf(w)) offer('rar', rarityOf(w)[0], `rarity:${w}`, at);
       else if (own(STATES, w) && w.length > 3) offer('st', STATES[w], `is:${w}`, at);
     });
   }
@@ -489,6 +498,13 @@ export function createNameIndex() {
     return entry;
   }
 
+  // Call an entry by another name. The one it had still finds it.
+  function rename(entry, name) {
+    byName.set(name, entry);
+    entry.name = name;
+    return add(name, [], 0);
+  }
+
   const words = () => sorted || (sorted = [...posts.keys()].sort());
   // Where in a sorted list the strings starting with `p` begin.
   function lowest(list, p) {
@@ -499,11 +515,9 @@ export function createNameIndex() {
   }
   const isWord = (w) => { const all = words(); const at = lowest(all, w); return at < all.length && all[at].startsWith(w); };
   const isWholeWord = (w) => posts.has(w);
-  function isPhrase(p) {
-    const all = phrases || (phrases = entries.flatMap(e => e.keys).sort());
-    const at = lowest(all, p);
-    return at < all.length && all[at].startsWith(p);
-  }
+  const nameFrom = (p) => { const all = phrases || (phrases = entries.flatMap(e => e.keys).sort()); return all[lowest(all, p)] || ''; };
+  const isPhrase = (p) => nameFrom(p).startsWith(p);
+  const isName = (p) => p !== '' && nameFrom(p) === p;
   function having(w) {
     const found = new Set();
     const all = words();
@@ -514,8 +528,8 @@ export function createNameIndex() {
   }
 
   // The entries that have every word: [{ entry, rank }], best first, then the names
-  // most cards have.
-  function match(said) {
+  // most cards have. `exact`: only the one that is called just that.
+  function match(said, exact = false) {
     if (!said.length) return [];
     let hits = null;
     for (const w of [...said].sort((a, b) => b.length - a.length)) {
@@ -530,6 +544,7 @@ export function createNameIndex() {
       out = entries.filter(e => e.keys.some(k => { const flat = k.replace(/ /g, ''); return said.every(w => flat.includes(w)); }))
         .map(entry => ({ entry, rank: 6 }));
     }
+    if (exact) out = out.filter(x => x.rank === 0);
     return out.sort((a, b) => a.rank - b.rank || b.entry.n - a.entry.n || (a.entry.name < b.entry.name ? -1 : 1));
   }
 
@@ -584,7 +599,7 @@ export function createNameIndex() {
   }
 
   return {
-    add, match, near, corrected, complete, isWord, isWholeWord, isPhrase,
+    add, rename, match, near, corrected, complete, isWord, isWholeWord, isPhrase, isName,
     get: (name) => byName.get(name) || null, // the entry of exactly this name
     get size() { return entries.length; },
   };

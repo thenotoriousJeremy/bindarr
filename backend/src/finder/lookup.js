@@ -6,14 +6,17 @@
 //
 //   - A Pokémon card known from TCGdex's list has no price, rarity or set yet: the few
 //     on screen are filled in.
-//   - Scryfall lists Magic's names only: the printings of the name being looked at, and
-//     for a line with filters ("bolt m10", "t:goblin c:r") the cards that fit it.
+//   - Scryfall lists Magic's names only: the printings of the name being looked at, a
+//     picture for the others on screen, and for a line with filters ("bolt m10",
+//     "t:goblin c:r") the cards that fit it. Some filters (f:modern) only it can answer:
+//     which cards it named is remembered with the look-up.
 //   - A Pokémon source without a list (pokemontcg.io, pokemontcgapi.com): the search.
 'use strict';
 const db = require('../db');
 const cardApi = require('../utils/cardApi');
 const languages = require('../utils/languages');
 const pokemonProvider = require('../utils/pokemonProvider');
+const { cacheNormalizedCards } = require('../utils/cardCache');
 const { start: inBackground } = require('../utils/backgroundWork');
 
 const KEEP_MS = 10 * 60 * 1000;
@@ -23,7 +26,7 @@ const AT_ONCE = 6;
 const RUNNING_MOST = 40;
 const PAGE = 175;                             // Scryfall's own
 
-const asked = new Map(); // key -> { state: 'running' | 'done' | 'failed', at, total, code }
+const asked = new Map(); // key -> { state: 'running' | 'done' | 'failed', at, total, code, of, ids }
 
 const fresh = (rec) => rec && (rec.state === 'running' || Date.now() - rec.at < (rec.state === 'failed' ? FAILED_MS : KEEP_MS));
 
@@ -44,10 +47,10 @@ function start(jobs) {
   for (const job of jobs) {
     if (fresh(asked.get(job.key))) continue;
     if ([...asked.values()].filter(r => r.state === 'running').length >= RUNNING_MOST) return;
-    const rec = { state: 'running', at: Date.now(), total: null, code: null };
+    const rec = { state: 'running', at: Date.now(), total: null, code: null, of: job.of, ids: null };
     asked.set(job.key, rec);
     inBackground(`look-up: ${job.key.slice(0, 40)}`, () => turn(job.run)).then(
-      (total) => { rec.state = 'done'; rec.total = Number.isFinite(total) ? total : null; },
+      (found) => { rec.state = 'done'; rec.total = found?.total ?? null; rec.ids = found?.ids || null; },
       (error) => { rec.state = 'failed'; Object.assign(rec, codeOf(error)); console.warn(`Search look-up failed (${job.key.slice(0, 80)}): ${error.message}`); }
     ).finally(() => { rec.at = Date.now(); });
   }
@@ -66,6 +69,18 @@ function stateOf(jobs) {
 }
 const totalOf = (job) => { const rec = job && asked.get(job.key); return fresh(rec) ? rec.total : null; };
 
+// The cards Scryfall named for a line so far, in whatever order or number: `asked` once
+// it has answered at all, `whole` when that was all of them.
+function fitting(reading, lang, usd) {
+  const of = lineOf(reading, lang, usd);
+  const recs = [...asked.values()].filter(r => of && r.of === of && fresh(r));
+  const done = recs.filter(r => r.ids);
+  return {
+    ids: done.flatMap(r => r.ids), whole: done.some(r => r.total == null || r.ids.length >= r.total),
+    asked: !of || recs.some(r => r.state !== 'running'),
+  };
+}
+
 // ---------------------------------------------------------------- the look-ups
 
 // Everything about cards the list only names. `cards` are the ones on screen.
@@ -82,14 +97,28 @@ const fill = (cards) => cards.filter(c => c.incomplete && cardApi.isTcgdexId(c.i
 function printings(entry, lang) {
   if (entry.lookedAt && Date.now() - entry.lookedAt < PRINTINGS_MS) return [];
   const code = languages.toCode(lang);
+  const name = entry.ref || entry.name;
   return [{
-    key: `name|${code}|${entry.name}`,
+    key: `name|${code}|${name}`,
     run: async () => {
-      const { cards } = await require('../scryfallApi').searchCards({ name: entry.name, allPrints: true, lang: code, scope: 'internet' });
+      const { cards } = await require('../scryfallApi').searchCards({ name, allPrints: true, lang: code, scope: 'internet' });
       if (!cards.length) throw new Error('UPSTREAM_UNAVAILABLE');
       if (code !== 'en') return;
       entry.lookedAt = Date.now();
-      await db.run(`UPDATE card_name_list SET looked_at = CURRENT_TIMESTAMP WHERE game = 'mtg' AND language = 'English' AND ref = ?`, [entry.name]);
+      await db.run(`UPDATE card_name_list SET looked_at = CURRENT_TIMESTAMP WHERE game = 'mtg' AND language = 'English' AND ref = ?`, [name]);
+    },
+  }];
+}
+
+// A picture for each Magic name nothing is known of yet: one question for all of them.
+function pictures(entries) {
+  const names = entries.filter(e => e.listed && !e.rows?.length).map(e => e.ref);
+  if (!names.length) return [];
+  return [{
+    key: `pictures|${names.join('|')}`,
+    run: async () => {
+      const { cards } = await require('../scryfallApi').bulkFetchByIdentifier(names.map(name => ({ name })));
+      await cacheNormalizedCards(cards, 'mtg');
     },
   }];
 }
@@ -104,7 +133,7 @@ function scryfallQuery(reading, usd) {
   const of = (k) => reading.chips.filter(c => c.k === k);
   for (const at of new Set(reading.wordAt)) {
     const said = reading.src[at].replace(/["()]/g, '').trim();
-    if (said) parts.push(/^[\p{L}\p{N}]+$/u.test(said) ? said : `"${said}"`);
+    if (said) parts.push(reading.exact ? `!"${said}"` : /^[\p{L}\p{N}]+$/u.test(said) ? said : `"${said}"`);
   }
   const sets = [...new Set(of('set').flatMap(c => c.v.ids))];
   if (sets.length > 12) return null;
@@ -122,20 +151,33 @@ function scryfallQuery(reading, usd) {
   return parts.length ? parts.join(' ') : null;
 }
 
-// The cards that fit a Magic line with filters, as many pages of them as are looked at.
-function magicLine(reading, lang, usd, upTo = 1) {
-  const query = scryfallQuery(reading, usd);
-  if (!query) return [];
-  const chosen = reading.chips.find(c => c.k === 'lang');
-  const code = languages.toCode(chosen ? chosen.v[0] : lang);
+// The order Scryfall sends a page of results in, so that the first pages are the ones
+// the order asked for begins with.
+const ORDER = {
+  best: 'order:released', new: 'order:released', name: 'order:name', cheap: 'order:usd direction:asc', dear: 'order:usd direction:desc',
+};
+
+const codeFor = (reading, lang) => { const chosen = reading.chips.find(c => c.k === 'lang'); return languages.toCode(chosen ? chosen.v[0] : lang); };
+function lineOf(reading, lang, usd) {
+  const line = scryfallQuery(reading, usd);
+  return line && `${codeFor(reading, lang)}|${line}`;
+}
+
+// The cards that fit a Magic line with filters, as many pages of them as are looked at:
+// every printing, or with `once` one of each card, the most played first.
+function magicLine(reading, lang, usd, { upTo = 1, sort = 'best', once = false } = {}) {
+  const line = scryfallQuery(reading, usd);
+  if (!line) return [];
+  const query = `${line}${/\border:/.test(line) ? '' : ` ${once && sort === 'best' ? 'order:edhrec' : ORDER[sort] || ORDER.best}`}${once && !/\bunique:/.test(line) ? ' unique:cards' : ''}`;
+  const code = codeFor(reading, lang);
   const page = (n) => ({
     key: `line|${code}|${n}|${query}`,
+    of: `${code}|${line}`,
     run: async () => {
-      // A name is syntax here too, so that everything goes as one query.
-      const syntax = await require('../utils/scryfallSyntax').forSearch(/[:=<>]|^-|[()"]/.test(query) ? query : `(${query})`);
+      const syntax = await require('../utils/scryfallSyntax').forSearch(query);
       if (!syntax) return null;
-      const { total } = await require('../scryfallApi').searchCards({ syntax, lang: code, scope: 'internet', page: n, limit: PAGE });
-      return total;
+      const { cards, total } = await require('../scryfallApi').searchCards({ syntax, lang: code, scope: 'internet', page: n, limit: PAGE });
+      return { total, ids: cards.map(c => c.id) };
     },
   });
   const first = page(1);
@@ -156,8 +198,7 @@ async function pokemonSearch(ask, reading, found) {
     key: `search|${provider}|${ask.lang}|${name}|${sets.join(',')}|${number}`,
     run: async () => {
       const api = await cardApi.apiForGame('pokemon', ask.lang);
-      const { total } = await api.searchCards({ name, number, set: sets.join(','), scope: 'internet', lang: ask.lang, apiKey: ask.user.tcg_api_key, page: 1, limit: 60 });
-      return total;
+      return { total: (await api.searchCards({ name, number, set: sets.join(','), scope: 'internet', lang: ask.lang, apiKey: ask.user.tcg_api_key, page: 1, limit: 60 })).total };
     },
   }];
 }
@@ -166,4 +207,4 @@ async function pokemonSearch(ask, reading, found) {
 const reset = () => asked.clear();
 const settled = async () => { while ([...asked.values()].some(r => r.state === 'running')) await new Promise(r => setTimeout(r, 5)); };
 
-module.exports = { start, stateOf, totalOf, fill, printings, magicLine, pokemonSearch, scryfallQuery, reset, settled };
+module.exports = { PAGE, start, stateOf, totalOf, fitting, fill, printings, pictures, magicLine, pokemonSearch, scryfallQuery, reset, settled };

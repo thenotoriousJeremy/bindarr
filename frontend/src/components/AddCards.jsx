@@ -1,4 +1,4 @@
-import { memo, useState, useEffect, lazy, Suspense } from 'react';
+import { memo, useState, useEffect, useLayoutEffect, lazy, Suspense } from 'react';
 import { Camera, Search, Award, Plus, ArrowLeftRight, Upload, PackageOpen } from 'lucide-react';
 import CameraScanner from './CameraScanner';
 import CardSearch from './CardSearch';
@@ -7,7 +7,7 @@ import { useT } from '../utils/i18n';
 import { isDeviceMode } from '../apiBase';
 import { lazyWithReload } from '../utils/lazyWithReload';
 import { preconGames } from '../utils/games';
-import { importFormatFor, readFileText } from '../utils/collectionImport';
+import ImportListDialog from './ImportListDialog';
 
 // Device mode only, so a server-mode build never loads the download manager.
 const DeviceScanSetup = lazy(() => import('./DeviceScanSetup'));
@@ -17,37 +17,26 @@ const PreconImportModal = lazyWithReload(() => import('./PreconImportModal'));
 const ImportPreviewModal = lazyWithReload(() => import('./ImportPreviewModal'));
 
 // A whole list at once, for someone who came here to add cards and has them
-// written down already: the same file import and precon picker Settings has
-// (people looked for them here, not there). A card list only; a full backup is
-// restored from Settings, since it replaces rather than merges. The file is
-// previewed first and imported only once the person confirms.
-function ImportShortcuts({ showToast, onDataChanged }) {
+// written down already: the same import and precon picker Settings has (people
+// looked for them here, not there). A card list only; a full backup is restored
+// from Settings, since it replaces rather than merges. The list is previewed first
+// and imported only once the person confirms. `dialog` is which of the two is open
+// ('import', 'precon' or null).
+function ImportShortcuts({ dialog, setDialog, showToast, onDataChanged }) {
   const { t } = useT();
-  const [showPrecons, setShowPrecons] = useState(false);
   const [importFile, setImportFile] = useState(null);
   const showPrecon = preconGames().length > 0;
-
-  const handleFile = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    e.target.value = '';
-    let data;
-    try {
-      data = await readFileText(file);
-    } catch {
-      showToast(t('settings.errReadFile'));
-      return;
-    }
-    setImportFile({ name: file.name, format: importFormatFor(file.name), data });
-  };
 
   const linkStyle = { display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem', padding: '0.3rem 0.65rem', cursor: 'pointer', margin: 0 };
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
-      {showPrecons && (
+      {dialog === 'precon' && (
         <Suspense fallback={null}>
-          <PreconImportModal onClose={() => setShowPrecons(false)} showToast={showToast} onImported={onDataChanged} />
+          <PreconImportModal onClose={() => setDialog(null)} showToast={showToast} onImported={onDataChanged} />
         </Suspense>
+      )}
+      {dialog === 'import' && (
+        <ImportListDialog onClose={() => setDialog(null)} onRead={(list) => { setDialog(null); setImportFile(list); }} showToast={showToast} />
       )}
       {importFile && (
         <Suspense fallback={null}>
@@ -55,13 +44,12 @@ function ImportShortcuts({ showToast, onDataChanged }) {
         </Suspense>
       )}
       <span>{t('addCards.haveList')}</span>
-      <label className="btn btn-secondary" style={linkStyle} title={t('addCards.importFileHint')}>
+      <button type="button" className="btn btn-secondary" style={linkStyle} title={t('addCards.importFileHint')} onClick={() => setDialog('import')}>
         <Upload size={14} />
         <span>{t('addCards.importFile')}</span>
-        <input type="file" accept=".csv,.txt" onChange={handleFile} style={{ display: 'none' }} />
-      </label>
+      </button>
       {showPrecon && (
-        <button type="button" className="btn btn-secondary" style={linkStyle} title={t('precon.hint')} onClick={() => setShowPrecons(true)}>
+        <button type="button" className="btn btn-secondary" style={linkStyle} title={t('precon.hint')} onClick={() => setDialog('precon')}>
           <PackageOpen size={14} />
           <span>{t('precon.open')}</span>
         </button>
@@ -85,6 +73,8 @@ function AddCards({
   showToast,
   setActiveTab,
   initialMode = 'scan',
+  addLaunch,
+  onAddLaunchHandled,
   transferLaunch,
   transferHistoryFocus,
   onInitialOfferHandled,
@@ -100,9 +90,24 @@ function AddCards({
     transferLaunch || transferHistoryFocus ? 'transfers' : 'add'
   ));
 
+  const [dialog, setDialog] = useState(null);
+  const [rapid, setRapid] = useState(0);
+
   useEffect(() => {
     if (transferLaunch || transferHistoryFocus) setSection('transfers');
   }, [transferLaunch, transferHistoryFocus]);
+
+  // One of the header's "+ Add" ways (AddMenu.jsx), or the search box's camera. The
+  // form it leads to stays as it is; before paint, so the last one does not show.
+  useLayoutEffect(() => {
+    if (!addLaunch) return;
+    const { way } = addLaunch;
+    setSection('add');
+    if (way === 'scan' || way === 'slab') setMode(way);
+    if (way === 'rapid') { setMode('search'); setRapid(n => n + 1); }
+    if (way === 'import' || way === 'precon') setDialog(way);
+    onAddLaunchHandled();
+  }, [addLaunch, onAddLaunchHandled]);
 
   // Demo build has no backend: the camera scanner and live card search can't
   // work, so show a notice instead of a broken UI.
@@ -178,7 +183,7 @@ function AddCards({
             </div>
           </div>
 
-          <ImportShortcuts showToast={showToast} onDataChanged={onDataChanged || onAddSuccess} />
+          <ImportShortcuts dialog={dialog} setDialog={setDialog} showToast={showToast} onDataChanged={onDataChanged || onAddSuccess} />
 
           <div>
             {mode === 'scan' && active && (deviceMode ? (
@@ -190,7 +195,7 @@ function AddCards({
             ) : (
               <CameraScanner onAddSuccess={onAddSuccess} showToast={showToast} setActiveTab={setActiveTab} />
             ))}
-            {mode === 'search' && <CardSearch onAddSuccess={onAddSuccess} onDataChanged={onDataChanged} showToast={showToast} setActiveTab={setActiveTab} />}
+            {mode === 'search' && <CardSearch startRapid={rapid} onAddSuccess={onAddSuccess} onDataChanged={onDataChanged} showToast={showToast} setActiveTab={setActiveTab} />}
             {mode === 'slab' && <SlabLookup onAddSuccess={onAddSuccess} showToast={showToast} />}
           </div>
         </>

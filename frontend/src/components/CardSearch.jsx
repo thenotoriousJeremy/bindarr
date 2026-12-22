@@ -1,29 +1,24 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { Search, Plus, X, ShieldAlert, Check, MousePointerClick, Zap, Undo2, Maximize2 } from 'lucide-react';
+import { Search, Plus, ShieldAlert, Check, MousePointerClick, Zap, Undo2 } from 'lucide-react';
 import Price from './Price';
-import { resolveCardPrice } from '../utils/resolveCardPrice';
-import CardEntryFields from './CardEntryFields';
-import FinishQuantities from './FinishQuantities';
-import CardImageZoom from './CardImageZoom';
+import AddCardDialog from './AddCardDialog';
 import ScryfallSyntaxHelp from './ScryfallSyntaxHelp';
 import { checkSearchSyntax, syntaxErrorText } from '../utils/scryfallSyntax';
-import { translateJapaneseName, POKEMON_EN_TO_JP, getCardDisplayName, loadNameDictionaries, hasJapaneseText } from '../utils/langHelper';
+import { translateJapaneseName, POKEMON_EN_TO_JP, loadNameDictionaries, hasJapaneseText } from '../utils/langHelper';
 import { useMultiSelect } from '../utils/useMultiSelect';
 import { CONDITIONS, getPrintings, conditionLabel, printingLabel } from '../utils/cardOptions';
-import { MAX_COPIES, guessPrinting, initialFinishCounts, finishAdds, copiesIn, leadFinish, mergeAddResults, finishSummary } from '../utils/addFlow';
+import { MAX_COPIES } from '../utils/addFlow';
 import { parseRapidEntry, rapidSuffixHints, SUFFIX_NAMES } from '../utils/rapidEntry';
-import { addedUndo, undoToast } from '../utils/undo';
-import { loadStoredUser } from '../utils/storedUser';
-import { langName, isEnglish, displayName, translatedName, setReference, setCode, getLanguagesForGame, isLanguageSupported } from '../utils/languages';
+import { langName, isEnglish, displayName, translatedName, setReference, getLanguagesForGame, isLanguageSupported } from '../utils/languages';
 import { defaultGame, gameOptions, showGamePicker, gameLabel } from '../utils/games';
 import CardImage from './CardImage';
 import AddToListSelect from './AddToListSelect';
 import WishlistHeart, { AddSelectedToWishlist } from './WishlistHeart';
 import { useT } from '../utils/i18n';
-import { onActivateKey, useEscape } from '../utils/a11y';
+import { onActivateKey } from '../utils/a11y';
 import RiotNotice from './RiotNotice';
 import { apiErrorText } from '../utils/apiError';
-import { LatestRequest, isAbortError, sendJson } from '../utils/request';
+import { LatestRequest, isAbortError } from '../utils/request';
 import SelectionBar, { BarDivider } from './SelectionBar';
 import PreconMatches from './PreconMatches';
 
@@ -42,7 +37,8 @@ const SEARCH_ERRORS = {
 const CATALOGUE_RETRY_MS = 10000;
 const cataloguePending = (res) => res.headers?.get('X-Catalogue-Pending') === '1';
 
-function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
+// `startRapid` counts the times rapid entry was asked for from elsewhere.
+function CardSearch({ startRapid = 0, onAddSuccess, onDataChanged, showToast, setActiveTab }) {
   const { t } = useT();
   const [query, setQuery] = useState('');
   const [numberQuery, setNumberQuery] = useState('');
@@ -93,6 +89,17 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
   const [rapidBusy, setRapidBusy] = useState(false);
   const [rapidLog, setRapidLog] = useState([]);
   const rapidInputRef = useRef(null);
+  const setInputRef = useRef(null);
+  // It needs a set before it can take numbers.
+  const setPinned = !!setCodeQuery.trim();
+  const openRapid = () => {
+    setRapidMode(true);
+    setTimeout(() => (setPinned ? rapidInputRef : setInputRef).current?.focus(), 0);
+  };
+  useEffect(() => {
+    if (startRapid) openRapid();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once each time it is asked for
+  }, [startRapid]);
 
   // Filter states
   const [filterRarity, setFilterRarity] = useState('');
@@ -100,30 +107,15 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
   const [filterSupertype, setFilterSupertype] = useState('');
   const [sortBy, setSortBy] = useState('relevance');
 
-  // Drawer states
-  const [selectedCard, setSelectedCard] = useState(null);
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [isFullScreen, setIsFullScreen] = useState(false);
+  // The card whose add form is open.
+  const [opened, setOpened] = useState(null);
 
-  // Form states. `quantity` and `printing` are the rapid and bulk bars' copies and
-  // finish; the drawer counts copies per finish instead (`finishCounts`,
-  // FinishQuantities), so one add can be two normal and a reverse holo.
+  // The rapid and bulk bars' copies, finish, condition and language.
   const [quantity, setQuantity] = useState(1);
   const [condition, setCondition] = useState('Near Mint');
   const [printing, setPrinting] = useState('Normal');
-  const [finishCounts, setFinishCounts] = useState({});
-  // The drawer's add is running (a ref for the guard, state for the button).
-  const drawerBusy = useRef(false);
-  const [drawerAdding, setDrawerAdding] = useState(false);
-  const [language, setLanguage] = useState('English');
-  // Blank means "not said": the server then records what the copy is worth that
-  // day as its price paid (the owner's default), where a 0 would say it was free.
-  const [purchasePrice, setPurchasePrice] = useState('');
-  const [grader, setGrader] = useState('Raw');
-  const [grade, setGrade] = useState('');
-  const [certNumber, setCertNumber] = useState('');
-  // What the blank price field will be filled with, as its placeholder.
-  const paidPlaceholder = loadStoredUser()?.default_price_paid === false ? '0.00' : t('addFlow.paidDefault');
+  // The copy being added is almost always in the language just searched.
+  const language = langName(searchLang);
   // The finishes this game's cards come in: the only ones the bars offer.
   const gameFinishes = getPrintings(game);
 
@@ -161,11 +153,7 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
   // dropped. Leaving the screen aborts whatever is still running.
   const searchReq = useRef(null);
   if (!searchReq.current) searchReq.current = new LatestRequest();
-  // The same rule for the quick-add drawer's language switch: picking German
-  // then Japanese quickly must end on the Japanese printing.
-  const printingReq = useRef(null);
-  if (!printingReq.current) printingReq.current = new LatestRequest();
-  useEffect(() => () => { searchReq.current.cancel(); printingReq.current.cancel(); }, []);
+  useEffect(() => () => searchReq.current.cancel(), []);
 
   // pageNum > 1 appends to the existing results instead of replacing them.
   const runSearch = async (pageNum, size = pageSize) => {
@@ -511,29 +499,6 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
     }
   };
 
-  const handleLanguageChange = async (newLang) => {
-    setLanguage(newLang);
-    if (!selectedCard) return;
-    const req = printingReq.current.begin();
-    try {
-      const targetGame = selectedCard.game || game;
-      const resp = await fetch(`/api/cards/${encodeURIComponent(selectedCard.id)}/printing?lang=${encodeURIComponent(newLang)}&game=${encodeURIComponent(targetGame)}`, { signal: req.signal });
-      if (resp.ok) {
-        const localized = await resp.json();
-        if (!req.isLatest()) return;
-        if (localized && localized.id) {
-          setSelectedCard(prev => (prev ? { ...prev, ...localized, language: newLang } : { ...localized, language: newLang }));
-          return;
-        }
-      }
-    } catch (e) {
-      if (isAbortError(e)) return;
-      console.warn('Could not switch to localized printing:', e);
-    }
-    if (!req.isLatest()) return;
-    setSelectedCard(prev => (prev ? { ...prev, language: newLang } : prev));
-  };
-
   const handleGameChange = (newGame) => {
     setGame(newGame);
     setSyntaxError(null);
@@ -543,148 +508,21 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
     if (!finishes.includes(printing)) setPrinting(finishes[0]);
     if (!isLanguageSupported(newGame, searchLang)) {
       setSearchLang('en');
-      setLanguage(langName('en'));
     }
   };
 
-  const openQuickAdd = (card) => {
-    setSelectedCard(card);
-    setPurchasePrice('');
-    // The card itself knows which printing it is, so the copy is recorded in that
-    // language rather than defaulting to English and needing a manual correction.
-    setLanguage(card.language || langName(searchLang));
-    // One copy of the finish the rarity suggests; the steppers add the others.
-    const cardGame = card.game || game;
-    setFinishCounts(initialFinishCounts(cardGame, guessPrinting(card, cardGame)));
-
-    setIsDrawerOpen(true);
+  // The add form for one card (AddCardDialog), and the copies it added or took back
+  // counted on the card's tile.
+  const openQuickAdd = (card) => setOpened(card.game ? card : { ...card, game });
+  const countCopies = ({ card, copies }, sign) => {
+    setCards(prev => prev.map(c => (c.id === card.id ? { ...c, owned_qty: Math.max(0, (c.owned_qty || 0) + sign * copies) } : c)));
+    onAddSuccess();
   };
 
-  const closeDrawer = () => {
-    // A language lookup still running must not reopen the card it was for.
-    printingReq.current.cancel();
-    setIsDrawerOpen(false);
-    setIsFullScreen(false);
-    setSelectedCard(null);
-    setFinishCounts({});
-    setCondition('Near Mint');
-    // Back to the searched language, not hard-coded English: someone adding a run
-    // of Japanese cards should not have to re-pick it for every card.
-    setLanguage(langName(searchLang));
-    setPurchasePrice('');
-    setGrader('Raw');
-    setGrade('');
-    setCertNumber('');
-  };
-  useEscape(isDrawerOpen, closeDrawer);
-
-  // The drawer's card: its game decides the finishes offered, and the price shown
-  // is the first finish being added.
-  const drawerGame = selectedCard?.game || game;
-  const drawerFinish = leadFinish(finishCounts, drawerGame, guessPrinting(selectedCard, drawerGame));
-  const drawerCopies = copiesIn(finishCounts);
   // The rapid bar's reminder of the letters this game takes (123f, 123r...).
   const rapidHints = rapidSuffixHints(game, (p) => gameFinishes.find(f => f.value === p)?.label)
     .map(h => `${h.letter} = ${printingLabel(t, h.printing, game)}`)
     .join(', ');
-
-  // The drawer's add: one request per finish with a count above 0, in turn, each
-  // filed against the copies before it. Undo deletes every copy it made. One add
-  // at a time: a second click while the requests run would add everything twice.
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!selectedCard || drawerBusy.current) return;
-    drawerBusy.current = true;
-    setDrawerAdding(true);
-    try {
-      await addFromDrawer();
-    } finally {
-      drawerBusy.current = false;
-      setDrawerAdding(false);
-    }
-  };
-
-  const addFromDrawer = async () => {
-    const card = selectedCard;
-    const cardGame = card.game || game;
-    const adds = finishAdds(finishCounts, cardGame);
-    if (adds.length === 0) { showToast(t('addFlow.noCopies')); return; }
-    const cert = certNumber.trim();
-    // A cert number names one slab; the server would refuse the second finish.
-    if (grader !== 'Raw' && cert && copiesIn(finishCounts) > 1) { showToast(t('addFlow.certOneCopy')); return; }
-    const paid = String(purchasePrice ?? '').trim();
-
-    const done = [];
-    const results = [];
-    let failure = null;
-    for (const add of adds) {
-      try {
-        const { data } = await sendJson('/api/collection', 'POST', {
-          card_id: card.id,
-          quantity: add.quantity,
-          condition,
-          printing: add.printing,
-          language,
-          // Left out when blank, so the owner's default applies (see above).
-          purchase_price: paid === '' ? undefined : parseFloat(paid),
-          location_id: null,
-          grader,
-          grade: grade === '' ? null : parseFloat(grade),
-          cert_number: cert || null
-        });
-        done.push(add);
-        results.push(data || {});
-      } catch (err) {
-        console.error(err);
-        failure = err;
-        break;
-      }
-    }
-
-    // A rejected cert number (already in the collection) explains itself; the
-    // generic message would send the user back to re-type a correct number.
-    const why = failure ? apiErrorText(t, failure.body, failure.body ? 'search.errAddDb' : 'search.errSave') : null;
-    if (done.length === 0) { showToast(why); return; }
-
-    const name = displayName(card);
-    const added = mergeAddResults(results);
-    const copies = copiesIn(Object.fromEntries(done.map(a => [a.printing, a.quantity])));
-    const place = added.placement?.label || null;
-    const qty = copies > 1 ? `${copies}× ` : '';
-    const finishes = finishSummary(done, (p) => printingLabel(t, p, cardGame));
-    let message;
-    // Each copy is filed on its own; one with no room stays in Unsorted (`unplaced`).
-    if (failure) message = t('addFlow.addedThenFailed', { name, finishes, error: why });
-    else if (place && added.unplaced > 0) message = t('scan.addedSomeUnplaced', { qty, name, place, count: added.unplaced });
-    else if (!place && added.container_full) message = t('scan.addedFullPlain', { name });
-    else if (done.length > 1) message = t('addFlow.addedFinishes', { name, finishes });
-    else message = t('search.addedToCollection', { name });
-    setCards(prev => prev.map(c => (c.id === card.id ? { ...c, owned_qty: (c.owned_qty || 0) + copies } : c)));
-    showToast(message, undoToast(addedUndo(added.ids), {
-      showToast, t,
-      onDone: () => {
-        setCards(prev => prev.map(c => (c.id === card.id ? { ...c, owned_qty: Math.max(0, (c.owned_qty || 0) - copies) } : c)));
-        onAddSuccess();
-      },
-    }));
-
-    // Trigger confetti for rare/valuable cards!
-    const rarity = (card.rarity || '').toLowerCase();
-    const price = card.price_trend || 0;
-    // Loaded on first use, not with the view: most adds never need it.
-    if (rarity.includes('holo') || rarity.includes('secret') || rarity.includes('ultra') || price > 10) {
-      import('canvas-confetti')
-        .then(({ default: confetti }) => confetti({
-          particleCount: 150,
-          spread: 80,
-          origin: { y: 0.6 }
-        }))
-        .catch(() => { /* decoration only */ });
-    }
-
-    onAddSuccess(); // Update stats
-    closeDrawer();
-  };
 
   return (
     <div>
@@ -743,9 +581,6 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
                 onChange={(e) => {
                   const code = e.target.value;
                   setSearchLang(code);
-                  // The copy being added is almost always in the language just
-                  // searched, so make that the entry default instead of English.
-                  setLanguage(langName(code));
                   // Set codes do not carry across languages (JP has sets the West
                   // never got), so a stale code would search a set that is not there.
                   setSetCodeQuery('');
@@ -767,6 +602,7 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
               <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{t('search.sets')}</label>
               <input
+                ref={setInputRef}
                 type="text"
                 className="input-control"
                 list="known-set-codes"
@@ -790,11 +626,7 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
             <button
               type="button"
               className={`btn ${rapidMode ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => {
-                const next = !rapidMode;
-                setRapidMode(next);
-                if (next) setTimeout(() => rapidInputRef.current?.focus(), 0);
-              }}
+              onClick={() => (rapidMode ? setRapidMode(false) : openRapid())}
               title={t('search.rapidHint')}
               style={{ flex: '0 1 auto' }}
             >
@@ -1140,96 +972,9 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
         </div>
       )}
 
-      {/* Drawer Dialog Backdrop */}
-      {/* Pointer-only dismissal; Esc is the keyboard twin (useEscape above). */}
-      <div role="presentation" className={`drawer-backdrop ${isDrawerOpen ? 'open' : ''}`} onClick={closeDrawer}></div>
-
-      {/* Quick Add Drawer Sheet */}
-      <div className={`quick-add-drawer ${isDrawerOpen ? 'open' : ''}`}>
-        {selectedCard && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
-              <div style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
-                <h3 style={{ color: 'var(--text-strong)', fontSize: '1.25rem', margin: 0, wordBreak: 'break-word' }}>{t('search.addCardTitle')}</h3>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '0.25rem 0 0 0', wordBreak: 'break-word' }}>
-                  {getCardDisplayName(selectedCard.name, language, selectedCard.printed_name, selectedCard.game || game)}
-                  {translatedName(selectedCard) && <span style={{ color: 'var(--text-muted)' }}> ({translatedName(selectedCard)})</span>}
-                  {' '}({selectedCard.set_name}
-                  {/* Code only where the set name isn't readable to an English speaker. */}
-                  {!isEnglish(selectedCard.language) && setCode(selectedCard) ? ` / ${setCode(selectedCard)}` : ''}
-                  {' • '}#{selectedCard.number})
-                </p>
-              </div>
-              <button type="button" className="btn btn-secondary btn-icon-only" onClick={closeDrawer} aria-label={t('common.close')} style={{ borderRadius: '50%', flexShrink: 0 }}>
-                <X size={18} />
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', background: 'rgba(255, 255, 255, 0.02)', padding: '0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)', width: '100%', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden' }}>
-              {/* Tap the art to enlarge, same as the collection inspector. */}
-              <div
-                role="button"
-                tabIndex={0}
-                aria-label={t('inspector.fullScreen')}
-                onClick={() => setIsFullScreen(true)}
-                onKeyDown={onActivateKey(() => setIsFullScreen(true))}
-                title={t('inspector.zoomHint')}
-                style={{ position: 'relative', flexShrink: 0, cursor: 'pointer', lineHeight: 0 }}
-              >
-                <CardImage card={selectedCard} style={{ width: '75px', aspectRatio: 0.718, objectFit: 'cover', borderRadius: 'var(--radius-sm)', boxShadow: '0 4px 10px rgba(0,0,0,0.3)' }} />
-                <div style={{
-                  position: 'absolute', bottom: '4px', right: '4px',
-                  background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(6px)',
-                  padding: '2px 4px', borderRadius: '4px', color: '#fff',
-                  display: 'flex', alignItems: 'center', pointerEvents: 'none',
-                  border: '1px solid rgba(255,255,255,0.15)'
-                }}>
-                  <Maximize2 size={11} />
-                </div>
-              </div>
-              <div style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('search.tcgMarketPrice', { printing: printingLabel(t, drawerFinish, drawerGame) })}</div>
-                <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--accent-yellow)', overflow: 'hidden', textOverflow: 'ellipsis' }}><Price value={resolveCardPrice(selectedCard, drawerFinish)} currency={selectedCard.price_currency} /></div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('search.rarityLabel')} <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{selectedCard.rarity}</span></div>
-              </div>
-            </div>
-
-            <form onSubmit={handleSubmit} style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
-              {/* Copies per finish in place of one quantity and one finish, so a
-                  normal and a reverse holo of the same card are one add. */}
-              <div style={{ marginBottom: '1.25rem' }}>
-                <FinishQuantities game={drawerGame} counts={finishCounts} onChange={setFinishCounts} card={selectedCard} />
-              </div>
-              <CardEntryFields
-                showQuantity={false} showPrinting={false}
-                purchasePrice={purchasePrice} condition={condition} language={language}
-                onPurchasePrice={setPurchasePrice} onCondition={setCondition} onLanguage={handleLanguageChange}
-                pricePlaceholder={paidPlaceholder}
-                game={drawerGame}
-                grader={grader} grade={grade} certNumber={certNumber}
-                onGrader={setGrader} onGrade={setGrade} onCertNumber={setCertNumber}
-              />
-
-              <div className="quick-add-footer" style={{ marginTop: '1.25rem', paddingTop: '1rem' }}>
-                <div className="quick-add-footer-actions">
-                  <button type="button" className="btn btn-secondary" onClick={closeDrawer}>{t('common.cancel')}</button>
-                  <WishlistHeart card={selectedCard} showToast={showToast} variant="button" size={14} />
-                  <AddToListSelect cardIds={[selectedCard.id]} game={drawerGame} showToast={showToast} />
-                  <button type="submit" className="btn btn-primary" disabled={drawerCopies === 0 || drawerAdding}>
-                    {drawerAdding ? t('search.adding') : t('addFlow.addCopies', { count: drawerCopies })}
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        )}
-      </div>
-
-      {/* Outside the drawer on purpose: .quick-add-drawer is transformed, and a
-          transformed ancestor becomes the containing block for position:fixed,
-          which would trap this overlay inside the drawer instead of the page. */}
-      {isFullScreen && selectedCard && (
-        <CardImageZoom card={selectedCard} onClose={() => setIsFullScreen(false)} />
+      {opened && (
+        <AddCardDialog key={opened.id} card={opened} start={{ condition, language }} showToast={showToast}
+          onClose={() => setOpened(null)} onAdded={(added) => countCopies(added, 1)} onUndone={(undone) => countCopies(undone, -1)} />
       )}
     </div>
   );

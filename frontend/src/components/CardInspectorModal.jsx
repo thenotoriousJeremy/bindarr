@@ -21,6 +21,7 @@ import { onActivateKey } from '../utils/a11y';
 import { useT } from '../utils/i18n';
 import { undoToast, historyUndo } from '../utils/undo';
 import StackCopies from './StackCopies';
+import { isOffline } from '../utils/offline';
 import SellCopiesDialog from './SellCopiesDialog';
 import CopyHistory from './CopyHistory';
 import TagPicker from './TagPicker';
@@ -272,9 +273,12 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
   };
 
   // The full rows of a stack's copies, for the copies panel and for knowing which
-  // fields they disagree on. One request for all of them (POST /collection/lookup).
+  // fields they disagree on. One request for all of them (POST /collection/lookup),
+  // and none offline, where `card.copies` has what the opener knows of them.
+  // Copies that could not be read are [], which StackCopies says.
   const loadCopies = async (ids = members) => {
     if (ids.length < 2) { setCopies(null); return null; }
+    if (isOffline() && Array.isArray(card?.copies)) { setCopies(card.copies); return card.copies; }
     try {
       const res = await fetch('/api/collection/lookup', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entry_ids: ids }),
@@ -1163,7 +1167,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
               {/* The copies inside a stack, and the answer to "only one of these is
                   foil": split it off and edit just it. */}
               {isStack && (
-                <StackCopies copies={copies || []} game={activeCard.game || activeCard.supertype} busy={busy}
+                <StackCopies copies={copies} count={members.length} game={activeCard.game || activeCard.supertype} busy={busy}
                   onAdjust={adjustGroup}
                   onEditGroup={(group) => startEdit(group.ids)}
                   onSplit={(ids, n) => startEdit(ids, n)}
@@ -1171,7 +1175,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
               )}
 
               {/* For trade: a toggle on one copy, a count on a stack. */}
-              {isStack && copies && (
+              {isStack && copies?.length > 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                   <span style={{ flex: 1 }}>{t('stack.forTrade', { count: tradeCount, total: copies.length })}</span>
                   <button type="button" className="btn btn-secondary btn-icon-only" disabled={busy || tradeCount === 0} onClick={() => setTradeCount(-1)}

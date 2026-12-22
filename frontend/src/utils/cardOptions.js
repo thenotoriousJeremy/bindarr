@@ -88,10 +88,18 @@ export const conditionShort = (t, condition) => {
   return key ? t(`condition.short.${key}`) : (condition || '');
 };
 
+const printingKey = (printing, game) => PRINTING_KEYS[getPrintings(game).find(p => p.value === printing)?.label || printing];
 export const printingLabel = (t, printing, game) => {
-  const shown = getPrintings(game).find(p => p.value === printing)?.label || printing;
-  const key = PRINTING_KEYS[shown];
+  const key = printingKey(printing, game);
   return key ? t(`printing.${key}`) : (printing || '');
+};
+
+// The finish among other details on one line, where room is short: "Holo", "Reverse",
+// "1st Ed."; the others are short already.
+const SHORTER = new Set(['holofoil', 'reverseHolofoil', 'firstEdition']);
+export const printingShort = (t, printing, game) => {
+  const key = printingKey(printing, game);
+  return SHORTER.has(key) ? t(`printing.short.${key}`) : printingLabel(t, printing, game);
 };
 
 // Grading companies, mirroring the collection.grader CHECK constraint in

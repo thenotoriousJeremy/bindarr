@@ -21,13 +21,15 @@ function placeText(t, copy) {
 // host passes onSell) for copies of that group sold. Below the groups, "Split
 // off" works on the whole stack. This is the answer to "only one of these four is
 // foil": split off 1, make it foil.
-export default function StackCopies({ copies, game, busy, onAdjust, onEditGroup, onSplit, onSell }) {
+// `copies` is null while they are read and [] when they could not be; `expected` is
+// how many there are, known before either.
+export default function StackCopies({ copies, count: expected, game, busy, onAdjust, onEditGroup, onSplit, onSell }) {
   const { t } = useT();
   // The "how many?" question open under a group (or '__all'): for a split, or a sale.
   const [asking, setAsking] = useState(null);
   const [count, setCount] = useState('1');
   const groups = groupCopies(copies);
-  const total = groups.reduce((n, g) => n + g.count, 0);
+  const total = groups.reduce((n, g) => n + g.count, 0) || expected;
 
   const ask = (key, action, max) => {
     setAsking({ key, action });
@@ -68,7 +70,8 @@ export default function StackCopies({ copies, game, busy, onAdjust, onEditGroup,
         )}
       </div>
       {askRow('__all', groups.flatMap(g => g.ids), Math.max(1, total - 1))}
-      {groups.length === 0 && <div className="spinner" style={{ width: 18, height: 18 }} />}
+      {!copies && <div className="spinner" style={{ width: 18, height: 18 }} />}
+      {copies?.length === 0 && <p role="status" style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{t('stack.errCopies')}</p>}
       {groups.map(group => {
         const s = group.sample;
         const graded = s.grader && s.grader !== 'Raw';

@@ -1,5 +1,6 @@
 # Using Bindarr
 
+- [Finding a card](#finding-a-card)
 - [Adding cards](#adding-cards)
 - [Managing your collection](#managing-your-collection)
 - [Importing and exporting](#importing-and-exporting)
@@ -9,7 +10,34 @@
 - [Trades and gifts](#trades-and-gifts)
 - [API access](#api-access)
 
+## Finding a card
+
+The search box at the top of every page looks through one game at a time, chosen on its left. Press `/` to go to it from anywhere. Your own copies come first, with where each one is, then every other card of the game. Magic's cards are listed once each, with their printings beside them.
+
+Type the words in any order:
+
+| Type | Finds |
+| --- | --- |
+| `charizard`, `char ex` | Cards by name; the first letters of each word are enough |
+| `charizard 151`, `bolt m10` | In a set, by name or code |
+| `006`, `006/165`, `151 006` | A collector number |
+| `bolt foil`, `gengar lp`, `mew japanese`, `151 fire`, `double rare 151`, `1999` | A finish, condition, language, type, rarity or year |
+| `under 5`, `over 20` | A price, in your currency |
+| `in kanto binder`, `tag:grail`, `psa 10`, `graded` | A container, a tag, a grade |
+| `mine`, `missing 151`, `wanted`, `for trade`, `duplicates` | What you have, don't have, want, trade, or have twice |
+| `"mew"` | Only cards with exactly that name |
+
+The box shows how it read the line, and a press on a part takes it out. A word that is also part of a card's name counts as the name, and **Or did you mean** beside it has the other meaning. Search terms (`cond<nm`, `paid>5`, see **Finding cards** below) work here too, and for Magic every Scryfall term does, `order:` and `unique:` included.
+
+**+** adds one copy: Near Mint, in the finish the card comes in, or as the line says (`gengar lp reverse`). **Change** in the message that follows opens the copy to edit it. **−** takes one out. Pressing a card opens it.
+
+**See all** opens the results page, with filters by set, rarity and price, three views, and a link of its own to keep. **Wanted** there looks through your wishlist.
+
+The first search in a game fetches the names of all its cards, which takes a few seconds; the box searches what is already there meanwhile. Without a connection it searches your own cards.
+
 ## Adding cards
+
+**+ Add**, at the top of every page, has every way to add cards: the search box, the camera, a run of numbers from one set, a slab's certificate number, a file or a pasted list, a ready-made Magic deck, and sealed product.
 
 **Search & Add.** Open a card from the results. The drawer has − and + for each finish the game has, with that finish's price, so two Normal and one Reverse Holofoil go in with one press. Leave price paid blank and the copies are recorded at that day's value (see **Value** below). The toast has Undo. The scanner's add drawer works the same way.
 
@@ -60,7 +88,7 @@ Terms combine (`cond<nm is:trade`), `-` negates one (`-is:graded`), and `or` and
 
 ## Importing and exporting
 
-**Importing.** **Settings → Import Backup**, or **Have a list?** under Add Cards, reads:
+**Importing.** **Settings → Import Backup**, or **+ Add → A file or a pasted list**, reads:
 
 - a CSV from Moxfield, Archidekt, Deckbox, ManaBox, CardSphere, DeckStats, TappedOut, Dragon Shield, TCGplayer, Dreamborn.ink (Lorcana) or TCG Collector;
 - a ManaBox `.txt` export or other decklist text, or a plain list of names (`1 Sol Ring`, `4 Lightning Bolt (LEA)`);

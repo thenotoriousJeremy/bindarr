@@ -94,7 +94,7 @@ const COPY_IDS = COPIES.map(c => c.id).sort();
 const allBut = (...ids) => COPY_IDS.filter(id => !ids.includes(id));
 
 async function main() {
-  const { looksLikeSyntax, parseQuery, compileFilter, someTerm, QuerySyntaxError, ERROR_CODES } = await import('../../shared/scryfallQuery.mjs');
+  const { looksLikeSyntax, parseQuery, compileFilter, someTerm, splitDirectives, asksPrinting, QuerySyntaxError, ERROR_CODES } = await import('../../shared/scryfallQuery.mjs');
   const ids = (q) => {
     const matches = compileFilter(q, { languages: LANGUAGES });
     return CARDS.filter(c => matches(c)).map(c => c.id).sort();
@@ -185,6 +185,21 @@ async function main() {
   assert.deepStrictEqual(parseQuery('!"Fire // Ice"'), { type: 'name', value: 'Fire // Ice', exact: true, quoted: true });
   assert.strictEqual(someTerm(parseQuery('t:elf (c:g or -lang:ja)'), n => n.keyword === 'lang'), true, 'someTerm looks inside groups and negations');
   assert.strictEqual(someTerm(parseQuery('t:elf c:g'), n => n.keyword === 'lang'), false);
+
+  // Display options apart from what they are typed among, where that can be done.
+  for (const [q, query, directives] of [
+    ['t:goblin order:cmc', 't:goblin', ['order:cmc']],
+    ['unique:art t:goblin or t:elf direction:desc', 't:goblin or t:elf', ['unique:art', 'direction:desc']],
+    ['o:"order:cmc  now" prefer:"oldest" t:elf', 'o:"order:cmc  now" t:elf', ['prefer:"oldest"']],
+    ['order:cmc', '', ['order:cmc']],
+    ['(t:goblin order:cmc) c:r', '(t:goblin order:cmc) c:r', []],
+    ['order:cmc or t:elf', 'order:cmc or t:elf', []],
+    ['lightning bolt', 'lightning bolt', []],
+  ]) { assert.deepStrictEqual(splitDirectives(q), { query, directives }, q); checks++; }
+
+  // About a card whichever printing of it, or about one printing.
+  for (const q of ['t:goblin c:r', 'mv<=2 or pow>4', 'f:modern', 'otag:removal order:cmc', 'is:commander', '-is:permanent', 't:elf unique:cards']) { assert.strictEqual(asksPrinting(parseQuery(q)), false, q); checks++; }
+  for (const q of ['t:goblin set:m10', 'usd<1', 'border:white', 'is:foil', 't:elf (c:g or -a:"rk post")', 'year:2020', 't:elf unique:art']) { assert.strictEqual(asksPrinting(parseQuery(q)), true, q); checks++; }
   checks += 20;
 
   // ---- 4. Syntax that cannot be read is NAMED, never silently empty.

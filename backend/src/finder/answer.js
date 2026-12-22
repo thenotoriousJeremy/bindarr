@@ -37,20 +37,20 @@ async function open({ user, game, q = '', lang = 'en', currency = null }) {
   ]);
   const { index } = lib;
   return {
-    user, game, q: line, lang: code, language: languages.toName(code), lib, named, wanted, money, inUse,
+    user, game, q: line, lang: code, language: languages.toName(code), lib, named, wanted, money, inUse, usd: await usdOf(money.currency),
     list: { state, cards: lib.rows.length },
     apart: games.get(game).finder === 'names',
     ctx: {
-      isWord: index.isWord, isWholeWord: index.isWholeWord, isPhrase: index.isPhrase, sets: lib.sets,
+      isWord: index.isWord, isWholeWord: index.isWholeWord, isPhrase: index.isPhrase, isName: index.isName, sets: lib.sets,
       places: named.places, tags: named.tags, kinds: lib.kinds, rarities: lib.rarities, finishes: games.printingsFor(game),
       years: (y) => (/^\d{4}$/.test(y) ? lib.sets.filter(s => s.date.startsWith(y)).map(s => s.id) : []),
     },
   };
 }
 
-// The reading of the line that finds something, or with words put right, or none:
-// { hit, fix }. hit.found is 0 when nothing does.
-async function understand(ask) {
+// The first reading of the line that finds something, else the first of all, whose
+// `found` is 0.
+async function read(ask) {
   const seen = [];
   let first = null;
   for (const options of READINGS) {
@@ -58,9 +58,16 @@ async function understand(ask) {
     if (seen.some(r => sameReading(r, reading))) continue;
     seen.push(reading);
     const hit = await match.run(ask, reading);
-    if (hit.found) return { hit, fix: null };
+    if (hit.found) return hit;
     first = first || hit;
   }
+  return first;
+}
+
+// That reading, or with words put right, or none: { hit, fix }.
+async function understand(ask) {
+  const first = await read(ask);
+  if (first.found) return { hit: first, fix: null };
   const { reading } = first;
   for (const words of reading.words.length ? ask.lib.index.corrected(reading.words).slice(0, 4) : []) {
     const hit = await match.run(ask, { ...reading, words, chips: [...reading.chips], bad: [...reading.bad] });
@@ -75,6 +82,14 @@ const said = ({ reading }) => ({
   chips: reading.chips.map(({ k, val, at, many, v }) => ({ k, val, at, ...(many ? { many } : {}), ...(k === 'grade' ? v : {}) })),
   bad: reading.bad, also: reading.also,
 });
+
+// Another set or number the line could mean is only worth a press when it finds
+// something. Known for sure where the whole card list is here.
+async function otherReadings(ask, { reading }) {
+  if (ask.apart || ask.list.state !== 'ready') return reading.also;
+  const finds = await Promise.all(reading.also.map(async a => !['set', 'no'].includes(a.k) || (await read({ ...ask, q: a.text })).found > 0));
+  return reading.also.filter((a, i) => finds[i]);
+}
 
 // The user's boxes and decks the line names.
 async function placesNamed(ask, f) {
@@ -103,23 +118,21 @@ function setsNamed(ask, { reading }) {
     .filter(s => s && !seen.has(s.id) && seen.add(s.id)).slice(0, 3);
 }
 
-// How the words could go on, as lines to press: only names that still find something
-// with the rest of the line.
-function hintsFor(ask, { reading, names, list, groups, copies }) {
-  if (!names) return [];
-  let hits = names;
-  if (reading.chips.length) {
-    const live = new Set(list ? list.map(n => n.entry) : groups.flatMap(g => g.map(r => r.entry)));
-    for (const c of copies) live.add(ask.lib.byId.get(c.card_id)?.entry);
-    hits = names.filter(n => live.has(n.entry));
-  }
-  return ask.lib.index.complete(reading.words, hits).map(text => ({ text, line: match.reworded(reading, text) }));
+// How the words could go on, as lines to press. A line that says more than a name has
+// few enough results without them.
+function hintsFor(ask, { reading, names }) {
+  if (!names || reading.chips.length) return [];
+  return ask.lib.index.complete(reading.words, names).map(text => ({ text, line: match.reworded(reading, text) }));
 }
 
-// Cards as rows: how many the user has and whether they want it.
+// Cards as rows: how many the user has (and which copies, to open them) and whether
+// they want it.
 async function withMine(ask, cards) {
-  const have = await mine.owned(ask.user.id, cards.map(c => c.id));
-  return cards.map(card => ({ card, have: have.get(card.id) || 0, want: ask.wanted.get(card.id) || null }));
+  const have = await mine.held(ask.user.id, cards.map(c => c.id));
+  return cards.map((card) => {
+    const own = have.get(card.id);
+    return { card, have: own ? own.n : 0, ...(own ? { entries: own.entries } : {}), want: ask.wanted.get(card.id) || null };
+  });
 }
 
 const usdOf = async (currency) => {
@@ -128,14 +141,18 @@ const usdOf = async (currency) => {
   return (n) => { const usd = convert(n, currency, 'USD', fx); return usd == null ? null : Math.round(usd * 100) / 100; };
 };
 
-// The look-ups that would make this answer more complete.
-async function toLookUp(ask, hit, { cards = [], name = null, page = 0 } = {}) {
+// The look-ups that would make this answer more complete. `cards`, `name` (whose
+// printings are shown) and `names` are what is on screen; on the results page `page` is
+// how many of Scryfall's it takes and `once` says that it has a line for each name.
+async function toLookUp(ask, hit, { cards = [], name = null, names = [], page = 0, sort = 'best', once = !page && !!hit.list && !hit.f.ofPrinting } = {}) {
   const { reading, f } = hit;
   if (f.ownOnly || (!reading.words.length && !reading.chips.length)) return [];
   if (ask.game === 'mtg') {
+    // The names are all here: only what a filter fits, and printings, are not.
     const asks = reading.chips.some(c => !['fin', 'cond', 'st'].includes(c.k));
-    const jobs = asks || page ? lookup.magicLine(reading, ask.lang, await usdOf(ask.money.currency), page || 1) : [];
+    const jobs = asks || (page && !once) ? lookup.magicLine(reading, ask.lang, ask.usd, { upTo: page || 1, sort, once }) : [];
     if (name && ask.list.state !== 'none') jobs.push(...lookup.printings(name, ask.lang));
+    if (ask.list.state !== 'none') jobs.push(...lookup.pictures(names.filter(n => n !== name)));
     return jobs;
   }
   if (ask.game !== 'pokemon') return [];
@@ -157,7 +174,7 @@ async function find(input) {
 
   const stacks = match.stack(hit.copies, ask.lib, hit.names);
   const out = {
-    game: ask.game, q: ask.q, ...said(hit), fix, list: ask.list,
+    game: ask.game, q: ask.q, ...said(hit), also: await otherReadings(ask, hit), fix, list: ask.list,
     hints: fix ? [] : hintsFor(ask, hit),
     have: { copies: stacks.reduce((n, s) => n + s.qty, 0), cards: new Set(stacks.map(s => s.card_id)).size, rows: [] },
     sets: await match.setRows(ask.lib, ask.user, setsNamed(ask, hit)),
@@ -168,9 +185,9 @@ async function find(input) {
   let name = null;
   if (hit.list) {
     // Names on one side, the printings of the first beside them.
-    out.names = await nameRows(ask, hit, limit);
+    out.names = { total: hit.list.length, rows: await nameRows(ask, hit.list.slice(0, limit)) };
     name = hit.list[0]?.entry || null;
-    if (name) out.printings = await printingRows(ask, hit, name, { limit });
+    if (name) out.printings = await printingRows(ask, hit, name, { limit: limit + 2 }); // their rows are lower
   } else {
     const top = stacks.slice(0, have);
     out.have.rows = await match.copyRows(ask.lib, top);
@@ -181,11 +198,13 @@ async function find(input) {
     shown = [...out.have.rows.map(r => r.card), ...cards];
   }
 
-  const jobs = await toLookUp(ask, hit, { cards: shown, name });
+  const jobs = await toLookUp(ask, hit, { cards: shown, name, names: (hit.list || []).slice(0, limit).map(n => n.entry) });
   if (deep) lookup.start(jobs);
   Object.assign(out, lookup.stateOf(jobs));
-  const more = ask.game === 'mtg' && !hit.list ? lookup.totalOf(jobs[0]) : null;
-  if (out.cards && more > out.cards.total) out.cards.total = more;
+  // How many cards fit a filter, Scryfall says; its printings are not the names listed.
+  const more = ask.game === 'mtg' && !(hit.list && f.ofPrinting) ? lookup.totalOf(jobs[0]) : null;
+  const counted = out.names || out.cards;
+  if (more > counted.total) counted.total = more;
   return out;
 }
 
@@ -208,19 +227,19 @@ async function empty(ask, recent = []) {
 
 // ---------------------------------------------------------------- names and printings
 
-async function nameRows(ask, hit, limit) {
-  const top = hit.list.slice(0, limit);
+async function nameRows(ask, top) {
   const ids = top.flatMap(n => (n.entry.rows || []).map(r => r.id));
   const have = await mine.owned(ask.user.id, ids);
-  return {
-    total: hit.list.length,
-    rows: top.map(({ entry, rows }) => ({
-      name: entry.name,
-      // How many there are is known once they have all been fetched.
-      printings: entry.lookedAt || !entry.listed ? new Set((entry.rows || []).filter(r => r.lang === ask.language).map(r => r.id)).size || rows.length : null,
-      have: (entry.rows || []).reduce((n, r) => n + (have.get(r.id) || 0), 0),
-    })),
-  };
+  // A picture beside each name: of the newest printing known.
+  const faceOf = new Map(top.map(({ entry, rows }) => [entry, ([...rows].sort(match.inOrder)[0] || entry.rows?.[0])?.id]));
+  const faces = new Map((await match.cardsOf(ask.lib, [...faceOf.values()].filter(Boolean))).map(c => [c.id, c]));
+  return top.map(({ entry, rows }) => ({
+    name: entry.name,
+    picture: faces.get(faceOf.get(entry))?.image_url || null,
+    // How many there are is known once they have all been fetched.
+    printings: entry.lookedAt ? new Set((entry.rows || []).filter(r => r.lang === ask.language).map(r => r.id)).size || rows.length : null,
+    have: (entry.rows || []).reduce((n, r) => n + (have.get(r.id) || 0), 0),
+  }));
 }
 
 const ORDERS = {
@@ -267,30 +286,53 @@ async function printings(input) {
 
 // ---------------------------------------------------------------- the results page
 
+// The card name the words are, as it is written: "mr mime" is Mr. Mime.
+function nameSaid({ names, reading }) {
+  const line = reading.words.join(' ');
+  return names?.[0]?.rank === 0 ? names[0].entry.texts.find(x => fold(x) === line) || null : null;
+}
+
+// How much of what was found the user has and wants; null while that is not known.
+// `of` is what a stack is counted as one of.
+function theirs(hit, stacks, wanted, of) {
+  if (hit.partly) return { mine: null, cards: null, copies: null, wanted: null };
+  return { mine: stacks.length, cards: new Set(stacks.map(of)).size, copies: stacks.reduce((n, s) => n + s.qty, 0), wanted: countOf(wanted) };
+}
+
 const NARROW = ['set', 'rar', 'over', 'under'];
 const BANDS = [[0, 5], [5, 50], [50, Infinity]];
 
 // page({ user, game, q, scope, sort, offset, limit, ... }): everything a line finds, a
 // page at a time, with what it can be narrowed down to. `scope` is all, mine or wanted.
 async function page(input) {
-  const ask = await open({ ...input });
   const { scope = 'all', sort = 'best', offset = 0, limit = 60, deep = false } = input;
-  const { hit, fix } = await understand({ ...ask, apart: false });
+  const ask = { ...await open(input), valued: scope === 'mine', ownOnly: scope !== 'all' };
+  const { hit, fix } = await understand(ask);
   const { reading, f } = hit;
   const stacks = match.stack(hit.copies, ask.lib, hit.names);
+  // Magic: a line for each card, not one for each of its dozens of printings, unless
+  // the line, or the order, is about printings, or the words are one card's.
+  const one = hit.names && hit.list?.length === 1;
+  const byName = !!hit.list && !one && !f.ofPrinting && !['new', 'cheap', 'dear'].includes(sort);
+  if (byName && scope === 'all') return pageOfNames(ask, { hit, fix, stacks, sort, offset, limit, deep });
 
   // The same line without its set, rarity and price, so that the choices beside the
   // results are the ones there would be, each with its count.
   const wider = { ...reading, chips: reading.chips.filter(c => !NARROW.includes(c.k)), bad: [] };
-  const wide = wider.chips.length === reading.chips.length || f.ownOnly || (!wider.words.length && !wider.chips.length)
-    ? hit : await match.run({ ...ask, apart: false }, wider);
-  const details = await detailsOf(ask, wide.groups, f);
+  let wide = wider.chips.length === reading.chips.length || f.ownOnly || (!wider.words.length && !wider.chips.length)
+    ? hit : await match.run(ask, wider);
+  if (wide.partly) wide = hit; // only Scryfall could say, and it was not asked
+  // Counted are the lines there would be: cards, or among their own their stacks.
+  const counted = scope === 'mine'
+    ? match.stack(wide.copies, ask.lib, null).filter(s => s.row.id).map(s => ({ id: s.card_id, set: s.row.set, worth: s.worth }))
+    : wide.groups.flat().filter(r => scope === 'all' || ask.wanted.has(r.id));
+  const details = await detailsOf(ask, [counted], f);
+  const priceOf = (r) => (scope === 'mine' ? r.worth : details.get(r.id)?.price) || 0;
   const passes = {
     set: (r) => !f.sets || f.sets.has(r.set),
     rar: (r) => !f.rarities.length || f.rarities.includes(details.get(r.id)?.rarity),
-    price: (r) => f.prices.every(({ cmp, amount }) => { const p = details.get(r.id)?.price || 0; return p > 0 && (cmp[0] === '>' ? p > amount : p < amount) || (cmp.length > 1 && p === amount); }),
+    price: (r) => f.prices.every(({ cmp, amount }) => { const p = priceOf(r); return p > 0 && (cmp[0] === '>' ? p > amount : p < amount) || (cmp.length > 1 && p === amount); }),
   };
-  const every = wide.groups.flat();
   const wanted = hit.groups.map(g => g.filter(r => ask.wanted.has(r.id))).filter(g => g.length);
   const groups = scope === 'wanted' ? wanted : hit.groups;
 
@@ -298,7 +340,7 @@ async function page(input) {
   let total;
   let shown;
   if (scope === 'mine') {
-    const list = sort === 'best' ? stacks : [...stacks].sort(byStack(sort, ask, await detailsOf(ask, [stacks.map(s => s.row).filter(r => r.id)], f)));
+    const list = sort === 'best' ? stacks : [...stacks].sort(byStack(sort));
     rows = await match.copyRows(ask.lib, list.slice(offset, offset + limit));
     total = stacks.length;
     shown = rows.map(r => r.card);
@@ -309,25 +351,45 @@ async function page(input) {
     total = countOf(groups);
   }
 
-  const jobs = await toLookUp(ask, hit, { cards: shown, page: scope === 'all' ? Math.ceil((offset + limit * 2) / 175) : 0 });
+  const jobs = await toLookUp(ask, hit, { cards: shown, page: scope === 'all' ? pagesFor(offset + limit * 2) : 0, sort, once: false });
   if (deep) lookup.start(jobs);
   const known = ask.game === 'mtg' ? lookup.totalOf(jobs[0]) || 0 : 0;
-  const all = Math.max(countOf(hit.groups), hit.more ? 0 : known);
+  const all = byName ? hit.list.length : Math.max(countOf(hit.groups), hit.more ? 0 : known);
   return {
-    game: ask.game, q: ask.q, ...said(hit), fix, list: ask.list, scope, sort,
-    totals: { all, mine: stacks.length, copies: stacks.reduce((n, s) => n + s.qty, 0), wanted: countOf(wanted) },
+    game: ask.game, q: ask.q, ...said(hit), name: nameSaid(hit), fix, list: ask.list, scope, sort,
+    unit: ask.apart && !byName ? 'printings' : 'cards', // what `totals.all` counts
+    totals: { all, ...theirs(hit, stacks, wanted, byName ? cardOf : s => s.card_id) },
     total: scope === 'all' ? all : total, more: hit.more, rows,
     sets: await match.setRows(ask.lib, ask.user, setsNamed(ask, hit)),
     facets: {
-      sets: tally(every.filter(r => passes.rar(r) && passes.price(r)), r => r.set)
+      sets: tally(counted.filter(r => passes.rar(r) && passes.price(r)), r => r.set)
         .map(([id, n]) => ({ id, n, name: ask.lib.setOf.get(id)?.name || id, on: !!f.sets && f.sets.has(id) })),
-      rarities: tally(every.filter(r => passes.set(r) && passes.price(r)), r => details.get(r.id)?.rarity)
+      rarities: tally(counted.filter(r => passes.set(r) && passes.price(r)), r => details.get(r.id)?.rarity)
         .map(([value, n]) => ({ value, n, on: f.rarities.includes(value) })),
       prices: BANDS.map(([from, to]) => ({
         from, to: to === Infinity ? null : to,
-        n: every.filter(r => { const p = details.get(r.id)?.price || 0; return passes.set(r) && passes.rar(r) && p > 0 && p >= from && p < to; }).length,
+        n: counted.filter(r => { const p = priceOf(r); return passes.set(r) && passes.rar(r) && p > 0 && p >= from && p < to; }).length,
       })),
     },
+    ...lookup.stateOf(jobs),
+  };
+}
+
+const pagesFor = (rows) => Math.ceil(rows / lookup.PAGE);
+const cardOf = (stack) => stack.row.entry || stack.card_id; // whichever printing of it
+
+async function pageOfNames(ask, { hit, fix, stacks, sort, offset, limit, deep }) {
+  const list = sort === 'name' ? [...hit.list].sort(match.byName) : hit.list;
+  const shown = list.slice(offset, offset + limit);
+  const jobs = await toLookUp(ask, hit, { names: shown.map(n => n.entry), page: pagesFor(offset + limit * 2), sort, once: true });
+  if (deep) lookup.start(jobs);
+  const all = Math.max(list.length, hit.more ? 0 : lookup.totalOf(jobs[0]) || 0);
+  return {
+    game: ask.game, q: ask.q, ...said(hit), name: nameSaid(hit), fix, list: ask.list, scope: 'all', sort, byName: true, unit: 'cards',
+    totals: { all, ...theirs(hit, stacks, hit.groups.map(g => g.filter(r => ask.wanted.has(r.id))), cardOf) },
+    total: all, more: hit.more, rows: await nameRows(ask, shown),
+    sets: await match.setRows(ask.lib, ask.user, setsNamed(ask, hit)),
+    facets: { sets: [], rarities: [], prices: [] }, // of printings, most of which are not known here
     ...lookup.stateOf(jobs),
   };
 }
@@ -351,23 +413,22 @@ function tally(rows, of) {
   return [...n].sort((a, b) => b[1] - a[1]);
 }
 
+// What has no price comes last, whichever way round prices are asked for.
 const nameOf = (r) => r.entry?.name || '';
-function byRow(sort, details) {
-  const price = (r) => details.get(r.id)?.price || 0;
-  if (sort === 'dear') return (a, b) => price(b) - price(a) || match.inOrder(a, b);
-  if (sort === 'cheap') return (a, b) => (price(a) || Infinity) - (price(b) || Infinity) || match.inOrder(a, b);
-  if (sort === 'name') return (a, b) => (nameOf(a) < nameOf(b) ? -1 : nameOf(a) > nameOf(b) ? 1 : 0) || match.inOrder(a, b);
-  return match.inOrder; // newest set first, in the set's order
+function inOrderOf(sort, row, price) {
+  const then = (a, b) => match.inOrder(row(a), row(b)); // newest set first, in the set's order
+  if (sort === 'dear') return (a, b) => price(b) - price(a) || then(a, b);
+  if (sort === 'cheap') return (a, b) => (price(a) || Infinity) - (price(b) || Infinity) || then(a, b);
+  if (sort === 'name') return (a, b) => (nameOf(row(a)) < nameOf(row(b)) ? -1 : nameOf(row(a)) > nameOf(row(b)) ? 1 : 0) || then(a, b);
+  return then;
 }
-function byStack(sort, ask, details) {
-  if (sort === 'added') return (a, b) => b.entries[0] - a.entries[0];
-  const rows = byRow(sort, details);
-  return (a, b) => rows(a.row, b.row);
-}
+const byRow = (sort, details) => inOrderOf(sort, r => r, r => details.get(r.id)?.price || 0);
+const byStack = (sort) => (sort === 'added' ? (a, b) => b.entries[0] - a.entries[0] : inOrderOf(sort, s => s.row, s => s.worth));
 
 // ---------------------------------------------------------------- the other games
 
-// How many cards the words find in each of `others`, asked when a game has none.
+// How many cards the words find in each of `others`, asked when a game has none. A
+// card can be both on the game's list and here in full, so the longer of the two counts.
 async function elsewhere({ user, q, others }) {
   const words = fold(q).split(' ').filter(w => w.length > 1).slice(0, 6);
   if (!words.length || !others.length) return [];
@@ -375,7 +436,7 @@ async function elsewhere({ user, q, others }) {
   const params = words.map(w => `%${w.replace(/[\\%_]/g, '\\$&')}%`);
   const inGames = `game IN (${others.map(() => '?').join(',')})`;
   const rows = await db.all(
-    `SELECT game, SUM(n) AS n FROM (
+    `SELECT game, MAX(n) AS n FROM (
        SELECT game, COUNT(*) AS n FROM card_cache WHERE ${inGames} AND ${like} GROUP BY game
        UNION ALL SELECT game, COUNT(*) FROM card_name_list WHERE ${inGames} AND ${like} GROUP BY game
      ) GROUP BY game`, [...others, ...params, ...others, ...params]

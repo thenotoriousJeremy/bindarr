@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TAB_PATHS, parseRoute, routePath, stripBase, withBase, rememberIntended, takeIntended, clearIntended, setParam, parseSetParam } from './routes.js';
+import { TAB_PATHS, parseRoute, routePath, stripBase, withBase, appPath, rememberIntended, takeIntended, clearIntended, setParam, parseSetParam, findParam, parseFindParam } from './routes.js';
 
 function memoryStorage() {
   const store = new Map();
@@ -47,6 +47,34 @@ test('a set is game/set with an optional language', () => {
   const odd = routePath('sets', setParam({ game: 'mtg', set: 'p 23' }));
   assert.equal(odd, '/sets/mtg/p%2023');
   assert.deepEqual(parseRoute(odd), { tab: 'sets', param: 'mtg/p 23' });
+});
+
+test('a search keeps its line in the query string', () => {
+  const path = routePath('find', { game: 'pokemon', q: ' charizard 199/165 & "base set" ', scope: 'mine', sort: 'cheap' });
+  assert.equal(path, '/find?game=pokemon&q=charizard+199%2F165+%26+%22base+set%22&in=mine&sort=cheap');
+  const { tab, param } = parseRoute(path);
+  assert.equal(tab, 'find');
+  assert.deepEqual(parseFindParam(param), { game: 'pokemon', q: 'charizard 199/165 & "base set"', scope: 'mine', sort: 'cheap' });
+  assert.equal(routePath('find', param), path, 'its param is the query itself');
+  // The defaults are left out, and an unknown value is the default.
+  assert.equal(routePath('find', { game: 'mtg', q: 'bolt', scope: 'all', sort: 'best' }), '/find?game=mtg&q=bolt');
+  assert.deepEqual(parseFindParam('q=bolt&in=theirs&sort=up'), { game: null, q: 'bolt', scope: 'all', sort: 'best' });
+  // Nothing asked yet, and a line of its own language.
+  assert.deepEqual(parseRoute('/find'), { tab: 'find', param: null });
+  assert.deepEqual(parseRoute('/find?game=pokemon&q=+'), { tab: 'find', param: null });
+  assert.equal(parseFindParam(parseRoute('/find?q=リザードン#x').param).q, 'リザードン');
+  assert.equal(parseRoute('/find/charizard'), null);
+  assert.equal(findParam({ q: 'x'.repeat(500) }).length, 'q='.length + 200);
+});
+
+test('the address keeps its query for a search only', () => {
+  assert.equal(appPath('/find', '?q=mew&game=pokemon', '/'), '/find?game=pokemon&q=mew');
+  assert.equal(appPath('/bindarr/find', '?q=mew', '/bindarr/'), '/find?q=mew');
+  assert.equal(appPath('/decks/3', '?x=1', '/'), '/decks/3');
+  assert.equal(appPath('/', '?oidc_code=abc', '/'), '/');
+  const s = memoryStorage();
+  rememberIntended('/find?game=pokemon&q=mew', s);
+  assert.equal(takeIntended(s), '/find?game=pokemon&q=mew', 'a link to a search survives the login screen');
 });
 
 test('trailing slashes, query and hash do not change the route', () => {

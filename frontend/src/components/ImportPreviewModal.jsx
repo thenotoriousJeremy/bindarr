@@ -281,19 +281,20 @@ export function ImportSummary({ preview, picks = {}, onPick, readAs = {}, onRead
   );
 }
 
-// `file` is { name, format, data } (utils/collectionImport readFileText,
-// importFormatFor). onImported runs after cards were written, and after an undo.
+// `file` is { name, format, data, game } (utils/collectionImport readFileText,
+// importFormatFor); `game` is for cards the list names no game for. onImported runs
+// after cards were written, and after an undo.
 export default function ImportPreviewModal({ file, onClose, onImported, showToast }) {
   const { t } = useT();
   // How the file is read: as its header row says (preset ''), as one app's, or by
   // the person's columns (with the game of rows that name none).
-  const [readAs, setReadAs] = useState({ preset: '', mapping: null, game: '' });
+  const [readAs, setReadAs] = useState({ preset: '', mapping: null, game: file.game || '' });
   const [stage, setStage] = useState('loading');
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState(null);
   const [picks, setPicks] = useState({});
   const [draft, setDraft] = useState({});
-  const [draftGame, setDraftGame] = useState(() => defaultGame());
+  const [draftGame, setDraftGame] = useState(() => file.game || defaultGame());
 
   useEffect(() => {
     let cancelled = false;
