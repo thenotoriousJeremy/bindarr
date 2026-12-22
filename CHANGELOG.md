@@ -6,6 +6,16 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+### Changed
+- **The games shown, the default game and the currency follow your account** ([#220](https://github.com/thenotoriousJeremy/bindarr/issues/220)). They were kept in the browser, so another device, or a browser that clears its storage, started from the defaults again. The first sign-in after the update saves what that browser has.
+- **Members are told who can add a card's picture** ([#218](https://github.com/thenotoriousJeremy/bindarr/issues/218)). A card with no picture says an admin can add one, where the button used to be missing without a word.
+
+### Fixed
+- **Cards that share a collector number are counted separately in a set** ([#222](https://github.com/thenotoriousJeremy/bindarr/issues/222)). In sets such as Prize Pack Series, owning one card marked every other card with its number as owned. The set page, its − button, wishlist marks and the Dashboard's progress now go by the card.
+- **Pokémon sets without pictures get them from TCGplayer** ([#218](https://github.com/thenotoriousJeremy/bindarr/issues/218)): Celebrations: Classic Collection, Shining Fates' Shiny Vault and others TCGdex has no images for. Cards already saved get theirs at the next daily price update, or when you search for them. A failed picture upload now says why.
+- **Riftbound deck imports find cards whose names are written with a comma** ([#211](https://github.com/thenotoriousJeremy/bindarr/issues/211)): "Name, Title" in a list now matches the catalogue's "Name - Title".
+- **The Collection search box has its own row on phones** ([#224](https://github.com/thenotoriousJeremy/bindarr/issues/224)), with the sort and Filters under it, in Cards and in Sealed.
+
 ## [1.10.4] - 2026-12-01
 
 ### Added
