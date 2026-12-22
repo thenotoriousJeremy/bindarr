@@ -265,6 +265,7 @@
   "dash.emptyFilteredBody": "You don't have any {game} cards in your collection yet.",
   "dash.goToAddCards": "Go to Add Cards",
   "dash.netWorth": "Net Worth",
+  "dash.range": "Time range",
   "dash.pricesFromNow": "Bindarr records prices from now on.",
   "dash.changeSince": "since {date}",
   "dash.cardsAdded": "{amount} in cards added",

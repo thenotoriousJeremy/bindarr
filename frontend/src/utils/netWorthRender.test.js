@@ -35,3 +35,9 @@ test('with no history it says that prices are recorded from now on', async () =>
   const html = await draw({ price: 0, percent: 0, added: 0, addedCopies: 0 }, null);
   assert.match(html, /Bindarr records prices from now on\./);
 });
+
+test('a headline figure says how long it is, so it can shrink to its card', async () => {
+  const { RealizedGainCard } = await renderer.load('/src/components/Dashboard.jsx');
+  const html = renderer.render(RealizedGainCard, { realized: { sold: 1, proceeds: 9999999.99, cost: 0, gain: 9999999.99, unknownCost: 0 } });
+  assert.match(html, /class="metric-value" style="--chars:14;[^"]*">\+\$9,999,999\.99</);
+});
