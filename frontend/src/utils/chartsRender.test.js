@@ -29,17 +29,17 @@ test('the value line says where it starts, ends and ranges', async () => {
 test('bars and donuts list every value', async () => {
   const sets = await draw('DashboardCharts', 'SetValueBars', { data: [{ name: 'Base', value: 1700 }], symbol: '€' });
   focusable(sets);
-  assert.match(sets, /Base €1,700\.00/);
+  assert.match(sets, /Base: €1,700\.00/);
   const shared = await draw('SharedCharts', 'SharedSetBars', { data: [{ name: 'Fossil', value: 5 }] });
-  assert.match(shared, /Fossil \$5\.00/);
+  assert.match(shared, /Fossil: \$5\.00/);
   const donut = await draw('DashboardCharts', 'DistributionDonut', { data: [{ name: 'Fire', value: 3, color: 'red' }], colorKey: 'color', innerRadius: 50, outerRadius: 80 });
   focusable(donut);
-  assert.match(donut, /Fire 3/);
+  assert.match(donut, /Fire: 3/);
   assert.match(donut, /class="chart-legend"/);
-  assert.match(await draw('SharedCharts', 'SharedDonut', { data: [{ name: 'Rare', value: 2, fill: 'blue' }], colorKey: 'fill' }), /Rare 2/);
-  assert.match(await draw('DeckCharts', 'CostCurveBars', { data: [{ cost: '7+', count: 4 }] }), /7\+ 4/);
-  assert.match(await draw('DeckCharts', 'TypeBars', { data: [{ name: 'Water', value: 9 }] }), /Water 9/);
-  assert.match(await draw('DeckCharts', 'SupertypeDonut', { data: [{ name: 'Trainer', value: 12 }], colors: ['red'] }), /Trainer 12/);
+  assert.match(await draw('SharedCharts', 'SharedDonut', { data: [{ name: 'Rare', value: 2, fill: 'blue' }], colorKey: 'fill' }), /Rare: 2/);
+  assert.match(await draw('DeckCharts', 'CostCurveBars', { data: [{ cost: '7+', count: 4 }] }), /7\+: 4/);
+  assert.match(await draw('DeckCharts', 'TypeBars', { data: [{ name: 'Water', value: 9 }] }), /Water: 9/);
+  assert.match(await draw('DeckCharts', 'SupertypeDonut', { data: [{ name: 'Trainer', value: 12 }], colors: ['red'] }), /Trainer: 12/);
 });
 
 test('the price chart is in words too', async () => {

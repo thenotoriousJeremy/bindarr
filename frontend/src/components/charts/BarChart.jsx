@@ -15,7 +15,7 @@ function barPath(x, y, width, height, horizontal) {
 // lays them as rows, for long names. `whole` for counts.
 export default function BarChart({ items, label, format = String, color, horizontal = false, whole = false }) {
   const max = Math.max(0, ...items.map(d => d.value));
-  const summary = `${label}: ${items.map(d => `${d.name} ${format(d.value)}`).join(', ')}.`;
+  const summary = `${label}: ${items.map(d => `${d.name}: ${format(d.value)}`).join(', ')}.`;
 
   const layout = ({ width, height }) => {
     if (horizontal) {

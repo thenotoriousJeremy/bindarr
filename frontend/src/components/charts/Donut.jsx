@@ -5,7 +5,7 @@ import { polar, ringPath, sliceAt, slices } from './chartMath';
 // to the box when it is small. `legend` names the slices under it.
 export default function Donut({ items, label, format = String, innerRadius = 50, outerRadius = 70, legend = false }) {
   const angles = slices(items.map(d => d.value));
-  const summary = `${label}: ${items.map(d => `${d.name} ${format(d.value)}`).join(', ')}.`;
+  const summary = `${label}: ${items.map(d => `${d.name}: ${format(d.value)}`).join(', ')}.`;
 
   const layout = ({ width, height }) => {
     const outer = Math.max(8, Math.min(outerRadius, Math.min(width, height) / 2 - 2));
