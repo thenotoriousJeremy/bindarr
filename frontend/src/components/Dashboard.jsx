@@ -233,7 +233,7 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
                 color={isPositive ? 'var(--accent-green)' : 'var(--accent-red)'}
               />
               <div className="metric-footer">
-                <span>{noRate ? t('fx.gainNeedsRate') : roi.pct === null ? t('dash.roiUnset') : t('dash.roiVsCost', { pct: `${isPositive ? '+' : ''}${roi.pct}` })}</span>
+                <span>{noRate ? t('fx.gainNeedsRate') : roi.pct === null ? t('dash.roiUnset') : t('dash.roiVsCost', { pct: signedPercent(roi.pct, locale) })}</span>
               </div>
             </div>
           );
@@ -481,6 +481,9 @@ function MetricValue({ text, color }) {
   return <div className="metric-value" style={{ '--chars': text.length, color }}>{text}</div>;
 }
 
+// "+2.1" or "−0.8", with the same minus sign the amounts beside it have.
+const signedPercent = (n, locale) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toLocaleString(locale)}`;
+
 // Under Net Worth: how far prices moved the line on the chart below, and, when
 // cards joined the collection in that range, what they added to it. The two add
 // up to what the line rose.
@@ -499,7 +502,7 @@ export function NetWorthChange({ timeline, currency }) {
         <div className={`metric-footer ${change.price > 0 ? 'positive' : falling ? 'negative' : ''}`}>
           {falling ? <TrendingDown size={12} aria-hidden="true" /> : <TrendingUp size={12} aria-hidden="true" />}
           <span>
-            {signed(change.price)}{change.percent != null && ` (${change.percent > 0 ? '+' : ''}${change.percent.toLocaleString(locale)}%)`}
+            {signed(change.price)}{change.percent != null && ` (${signedPercent(change.percent, locale)}%)`}
             {since && ` ${t('dash.changeSince', { date: shortDay(since, locale) })}`}
           </span>
         </div>

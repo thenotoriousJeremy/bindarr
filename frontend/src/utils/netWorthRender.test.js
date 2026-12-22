@@ -20,7 +20,7 @@ const draw = async (change, recordedSince) => {
 test('the price movement is the headline, and added cards are a line of their own', async () => {
   const html = await draw({ price: -12.5, percent: -1.2, added: 349912.5, addedCopies: 3 }, '2026-10-01T00:00:00.000Z');
   assert.match(html, /metric-footer negative/);
-  assert.match(html, /−\$12\.50 \(-1\.2%\)/);
+  assert.match(html, /−\$12\.50 \(−1\.2%\)/);
   assert.match(html, /\+\$349,912\.50 in cards added/);
   assert.doesNotMatch(html, /since/);
 });
