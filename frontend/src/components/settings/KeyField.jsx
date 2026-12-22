@@ -15,7 +15,7 @@ export default function KeyField({ id, label, hint, link, linkLabel, configured,
     <div className="form-group" style={{ marginBottom: 0 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' }}>
         <label htmlFor={id}>{label}</label>
-        <span style={{ fontSize: '0.72rem', fontWeight: 600, color: configured ? 'var(--accent-yellow)' : 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
+        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: configured ? 'var(--accent-yellow)' : 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
           {configured && <Check size={12} />}
           {t(configured ? 'settings.keyConfigured' : 'settings.keyNotSet')}
         </span>
@@ -26,19 +26,20 @@ export default function KeyField({ id, label, hint, link, linkLabel, configured,
             id={id}
             type={shown ? 'text' : 'password'}
             autoComplete="off"
-            className="input-control"
+            className="input-control settings-key-input"
             placeholder={configured ? t('settings.keyReplacePlaceholder') : placeholder}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             disabled={disabled}
-            style={{ fontFamily: 'monospace', paddingRight: '2.4rem', width: '100%' }}
+            style={{ fontFamily: 'monospace', width: '100%' }}
           />
           <button
             type="button"
+            className="settings-key-eye"
             onClick={() => setShown((v) => !v)}
             aria-label={t(shown ? 'settings.hideApiKey' : 'settings.showApiKey')}
             title={t(shown ? 'settings.hideApiKey' : 'settings.showApiKey')}
-            style={{ position: 'absolute', right: '0.5rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: 0 }}
+            style={{ position: 'absolute', right: '0.25rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: 0 }}
           >
             {shown ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
@@ -58,7 +59,7 @@ export default function KeyField({ id, label, hint, link, linkLabel, configured,
       {/* The link carries a whole clause rather than sitting mid-sentence: a
           translator gets two complete units instead of two fragments whose order
           their language may not allow. */}
-      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.35rem', lineHeight: 1.45 }}>
+      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.35rem', lineHeight: 1.45 }}>
         {hint}{' '}
         <a href={link} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-yellow)', fontWeight: 600 }}>
           {linkLabel}

@@ -131,3 +131,57 @@
     scroll-margin-top: calc(var(--settings-top, 0px) + 1rem);
   }
 }
+
+/* Targets: nothing under 24px, and about 44px for what a finger presses on a
+   phone. Ticking a label ticks its box, so the label is the target. */
+.settings-page .btn,
+.settings-page select,
+.settings-page input:not([type="checkbox"], [type="radio"], [type="file"]) {
+  min-height: 24px;
+}
+
+.settings-page .settings-grid label:has(input[type="checkbox"]) {
+  min-height: 32px;
+}
+
+/* A link in a line of text grows by its own padding, not the line's height. */
+.settings-page .settings-grid a:not(.btn) {
+  display: inline-block;
+  padding: 0.35rem 0;
+}
+
+.settings-page .settings-key-eye {
+  min-width: 32px;
+  min-height: 32px;
+  justify-content: center;
+}
+
+.settings-page .settings-key-input {
+  padding-right: 2.75rem;
+}
+
+@media (max-width: 768px) {
+  .settings-page .btn,
+  .settings-page select,
+  .settings-page input:not([type="checkbox"], [type="radio"], [type="file"]),
+  .settings-page .settings-grid label:has(input[type="checkbox"]:not(.switch-control input)) {
+    min-height: 44px;
+  }
+
+  .settings-page .settings-key-eye {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* The switch keeps its size; the area that presses it grows around it. */
+  .settings-page .switch-control::before {
+    content: '';
+    position: absolute;
+    inset: -10px -4px;
+    cursor: pointer;
+  }
+
+  .settings-page .settings-grid a:not(.btn) {
+    padding: 0.5rem 0;
+  }
+}

@@ -52,7 +52,7 @@ export default function NavTabsSettings({ user, onUpdateUser, showToast }) {
             <span style={{ display: 'flex', flexDirection: 'column' }}>
               <span style={{ color: 'var(--text-primary)', fontSize: '0.85rem' }}>{t(NAV_TAB_META[tab][0])}</span>
               {isCollectionView(tab) && (
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem', textTransform: 'none', fontWeight: 400, letterSpacing: 'normal' }}>{t('navTabs.alsoInCollection')}</span>
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'none', fontWeight: 400, letterSpacing: 'normal' }}>{t('navTabs.alsoInCollection')}</span>
               )}
             </span>
           </label>

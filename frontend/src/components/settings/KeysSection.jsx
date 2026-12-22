@@ -118,7 +118,7 @@ export default function KeysSection({ user, onUpdateUser, showToast, deviceMode,
             <option value="pokemonpricetracker">{t('settings.gradedSourcePpt')}</option>
             <option value="pokeinvest">{t('settings.gradedSourcePokeinvest')}</option>
           </select>
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.35rem', lineHeight: 1.45 }}>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.35rem', lineHeight: 1.45 }}>
             {t('settings.gradedSourceHint')}
           </div>
         </div>

@@ -2,6 +2,7 @@
 // to them, and which one counts as being read.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { sectionIds, SECTION_TITLES, sectionFromHash, currentSection } from '../components/settings/sections.js';
 import { installBrowserGlobals, startRenderer } from './renderHarness.js';
 import en from '../locales/en.json' with { type: 'json' };
@@ -45,4 +46,26 @@ test('Settings links to each section, in the order it draws them', async () => {
   assert.deepEqual([...html.matchAll(/data-section="([a-z]+)"/g)].map(m => m[1]), ids);
   assert.match(html, /<a href="#preferences" aria-current="location"/);
   assert.match(html, /<nav[^>]*aria-label="Sections"/);
+});
+
+test('no text in Settings is set smaller than 12px', () => {
+  const dir = new URL('../components/', import.meta.url);
+  const files = [
+    'Settings.jsx', 'NavTabsSettings.jsx', 'NotificationSettings.jsx', 'ValuationSettings.jsx', 'DeviceScanSetup.jsx',
+    ...readdirSync(new URL('settings/', dir)).map(name => `settings/${name}`),
+  ];
+  for (const file of files) {
+    const source = readFileSync(new URL(file, dir), 'utf8');
+    for (const [found, rem] of source.matchAll(/(?:fontSize: '|font-size: )([\d.]+)rem/g)) {
+      assert.ok(Number(rem) >= 0.75, `${file}: ${found}`);
+    }
+  }
+});
+
+test('a share link gives way to its Copy button on a narrow screen', async () => {
+  const { default: Sharing } = await renderer.load('/src/components/settings/SharingSection.jsx');
+  const html = renderer.render(Sharing, { user: { id: 1, share_enabled: 1, share_token: 'abc' }, onUpdateUser() {}, showToast() {}, origin: 'https://cards.example', theme: 'dark' });
+  const links = html.match(/<input type="text"[^>]*>/g);
+  assert.equal(links.length, 3);
+  for (const input of links) assert.match(input, /min-width:0/, 'or the page is wider than a phone');
 });

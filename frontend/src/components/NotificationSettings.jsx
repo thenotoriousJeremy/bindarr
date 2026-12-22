@@ -13,7 +13,7 @@ import { fetchJson, sendJson, ApiError } from '../utils/request';
 const TYPES = ['discord', 'ntfy', 'webhook', 'apprise'];
 const EMPTY = { type: 'discord', name: '', url: '', topic: '', token: '' };
 
-const hint = { fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.35rem', lineHeight: 1.45 };
+const hint = { fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.35rem', lineHeight: 1.45 };
 const row = { display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)' };
 
 function NotificationSettings({ isAdmin, showToast }) {

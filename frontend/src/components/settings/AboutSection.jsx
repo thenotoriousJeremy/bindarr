@@ -100,7 +100,7 @@ export default function AboutSection({ showToast }) {
         <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem' }}>{t('settings.aboutTitle')}</h3>
       </div>
       {/* Riot requires this notice wherever Riftbound content is enabled. */}
-      {isGameEnabled('riftbound') && <RiotNotice style={{ margin: 0 }} />}
+      {isGameEnabled('riftbound') && <RiotNotice style={{ margin: 0, fontSize: '0.75rem' }} />}
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', background: 'rgba(255,255,255,0.01)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)' }}>
         <div>
@@ -116,7 +116,7 @@ export default function AboutSection({ showToast }) {
                   .then(() => showToast(t('settings.versionCopied')))
                   .catch(() => showToast(t('settings.errCopyShort')));
               }}
-              style={{ padding: '0.15rem 0.45rem', fontSize: '0.7rem' }}
+              style={{ padding: '0.15rem 0.45rem', fontSize: '0.75rem' }}
             >
               <Clipboard size={12} /> {t('settings.copy')}
             </button>

@@ -63,10 +63,10 @@ export default function AccessKey({ user, onUpdateUser, showToast, origin }) {
             {t(hasAccessKey ? 'settings.accessIsSet' : 'settings.accessNone')}
           </div>
         )}
-        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.35rem', lineHeight: 1.45 }}>
+        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.35rem', lineHeight: 1.45 }}>
           {t('settings.accessIntro')} {t('settings.accessNetWorth')}
         </div>
-        <pre style={{ margin: '0.4rem 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-all', fontFamily: 'monospace', fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+        <pre style={{ margin: '0.4rem 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-all', fontFamily: 'monospace', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
           {`curl -H "Authorization: Bearer ${accessKey || '<key>'}" ${origin}/api/stats/networth`}
         </pre>
       </div>
