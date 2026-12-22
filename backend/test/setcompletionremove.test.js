@@ -167,6 +167,32 @@ async function testRoute() {
   assert.strictEqual(res.body.entry_id, bobs, "bob's own copy");
   as = alice;
   console.log('PASS: the route takes the right copy into the trash, and the trash gives it back');
+
+  // Cards sharing a number (#222): the − never takes another card's copy, with a
+  // stored listing of the set or without one.
+  const prize = [
+  ['tcgplayer-513798', 'Mimikyu ex - 004', '004'],
+  ['tcgplayer-515641', 'Basic Lightning Energy - 004', '004'],
+  ['tcgplayer-622938', 'Basic Lightning Energy - 004 (Cosmos Holo)', '004'],
+  ['tcgplayer-648328', 'Budew - 004/131', '004/131'],
+  ['tcgplayer-703841', 'Budew - 004/131 (Cosmos Holo)', '004/131'],
+];
+  for (const [id, name, number] of prize) {
+    await db.run(`INSERT INTO card_cache (id, name, game, language, set_id, set_name, number) VALUES (?, ?, 'pokemon', 'English', 'tcgp-en-pps', 'Prize Pack Series Cards', ?)`, [id, name, number]);
+  }
+  const budew = await copy('tcgplayer-648328');
+  for (const listed of [false, true]) {
+    if (listed) {
+      await db.run(`INSERT INTO set_listings (game, language, set_id, source, card_ids) VALUES ('pokemon', 'en', 'tcgp-en-pps', 'tcgplayer', ?)`,
+        [JSON.stringify(prize.map(p => p[0]))]);
+    }
+    res = await remove({ card_id: 'tcgplayer-513798' });
+    assert.deepStrictEqual([res.status, res.body.code], [404, 'no_copy'], `listed: ${listed}`);
+    assert.ok(await exists(budew), 'Budew stays');
+  }
+  res = await remove({ card_id: 'tcgplayer-648328' });
+  assert.strictEqual(res.body.entry_id, budew);
+  console.log('PASS: a shared number never costs another card its copy');
 }
 
 async function main() {

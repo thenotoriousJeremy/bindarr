@@ -52,9 +52,10 @@ const roundByCurrency = (byCurrency) => Object.fromEntries(
 // Set progress for the dashboard, counted by the set page's rules
 // (utils/setCompletion.js) so a set reads the same on both: a card of the set is
 // owned when any copy has its collector number, in any language ("#7" and "#007"
-// are one card), and a Pokémon set also gathers copies filed under the other
-// provider's id for it. `rows` are the copies the user owns (no wishlist), with
-// game, set_id, set_name, number, language and quantity.
+// are one card) unless listed cards share that number, and a Pokémon set also
+// gathers copies filed under the other provider's id for it. `rows` are the copies
+// the user owns (no wishlist), with card_id, name, game, set_id, set_name, number,
+// language and quantity.
 //
 // The size is the set's listing when the set page has listed it, the number that
 // page counts against; else the `sets` table's printed_total (what a player counts
@@ -113,16 +114,43 @@ async function setCompletionProgress(rows) {
     for (const l of await db.all(
       `SELECT game, language, set_id, card_ids FROM set_listings WHERE set_id IN (${part.map(() => '?').join(',')})`, part
     )) {
-      let count = 0;
-      try { count = (JSON.parse(l.card_ids) || []).length; } catch { count = 0; }
-      listed.set(`${l.game}|${l.language}|${l.set_id}`, count);
+      let cardIds = [];
+      try { cardIds = JSON.parse(l.card_ids) || []; } catch { cardIds = []; }
+      listed.set(`${l.game}|${l.language}|${l.set_id}`, cardIds);
+    }
+  }
+  const listedIds = (key) => {
+    const lk = listingKeys.get(key);
+    return (lk && listed.get(`${lk.game}|${lk.lang}|${lk.setId}`)) || [];
+  };
+
+  // The listed cards' numbers and names, to tell shared numbers apart. All sets in
+  // one pass. A TCGplayer set nobody has opened has no listing yet; its listing
+  // would be its cached rows (setListing.js), so those are read instead.
+  const cardsById = new Map();
+  const shownIds = [...new Set([...groups.keys()].flatMap(listedIds))];
+  for (let i = 0; i < shownIds.length; i += 500) {
+    const part = shownIds.slice(i, i + 500);
+    for (const c of await db.all(
+      `SELECT id, name, number FROM card_cache WHERE id IN (${part.map(() => '?').join(',')})`, part
+    )) cardsById.set(c.id, c);
+  }
+  const unlisted = new Map();
+  const tcgpSets = [...groups].filter(([key, g]) => /^tcgp-/i.test(g.setId) && !listedIds(key).length).map(([, g]) => g.setId);
+  for (let i = 0; i < tcgpSets.length; i += 500) {
+    const part = tcgpSets.slice(i, i + 500);
+    for (const c of await db.all(
+      `SELECT id, name, number, set_id FROM card_cache WHERE game = 'pokemon' AND set_id IN (${part.map(() => '?').join(',')})`, part
+    )) {
+      if (!unlisted.has(c.set_id)) unlisted.set(c.set_id, []);
+      unlisted.get(c.set_id).push(c);
     }
   }
 
   const progress = [];
   for (const [key, g] of groups) {
-    const lk = listingKeys.get(key);
-    const total = (lk && listed.get(`${lk.game}|${lk.lang}|${lk.setId}`)) || sizes.get(setRowId(g));
+    const cardIds = listedIds(key);
+    const total = cardIds.length || sizes.get(setRowId(g));
     if (!total) continue;
     const set = { id: g.setId, name: g.name };
     const candidates = new Set([
@@ -130,7 +158,8 @@ async function setCompletionProgress(rows) {
       ...(buckets.get(`${g.game}|unpad|${unpadId(set.id)}`) || []),
       ...(g.game === 'pokemon' ? (buckets.get(`${g.game}|name|${normName(set.name)}`) || []) : []),
     ]);
-    const owned = [...ownedByNumber([...candidates], set, g.game).values()].filter(e => e.quantity > 0).length;
+    const cards = cardIds.length ? cardIds.map(id => cardsById.get(id)).filter(Boolean) : unlisted.get(g.setId);
+    const owned = [...ownedByNumber([...candidates], set, g.game, cards).values()].filter(e => e.quantity > 0).length;
     progress.push({
       setId: g.setId,
       setName: g.name || 'Other',
@@ -157,7 +186,7 @@ router.get('/stats', async (req, res) => {
       SELECT
         c.quantity, c.purchase_price, c.added_at, c.printing, c.condition, c.card_id, c.market_value, c.language,
         c.grader, c.proxy,
-        cc.types, cc.subtypes, cc.supertype, cc.game, cc.rarity, cc.set_name, cc.set_id, cc.number, cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched,
+        cc.name, cc.types, cc.subtypes, cc.supertype, cc.game, cc.rarity, cc.set_name, cc.set_id, cc.number, cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched,
         cc.price_avg1, cc.price_avg7, cc.price_avg30, cc.price_currency, cc.price_source,
         l.name as location_name
       FROM collection c

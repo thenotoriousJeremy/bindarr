@@ -112,13 +112,13 @@ router.get('/', async (req, res) => {
     const narrow = game === 'pokemon' ? '' : 'AND LOWER(cc.set_id) = LOWER(?)';
     const params = game === 'pokemon' ? [req.user.id, game] : [req.user.id, game, set.id];
     const owned = await db.all(
-      `SELECT c.quantity, c.printing, cc.set_id, cc.set_name, cc.number
+      `SELECT c.card_id, c.quantity, c.printing, cc.name, cc.set_id, cc.set_name, cc.number
          FROM collection c JOIN card_cache cc ON cc.id = c.card_id
         WHERE c.user_id = ? AND c.list_type = 'collection' AND cc.game = ? ${narrow}`,
       params
     );
     const wanted = await db.all(
-      `SELECT cc.set_id, cc.set_name, cc.number
+      `SELECT i.card_id, cc.name, cc.set_id, cc.set_name, cc.number
          FROM card_list_items i JOIN card_lists l ON l.id = i.list_id JOIN card_cache cc ON cc.id = i.card_id
         WHERE l.user_id = ? AND l.kind = 'wishlist' AND cc.game = ? ${narrow}`,
       params
@@ -176,6 +176,27 @@ router.get('/sets', async (req, res) => {
   }
 });
 
+// The cards the set view lists beside `card`, to tell whether its number is shared:
+// a stored listing naming it, else the cached rows of its set in its language and
+// from its provider (other languages and providers repeat every number).
+async function listedWith(card, game) {
+  const { setId } = setListing.listingKey(game, card.set_id, card.language);
+  const stored = await db.all(
+    `SELECT card_ids FROM set_listings WHERE game = ? AND LOWER(set_id) = LOWER(?)`, [game, setId]
+  );
+  for (const row of stored) {
+    let ids = [];
+    try { ids = JSON.parse(row.card_ids) || []; } catch { ids = []; }
+    if (ids.includes(card.id)) return cardRows(ids);
+  }
+  const provider = (id) => (/^(tcgplayer|tcgdex|pokemontcgapi)-/.exec(id) || [''])[0];
+  const rows = await db.all(
+    `SELECT id, name, number FROM card_cache WHERE game = ? AND LOWER(set_id) = LOWER(?) AND language IS ?`,
+    [game, card.set_id, card.language]
+  );
+  return rows.filter(r => provider(r.id) === provider(card.id));
+}
+
 // Which copy goes is utils/setCompletion.copiesToRemove: the card as the view
 // counts it (same set and number, any language, either provider's id), in
 // `printing` when one is named (a variant badge) or in any finish (a card tile),
@@ -190,7 +211,7 @@ router.post('/remove', async (req, res) => {
     return res.status(400).json({ error: `Invalid printing. One of: ${PRINTINGS.join(', ')}`, code: 'invalid' });
   }
   try {
-    const card = await db.get(`SELECT id, game, set_id, set_name, number FROM card_cache WHERE id = ?`, [cardId]);
+    const card = await db.get(`SELECT id, game, language, set_id, set_name, number FROM card_cache WHERE id = ?`, [cardId]);
     if (!card) return res.status(404).json({ error: 'That card could not be found.', code: 'card_not_found' });
     const game = games.isGame(card.game) ? card.game : (games.gameOfId(card.id) || games.LEGACY_GAME);
     const set = { id: card.set_id, name: card.set_name };
@@ -198,16 +219,17 @@ router.post('/remove', async (req, res) => {
     // numberings of a set), every other game by its set code.
     const narrow = game === 'pokemon' ? '' : 'AND LOWER(cc.set_id) = LOWER(?)';
     const params = game === 'pokemon' ? [req.user.id, game] : [req.user.id, game, card.set_id];
+    const cards = await listedWith(card, game);
     const result = await db.withTransaction(async () => {
       const rows = await db.all(
         `SELECT c.id, c.card_id, c.printing, c.location_id, c.compartment_id, c.list_type,
-                cc.set_id, cc.set_name, cc.number,
+                cc.name, cc.set_id, cc.set_name, cc.number,
                 EXISTS (SELECT 1 FROM deck_allocations da WHERE da.entry_id = c.id) AS in_deck
            FROM collection c JOIN card_cache cc ON cc.id = c.card_id
           WHERE c.user_id = ? AND c.list_type = 'collection' AND cc.game = ? ${narrow}`,
         params
       );
-      const [copy] = copiesToRemove(rows, { set, game, number: card.number, printing });
+      const [copy] = copiesToRemove(rows, { set, game, number: card.number, printing, cardId: card.id, cards });
       if (!copy) return null;
       const { batchId } = await trashEntries([copy.id], req.user.id);
       return { copy, batchId };

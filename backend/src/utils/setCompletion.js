@@ -9,13 +9,18 @@
 //     in the same set, whatever its language: a Japanese copy of FDN #1 is FDN #1.
 //     Matching by number rather than card id is also what survives a provider
 //     switch, where the same card has a different id (sv1-1 vs tcgdex-en-sv01-001).
+//   · Unless several cards of the set's listing hold that number, as in a set
+//     served from TCGplayer (Prize Pack Series: reprints keep their original
+//     number). A copy then counts for one of them only: the card with its id;
+//     else, when its id is not in the listing, the only one with its name; else
+//     none.
 //   · A card on one of the user's wishlists is marked `wishlisted`, matched the
 //     same way, and does not count as owned.
 //   · A price that is not known is not zero. Missing value is summed only over
 //     cards with a price, per currency (Scryfall and TCGplayer quote USD, TCGdex
 //     and Cardmarket EUR — adding the two would be a number in no currency), and
 //     the cards without one are counted separately so the total can say "at least".
-const { matcher } = require('./setCatalogueMatch');
+const { matcher, fold } = require('./setCatalogueMatch');
 
 // A collector number as every provider can agree on. TCGdex writes '001' where
 // pokemontcg.io writes '1', some write 'TG01' where others write 'TG1', and
@@ -65,27 +70,67 @@ function knownVariants(card) {
     .map(v => ({ printing: v.printing, price: known(card[v.column]) }));
 }
 
-// The rows of `rows` that belong to this set, each with its number key. A row
+// A card name for comparison: case, accents, spacing and punctuation aside. Letters
+// of any script stay, so two Japanese names do not both fold to nothing.
+const foldName = (name) => fold(name).toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{S}]/gu, '');
+
+// What a copy counts towards. `cards` is the set's listing ({ id, name, number }).
+// A number one listed card holds (or none, or no listing given) is its own slot;
+// a shared one has a slot per card, and a row that names none of them has none.
+function listedSlots(cards) {
+  const ids = new Set();
+  const holders = new Map();
+  for (const c of cards || []) {
+    if (ids.has(c.id)) continue;
+    ids.add(c.id);
+    const key = numberKey(c.number);
+    if (!holders.has(key)) holders.set(key, []);
+    holders.get(key).push(c);
+  }
+  const shared = (key) => !!key && (holders.get(key) || []).length > 1;
+  // A newline cannot be in a number key, so a slot never collides with one.
+  const slot = (key, card) => `${key}\n${card.id}`;
+  return {
+    ofCard(card) {
+      const key = numberKey(card.number);
+      return shared(key) ? slot(key, card) : key;
+    },
+    ofRow(row) {
+      const key = numberKey(row.number);
+      if (!shared(key)) return key;
+      let hit = holders.get(key).find(c => c.id === row.card_id);
+      if (!hit && !ids.has(row.card_id)) {
+        const name = foldName(row.name);
+        const named = name ? holders.get(key).filter(c => foldName(c.name) === name) : [];
+        if (named.length === 1) hit = named[0];
+      }
+      return hit ? slot(key, hit) : null;
+    },
+  };
+}
+
+// The rows of `rows` that belong to this set, each with the slot it fills. A row
 // belongs to the set when its set id or name matches it under the same three
 // keys the scan catalogue joins providers with — only Pokémon gets the name key,
 // because only Pokémon has two providers that number the same set differently
 // (sv1 / sv01, sv3pt5 / sv03.5, where only the name "151" agrees). Magic and
 // Lorcana set codes are the same everywhere.
-function inSet(rows, set, game) {
+function inSet(rows, set, game, slots) {
   const match = matcher([{ id: set.id, name: game === 'pokemon' ? set.name : null }]);
   return (rows || [])
     .filter(r => match(r.set_id, game === 'pokemon' ? r.set_name : null))
-    .map(r => ({ row: r, key: numberKey(r.number) }))
+    .map(r => ({ row: r, key: slots.ofRow(r) }))
     .filter(r => r.key);
 }
 
-// The user's copies of this set, by collector number. `rows` are owned copies
-// (collection rows joined to card_cache: set_id, set_name, number, quantity,
-// printing). A row still on the collection's retired wishlist (list_type
+// The user's copies of this set, by slot (the collector number, unless listed
+// cards share it). `rows` are owned copies (collection rows joined to card_cache:
+// card_id, name, set_id, set_name, number, quantity, printing). A row still on the
+// collection's retired wishlist (list_type
 // 'wishlist', utils/wishlistMigration.js) is no copy and does not count.
-function ownedByNumber(rows, set, game) {
+function ownedByNumber(rows, set, game, cards = []) {
   const out = new Map();
-  for (const { row: r, key } of inSet(rows, set, game)) {
+  for (const { row: r, key } of inSet(rows, set, game, listedSlots(cards))) {
     if (r.list_type === 'wishlist') continue;
     const entry = out.get(key) || { quantity: 0, printings: {} };
     const qty = Math.max(1, parseInt(r.quantity, 10) || 1);
@@ -97,23 +142,27 @@ function ownedByNumber(rows, set, game) {
   return out;
 }
 
-// The collector numbers of this set the user wants: `rows` are the cards on their
-// wishlists (card_list_items joined to card_cache: set_id, set_name, number).
-const wantedNumbers = (rows, set, game) => new Set(inSet(rows, set, game).map(r => r.key));
+// The slots of this set the user wants: `rows` are the cards on their wishlists
+// (card_list_items joined to card_cache: card_id, name, set_id, set_name, number).
+const wantedNumbers = (rows, set, game, cards = []) => new Set(inSet(rows, set, game, listedSlots(cards)).map(r => r.key));
 
 // The user's copies of one card of the set, best one to take away first, for the
 // − on the set view. "This card" is what the view counts as it (ownedByNumber):
-// the same set and collector number, in any language, under either provider's id.
-// `rows` are collection rows joined to card_cache (id, printing, location_id,
-// compartment_id, in_deck, set_id, set_name, number); `printing` keeps one finish.
+// the same set and collector number, in any language, under either provider's id,
+// and never a different card that shares the number: `cardId` and `cards` (the
+// listing it is in) tell those apart.
+// `rows` are collection rows joined to card_cache (id, card_id, name, printing,
+// location_id, compartment_id, in_deck, set_id, set_name, number); `printing`
+// keeps one finish.
 // The order: a copy in no container first (taking it moves nothing out of a
 // binder), then one no deck is holding, then the newest, which is the one a + just
 // added.
-function copiesToRemove(rows, { set, game, number, printing = null }) {
-  const key = numberKey(number);
+function copiesToRemove(rows, { set, game, number, printing = null, cardId = null, cards = [] }) {
+  const slots = listedSlots(cards);
+  const key = slots.ofCard({ id: cardId, number });
   const filed = (r) => (r.location_id != null || r.compartment_id != null ? 1 : 0);
   const held = (r) => (Number(r.in_deck) ? 1 : 0);
-  return inSet(rows, set, game)
+  return inSet(rows, set, game, slots)
     .filter(({ row, key: k }) => k === key && row.list_type !== 'wishlist' && (!printing || (row.printing || 'Normal') === printing))
     .map(({ row }) => row)
     .sort((a, b) => filed(a) - filed(b) || held(a) - held(b) || b.id - a.id);
@@ -155,13 +204,14 @@ function variantEntries(card) {
 // The whole answer for one set. `cards` are card_cache rows in listing order;
 // `owned` the user's copies, `wanted` the cards on their wishlists.
 function buildCompletion({ game, set, cards, owned, wanted = [] }) {
-  const byNumber = ownedByNumber(owned, set, game);
-  const wantedKeys = wantedNumbers(wanted, set, game);
+  const slots = listedSlots(cards);
+  const bySlot = ownedByNumber(owned, set, game, cards);
+  const wantedSlots = wantedNumbers(wanted, set, game, cards);
   const withVariants = VARIANT_GAMES.has(game);
   let hasVariantData = false;
 
   const out = (cards || []).map(card => {
-    const own = byNumber.get(numberKey(card.number)) || { quantity: 0, printings: {} };
+    const own = bySlot.get(slots.ofCard(card)) || { quantity: 0, printings: {} };
     let variants = [];
     if (withVariants) {
       const listed = knownVariants(card);
@@ -188,7 +238,7 @@ function buildCompletion({ game, set, cards, owned, wanted = [] }) {
       tcgplayer_product_id: card.tcgplayer_product_id || null,
       owned: own.quantity,
       owned_printings: own.printings,
-      wishlisted: wantedKeys.has(numberKey(card.number)),
+      wishlisted: wantedSlots.has(slots.ofCard(card)),
       variants,
     };
   }).sort((a, b) => compareNumbers(a.number, b.number));
