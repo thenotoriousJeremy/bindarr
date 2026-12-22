@@ -820,11 +820,11 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem 1rem' }}>
         <h2 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-strong)' }}>
           <Package size={20} /> {t('nav.sealed')}
         </h2>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
           {viewMode === 'gallery' && (
             <button type="button" className={`btn ${selectMode ? 'btn-primary' : 'btn-secondary'}`}
               onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}

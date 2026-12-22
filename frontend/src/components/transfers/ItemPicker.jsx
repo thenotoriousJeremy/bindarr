@@ -274,8 +274,9 @@ export default function ItemPicker({
                       ? [item.set_name, item.number && `#${item.number}`].filter(Boolean).join(' · ')
                       : [item.sealed_type, item.origin_product_name && t('transfer.fromProduct', { product: item.origin_product_name })].filter(Boolean).join(' · ')}
                   </span>
+                  {/* Wraps: a condition cut off at "Moderately…" is no use in a trade. */}
                   {isCard && (
-                    <span style={detailLine}>
+                    <span style={{ ...detailLine, whiteSpace: 'normal' }}>
                       {[
                         item.printing && `${t('transfer.printing')}: ${printingLabel(t, item.printing, item.game)}`,
                         gradeText(item) || (item.condition && conditionLabel(t, item.condition)),

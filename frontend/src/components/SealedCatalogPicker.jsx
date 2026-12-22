@@ -67,20 +67,23 @@ export default function SealedCatalogPicker({ game, onGameChange, onPick, confir
   return (
     <div className="form-group">
       <label>{t('sealed.findProduct')}</label>
-      <div style={{ display: 'flex', gap: '0.4rem' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
         <select className="select-control" value={game} onChange={(e) => onGameChange(e.target.value)} style={{ maxWidth: '140px' }}>
           {GAMES.map(g => <option key={g.value} value={g.value}>{g.short}</option>)}
         </select>
-        <input
-          className="input-control" value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } }}
-          placeholder={t('sealed.searchPlaceholder')}
-        />
-        <button type="button" className="btn btn-secondary" onClick={search} disabled={loading}
-          title={t('common.search')} aria-label={t('common.search')}>
-          <Search size={14} />
-        </button>
+        {/* One item, so a phone puts the field and its button on a line of their own. */}
+        <div style={{ display: 'flex', flex: '1 1 220px', minWidth: 0, gap: '0.4rem' }}>
+          <input
+            className="input-control" value={query} style={{ minWidth: 0 }}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } }}
+            placeholder={t('sealed.searchPlaceholder')}
+          />
+          <button type="button" className="btn btn-secondary" onClick={search} disabled={loading}
+            title={t('common.search')} aria-label={t('common.search')}>
+            <Search size={14} />
+          </button>
+        </div>
       </div>
       {results.length > 0 && (
         <div className="glass-panel" style={{ marginTop: '0.5rem', maxHeight: '220px', overflowY: 'auto', padding: '0.4rem' }}>

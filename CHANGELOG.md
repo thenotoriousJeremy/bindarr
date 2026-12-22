@@ -40,6 +40,9 @@ release also carries fuller notes on its
 - **The container's menu, Select and Arrange stay on the screen of a phone**, and a binder's page buttons no longer wrap or slide off its edge.
 - **Deleting selected cards no longer says it can't be undone** in the ten languages besides English. The cards wait in the Trash for 30 days there too.
 - **Japanese and Korean labels break between words** instead of in the middle of one.
+- **Adding a sealed purchase on a phone shows the Search button**, which was outside the dialog.
+- **A card's condition is no longer cut off when you pick cards for a trade.**
+- **The current step of a new container can be read in the light theme.**
 
 ### For developers
 - Every request handler ends the same way (`utils/route.js`), the eight price updaters share their steps (`utils/priceSweeps.js`), and database setup, the card update, bulk edits, Storage and Settings are split into named parts.

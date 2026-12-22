@@ -135,7 +135,7 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
                     }}
                   >
                     <Icon size={22} style={{ color: on ? look.color : 'var(--text-muted)' }} />
-                    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: on ? look.color : 'var(--text-secondary)' }}>{look.titleKey ? t(look.titleKey) : label}</span>
+                    <span style={{ maxWidth: '100%', fontSize: '0.85rem', fontWeight: 700, color: on ? look.color : 'var(--text-secondary)' }}>{look.titleKey ? t(look.titleKey) : label}</span>
                     {look.subKey && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t(look.subKey)}</span>}
                   </button>
                 );

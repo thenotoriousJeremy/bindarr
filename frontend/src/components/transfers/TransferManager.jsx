@@ -302,7 +302,7 @@ export default function TransferManager({
       )}
 
       <div role="tablist" aria-label={t('transfer.title')} tabIndex={0} onKeyDown={handleTabKeyDown}
-        style={{ display: 'flex', gap: '0.45rem', overflowX: 'auto', borderBottom: '1px solid var(--border-glass)', paddingBottom: '0.65rem' }}>
+        style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', borderBottom: '1px solid var(--border-glass)', paddingBottom: '0.65rem' }}>
         {pages.map(page => (
           <button
             key={page}
@@ -314,7 +314,7 @@ export default function TransferManager({
             tabIndex={shownPage === page ? 0 : -1}
             className={`btn ${shownPage === page ? 'btn-primary' : 'btn-secondary'}`}
             onClick={() => setActivePage(page)}
-            style={{ whiteSpace: 'nowrap' }}
+            style={{ whiteSpace: 'nowrap', paddingInline: 'clamp(0.75rem, 3.5vw, 1.25rem)' }}
           >
             {t(TAB_LABELS[page])}
             {counts[page] > 0 && <span style={{ marginLeft: '0.4rem', opacity: 0.8 }}>{counts[page]}</span>}
