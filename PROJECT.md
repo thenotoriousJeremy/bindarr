@@ -158,7 +158,7 @@ and a failure is recorded and retried after an hour.
 | `tcgcsv-sync` | 1 hour | `tcgcsvApi.syncIfUpdated`, whose own gate reads `last-updated.txt` at most daily. A 403 cooldown is not an error. Off with `BINDARR_DISABLE_TCGCSV_SYNC=1`. |
 | `price-sweeps` | 1 hour | `utils/priceSweeps.runPriceSweeps`: one ordered list, sequential, TCGCSV last, single-flight, failures isolated. Each provider's `shouldSweepPrices` gate decides whether it is actually due. |
 | `session-purge` | 1 day | Deletes expired sessions. |
-| `backup` | `BACKUP_INTERVAL_HOURS` | First period counted from the newest existing backup, or from first boot on a new database. |
+| `backup` | `BACKUP_INTERVAL_HOURS` | First period counted from the newest existing backup, or from first boot on a new database. A stored backup is followed by thinning old prices (below). |
 
 ### Backups
 
@@ -938,6 +938,15 @@ currencies as-is; `/api/stats/networth` reports `currencies` so a consumer can t
 `price_history.currency` records each point's currency, and the chart and timeline
 read only points in the card's current one, so a currency switch starts a new series
 rather than drawing a price move.
+
+**Price history storage and thinning.** `price_history` is `WITHOUT ROWID`, keyed
+`(card_id, recorded_at)`, so the key is not stored twice; a database made before is
+rewritten once by `initDb` (one transaction, retried at the next start if it fails).
+`utils/priceThinning.js` keeps, per card and currency, every point of the last
+`PRICE_HISTORY_DAILY_DAYS` days, the last point of each older week and the first
+point. It runs only from `backup.runScheduledBackup`, after that run's backup is
+stored, a few cards per transaction. Device mode has no scheduled backup, so never
+thins.
 
 `tcgcsv-en` exists because TCGplayer has no German, Korean or Chinese Pokémon
 catalogue: those cards are priced off the English product for the same set and

@@ -8,6 +8,14 @@ Bindarr backs up the database every 24 hours while running, into `backups/` besi
 
 Before an upgrade changes the database schema, Bindarr also saves `pre-migration-bindarr-<old>-to-<new>-<time>.bak` (the newest 3 are kept). To roll an upgrade back, restore that file and run the older release.
 
+## Old prices
+
+Bindarr keeps every price change for 90 days, then the last price of each week, and always a card's first price. Removing old prices can't be undone, so it happens only straight after an automatic backup has been checked and saved. If backups are off or fail, and in the phone app without a server, every price is kept. `PRICE_HISTORY_DAILY_DAYS` changes the number of days; `0` keeps every price.
+
+The space freed is used again by new data. The database file itself doesn't shrink.
+
+The first start after upgrading to this version rewrites the price history so it takes less room. The server doesn't answer until that is done (seconds, or minutes on a very large database), and needs free disk space about the size of the database.
+
 ## A copy off the server
 
 Stop the container first, so the database is fully written to one file:

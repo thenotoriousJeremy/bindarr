@@ -240,6 +240,8 @@ async function runScheduledBackup() {
     throw err;   // the scheduler records it and retries
   }
   console.log(`Auto-backup created: ${b.file} (${b.size} bytes).`);
+  // Only here: thinning cannot be undone, so it follows a backup of this very run.
+  await require('./utils/priceThinning').thinAfterBackup();
   return b;
 }
 

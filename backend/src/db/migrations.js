@@ -351,6 +351,71 @@ async function widenCheck(table, column, values) {
   return true;
 }
 
+// recordPrice's retry for two prices in one millisecond asked SQLite for
+// '+1 millisecond', which it does not know, so such a price was stored with no
+// time at all. A row needs one to be part of the key: it gets the time it was meant
+// to have, just after the price it collided with (the card's row before it).
+async function dateUndatedPrices() {
+  const undated = await all(`SELECT rowid AS id, card_id FROM price_history WHERE recorded_at IS NULL ORDER BY rowid`);
+  for (const { id, card_id: cardId } of undated) {
+    const before = await get(
+      `SELECT recorded_at FROM price_history WHERE card_id = ? AND rowid < ? AND recorded_at IS NOT NULL ORDER BY rowid DESC LIMIT 1`,
+      [cardId, id]
+    );
+    let dated = 0;
+    for (let ms = 1; !dated && ms <= 1000; ms++) {
+      dated = (await run(
+        `UPDATE OR IGNORE price_history SET recorded_at = strftime('%Y-%m-%d %H:%M:%f', ?, ?) WHERE rowid = ?`,
+        [before ? before.recorded_at : '1970-01-01', `+${(ms / 1000).toFixed(3)} seconds`, id]
+      )).changes;
+    }
+  }
+}
+
+// price_history as schema.js now has it, for a database made before: WITHOUT ROWID,
+// so its key is no longer also stored as an index (nearly half the table's size).
+// Every column, constraint and row stays. One transaction, so a kill or a full disk
+// leaves the old table, which works just as well: that is why a failure is logged
+// rather than stopping the server, and tried again at the next start.
+async function storePriceHistoryByKey() {
+  const table = await get(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'price_history'`);
+  if (/\bWITHOUT\s+ROWID\s*$/i.test(table.sql)) return;
+  const { n } = await get(`SELECT COUNT(*) AS n FROM price_history`);
+  if (n) {
+    console.log(`Rewriting the price history (${n} prices) so that it takes less space. ` +
+      'The server does not answer until this is done, which can take a few minutes on a large database. ' +
+      'Stopping it is safe: it starts over at the next start.');
+  }
+  const started = Date.now();
+  try {
+    await withTransaction(async () => {
+      const createSql = table.sql.replace(/^(CREATE TABLE\s+)("?)price_history\2/i, '$1price_history_rebuild');
+      if (createSql === table.sql) throw new Error('its CREATE statement does not name it');
+      const extras = await all(`SELECT sql FROM sqlite_master WHERE type IN ('index', 'trigger') AND tbl_name = 'price_history' AND sql IS NOT NULL`);
+      const columns = (await all(`PRAGMA table_info(price_history)`)).map(c => `"${c.name}"`).join(', ');
+      await dateUndatedPrices();
+      await run(`DROP TABLE IF EXISTS price_history_rebuild`);
+      await run(`${createSql} WITHOUT ROWID`);
+      // In key order, so the new table is written once from end to end.
+      await run(`INSERT INTO price_history_rebuild (${columns}) SELECT ${columns} FROM price_history ORDER BY card_id, recorded_at`);
+      const { n: copied } = await get(`SELECT COUNT(*) AS n FROM price_history_rebuild`);
+      const { n: held } = await get(`SELECT COUNT(*) AS n FROM price_history`);
+      if (copied !== held) throw new Error(`copied ${copied} of ${held} rows`);
+      await run(`DROP TABLE price_history`);
+      await run(`ALTER TABLE price_history_rebuild RENAME TO price_history`);
+      for (const { sql } of extras) await run(sql);
+    });
+  } catch (err) {
+    console.error(`Could not rewrite the price history: ${err.message}. Nothing was changed; it works as before, and this is tried again at the next start.`);
+    return;
+  }
+  if (n) {
+    // The write-ahead log grew as large as the new table; give that space back now.
+    await get(`PRAGMA wal_checkpoint(TRUNCATE)`);
+    console.log(`Price history rewritten in ${((Date.now() - started) / 1000).toFixed(1)}s. The space it freed is used again as new data arrives.`);
+  }
+}
+
 // Runs schema.js's CREATE statements, named by table or index, in the order given.
 async function create(...names) {
   for (const name of names) {
@@ -1189,6 +1254,8 @@ async function initDb() {
   await addPriceRefreshSettings(addColumns);
   await addProviderSettings(addColumns);
   await addCardColumns(addColumns);
+  // After addCardColumns, which adds price_history's last column.
+  await storePriceHistoryByKey();
   await addSealedColumns(addColumns);
   await createTradeTables();
   await addCollectionColumns(addColumns);
@@ -1345,6 +1412,7 @@ module.exports = {
   columnAdder,
   steps: {
     setAsidePreCompartmentTables, createCoreTables, addPriceRefreshSettings, addProviderSettings, addCardColumns,
+    storePriceHistoryByKey,
     addSealedColumns, createTradeTables, addCollectionColumns, addUserColumns, addDeckAndContainerColumns,
     addDeckFormats, createIndexesAndTrash, addCollectionManagement, addDeckSideboards, seedAccounts,
   },

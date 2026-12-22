@@ -473,6 +473,7 @@ const shutdown = createShutdown({
   servers: () => [httpServer, httpsServer],
   stopJobs: () => {
     scheduler.stop();
+    require('./utils/priceThinning').stop();
     // Between two sweeps, not mid-sweep; a catalog build after its in-flight
     // images, writing what it has (atomically) so a resume reuses all of it.
     stopPriceSweeps();
