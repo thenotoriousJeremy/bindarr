@@ -22,6 +22,7 @@ import DeckCreateDialog from './deck/DeckCreateDialog';
 import DeckSimulatorDialog from './deck/DeckSimulatorDialog';
 import DeckExportDialog from './deck/DeckExportDialog';
 import DeckImportDialog from './deck/DeckImportDialog';
+import { ownedCardsUrl, groupOwnedCards } from './deck/ownedCards';
 
 // The deck builder: owns the deck list, the open deck and every handler that
 // changes them, and picks the view the URL asks for. The views and dialogs it
@@ -32,6 +33,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   const [activeDeck, setActiveDeck] = useState(null);
   const [loading, setLoading] = useState(true);
   const [decksLoaded, setDecksLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [viewMode, setViewMode] = useState('list'); // 'list' or 'detail'
   // The open deck is in the URL (/decks/:id), so Back/Forward, a reload and a
   // link all open it; the list's clicks and the close button only change the URL.
@@ -157,8 +159,10 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
         const data = await response.json();
         setDecks(data);
       }
+      setLoadFailed(!response.ok);
     } catch (err) {
       console.error(err);
+      setLoadFailed(true);
       showToast(t('deck.errLoadDecks'));
     } finally {
       setLoading(false);
@@ -394,43 +398,8 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     try {
       setSearching(true);
       if (forceBrowse || !searchQuery.trim()) {
-        const res = await fetch(`/api/collection?game=${deckSearchGame}`);
-        if (res.ok) {
-          const data = await res.json();
-          // /api/collection returns one row per physical entry (so N copies of
-          // a card = N rows sharing the same card_id). Unlike /api/search
-          // (which GROUPs BY card_id server-side), this endpoint doesn't
-          // aggregate — grouping here mirrors that so browse-mode results have
-          // the same one-row-per-card shape search results already have.
-          // Without this, every row for a given card_id gets marked "added"
-          // together once any one copy is added, and a second owned copy
-          // can't be added at all.
-          const byCardId = new Map();
-          for (const item of data) {
-            const existing = byCardId.get(item.card_id);
-            if (existing) {
-              existing.owned_qty += item.quantity || 1;
-            } else {
-              byCardId.set(item.card_id, {
-                id: item.card_id,
-                name: item.name,
-                // Carried through so the picker shows the localized name; `name` stays
-                // English because the 4-copy rule counts by it.
-                printed_name: item.printed_name,
-                set_name: item.set_name,
-                number: item.number || item.collector_number || item.card_number || '',
-                image_url: item.image_url,
-                owned_qty: item.quantity || 1,
-                supertype: item.supertype,
-                subtypes: item.subtypes,
-                types: item.types,
-                colors: item.colors,
-                cmc: item.cmc
-              });
-            }
-          }
-          setSearchResults(Array.from(byCardId.values()));
-        }
+        const res = await fetch(ownedCardsUrl(deckSearchGame));
+        if (res.ok) setSearchResults(groupOwnedCards(await res.json()));
       } else {
         // The name maps are fetched on first use; a Japanese query waits for them.
         if (deckSearchGame !== 'mtg' && hasJapaneseText(searchQuery)) await loadNameDictionaries().catch(() => {});
@@ -623,6 +592,9 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
         <DeckList
           decks={decks}
           loading={loading}
+          loadFailed={loadFailed}
+          onRetry={() => fetchDecks()}
+          onImportDeck={() => { newDeckForm.setShowImportDecklistArea(true); setShowCreateModal(true); }}
           checkingOut={checkingOut}
           deckSearchTerm={deckSearchTerm}
           setDeckSearchTerm={setDeckSearchTerm}

@@ -99,7 +99,7 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
 
   return (
     <Modal onClose={() => setShowCreateModal(false)} label={t('deck.createTitle')} closeOnBackdrop={false}
-      className="glass-panel" style={{ maxWidth: '480px', width: '100%', maxHeight: '90vh', overflowY: 'auto', overscrollBehavior: 'contain', padding: '1.75rem', position: 'relative', border: '1px solid var(--border-glass-hover)' }}>
+      className="glass-panel deck-dialog" style={{ maxWidth: '480px', width: '100%', maxHeight: '90vh', overflowY: 'auto', overscrollBehavior: 'contain', padding: '1.75rem', position: 'relative', border: '1px solid var(--border-glass-hover)' }}>
         <button className="btn btn-secondary btn-icon-only" onClick={() => setShowCreateModal(false)} aria-label={t('common.close')} style={{ position: 'absolute', top: '1rem', right: '1rem', borderRadius: '50%' }}>
           <X size={16} />
         </button>
@@ -119,7 +119,7 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
           {showGamePicker() && (
           <div className="form-group">
             <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-strong)', marginBottom: '0.4rem', display: 'block' }}>{t('deck.gameSystem')}</label>
-            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${gameOptions().length}, 1fr)`, gap: '0.75rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))', gap: '0.75rem' }}>
               {gameOptions().map(({ value, label }) => {
                 const look = GAME_PICKER_LOOK[value] || PLAIN_PICKER_LOOK;
                 const on = newDeckGame === value;
@@ -147,7 +147,7 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
                   >
                     <Icon size={22} style={{ color: on ? look.color : 'var(--text-muted)' }} />
                     <span style={{ fontSize: '0.85rem', fontWeight: 700, color: on ? look.color : 'var(--text-secondary)' }}>{look.titleKey ? t(look.titleKey) : label}</span>
-                    {look.subKey && <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{t(look.subKey)}</span>}
+                    {look.subKey && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t(look.subKey)}</span>}
                   </button>
                 );
               })}
@@ -156,7 +156,7 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
           )}
 
           {/* Format & Target Size Row */}
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.75rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: '0.75rem' }}>
             <div className="form-group">
               <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-strong)', marginBottom: '0.3rem', display: 'block' }}>{t('deck.format')}</label>
               <select
@@ -296,7 +296,8 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
                 display: 'flex',
                 alignItems: 'center',
                 gap: '4px',
-                padding: 0
+                padding: 0,
+                minHeight: '28px'
               }}
             >
               <FileText size={14} />
@@ -333,7 +334,7 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
                   value={newDeckImportText}
                   onChange={(e) => setNewDeckImportText(e.target.value)}
                 />
-                <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.2rem' }}>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.2rem' }}>
                   {t('deck.importOnCreateHint')} {t('deck.importSectionsHint')}
                 </span>
               </div>
