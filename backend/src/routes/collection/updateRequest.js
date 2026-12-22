@@ -2,6 +2,7 @@
 // Nothing here reads or writes the database: everything that can be refused from
 // the request alone is, before anything is fetched or written.
 const games = require('../../utils/games');
+const languages = require('../../utils/languages');
 const { readQuantity } = require('../../utils/requestBounds');
 const {
   CONDITIONS, PRINTINGS, COPY_FLAGS, LIST_TYPES,
@@ -25,13 +26,16 @@ function readQuantityAsked(raw) {
 }
 
 // What the copy is, checked in the order the answers have always come in.
-function checkDescription({ condition, printing, list_type }, entry) {
+function checkDescription({ condition, printing, language, list_type }, entry) {
   if (condition !== undefined && !CONDITIONS.includes(condition)) throw refuse(400, 'Invalid condition');
   if (printing !== undefined && !PRINTINGS.includes(printing)) throw refuse(400, 'Invalid printing');
   // A finish the card's game has, when it changes: a copy already stored with
   // another one (an older install's data) can still be saved as it is.
   if (printing !== undefined && printing !== entry.printing && !printingAllowed(entry.game, printing)) {
     throw refuse(400, `${printing} is not a finish ${entry.game} cards come in.`, 'printing_not_in_game', { printing, game: entry.game });
+  }
+  if (language !== undefined && language !== entry.language && !languages.LANGUAGES.some(l => l.name === language)) {
+    throw refuse(400, 'Invalid language', 'invalid_language');
   }
   // Stored as given, these used to put a copy on a list nothing reads, or under a
   // game nothing groups it with.

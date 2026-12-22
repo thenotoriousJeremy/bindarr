@@ -137,6 +137,11 @@ async function requestIsChecked() {
   }
   for (const unit of ['x', 0, -2, 1.5]) await refused(entry, { sealed_unit_id: unit }, 404, { error: 'Sealed unit not found' });
 
+  await refused(entry, { language: 'Klingon', list_type: 'nope' }, 400, { error: 'Invalid language', code: 'invalid_language' });
+  // A value the copy already has can be saved as it is, whatever it is.
+  const foreign = await copy('mtg-a', { language: 'Klingon' });
+  await ok(foreign, { language: 'Klingon' });
+
   // A finish the game lacks that the copy already has can be saved as it is.
   const odd = await copy('mtg-a', { printing: 'Reverse Holofoil' });
   await ok(odd, { printing: 'Reverse Holofoil' });
