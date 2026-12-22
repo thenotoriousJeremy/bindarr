@@ -1,0 +1,337 @@
+// The search box's server side (src/finder/): what a typed line finds in the user's own
+// cards and in the whole game, how the card lists behind it are fetched and kept, and
+// which questions go out to a card source.
+//
+// The real modules on a temporary database. The two sources used (TCGdex's card list,
+// Scryfall) are answered here, and any other request fails the test. Plain node + assert.
+const path = require('path');
+const os = require('os');
+const fs = require('fs');
+const assert = require('assert');
+
+const tmpDb = path.join(os.tmpdir(), `bindarr-finder-${process.pid}.db`);
+Object.assign(process.env, { DB_PATH: tmpDb, BINDARR_DISABLE_TCGCSV_SYNC: '1', BINDARR_DISABLE_FX_SYNC: '1' });
+
+// ---------------------------------------------------------------- the sources
+
+const brief = (id, localId, name) => ({ id, localId, name, image: `https://img.test/${id}` });
+let tcgdexCards = [
+  brief('base1-4', '4', 'Charizard'), brief('base1-58', '58', 'Pikachu'), brief('base1-15', '15', 'Venusaur'),
+  brief('sv03.5-006', '006', 'Charizard ex'), brief('sv03.5-183', '183', 'Charizard ex'), brief('sv03.5-199', '199', 'Charizard ex'),
+  brief('sv03.5-151', '151', 'Mew ex'), brief('sv03.5-150', '150', 'Mewtwo'), brief('sv03.5-025', '025', 'Pikachu'),
+  brief('sv03-125', '125', 'Charizard ex'), brief('sv03-151', '151', 'Pidgeot'), brief('swsh7-215', '215', 'Umbreon VMAX'),
+  brief('swsh7-095', '095', 'Umbreon VMAX'), brief('sv01-191', '191', 'Rare Candy'),
+  brief('A1-036', '036', 'Charizard ex'), brief('P-A-001', '001', 'Potion'), // TCG Pocket: no card to own
+];
+const jaCards = [brief('SV2a-006', '006', 'リザードンex'), brief('SV2a-025', '025', 'ピカチュウ')];
+const magic = (id, name, set, number, usd, extra = {}) => ({
+  id, name, set, set_name: `Set ${set}`, collector_number: number, rarity: 'common', lang: 'en', type_line: 'Instant',
+  colors: ['R'], color_identity: ['R'], cmc: 1, prices: { usd: usd == null ? null : String(usd), usd_foil: null },
+  image_uris: { normal: `https://img.test/${id}` }, finishes: ['nonfoil'], ...extra,
+});
+const BOLTS = [magic('b1', 'Lightning Bolt', 'm10', '146', 2), magic('b2', 'Lightning Bolt', 'm11', '149', 1.5), magic('b3', 'Lightning Bolt', 'lea', '161', 400)];
+
+const axios = require('axios');
+const requests = [];
+let down = false;
+let gate = null; // a promise the card list waits for
+axios.Axios.prototype.request = async function (config) {
+  const url = `${(config && config.baseURL) || this.defaults.baseURL || ''}${(config && config.url) || ''}`;
+  requests.push(decodeURIComponent(url).replace(/\+/g, ' '));
+  const reply = (data) => ({ status: 200, data, headers: {}, config });
+  const fail = (status) => { const e = new Error(`status ${status}`); e.response = { status, data: {}, headers: {} }; throw e; };
+  if (down) fail(503);
+  if (/tcgdex\.net\/v2\/en\/cards$/.test(url)) { await gate; return reply(tcgdexCards); }
+  if (/tcgdex\.net\/v2\/ja\/cards$/.test(url)) return reply(jaCards);
+  const one = /tcgdex\.net\/v2\/en\/cards\/(.+)$/.exec(url);
+  if (one) {
+    const b = tcgdexCards.find(c => c.id === decodeURIComponent(one[1]));
+    return b ? reply({ ...b, category: 'Pokemon', rarity: 'Double rare', types: ['Fire'], set: { id: b.id.replace(/-[^-]*$/, ''), name: '151' }, pricing: { tcgplayer: { holofoil: { marketPrice: 12 } } } }) : fail(404);
+  }
+  if (/catalog\/card-names$/.test(url)) {
+    return reply({ data: ['Bolt Bend', 'Boltwave', 'Lightning Bolt', 'A-Lightning Bolt', 'Sol Ring', 'Sol Ring // Sol Ring', 'Fire // Ice'] });
+  }
+  const search = /\/cards\/search\?(.*)$/.exec(url);
+  if (search || /\/cards\/search$/.test(url)) {
+    const q = search ? new URLSearchParams(search[1]).get('q') : config.params.q;
+    if (q.includes('!"Lightning Bolt"')) return reply({ total_cards: 3, has_more: false, data: BOLTS });
+    if (q.includes('set:m10')) return reply({ total_cards: 1, has_more: false, data: BOLTS.slice(0, 1) });
+    return fail(404);
+  }
+  throw new Error(`a request nobody answers: ${url}`);
+};
+
+const db = require('../src/db');
+const library = require('../src/finder/library');
+const lists = require('../src/finder/lists');
+const lookup = require('../src/finder/lookup');
+const finder = require('../src/finder/answer');
+const { cacheNormalizedCards } = require('../src/utils/cardCache');
+
+const quietly = async (fn) => { const { warn, error } = console; console.warn = console.error = () => {}; try { return await fn(); } finally { Object.assign(console, { warn, error }); } };
+const names = (rows) => rows.map(r => `${r.card.name} ${r.card.number}`);
+
+async function main() {
+  await db.initDb();
+  const addUser = async (name) => db.get('SELECT * FROM users WHERE id = ?', [(await db.run(
+    `INSERT INTO users (username, password_hash, role, share_token) VALUES (?, 'x', 'member', ?)`, [name, name]
+  )).lastID]);
+  const alice = await addUser('alice');
+  const bob = await addUser('bob');
+
+  const set = (id, name, printed, total, date, game = 'pokemon', code = null, series = '') => db.run(
+    'INSERT INTO sets (id, name, printed_total, total, release_date, game, ptcgo_code, series) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [id, name, printed, total, date, game, code, series]
+  );
+  await set('base1', 'Base Set', 102, 102, '1999-01-09');
+  await set('swsh7', 'Evolving Skies', 203, 237, '2021-08-27');
+  await set('sv01', 'Scarlet & Violet', 198, 258, '2023-03-31');
+  await set('sv03', 'Obsidian Flames', 197, 230, '2023-08-11');
+  await set('sv03.5', '151', 165, 207, '2023-09-22');
+  await set('mtg-m10', 'Magic 2010', 249, 249, '2009-07-17', 'mtg', 'm10', 'core');
+  await set('mtg-tm10', 'Magic 2010 Tokens', 8, 8, '2009-07-17', 'mtg', 'tm10', 'token');
+
+  // Four cards somebody has looked at, in full.
+  const full = (id, name, set_id, set_name, number, price, extra = {}) => ({
+    id: `tcgdex-en-${id}`, name, set_id, set_name, number, supertype: 'Pokémon', types: ['Fire'], rarity: 'Double rare', image_url: `https://img.test/${id}`,
+    price_trend: price, price_holofoil: price, price_currency: 'USD', language: 'English', ...extra,
+  });
+  await cacheNormalizedCards([
+    full('sv03.5-006', 'Charizard ex', 'sv03.5', '151', '006', 30), full('base1-4', 'Charizard', 'base1', 'Base Set', '4', 300, { rarity: 'Rare Holo' }),
+    full('base1-58', 'Pikachu', 'base1', 'Base Set', '58', 4, { types: ['Lightning'], rarity: 'Common', price_currency: 'EUR' }),
+    full('swsh7-215', 'Umbreon VMAX', 'swsh7', 'Evolving Skies', '215', 900, { types: ['Darkness'], rarity: 'Secret Rare' }),
+  ], 'pokemon');
+
+  // Alice's cards; Bob has the same Pikachu nine times.
+  const binder = (await db.run(`INSERT INTO locations (name, type, user_id) VALUES ('Kanto binder', 'Binder', ?)`, [alice.id])).lastID;
+  const page = (await db.run('INSERT INTO compartments (location_id, idx, capacity) VALUES (?, 1, 9)', [binder])).lastID;
+  const copy = async (user, id, quantity, more = {}) => {
+    const row = { user_id: user.id, card_id: `tcgdex-en-${id}`, quantity, condition: 'Near Mint', printing: 'Holofoil', language: 'English', game: 'pokemon', ...more };
+    return (await db.run(`INSERT INTO collection (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`, Object.values(row))).lastID;
+  };
+  const inBinder = await copy(alice, 'sv03.5-006', 2, { location_id: binder, compartment_id: page, position: 6000 });
+  await copy(alice, 'sv03.5-006', 1, { condition: 'Lightly Played', is_trade: 1 });
+  await copy(alice, 'base1-4', 1, { grader: 'PSA', grade: '8', cert_number: '123' });
+  const pika = await copy(alice, 'base1-58', 1, { printing: 'Normal', favorite: 1 });
+  await copy(bob, 'base1-58', 9, { printing: 'Normal' });
+  const tag = (await db.run(`INSERT INTO tags (user_id, name) VALUES (?, 'grail')`, [alice.id])).lastID;
+  await db.run('INSERT INTO collection_tags (collection_id, tag_id) VALUES (?, ?)', [pika, tag]);
+  await db.run(`INSERT INTO decks (user_id, name, game) VALUES (?, 'Charizard fire', 'pokemon'), (?, 'Charizard of Bob', 'pokemon')`, [alice.id, bob.id]);
+  await db.run(`INSERT INTO fx_rates (rate_date, currency, rate) VALUES ('2026-12-01', 'USD', 1.25)`);
+  const wishlist = (await db.run(`INSERT INTO card_lists (user_id, name, kind) VALUES (?, 'Wishlist', 'wishlist')`, [alice.id])).lastID;
+  await db.run('INSERT INTO card_list_items (list_id, card_id) VALUES (?, ?)', [wishlist, 'tcgdex-en-swsh7-215']);
+
+  const ask = (q, more = {}) => finder.find({ user: alice, game: 'pokemon', q, lang: 'en', ...more });
+
+  // --- 1. The whole card list, fetched in the background --------------------------
+  let arrive;
+  gate = new Promise(resolve => { arrive = resolve; });
+  let r = await ask('charizard');
+  assert.strictEqual(r.list.state, 'loading', 'the first search starts the list and does not wait for it');
+  assert.strictEqual(r.cards.total, 2, 'what is here is answered meanwhile');
+  assert.strictEqual(r.have.copies, 4);
+  arrive();
+  await lists.settled();
+  r = await ask('charizard');
+  assert.strictEqual(r.list.state, 'ready');
+  assert.strictEqual(r.list.cards, 14, 'every card of the list, without TCG Pocket');
+  assert.strictEqual(r.cards.total, 5);
+  assert.strictEqual(requests.filter(u => /en\/cards$/.test(u)).length, 1, 'one request for the list');
+  assert.strictEqual((await db.get('SELECT COUNT(*) AS n FROM card_cache')).n, 4, 'the list stays out of card_cache');
+
+  // --- 2. The user's own first, then the rest --------------------------------------
+  assert.deepStrictEqual(r.have.rows.map(x => [x.card.id, x.qty, x.condition, x.grader || '', x.finish]), [
+    ['tcgdex-en-base1-4', 1, 'Near Mint', 'PSA', 'Holofoil'],
+    ['tcgdex-en-sv03.5-006', 2, 'Near Mint', '', 'Holofoil'],
+    ['tcgdex-en-sv03.5-006', 1, 'Lightly Played', '', 'Holofoil'],
+  ]);
+  assert.deepStrictEqual(names(r.cards.rows), ['Charizard ex 183', 'Charizard ex 199', 'Charizard ex 125'], 'without the ones above, newest set first');
+  const held = r.have.rows[1];
+  assert.deepStrictEqual(held.entries, [inBinder]);
+  assert.deepStrictEqual([held.place.name, held.place.page.idx, held.place.slot, held.place.binder], ['Kanto binder', 1, 6, true]);
+  assert.strictEqual(r.have.rows[2].place, null);
+  assert.strictEqual(r.cards.rows[0].card.set_name, '151', 'a card only the list has gets its set from the set list');
+  assert.strictEqual(r.cards.rows[0].card.incomplete, true);
+  assert.deepStrictEqual(r.decks.map(d => d.name), ['Charizard fire'], "a deck by name, never someone else's");
+  assert.deepStrictEqual(r.hints.map(h => h.line), ['charizard ex']);
+
+  assert.strictEqual((await ask('pikachu')).have.copies, 1);
+  assert.strictEqual((await finder.find({ user: bob, game: 'pokemon', q: 'pikachu', lang: 'en' })).have.copies, 9);
+  assert.strictEqual((await finder.find({ user: bob, game: 'pokemon', q: 'kanto', lang: 'en' })).places.length, 0, "nobody finds someone else's box");
+
+  // --- 3. Filters in the line --------------------------------------------------------
+  r = await ask('charizard 151 holo');
+  assert.deepStrictEqual(r.chips.map(c => [c.k, c.val]), [['set', '151'], ['fin', 'Holofoil']]);
+  assert.strictEqual(r.cards.total, 3);
+  assert.strictEqual(r.have.copies, 3);
+  assert.deepStrictEqual((await ask('charizard ex 151')).also.map(a => a.text), ['charizard ex #151']);
+  r = await ask('charizard lp');
+  assert.deepStrictEqual([r.have.copies, r.cards.total], [1, 5], 'a condition is about your copies; every card can still be added in it');
+  r = await ask('charizard in kanto');
+  assert.deepStrictEqual([r.have.copies, r.cards.total, r.places.map(p => [p.name, p.cards, p.room])], [2, 0, [['Kanto binder', 2, 9]]]);
+  r = await ask('kanto');
+  assert.deepStrictEqual([r.have.copies, r.chips[0].k, r.places.length], [2, 'loc', 1], 'a box by its name alone');
+  assert.strictEqual((await ask('is:trade')).have.copies, 1);
+  assert.strictEqual((await ask('tag:grail')).have.rows[0].card.name, 'Pikachu');
+  assert.strictEqual((await ask('psa 8')).have.rows[0].card.name, 'Charizard');
+  assert.strictEqual((await ask('psa 9')).have.copies, 0);
+  assert.strictEqual((await ask('favorites')).have.rows[0].card.name, 'Pikachu');
+  r = await ask('charizard missing');
+  assert.deepStrictEqual([r.have.copies, names(r.cards.rows)], [0, ['Charizard ex 183', 'Charizard ex 199', 'Charizard ex 125']]);
+  r = await ask('wanted');
+  assert.deepStrictEqual([names(r.cards.rows), r.cards.rows[0].want], [['Umbreon VMAX 215'], wishlist]);
+  assert.deepStrictEqual(names((await ask('umbreon 215/203')).cards.rows), ['Umbreon VMAX 215']);
+  assert.deepStrictEqual(names((await ask('umbreon 21')).cards.rows), ['Umbreon VMAX 215'], 'a number still being typed');
+  assert.deepStrictEqual(names((await ask('fire over $100')).have.rows), ['Charizard 4'], 'a kind and a price, on what the copies are worth');
+  r = await ask('fire over $100', { currency: 'EUR' });
+  assert.deepStrictEqual(names(r.have.rows), ['Charizard 4'], '300 dollars are 240 euros');
+  assert.strictEqual((await ask('charizard over 250', { currency: 'EUR' })).cards.total, 0);
+  assert.strictEqual((await ask('charizard over 250', { currency: 'USD' })).cards.total, 1);
+  assert.strictEqual((await ask('pikachu over 4.5', { currency: 'USD' })).cards.total, 1, '4 euros are 5 dollars');
+  r = await ask('qty>=2');
+  assert.deepStrictEqual([r.have.copies, r.cards.total], [2, 0], 'a filter about copies finds copies');
+  r = await ask('charizard price>abc');
+  assert.deepStrictEqual([r.bad.map(b => b.code), r.cards.total], [['invalidPrice'], 5], 'the rest of the line still counts');
+  r = await ask('charizard -t:fire o:');
+  assert.ok(r.cards.total >= 0);
+
+  // --- 4. Names before filters, mistakes, and nothing at all ----------------------------
+  assert.deepStrictEqual(names((await ask('rare candy')).cards.rows), ['Rare Candy 191']);
+  r = await ask('151');
+  assert.deepStrictEqual([r.sets.map(s => [s.name, s.have, s.total]), r.cards.total], [[['151', 1, 207]], 6]);
+  r = await ask('#151');
+  assert.deepStrictEqual([r.sets, names(r.cards.rows)], [[], ['Mew ex 151', 'Pidgeot 151']]);
+  r = await ask('charzard');
+  assert.deepStrictEqual([r.fix.from, r.fix.to, r.cards.total], ['charzard', 'charizard', 5]);
+  assert.strictEqual((await ask('charzard 151')).fix.line, 'charizard 151');
+  r = await ask('zzzzzz');
+  assert.deepStrictEqual([r.fix, r.cards.total, r.have.copies, r.asking], [null, 0, 0, null]);
+  r = await ask('obsid');
+  assert.deepStrictEqual([r.sets.map(s => s.name), r.cards.total], [['Obsidian Flames'], 2], 'the start of a set name');
+
+  // --- 5. Nothing typed yet ------------------------------------------------------------
+  r = await finder.find({ user: alice, game: 'pokemon', q: '  ', lang: 'en', recent: ['tcgdex-en-sv03.5-006', 'gone', 'tcgdex-en-sv03-125'] });
+  assert.deepStrictEqual(r.sets.map(s => [s.name, s.have]), [['151', 1], ['Obsidian Flames', 0], ['Scarlet & Violet', 0]]);
+  assert.deepStrictEqual(r.recent.map(x => [x.card.name, x.have, x.copy && x.copy.place && x.copy.place.name]), [['Charizard ex', 3, 'Kanto binder'], ['Charizard ex', 0, null]]);
+
+  // --- 6. A copy added a moment ago is there at once --------------------------------------
+  await copy(alice, 'sv03.5-006', 1, { condition: 'Damaged' });
+  assert.strictEqual((await ask('charizard')).have.copies, 5);
+
+  // --- 7. Details of the cards on screen, asked for once ----------------------------------
+  r = await ask('mew 151');
+  assert.strictEqual(r.asking, 'open');
+  assert.deepStrictEqual(names(r.cards.rows), ['Mew ex 151', 'Mewtwo 150']);
+  const before = requests.length;
+  assert.strictEqual((await ask('mew 151', { deep: true })).asking, 'running');
+  await lookup.settled();
+  r = await ask('mew 151', { deep: true });
+  assert.strictEqual(r.asking, null);
+  assert.deepStrictEqual([r.cards.rows[0].card.price_trend, r.cards.rows[0].card.rarity, r.cards.rows[0].card.incomplete], [12, 'Double rare', undefined]);
+  assert.strictEqual(requests.length - before, 2, 'one request a card, and none the second time');
+
+  // --- 8. Another language: its own list, found by the English name too ----------------------
+  r = await finder.find({ user: alice, game: 'pokemon', q: 'charizard', lang: 'ja' });
+  await lists.settled();
+  r = await finder.find({ user: alice, game: 'pokemon', q: 'charizard', lang: 'ja' });
+  assert.deepStrictEqual(names(r.cards.rows), ['リザードンex 006']);
+  assert.strictEqual(r.have.copies, 5, 'and what you have in any language');
+  assert.deepStrictEqual(names((await ask('リザードン')).cards.rows), ['リザードンex 006'], 'its own script finds it whatever language is set');
+  assert.strictEqual((await ask('charizard')).cards.total, 5, 'and stays out of an English search');
+
+  // --- 9. A list is refreshed by its differences, and never emptied by a bad answer -----------
+  const again = async () => {
+    await db.run(`UPDATE card_name_lists SET fetched_at = '2020-01-01 00:00:00', tried_at = '2020-01-01 00:00:00'`);
+    const fresh = require.resolve('../src/finder/lists');
+    delete require.cache[fresh];
+    const l = require(fresh);
+    const state = await l.ensure('pokemon', 'en');
+    await l.settled();
+    return state;
+  };
+  tcgdexCards = [...tcgdexCards.filter(c => c.id !== 'base1-15'), brief('sv03-223', '223', 'Charizard ex')];
+  assert.strictEqual(await again(), 'ready', 'an old list is used while it is fetched again');
+  library.forget('pokemon');
+  r = await ask('charizard');
+  assert.strictEqual(r.cards.total, 6);
+  assert.strictEqual((await ask('venusaur')).cards.total, 0);
+  tcgdexCards = tcgdexCards.slice(0, 2);
+  await quietly(again);
+  library.forget('pokemon');
+  assert.strictEqual((await ask('charizard')).cards.total, 6, 'a fraction of the list is not the list');
+
+  // --- 10. Magic: names first, the printings of one beside them -------------------------------
+  const mtg = (q, more = {}) => finder.find({ user: alice, game: 'mtg', q, lang: 'en', ...more });
+  await mtg('bolt');
+  await lists.settled();
+  r = await mtg('bolt');
+  assert.strictEqual(r.list.state, 'ready');
+  assert.deepStrictEqual(r.names.rows.map(n => [n.name, n.printings]), [['Lightning Bolt', null], ['Bolt Bend', null], ['Boltwave', null]], 'the best known first; not the online copy');
+  assert.deepStrictEqual([r.printings.name, r.printings.total, r.printings.all, r.asking], ['Lightning Bolt', 0, false, 'open']);
+  await mtg('bolt', { deep: true });
+  await lookup.settled();
+  r = await mtg('bolt');
+  assert.deepStrictEqual([r.names.rows[0].printings, r.printings.total, r.printings.all, r.asking], [3, 3, true, null]);
+  assert.deepStrictEqual(r.printings.rows.map(x => x.card.price_trend), [1.5, 2, 400], 'cheapest first');
+  assert.ok((await db.get(`SELECT looked_at FROM card_name_list WHERE ref = 'Lightning Bolt'`)).looked_at);
+  r = await finder.printings({ user: alice, game: 'mtg', q: 'bolt', name: 'Lightning Bolt', lang: 'en', sort: 'dear', limit: 2 });
+  assert.deepStrictEqual([r.printings.rows.map(x => x.card.price_trend), r.printings.total], [[400, 2], 3]);
+  r = await finder.printings({ user: alice, game: 'mtg', q: 'bolt', name: 'Bolt Bend', lang: 'en' });
+  assert.deepStrictEqual([r.printings.total, r.asking], [0, 'open']);
+  assert.strictEqual((await finder.printings({ user: alice, game: 'mtg', q: 'x', name: 'No such card', lang: 'en' })).printings, null);
+  // A line with filters is one question to Scryfall, in its own words.
+  r = await mtg('bolt m10');
+  assert.deepStrictEqual([r.names.total, r.printings.rows[0].card.number], [1, '146']);
+  requests.length = 0;
+  await mtg('bolt m10', { deep: true });
+  await lookup.settled();
+  assert.ok(requests.some(u => u.includes('bolt set:m10')), requests.join('\n'));
+  r = await mtg('m10');
+  assert.deepStrictEqual([r.names, r.sets.map(s => s.name), names(r.cards.rows)], [undefined, ['Magic 2010'], ['Lightning Bolt 146']], 'no name typed: cards, not names');
+  assert.deepStrictEqual((await mtg('')).sets.map(s => s.name), ['Magic 2010'], 'token sets are not news');
+  assert.deepStrictEqual((await mtg('fire ice')).names.rows.map(n => n.name), ['Fire // Ice']);
+
+  // --- 11. The results page ------------------------------------------------------------------
+  const pageOf = (more) => finder.page({ user: alice, game: 'pokemon', lang: 'en', ...more });
+  r = await pageOf({ q: 'charizard' });
+  assert.deepStrictEqual(r.totals, { all: 6, mine: 4, copies: 5, wanted: 0 });
+  assert.deepStrictEqual(names(r.rows), ['Charizard 4', 'Charizard ex 006', 'Charizard ex 183', 'Charizard ex 199', 'Charizard ex 125', 'Charizard ex 223']);
+  assert.deepStrictEqual(r.rows.map(x => x.have), [1, 4, 0, 0, 0, 0]);
+  assert.deepStrictEqual(r.facets.sets.map(s => [s.name, s.n, s.on]), [['151', 3, false], ['Obsidian Flames', 2, false], ['Base Set', 1, false]]);
+  assert.deepStrictEqual(r.facets.prices.map(p => p.n), [0, 1, 1]);
+  r = await pageOf({ q: 'charizard set:151' });
+  assert.deepStrictEqual([r.total, r.facets.sets.map(s => [s.name, s.n, s.on])], [3, [['151', 3, true], ['Obsidian Flames', 2, false], ['Base Set', 1, false]]], 'the other sets stay to choose from');
+  r = await pageOf({ q: 'charizard', scope: 'mine', sort: 'dear' });
+  assert.deepStrictEqual([r.total, r.rows.map(x => x.card.number)], [4, ['4', '006', '006', '006']]);
+  assert.deepStrictEqual(names((await pageOf({ q: 'charizard', limit: 2, offset: 4 })).rows), ['Charizard ex 125', 'Charizard ex 223']);
+  assert.deepStrictEqual(names((await pageOf({ q: 'umbreon', scope: 'wanted' })).rows), ['Umbreon VMAX 215']);
+  assert.deepStrictEqual(names((await pageOf({ q: 'charizard', sort: 'dear', limit: 2 })).rows), ['Charizard 4', 'Charizard ex 006']);
+
+  // --- 12. The other games --------------------------------------------------------------------
+  assert.deepStrictEqual(await finder.elsewhere({ q: 'bolt', others: ['mtg', 'lorcana'] }), [{ game: 'mtg', cards: 6 }]);
+  assert.deepStrictEqual(await finder.elsewhere({ q: '100%', others: ['mtg'] }), []);
+
+  // --- 13. A source without a list: the search goes to it, and its cards alone are shown --------
+  await db.run(`UPDATE app_settings SET pokemon_provider = 'pokemontcg' WHERE id = 1`);
+  r = await ask('charizard');
+  assert.deepStrictEqual([r.list.state, names(r.cards.rows), r.have.copies, r.asking], ['none', ['リザードンex 006'], 5, 'open'],
+    'what you own stays findable; the Japanese card still has its source');
+  await db.run(`UPDATE app_settings SET pokemon_provider = 'tcgdex' WHERE id = 1`);
+
+  // --- 14. A source that is down ------------------------------------------------------------------
+  down = true;
+  requests.length = 0;
+  r = await finder.find({ user: alice, game: 'pokemon', q: 'charizard', lang: 'de' });
+  assert.strictEqual(r.list.state, 'loading');
+  await quietly(lists.settled);
+  r = await finder.find({ user: alice, game: 'pokemon', q: 'charizard', lang: 'de' });
+  assert.strictEqual(r.list.state, 'failed');
+  assert.ok(r.cards.total > 0, 'what is here is still found');
+  assert.strictEqual(requests.length, 1, 'and it is not asked again at the next key');
+}
+
+main().then(() => 0, (error) => { console.error(error); return 1; }).then(async (code) => {
+  await new Promise(resolve => { try { db.dbConnection.close(() => resolve()); } catch { resolve(); } });
+  for (const suffix of ['', '-wal', '-shm']) { try { fs.unlinkSync(tmpDb + suffix); } catch { /* already gone */ } }
+  if (!code) console.log('finder tests passed');
+  process.exit(code);
+});

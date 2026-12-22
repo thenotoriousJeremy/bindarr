@@ -38,6 +38,8 @@ const API_MOUNTS = [
   // --- behind the authentication gate ---
   // Ahead of the collection router (see the top of this file).
   { path: '/api/collection/trash', router: () => require('./trash'), device: 'mount' },
+  // The search box on every page: answered from memory and the database.
+  { path: '/api/find', router: () => require('./find'), device: 'mount' },
   { path: '/api', router: () => require('./collection'), device: 'mount' },
   { path: '/api', router: () => require('./storage'), device: 'mount' },
   { path: '/api', router: () => require('./stats'), device: 'mount' },

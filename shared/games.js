@@ -39,6 +39,7 @@ export default [
     "marketplaces": { "tcgplayer": true, "cardmarket": true, "tcgplayerSearchLine": "magic" },
     "tcgplayerCategories": [1],
     "scan": { "publishedIds": "cardId" },
+    "finder": "names",
     "psaBrand": "MAGIC|GATHERING"
   },
   {
