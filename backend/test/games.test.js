@@ -31,15 +31,11 @@ const GAMES_JSON = require('../../shared/games.json');
 const LANGUAGES_JSON = require('../../shared/languages.json');
 
 (async () => {
-  // --- 1. One table, two files, no drift ------------------------------------
-  // The frontend reads the ESM twins (bare Node cannot import JSON without an
-  // import attribute, and ESLint 8 cannot parse one). Two hand-edited copies of
-  // one list are exactly the problem the registry exists to remove, so they are
-  // held identical here.
-  const { pathToFileURL } = require('url');
-  const esm = async (file) => (await import(pathToFileURL(path.join(__dirname, '../../shared', file)).href)).default;
-  assert.deepStrictEqual(await esm('games.js'), GAMES_JSON, 'shared/games.js must mirror shared/games.json exactly');
-  assert.deepStrictEqual(await esm('languages.js'), LANGUAGES_JSON, 'shared/languages.js must mirror shared/languages.json exactly');
+  // --- 1. One table, one file -------------------------------------------------
+  // The frontend used to read hand-copied .js twins of these; a second copy of
+  // any shared table is the drift the registry exists to remove.
+  const shared = require('fs').readdirSync(path.join(__dirname, '../../shared'));
+  assert.deepStrictEqual(shared.filter(f => f.endsWith('.js')), [], 'shared tables are .json only');
 
   // --- 2. The table's own invariants -----------------------------------------
   const values = GAMES_JSON.map(g => g.value);

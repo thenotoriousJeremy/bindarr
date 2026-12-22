@@ -17,8 +17,8 @@ export const nameDictionaries = () => dictionaries;
 export function loadNameDictionaries() {
   if (!pending) {
     pending = Promise.all([
-      import('../../../shared/pokemonTranslations.js'),
-      import('../../../shared/lorcanaTranslations.js'),
+      import('../../../shared/pokemonTranslations.json', { with: { type: 'json' } }),
+      import('../../../shared/lorcanaTranslations.json', { with: { type: 'json' } }),
     ]).then(([pokemon, lorcana]) => {
       dictionaries = { pokemon: pokemon.default, lorcana: lorcana.default };
       for (const fn of listeners) fn(dictionaries);

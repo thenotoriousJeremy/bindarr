@@ -376,9 +376,8 @@ asks TCGdex for them.
 
 #### The game registry
 
-Which games exist is one table, `shared/games.json` (with an ESM twin,
-`shared/games.js`, for the frontend and bare-Node tests; `test/games.test.js`
-fails if they differ). Each entry carries the game's value and labels, card-id
+Which games exist is one table, `shared/games.json`, which both halves load (the
+frontend with `with { type: 'json' }`, so its bare-Node tests can too). Each entry carries the game's value and labels, card-id
 prefixes, provider, printed languages, printing scheme, feature flags (prices,
 scan, grading, graded prices, decks), default deck format and size, card-back
 key, marketplace link kinds and how a published scan catalog keys its rows.
