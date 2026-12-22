@@ -26,6 +26,8 @@ The [demo](https://thenotoriousjeremy.github.io/bindarr/) runs the real app on s
 
 Pokémon, Magic: The Gathering, Disney Lorcana, Riftbound, Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited and the Gundam Card Game.
 
+For anything else (a discontinued game, promos or an old set no catalogue has), switch on [**Custom cards**](docs/using-bindarr.md#custom-cards) and type the cards in yourself.
+
 ## Features
 
 - **Camera scanning**: identifies a card from a photo of its artwork, for every game.

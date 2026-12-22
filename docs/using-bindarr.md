@@ -19,6 +19,16 @@
 
 **Lists and the wishlist.** **Got it** on a list item adds the copies still wanted, in the item's language and minimum condition. A wishlist card you now have enough of leaves the list; Undo puts both back.
 
+## Custom cards
+
+For cards no catalogue has, such as a discontinued game (Altered) or the 1999 Digimon Digi-Battle and D-Tector cards. Switch **Custom cards** on under **Settings → Preferences**, pick **Custom** on Add Cards, and press **Create a custom card**: name and set name, plus collector number, rarity, type, language and a picture if you like. A set is just the name you type, and **Collection → Browse** shows how much of it you own.
+
+Custom cards go into collections, storage, lists, tags, sharing and trades like any other. They have no prices (you can still record what you paid and your own value), no camera scanning and no decks.
+
+Everyone on the server can find and collect a custom card. Only whoever created it, or an admin, can edit it, change its picture or delete it, and it can't be deleted while anyone still has it in a collection, list or the trash. Pictures can't be uploaded on a phone running without a server.
+
+A full backup carries the card details (an admin's restore brings them back), but not the pictures: those are files in the server's `card-art` folder, so back up the whole data directory to keep them. Bindarr's own CSV and JSON import custom cards back only where those cards already exist.
+
 ## Managing your collection
 
 Bindarr keeps every physical copy as its own entry, and the collection shows copies of the same card as one stack. Slabs and different languages never share a stack. A stack that mixes finishes or conditions says so on its tile: **+1 FOIL**, or **Mix** for conditions.
