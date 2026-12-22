@@ -927,7 +927,7 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
       {/* Filter Panel */}
       <div className="glass-panel" style={{ marginBottom: '1.5rem', padding: '1rem 1.25rem' }}>
         {/* Always-visible top bar: search + sort + filters toggle */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2.5fr) minmax(150px, 1fr) auto', gap: '0.75rem', alignItems: 'flex-end' }}>
+        <div className="search-bar-row">
           <Field label={t('collection.searchLabel')}>
             <div style={{ position: 'relative' }}>
               <input

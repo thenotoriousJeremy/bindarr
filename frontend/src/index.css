@@ -3893,3 +3893,32 @@ button, input, select, textarea {
     padding: 0.5rem 0.25rem;
   }
 }
+
+/* The collection and sealed lists' top bar: search, then its controls. On a phone
+   the fixed-width controls left the search box a few characters wide (#224), so it
+   takes a row of its own. */
+.search-bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.5fr) minmax(150px, 1fr) auto;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.search-bar-row--sealed {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+@media (max-width: 768px) {
+  .search-bar-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .search-bar-row > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .search-bar-row--sealed {
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+  }
+}
