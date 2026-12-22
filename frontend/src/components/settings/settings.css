@@ -1,0 +1,187 @@
+/* Settings only: every rule here is under .settings-page, so the shared
+   classes look as before everywhere else. */
+
+.settings-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.settings-grid {
+  display: grid;
+  /* minmax(0, ...): a long link or select must not widen the column past the screen. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.settings-section {
+  scroll-margin-top: calc(var(--settings-top, 0px) + 3.75rem);
+  min-width: 0;
+}
+
+.settings-section:empty {
+  display: none;
+}
+
+/* Sections */
+.settings-page .settings-nav {
+  position: sticky;
+  top: var(--settings-top, 0px);
+  z-index: 20;
+  background: var(--bg-primary);
+  padding: 0.35rem 0;
+}
+
+.settings-page .settings-nav-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.settings-page .settings-nav-label {
+  color: var(--text-secondary);
+}
+
+.settings-page .settings-nav-current {
+  flex: 1;
+  text-align: left;
+  font-weight: 700;
+}
+
+.settings-page .settings-nav-list {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem;
+}
+
+.settings-page .settings-nav--open .settings-nav-list {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  max-height: 60vh;
+  overflow-y: auto;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-glow);
+}
+
+.settings-page .settings-nav-list a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border-left: 3px solid transparent;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.settings-page .settings-nav-list a:hover {
+  background: var(--surface-2);
+}
+
+.settings-page .settings-nav-list a[aria-current] {
+  color: var(--text-primary);
+  border-left-color: var(--accent-red);
+  background: var(--surface-1);
+}
+
+@media (min-width: 900px) {
+  .settings-layout {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .settings-page .settings-nav {
+    top: calc(var(--settings-top, 0px) + 1rem);
+    background: none;
+    padding: 0;
+  }
+
+  .settings-page .settings-nav-toggle {
+    display: none;
+  }
+
+  .settings-page .settings-nav-list {
+    display: block;
+    padding: 0;
+  }
+
+  .settings-page .settings-nav-list a {
+    min-height: 36px;
+  }
+
+  .settings-section {
+    scroll-margin-top: calc(var(--settings-top, 0px) + 1rem);
+  }
+}
+
+/* Targets: nothing under 24px, and about 44px for what a finger presses on a
+   phone. Ticking a label ticks its box, so the label is the target. */
+.settings-page .btn,
+.settings-page select,
+.settings-page input:not([type="checkbox"], [type="radio"], [type="file"]) {
+  min-height: 24px;
+}
+
+.settings-page .settings-grid label:has(input[type="checkbox"]) {
+  min-height: 32px;
+}
+
+/* A link in a line of text grows by its own padding, not the line's height. */
+.settings-page .settings-grid a:not(.btn) {
+  display: inline-block;
+  padding: 0.35rem 0;
+}
+
+.settings-page .settings-key-eye {
+  min-width: 32px;
+  min-height: 32px;
+  justify-content: center;
+}
+
+.settings-page .settings-key-input {
+  padding-right: 2.75rem;
+}
+
+@media (max-width: 768px) {
+  .settings-page .btn,
+  .settings-page select,
+  .settings-page input:not([type="checkbox"], [type="radio"], [type="file"]),
+  .settings-page .settings-grid label:has(input[type="checkbox"]:not(.switch-control input)) {
+    min-height: 44px;
+  }
+
+  .settings-page .settings-key-eye {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* The switch keeps its size; the area that presses it grows around it. */
+  .settings-page .switch-control::before {
+    content: '';
+    position: absolute;
+    inset: -10px -4px;
+    cursor: pointer;
+  }
+
+  .settings-page .settings-grid a:not(.btn) {
+    padding: 0.5rem 0;
+  }
+}

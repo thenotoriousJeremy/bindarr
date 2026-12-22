@@ -2235,6 +2235,7 @@
   "settings.title": "Trainer Settings",
   "settings.subtitle": "Manage your account security and collection sharing options.",
   "settings.subtitleDevice": "Preferences, card data sources and backups for this device.",
+  "settings.sections": "Sections",
   "settings.deviceTitle": "This Device",
   "settings.deviceIntro": "Bindarr is running on this phone with no server. Your collection is stored here and nowhere else.",
   "settings.deviceBackupHint": "Export a full backup below every so often. If this phone is lost or the app is deleted, a backup is the only copy. Importing it on a Bindarr server moves the whole collection there.",
