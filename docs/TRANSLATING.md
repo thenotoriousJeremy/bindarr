@@ -155,6 +155,18 @@ plays the game, to read them: card-game terms are where a machine goes wrong.
 The list is in `frontend/scripts/machine-translated/`, one file per language, and
 is not part of the app. A translation you write yourself never goes on it.
 
+When texts have been added or reworded in English, this writes the ones your
+language lacks to a file. Have a machine translate the right-hand sides, then run the
+same command again to put them in and on the list:
+
+```bash
+npm run locales:fill -- de todo.json
+```
+
+It changes nothing a person wrote, corrected or approved. A machine's text whose
+English has been reworded since counts as out of date: the checker says how many
+there are, and this command offers them again.
+
 ## What is not translatable yet
 
 A few things you will see in the app are stored values rather than interface

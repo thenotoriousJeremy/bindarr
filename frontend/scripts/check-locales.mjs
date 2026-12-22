@@ -13,11 +13,10 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 // Same definition of "this key is a plural" the app itself uses at runtime.
 import { PLURAL_SUFFIX } from '../src/utils/translate.js';
-import { awaitingReview, localeStatus, readMarks, statusTable, textsOf } from './localeStatus.mjs';
+import { awaitingReview, localeStatus, pluralForms, problemsOf, readMarks, statusTable } from './localeStatus.mjs';
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'locales');
 const wanted = process.argv[2];
-const placeholders = (s) => new Set(String(s).match(/\{(\w+)\}/g) || []);
 
 const read = (file) => {
   try {
@@ -29,11 +28,6 @@ const read = (file) => {
 };
 
 const en = read('en.json');
-// A plural key lives in the file as "<base>.<category>". The categories differ per
-// language (Japanese needs one form, Russian three), so a translation is compared
-// against the base, never against English's own set of categories.
-const pluralBases = textsOf(en).plurals;
-
 let errors = 0;
 const files = readdirSync(DIR).filter(f => f.endsWith('.json') && f !== 'en.json');
 const rows = [];
@@ -45,44 +39,10 @@ if (wanted && !files.includes(`${wanted}.json`)) {
 for (const file of files) {
   const dict = read(file);
   const locale = file.replace(/\.json$/, '');
-  const fail = (msg) => { console.error(`${file}: ${msg}`); errors++; };
-
-  let categories;
-  try {
-    categories = new Intl.PluralRules(locale).resolvedOptions().pluralCategories;
-  } catch {
-    fail(`"${locale}" is not a valid language tag -- name the file after a BCP-47 tag (de.json, pt-BR.json, zh-Hant.json)`);
-    continue;
-  }
-
-  for (const [key, value] of Object.entries(dict)) {
-    if (typeof value !== 'string') {
-      fail(`"${key}" must be a string, got ${Array.isArray(value) ? 'array' : typeof value}`);
-      continue;
-    }
-    const base = key.replace(PLURAL_SUFFIX, '');
-    const source = en[key] ?? en[`${base}.other`] ?? en[base];
-    if (source == null) {
-      fail(`"${key}" is not a key in en.json (typo, or a key renamed upstream)`);
-      continue;
-    }
-    const want = placeholders(source);
-    const got = placeholders(value);
-    for (const p of want) if (!got.has(p)) fail(`"${key}" is missing the placeholder ${p} -- the app needs it to inject a value`);
-    for (const p of got) if (!want.has(p)) fail(`"${key}" has an unknown placeholder ${p}; en.json only uses ${[...want].join(' ') || '(none)'}`);
-  }
-
-  // A plural that was started has to be finished: a missing category would fall
-  // back to English for only some counts, which reads as a bug rather than as an
-  // untranslated string.
-  for (const base of pluralBases) {
-    if (!categories.some(cat => `${base}.${cat}` in dict)) continue;
-    for (const cat of categories) {
-      if (!(`${base}.${cat}` in dict)) {
-        fail(`plural "${base}" is missing "${base}.${cat}" -- ${locale} needs the ${categories.join(', ')} form${categories.length > 1 ? 's' : ''}`);
-      }
-    }
-  }
+  const problems = problemsOf(en, dict, locale);
+  problems.forEach(problem => console.error(`${file}: ${problem}`));
+  errors += problems.length;
+  if (!pluralForms(locale)) continue;
 
   const marks = readMarks(locale);
   const status = { locale, ...localeStatus(en, dict, marks) };
@@ -91,11 +51,16 @@ for (const file of files) {
     const list = (title, keys, text) => keys.length && console.log(`${title}\n${keys.map(k => `  ${k}\n${text(k)}`).join('\n')}\n`);
     const english = (k) => `      en  ${en[k] ?? en[`${k}.other`] ?? en[`${k.replace(PLURAL_SUFFIX, '')}.other`]}`;
     list(`Not translated yet, shown in English (${status.missing.length}):`, status.missing, english);
+    list(`Written by a machine from an English text that has changed since (${status.outdated.length}):`, status.outdated, english);
     const machine = awaitingReview(dict, marks);
     list(`Written by a machine, not read by anybody yet (${machine.length}):`, machine, k => `${english(k)}\n      ${locale}  ${dict[k]}`);
   }
 }
 if (rows.length) console.log(`${statusTable(rows)}\n\n${rows[0].total} texts in English. A missing one is shown in English.`);
+const old = rows.filter(r => r.outdated.length);
+if (old.length) {
+  console.log(`Machine texts whose English has changed since: ${old.map(r => `${r.locale} ${r.outdated.length}`).join(', ')}. "npm run locales:fill" offers them again.`);
+}
 
 if (errors) {
   console.error(`\n${errors} problem${errors > 1 ? 's' : ''} found. See docs/TRANSLATING.md.`);
