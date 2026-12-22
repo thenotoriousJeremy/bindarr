@@ -62,6 +62,16 @@ function tagSection(line) {
 const fold = (name) => String(name ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+// The ways a catalogue may spell a typed card name. Riftbound's legends and
+// champions are "Vex, Gloomist" in the lists deck sites write (Piltover Archive)
+// and mostly "Vex - Gloomist" in RiftCodex, so a search tries both. Only there: in
+// other games the comma is part of the name ("Atraxa, Praetors' Voice").
+export function nameSpellings(name, game) {
+  const typed = String(name ?? '').trim();
+  if (game !== 'riftbound') return [typed];
+  return [...new Set([typed, typed.replace(/\s*,\s*/, ' - '), typed.replace(/\s+[-–]\s+/, ', ')])];
+}
+
 // Every card line of a decklist, in order, as `parseLine` read it plus:
 //   board      'main' or 'side', or null for a card no part of the deck holds (a
 //              Maybeboard or Considering section): an import into a deck leaves it

@@ -34,7 +34,7 @@ export default function DeckImportDialog({
         if (res.ok) {
           const cards = await res.json();
           if (cards.length > 0) {
-            const card = pickDeckLineCard(cards, parsed);
+            const card = pickDeckLineCard(cards, parsed, game);
             const owned = Math.max(0, (card.owned_qty || 0) - (promised.get(card.id) || 0));
             promised.set(card.id, (promised.get(card.id) || 0) + Math.min(qty, owned));
             const inDeck = activeDeck.cards.find(c => c.id === card.id && (c.board || 'main') === board)?.quantity || 0;
@@ -114,7 +114,7 @@ export default function DeckImportDialog({
           const res = await search(parsed.name);
           if (res.ok) {
             const cards = await res.json();
-            if (cards.length > 0 && await addLine(pickDeckLineCard(cards, parsed).id, parsed.qty, parsed.board, parsed.commander)) {
+            if (cards.length > 0 && await addLine(pickDeckLineCard(cards, parsed, game).id, parsed.qty, parsed.board, parsed.commander)) {
               addedCount++;
             }
           }

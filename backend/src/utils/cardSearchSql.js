@@ -28,6 +28,7 @@
 // there it is part of a cached printing's identity, and answering a Japanese
 // search with the English row sitting next to it would return the wrong card.
 const { setSqlFilter } = require('./setQuery');
+const { nameSpellings } = require('../../../shared/decklist.mjs');
 
 // Match a collector number written either way round.
 //
@@ -61,13 +62,16 @@ function numberClause(column, number) {
 }
 
 // A name typed in any language: `name` holds the English/searchable name and
-// `printed_name` the localized one, so both are checked.
-function nameClause(prefix, name) {
+// `printed_name` the localized one, so both are checked, in every spelling the
+// game's names go by (shared/decklist.mjs nameSpellings).
+function nameClause(prefix, name, game) {
   const trimmed = String(name || '').trim();
   if (!trimmed) return null;
+  const spellings = nameSpellings(trimmed, game);
+  const terms = spellings.map(() => `${prefix}name LIKE ? OR ${prefix}printed_name LIKE ?`);
   return {
-    clause: `(${prefix}name LIKE ? OR ${prefix}printed_name LIKE ?)`,
-    params: [`%${trimmed}%`, `%${trimmed}%`],
+    clause: `(${terms.join(' OR ')})`,
+    params: spellings.flatMap(s => [`%${s}%`, `%${s}%`]),
   };
 }
 
@@ -81,7 +85,7 @@ function collectionQuery(game, { userId, name, number, setList = [], limit, offs
     WHERE c.user_id = ? AND c.list_type = 'collection' AND cc.game = ?
   `;
   const params = [userId, game];
-  for (const part of [nameClause('cc.', name), numberClause('cc.number', number), setSqlFilter(setList, 'cc')]) {
+  for (const part of [nameClause('cc.', name, game), numberClause('cc.number', number), setSqlFilter(setList, 'cc')]) {
     if (!part) continue;
     sql += ` AND ${part.clause}`;
     params.push(...part.params);
@@ -96,7 +100,7 @@ function collectionQuery(game, { userId, name, number, setList = [], limit, offs
 function localCacheQuery(game, { language, name, number, setList = [], limit, offset }) {
   let sql = `SELECT * FROM card_cache WHERE game = ? AND language = ?`;
   const params = [game, language];
-  for (const part of [nameClause('', name), numberClause('number', number), setSqlFilter(setList)]) {
+  for (const part of [nameClause('', name, game), numberClause('number', number), setSqlFilter(setList)]) {
     if (!part) continue;
     sql += ` AND ${part.clause}`;
     params.push(...part.params);

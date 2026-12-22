@@ -9,6 +9,7 @@ const {
 } = require('../utils/deckAllocation');
 const scryfallApi = require('../scryfallApi');
 const { parseManaboxText, parseDecklist } = require('../utils/csvMappers');
+const { nameSpellings } = require('../../../shared/decklist.mjs');
 const { parseBoard } = require('../utils/deckBoards');
 
 const router = express.Router();
@@ -56,7 +57,8 @@ async function resolveDecklistLines(text, game) {
     }
   }
   const byName = new Map();
-  const names = [...new Set(lines.map(p => lower(p.name)).filter(Boolean))];
+  const spellings = (p) => nameSpellings(p.name, game).map(lower);
+  const names = [...new Set(lines.flatMap(spellings).filter(Boolean))];
   for (let i = 0; i < names.length; i += CHUNK) {
     const part = names.slice(i, i + CHUNK);
     const rows = await db.all(
@@ -67,12 +69,22 @@ async function resolveDecklistLines(text, game) {
     );
     for (const r of rows) if (!byName.has(r.name_key)) byName.set(r.name_key, r.id);
   }
+  // Riftbound: a line whose name only exists with a printing suffix ("Vex -
+  // Gloomist (Alternate Art)") is still that card. Plain printings come first.
+  const byRiftName = new Map();
+  let riftName;
+  if (game === 'riftbound' && lines.some(p => !spellings(p).some(n => byName.has(n)))) {
+    ({ riftboundName: riftName } = await loadRules());
+    const rows = await db.all(`SELECT id, name FROM card_cache WHERE game = ? ORDER BY name LIKE '%)', rowid`, [game]);
+    for (const r of rows) if (!byRiftName.has(riftName(r.name))) byRiftName.set(riftName(r.name), r.id);
+  }
   const out = [];
   for (const p of lines) {
     const printing = p.set_code && p.collector_number
       ? byPrinting.get(JSON.stringify([lower(p.set_code), String(p.collector_number)]))
       : null;
-    const cardId = printing || byName.get(lower(p.name));
+    const cardId = printing || spellings(p).map(n => byName.get(n)).find(Boolean)
+      || (riftName && byRiftName.get(riftName(p.name)));
     if (cardId) out.push({ cardId, quantity: p.quantity, board: p.board, commander: p.commander });
   }
   return out;
