@@ -1277,7 +1277,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
                 )}
                 <div><span style={{ color: 'var(--text-muted)' }}>{t('inspector.specPrinting')}</span> <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{printingLabel(t, activeCard.printing, activeCard.game || activeCard.supertype)}</span></div>
                 <div><span style={{ color: 'var(--text-muted)' }}>{t('inspector.specLanguage')}</span> <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{activeCard.language}</span></div>
-                <div><span style={{ color: 'var(--text-muted)' }}>{t('inspector.specSupertype')}</span> <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{activeCard.supertype}</span></div>
+                {activeCard.supertype && <div><span style={{ color: 'var(--text-muted)' }}>{t('inspector.specSupertype')}</span> <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{activeCard.supertype}</span></div>}
                 {FLAG_NAMES.some(f => Number(activeCard[f])) && (
                   <div style={{ gridColumn: '1 / -1' }}>
                     <span style={{ color: 'var(--text-muted)' }}>{t('copyFlag.group')}</span>{' '}

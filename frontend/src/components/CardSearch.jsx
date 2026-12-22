@@ -732,7 +732,7 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
       {/* Search Header Panel */}
       <div className="glass-panel" style={{ marginBottom: '2rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
-          <h2 style={{ fontSize: '1.25rem', margin: 0, color: 'var(--text-strong)' }}>{t('search.title', { game: gameLabel(game) })}</h2>
+          <h2 style={{ fontSize: '1.25rem', margin: 0, color: 'var(--text-strong)' }}>{t('search.title', { game: gameLabel(game, game === 'custom') })}</h2>
           {showGamePicker() && (
             <div className="sub-nav-tabs" style={{ margin: 0 }}>
               {gameOptions().map(({ value, short }) => (
@@ -826,7 +826,7 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
           <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
             <button type="submit" className="btn btn-primary" style={{ flex: '1 1 220px' }}>
               <Search size={18} />
-              {t('search.submit')}
+              {t(game === 'custom' ? 'common.search' : 'search.submit')}
             </button>
             <button
               type="button"
