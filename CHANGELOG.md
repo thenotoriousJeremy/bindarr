@@ -6,6 +6,9 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+### Added
+- **Custom cards** ([#221](https://github.com/thenotoriousJeremy/bindarr/issues/221), [#212](https://github.com/thenotoriousJeremy/bindarr/issues/212)). Type in cards of a game or set Bindarr has no catalogue for: name, set, number, rarity, type, language and a picture. Turn on **Custom cards** under Settings → Preferences, then **Create a custom card** in Search & Add. They can be collected, stored, listed, traded and exported, and each set has its page under Browse; they have no prices, decks or scanning. Everyone on the server can find them; only the member who made a card, or an admin, can change it, its picture included, or delete it once nobody has it (`/api/custom-cards`).
+
 ### Changed
 - **The games shown, the default game and the currency follow your account** ([#220](https://github.com/thenotoriousJeremy/bindarr/issues/220)). They were kept in the browser, so another device, or a browser that clears its storage, started from the defaults again. The first sign-in after the update saves what that browser has.
 - **Members are told who can add a card's picture** ([#218](https://github.com/thenotoriousJeremy/bindarr/issues/218)). A card with no picture says an admin can add one, where the button used to be missing without a word.
