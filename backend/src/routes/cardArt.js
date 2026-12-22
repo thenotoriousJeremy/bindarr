@@ -107,4 +107,7 @@ router.delete('/:cardId', authenticateToken, mayEditArt, (req, res) => {
   }
 });
 
+// For test/invariants.test.js, which checks every write goes through it.
+router.mayEditArt = mayEditArt;
+
 module.exports = router;
