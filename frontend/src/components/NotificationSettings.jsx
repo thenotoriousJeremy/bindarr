@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Bell, Send, Trash2 } from 'lucide-react';
 import { useT } from '../utils/i18n';
+import { fetchJson, sendJson, ApiError } from '../utils/request';
 
 // Settings → Notifications: where this user's notifications go (Discord, ntfy, a
 // webhook, an Apprise server) and how big a price move has to be to mention.
 //
-// Its own component, and its own fetches, so Settings.jsx only gains one line.
+// Its own component, and its own fetches, so the Settings shell only places it.
 // The server never sends a channel's URL or token back (they are write-only
 // secrets), so a saved channel shows its host and "token set" rather than the
 // values; replacing one means deleting the channel and adding it again.
@@ -24,9 +25,7 @@ function NotificationSettings({ isAdmin, showToast }) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch('/api/notifications');
-      if (!res.ok) return;
-      const json = await res.json();
+      const { data: json } = await fetchJson('/api/notifications');
       setData(json);
       setPrefs({
         ...json.prefs,
@@ -41,14 +40,15 @@ function NotificationSettings({ isAdmin, showToast }) {
 
   useEffect(() => { load(); }, [load]);
 
+  // A refusal is an answer here; only a server that cannot be reached throws.
   const send = async (method, url, body) => {
-    const res = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const json = await res.json().catch(() => null);
-    return { ok: res.ok, json };
+    try {
+      const { data: json } = await sendJson(url, method, body || undefined);
+      return { ok: true, json };
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+      return { ok: false, json: err.body };
+    }
   };
 
   const addChannel = async (e) => {
