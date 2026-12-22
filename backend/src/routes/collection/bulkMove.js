@@ -4,7 +4,7 @@ const { rebalanceCompartments } = require('../../utils/compartmentSort');
 const { placeCopies, ownedLocation } = require('../../utils/collectionHelpers');
 const { recordEvents, diff, newBatchId } = require('../../utils/collectionHistory');
 const { placedAt } = require('./shared');
-const { Refusal, selectOwned, updateOwned, updateEach } = require('./bulkRows');
+const { Refusal, readTargetId, selectOwned, updateOwned, updateEach } = require('./bulkRows');
 
 const UNSORTED = { location_id: null, compartment_id: null, position: 0 };
 const isFiled = (copy) => copy.location_id || copy.compartment_id;
@@ -86,7 +86,7 @@ function moveAnswer({ moved, noRoom, refused, previous, historyBatch }) {
 
 // The moves are written together: a selection lands whole or not at all.
 async function move(ids, value, user) {
-  const locationId = value ? parseInt(value, 10) : null;
+  const locationId = readTargetId(value, 'Invalid location ID');
   if (locationId && !(await ownedLocation(locationId, user.id))) throw new Refusal(400, 'Invalid location ID');
   const outcome = await db.withTransaction(async () => {
     const copies = await selection(ids, user.id);

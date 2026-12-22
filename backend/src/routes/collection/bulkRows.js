@@ -8,6 +8,16 @@ class Refusal extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
+// The id a request's `value` names. null when it names none (null, '' or 0: move
+// to Unsorted, unlink). Anything else that is not a number is refused: read as
+// none, a typo would unfile or unlink the whole selection.
+function readTargetId(value, error) {
+  if (!value) return null;
+  const id = parseInt(value, 10);
+  if (Number.isNaN(id)) throw new Refusal(400, error);
+  return id || null;
+}
+
 // The user's rows among `ids`, chunk by chunk. `sql` selects FROM collection c with
 // its WHERE ending in "c.id IN (%IDS%) AND c.user_id = ?".
 async function selectOwned(sql, ids, userId) {
@@ -41,4 +51,4 @@ async function updateEach(column, valuesById, userId) {
   }
 }
 
-module.exports = { Refusal, selectOwned, updateOwned, updateEach };
+module.exports = { Refusal, readTargetId, selectOwned, updateOwned, updateEach };

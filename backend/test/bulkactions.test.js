@@ -278,6 +278,11 @@ async function sealedUnits() {
       { error: 'Some selected cards are already linked to another sealed product (Priced). Unlink them first before linking to this one.' });
   }
 
+  // A value that is no id is a mistake, not "unlink".
+  for (const value of ['box', {}, true]) {
+    await refused({ entry_ids: [a], action: 'set_sealed_unit', value }, 400, { error: 'Invalid sealed unit' });
+  }
+
   for (const value of [null, '', 0]) {
     await db.run(`UPDATE collection SET sealed_unit_id = ? WHERE id = ?`, [free, a]);
     await answers(bulk([a], 'set_sealed_unit', value), 200, { message: 'Linked 1 card(s) to the sealed unit', affected: 1 });
@@ -340,6 +345,10 @@ async function moveToContainer() {
   await refused({ entry_ids: [ring], action: 'move', value: -5 }, 400, { error: 'Invalid location ID' });
   const theirs = (await db.run(`INSERT INTO locations (name, type, user_id) VALUES ('Bob box', 'Box', ?)`, [bob])).lastID;
   await refused({ entry_ids: [ring], action: 'move', value: theirs }, 400, { error: 'Invalid location ID' });
+  // A value that is no id is a mistake, not "Unsorted".
+  for (const value of ['unassign', 'box', {}, true]) {
+    await refused({ entry_ids: [ring], action: 'move', value }, 400, { error: 'Invalid location ID' });
+  }
   await rollsBack(`BEFORE UPDATE OF position ON collection WHEN NEW.id = ${bolt}`, { entry_ids: [ring, bolt], action: 'move', value: to.id });
 
   let res = await bulk([ring, pika, bolt], 'move', `${to.id}`);

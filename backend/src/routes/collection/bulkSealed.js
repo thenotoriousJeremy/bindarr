@@ -6,7 +6,7 @@ const { allocateSealedUnitCost } = require('../../utils/sealedCostAllocation');
 const { unitCardProgress } = require('../../utils/sealedContents');
 const { getOwnedUnit } = require('../../utils/sealedOwnership');
 const { conflictingSealedLinks, chunks, holes } = require('./shared');
-const { Refusal, selectOwned, updateOwned } = require('./bulkRows');
+const { Refusal, readTargetId, selectOwned, updateOwned } = require('./bulkRows');
 
 const copiesIn = (rows) => rows.reduce((sum, row) => sum + (Number(row.quantity) || 1), 0);
 
@@ -66,7 +66,7 @@ async function linkCopies(ids, userId, unitId) {
 
 // Link, or unlink with value null, at the price the unit was bought for.
 async function setSealedUnit(ids, value, user) {
-  const unitId = value ? parseInt(value, 10) : null;
+  const unitId = readTargetId(value, 'Invalid sealed unit');
   return db.withTransaction(async () => {
     if (!unitId) {
       const changes = await updateOwned('sealed_unit_id = ?', [null], ids, user.id);
