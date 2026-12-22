@@ -13,6 +13,7 @@
     "build": "vite build",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "check:locales": "node scripts/check-locales.mjs",
+    "locales:reviewed": "node scripts/locales-reviewed.mjs",
     "preview": "vite preview",
     "test": "node --test \"src/utils/*.test.js\" && npm run check:locales",
     "test:utils": "node --test \"src/utils/*.test.js\""
