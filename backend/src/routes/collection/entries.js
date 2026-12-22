@@ -48,7 +48,7 @@ const TAG_IDS_SQL = `(SELECT group_concat(ct.tag_id) FROM collection_tags ct WHE
 //                    pages never repeat or skip a row.
 //
 // Without any, the response is what it always was: every row, every column.
-// The deck builder still reads it that way.
+// The checkout guide still reads one compartment that way.
 const COLLECTION_FULL_COLUMNS = `
         c.id as entry_id,
         c.card_id,

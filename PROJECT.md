@@ -1021,6 +1021,7 @@ always refused.
 - **Slot encoding**: a card's `position` is `slot * 1000` (slot 1 → 1000, slot 2 → 2000). `Math.floor(position / 1000)` recovers the human slot number. The gaps leave room for manual reordering.
 - Sort schemes are either `custom` (manual order, honored via stored `position`) or structured (name / set-number / price / type-color / language), optionally foil-aware (`foil_sorting`). Structured schemes also drive the visual set/category **dividers** in the binder view.
 - The Storage view holds only what it shows: `GET /api/collection?location_id=none&fields=storage` (Unsorted) and `?location_id=<open container>&fields=storage`, slim rows; opening another container swaps its copies in, and one-card actions re-read just the compartments and entries they touched (`utils/storageQueries.js`). The card popup reads the full row by id.
+- The deck builder's **Browse collection** asks for `GET /api/collection?game=<game>&fields=grid`, the Collection screen's slim rows, and groups them into one result per card (`components/deck/ownedCards.js`). `PICKER_FIELDS` there names every field it reads; `collectionpaging.test.js` fails if the slim rows stop carrying one.
 
 ---
 

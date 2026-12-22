@@ -155,6 +155,11 @@ async function main() {
   for (const key of ['cert_number', 'tcgplayer_url', 'price_holofoil', 'location_name', 'compartment_label', 'sealed_product_notes']) {
     assert.ok(!(key in holo), `grid row drops ${key}`);
   }
+  // The deck builder's "Browse collection" reads the same short form.
+  const { PICKER_FIELDS, ownedCardsUrl } = await import('../../frontend/src/components/deck/ownedCards.js');
+  const picker = await (await get(ownedCardsUrl('pokemon').replace('/api', ''))).json();
+  assert.ok(picker.length > 0);
+  for (const key of PICKER_FIELDS) assert.ok(key in picker[0], `the deck builder's picker needs ${key}`);
   const fullBytes = JSON.stringify(full).length;
   const slimBytes = JSON.stringify(slim).length;
   assert.ok(slimBytes < fullBytes * 0.75, `slim rows are much smaller (${slimBytes} vs ${fullBytes} bytes)`);
