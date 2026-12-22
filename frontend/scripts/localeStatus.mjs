@@ -103,10 +103,13 @@ export function problemsOf(en, dict, locale) {
       problems.push(`"${key}" is not a key in en.json (typo, or a key renamed upstream)`);
       continue;
     }
+    // English may say "the copy" for one; Russian counts 21 and 31 with the same form
+    // and has to name the number. The app hands every form of a phrase the same values.
     const want = placeholders(source);
+    const known = new Set([...want, ...placeholders(en[`${baseOf(key)}.other`] ?? '')]);
     const got = placeholders(value);
     for (const p of want) if (!got.has(p)) problems.push(`"${key}" is missing the placeholder ${p} -- the app needs it to inject a value`);
-    for (const p of got) if (!want.has(p)) problems.push(`"${key}" has an unknown placeholder ${p}; en.json only uses ${[...want].join(' ') || '(none)'}`);
+    for (const p of got) if (!known.has(p)) problems.push(`"${key}" has an unknown placeholder ${p}; en.json only uses ${[...known].join(' ') || '(none)'}`);
   }
   // A plural that was started has to be finished: a missing category would fall
   // back to English for only some counts, which reads as a bug rather than as an

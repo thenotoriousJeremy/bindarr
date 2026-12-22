@@ -79,6 +79,13 @@ test('problems: placeholders, unknown keys and unfinished plurals', () => {
   assert.match(problemsOf(en, {}, 'not a tag')[0], /not a valid language tag/);
 });
 
+test('problems: a form may name the number where English leaves it out', () => {
+  const counted = { 'c.undo.one': 'Removed the copy.', 'c.undo.other': 'Removed {count} copies.' };
+  assert.deepEqual(problemsOf(counted, { 'c.undo.one': 'Kopie entfernt.', 'c.undo.other': '{count} Kopien entfernt.' }, 'de'), []);
+  assert.deepEqual(problemsOf(counted, { 'c.undo.one': '{count} Kopie entfernt.', 'c.undo.other': '{count} Kopien entfernt.' }, 'de'), []);
+  assert.match(problemsOf(counted, { 'c.undo.one': '{n} Kopie entfernt.', 'c.undo.other': '{count} Kopien entfernt.' }, 'de').join(), /unknown placeholder \{n\}/);
+});
+
 test('a machine text goes out of date with its English, a person\'s never does', () => {
   const ru = { 'a.title': 'Заголовок', 'a.hint': 'Совет', 'b.save': 'Сохранить', 'b.cards.one': '{count} карта', 'b.cards.few': '{count} карты', 'b.cards.many': '{count} карт', 'b.cards.other': '{count} карты' };
   const marks = Object.fromEntries(['a.title', 'a.hint', 'b.cards.one', 'b.cards.few', 'b.cards.many', 'b.cards.other'].map(k => [k, markOf(en, k, ru[k])]));

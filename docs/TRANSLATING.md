@@ -75,9 +75,12 @@ of its three integer forms. A plural can also carry a
 `{count}`, in which case every form needs it:
 
 ```json
-"bulk.confirmDelete.one":   "Delete {count} selected card? This cannot be undone.",
-"bulk.confirmDelete.other": "Delete {count} selected cards? This cannot be undone."
+"bulk.confirmDelete.one":   "Delete {count} selected card? You can restore it from the Trash for 30 days.",
+"bulk.confirmDelete.other": "Delete {count} selected cards? You can restore them from the Trash for 30 days."
 ```
+
+Where English leaves the number out for one ("Removed the copy just added."), your
+form may still name it. Russian uses `.one` for 21 and 31 as well, so there it has to.
 
 Which forms your language needs is not a judgement call - it comes from
 [Unicode's plural rules](https://www.unicode.org/cldr/charts/47/supplemental/language_plural_rules.html),
