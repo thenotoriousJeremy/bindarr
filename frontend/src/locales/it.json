@@ -675,7 +675,6 @@
   "loc.autoFileAll": "Archivia tutto automaticamente (nel contenitore aperto)",
   "loc.autoFileHint": "Archivia in un colpo solo tutte le carte non ordinate nel contenitore aperto",
   "loc.binderLower": "raccoglitore",
-  "loc.binderTip": "Attenzione: ordinare e archiviare rinumera le posizioni delle tasche, quindi una carta nuova sposta tutte quelle successive e il tuo raccoglitore fisico non corrisponde più. Per una disposizione fissa delle tasche, apri le Impostazioni del contenitore e rimuovi tutte le regole di ordinamento per portare questo raccoglitore in ordine Personalizzato, poi usa Disponi per collocare e scambiare le carte a mano.",
   "loc.boxLower": "scatola",
   "loc.cardMoved": "Carta spostata.",
   "loc.cardRemoved": "Carta rimossa.",

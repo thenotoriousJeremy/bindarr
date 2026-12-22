@@ -9,6 +9,9 @@ import { useT } from '../../utils/i18n';
 // are LocationManager's; these two only show the card under review and where
 // it goes.
 
+// What to say about a spot with no card to file behind or before.
+const alone = (rec) => (rec.next_open === 'pocket' ? 'loc.nextEmptyPocket' : rec.next_open === 'end' ? 'loc.endOfRow' : 'loc.firstInSection');
+
 // Desktop guide: takes the Unsorted column's place while filing.
 export function FilingGuidePanel({ filingQueue, filingIndex, filingReadOnly, setFilingMode, setFilingReadOnly, refreshAll, locateRecommendedSpot, advanceFiling, handleFilingPlaced }) {
   const { t } = useT();
@@ -75,7 +78,7 @@ export function FilingGuidePanel({ filingQueue, filingIndex, filingReadOnly, set
                 ) : rec.before ? (
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.4rem' }}>{t('loc.fileBefore')} <strong style={{ color: 'var(--text-strong)' }}>{displayName(rec.before)}</strong></div>
                 ) : (
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.4rem' }}>{t('loc.firstInSection')}</div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.4rem' }}>{t(alone(rec))}</div>
                 )}
               </div>
             );
@@ -172,7 +175,7 @@ export function FilingBar({ filingQueue, filingIndex, filingReadOnly, filingBarC
               ) : currentRecSpot.before ? (
                 <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.4rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('loc.fileBefore')} <strong style={{ color: 'var(--text-strong)' }}>{currentRecSpot.before.name}</strong></div>
               ) : (
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.4rem' }}>{t('loc.firstInSection')}</div>
+                <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.4rem' }}>{t(alone(currentRecSpot))}</div>
               )}
               </>)}
             </div>
