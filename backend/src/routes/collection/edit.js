@@ -29,14 +29,14 @@ const languages = require('../../utils/languages');
 const cardApi = require('../../utils/cardApi');
 const tcgdexApi = require('../../tcgdexApi');
 const { rebalanceCompartments } = require('../../utils/compartmentSort');
-const { placeCopies } = require('../../utils/collectionHelpers');
+const { placeCopies, ownedLocation } = require('../../utils/collectionHelpers');
 const { recordEvents, diff, newBatchId, SORTED_BY } = require('../../utils/collectionHistory');
 const {
-  CONDITIONS, PRINTINGS, GRADERS, COPY_FLAGS, readPurchasePrice, readAddedAt, cardIdForLanguage, printingAllowed,
+  CONDITIONS, PRINTINGS, COPY_FLAGS, readPurchasePrice, readAddedAt, cardIdForLanguage, printingAllowed,
+  chunks, holes, readGrading, readMarketValue, certInUse, certInUseMessage, sameCardName, placedAt,
 } = require('./shared');
 
 const MAX_IDS = 50000;
-const CHUNK = 500;
 const NOTES_MAX = 4000;
 
 class EditRefusal extends Error {
@@ -44,12 +44,6 @@ class EditRefusal extends Error {
 }
 const refuse = (message, code, params) => new EditRefusal(400, message, code, params);
 
-const chunks = (list) => {
-  const out = [];
-  for (let i = 0; i < list.length; i += CHUNK) out.push(list.slice(i, i + CHUNK));
-  return out;
-};
-const holes = (list) => list.map(() => '?').join(',');
 const now = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
 
 // `changes`, checked and normalized, or an EditRefusal. `oneCopy` says whether the
@@ -94,22 +88,15 @@ function readChanges(raw, { oneCopy }) {
     out.added_at = added.value;
   }
   if (raw.grader !== undefined) {
-    if (!GRADERS.includes(raw.grader)) throw refuse(`Invalid grader. One of: ${GRADERS.join(', ')}`, 'invalid_grader');
-    const graded = raw.grader !== 'Raw';
-    const grade = !graded || raw.grade == null || raw.grade === '' ? null : Number(raw.grade);
-    if (grade != null && !(grade > 0 && grade <= 10)) throw refuse('grade must be between 0 and 10', 'invalid_grade');
-    const cert = graded && raw.cert_number ? String(raw.cert_number).trim() : null;
-    if (cert && !oneCopy) throw refuse('A certification number belongs to one card. Edit graded copies one at a time.', 'cert_one_copy');
-    out.grading = { grader: raw.grader, grade, cert };
+    const grading = readGrading(raw.grader, raw.grade, raw.cert_number);
+    if (grading.error) throw refuse(grading.error, grading.code);
+    if (grading.value.cert && !oneCopy) throw refuse('A certification number belongs to one card. Edit graded copies one at a time.', 'cert_one_copy');
+    out.grading = grading.value;
   }
   if (raw.market_value !== undefined) {
-    if (raw.market_value === null || raw.market_value === '') {
-      out.market_value = null;
-    } else {
-      const value = Number(raw.market_value);
-      if (!Number.isFinite(value) || value < 0) throw refuse('market_value must be a number of 0 or more', 'invalid_market_value');
-      out.market_value = value;
-    }
+    const value = readMarketValue(raw.market_value);
+    if (value.error) throw refuse(value.error, value.code);
+    out.market_value = value.value;
   }
   if (raw.location_id !== undefined) {
     const id = raw.location_id === null || raw.location_id === '' ? null : Number(raw.location_id);
@@ -151,8 +138,6 @@ function pickCopies(rows, count) {
     || b.id - a.id
   ).slice(0, count);
 }
-
-const namesOf = (name, printed) => [name, printed].filter(Boolean).map(n => String(n).trim().toLowerCase());
 
 // The printing a version change moves copies to: from the cache, or fetched.
 async function loadPrinting(cardId, user) {
@@ -199,8 +184,7 @@ async function applyCopyChanges(user, entryIds, rawChanges, { count = null, even
     tagIds = asked;
   }
   if (changes.location_id) {
-    const loc = await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [changes.location_id, user.id]);
-    if (!loc) throw new EditRefusal(404, 'Container not found', 'location_not_found');
+    if (!(await ownedLocation(changes.location_id, user.id))) throw new EditRefusal(404, 'Container not found', 'location_not_found');
   }
 
   return db.withTransaction(async () => {
@@ -215,12 +199,8 @@ async function applyCopyChanges(user, entryIds, rawChanges, { count = null, even
       return events.get(row.id);
     };
 
-    if (changes.grading && changes.grading.cert) {
-      const dup = await db.get(
-        `SELECT id FROM collection WHERE user_id = ? AND grader = ? AND cert_number = ? AND id != ?`,
-        [user.id, changes.grading.grader, changes.grading.cert, rows[0].id]
-      );
-      if (dup) throw new EditRefusal(409, `${changes.grading.grader} cert ${changes.grading.cert} is already in your collection.`, 'cert_in_use');
+    if (changes.grading && changes.grading.cert && await certInUse(user.id, changes.grading, rows[0].id)) {
+      throw new EditRefusal(409, certInUseMessage(changes.grading), 'cert_in_use');
     }
 
     for (const row of rows) {
@@ -242,7 +222,7 @@ async function applyCopyChanges(user, entryIds, rawChanges, { count = null, even
       }
       if (version && version.id !== row.card_id) {
         const sameGame = (version.game || cardApi.gameOf(version.id)) === game;
-        const sameName = namesOf(version.name, version.printed_name).some(n => namesOf(row.card_name, row.card_printed_name).includes(n));
+        const sameName = sameCardName(version, { name: row.card_name, printed_name: row.card_printed_name });
         if (sameGame && sameName) next.card_id = version.id;
         else skip('other_card');
       }
@@ -338,7 +318,7 @@ async function applyCopyChanges(user, entryIds, rawChanges, { count = null, even
           if (place.rejected) { refused++; continue; }
           const target = changes.location_id === null
             ? { location_id: null, compartment_id: null, position: 0 }
-            : { location_id: place.compartment_id ? (place.location_id ?? changes.location_id) : null, compartment_id: place.compartment_id, position: place.compartment_id ? place.position : 0 };
+            : placedAt(place, changes.location_id);
           await db.run(`UPDATE collection SET location_id = ?, compartment_id = ?, position = ? WHERE id = ? AND user_id = ?`,
             [target.location_id, target.compartment_id, target.position, row.id, user.id]);
           Object.assign(eventFor(row).changes, diff(row, target));
