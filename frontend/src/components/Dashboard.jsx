@@ -1,7 +1,8 @@
 import { memo, Suspense, useState } from 'react';
-import { TrendingUp, Coins, Library, Trophy, Plus, ArrowUpRight, HandCoins } from 'lucide-react';
+import { TrendingUp, TrendingDown, Coins, Library, Trophy, Plus, ArrowUpRight, HandCoins } from 'lucide-react';
 import { getCardDisplayName } from '../utils/langHelper';
 import { priceText, currencySymbol } from '../utils/formatPrice';
+import { readTimeline, changeSince, shortDay } from '../utils/valueTimeline';
 import { useFx } from '../utils/useFx';
 import { getPrintingBadgeLabel, getPrintingBadgeStyle } from '../utils/cardPrinting';
 import { defaultGameFilter, gameOptions, showGamePicker, gameLabel } from '../utils/games';
@@ -10,8 +11,8 @@ import { onActivateKey } from '../utils/a11y';
 import { lazyNamed, lazyWithReload } from '../utils/lazyWithReload';
 import ChartFallback from './charts/ChartFallback';
 
-// The plots are code-split (charts/DashboardCharts): recharts is the largest
-// dependency in the app, and the numbers and lists here should not wait for it.
+// The plots are code-split (charts/DashboardCharts), so the numbers and lists
+// here do not wait for them.
 const charts = () => import('./charts/DashboardCharts');
 const ValueTimeline = lazyNamed(charts, 'ValueTimeline');
 const SetValueBars = lazyNamed(charts, 'SetValueBars');
@@ -23,11 +24,14 @@ import CardImage from './CardImage';
 import { PokemonMigrationNotice } from './PokemonMigrationBanner';
 import RiotNotice from './RiotNotice';
 import Price from './Price';
+import './Dashboard.css';
 
 // The card popup is the largest thing the landing tab would otherwise load up
 // front (it carries the edit form, price history and deck/list pickers), and it
 // is only needed once a card is clicked.
 const CardInspectorModal = lazyWithReload(() => import('./CardInspectorModal'));
+
+const ellipsis = { minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
 
 function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSelectedLocationId, setFocusEntryId, onUpdate, showToast, onProposeTrade, onViewTrade }) {
   const { t, locale } = useT();
@@ -63,11 +67,13 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
   const fetchStats = statsQuery.refetch;
 
   const historyQuery = useApi(
-    `/api/stats/history?period=${timePeriod}&currency=${displayCurrency}${gameFilter ? `&game=${gameFilter}` : ''}`,
+    `/api/stats/history?detail=1&period=${timePeriod}&currency=${displayCurrency}${gameFilter ? `&game=${gameFilter}` : ''}`,
     null,
     { enabled: !!(stats && stats.summary.totalCards > 0), deps: [shownTrigger] }
   );
-  const historyData = Array.isArray(historyQuery.data) ? historyQuery.data : [];
+  // Null until the first answer. The chart and the change under Net Worth both
+  // read this one response, so they cannot disagree.
+  const timeline = readTimeline(historyQuery.data);
   const loadingHistory = historyQuery.loading && !historyQuery.data;
 
   const renderGameTabs = () => {
@@ -148,7 +154,10 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
   const unitSymbol = unit ? currencySymbol(unit) : '';
   const subtotals = Object.entries(summary.valueByCurrency || {});
   const subtotalText = subtotals.map(([c, v]) => priceText(v, c)).join(' + ');
-  const chartHistory = historyData.filter(p => p.value != null);
+  // Points have no value when the collection cannot be given one total.
+  const chartHistory = (timeline?.points || [])
+    .filter(p => p.value != null)
+    .map(p => ({ ...p, date: p.label ?? shortDay(p.at, locale) }));
   const chartSets = sets.filter(s => s.value != null);
   // What copies sold fetched, less what they cost (sales recorded in Trades &
   // Gifts): a card of its own beside the unrealized gain, once anything is sold.
@@ -156,7 +165,7 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
   const showRealized = !!realized && realized.sold > 0;
 
   return (
-    <div>
+    <div className="dashboard">
       {renderGameTabs()}
       <PokemonMigrationNotice onNavigate={onNavigate} />
 
@@ -164,37 +173,20 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
       <div className={showRealized ? 'metrics-grid metrics-grid--five' : 'metrics-grid'}>
         {/* Net Worth Card with historical switcher */}
         <div className="glass-panel metric-card accent-networth">
-          <div className="metric-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="metric-header" style={{ justifyContent: 'flex-start' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
               <span className="metric-icon" style={{ width: '28px', height: '28px' }}><TrendingUp size={16} /></span>
               {t('dash.netWorth')}
             </span>
-            <div style={{ display: 'flex', gap: '4px', background: 'var(--surface-2)', padding: '2px', borderRadius: '4px' }}>
-              {['7d', '30d', '1y', '5y'].map(p => (
-                <button 
-                  key={p} 
-                  type="button" 
-                  onClick={() => setTimePeriod(p)}
-                  style={{
-                    padding: '2px 6px',
-                    fontSize: '0.65rem',
-                    border: 'none',
-                    borderRadius: '3px',
-                    background: timePeriod === p ? 'var(--type-grass)' : 'transparent',
-                    color: 'var(--text-strong)',
-                    cursor: 'pointer',
-                    fontWeight: 700,
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  {p.toUpperCase()}
-                </button>
-              ))}
-            </div>
           </div>
-          <div className="metric-value">
-            {summary.totalValue != null ? `${unitSymbol}${money(summary.totalValue)}` : (subtotalText || priceText(0))}
+          <div className="range-buttons" role="group" aria-label={t('dash.range')}>
+            {['7d', '30d', '1y', '5y'].map(p => (
+              <button key={p} type="button" aria-pressed={timePeriod === p} onClick={() => setTimePeriod(p)}>
+                {p.toUpperCase()}
+              </button>
+            ))}
           </div>
+          <MetricValue text={summary.totalValue != null ? `${unitSymbol}${money(summary.totalValue)}` : (subtotalText || priceText(0))} />
           {/* Converted totals say so, with the rate date and the amounts as quoted;
               a mix with no rates says why there is no single total. */}
           {summary.converted && (
@@ -208,30 +200,7 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
               <span>{t('fx.noRatesTotal')}</span>
             </div>
           )}
-          {(() => {
-            const change = timePeriod === '7d' ? summary.change7d :
-                           timePeriod === '30d' ? summary.change30d :
-                           timePeriod === '1y' ? summary.change1y : summary.change5y;
-            // change7d/30d use Cardmarket's real avg7/avg30 (only real source
-            // available); change1y/5y have no real historical price source
-            // anywhere, so they're marked unavailable rather than faked.
-            if (!change || !change.available) {
-              return (
-                <div className="metric-footer" style={{ color: 'var(--text-muted)' }}>
-                  <span>{t('dash.noPriceHistory')}</span>
-                </div>
-              );
-            }
-            const isPositive = change.abs >= 0;
-            return (
-              <div className={`metric-footer ${isPositive ? 'positive' : 'negative'}`} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <TrendingUp size={12} style={{ transform: isPositive ? 'none' : 'rotate(180deg)' }} />
-                <span>
-                  {isPositive ? '+' : ''}{unitSymbol}{money(change.abs)} ({isPositive ? '+' : ''}{change.pct}%)
-                </span>
-              </div>
-            );
-          })()}
+          <NetWorthChange timeline={timeline} currency={unit} />
         </div>
 
         {/* Total Invested (cost basis) */}
@@ -240,7 +209,7 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
             <span>{t('dash.totalInvested')}</span>
             <span className="metric-icon"><Coins size={18} /></span>
           </div>
-          <div className="metric-value">{currencySymbol()}{money(summary.totalSpent)}</div>
+          <MetricValue text={`${currencySymbol()}${money(summary.totalSpent)}`} />
           <div className="metric-footer">
             <span>{t('dash.avgPerCard', { price: summary.avgCardValue != null ? priceText(summary.avgCardValue, unit) : '—' })}</span>
           </div>
@@ -259,9 +228,10 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
                 <span>{t('dash.unrealizedGain')}</span>
                 <span className="metric-icon"><ArrowUpRight size={18} style={{ transform: isPositive ? 'none' : 'rotate(90deg)' }} /></span>
               </div>
-              <div className="metric-value" style={{ color: isPositive ? 'var(--accent-green)' : 'var(--accent-red)' }}>
-                {noRate ? '—' : `${isPositive ? '+' : '−'}${currencySymbol()}${money(Math.abs(roi.abs))}`}
-              </div>
+              <MetricValue
+                text={noRate ? '—' : `${isPositive ? '+' : '−'}${currencySymbol()}${money(Math.abs(roi.abs))}`}
+                color={isPositive ? 'var(--accent-green)' : 'var(--accent-red)'}
+              />
               <div className="metric-footer">
                 <span>{noRate ? t('fx.gainNeedsRate') : roi.pct === null ? t('dash.roiUnset') : t('dash.roiVsCost', { pct: `${isPositive ? '+' : ''}${roi.pct}` })}</span>
               </div>
@@ -277,7 +247,7 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
             <span>{t('dash.totalCards')}</span>
             <span className="metric-icon"><Library size={18} /></span>
           </div>
-          <div className="metric-value">{summary.totalCards}</div>
+          <MetricValue text={String(summary.totalCards)} />
           <div className="metric-footer">
             <span>{t('dash.uniqueCount', { count: summary.uniqueCards })}{summary.unsortedCount > 0 ? ` • ${t('dash.unsortedCount', { count: summary.unsortedCount })}` : ''}</span>
           </div>
@@ -296,7 +266,7 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
           {loadingHistory ? (
             <div className="spinner" style={{ position: 'absolute', top: '45%', left: '45%' }}></div>
           ) : chartHistory.length < 2 ? (
-            <div className="chart-empty">{t('dash.notEnoughHistory')}</div>
+            <div className="chart-empty">{historyQuery.error ? t('dash.errStats') : t('fx.noRatesTotal')}</div>
           ) : (
             <Suspense fallback={<ChartFallback />}>
               <ValueTimeline data={chartHistory} symbol={unitSymbol} />
@@ -349,7 +319,7 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
                   <div className="chart-empty">{t('dash.noRarityData')}</div>
                 ) : (
                 <Suspense fallback={<ChartFallback />}>
-                  <DistributionDonut data={rarityChartData} colorKey="fill" innerRadius={45} outerRadius={78} legendEllipsis />
+                  <DistributionDonut data={rarityChartData} colorKey="fill" innerRadius={45} outerRadius={78} />
                 </Suspense>
                 )}
               </div>
@@ -389,18 +359,18 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
                     <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-strong)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {getCardDisplayName(card.name, card.language, card.printed_name)}
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <span>{card.set_name} • {card.rarity}</span>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <span style={ellipsis}>{card.set_name} • {card.rarity}</span>
                       {card.printing && card.printing !== 'Normal' && (
-                        <span style={{ fontSize: '0.55rem', fontWeight: 800, padding: '1px 4px', borderRadius: '3px', flexShrink: 0, ...getPrintingBadgeStyle(card.printing) }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 800, padding: '1px 4px', borderRadius: '3px', flexShrink: 0, ...getPrintingBadgeStyle(card.printing) }}>
                           {getPrintingBadgeLabel(card.printing, t)}
                         </span>
                       )}
                     </div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontWeight: 800, color: 'var(--accent-yellow)', fontSize: '0.95rem' }}><Price value={card.price_trend} currency={card.price_currency} /><span style={{ fontSize: '0.6rem', fontWeight: 500, color: 'var(--text-muted)' }}> {t('dash.each')}</span></div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                    <div style={{ fontWeight: 800, color: 'var(--accent-yellow)', fontSize: '0.95rem' }}><Price value={card.price_trend} currency={card.price_currency} /><span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-muted)' }}> {t('dash.each')}</span></div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                       {card.quantity > 1 ? t('dash.qtyTotal', { qty: card.quantity, price: show(card.price_trend * card.quantity, card.price_currency).text }) : t('dash.qty', { qty: 1 })}
                     </div>
                   </div>
@@ -429,18 +399,18 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
                       <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-strong)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {getCardDisplayName(card.name, card.language, card.printed_name)}
                       </div>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                        <span>{card.set_name} • #{card.number}</span>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <span style={ellipsis}>{card.set_name} • #{card.number}</span>
                         {card.printing && card.printing !== 'Normal' && (
-                          <span style={{ fontSize: '0.55rem', fontWeight: 800, padding: '1px 4px', borderRadius: '3px', flexShrink: 0, ...getPrintingBadgeStyle(card.printing) }}>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 800, padding: '1px 4px', borderRadius: '3px', flexShrink: 0, ...getPrintingBadgeStyle(card.printing) }}>
                             {getPrintingBadgeLabel(card.printing, t)}
                           </span>
                         )}
                       </div>
                     </div>
                     <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontWeight: 700, color: 'var(--accent-yellow)', fontSize: '0.8rem' }}><Price value={card.price_trend} currency={card.price_currency} /><span style={{ fontSize: '0.55rem', fontWeight: 500, color: 'var(--text-muted)' }}> {t('dash.each')}</span></div>
-                      <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{card.quantity > 1 ? t('dash.qty', { qty: card.quantity }) : (card.added_at ? new Date(card.added_at).toLocaleDateString(locale) : '')}</div>
+                      <div style={{ fontWeight: 700, color: 'var(--accent-yellow)', fontSize: '0.8rem' }}><Price value={card.price_trend} currency={card.price_currency} /><span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-muted)' }}> {t('dash.each')}</span></div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{card.quantity > 1 ? t('dash.qty', { qty: card.quantity }) : (card.added_at ? new Date(card.added_at).toLocaleDateString(locale) : '')}</div>
                     </div>
                   </div>
                 ))}
@@ -506,6 +476,41 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
   );
 }
 
+// A card's headline figure, sized to fit the card (Dashboard.css).
+function MetricValue({ text, color }) {
+  return <div className="metric-value" style={{ '--chars': text.length, color }}>{text}</div>;
+}
+
+// Under Net Worth: how far prices moved the line on the chart below, and, when
+// cards joined the collection in that range, what they added to it. The two add
+// up to what the line rose.
+export function NetWorthChange({ timeline, currency }) {
+  const { t, locale } = useT();
+  const change = timeline?.change;
+  if (!change) return null;
+  const signed = (n) => `${n < 0 ? '−' : '+'}${priceText(Math.abs(n), currency)}`;
+  const since = changeSince(timeline);
+  const falling = change.price < 0;
+  return (
+    <div className="networth-change">
+      {timeline.recordedSince === null ? (
+        <div className="metric-footer"><span>{t('dash.pricesFromNow')}</span></div>
+      ) : (
+        <div className={`metric-footer ${change.price > 0 ? 'positive' : falling ? 'negative' : ''}`}>
+          {falling ? <TrendingDown size={12} aria-hidden="true" /> : <TrendingUp size={12} aria-hidden="true" />}
+          <span>
+            {signed(change.price)}{change.percent != null && ` (${change.percent > 0 ? '+' : ''}${change.percent.toLocaleString(locale)}%)`}
+            {since && ` ${t('dash.changeSince', { date: shortDay(since, locale) })}`}
+          </span>
+        </div>
+      )}
+      {change.addedCopies > 0 && (
+        <div className="metric-footer"><span>{t('dash.cardsAdded', { amount: signed(change.added) })}</span></div>
+      )}
+    </div>
+  );
+}
+
 // Realized Gain: what the copies sold fetched, less what they cost (/api/stats
 // summary.realized). Like the unrealized gain, its amounts come only when the
 // collection's value is in the currency prices were typed in; null means not.
@@ -520,9 +525,10 @@ export function RealizedGainCard({ realized }) {
         <span>{t('sale.realizedGain')}</span>
         <span className="metric-icon"><HandCoins size={18} /></span>
       </div>
-      <div className="metric-value" style={noRate ? undefined : { color: isPositive ? 'var(--accent-green)' : 'var(--accent-red)' }}>
-        {noRate ? '—' : `${isPositive ? '+' : '−'}${currencySymbol()}${money(Math.abs(realized.gain))}`}
-      </div>
+      <MetricValue
+        text={noRate ? '—' : `${isPositive ? '+' : '−'}${currencySymbol()}${money(Math.abs(realized.gain))}`}
+        color={noRate ? undefined : isPositive ? 'var(--accent-green)' : 'var(--accent-red)'}
+      />
       <div className="metric-footer" style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
         <span>
           {noRate

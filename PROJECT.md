@@ -16,7 +16,7 @@ deck.
 - **Card data**: Pokémon TCG API / TCGdex / optional pokemontcgapi.com (Pokémon), Scryfall (MTG), and Lorcast (Disney Lorcana), cached locally in `card_cache`.
 - **Image ID**: two small ONNX models — `cornelius` finds the card's corners, `milo` embeds the dewarped card as a 128-d unit vector — then a brute-force cosine sweep over a prebuilt catalog of every cached card's artwork. Corner detection also runs in the browser, so the outline on screen is the crop that gets matched.
 
-Stack: React + Vite + Recharts on the front, Express + `sqlite3` + Helmet +
+Stack: React + Vite (charts are our own SVG, `components/charts/`) on the front, Express + `sqlite3` + Helmet +
 `express-rate-limit` on the back, `onnxruntime-node` + `sharp` for images on the
 server and `onnxruntime-web` in a worker on the client, Docker + GitHub Actions
 to ship.
@@ -938,6 +938,13 @@ currencies as-is; `/api/stats/networth` reports `currencies` so a consumer can t
 `price_history.currency` records each point's currency, and the chart and timeline
 read only points in the card's current one, so a currency switch starts a new series
 rather than drawing a price move.
+
+The timeline (`/api/stats/history`) reads only the moments it draws
+(`utils/valueHistory.js`). Its bare `{ date, value }` array holds one price per
+card. `?detail=1` is what the Dashboard uses: `{ points, change, recordedSince }`,
+where a copy is worth at a past moment its value today times the card's recorded
+price then over its recorded price now, so the last point equals Net Worth, and
+`change.price + change.added` is what the line rose.
 
 `tcgcsv-en` exists because TCGplayer has no German, Korean or Chinese Pokémon
 catalogue: those cards are priced off the English product for the same set and

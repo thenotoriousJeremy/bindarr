@@ -6,6 +6,8 @@
 // Route = '/api/' + fixture basename with '_' -> '/'. Capture filenames were
 // chosen so this mapping is exact: stats_history -> /api/stats/history,
 // locations_43_compartments -> /api/locations/43/compartments, etc.
+import { demoTimeline } from './timeline';
+
 const files = import.meta.glob('./fixtures/*.json', { eager: true, import: 'default' });
 const routes = {};
 for (const [path, data] of Object.entries(files)) {
@@ -31,6 +33,10 @@ window.fetch = (input, opts = {}) => {
   const method = (opts.method || 'GET').toUpperCase();
   const path = (url.replace(/^https?:\/\/[^/]+/, '').split('?')[0].replace(/\/+$/, '')) || '/';
 
+  // The Dashboard asks the history for its detailed shape; one capture serves both.
+  if (method === 'GET' && path === '/api/stats/history' && /[?&]detail=1(&|$)/.test(url)) {
+    return Promise.resolve(json(demoTimeline(routes[path], routes['/api/stats'].summary.totalValue)));
+  }
   if (method === 'GET' && routes[path]) return Promise.resolve(json(routes[path]));
 
   if (method === 'POST' && path === '/api/notes') {
