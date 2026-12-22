@@ -110,16 +110,29 @@ async function main() {
   assert.strictEqual((await cardsIn(snap.file)).size, live.c, 'and so does a pre-migration snapshot');
   await pause();
 
-  // The smaller copy is on the disk before it takes its name.
-  const synced = [];
-  const { fsyncSync, renameSync } = fs;
-  fs.fsyncSync = (fd) => { synced.push('sync'); return fsyncSync(fd); };
-  fs.renameSync = (a, b) => { synced.push('rename'); return renameSync(a, b); };
-  const small = await backup.createBackup();
-  fs.fsyncSync = fsyncSync;
-  fs.renameSync = renameSync;
-  assert.strictEqual(synced[0], 'sync', synced.join());
-  assert.ok(synced.includes('rename'));
+  // The smaller copy is on the disk before it takes its name, without the event
+  // loop waiting for it.
+  const events = [];
+  const { renameSync, fsyncSync, promises: { open } } = fs;
+  fs.promises.open = async (file, ...rest) => {
+    const handle = await open(file, ...rest);
+    const sync = handle.sync.bind(handle);
+    handle.sync = async () => { await pause(); await sync(); events.push(`synced ${path.basename(String(file))}`); };
+    return handle;
+  };
+  fs.renameSync = (from, to) => { events.push(`renamed ${path.basename(from)}`); return renameSync(from, to); };
+  fs.fsyncSync = () => { throw new Error('a synchronous fsync freezes every request'); };
+  let small;
+  try {
+    small = await backup.createBackup();
+  } finally {
+    fs.promises.open = open;
+    fs.renameSync = renameSync;
+    fs.fsyncSync = fsyncSync;
+  }
+  const renamed = events.findIndex(e => e.startsWith('renamed '));
+  const made = events[renamed].slice('renamed '.length);
+  assert.ok(events.slice(0, renamed).includes(`synced ${made}`), events.join(', '));
 
   const kept = await cardsIn(small.file);
   for (const id of referenced) assert.ok(kept.has(id), `${id} is referred to and stays`);

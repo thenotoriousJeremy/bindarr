@@ -104,15 +104,16 @@ function removeStaleTemps() {
 
 // Wait until the file is on the disk. SQLite does not do this for the output of
 // VACUUM INTO, so without it a power cut could leave a .bak that is not all there.
-function syncFile(file) {
-  const fd = fs.openSync(file, 'r+');
-  try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+// Asynchronous: on an SD card this takes seconds, and requests must not wait.
+async function syncFile(file) {
+  const handle = await fs.promises.open(file, 'r+');
+  try { await handle.sync(); } finally { await handle.close(); }
 }
 // The rename too, where the system can sync a directory (not Windows).
-function syncDir(dir) {
+async function syncDir(dir) {
   try {
-    const fd = fs.openSync(dir, 'r');
-    try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    const handle = await fs.promises.open(dir, 'r');
+    try { await handle.sync(); } finally { await handle.close(); }
   } catch { /* not supported here */ }
 }
 
@@ -126,15 +127,15 @@ async function smaller(tmp, dest) {
       work, out, artIds: require('./cardArt').listIds(),
     });
     if (!removed) return tmp;
-    fs.rmSync(tmp, { force: true });
+    await fs.promises.rm(tmp, { force: true });
     console.log(`Backup: left out ${removed} cached card(s) nothing uses.`);
     return out;
   } catch (err) {
     console.warn(`Backup: kept the full copy, the smaller one could not be made: ${err.message}`);
-    try { fs.rmSync(out, { force: true }); } catch { /* next time */ }
+    await fs.promises.rm(out, { force: true }).catch(() => { /* next time */ });
     return tmp;
   } finally {
-    try { fs.rmSync(work, { force: true }); } catch { /* next time */ }
+    await fs.promises.rm(work, { force: true }).catch(() => { /* next time */ });
   }
 }
 
@@ -156,9 +157,9 @@ async function writeSnapshot(fileName, { verify = verifySnapshot, trim = false }
     await db.runExclusive(`VACUUM INTO ?`, [tmp]);
     await verify(tmp, { tables });
     const made = trim ? await smaller(tmp, dest) : tmp;
-    syncFile(made);
+    await syncFile(made);
     fs.renameSync(made, dest);
-    syncDir(BACKUP_DIR);
+    await syncDir(BACKUP_DIR);
   } catch (err) {
     try { fs.rmSync(tmp, { force: true }); } catch { /* nothing to remove */ }
     throw err;
