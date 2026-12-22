@@ -1121,7 +1121,8 @@ app otherwise. The server's SPA fallback (`utils/staticCache.js`) serves
 | `CardSearch` | Name/number text search against the card APIs |
 | `CardInspectorModal` | Card detail: pricing, types, printing/rarity, location |
 | `CollectionList` | Browse/filter/sort the collection; bulk actions |
-| `LocationManager` | Manage containers; binder/box views; filing mode; storage select |
+| `LocationManager` | The Storage screen: puts together the parts below and the hooks in `components/storage/` |
+| `storage/use*` | One concern each: `useStorageData` (reads and refreshes), `useContainerView` (page, row, layout), `useContainerRouting` (which container is open, locating a card), `useFiling`, `useCardMoves` (arrange, drag and drop, move, delete), `useCompartmentActions` (a page or row), `useContainerActions`, `useContainerSettings`, `useUnsortedQueue`, `useContainerContents`, `useCardPopup` |
 | `CompartmentView` | Renders one compartment (binder pocket grid or box coverflow); highlights cards by `entry_id`; greys checked-out cards |
 | `BoxMap` | Every row of a box as a strip of card colors and rarities with divider tabs; seeks the row's coverflow (`seekTo`) and follows it (`onActiveSlotChange`) |
 | `ContainerOverview` | "All cards": a container's cards in physical order, box rows split at dividers, binder pages with their pockets |
