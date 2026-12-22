@@ -1164,6 +1164,8 @@ app otherwise. The server's SPA fallback (`utils/staticCache.js`) serves
 | `storage/use*` | One concern each: `useStorageData` (reads and refreshes), `useContainerView` (page, row, layout), `useContainerRouting` (which container is open, locating a card), `useFiling`, `useCardMoves` (arrange, drag and drop, move, delete), `useCompartmentActions` (a page or row), `useContainerActions`, `useContainerSettings`, `useUnsortedQueue`, `useContainerContents`, `useCardPopup` |
 | `CompartmentView` | Renders one compartment (binder pocket grid or box coverflow); highlights cards by `entry_id`; greys checked-out cards |
 | `BoxMap` | Every row of a box as a strip of card colors and rarities with divider tabs; seeks the row's coverflow (`seekTo`) and follows it (`onActiveSlotChange`) |
+| `storage/PageMenu`, `storage/PageState` | The menu of a binder page or box row (actions listed by `utils/pageActions`), and its fill, rules and lock marks |
+| `MenuButton` | The one menu button: keyboard, Esc, outside click; drawn in `<body>`. Used by the nav's More, the container's and each page's menu |
 | `ContainerOverview` | "All cards": a container's cards in physical order, box rows split at dividers, binder pages with their pockets |
 | `CreateContainerModal` | New-container wizard |
 | `BinderArtworkEditor` | Binder artwork: upload, place over a page or spread, choose artwork pockets, print actual-size inserts (canvas pieces + `window.print()`) |

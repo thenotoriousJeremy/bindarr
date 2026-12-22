@@ -92,6 +92,8 @@ Create containers in **Storage**: binders by page and pocket (up to 12 pockets p
 
 - **Pockets or sorting:** a binder either keeps each card in its pocket or sorts automatically. Keeping pockets (what new binders do): a new card takes the next empty pocket, and nothing already filed moves. Sorting: cards stay in the order you choose, so a new card can move others to another pocket. Choose when you create the binder, or later in **Container Settings**; binders made before this choice stay as they were.
 - **Arrange by hand:** in a binder that keeps pockets, drag cards from Unsorted into pockets, between pockets (an occupied pocket swaps), or back to Unsorted. On a phone, turn on **Arrange** and tap the card, then the pocket.
+- **File cards:** one button on the Unsorted list files into the open container. It says how many cards and where, then either shows you where each card goes, one at a time, or files them all at once, and remembers which you chose.
+- **Pages and rows:** the menu button on a binder page or box row holds what you can do to it: add pages beside it, rename it, choose which cards go in it, change its size, lock it, move or remove it. A small lock marks a locked page.
 - **Import a box from ManaBox:** the upload button beside **Create Container** turns a ManaBox `.txt` export into a box, filing the cards you already have in Unsorted.
 - **Binder artwork:** open a page and choose **Artwork** to lay your own picture across its pockets. **Print** produces the inserts at real size, with cut marks. Print at 100% with *Fit to page* off, and check the 50 mm test line.
 

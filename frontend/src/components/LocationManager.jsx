@@ -258,7 +258,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
       )}
 
       {/* Tabs stay visible during filing so there's always a way back — otherwise
-          starting Sort & File hides them and dismissing the filing popup leaves no
+          starting the filing walkthrough hides them and dismissing the filing popup leaves no
           navigation. Switching to Unsorted cancels filing (its column is hidden
           while filing, so it must exit to be shown). */}
       {isStacked && (
@@ -313,7 +313,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
             {!!selectedLoc.locked && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', background: 'rgba(255,193,7,0.12)', border: '1px solid var(--accent-yellow)', padding: '0.55rem 0.75rem', borderRadius: 'var(--radius-sm)', fontSize: '0.72rem', color: 'var(--text-primary)', lineHeight: 1.4 }}>
                 <Lock size={16} color="var(--accent-yellow)" style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1 }}>{t('loc.lockedBanner')}</span>
+                <span style={{ flex: 1 }}>{t('loc.lockedNote')}</span>
                 <button type="button" className="btn btn-secondary" onClick={handleToggleContainerLock} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.68rem', padding: '0.25rem 0.6rem', flexShrink: 0, borderColor: 'var(--accent-yellow)', color: 'var(--accent-yellow)' }}>
                   <Lock size={13} /> {t('loc.unlockContainer')}
                 </button>
