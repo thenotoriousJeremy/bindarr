@@ -66,7 +66,7 @@ export default function PreconMatches({ game, search, showToast, onImported }) {
           <button key={d.fileName} type="button" style={row} onClick={() => setOpen({ file: d.fileName })} title={t('precon.hint')}>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: 'block', fontWeight: 700, fontSize: '0.8rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{d.type} · {d.code}{d.releaseDate ? ` · ${d.releaseDate.slice(0, 4)}` : ''}</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{d.type} · {d.code}{d.releaseDate ? ` · ${d.releaseDate.slice(0, 4)}` : ''}</span>
             </span>
             <ChevronRight size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
           </button>

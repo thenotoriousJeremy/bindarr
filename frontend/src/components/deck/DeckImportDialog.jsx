@@ -137,7 +137,7 @@ export default function DeckImportDialog({
 
   return (
     <Modal onClose={() => { setShowImportModal(false); setImportComparison(null); }} label={t('deck.importTitle')} dirty={!!importText.trim()} closeOnBackdrop={false}
-      className="glass-panel" style={{ maxWidth: '600px', width: '100%', padding: '1.75rem', position: 'relative', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}>
+      className="glass-panel deck-dialog" style={{ maxWidth: '600px', width: '100%', padding: '1.75rem', position: 'relative', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}>
         <button className="btn btn-secondary btn-icon-only" onClick={() => { setShowImportModal(false); setImportComparison(null); }} aria-label={t('common.close')} style={{ position: 'absolute', top: '1rem', right: '1rem', borderRadius: '50%' }}>
           <X size={16} />
         </button>
@@ -151,7 +151,7 @@ export default function DeckImportDialog({
           value={importText}
           onChange={e => { setImportText(e.target.value); setImportComparison(null); }}
         />
-        <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0.4rem 0 0' }}>{t('deck.importSectionsHint')}</p>
+        <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0.4rem 0 0' }}>{t('deck.importSectionsHint')}</p>
 
         {/* Comparison results table */}
         {comparingImport ? (
@@ -173,7 +173,7 @@ export default function DeckImportDialog({
                   <span style={{ color: 'var(--text-strong)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
                     {item.rawName}
                     {item.board === 'side' && (
-                      <span style={{ fontSize: '0.62rem', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: 'var(--surface-2)', color: 'var(--text-secondary)', border: '1px solid var(--border-glass)' }}>
+                      <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: 'var(--surface-2)', color: 'var(--text-secondary)', border: '1px solid var(--border-glass)' }}>
                         {t('deck.sideboard')}
                       </span>
                     )}
@@ -184,7 +184,7 @@ export default function DeckImportDialog({
                       padding: '2px 6px',
                       borderRadius: '10px',
                       fontWeight: 700,
-                      fontSize: '0.65rem',
+                      fontSize: '0.75rem',
                       background: item.status === 'full' ? 'rgba(74, 222, 128, 0.15)' : item.status === 'partial' ? 'rgba(234, 179, 8, 0.15)' : 'rgba(239, 68, 68, 0.15)',
                       color: item.status === 'full' ? 'var(--type-grass)' : item.status === 'partial' ? 'var(--accent-yellow)' : 'var(--accent-red)',
                       border: item.status === 'full' ? '1px solid rgba(74, 222, 128, 0.3)' : item.status === 'partial' ? '1px solid rgba(234, 179, 8, 0.3)' : '1px solid rgba(239, 68, 68, 0.3)'
