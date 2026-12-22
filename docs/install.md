@@ -86,7 +86,7 @@ Data lives in `app/backend/database/` and the scan models in `app/backend/data/m
 
 ## Mobile apps
 
-The Android APK is attached to each release (allow installing from unknown sources). The iOS app is on TestFlight.
+The Android APK is attached to each release (allow installing from unknown sources). It is for phones and tablets with ARM processors, so it does not install on an emulator or an Intel/AMD Chromebook. The iOS app is on TestFlight.
 
 At sign-in, choose:
 
