@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { evictedText } from '../../utils/storageQueries';
 import { apiErrorText } from '../../utils/apiError';
+import { ApiError, fetchJson, sendJson } from '../../utils/request';
 import { useT } from '../../utils/i18n';
 
 // What can be done to one row or page: add, move, rename, resize, lock, remove,
@@ -10,6 +11,11 @@ export default function useCompartmentActions({
   setActivePageIndex, fetchCompartments, fetchLocations, refreshAll, notifyChanged, showToast,
 }) {
   const { t } = useT();
+  // A refusal says why; a request that never got an answer is logged.
+  const showFailure = (err, key) => {
+    if (!(err instanceof ApiError)) console.error(err);
+    showToast(err instanceof ApiError ? apiErrorText(t, err.body, key) : t(key));
+  };
   const [capacityUpdatePending, setCapacityUpdatePending] = useState(null);
 
   // Per-compartment filing-rule editor.
@@ -28,18 +34,17 @@ export default function useCompartmentActions({
       else if (after_id !== null && after_id !== undefined) body.after_id = after_id;
       else if (idx !== null && idx !== undefined) body.idx = idx;
 
-      const res = await fetch(`/api/locations/${selectedLoc.id}/compartments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      if (res.ok) { 
-        const created = await res.json();
-        showToast(t(isBinderType ? 'loc.pageAdded' : 'loc.rowAdded')); 
-        await Promise.all([fetchCompartments(selectedLoc.id), fetchLocations()]);
-        if (created && created.id) {
-          setActiveCompartmentId(created.id);
-          if (created.idx) setActivePageIndex(created.idx - 1);
-        }
+      const { data: created } = await sendJson(`/api/locations/${selectedLoc.id}/compartments`, 'POST', body);
+      showToast(t(isBinderType ? 'loc.pageAdded' : 'loc.rowAdded'));
+      await Promise.all([fetchCompartments(selectedLoc.id), fetchLocations()]);
+      if (created && created.id) {
+        setActiveCompartmentId(created.id);
+        if (created.idx) setActivePageIndex(created.idx - 1);
       }
-      else showToast(t('loc.errAddCompartment'));
-    } catch (err) { console.error(err); showToast(t('loc.errAddCompartmentGeneric')); }
+    } catch (err) {
+      console.error(err);
+      showToast(t(err instanceof ApiError ? 'loc.errAddCompartment' : 'loc.errAddCompartmentGeneric'));
+    }
   };
 
   const handleMoveCompartmentToBinder = async (compartmentId, targetLocationId) => {
@@ -50,24 +55,12 @@ export default function useCompartmentActions({
       return;
     }
     try {
-      const res = await fetch(`/api/compartments/${compartmentId}/reorder`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ location_id: targetLocationId, idx: 1 })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        showToast(t('loc.compartmentMoved'));
-        await Promise.all([fetchLocations(), fetchCompartments(activeLocationId)]);
-      } else {
-        const friendlyError = (data.error || '').toLowerCase().includes('do not match the destination binder rules')
-          ? t('loc.moveRuleMismatch')
-          : apiErrorText(t, data, 'loc.errMove');
-        showToast(friendlyError);
-      }
+      await sendJson(`/api/compartments/${compartmentId}/reorder`, 'PATCH', { location_id: targetLocationId, idx: 1 });
+      showToast(t('loc.compartmentMoved'));
+      await Promise.all([fetchLocations(), fetchCompartments(activeLocationId)]);
     } catch (err) {
-      console.error(err);
-      showToast(t('loc.errMove'));
+      if ((err.body?.error || '').toLowerCase().includes('do not match the destination binder rules')) showToast(t('loc.moveRuleMismatch'));
+      else showFailure(err, 'loc.errMove');
     }
   };
 
@@ -81,22 +74,10 @@ export default function useCompartmentActions({
       const body = { location_id: selectedLoc.id };
       if (before_id !== null && before_id !== undefined) body.before_id = before_id;
       else if (after_id !== null && after_id !== undefined) body.after_id = after_id;
-      const res = await fetch(`/api/compartments/${compartmentId}/reorder`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        showToast(t('loc.compartmentMoved'));
-        await Promise.all([fetchCompartments(selectedLoc.id), fetchLocations()]);
-      } else {
-        showToast(apiErrorText(t, data, 'loc.errMove'));
-      }
-    } catch (err) {
-      console.error(err);
-      showToast(t('loc.errMove'));
-    }
+      await sendJson(`/api/compartments/${compartmentId}/reorder`, 'PATCH', body);
+      showToast(t('loc.compartmentMoved'));
+      await Promise.all([fetchCompartments(selectedLoc.id), fetchLocations()]);
+    } catch (err) { showFailure(err, 'loc.errMove'); }
   };
 
   const handleRemoveCompartment = async (compartmentId) => {
@@ -107,11 +88,10 @@ export default function useCompartmentActions({
     }
     if (!window.confirm(t('loc.confirmRemoveCompartment'))) return;
     try {
-      const res = await fetch(`/api/compartments/${compartmentId}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (res.ok) { showToast(t('loc.compartmentRemoved')); await Promise.all([fetchCompartments(activeLocationId), fetchLocations()]); }
-      else showToast(apiErrorText(t, data, 'loc.errRemoveCompartment'));
-    } catch (err) { console.error(err); showToast(t('loc.errRemoveCompartment')); }
+      await fetchJson(`/api/compartments/${compartmentId}`, { method: 'DELETE' });
+      showToast(t('loc.compartmentRemoved'));
+      await Promise.all([fetchCompartments(activeLocationId), fetchLocations()]);
+    } catch (err) { showFailure(err, 'loc.errRemoveCompartment'); }
   };
 
   // Lock/unlock a row/page: filing skips locked ones (existing cards stay).
@@ -123,12 +103,13 @@ export default function useCompartmentActions({
     }
     if (!activeLocationId) return;
     try {
-      const res = await fetch(`/api/locations/${activeLocationId}/compartments/${compartmentId}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ locked })
-      });
-      if (res.ok) { showToast(t(locked ? 'loc.rowLocked' : 'loc.rowUnlocked')); await fetchCompartments(activeLocationId); }
-      else showToast(t('loc.errLock'));
-    } catch (err) { console.error(err); showToast(t('loc.errLockGeneric')); }
+      await sendJson(`/api/locations/${activeLocationId}/compartments/${compartmentId}`, 'PUT', { locked });
+      showToast(t(locked ? 'loc.rowLocked' : 'loc.rowUnlocked'));
+      await fetchCompartments(activeLocationId);
+    } catch (err) {
+      console.error(err);
+      showToast(t(err instanceof ApiError ? 'loc.errLock' : 'loc.errLockGeneric'));
+    }
   };
 
   const handleRenameCompartment = async (compartmentId, label) => {
@@ -137,10 +118,11 @@ export default function useCompartmentActions({
       return;
     }
     try {
-      const res = await fetch(`/api/compartments/${compartmentId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label }) });
-      if (!res.ok) showToast(apiErrorText(t, await res.json().catch(() => null), 'loc.errRename'));
+      // A refusal is shown and the pages are read again, so the old name comes back.
+      await sendJson(`/api/compartments/${compartmentId}`, 'PATCH', { label })
+        .catch((err) => { if (!(err instanceof ApiError)) throw err; showFailure(err, 'loc.errRename'); });
       await fetchCompartments(activeLocationId);
-    } catch (err) { console.error(err); showToast(t('loc.errRename')); }
+    } catch (err) { showFailure(err, 'loc.errRename'); }
   };
 
   const handleSetCapacity = async (compartmentId, capacity, forceUpdateAll = false) => {
@@ -154,10 +136,10 @@ export default function useCompartmentActions({
     }
     const updateAll = forceUpdateAll || false;
     try {
-      const res = await fetch(`/api/compartments/${compartmentId}${updateAll ? '?updateAll=true' : ''}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ capacity }) });
-      if (!res.ok) showToast(apiErrorText(t, await res.json().catch(() => null), 'loc.errResize'));
+      await sendJson(`/api/compartments/${compartmentId}${updateAll ? '?updateAll=true' : ''}`, 'PATCH', { capacity })
+        .catch((err) => { if (!(err instanceof ApiError)) throw err; showFailure(err, 'loc.errResize'); });
       await fetchCompartments(activeLocationId);
-    } catch (err) { console.error(err); showToast(t('loc.errResize')); }
+    } catch (err) { showFailure(err, 'loc.errResize'); }
   };
 
   const openCompartmentRules = (comp) => {
@@ -176,20 +158,16 @@ export default function useCompartmentActions({
   const saveCompartmentRules = async () => {
     if (!rulesComp) return;
     try {
-      const res = await fetch(`/api/compartments/${rulesComp.id}`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rule_config: compRuleDraft.length > 0 ? { rules: compRuleDraft } : null })
-      });
-      if (res.ok) {
-        const data = await res.json().catch(() => ({}));
-        showToast(evictedText(t, data, 'loc.compartmentRulesUpdated', 'loc.compartmentRulesUpdatedEvicted'));
-        setRulesComp(null);
-        await refreshAll();
-        notifyChanged();
-      } else {
-        showToast(t('loc.errRowRules'));
-      }
-    } catch (err) { console.error(err); showToast(t('loc.errRowRulesGeneric')); }
+      const { data } = await sendJson(`/api/compartments/${rulesComp.id}`, 'PATCH',
+        { rule_config: compRuleDraft.length > 0 ? { rules: compRuleDraft } : null });
+      showToast(evictedText(t, data, 'loc.compartmentRulesUpdated', 'loc.compartmentRulesUpdatedEvicted'));
+      setRulesComp(null);
+      await refreshAll();
+      notifyChanged();
+    } catch (err) {
+      console.error(err);
+      showToast(t(err instanceof ApiError ? 'loc.errRowRules' : 'loc.errRowRulesGeneric'));
+    }
   };
 
   return {

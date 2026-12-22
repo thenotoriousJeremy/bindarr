@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { evictedText, importContainerText } from '../../utils/storageQueries';
 import { apiErrorText } from '../../utils/apiError';
+import { ApiError, fetchJson, sendJson } from '../../utils/request';
 import { useT } from '../../utils/i18n';
 
 // What can be done to a whole container: create, import, delete, lock, save fields.
@@ -9,30 +10,23 @@ export default function useContainerActions({
   showToast,
 }) {
   const { t } = useT();
+  // A refusal says why; a request that never got an answer is logged.
+  const showFailure = (err, key) => {
+    if (!(err instanceof ApiError)) console.error(err);
+    showToast(err instanceof ApiError ? apiErrorText(t, err.body, key) : t(key));
+  };
   const [showCreate, setShowCreate] = useState(false);
 
   // Receives the full payload built by the create wizard.
   const handleCreateLocation = async (payload) => {
     try {
-      const res = await fetch('/api/locations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (res.ok) {
-        showToast(t('loc.containerCreated'));
-        setShowCreate(false);
-        await fetchLocations();
-        setActiveLocationId(data.id);
-        notifyChanged();
-      } else {
-        showToast(apiErrorText(t, data, 'loc.errCreate'));
-      }
-    } catch (err) {
-      console.error(err);
-      showToast(t('loc.errCreate'));
-    }
+      const { data } = await sendJson('/api/locations', 'POST', payload);
+      showToast(t('loc.containerCreated'));
+      setShowCreate(false);
+      await fetchLocations();
+      setActiveLocationId(data.id);
+      notifyChanged();
+    } catch (err) { showFailure(err, 'loc.errCreate'); }
   };
 
   const handleContainerImportFile = (event) => {
@@ -42,20 +36,14 @@ export default function useContainerActions({
     const name = file.name.replace(/\.[^.]+$/, '');
     reader.onload = async () => {
       try {
-        const response = await fetch('/api/import-container', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ data: String(reader.result || ''), name })
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(apiErrorText(t, data, 'loc.errCreate'));
+        const { data } = await sendJson('/api/import-container', 'POST', { data: String(reader.result || ''), name });
         showToast(importContainerText(t, data, name));
         setActiveLocationId(data.id);
         await refreshAll();
         notifyChanged();
       } catch (error) {
         console.error(error);
-        showToast(error.message);
+        showToast(error instanceof ApiError ? apiErrorText(t, error.body, 'loc.errCreate') : error.message);
       }
     };
     reader.onerror = () => showToast(t('settings.errReadFile'));
@@ -70,18 +58,14 @@ export default function useContainerActions({
     }
     if (!window.confirm(t('loc.confirmDeleteContainer', { name }))) return;
     try {
-      const res = await fetch(`/api/locations/${locId}`, { method: 'DELETE' });
-      if (res.ok) {
-        showToast(t('loc.containerDeleted', { name }));
-        if (activeLocationId === locId) setActiveLocationId(null);
-        await refreshAll();
-        notifyChanged();
-      } else {
-        showToast(t('loc.errDelete'));
-      }
+      await fetchJson(`/api/locations/${locId}`, { method: 'DELETE' });
+      showToast(t('loc.containerDeleted', { name }));
+      if (activeLocationId === locId) setActiveLocationId(null);
+      await refreshAll();
+      notifyChanged();
     } catch (err) {
       console.error(err);
-      showToast(t('loc.errDeleteGeneric'));
+      showToast(t(err instanceof ApiError ? 'loc.errDelete' : 'loc.errDeleteGeneric'));
     }
   };
 
@@ -92,24 +76,11 @@ export default function useContainerActions({
       return;
     }
     try {
-      const res = await fetch(`/api/locations/${selectedLoc.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(fields)
-      });
-      if (res.ok) {
-        const data = await res.json().catch(() => ({}));
-        showToast(evictedText(t, data, 'loc.containerUpdated', 'loc.containerUpdatedEvicted'));
-        await refreshAll();
-        notifyChanged();
-      } else {
-        const data = await res.json().catch(() => ({}));
-        showToast(apiErrorText(t, data, 'loc.errUpdateContainer'));
-      }
-    } catch (err) {
-      console.error(err);
-      showToast(t('loc.errUpdateContainer'));
-    }
+      const { data } = await sendJson(`/api/locations/${selectedLoc.id}`, 'PUT', fields);
+      showToast(evictedText(t, data, 'loc.containerUpdated', 'loc.containerUpdatedEvicted'));
+      await refreshAll();
+      notifyChanged();
+    } catch (err) { showFailure(err, 'loc.errUpdateContainer'); }
   };
 
   // Lock/unlock a whole container: filing (and overflow) skip it entirely.
@@ -117,12 +88,13 @@ export default function useContainerActions({
     if (!selectedLoc) return;
     const next = !selectedLoc.locked;
     try {
-      const res = await fetch(`/api/locations/${selectedLoc.id}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ locked: next })
-      });
-      if (res.ok) { showToast(t(next ? 'loc.containerLocked' : 'loc.containerUnlocked', { name: selectedLoc.name })); await fetchLocations(); }
-      else showToast(t('loc.errLock'));
-    } catch (err) { console.error(err); showToast(t('loc.errLockGeneric')); }
+      await sendJson(`/api/locations/${selectedLoc.id}`, 'PUT', { locked: next });
+      showToast(t(next ? 'loc.containerLocked' : 'loc.containerUnlocked', { name: selectedLoc.name }));
+      await fetchLocations();
+    } catch (err) {
+      console.error(err);
+      showToast(t(err instanceof ApiError ? 'loc.errLock' : 'loc.errLockGeneric'));
+    }
   };
 
   return {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fetchJson } from '../../utils/request';
 import { useT } from '../../utils/i18n';
 
 // The Container Settings dialog's drafts, and saving them.
@@ -95,11 +96,8 @@ export default function useContainerSettings({
     if (shrinkTo > 0 && shrinkTo < compartments.length) {
       let message = t('loc.confirmShrinkUnknown');
       try {
-        const res = await fetch(`/api/locations/${selectedLoc.id}/shrink-preview?count=${shrinkTo}`);
-        if (res.ok) {
-          const { wouldMove } = await res.json();
-          message = wouldMove > 0 ? t('loc.confirmShrink', { count: wouldMove }) : null;
-        }
+        const { data: { wouldMove } } = await fetchJson(`/api/locations/${selectedLoc.id}/shrink-preview?count=${shrinkTo}`);
+        message = wouldMove > 0 ? t('loc.confirmShrink', { count: wouldMove }) : null;
       } catch (err) { console.error(err); }
       if (message && !window.confirm(message)) return;
     }

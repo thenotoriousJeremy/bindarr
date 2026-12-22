@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useBackGuard } from '../../utils/useBackGuard';
 import { applyAllText } from '../../utils/storageQueries';
 import { apiErrorText } from '../../utils/apiError';
+import { ApiError, fetchJson, sendJson } from '../../utils/request';
 import { useT } from '../../utils/i18n';
 
 // Filing Unsorted cards into the open container: the card-by-card walkthrough
@@ -73,14 +74,14 @@ export default function useFiling({
     const target = locations.find(l => l.id === activeLocationId);
     if (!window.confirm(t('loc.confirmAutoFile', { count: unsortedCards.length, name: target?.name }))) return;
     try {
-      const res = await fetch(`/api/locations/${activeLocationId}/apply-all`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ entry_ids: unsortedCards.map(c => c.entry_id) })
-      });
-      const data = await res.json();
-      if (res.ok) { showToast(applyAllText(t, data)); await refreshAll(); notifyChanged(); }
-      else showToast(apiErrorText(t, data, 'loc.errFileBatch'));
-    } catch (err) { console.error(err); showToast(t('loc.errFileBatch')); }
+      const { data } = await sendJson(`/api/locations/${activeLocationId}/apply-all`, 'POST', { entry_ids: unsortedCards.map(c => c.entry_id) });
+      showToast(applyAllText(t, data));
+      await refreshAll();
+      notifyChanged();
+    } catch (err) {
+      if (!(err instanceof ApiError)) console.error(err);
+      showToast(err instanceof ApiError ? apiErrorText(t, err.body, 'loc.errFileBatch') : t('loc.errFileBatch'));
+    }
   };
 
   const startFilingMode = async () => {
@@ -89,13 +90,7 @@ export default function useFiling({
     try {
       // Scope the walkthrough to the open container only — file just the cards
       // that fit its rules and capacity; the rest stay in the Unsorted queue.
-      const res = await fetch(`/api/locations/${activeLocationId}/recommend-batch`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ entry_ids: unsortedCards.map(c => c.entry_id) })
-      });
-      if (!res.ok) { showToast(t('loc.errFilingMode')); return; }
-      const data = await res.json();
+      const { data } = await sendJson(`/api/locations/${activeLocationId}/recommend-batch`, 'POST', { entry_ids: unsortedCards.map(c => c.entry_id) });
       const placeable = data.filter(d => d.recommended);
       const noRoom = data.filter(d => !d.recommended);
 
@@ -112,7 +107,10 @@ export default function useFiling({
       if (noRoom.length > 0) {
         showToast(t('loc.filingStarted', { count: placeable.length, name: target?.name, left: noRoom.length }));
       }
-    } catch (err) { console.error(err); showToast(t('loc.errFilingModeGeneric')); }
+    } catch (err) {
+      console.error(err);
+      showToast(t(err instanceof ApiError ? 'loc.errFilingMode' : 'loc.errFilingModeGeneric'));
+    }
   };
 
   // Advance the walkthrough one card; end it when past the last card.
@@ -159,46 +157,40 @@ export default function useFiling({
     // Re-sort review: the DB already reflects this placement, just advance.
     if (filingReadOnly) { advanceFiling(); return; }
     try {
-      const res = await fetch(`/api/collection/${entryId}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ location_id: locationId, compartment_id: compartmentId, position })
-      });
-      if (res.ok) {
-        // Filled up since the recommendation was made: the card stays unfiled.
-        const filed = await res.json().catch(() => ({}));
-        if (filed.container_full) showToast(t('loc.containerFull'));
-        // Read back only the page or row it landed in (the server picks the
-        // slot, and re-sorts that compartment), not the whole collection per card.
-        const landed = !filed.container_full && filed.placement && filed.placement.compartment_id;
-        if (landed) await Promise.all([refreshCards({ compartments: [landed], entries: [entryId] }), fetchLocations()]);
-        else await refreshAll();
-        advanceFiling();
-      } else {
-        showToast(t('loc.errFileCard'));
-      }
-    } catch (err) { console.error(err); showToast(t('loc.errFileCardGeneric')); }
+      const { data } = await sendJson(`/api/collection/${entryId}`, 'PUT', { location_id: locationId, compartment_id: compartmentId, position });
+      // Filled up since the recommendation was made: the card stays unfiled.
+      const filed = data || {};
+      if (filed.container_full) showToast(t('loc.containerFull'));
+      // Read back only the page or row it landed in (the server picks the
+      // slot, and re-sorts that compartment), not the whole collection per card.
+      const landed = !filed.container_full && filed.placement && filed.placement.compartment_id;
+      if (landed) await Promise.all([refreshCards({ compartments: [landed], entries: [entryId] }), fetchLocations()]);
+      else await refreshAll();
+      advanceFiling();
+    } catch (err) {
+      console.error(err);
+      showToast(t(err instanceof ApiError ? 'loc.errFileCard' : 'loc.errFileCardGeneric'));
+    }
   };
 
   const startResort = async (skipConfirm = false) => {
     if (!selectedLoc) return;
     if (!skipConfirm && !window.confirm(t('loc.confirmResort', { name: selectedLoc.name }))) return;
     try {
-      const res = await fetch(`/api/locations/${selectedLoc.id}/resort`, { method: 'POST' });
-      if (res.ok) {
-        const data = await res.json();
-        await refreshAll();
-        if (!Array.isArray(data) || data.length === 0) { showToast(t('loc.nothingToResort')); return; }
-        setFilingQueue(data);
-        setFilingIndex(0);
-        setFilingReadOnly(true);
-        setFilingMode(true);
-        setMobilePane('container'); // keep the binder visible on mobile; guide is the pinned bar
-        setActiveLocationId(selectedLoc.id);
-        showToast(t('loc.resorted'));
-      } else {
-        showToast(t('loc.errResort'));
-      }
-    } catch (err) { console.error(err); showToast(t('loc.errResortGeneric')); }
+      const { data } = await fetchJson(`/api/locations/${selectedLoc.id}/resort`, { method: 'POST' });
+      await refreshAll();
+      if (!Array.isArray(data) || data.length === 0) { showToast(t('loc.nothingToResort')); return; }
+      setFilingQueue(data);
+      setFilingIndex(0);
+      setFilingReadOnly(true);
+      setFilingMode(true);
+      setMobilePane('container'); // keep the binder visible on mobile; guide is the pinned bar
+      setActiveLocationId(selectedLoc.id);
+      showToast(t('loc.resorted'));
+    } catch (err) {
+      console.error(err);
+      showToast(t(err instanceof ApiError ? 'loc.errResort' : 'loc.errResortGeneric'));
+    }
   };
 
   return {

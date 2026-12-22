@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSensor, useSensors, MouseSensor } from '@dnd-kit/core';
 import { undoToast, placementUndo } from '../../utils/undo';
 import { apiErrorText } from '../../utils/apiError';
+import { ApiError, fetchJson, sendJson } from '../../utils/request';
 import { useT } from '../../utils/i18n';
 
 // Moving single cards by hand: Arrange (tap to place), drag and drop, the
@@ -11,6 +12,11 @@ export default function useCardMoves({
   refreshAll, refreshCards, fetchLocations,
 }) {
   const { t } = useT();
+  // A refusal says why; a request that never got an answer is logged.
+  const showFailure = (err, key) => {
+    if (!(err instanceof ApiError)) console.error(err);
+    showToast(err instanceof ApiError ? apiErrorText(t, err.body, key) : t(key));
+  };
   // Manual tap-to-place ("Arrange"), custom-order containers only. Pick a card
   // (unsorted or in-container), then tap a slot to place/swap it.
   const [moveMode, setMoveMode] = useState(false);
@@ -23,16 +29,10 @@ export default function useCardMoves({
     }
     const from = allCards.find(c => c.entry_id === entryId)?.compartment_id;
     try {
-      const res = await fetch(`/api/collection/${entryId}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ compartment_id: compartmentId })
-      });
-      if (res.ok) { showToast(t('loc.cardMoved')); await refreshCards({ compartments: [from, compartmentId], entries: [entryId] }); }
-      else {
-        const errData = await res.json().catch(()=>({}));
-        showToast(apiErrorText(t, errData, 'loc.errMove'));
-      }
-    } catch (err) { console.error(err); showToast(t('loc.errMove')); }
+      await sendJson(`/api/collection/${entryId}`, 'PUT', { compartment_id: compartmentId });
+      showToast(t('loc.cardMoved'));
+      await refreshCards({ compartments: [from, compartmentId], entries: [entryId] });
+    } catch (err) { showFailure(err, 'loc.errMove'); }
   };
 
   // --- Manual tap-to-place (Arrange) ---
@@ -62,26 +62,18 @@ export default function useCardMoves({
     // wherever it was. Either way only these compartments and cards change.
     const from = allCards.find(c => c.entry_id === entryId)?.compartment_id;
     try {
-      const res = await fetch(`/api/collection/${entryId}/place`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        const placedIn = data.placement && compartments.find(c => c.id === data.placement.compartment_id);
-        showToast(body.swap_with ? t('loc.cardsSwapped')
-          : placedIn ? t('loc.cardPlacedAt', { compartment: placedIn.display_label, slot: Math.max(1, Math.round(data.placement.position / 1000)) })
-            : t('loc.cardPlaced'));
-        setPickedEntryId(null);
-        await Promise.all([
-          refreshCards({ compartments: [compartmentId, from], entries: [entryId, occupantEntryId] }),
-          fetchLocations(),
-        ]);
-        notifyChanged();
-      } else {
-        showToast(apiErrorText(t, data, 'loc.errPlace'));
-      }
-    } catch (err) { console.error(err); showToast(t('loc.errPlace')); }
+      const { data } = await sendJson(`/api/collection/${entryId}/place`, 'POST', body);
+      const placedIn = data?.placement && compartments.find(c => c.id === data.placement.compartment_id);
+      showToast(body.swap_with ? t('loc.cardsSwapped')
+        : placedIn ? t('loc.cardPlacedAt', { compartment: placedIn.display_label, slot: Math.max(1, Math.round(data.placement.position / 1000)) })
+          : t('loc.cardPlaced'));
+      setPickedEntryId(null);
+      await Promise.all([
+        refreshCards({ compartments: [compartmentId, from], entries: [entryId, occupantEntryId] }),
+        fetchLocations(),
+      ]);
+      notifyChanged();
+    } catch (err) { showFailure(err, 'loc.errPlace'); }
   };
 
   // --- Drag-and-drop filing ---
@@ -106,23 +98,14 @@ export default function useCardMoves({
     }
     const card = allCards.find(c => c.entry_id === entryId);
     try {
-      const res = await fetch('/api/collection/bulk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ entry_ids: [entryId], action: 'move', value: null })
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        showToast(apiErrorText(t, body, 'loc.errPlace'));
-        return;
-      }
+      await sendJson('/api/collection/bulk', 'POST', { entry_ids: [entryId], action: 'move', value: null });
       showToast(t('loc.movedToUnsorted'), undoToast(placementUndo(card), {
         showToast, t, onDone: async () => { await refreshAll(); notifyChanged(); }
       }));
       setPickedEntryId(null);
       await Promise.all([refreshCards({ compartments: [card?.compartment_id], entries: [entryId] }), fetchLocations()]);
       notifyChanged();
-    } catch (err) { console.error(err); showToast(t('loc.errPlace')); }
+    } catch (err) { showFailure(err, 'loc.errPlace'); }
   };
 
   const handleDragEnd = ({ active, over }) => {
@@ -146,17 +129,16 @@ export default function useCardMoves({
     if (!window.confirm(t('loc.confirmRemoveCard'))) return;
     const from = allCards.find(c => c.entry_id === entryId)?.compartment_id;
     try {
-      const res = await fetch(`/api/collection/${entryId}`, { method: 'DELETE' });
-      if (res.ok) {
-        const data = await res.json().catch(() => ({}));
-        showToast(t('loc.cardRemoved'), undoToast(data.trash_batch && { kind: 'trash', batch: data.trash_batch }, {
-          showToast, t, onDone: async () => { await refreshAll(); notifyChanged(); }
-        }));
-        await Promise.all([refreshCards({ compartments: [from], entries: [entryId] }), fetchLocations()]);
-        notifyChanged();
-      }
-      else showToast(t('loc.errRemoveCard'));
-    } catch (err) { console.error(err); showToast(t('loc.errRemoveCardGeneric')); }
+      const { data } = await fetchJson(`/api/collection/${entryId}`, { method: 'DELETE' });
+      showToast(t('loc.cardRemoved'), undoToast(data?.trash_batch && { kind: 'trash', batch: data.trash_batch }, {
+        showToast, t, onDone: async () => { await refreshAll(); notifyChanged(); }
+      }));
+      await Promise.all([refreshCards({ compartments: [from], entries: [entryId] }), fetchLocations()]);
+      notifyChanged();
+    } catch (err) {
+      console.error(err);
+      showToast(t(err instanceof ApiError ? 'loc.errRemoveCard' : 'loc.errRemoveCardGeneric'));
+    }
   };
 
   return {
