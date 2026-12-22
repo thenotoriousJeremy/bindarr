@@ -24,6 +24,8 @@ test('normalizeToast keeps an action only when it is a function', () => {
     { id: null, message: 'Deleted', onAction: undo, actionLabel: 'Restore' },
   );
   assert.deepEqual(normalizeToast('Deleted', { onAction: 'nope', actionLabel: 'Restore' }), { id: null, message: 'Deleted' });
+  assert.deepEqual(normalizeToast('Switched', { onAction: undo, duration: 12000 }), { id: null, message: 'Switched', onAction: undo, duration: 12000 });
+  assert.deepEqual(normalizeToast('Switched', { duration: -1 }), { id: null, message: 'Switched' });
 });
 
 test('the store hands out a fresh id per toast and notifies subscribers', () => {

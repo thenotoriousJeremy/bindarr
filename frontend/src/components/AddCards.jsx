@@ -6,7 +6,8 @@ import SlabLookup from './SlabLookup';
 import { useT } from '../utils/i18n';
 import { isDeviceMode } from '../apiBase';
 import { lazyWithReload } from '../utils/lazyWithReload';
-import { preconGames } from '../utils/games';
+import { offersPrecons } from '../utils/games';
+import { useCurrentGame } from '../utils/currentGame';
 import ImportListDialog from './ImportListDialog';
 
 // Device mode only, so a server-mode build never loads the download manager.
@@ -25,7 +26,7 @@ const ImportPreviewModal = lazyWithReload(() => import('./ImportPreviewModal'));
 function ImportShortcuts({ dialog, setDialog, showToast, onDataChanged }) {
   const { t } = useT();
   const [importFile, setImportFile] = useState(null);
-  const showPrecon = preconGames().length > 0;
+  const showPrecon = offersPrecons(useCurrentGame());
 
   const linkStyle = { display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem', padding: '0.3rem 0.65rem', cursor: 'pointer', margin: 0 };
   return (

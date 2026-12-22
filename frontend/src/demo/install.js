@@ -15,6 +15,15 @@ for (const [path, data] of Object.entries(files)) {
   routes['/api/' + base.replace(/_/g, '/')] = data;
 }
 
+// What the sample collection holds of each game, for the menu at the top.
+const byGame = {};
+for (const { game, quantity, price_trend } of routes['/api/collection']) {
+  const sum = byGame[game] || (byGame[game] = { cards: 0, value: 0 });
+  sum.cards += quantity;
+  sum.value += quantity * (price_trend || 0);
+}
+routes['/api/stats/networth'] = { byGame, currency: 'USD' };
+
 // Pretend an admin is logged in so App skips the login screen and every tab
 // (including Admin) is reachable. No real token/secret involved.
 localStorage.setItem('bindarr_token', 'demo');

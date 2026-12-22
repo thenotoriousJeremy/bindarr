@@ -2,18 +2,19 @@ import { useId, useRef, useState } from 'react';
 import { Upload, X } from 'lucide-react';
 import Modal from './Modal';
 import { formatOfText, importFormatFor, readFileText } from '../utils/collectionImport';
-import { currentGame } from '../utils/currentGame';
+import { useLastGame } from '../utils/currentGame';
 import { useT } from '../utils/i18n';
 
 // Where a list of cards comes from: a file, or text pasted here. `onRead` gets it as
 // ImportPreviewModal takes it ({ name, format, data, game }), which shows what it holds
-// before anything is imported. A list that names no game is of the one being looked at.
+// before anything is imported. A list that names no game is of the one the app is in.
 export default function ImportListDialog({ onRead, onClose, showToast }) {
   const { t } = useT();
   const titleId = useId();
   const fileInput = useRef(null);
+  const game = useLastGame();
   // A Magic list, as the apps write one.
-  const example = currentGame() === 'mtg' ? '\n1 Sol Ring (C21) 263\n4 Lightning Bolt (2X2) 117' : '';
+  const example = game === 'mtg' ? '\n1 Sol Ring (C21) 263\n4 Lightning Bolt (2X2) 117' : '';
   const [text, setText] = useState('');
 
   const readFile = async (e) => {
@@ -21,7 +22,7 @@ export default function ImportListDialog({ onRead, onClose, showToast }) {
     if (!file) return;
     e.target.value = '';
     try {
-      onRead({ name: file.name, format: importFormatFor(file.name), data: await readFileText(file), game: currentGame() });
+      onRead({ name: file.name, format: importFormatFor(file.name), data: await readFileText(file), game });
     } catch {
       showToast(t('settings.errReadFile'));
     }
@@ -44,7 +45,7 @@ export default function ImportListDialog({ onRead, onClose, showToast }) {
         style={{ width: '100%', resize: 'vertical', fontFamily: 'inherit' }}
       />
       <button type="button" className="btn btn-primary" style={{ alignSelf: 'flex-end' }} disabled={!text.trim()}
-        onClick={() => onRead({ name: t('importList.pasted'), format: formatOfText(text), data: text, game: currentGame() })}>
+        onClick={() => onRead({ name: t('importList.pasted'), format: formatOfText(text), data: text, game })}>
         {t('importList.next')}
       </button>
     </Modal>

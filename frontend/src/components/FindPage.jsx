@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpDown, LayoutGrid, List, ListFilter, Table2, X } from 'lucide-react';
 import CardImage from './CardImage';
+import GameChips from './GameChips';
 import Modal from './Modal';
 import Price from './Price';
 import WishlistHeart from './WishlistHeart';
@@ -9,12 +10,13 @@ import OpenedCard from './finder/OpenedCard';
 import { LookingFor, Notes, Nothing } from './finder/FinderPanel';
 import { RowBody } from './finder/FinderRow';
 import { askServer, useAnswer, useOwnCards } from './finder/useAnswer';
-import { useElsewhere } from './finder/useFinder';
+import { useCounts, useElsewhere } from './finder/useFinder';
 import { useCardActions } from './finder/useCardActions';
 import { cardRow, copyToAdd, examplesFor, isPriceOn, lineOfName, lineTitle, nameRow, ownRow, resultsUrl, stackPlaceText, toggleFilter } from '../utils/finder';
 import { findParam, parseFindParam } from '../utils/routes';
 import { setTabParam, useTabParam } from '../utils/router';
-import { currentGame, setCurrentGame, useCurrentGame } from '../utils/currentGame';
+import { useCurrentGame, useLastGame } from '../utils/currentGame';
+import { useAdoptGame } from '../utils/useAdoptGame';
 import { gameLabel, isGameEnabled } from '../utils/games';
 import { conditionShort, printingShort } from '../utils/cardOptions';
 import { displayName } from '../utils/languages';
@@ -238,8 +240,9 @@ function Narrow({ line, answer, onLine }) {
 function FindPage({ active = true, statsTrigger = 0, offline = false, showToast, nav, onProposeTrade, onViewTrade }) {
   const { t } = useT();
   const { game: named, q, scope, sort } = parseFindParam(useTabParam('find'));
-  const current = useCurrentGame();
-  const game = named && isGameEnabled(named) ? named : current;
+  const every = !useCurrentGame();
+  const here = useLastGame();
+  const game = isGameEnabled(named) ? named : here;
   const wide = useMediaQuery('(min-width: 1000px)');
   const phone = usePhone();
   const [view, setView] = useState(() => { const kept = localStorage.getItem(VIEW_KEY); return VIEWS.some(([v]) => v === kept) ? kept : 'pictures'; });
@@ -247,8 +250,7 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
   const [narrowing, setNarrowing] = useState(false);
   const [opened, setOpened] = useState(null);
 
-  // The results are of one game, which is then the box's too.
-  useEffect(() => { if (active && named && named !== currentGame()) setCurrentGame(named); }, [active, named]);
+  useAdoptGame(active, q ? game : null, 'search');
 
   const go = (change, options) => setTabParam('find', findParam({ game, q, scope, sort, ...change }), options);
   const where = offline ? 'mine' : scope;
@@ -291,7 +293,8 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
   }, [more, active, n]);
 
   const none = first.settled && !!answer && !answer.rows.length && !answer.asking && answer.list?.state !== 'loading';
-  const elsewhere = useElsewhere((none || (first.settled && !!answer?.fix)) && !offline && scope === 'all', q, game);
+  const elsewhere = useElsewhere(!every && (none || (first.settled && !!answer?.fix)) && !offline && scope === 'all', q, game);
+  const counts = useCounts(every && !!q && !offline && scope === 'all', q);
 
   if (!q) return <p className="find-empty">{t('find.empty')}</p>;
 
@@ -339,6 +342,7 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
     <div className="find-page">
       {wide && <aside className="find-side" aria-label={t('find.narrow')}>{narrow}</aside>}
       <section className="find-main" aria-busy={!first.settled}>
+        {every && <GameChips value={game} onChange={(g) => go({ game: g })} counts={counts} />}
         <div className="find-head">
           <div className="find-title">
             <h2>{(answer && lineTitle(t, answer, game, activeCurrencySymbol())) || t('find.title')}</h2>

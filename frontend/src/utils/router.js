@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import { createNavHistory } from './navHistory';
-import { parseRoute, routePath, appPath, withBase, rememberIntended, clearIntended, takeIntended } from './routes';
+import { createNavHistory } from './navHistory.js';
+import { parseRoute, routePath, appPath, withBase, rememberIntended, clearIntended, takeIntended } from './routes.js';
 
 // The app's router: a small store over the History API (no react-router). The
 // URL is the source of truth for which tab is shown and what is open inside the
@@ -60,10 +60,18 @@ export function navigate(path, { replace = false } = {}) {
   else getNav().push(withBase(path, BASE), { from });
 }
 
+// Forget what was open in these tabs, but for the one shown: it belongs to a game the
+// app is no longer in (utils/switchGame.js), so each starts on its first page again.
+export function forgetSubViews(tabs) {
+  const shown = parseRoute(current)?.tab;
+  for (const tab of tabs) if (tab !== shown) delete lastPathByTab[tab];
+  listeners.forEach(fn => fn());
+}
+
 // Go up to `path` (deck -> deck list). When the current entry was opened from
 // there, step back to it rather than stacking a new entry, so Back afterwards
 // leaves the tab instead of reopening what was just closed.
-function navigateUp(path) {
+export function navigateUp(path) {
   const n = getNav();
   if (n.state()?.from === path && n.canGoBack()) {
     setCurrent(path);

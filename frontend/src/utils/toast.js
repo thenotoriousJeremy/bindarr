@@ -3,7 +3,7 @@
 // components/Toast.jsx, and a test can set one before rendering
 // (renderSmoke.test.js).
 //
-// A toast is { id, message, onAction?, actionLabel? }. Whatever reaches
+// A toast is { id, message, onAction?, actionLabel?, duration? }. Whatever reaches
 // showToast is turned into that shape first: 1.9.0 stored a bare string in one
 // place and rendered the whole object in another, and React throws on an
 // object child, which blanked the page on every logout.
@@ -25,9 +25,9 @@ function textOf(value) {
   return '';
 }
 
-// showToast(message) or showToast(message, { onAction, actionLabel }); an
-// object that already looks like a toast is taken as it is. Returns null when
-// there is nothing to say.
+// showToast(message) or showToast(message, { onAction, actionLabel, duration });
+// an object that already looks like a toast is taken as it is. `duration` is in
+// milliseconds; without one App decides. Returns null when there is nothing to say.
 export function normalizeToast(input, options) {
   const base = input && typeof input === 'object' && !(input instanceof Error) ? input : {};
   const message = textOf(input);
@@ -38,6 +38,7 @@ export function normalizeToast(input, options) {
     toast.onAction = merged.onAction;
     if (typeof merged.actionLabel === 'string' && merged.actionLabel) toast.actionLabel = merged.actionLabel;
   }
+  if (merged.duration > 0) toast.duration = merged.duration;
   return toast;
 }
 

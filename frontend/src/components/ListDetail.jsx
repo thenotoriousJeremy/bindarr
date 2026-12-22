@@ -1,20 +1,28 @@
 import { useState, useEffect, useRef } from 'react';
 import { Plus, Trash2, ChevronLeft, Search, Copy, Pencil, X, Heart, Library, PackageCheck } from 'lucide-react';
 import CardImage from './CardImage';
+import GameChips from './GameChips';
+import MixedBar from './MixedBar';
 import { goToTab } from '../utils/router';
 import { wishlist } from '../utils/wishlist';
-import { gameOptions, showGamePicker, gameLabel, defaultGame, gameOfCard } from '../utils/games';
+import { gameLabel, gameOfCard, LEGACY_GAME } from '../utils/games';
+import { useOneGame } from '../utils/currentGame';
+import { useAdoptGame } from '../utils/useAdoptGame';
+import { useMixedGames } from '../utils/mixedGames';
 import { displayName, setReference, langCode } from '../utils/languages';
 import { translateJapaneseName } from '../utils/langHelper';
 import { priceText } from '../utils/formatPrice';
 import { useFx } from '../utils/useFx';
-import { filterItems, listAsText, currencyTotals, progressPercent } from '../utils/listText';
+import { filterItems, listAsText, currencyTotals, progressPercent, summaryOf } from '../utils/listText';
 import { useT } from '../utils/i18n';
 import { LatestRequest, isAbortError, sendJson } from '../utils/request';
 import { LIST_KINDS } from '../utils/listsApi';
 import { guessPrinting } from '../utils/addFlow';
 import { addedUndo, undoToast } from '../utils/undo';
 import { apiErrorText } from '../utils/apiError';
+
+const gameOfItem = (item) => gameOfCard(item.card) || LEGACY_GAME;
+const NONE = [];
 
 // Per-currency money, never added across currencies, plus how many missing
 // cards have no price at all (so a total is never mistaken for the whole cost).
@@ -91,7 +99,7 @@ export default function ListDetail({ listId, active = true, statsTrigger, showTo
   const [filter, setFilter] = useState('all');
   const [editing, setEditing] = useState(null);
   const [query, setQuery] = useState('');
-  const [searchGame, setSearchGame] = useState(() => defaultGame());
+  const [here, pickGame] = useOneGame();
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -103,6 +111,10 @@ export default function ListDetail({ listId, active = true, statsTrigger, showTo
   const searchReq = useRef(null);
   if (!searchReq.current) searchReq.current = new LatestRequest();
   useEffect(() => () => { detailReq.current.cancel(); searchReq.current.cancel(); }, []);
+
+  // A list of one game puts the app in it; one of any game shows its cards of the app's.
+  useAdoptGame(active, detail?.game || null, 'list');
+  const { shown, isOther, bar } = useMixedGames(detail?.items || NONE, gameOfItem, { one: detail?.game });
 
   const loadDetail = async () => {
     const req = detailReq.current.begin();
@@ -232,7 +244,7 @@ export default function ListDetail({ listId, active = true, statsTrigger, showTo
     if (e) e.preventDefault();
     const name = query.trim();
     if (!name) return;
-    const game = detail?.game || searchGame;
+    const game = detail?.game || here;
     const req = searchReq.current.begin();
     setSearching(true);
     try {
@@ -258,14 +270,14 @@ export default function ListDetail({ listId, active = true, statsTrigger, showTo
   };
 
   const copyAs = async (useMissing) => {
-    const text = listAsText(filterItems(detail.items, filter), { useMissing });
+    const text = listAsText(filterItems(shown, filter), { useMissing });
     if (!text) { showToast(t('lists.copyEmpty')); return; }
     showToast(t(await copyText(text) ? 'lists.copied' : 'lists.errCopy'));
   };
 
   if (!detail) return <div className="spinner" />;
-  const items = filterItems(detail.items, filter);
-  const s = detail.summary;
+  const items = filterItems(shown, filter);
+  const s = shown === detail.items ? detail.summary : summaryOf(shown);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -328,16 +340,12 @@ export default function ListDetail({ listId, active = true, statsTrigger, showTo
 
       {/* Add cards: the same internet search Add Cards runs. */}
       <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        {!detail.game && pickGame && <GameChips value={here} onChange={pickGame} />}
         <form onSubmit={runSearch} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <div style={{ position: 'relative', flex: '1 1 220px' }}>
             <input className="input-control" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('lists.searchPlaceholder')} aria-label={t('lists.searchPlaceholder')} style={{ width: '100%', paddingLeft: '2.25rem' }} />
             <Search size={15} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
           </div>
-          {!detail.game && showGamePicker() && (
-            <select className="select-control" value={searchGame} onChange={(e) => setSearchGame(e.target.value)} aria-label={t('lists.game')} style={{ width: 'auto' }}>
-              {gameOptions().map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
-            </select>
-          )}
           <button type="submit" className="btn btn-primary" disabled={searching || !query.trim()}>
             <Search size={15} /> {searching ? t('common.loading') : t('search.submit')}
           </button>
@@ -372,6 +380,8 @@ export default function ListDetail({ listId, active = true, statsTrigger, showTo
         ))}
       </div>
 
+      {bar && <MixedBar {...bar} />}
+
       {items.length === 0 ? (
         <div className="glass-panel" style={{ textAlign: 'center', padding: '2.5rem 1.5rem', color: 'var(--text-secondary)' }}>
           {t(detail.items.length === 0 ? 'lists.emptyList' : 'lists.noFilterMatches')}
@@ -380,10 +390,11 @@ export default function ListDetail({ listId, active = true, statsTrigger, showTo
         <div className="glass-panel" style={{ padding: 0, overflow: 'hidden' }}>
           {items.map(item => (
             <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.6rem 0.9rem', borderBottom: '1px solid var(--border-glass)', flexWrap: 'wrap' }}>
-              <CardImage card={item.card} alt="" style={{ width: '38px', borderRadius: '4px', flexShrink: 0 }} />
+              <CardImage card={item.card} alt="" style={{ width: '38px', borderRadius: '4px', flexShrink: 0, opacity: isOther(item) ? 0.55 : undefined }} />
               <div style={{ flex: '1 1 180px', minWidth: 0 }}>
                 <div style={{ fontWeight: 700, color: 'var(--text-strong)', fontSize: '0.85rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displayName(item.card)}</div>
                 <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                  {(pickGame ? !detail.game : isOther(item)) && <b>{gameLabel(gameOfItem(item), true)} · </b>}
                   {item.card.set_name}{setReference(item.card) ? ` · ${setReference(item.card)}` : ''}
                   {item.unit_price != null ? ` · ${show(item.unit_price, item.price_currency).text}` : ` · ${t('lists.noPrice')}`}
                 </div>

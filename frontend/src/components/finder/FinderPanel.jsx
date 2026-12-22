@@ -19,10 +19,13 @@ function sourceText(t, error) {
   return t(`finder.source.${SOURCE[error.code] || 'down'}`);
 }
 
+const Fixed = ({ t, fix }) => <p className="finder-note"><span><Bold t={t} k="finder.fixed" from={fix.from} to={fix.to} /></span></p>;
+
 // Why the answer is not the whole one, or not quite to what was typed.
 export function Notes({ answer, error, offline, game, on }) {
   const { t } = useT();
   const { list, fix } = answer || {};
+  const listOf = { game: gameLabel(list?.game || game) };
   return (
     <>
       {offline && <p className="finder-note"><CloudOff size={18} aria-hidden="true" /> <span><Bold t={t} k="finder.offline" state={t('finder.offlineState')} /></span></p>}
@@ -32,9 +35,9 @@ export function Notes({ answer, error, offline, game, on }) {
           <button type="button" className="finder-link" onClick={on.retry}>{t('finder.retry')}</button>
         </p>
       )}
-      {list?.state === 'loading' && <p className="finder-note"><span className="spinner finder-spinner" aria-hidden="true" /> <span><Bold t={t} k="finder.listLoading" state={t('finder.listLoadingState', { game: gameLabel(game) })} /></span></p>}
-      {list?.state === 'failed' && <p className="finder-note"><span>{t('finder.listFailed', { game: gameLabel(game) })}</span></p>}
-      {fix && <p className="finder-note"><span><Bold t={t} k="finder.fixed" from={fix.from} to={fix.to} /></span></p>}
+      {list?.state === 'loading' && <p className="finder-note"><span className="spinner finder-spinner" aria-hidden="true" /> <span><Bold t={t} k="finder.listLoading" state={t('finder.listLoadingState', listOf)} /></span></p>}
+      {list?.state === 'failed' && <p className="finder-note"><span>{t('finder.listFailed', listOf)}</span></p>}
+      {fix && <Fixed t={t} fix={fix} />}
       {answer?.error && <p className="finder-note"><span>{sourceText(t, answer.error)}</span></p>}
     </>
   );
@@ -77,15 +80,16 @@ export function LookingFor({ answer, game, on }) {
 
 function Section({ section, first, on, listLoading, children }) {
   const { t } = useT();
-  const { key, count, all, value } = section;
-  const heading = key === 'cards' && listLoading ? 'finder.group.cardsSoFar' : `finder.group.${key}`;
+  const { key, count, all, value, game, fix } = section;
+  const heading = game ? gameLabel(game) : t(key === 'cards' && listLoading ? 'finder.group.cardsSoFar' : `finder.group.${key}`, { value });
   return (
-    <div role="rowgroup" aria-label={t(heading, { value })} className={first ? 'finder-group finder-group--first' : 'finder-group'}>
+    <div role="rowgroup" aria-label={heading} className={first ? 'finder-group finder-group--first' : 'finder-group'}>
       <div className="finder-head" role="presentation">
-        <span><b>{t(heading, { value })}</b>{count != null && ` ${formatCount(count)}`}</span>
-        {all && <button type="button" className="finder-link" onClick={() => on.seeAll(all)}>{all === 'all' && count != null ? t('finder.seeAll', { n: formatCount(count) }) : t('finder.seeMore')}</button>}
+        <span><b>{heading}</b>{count != null && ` ${formatCount(count)}`}</span>
+        {all && <button type="button" className="finder-link" onClick={() => on.seeAll(all, game)}>{all === 'all' && count != null ? t('finder.seeAll', { n: formatCount(count) }) : t('finder.seeMore')}</button>}
         {key === 'newest' && <button type="button" className="finder-link" onClick={on.sets}>{t('finder.allSets')}</button>}
       </div>
+      {fix && <Fixed t={t} fix={fix} />}
       {children}
     </div>
   );
@@ -93,13 +97,13 @@ function Section({ section, first, on, listLoading, children }) {
 
 const ORDERS = ['cheap', 'dear', 'new', 'old'];
 
-// Every printing of one name, beside the names or, on a phone, in their place.
-function Printings({ name, rows, total, asking, sort, phone, row, on }) {
+// Every printing of one name, beside the names or in their place.
+function Printings({ name, of, rows, total, asking, sort, beside, row, on }) {
   const { t } = useT();
   return (
     <div className="finder-printings">
       <div className="finder-printings-head" role="presentation">
-        {phone && <button type="button" className="finder-back" onClick={on.names} aria-label={t('finder.backToNames')}><ArrowLeft size={20} aria-hidden="true" /></button>}
+        {!beside && <button type="button" className="finder-back" onClick={on.names} aria-label={t('finder.backToNames')}><ArrowLeft size={20} aria-hidden="true" /></button>}
         <h3>{name}</h3>
         <select value={sort} onChange={(e) => on.sort(e.target.value)} aria-label={t('finder.sortPrintings')}>
           {ORDERS.map(o => <option key={o} value={o}>{t(`finder.order.${o}`)}</option>)}
@@ -109,7 +113,7 @@ function Printings({ name, rows, total, asking, sort, phone, row, on }) {
       {asking && <p className="finder-note"><span className="spinner finder-spinner" aria-hidden="true" /> <span>{t('finder.gettingPrintings')}</span></p>}
       {!asking && total === 0 && <p className="finder-note">{t('finder.noPrintings')}</p>}
       {total > rows.length && (
-        <button type="button" className="finder-link finder-all" onClick={() => on.printings(name)}>{t('finder.allPrintings', { count: total })} <ArrowRight size={16} aria-hidden="true" /></button>
+        <button type="button" className="finder-link finder-all" onClick={() => on.printings({ name, of })}>{t('finder.allPrintings', { count: total })} <ArrowRight size={16} aria-hidden="true" /></button>
       )}
     </div>
   );
@@ -119,7 +123,7 @@ function Printings({ name, rows, total, asking, sort, phone, row, on }) {
 // user's own ('mine') or the ones they want ('wanted').
 export function Nothing({ answer, offline, game, scope = 'all', on }) {
   const { t } = useT();
-  const title = offline || scope === 'mine' ? 'own' : scope === 'wanted' ? 'wanted' : 'title';
+  const title = offline || scope === 'mine' ? 'own' : scope === 'wanted' ? 'wanted' : game ? 'title' : 'every';
   const others = !offline && scope !== 'all' ? answer.totals.all : 0;
   return (
     <div className="finder-none">
@@ -147,7 +151,7 @@ function Keys({ empty, magic, exact }) {
 
 // The panel under the search box: what the line finds, as lines to press. It shows and
 // reports; Finder.jsx has the state and the keys. `on` holds what can be pressed.
-export default function FinderPanel({ id, rowId, chosen, line, game, answer, error, settled, offline, phone, sections, printings, sort, said, actions, justAdded, on }) {
+export default function FinderPanel({ id, rowId, chosen, line, game, answer, error, settled, offline, phone, sections, printings, beside, sort, said, actions, justAdded, on }) {
   const { t } = useT();
   const empty = !line.trim();
   const words = answer?.words || [];
@@ -163,14 +167,14 @@ export default function FinderPanel({ id, rowId, chosen, line, game, answer, err
       <div id={id} role="grid" aria-label={t('finder.results')} className="finder-scroll" onScroll={on.scroll}>
         <Notes answer={answer} error={error} offline={offline} game={game} on={on} />
         {!empty && answer && <LookingFor answer={answer} game={game} on={on} />}
-        {!empty && answer?.hints?.length > 0 && !(printings && phone) && (
+        {!empty && answer?.hints?.length > 0 && (beside || !printings) && (
           <div className="finder-chips finder-hints">
             {answer.hints.map(h => <button key={h.line} type="button" className="finder-chip finder-chip--hint" onClick={() => on.line(`${h.line} `)}>{h.text}</button>)}
           </div>
         )}
         {nothing && <Nothing answer={answer} offline={offline} game={game} on={on} />}
-        {printings && phone && <Printings {...printings} sort={sort} phone row={row} on={on} />}
-        {printings && !phone && <div className="finder-columns"><div className="finder-names">{list}</div><Printings {...printings} sort={sort} row={row} on={on} /></div>}
+        {printings && !beside && <Printings {...printings} sort={sort} row={row} on={on} />}
+        {printings && beside && <div className="finder-columns"><div className="finder-names">{list}</div><Printings {...printings} sort={sort} beside row={row} on={on} /></div>}
         {!printings && list}
         {phone && empty && <div className="finder-note"><Keys empty /></div>}
       </div>
@@ -180,7 +184,7 @@ export default function FinderPanel({ id, rowId, chosen, line, game, answer, err
           {said.added && <button type="button" onClick={() => on.change(said)}>{t('finder.change')}</button>}
           {said.undo && <button type="button" onClick={said.undo}><Undo2 size={15} aria-hidden="true" /> {t('toast.undo')}</button>}
         </div>
-      ) : !phone && <div className="finder-keys"><Keys empty={empty} magic={!!printings} exact={!!answer?.chips?.length} /></div>}
+      ) : !phone && <div className="finder-keys"><Keys empty={empty} magic={!!printings && beside} exact={!!answer?.chips?.length} /></div>}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { reloadForStaleBuild } from './utils/chunkReload.js'
 import './fonts.css' // self-hosted; see public/fonts/README.md
 import './index.css'
 import './finder.css' // the search box and its results page
+import './games.css' // the game menu, and each game's colors
 
 // Vite raises this for every dynamic import that fails — a view, a locale, the
 // name dictionaries. In a tab left open across an upgrade that is a chunk the

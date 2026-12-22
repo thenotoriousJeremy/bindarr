@@ -16,7 +16,8 @@ const { join, start } = require('../utils/backgroundWork');
 const { isUnspaced, fold, numberKey, createNameIndex } = require('../../../shared/cardFind.mjs');
 
 const SLICE = 20000;                 // card_cache rows read per statement
-const KEEP = 4;                      // games held at once
+const KEEP = 4;                      // games held for good once they have been searched
+const SPARE_MS = 10 * 60 * 1000;     // the others, which All games asks for, while they are in use
 const RELOAD_MS = 15 * 60 * 1000;    // rows renamed or deleted are noticed after this
 const SETS_MS = 60 * 1000;
 
@@ -203,7 +204,22 @@ async function build(game) {
 
 // ---------------------------------------------------------------- one per game
 
-const held = new Map(); // game -> { lib, building }
+const held = new Map(); // game -> { lib, building, usedAt }, the last one used last
+let tidying = null;
+
+// Let go of the games past KEEP that have not been searched for a while.
+function tidy() {
+  clearTimeout(tidying);
+  for (const [game, slot] of held) {
+    if (held.size <= KEEP) return;
+    if (!slot.lib) continue;
+    const left = slot.usedAt + SPARE_MS - Date.now();
+    if (left <= 0) { held.delete(game); continue; }
+    tidying = setTimeout(tidy, left);
+    if (tidying.unref) tidying.unref();
+    return;
+  }
+}
 
 function rebuild(game, slot) {
   slot.building = build(game).then(
@@ -218,8 +234,9 @@ async function open(game) {
   let slot = held.get(game);
   if (slot && !slot.lib) return join(slot.building);
   if (slot) held.delete(game); else slot = { lib: null, building: null };
-  held.set(game, slot); // the last one used is the last one dropped
-  for (const [other, s] of held) if (held.size > KEEP && other !== game && s.lib) held.delete(other);
+  slot.usedAt = Date.now();
+  held.set(game, slot);
+  tidy();
   if (!slot.lib) return rebuild(game, slot);
 
   const { lib } = slot;

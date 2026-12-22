@@ -7,6 +7,7 @@ release also carries fuller notes on its
 ## [Unreleased]
 
 ### Added
+- **One game at a time.** The name at the top of every page is the game you are in, and pressing it switches: your cards, sets, lists, the scanner, imports and the search box go with it, so nothing asks for a game any more. **All games** in the same menu looks across them, with one search for every game, and **Choose games** picks the ones you collect. Something of another game that you open switches to that game, with a way back, and a list with cards of several games says so and can show them all. Each browser tab can be in a game of its own.
 - **One search box, on every page.** Type a card's name, number or set, or all of them at once (`charizard 151 holo`, `006/165`), and your own copies come first, with the binder, page and slot they are in, then every other card of the game, as you type. **+** adds one where you are and **−** takes one out, both with Undo; pressing the card opens it. `/` jumps to the box from anywhere, and the arrow keys and Enter do the rest. It understands sets by name or code, years, finishes, conditions, languages, card types, rarities, prices (`under 5`), containers (`in kanto binder`), tags, grades (`psa 10`), `missing`, `wanted` and `duplicates`, shows how it read the line, and each part can be taken out again. A misspelt name is corrected, and says so; words that are only found in another game say which. Scryfall's search words work too, and for Magic all of them (`GET /api/find`).
 - **A page of everything a search found**, with a link you can keep (`/find`): all cards, yours or the ones you want, narrowed by set, rarity and price, as pictures, a list or a table, by name, price or newest. Magic's cards are listed once each, and pressing one shows its printings (`GET /api/find/all`, `/printings`).
 - **Cards nobody has looked up yet are found too.** A game's list of cards is fetched the first time the game is searched and every few days after that, in the background. Pokémon on TCGdex and Magic keep only the names, numbers and pictures of cards you don't use, so prices are still only updated for the ones you do. Without a connection the box searches your own cards.
@@ -14,7 +15,8 @@ release also carries fuller notes on its
 
 ### Changed
 - **The search box and + Add stay in sight** while you scroll, and the tabs have a row of their own under them.
-- **The games shown, the default game and the currency follow your account** ([#220](https://github.com/thenotoriousJeremy/bindarr/issues/220)). They were kept in the browser, so another device, or a browser that clears its storage, started from the defaults again. The first sign-in after the update saves what that browser has.
+- **Bindarr opens in the game you used last**, on all your devices, instead of a default game from Settings.
+- **The games shown, the game used last and the currency follow your account** ([#220](https://github.com/thenotoriousJeremy/bindarr/issues/220)). They were kept in the browser, so another device, or a browser that clears its storage, started from the defaults again. The first sign-in after the update saves what that browser has.
 - **Members are told who can add a card's picture** ([#218](https://github.com/thenotoriousJeremy/bindarr/issues/218)). A card with no picture says an admin can add one, where the button used to be missing without a word.
 
 ### Fixed

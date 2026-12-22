@@ -53,7 +53,8 @@ export function useAddFlow({
   const [condition, setCondition] = useState('Near Mint');
   // Language of the copy being added. Defaults to whatever is being scanned, so a
   // Japanese run does not have to be corrected card by card.
-  const [language, setLanguage] = useState(() => langName(localStorage.getItem('scanner_lang') || 'en'));
+  const [language, setLanguage] = useState(() => langName(scanLang));
+  useEffect(() => { setLanguage(langName(scanLang)); }, [scanLang]);
   // Blank: not said, so the server records the copy's value that day as its price
   // paid (the owner's default) instead of 0.
   const [purchasePrice, setPurchasePrice] = useState('');

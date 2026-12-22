@@ -36,28 +36,6 @@
   box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
-.finder-game {
-  flex-shrink: 0;
-  max-width: 8.5rem;
-  height: 30px;
-  margin: 0 0.5rem 0 -0.35rem;
-  padding: 0 0.35rem;
-  border: 0;
-  border-radius: 15px;
-  background: var(--surface-3);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  cursor: pointer;
-}
-
-.finder-game option {
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-}
-
 .finder-glass {
   flex-shrink: 0;
 }

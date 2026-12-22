@@ -22,7 +22,7 @@ export default [
   {
     "value": "mtg",
     "label": "Magic: The Gathering",
-    "short": "MTG",
+    "short": "Magic",
     "idPrefixes": ["mtg-"],
     "setIdPrefix": "mtg-",
     "provider": "scryfall",
@@ -140,7 +140,7 @@ export default [
   {
     "value": "fab",
     "label": "Flesh and Blood",
-    "short": "FaB",
+    "short": "Flesh and Blood",
     "idPrefixes": ["fab-"],
     "setIdPrefix": "fab-",
     "provider": "tcgcsv",
@@ -159,7 +159,7 @@ export default [
   {
     "value": "swu",
     "label": "Star Wars: Unlimited",
-    "short": "SWU",
+    "short": "SW: Unlimited",
     "idPrefixes": ["swu-"],
     "setIdPrefix": "swu-",
     "provider": "tcgcsv",

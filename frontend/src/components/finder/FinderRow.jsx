@@ -112,7 +112,7 @@ function NameRow({ row, words, game, phone, cell }) {
       </What>
       <div {...cell} className="finder-right">
         {row.have > 0 && t('finder.haveN', { count: row.have })}
-        {phone && <ChevronRight size={18} aria-hidden="true" />}
+        {(phone || row.of) && <ChevronRight size={18} aria-hidden="true" />}
       </div>
     </>
   );
@@ -135,12 +135,13 @@ const CELL = { role: 'gridcell' };
 
 // One line of the panel. `id` is what the box names as the chosen one: the box keeps
 // the focus and has the keys (Finder.jsx), so a row is only ever pressed with a
-// pointer. `current` is the name whose printings are shown.
+// pointer. `current` is the name whose printings are shown. The rest is what every row
+// needs, but for one that says itself what it is `of`.
 export default function FinderRow({ id, row, chosen, current, onOpen, actions, offline, ...context }) {
   return (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus
     <div id={id} role="row" aria-selected={chosen} className={`finder-row finder-row--${row.kind}${current ? ' is-current' : ''}`} onClick={() => onOpen(row)}>
-      <RowBody row={row} cell={CELL} {...context} />
+      <RowBody row={row} cell={CELL} {...context} {...row.of} />
       {row.card && <div role="gridcell" className="finder-act"><CountOrAdd row={row} actions={actions} offline={offline} tabIndex={-1} /></div>}
     </div>
   );

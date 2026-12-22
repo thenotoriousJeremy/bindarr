@@ -5,14 +5,15 @@ import FinderPanel from './FinderPanel';
 import { useFinder } from './useFinder';
 import { isSlab, useCardActions } from './useCardActions';
 import { copyToAdd, lineOfName, nextRow, remember, rowsOf } from '../../utils/finder';
-import { findParam, parseFindParam } from '../../utils/routes';
-import { getTabParam, setTabParam } from '../../utils/router';
-import { setCurrentGame, useCurrentGame } from '../../utils/currentGame';
+import { findParam } from '../../utils/routes';
+import { setTabParam } from '../../utils/router';
+import { lastGame, useCurrentGame } from '../../utils/currentGame';
+import { switchGame } from '../../utils/switchGame';
+import { saySwitched } from '../../utils/useAdoptGame';
 import { usePhone } from '../../utils/useMediaQuery';
 import { useSeenArea } from '../../utils/useSeenArea';
 import { useBackGuard } from '../../utils/useBackGuard';
 import { lazyWithReload } from '../../utils/lazyWithReload';
-import { gameOptions, showGamePicker } from '../../utils/games';
 import { openModals } from '../../utils/modalBehavior';
 import { useT } from '../../utils/i18n';
 
@@ -35,6 +36,10 @@ const IN_A_FIELD = 'input, textarea, select, [contenteditable="true"]';
 // On a phone it fills the screen while it is open, nothing is chosen before it is
 // pressed, and Enter shows every result.
 //
+// It looks in the game the app is in. In All games it looks in each, with a section for
+// each that has something; a name's printings then take the place of what was found, as
+// they do on a phone.
+//
 // `results` is the line of the results page while that is the page shown: the box
 // then says what its results are of. `owner` names the account, for the searches this
 // browser remembers. `nav` has App's ways to other pages. `ref` gives focus().
@@ -42,6 +47,7 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
   const { t } = useT();
   const phone = usePhone();
   const game = useCurrentGame();
+  const beside = !phone && !!game; // room for a name's printings
   const base = useId();
   const wrap = useRef(null);
   const input = useRef(null);
@@ -64,7 +70,7 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
 
   const line = typed ?? results ?? '';
   const empty = !line.trim();
-  const { answer, error, settled, answered, sections, printings } = useFinder({ on: open, game, line, owner, offline, phone, picked, sort, stamp });
+  const { answer, error, settled, answered, sections, printings } = useFinder({ on: open, game, line, owner, offline, phone, beside, picked, sort, stamp });
 
   const ask = () => { stamps.current += 1; setStamp(stamps.current); return stamps.current; };
   // The page behind is told once the box is closed: it cannot be seen before.
@@ -77,13 +83,14 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
 
   // ---- what is chosen
 
-  const listed = rowsOf(sections);
-  const everyRow = [...listed, ...(printings?.rows || [])];
+  const inPlace = !!printings && !beside;
+  const listed = inPlace ? printings.rows : rowsOf(sections);
+  const everyRow = printings && beside ? [...listed, ...printings.rows] : listed;
   const row = chosen.map(id => everyRow.find(r => r.id === id)).find(Boolean) || (!empty && !phone && everyRow[0]) || null;
   const rowId = (r) => `${base}-${everyRow.findIndex(x => x.id === r.id)}`;
   const choose = (r) => {
     setChosen([r.id]);
-    if (r.kind === 'name') setPicked(r.name);
+    if (r.kind === 'name' && beside) setPicked(r.name);
   };
   // Kept in sight when the keys moved it.
   const chosenId = row?.id;
@@ -110,7 +117,7 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
   // The phone's own way back: from a name's printings to the names, then out.
   const backToNames = () => { setPicked(null); setChosen([]); };
   useBackGuard(open && phone, close);
-  useBackGuard(open && phone && !!printings, backToNames);
+  useBackGuard(open && phone && inPlace, backToNames);
   const edit = (next) => {
     setTyped(next);
     setChosen([]);
@@ -159,27 +166,27 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
 
   // ---- what a press does
 
-  const total = answer?.cards?.total ?? answer?.names?.total ?? 0;
-  const seeAll = (scope = 'all', text = line) => {
+  // The page of results is of one game: this one, or the first that has something.
+  const seeAll = (scope = 'all', its = game || sections[0]?.game || lastGame(), text = line) => {
     if (!text.trim()) return;
-    if (settled && answer) remember(owner, game, { q: text, have: answer.have?.copies, all: total });
+    const found = text === line && { have: answer?.have?.copies, all: answer?.cards?.total ?? answer?.names?.total };
+    if (settled && answer) remember(owner, game || 'all', { q: text, ...found });
     close();
-    setTabParam('find', findParam({ game, q: text, scope }));
+    setTabParam('find', findParam({ game: its, q: text, scope }));
     nav.goTab('find');
   };
-  const openCard = (what, id) => {
-    if (id) remember(owner, game, { id });
+  const gameOf = (r) => r.of?.game || game;
+  const openCard = (what, r) => {
+    if (r) remember(owner, gameOf(r), { id: r.card.id });
     if (phone) input.current?.blur();
     setSaid(null);
     setOpened(what);
   };
-  const openCopies = ({ card, stack }) => openCard(stack.rows ? { rows: stack.rows } : { entries: stack.entries }, card.id);
+  const openCopies = (r) => openCard(r.stack.rows ? { rows: r.stack.rows } : { entries: r.stack.entries }, r);
   const openOne = (r) => {
-    if (r.entries.length) openCard({ entries: r.entries }, r.card.id);
-    else {
-      const { chips } = answer;
-      openCard({ card: { ...r.card, game }, start: (one) => copyToAdd(one, chips, game) }, r.card.id);
-    }
+    const its = gameOf(r);
+    const { chips } = r.of || answer;
+    openCard(r.entries.length ? { entries: r.entries } : { card: { ...r.card, game: its }, start: (one) => copyToAdd(one, chips, its) }, r);
   };
   const go = (where) => { setOpened(null); close(); where(); };
   const goWith = (where) => where && ((...args) => go(() => where(...args)));
@@ -188,19 +195,22 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
     own: openCopies,
     card: openOne,
     printing: openOne,
-    set: ({ set }) => go(() => nav.openSet({ setId: set.id, game, lang: 'en' })),
+    set: (r) => go(() => nav.openSet({ setId: r.set.id, game: gameOf(r), lang: 'en' })),
     place: ({ place }) => go(() => nav.openPlace(place.id)),
     deck: ({ deck }) => go(() => nav.openDeck(deck.id)),
     line: ({ q }) => edit(q),
-    name: choose,
-    game: (r) => { setCurrentGame(r.game); edit(line); },
+    name: (r) => { setChosen([r.id]); setPicked(r.name); },
+    game: (r) => {
+      switchGame(r.game);
+      edit(line);
+      saySwitched(t, { game: r.game, before: game, what: 'search', back: () => switchGame(game) });
+    },
   };
   // Enter on a name opens it: a copy they have, else the first of its printings.
   const openChosen = (r) => {
-    if (r.kind !== 'name') { press[r.kind](r); return; }
-    const one = printings?.name === r.name && (printings.rows.find(p => p.have > 0) || printings.rows[0]);
+    const one = r.kind === 'name' && printings?.name === r.name && (printings.rows.find(p => p.have > 0) || printings.rows[0]);
     if (one) openOne(one);
-    else choose(r);
+    else press[r.kind](r);
   };
 
   const rowActions = {
@@ -209,7 +219,7 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
       const id = actions.add(r);
       setChosen([id, r.id]);
       setJustAdded(r.kind === 'own' ? null : id);
-      remember(owner, game, { id: r.card.id });
+      remember(owner, gameOf(r), { id: r.card.id });
     },
     remove: (r) => {
       actions.remove(r);
@@ -255,10 +265,12 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
         if (open && !phone && !empty && !offline && (!settled || row?.card)) done(() => soon('add'));
         break;
       case 'ArrowRight':
-        if (open && atEnd && row?.kind === 'name' && printings?.rows.length) done(() => { byKey.current = true; setChosen([printings.rows[0].id]); });
+        if (!open || !atEnd || row?.kind !== 'name') break;
+        if (!beside) done(() => press.name(row));
+        else if (printings?.rows.length) done(() => { byKey.current = true; setChosen([printings.rows[0].id]); });
         break;
       case 'ArrowLeft':
-        if (open && row?.kind === 'printing') done(() => { byKey.current = true; setChosen([`name|${printings.name}`]); });
+        if (open && row?.kind === 'printing') done(() => { byKey.current = true; if (!beside) setPicked(null); setChosen([`name|${printings.name}`]); });
         break;
       default:
     }
@@ -275,19 +287,13 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
     if (open) close(); else setTyped(null);
   };
 
-  const changeGame = (next) => {
-    setCurrentGame(next);
-    if (results != null) setTabParam('find', findParam({ ...parseFindParam(getTabParam('find')), game: next }));
-    if (open) edit(line);
-  };
-
   const refocus = () => { if (!phone) input.current?.focus(); };
   const on = {
     open: (r) => { press[r.kind](r); if (r.kind === 'name' || r.kind === 'line' || r.kind === 'game') refocus(); },
     line: (next) => { edit(next); refocus(); },
     seeAll,
     sets: () => go(() => nav.goTab('sets')),
-    printings: (name) => seeAll('all', lineOfName(name, answer)),
+    printings: ({ name, of }) => seeAll('all', of.game, lineOfName(name, of)),
     names: backToNames,
     sort: (next) => { setSort(next); refocus(); },
     retry: () => { ask(); refocus(); },
@@ -305,12 +311,6 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
           <button type="button" className="finder-back" onClick={close} aria-label={t('finder.back')}><ArrowLeft size={22} aria-hidden="true" /></button>
         )}
         <div className="finder-box" role="search">
-          {/* Open on a phone, the line needs the room. */}
-          {showGamePicker() && !(open && phone) && (
-            <select className="finder-game" value={game} onChange={(e) => changeGame(e.target.value)} aria-label={t('finder.game')}>
-              {gameOptions().map(g => <option key={g.value} value={g.value}>{g.short}</option>)}
-            </select>
-          )}
           <Search size={18} aria-hidden="true" className="finder-glass" />
           <input
             ref={input}
@@ -318,7 +318,7 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
             role="combobox"
             className="finder-input"
             value={line}
-            placeholder={t('finder.placeholder')}
+            placeholder={t(game ? 'finder.placeholder' : 'finder.placeholderEvery')}
             aria-label={t('finder.label')}
             aria-expanded={open}
             aria-haspopup="grid"
@@ -347,7 +347,7 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
           <FinderPanel
             id={`${base}-panel`} rowId={rowId} chosen={row?.id} line={line} game={game}
             answer={answer} error={error} settled={settled} offline={offline} phone={phone}
-            sections={sections} printings={printings} sort={sort}
+            sections={sections} printings={printings} beside={beside} sort={sort}
             said={said} actions={rowActions} justAdded={justAdded} on={on}
           />
         </div>

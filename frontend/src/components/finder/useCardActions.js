@@ -19,12 +19,15 @@ export const isSlab = (row) => row.kind === 'own' && !!row.stack.grader;
 // that answer will have). Until then `countOf` adds the presses to the count the answer
 // has. `answered` is the stamp of the answer on screen.
 //
+// `game` and `chips` are those of a row that does not say what it is `of`.
+//
 // `say({ text, undo, added })` tells what happened: `undo` takes it back, `added` holds
 // the entry ids of a copy just made, to change it.
 export function useCardActions({ game, chips, answered, onChanged, say }) {
   const { t } = useT();
   const [, redraw] = useState(0);
   const rows = useRef(new Map());
+  const contextOf = (row) => row.of || { game, chips };
 
   const active = (id) => { const one = rows.current.get(id); return one && one.until > answered ? one : null; };
   const baseOf = (row) => (row.kind === 'own' ? row.stack.qty : row.have);
@@ -68,6 +71,7 @@ export function useCardActions({ game, chips, answered, onChanged, say }) {
     const { card } = row;
     const name = displayName(card);
     const count = countOf(row) + 1;
+    const { game: its, chips: typed } = contextOf(row);
     if (row.kind === 'own') {
       // One more like these: the stack's newest copy says what it is.
       press(row, 1, async (one) => {
@@ -82,16 +86,16 @@ export function useCardActions({ game, chips, answered, onChanged, say }) {
     press(row, 1, async () => {
       // The prices say which finish a card comes in. One known only from its game's
       // list has none yet, so it is looked up first.
-      const whole = card.incomplete ? await fetchPrinting({ ...card, game }, card.language || 'English').catch(() => card) : card;
-      const copy = copyToAdd(whole, chips, game);
-      const { data } = await sendJson('/api/collection', 'POST', { ...copy, card_id: card.id, game, quantity: 1, location_id: null });
+      const whole = card.incomplete ? await fetchPrinting({ ...card, game: its }, card.language || 'English').catch(() => card) : card;
+      const copy = copyToAdd(whole, typed, its);
+      const { data } = await sendJson('/api/collection', 'POST', { ...copy, card_id: card.id, game: its, quantity: 1, location_id: null });
       const added = data.ids?.length ? data.ids : [data.id];
       const text = count > 1 ? t('finder.said.addedMore', { name, count })
-        : t('finder.said.added', { name, condition: conditionLabel(t, copy.condition), finish: printingShort(t, copy.printing, game) });
+        : t('finder.said.added', { name, condition: conditionLabel(t, copy.condition), finish: printingShort(t, copy.printing, its) });
       return { text, undo: takeBack(addedUndo(added)), added };
     });
     // Where the card is found from now on: among the user's own.
-    const copy = copyToAdd(card, chips, game);
+    const copy = copyToAdd(card, typed, its);
     return ownRow({ card, finish: copy.printing, condition: copy.condition, language: copy.language }).id;
   };
 

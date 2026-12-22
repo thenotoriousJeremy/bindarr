@@ -398,6 +398,15 @@ async function main() {
   // --- 12. The other games --------------------------------------------------------------------
   assert.deepStrictEqual(await finder.elsewhere({ q: 'bolt', others: ['mtg', 'lorcana'] }), [{ game: 'mtg', cards: 5 }]);
   assert.deepStrictEqual(await finder.elsewhere({ q: '100%', others: ['mtg'] }), []);
+  // All games: what each has, as find() answers it.
+  const each = async (q, more) => (await finder.every({ user: alice, games: ['pokemon', 'mtg', 'lorcana'], q, lang: 'en', ...more })).answers;
+  r = await each('bolt', { have: 2, limit: 3 });
+  assert.deepStrictEqual(r.map(a => [a.game, (a.names || a.cards).total]), [['pokemon', 0], ['mtg', 3], ['lorcana', 0]]);
+  assert.strictEqual(r[1].printings.name, r[1].names.rows[0].name);
+  r = await each('charizard', { have: 0, limit: 0 }); // only counted
+  assert.deepStrictEqual([r[0].have.copies, r[0].have.rows, r[0].cards.rows, r[0].cards.total > 3], [5, [], [], true]);
+  assert.strictEqual((await each('bolt', { limit: 0 }))[1].printings, undefined);
+  assert.deepStrictEqual([(await each('zard'))[0].inside, (await each('char'))[0].inside], [true, false], 'inside a word, or how one starts');
 
   // --- 13. A source without a list: the search goes to it, and its cards alone are shown --------
   await db.run(`UPDATE app_settings SET pokemon_provider = 'pokemontcg' WHERE id = 1`);

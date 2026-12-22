@@ -10,8 +10,10 @@ import { CONDITIONS, getPrintings, conditionLabel, printingLabel } from '../util
 import { MAX_COPIES } from '../utils/addFlow';
 import { parseRapidEntry, rapidSuffixHints, SUFFIX_NAMES } from '../utils/rapidEntry';
 import { langName, isEnglish, displayName, translatedName, setReference, getLanguagesForGame, isLanguageSupported } from '../utils/languages';
-import { defaultGame, gameOptions, showGamePicker, gameLabel } from '../utils/games';
+import { gameLabel } from '../utils/games';
+import { useOneGame } from '../utils/currentGame';
 import CardImage from './CardImage';
+import GameChips from './GameChips';
 import AddToListSelect from './AddToListSelect';
 import WishlistHeart, { AddSelectedToWishlist } from './WishlistHeart';
 import { useT } from '../utils/i18n';
@@ -43,9 +45,8 @@ function CardSearch({ startRapid = 0, onAddSuccess, onDataChanged, showToast, se
   const [query, setQuery] = useState('');
   const [numberQuery, setNumberQuery] = useState('');
   const [setCodeQuery, setSetCodeQuery] = useState('');
-  // Honour the default game from Settings, like the scanner and collection do —
-  // and never open on a game the user has hidden.
-  const [game, setGame] = useState(() => defaultGame());
+  // The game the app is in; in All games, the one picked here.
+  const [game, pickGame] = useOneGame();
   // Which language's printings to search. Magic comes from Scryfall in every
   // language; non-English Pokémon comes from TCGdex (pokemontcg.io is English-only).
   const [searchLang, setSearchLang] = useState('en');
@@ -500,7 +501,7 @@ function CardSearch({ startRapid = 0, onAddSuccess, onDataChanged, showToast, se
   };
 
   const handleGameChange = (newGame) => {
-    setGame(newGame);
+    pickGame(newGame);
     setSyntaxError(null);
     setPreconSearch(null);
     // The bars offer only the new game's finishes; one it lacks would be refused.
@@ -530,21 +531,7 @@ function CardSearch({ startRapid = 0, onAddSuccess, onDataChanged, showToast, se
       <div className="glass-panel" style={{ marginBottom: '2rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
           <h2 style={{ fontSize: '1.25rem', margin: 0, color: 'var(--text-strong)' }}>{t('search.title', { game: gameLabel(game) })}</h2>
-          {showGamePicker() && (
-            <div className="sub-nav-tabs" style={{ margin: 0 }}>
-              {gameOptions().map(({ value, short }) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`sub-nav-tab ${game === value ? 'active' : ''}`}
-                  style={{ padding: '0.4rem 0.9rem', fontSize: '0.8rem' }}
-                  onClick={() => handleGameChange(value)}
-                >
-                  {short}
-                </button>
-              ))}
-            </div>
-          )}
+          {pickGame && <GameChips value={game} onChange={handleGameChange} />}
         </div>
         <form onSubmit={handleSearch} style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1rem' }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.75rem' }}>

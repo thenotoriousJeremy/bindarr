@@ -15,7 +15,8 @@ import ScryfallSyntaxHelp from './ScryfallSyntaxHelp';
 import { useMultiSelect } from '../utils/useMultiSelect';
 import { undoToast, historyUndo } from '../utils/undo';
 import { duplicateRowFilter, stackCollectionRows, stackCounts, stackKeyOf, stackExtras, spareCopyIds } from '../utils/stackTiles';
-import { defaultGameFilter, gameOptions, isGameEnabled, showGamePicker, playsetFor } from '../utils/games';
+import { LEGACY_GAME, playsetFor } from '../utils/games';
+import { currentGame, useCurrentGame, useShownGames } from '../utils/currentGame';
 import { useT } from '../utils/i18n';
 import { onActivateKey } from '../utils/a11y';
 import { useApi } from '../utils/useApi';
@@ -99,10 +100,13 @@ const VIEW_DEFAULTS = {
   stackCards: true, stackByCondition: false, stackByPrinting: false, viewMode: 'gallery',
   columns: null, tableSort: null,
 };
-const viewStoreKey = () => `bindarr_collection_view_${(loadStoredUser() || {}).id || 'anon'}`;
-function readStoredView() {
+// Each game has its own: the sets and rarities of one say nothing in another. Before
+// that there was one for all, which a game starts from.
+const allViewKey = () => `bindarr_collection_view_${(loadStoredUser() || {}).id || 'anon'}`;
+const viewStoreKey = () => `${allViewKey()}_${currentGame() || 'all'}`;
+function readStoredView(key) {
   try {
-    const raw = localStorage.getItem(viewStoreKey());
+    const raw = localStorage.getItem(key) || localStorage.getItem(allViewKey());
     const parsed = raw ? JSON.parse(raw) : null;
     return parsed && typeof parsed === 'object' ? parsed : {};
   } catch {
@@ -322,7 +326,8 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
   const { tags, byId: tagById, create: createTag, reload: reloadTags } = useTags({ deps: [shownTrigger] });
 
   // The view as it was last left in this browser (a saved view can replace it).
-  const [stored] = useState(readStoredView);
+  const [viewKey] = useState(viewStoreKey);
+  const [stored] = useState(() => readStoredView(viewKey));
   const initial = (key) => (stored[key] !== undefined ? stored[key] : VIEW_DEFAULTS[key]);
 
   useEffect(() => {
@@ -347,9 +352,6 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
 
   // Search & Filter state
   const [searchFilter, setSearchFilter] = useState(() => initial('searchFilter'));
-  // '' | 'pokemon' | 'mtg'. Falls back to a visible game if the Settings default
-  // has since been hidden.
-  const [gameFilter, setGameFilter] = useState(() => (isGameEnabled(localStorage.getItem('default_game')) ? localStorage.getItem('default_game') : defaultGameFilter()));
   const [locationFilter, setLocationFilter] = useState(() => initial('locationFilter'));
   const [rarityFilter, setRarityFilter] = useState(() => initial('rarityFilter'));
   const [conditionFilter, setConditionFilter] = useState(() => initial('conditionFilter'));
@@ -399,8 +401,8 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
     paidMin, paidMax, gainMin, gainMax, addedFrom, addedTo, deckFilter, minQty, sortBy, tradeOnly, favoriteOnly,
     duplicatesOnly, notCheckedOutOnly, sparesOnly, stackCards, stackByCondition, stackByPrinting, viewMode, columns, tableSort]);
   useEffect(() => {
-    try { localStorage.setItem(viewStoreKey(), JSON.stringify(viewConfig)); } catch { /* private mode: not remembered */ }
-  }, [viewConfig]);
+    try { localStorage.setItem(viewKey, JSON.stringify(viewConfig)); } catch { /* private mode: not remembered */ }
+  }, [viewKey, viewConfig]);
   const SETTERS = {
     searchFilter: setSearchFilter, locationFilter: setLocationFilter, rarityFilter: setRarityFilter, conditionFilter: setConditionFilter,
     graderFilter: setGraderFilter, printingFilter: setPrintingFilter, setFilter: setSetFilter, typeFilter: setTypeFilter,
@@ -433,7 +435,14 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
     ({ signal, hasData, push }) => loadCollectionPages(collectionUrl, { signal, push: hasData ? null : push }),
     { deps: [shownTrigger] }
   );
-  const collectionRaw = useMemo(() => collectionData || [], [collectionData]);
+  // The copies of the app's game, or in All games of every game shown. Those of a game
+  // that is switched off stay in the collection (and in exports), but out of sight.
+  const game = useCurrentGame();
+  const games = useShownGames();
+  const collectionRaw = useMemo(() => {
+    const seen = game ? [game] : games;
+    return (collectionData || []).filter(item => seen.includes(item.game || LEGACY_GAME));
+  }, [collectionData, game, games]);
 
   const stackOptions = useMemo(
     () => (stackCards ? { byCondition: stackByCondition, byPrinting: stackByPrinting } : {}),
@@ -660,24 +669,22 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
     });
     return Array.from(units.values()).sort((a, b) => a.label.localeCompare(b.label));
   }, [collection, t]);
-  // The finishes the printing filter offers: the chosen game's, else every game's.
+  // The finishes the printing filter offers: the game's, else those of every game there is.
   const printingOptions = useMemo(
-    () => printingsFor(gameFilter ? [gameFilter] : [...new Set(collection.map(item => item.game || 'pokemon'))]),
-    [gameFilter, collection]
+    () => printingsFor(game ? [game] : [...new Set(collection.map(item => item.game || LEGACY_GAME))]),
+    [game, collection]
   );
 
   const activeFilterCount =
     [locationFilter, rarityFilter, conditionFilter, graderFilter, printingFilter,
       setFilter, typeFilter, supertypeFilter, cmcFilter, languageFilter, tagFilter, flagFilter]
       .filter(v => v.length > 0).length
-    + (gameFilter !== '' ? 1 : 0)
     + [minPriceFilter, maxPriceFilter, paidMin, paidMax, gainMin, gainMax, addedFrom, addedTo, deckFilter, minQty].filter(v => v !== '').length
     + (sealedLinkFilter.length > 0 ? 1 : 0)
     + [tradeOnly, favoriteOnly, duplicatesOnly, notCheckedOutOnly, sparesOnly].filter(Boolean).length;
 
   const clearAllFilters = () => {
     setSearchFilter('');
-    setGameFilter('');
     setLocationFilter([]); setRarityFilter([]); setConditionFilter([]); setGraderFilter([]);
     setPrintingFilter([]); setSetFilter([]); setTypeFilter([]); setSupertypeFilter([]);
     setCmcFilter([]); setLanguageFilter([]); setTagFilter([]); setFlagFilter([]);
@@ -726,10 +733,6 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
                             (item.notes || '').toLowerCase().includes(rawSearch);
       if (!matchesSearch) return false;
       if (locationFilter.length && !locationFilter.some(f => (f === 'unassigned' ? !item.location_id : item.location_id == f))) return false;
-      // "All games" still means only the games the user has chosen to see: a hidden
-      // game's cards stay in the collection (and in exports) but are out of view.
-      const itemGame = item.game || 'pokemon';
-      if (gameFilter === '' ? !isGameEnabled(itemGame) : itemGame !== gameFilter) return false;
       if (rarityFilter.length && !rarityFilter.includes(item.rarity)) return false;
       if (conditionFilter.length && !conditionFilter.includes(item.condition)) return false;
       if (printingFilter.length && !printingFilter.includes(item.printing)) return false;
@@ -776,7 +779,7 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
       sortCardsByOrder(result, SORT_CRITERIA[sortBy] || SORT_CRITERIA['added-newest'], undefined, setsList);
     }
     return result;
-  }, [collection, searchFilter, syntaxFilter, gameFilter, locationFilter, rarityFilter, conditionFilter, printingFilter, setFilter,
+  }, [collection, searchFilter, syntaxFilter, locationFilter, rarityFilter, conditionFilter, printingFilter, setFilter,
     typeFilter, supertypeFilter, cmcFilter, languageFilter, tagFilter, flagFilter, sealedLinkFilter, favoriteOnly, isDuplicate, spares,
     graderFilter, minPriceFilter, maxPriceFilter, paidMin, paidMax, gainMin, gainMax, addedFrom, addedTo, deckFilter, minQty,
     notCheckedOutOnly, sortBy, setsList, namesReady]);
@@ -970,7 +973,7 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
           </div>
         )}
         <div style={{ marginTop: '0.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <ScryfallSyntaxHelp context="collection" game={gameFilter} />
+          <ScryfallSyntaxHelp context="collection" game={game} />
           <SavedViews current={viewConfig} onApply={applyView} showToast={showToast} />
         </div>
 
@@ -978,16 +981,6 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-glass)' }}>
             {/* Selector filters grid */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.75rem' }}>
-              {/* Nothing to filter when only one game is shown. */}
-              {showGamePicker() && (
-                <Field label={t('collection.fGame')}>
-                  <select className="select-control" value={gameFilter} onChange={(e) => setGameFilter(e.target.value)}>
-                    <option value="">{t('collection.allGames')}</option>
-                    {gameOptions().map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
-                  </select>
-                </Field>
-              )}
-
               <Field label={t('collection.fLocation')}>
                 <MultiSelectDropdown label={t('collection.fLocation')} allLabel={t('collection.allLocations')} value={locationFilter} onChange={setLocationFilter}
                   options={[{ value: 'unassigned', label: t('bulk.unassignedPile') }, ...locations.map(loc => ({ value: loc.id, label: loc.name }))]} />
@@ -1030,7 +1023,7 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
 
               <Field label={t('card.printing')}>
                 <MultiSelectDropdown label={t('card.printing')} allLabel={t('collection.allPrintings')} value={printingFilter} onChange={setPrintingFilter}
-                  options={printingOptions.map(p => ({ value: p.value, label: printingLabel(t, p.value, gameFilter || undefined) }))} />
+                  options={printingOptions.map(p => ({ value: p.value, label: printingLabel(t, p.value, game || undefined) }))} />
               </Field>
 
               {/* 'Any graded' earns its own entry above the per-company options:
@@ -1203,7 +1196,7 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
           />
           <AddToListSelect
             cardIds={() => filteredCollection.filter(i => selectedIds.has(i.entry_id)).map(i => i.card_id)}
-            game={gameFilter || undefined}
+            game={game || undefined}
             showToast={showToast}
             disabled={!selectedIds.size}
             style={{ ...barSelect, maxWidth: '160px' }}

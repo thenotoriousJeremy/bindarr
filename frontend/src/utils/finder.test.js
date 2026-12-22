@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  askAgain, foundNothing, findUrl, resultsUrl, elsewhereUrl, sectionsOf, rowsOf, nextRow, chipText, placeText, stackPlaceText,
+  across, askAgain, foundNothing, findUrl, resultsUrl, elsewhereUrl, everyUrl, sectionsOf, rowsOf, nextRow, chipText, placeText, stackPlaceText,
   withoutChip, withoutName, lineOfName, lineTitle, toggleFilter, isPriceOn, copyToAdd, recentOf, remember, recentShown, forgetRecent,
 } from './finder.js';
 import { openOffline } from './finderOffline.js';
@@ -25,6 +25,7 @@ test('a question leaves out what it does not ask', () => {
   assert.equal(findUrl({ game: 'mtg', q: '', deep: true, recent: ['a', 'b'] }), '/api/find?game=mtg&deep=1&recent=a%2Cb');
   assert.equal(resultsUrl({ game: 'mtg', q: 'bolt', scope: 'mine', offset: 60 }), '/api/find/all?game=mtg&q=bolt&scope=mine&offset=60');
   assert.equal(elsewhereUrl('bolt', ['mtg', 'fab']), '/api/find/elsewhere?q=bolt&games=mtg%2Cfab');
+  assert.equal(everyUrl({ q: 'bolt', games: ['mtg', 'fab'], deep: true }), '/api/find/every?q=bolt&deep=1&games=mtg%2Cfab');
 });
 
 test('it asks again only while there is more to come, and gives up in time', () => {
@@ -80,6 +81,45 @@ test('Magic lists names, and two slabs of a card stay two rows', () => {
   const slab = (entries) => stack('a', { grader: 'PSA', grade: 10, entries });
   const [{ rows }] = sectionsOf(answer({ have: { copies: 2, cards: 1, rows: [slab([9]), slab([8])] } }));
   assert.notEqual(rows[0].id, rows[1].id);
+});
+
+test('in All games each game that has something is a section, and its rows say what they are of', () => {
+  const ready = { list: { state: 'ready' }, asking: null, error: null };
+  const lorcana = answer({ ...ready, game: 'lorcana', q: 'elsa', words: ['elsa'], cards: { total: 9, more: false, rows: ['e1', 'e2', 'e3'].map(id => ({ card: card(id, 'Elsa', { game: 'lorcana' }) })) } });
+  const pokemon = answer({ ...ready, q: 'elsa', words: ['elsa'], decks: [{ id: 3, name: 'Elsa' }], places: [{ id: 2, name: 'Elsa box' }] });
+  const magic = answer({ ...ready, game: 'mtg', q: 'elsa', cards: undefined, names: { total: 1, rows: [{ name: 'Elsa', printings: 1, have: 0 }] }, sets: [{ id: 'mtg-a', name: 'A' }] });
+  const none = answer({ ...ready, game: 'fab', q: 'elsa' });
+  const all = across('elsa', [pokemon, magic, lorcana, none]);
+  const sections = sectionsOf(all);
+  assert.deepEqual(shape(sections), [
+    ['game|mtg', ['name|Elsa', 'set|mtg-a'], 1, null],
+    ['game|lorcana', ['card|e1', 'card|e2', 'card|e3'], 9, 'all'],
+    ['storage', ['deck|3', 'place|2'], null, null],
+  ]);
+  assert.deepEqual(sections.map(s => s.game), ['mtg', 'lorcana', undefined]);
+  assert.deepEqual(sections[1].rows[0].of, { game: 'lorcana', words: ['elsa'], chips: [] });
+  assert.equal(all.cards.total, 10);
+  assert.equal(foundNothing(all), false);
+  assert.equal(foundNothing(across('zz', [none])), true);
+  assert.deepEqual(shape(sectionsOf(across('', []), [{ q: 'elsa', have: 0, all: 10 }])), [['recent', ['line|elsa'], null, null]]);
+
+  // Five lines of a game with much, and "See all" for the rest.
+  const much = answer({ ...ready, have: { copies: 3, cards: 3, rows: [stack('a'), stack('b')] }, cards: { total: 5, more: false, rows: ['c', 'd', 'e'].map(id => ({ card: card(id, id) })) }, sets: [{ id: 's' }] });
+  assert.deepEqual(shape(sectionsOf(across('x', [much])))[0].slice(1), [['own|a|Holofoil|Near Mint|English', 'own|b|Holofoil|Near Mint|English', 'card|c', 'card|d', 'card|e'], 5, null]);
+});
+
+test('in All games a game with just what was typed leaves out those with something like it', () => {
+  const one = (game, fix, more) => answer({ game, q: 'elza', fix, list: { state: 'ready' }, asking: null, cards: { total: 2, more: false, rows: [] }, ...more });
+  const games = (...answers) => across('elza', answers).answers.map(a => a.game);
+  assert.deepEqual(games(one('pokemon', { from: 'elza', to: 'elgyem' }), one('mtg', null)), ['mtg']);
+  assert.deepEqual(games(one('pokemon', { from: 'a b', to: 'a' }), one('mtg', { from: 'a b', to: 'a c' })), ['mtg'], 'more of the words kept');
+  assert.deepEqual(games(one('pokemon', { from: 'elza', to: 'elgyem' }), one('lorcana', { from: 'elza', to: 'elsa' })), ['pokemon', 'lorcana']);
+  assert.deepEqual(games(one('pokemon', null, { inside: true }), one('mtg', null), one('fab', null)), ['mtg', 'fab', 'pokemon'], '"angel" is in Tangela too');
+  // What is still under way in one of them is under way.
+  const state = (...answers) => { const { list, asking, error } = across('x', answers); return [list, asking, error]; };
+  assert.deepEqual(state(one('pokemon', null), one('mtg', null, { asking: 'open' }), one('fab', null, { asking: 'running' })), [{ state: 'ready' }, 'running', null]);
+  assert.deepEqual(state(one('mtg', null, { list: { state: 'failed' } }), one('fab', null, { list: { state: 'loading' }, error: { code: 'X' } })), [{ state: 'loading', game: 'fab' }, null, { code: 'X' }]);
+  assert.deepEqual(state(one('mtg', null, { list: { state: 'none' } }), one('fab', null, { list: { state: 'failed' }, asking: 'open' })), [{ state: 'failed', game: 'fab' }, 'open', null]);
 });
 
 test('one of the names found is looked for as a whole, with the filters that were there', () => {

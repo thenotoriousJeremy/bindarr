@@ -2,6 +2,7 @@ import { memo, useState, useEffect, useCallback, useRef } from 'react';
 import { Search, RefreshCw, ShoppingCart, Minus, Plus, CopyPlus } from 'lucide-react';
 import CardImage from './CardImage';
 import CardImageZoom from './CardImageZoom';
+import GameChips from './GameChips';
 import AddToListSelect from './AddToListSelect';
 import WishlistHeart, { AddSelectedToWishlist } from './WishlistHeart';
 import UnpublishedSetsNotice from './UnpublishedSetsNotice';
@@ -12,7 +13,9 @@ import { onActivateKey } from '../utils/a11y';
 import { priceText } from '../utils/formatPrice';
 import { useFx } from '../utils/useFx';
 import { totalPrices } from '../utils/convertPrice';
-import { GAMES, defaultGame, gameOptions, showGamePicker } from '../utils/games';
+import { GAMES } from '../utils/games';
+import { useOneGame } from '../utils/currentGame';
+import { useAdoptGame } from '../utils/useAdoptGame';
 import { getLanguagesForGame, displayName, langName } from '../utils/languages';
 import { getPrintingBadgeLabel, getPrintingBadgeStyle } from '../utils/cardPrinting';
 import { printingLabel } from '../utils/cardOptions';
@@ -47,7 +50,7 @@ function StepButton({ label, onPress, disabled = false, children }) {
 }
 
 // Every card in one set, owned or not (GET /api/set-completion). Shown as
-// Collection's Browse view: pick a game and a set, see every card in it.
+// Collection's Browse view: pick a set of the app's game, see every card in it.
 //
 // Owned cards are in full colour with the number of copies; missing ones are
 // greyed out with their price, so the gaps in a binder can be read at a glance.
@@ -67,7 +70,7 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
   // shown: a hidden Browse tab does not refetch on every scan.
   const shownTrigger = useShownTrigger(statsTrigger, active);
   const { fx, currency: displayCurrency, show: showPrice } = useFx();
-  const [game, setGame] = useState(() => defaultGame());
+  const [here, pickGame] = useOneGame();
   const [lang, setLang] = useState('en');
   const [sets, setSets] = useState([]);
   const [mySets, setMySets] = useState([]);
@@ -109,6 +112,9 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
   // the game; the URL is written once the answer does.
   const routeParam = useTabParam('sets');
   const shownGame = (target && target.game) || (data && data.game) || null;
+  const game = shownGame || here;
+  useAdoptGame(active, shownGame, 'set');
+  useEffect(() => { if (shownGame && pickGame) pickGame(shownGame); }, [shownGame, pickGame]);
   const shownLang = (target && target.lang) || (data && data.lang) || null;
   const shownParam = target ? setParam({ game: shownGame, set: target.set, lang: shownLang }) : null;
   const prevTargetRef = useRef(null);
@@ -116,7 +122,6 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
     const route = parseSetParam(routeParam);
     if (route) {
       if (routeParam === shownParam || (target && target.set === route.set && !shownGame)) return;
-      setGame(route.game);
       setLang(route.lang);
       setTarget({ set: route.set, game: route.game, lang: route.lang });
       setShow('all');
@@ -191,10 +196,9 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
   // is cached server-side; only ownership is re-read.
   useEffect(() => { load(target); }, [target, shownTrigger, load]);
 
-  // A bare dashboard link learns its game and language from the answer.
+  // A bare dashboard link learns its language from the answer, like its game.
   useEffect(() => {
     if (!data) return;
-    if (data.game) setGame(data.game);
     if (data.lang) setLang(data.lang);
     if (!data.summary || !data.summary.variants) setVariants(false);
   }, [data]);
@@ -206,20 +210,17 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
     setShow('all');
   };
 
-  const changeGame = (g) => {
-    if (g === game) return;
-    setGame(g);
-    setLang('en');
-    setTarget(null);
-    setData(null);
-    setError(null);
-  };
-
   const changeLang = (code) => {
     setLang(code);
     setTarget(null);
     setData(null);
     setError(null);
+  };
+
+  const changeGame = (g) => {
+    if (g === game) return;
+    pickGame(g);
+    changeLang('en');
   };
 
   const q = query.trim().toLowerCase();
@@ -357,23 +358,7 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
 
   return (
     <div>
-      {showGamePicker() && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1rem' }}>
-          <div className="sub-nav-tabs" style={{ margin: 0 }}>
-            {gameOptions().map(g => (
-              <button
-                key={g.value}
-                type="button"
-                className={`sub-nav-tab ${game === g.value ? 'active' : ''}`}
-                style={{ padding: '0.35rem 0.85rem', fontSize: '0.75rem' }}
-                onClick={() => changeGame(g.value)}
-              >
-                {g.short}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {pickGame && <GameChips value={game} onChange={changeGame} />}
 
       {/* Set picker */}
       <div className="glass-panel" style={{ marginBottom: '1.25rem', padding: '1rem 1.25rem', display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'flex-end' }}>

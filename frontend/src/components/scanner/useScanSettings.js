@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { defaultGame, isGameEnabled } from '../../utils/games';
-import { langName, isLanguageSupported } from '../../utils/languages';
+import { useOneGame } from '../../utils/currentGame';
+import { isLanguageSupported } from '../../utils/languages';
 import { useStableCallback } from '../../utils/useStableCallback';
 import { MIN_FILL, STEADY_FRAMES_NEEDED, SCAN_PROFILES } from './scanConstants';
 
@@ -8,14 +8,13 @@ import { MIN_FILL, STEADY_FRAMES_NEEDED, SCAN_PROFILES } from './scanConstants';
 // scanned (auto-add, detail, the auto-capture gates) and what is shown. Most are
 // remembered in localStorage. Moved out of CameraScanner unchanged.
 //
-// onScanLanguageReset(name): the scan language fell back to English after a game
-// switch, so the add drawer's language should follow.
 // onCatalogSwitch(): the game or language changed; the last scan's diagnostics no
 // longer describe anything.
 
 const setsKey = (game, lang) => (lang === 'en' ? `scanner_set_${game}` : `scanner_set_${game}_${lang}`);
+const readSets = (game, lang) => (localStorage.getItem(setsKey(game, lang)) || '').split(',').map(s => s.trim()).filter(Boolean);
 
-export function useScanSettings({ onScanLanguageReset, onCatalogSwitch }) {
+export function useScanSettings({ onCatalogSwitch }) {
   const [showDetectOutline, setShowDetectOutlineState] = useState(() => localStorage.getItem('scan_outline') !== '0');
   const setShowDetectOutline = (on) => { setShowDetectOutlineState(on); localStorage.setItem('scan_outline', on ? '1' : '0'); };
   // Auto-add is a SEPARATE decision from auto-scan: scanning identifies the card,
@@ -47,39 +46,22 @@ export function useScanSettings({ onScanLanguageReset, onCatalogSwitch }) {
   });
   const setScanDetail = (v) => { setScanDetailState(v); localStorage.setItem('scan_detail', String(v)); };
   const profile = SCAN_PROFILES[scanDetail];
-  // Which game is being fed in — the user's pick, not an inference. Persisted:
-  // a scanning run is one game at a time, and re-picking it on every camera open
-  // was friction for nothing. Falls back to the Settings default game if the
-  // remembered one has since been hidden.
-  const [scanGame, setScanGameState] = useState(() => {
-    const saved = localStorage.getItem('scanner_game');
-    if (saved && isGameEnabled(saved)) return saved;
-    return defaultGame() || 'pokemon';
-  });
+  // Which game is being fed in: the one the app is in, not an inference from the
+  // picture. In All games it is picked above the camera (pickScanGame, else null).
+  const [scanGame, pickScanGame] = useOneGame();
   // Which language of card is being fed in. Card art is language-specific, so
   // this selects which set index the scan is matched against — and it becomes the
   // language each added copy is recorded as. Remembered across sessions because
-  // people scan a language at a time.
-  const [scanLang, setScanLangState] = useState(() => localStorage.getItem('scanner_lang') || 'en');
-  const setScanLang = (code) => { setScanLangState(code); localStorage.setItem('scanner_lang', code); };
-  const setScanGame = (g) => {
-    setScanGameState(g);
-    localStorage.setItem('scanner_game', g);
-    if (!isLanguageSupported(g, scanLang)) {
-      setScanLang('en');
-      onScanLanguageReset(langName('en'));
-    }
-  };
+  // people scan a language at a time; a game that is not printed in it is scanned in
+  // English.
+  const [langPicked, setLangPicked] = useState(() => localStorage.getItem('scanner_lang') || 'en');
+  const scanLang = isLanguageSupported(scanGame, langPicked) ? langPicked : 'en';
+  const setScanLang = (code) => { setLangPicked(code); localStorage.setItem('scanner_lang', code); };
   // Set-scoped scanning across one OR MORE sets (both games). Persisted per game
   // as a comma-joined code list so switching Pokémon<->MTG restores that game's
   // sets. Scanning within the chosen sets (~300 cards each) is far more accurate
   // than a global search.
-  const [scanSetCodes, setScanSetCodesState] = useState(() => {
-    const savedGame = localStorage.getItem('scanner_game');
-    const g = (savedGame && isGameEnabled(savedGame)) ? savedGame : (defaultGame() || 'pokemon');
-    const l = localStorage.getItem('scanner_lang') || 'en';
-    return (localStorage.getItem(setsKey(g, l)) || '').split(',').map(s => s.trim()).filter(Boolean);
-  });
+  const [scanSetCodes, setScanSetCodesState] = useState(() => readSets(scanGame, scanLang));
   const persistSets = (arr) => { setScanSetCodesState(arr); localStorage.setItem(setsKey(scanGame, scanLang), arr.join(',')); };
   const scanSetParam = scanSetCodes.join(',');
   const [setInput, setSetInput] = useState('');
@@ -150,7 +132,7 @@ export function useScanSettings({ onScanLanguageReset, onCatalogSwitch }) {
   const catalogSwitched = useStableCallback(onCatalogSwitch);
   useEffect(() => {
     let cancelled = false;
-    setScanSetCodesState((localStorage.getItem(setsKey(scanGame, scanLang)) || '').split(',').map(s => s.trim()).filter(Boolean));
+    setScanSetCodesState(readSets(scanGame, scanLang));
     setSetInput('');
     setSetList([]);
     setScanSets(null);
@@ -189,7 +171,7 @@ export function useScanSettings({ onScanLanguageReset, onCatalogSwitch }) {
     showDetectOutline, setShowDetectOutline, autoAdd, setAutoAdd, showDebug, setShowDebug,
     showScanSettings, setShowScanSettings, minFill, setMinFill, minSteady, setMinSteady,
     scanDetail, setScanDetail, profile,
-    scanGame, setScanGame, scanLang, setScanLang,
+    scanGame, pickScanGame, scanLang, setScanLang,
     scanSetCodes, persistSets, scanSetParam, setInput, setSetInput, scanSets,
     onlyBuiltSets, setOnlyBuiltSets, setScanCode, toggleCode, toggleSetFamily,
     scanBuiltLangs, showLocalHint, dismissLocalHint, treeSets, selectedSetCount,

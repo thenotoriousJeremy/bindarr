@@ -37,7 +37,7 @@ const own = (user, cardId, quantity, location = null) => db.run(
     const find = (query, as = alice) => srv.request('GET', `/api/find?${new URLSearchParams(query)}`, { as });
 
     await check('needs a sign-in, on every path', async () => {
-      for (const path of ['', '/printings', '/all', '/elsewhere']) {
+      for (const path of ['', '/every', '/printings', '/all', '/elsewhere']) {
         assert.strictEqual((await srv.request('GET', `/api/find${path}?game=pokemon&q=charizard`)).status, 401, path);
       }
     });
@@ -50,6 +50,9 @@ const own = (user, cardId, quantity, location = null) => db.run(
       assert.strictEqual((await find({ game: 'pokemon', q: 'in secret' })).json.have.copies, 0);
       const page = (await srv.request('GET', '/api/find/all?game=pokemon&q=charizard&scope=mine', { as: alice })).json;
       assert.deepStrictEqual([page.total, page.totals.copies], [1, 2]);
+      const every = async (as) => (await srv.request('GET', '/api/find/every?games=pokemon,mtg,chess&q=charizard', { as })).json.answers;
+      assert.deepStrictEqual((await every(alice)).map(x => [x.game, x.have.copies, x.places.length]), [['pokemon', 2, 0], ['mtg', 0, 0]]);
+      assert.deepStrictEqual((await every(bob)).map(x => x.have.copies), [7, 0]);
       const recent = (await find({ game: 'pokemon', q: '', recent: 'tcgdex-en-sv03.5-006' })).json.recent[0];
       assert.deepStrictEqual([recent.have, recent.copy], [0, null]);
     });
@@ -67,9 +70,10 @@ const own = (user, cardId, quantity, location = null) => db.run(
     await check('refuses what is not a question, and survives anything typed', async () => {
       assert.strictEqual((await find({ game: 'chess', q: 'x' })).status, 400);
       assert.strictEqual((await find({ q: 'x' })).status, 400);
+      assert.strictEqual((await srv.request('GET', '/api/find/every?games=chess&q=x', { as: alice })).status, 400);
       const odd = ["'; DROP TABLE collection; --", '%', '_', '"', '((((', 'price>', 'set:', '-', '!', ':', '\u0000', '🂡🂡', 'a'.repeat(5000), '*'.repeat(200), 'name:/(a+)+$/ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!', '٣', 'in in in in', 'or or or', 'c:r or (t:goblin'];
       for (const q of odd) {
-        for (const path of ['', '/all', '/elsewhere']) {
+        for (const path of ['', '/every', '/all', '/elsewhere']) {
           const r = await srv.request('GET', `/api/find${path}?${new URLSearchParams({ game: 'pokemon', games: 'mtg', q })}`, { as: alice });
           assert.strictEqual(r.status, 200, `${path} ${q.slice(0, 40)}: ${r.status} ${r.error || r.text.slice(0, 200)}`);
         }

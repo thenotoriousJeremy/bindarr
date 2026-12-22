@@ -1,6 +1,5 @@
 import { useT } from '../../utils/i18n';
 import { langName, getLanguagesForGame } from '../../utils/languages';
-import { gameOptions, showGamePicker } from '../../utils/games';
 import { AutoTuningPanel } from './LiveOverlays';
 import SetFilter from './SetFilter';
 import { SCAN_PROFILES } from './scanConstants';
@@ -10,12 +9,11 @@ import { SCAN_PROFILES } from './scanConstants';
 // stays clean. Moved out of CameraScanner unchanged.
 //
 // settings: useScanSettings(). camera: the parts of useCameraStream it
-// controls. onScanLanguage(code): the scan language changed (the add drawer's
-// language follows it).
-export default function ScanSettingsPanel({ settings, camera, onScanLanguage, autoScan, detectStatsStore }) {
+// controls.
+export default function ScanSettingsPanel({ settings, camera, autoScan, detectStatsStore }) {
   const { t } = useT();
   const {
-    autoAdd, setAutoAdd, scanGame, setScanGame, scanLang, scanBuiltLangs,
+    autoAdd, setAutoAdd, scanGame, scanLang, setScanLang, scanBuiltLangs,
     showDetectOutline, setShowDetectOutline, showDebug, setShowDebug,
     minFill, setMinFill, minSteady, setMinSteady, scanDetail, setScanDetail, profile,
   } = settings;
@@ -42,28 +40,10 @@ export default function ScanSettingsPanel({ settings, camera, onScanLanguage, au
       </label>
 
 
-      {/* Card type and language: what is being fed in. Card art is
-          language-specific, so the language picks which catalog the scan is
-          matched against AND the language each added copy is recorded as.
-          Card type is a dropdown, not tabs — the list grows (sports, Yu-Gi-Oh)
-          and tabs stop fitting. */}
+      {/* The language being fed in. Card art is language-specific, so it picks
+          which catalog the scan is matched against AND the language each added
+          copy is recorded as. The game is the one the app is in. */}
       <div style={{ display: 'flex', gap: '0.5rem' }}>
-        {showGamePicker() && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', flex: 1, minWidth: 0 }}>
-            <label htmlFor="scan-card-type" style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-              {t('scan.cardType')}
-            </label>
-            <select
-              id="scan-card-type"
-              className="select-control"
-              value={scanGame}
-              onChange={(e) => setScanGame(e.target.value)}
-              style={{ fontSize: '0.8rem' }}
-            >
-              {gameOptions().map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </div>
-        )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', flex: 1, minWidth: 0 }}>
           <label htmlFor="scan-language" style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
             {t('scan.cardLanguage')}
@@ -72,7 +52,7 @@ export default function ScanSettingsPanel({ settings, camera, onScanLanguage, au
             id="scan-language"
             className="select-control"
             value={scanLang}
-            onChange={(e) => onScanLanguage(e.target.value)}
+            onChange={(e) => setScanLang(e.target.value)}
             style={{ fontSize: '0.8rem' }}
           >
             {/* Marked, not hidden. Scanning a language with no catalog of

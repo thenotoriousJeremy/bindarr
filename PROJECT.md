@@ -223,7 +223,7 @@ if `card_cache` gains a writer other than `cacheNormalizedCards`;
 |-------|------|----------------|
 | `/api/auth` | auth.js | `config` (incl. `setupCodeRequired`, `version`), `bootstrap`, `register`, `login`, `logout`, `me`, `PUT /settings` (per-user, e.g. `tcg_api_key`), `POST/DELETE /api-key` (read-only external key, shown once) |
 | `/api` | collection.js | Card `search`, `scan-match`, `collection/cert/:certNumber`; `collection` CRUD + `bulk` + `edit` (any fields on chosen copies, or `count` of them) + `lookup` + `:id/history` + `history/:batch/undo` + `:id/market-value/fetch`; `locations` & `compartments` CRUD; `recommend(-batch)`, `apply-all`, `resort`; `stats`, `stats/history`, `stats/networth`, `export` (`?ecosystem=` Bindarr's own layout, or another app's: moxfield, archidekt, deckbox, manabox, tcgplayer, dragonshield), `import` (`preview: true` describes the file and writes nothing; `preset`, `mapping` and `game` say how to read a CSV; `choices` sends back the cards a preview found and the ones picked for ambiguous rows; the write is one history batch, `batch_id`; `utils/importPipeline.js`); `cards/:id/price-history` |
-| `/api/find` | find.js | The search box: `/` as you type, `/all` every result a page at a time, `/printings` of one Magic name, `/elsewhere` how many cards the words find in other games |
+| `/api/find` | find.js | The search box: `/` as you type, `/all` every result a page at a time, `/printings` of one Magic name, `/every` the same line in several games at once, `/elsewhere` how many cards the words find in other games |
 | `/api/decks` | decks.js | Deck CRUD, `:id/cards` (POST takes a `board`, `main` or `side`; DELETE `?board=side`, else the main row), `:id/cards/:card_id/move` (`{from, to, quantity}` between boards), `:id/checkout`, `:id/return`, `:id/locations` (checkout/check-in locator payload). The deck list's `total_cards`/`total_card_types` count the main deck, `side_cards` the sideboard; a deck's cards carry their `board` and per-row `allocated_qty`/`missing_qty` |
 | `/api/sets` | sets.js | Set catalog for dividers and scan scoping; non-English Pokémon set lists come from TCGdex, whose ids differ per language; `tcgplayer-unpublished` (sets TCGplayer lists before the Pokémon provider does) |
 | `/api/tags` | tags.js | A user's tags: list (with copy counts), create, rename/recolour/share, delete. Which copies carry a tag is set through `/api/collection/edit` |
@@ -1144,12 +1144,24 @@ Android back button steps back while there is an entry to go to and exits the
 app otherwise. The server's SPA fallback (`utils/staticCache.js`) serves
 `index.html` for any non-`/api`, non-`/assets/` path, so nested routes reload.
 
+**The app is in one game at a time** (`utils/currentGame.js`), or in All games (`''`).
+A view reads it with `useCurrentGame`, or with `useOneGame` where All games is no answer,
+and never has a picker of its own. A change from the menu (`utils/switchGame.js`) closes
+what is open of the other game and remounts the views; a view that shows something of
+another game calls `useAdoptGame`, which changes it in place and offers the way back.
+The game is per browser tab (`sessionStorage`); the one used last is kept with the
+account as `default_game` and starts the next visit. Cards of several games kept in one
+place go through `utils/mixedGames.js`.
+
 | Component | Role |
 |-----------|------|
 | `Login` | Auth screen (login/register) |
 | `Dashboard` | Collection value, net-worth trends, distributions, milestones |
 | `AddCards` | Wrapper toggling **CameraScanner** vs **CardSearch** |
 | `CameraScanner` | Camera capture, in-browser corner detection + dewarp, POST `/api/scan-match`, confidence gate + manual pick |
+| `GameMenu` | The game the app is in, as the name at the top of every page, with the menu that switches it; `GamesDialog` picks which are shown |
+| `GameChips` | One game out of those shown, on a page that needs one while the app is in All games |
+| `MixedBar` | How many cards of a list or box are of other games, and the switch that shows them |
 | `finder/Finder` | The search box in the header of every page, with its panel, keys and opened card |
 | `FindPage` | Everything a search found (`/find`): filters, three views, `+`/`−` on every card |
 | `AddMenu` | "+ Add" in the header: every way to add cards |

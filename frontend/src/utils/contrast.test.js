@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { contrastRatio, parseHex, composite, themeTokens } from './contrast.js';
 
+import { GAMES } from './games.js';
+
 const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
+const gamesCss = readFileSync(new URL('../games.css', import.meta.url), 'utf8');
 const themes = themeTokens(css);
 // WCAG AA for normal-size text.
 const AA = 4.5;
@@ -23,6 +26,17 @@ test('composite paints rgba over its backdrop', () => {
 test('every theme block is found', () => {
   for (const name of ['default', 'light', 'pokemon', 'mtg', 'lorcana', 'lcars']) {
     assert.ok(themes[name], `missing theme ${name}`);
+  }
+});
+
+// A game's name on its own colors (games.css), which no theme changes.
+test('every game has colors, and its name is readable on them', () => {
+  for (const { value } of GAMES) {
+    const [, rule = ''] = new RegExp(`\\[data-game="${value}"\\] \\{([^}]*)\\}`).exec(gamesCss) || [];
+    const color = (name) => parseHex(new RegExp(`--game-${name}: (#[0-9a-f]{6});`).exec(rule)?.[1] ?? '');
+    assert.ok(color('bg') && color('ink'), `no colors for ${value}`);
+    const ratio = contrastRatio(color('ink'), color('bg'));
+    assert.ok(ratio >= AA, `${value}: ${ratio.toFixed(2)}:1`);
   }
 });
 

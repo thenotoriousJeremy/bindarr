@@ -16,7 +16,7 @@ const lists = require('./lists');
 const lookup = require('./lookup');
 const mine = require('./mine');
 const match = require('./match');
-const { parseLine, sameReading, isForeignScript, fold } = require('../../../shared/cardFind.mjs');
+const { INSIDE, parseLine, sameReading, isForeignScript, fold } = require('../../../shared/cardFind.mjs');
 
 const READINGS = [{}, { filters: true }, { setNumbers: false }, { filters: true, setNumbers: false }];
 const { countOf, slice } = match;
@@ -175,7 +175,7 @@ async function find(input) {
   const stacks = match.stack(hit.copies, ask.lib, hit.names);
   const out = {
     game: ask.game, q: ask.q, ...said(hit), also: await otherReadings(ask, hit), fix, list: ask.list,
-    hints: fix ? [] : hintsFor(ask, hit),
+    hints: fix ? [] : hintsFor(ask, hit), inside: hit.names?.[0]?.rank === INSIDE,
     have: { copies: stacks.reduce((n, s) => n + s.qty, 0), cards: new Set(stacks.map(s => s.card_id)).size, rows: [] },
     sets: await match.setRows(ask.lib, ask.user, setsNamed(ask, hit)),
     ...(await placesNamed(ask, f)),
@@ -186,7 +186,7 @@ async function find(input) {
   if (hit.list) {
     // Names on one side, the printings of the first beside them.
     out.names = { total: hit.list.length, rows: await nameRows(ask, hit.list.slice(0, limit)) };
-    name = hit.list[0]?.entry || null;
+    name = (limit > 0 && hit.list[0]?.entry) || null;
     if (name) out.printings = await printingRows(ask, hit, name, { limit: limit + 2 }); // their rows are lower
   } else {
     const top = stacks.slice(0, have);
@@ -206,6 +206,14 @@ async function find(input) {
   const counted = out.names || out.cards;
   if (more > counted.total) counted.total = more;
   return out;
+}
+
+// every({ user, games, q, ... }): find()'s answer for each of `games`, for looking across
+// them. One after another, so other requests get their turn at the database.
+async function every({ games: asked, ...input }) {
+  const answers = [];
+  for (const game of asked) answers.push(await find({ ...input, game }));
+  return { answers };
 }
 
 // Nothing typed yet: the newest sets, and the cards the user last picked in this
@@ -444,4 +452,4 @@ async function elsewhere({ user, q, others }) {
   return rows.filter(r => r.n > 0).map(r => ({ game: r.game, cards: r.n })).sort((a, b) => b.cards - a.cards);
 }
 
-module.exports = { find, printings, page, elsewhere };
+module.exports = { find, every, printings, page, elsewhere };

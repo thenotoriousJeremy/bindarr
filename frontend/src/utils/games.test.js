@@ -80,7 +80,7 @@ store.delete('shown_games');
 assert.deepStrictEqual(enabledGames(), ['pokemon', 'lorcana', 'riftbound'], 'old choices kept, new games off');
 
 assert.strictEqual(gameLabel('mtg'), 'Magic: The Gathering');
-assert.strictEqual(gameLabel('mtg', true), 'MTG');
+assert.strictEqual(gameLabel('mtg', true), 'Magic');
 assert.strictEqual(gameLabel('lorcana'), 'Disney Lorcana');
 assert.strictEqual(gameLabel('lorcana', true), 'Lorcana');
 assert.strictEqual(gameLabel('riftbound'), 'Riftbound');

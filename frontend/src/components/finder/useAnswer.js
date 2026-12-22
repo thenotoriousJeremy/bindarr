@@ -47,20 +47,22 @@ export function useAnswer(key, ask, { stamp = 0, wait = 0 } = {}) {
 export const askServer = async (url, signal) => (await fetchJson(url, { signal })).data;
 
 // The user's own cards while the server cannot be reached: the pages of the collection
-// CollectionList loads, which the service worker keeps. Opened once per game, and again
-// after each time offline.
+// CollectionList loads, which the service worker keeps. Read once, opened once per game,
+// and all again after each time offline.
 const COLLECTION = '/api/collection?list_type=collection&fields=grid';
 export function useOwnCards(offline) {
   const kept = useRef(null);
   useEffect(() => { if (!offline) kept.current = null; }, [offline]);
-  return useCallback((game) => {
-    if (kept.current?.game !== game) {
+  return useCallback(async (game) => {
+    if (!kept.current) {
       const named = (url) => fetchJson(url).then(r => r.data, () => null);
-      const opened = Promise.all([loadCollectionPages(COLLECTION), named('/api/locations'), named('/api/tags')])
-        .then(([rows, locations, tags]) => openOffline(rows, { game, locations: locations || [], tags: tags?.tags || [] }));
-      kept.current = { game, opened };
-      opened.catch(() => { kept.current = null; });
+      const read = Promise.all([loadCollectionPages(COLLECTION), named('/api/locations'), named('/api/tags')]);
+      kept.current = { read, games: new Map() };
+      read.catch(() => { kept.current = null; });
     }
-    return kept.current.opened;
+    const { read, games } = kept.current;
+    const [rows, locations, tags] = await read;
+    if (!games.has(game)) games.set(game, openOffline(rows, { game, locations: locations || [], tags: tags?.tags || [] }));
+    return games.get(game);
   }, []);
 }

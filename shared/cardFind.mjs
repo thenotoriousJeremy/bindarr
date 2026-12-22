@@ -471,6 +471,9 @@ function rankOf(key, line, first) {
 // added as they become known; other names for a card (the one printed on it in
 // another language) find it too. Answers in a few milliseconds with a hundred
 // thousand cards behind it.
+// The rank of the names that have the words only inside others ("zard").
+export const INSIDE = 6;
+
 export function createNameIndex() {
   const entries = [];          // { name, texts: [the name and its other names], keys: [those, folded], n: cards }
   const byName = new Map();
@@ -542,7 +545,7 @@ export function createNameIndex() {
     if (!out.length && said.join('').length > 3) {
       // Typed as one word, or from the middle of one: "highsociety", "zard".
       out = entries.filter(e => e.keys.some(k => { const flat = k.replace(/ /g, ''); return said.every(w => flat.includes(w)); }))
-        .map(entry => ({ entry, rank: 6 }));
+        .map(entry => ({ entry, rank: INSIDE }));
     }
     if (exact) out = out.filter(x => x.rank === 0);
     return out.sort((a, b) => a.rank - b.rank || b.entry.n - a.entry.n || (a.entry.name < b.entry.name ? -1 : 1));

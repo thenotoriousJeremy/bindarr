@@ -10,7 +10,8 @@ export default function Toast({ toast, onDismiss }) {
   return (
     <div className="toast-region" role="status">
       {shown && (
-        <div key={shown.id ?? shown.message} className={shown.onAction ? 'toast toast-action' : 'toast'}>
+        // Its fade is as long as it is shown.
+        <div key={shown.id ?? shown.message} className={shown.onAction ? 'toast toast-action' : 'toast'} style={shown.duration ? { animationDuration: `${shown.duration}ms` } : undefined}>
           <span>{shown.message}</span>
           {shown.onAction && (
             <button

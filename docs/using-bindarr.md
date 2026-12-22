@@ -1,5 +1,6 @@
 # Using Bindarr
 
+- [One game at a time](#one-game-at-a-time)
 - [Finding a card](#finding-a-card)
 - [Adding cards](#adding-cards)
 - [Managing your collection](#managing-your-collection)
@@ -10,9 +11,21 @@
 - [Trades and gifts](#trades-and-gifts)
 - [API access](#api-access)
 
+## One game at a time
+
+Bindarr shows one game at a time. The name at the top of every page is the game you are in, and a press on it switches to another. Your cards, sets, lists and decks, the search box and what you add are all of that game. The menu shows how many cards you have of each and what they are worth.
+
+**All games**, in the same menu, looks across them: one search for every game, and your whole collection together. Pages that need one game, like the scanner, ask which one there.
+
+**Choose games** picks the games you collect. The others are hidden everywhere, and their cards, decks and lists are kept. With only one game on there is nothing to switch, and the name at the top is Bindarr.
+
+Opening something of another game, such as a set from a link, switches to that game and says so, with a button that goes back. A list or a box can hold cards of several games: it shows those of the game you are in, says how many others there are, and **Everything** shows them all.
+
+Bindarr opens in the game you used last, on all your devices, and two browser tabs can be in two different games.
+
 ## Finding a card
 
-The search box at the top of every page looks through one game at a time, chosen on its left. Press `/` to go to it from anywhere. Your own copies come first, with where each one is, then every other card of the game. Magic's cards are listed once each, with their printings beside them.
+The search box at the top of every page looks through the game you are in, or in **All games** through every one of them. Press `/` to go to it from anywhere. Your own copies come first, with where each one is, then every other card of the game. Magic's cards are listed once each, with their printings beside them.
 
 Type the words in any order:
 

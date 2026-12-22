@@ -36,6 +36,8 @@ export const playsetFor = (game) => (Number.isInteger(gameInfo(game)?.playset) ?
 // Games with preconstructed products to import whole (routes/precons.js), and
 // switched on here.
 export const preconGames = () => enabledGames().filter(g => hasFeature(g, 'precons'));
+// Whether the game has any, or with none given (All games) whether one of them does.
+export const offersPrecons = (game) => (game ? hasFeature(game, 'precons') : preconGames().length > 0);
 
 // The game rows from before multi-game support belong to.
 export const LEGACY_GAME = (GAMES.find(g => g.legacy) || GAMES[0]).value;
@@ -99,6 +101,11 @@ export const showGamePicker = () => enabledGames().length > 1;
 // GAMES entries for the enabled games, for rendering a picker.
 export const gameOptions = () => GAMES.filter(g => isGameEnabled(g.value));
 
+// Told when the shown games change: chosen here, or taken from the account.
+const listeners = new Set();
+export const subscribeGames = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+export const tellGamesChanged = () => listeners.forEach(fn => fn());
+
 // Persist the choice. Refuses to hide the last visible game.
 export function setGameEnabled(game, enabled) {
   if (!ALL.includes(game)) return false;
@@ -111,12 +118,13 @@ export function setGameEnabled(game, enabled) {
   if (!visible.length) return false;
   localStorage.setItem(KEY, JSON.stringify([...hidden]));
   localStorage.setItem(SHOWN_KEY, JSON.stringify([...shown]));
+  tellGamesChanged();
   return true;
 }
 
-// The game a view should open on: the Settings default when it is still visible,
+// The game used last (utils/currentGame.js keeps it) when it is still visible,
 // otherwise the first enabled game. Used instead of reading `default_game`
-// directly so hiding the default game can't leave a view stuck on it.
+// directly so hiding that game can't leave a view stuck on it.
 export function defaultGame() {
   const stored = localStorage.getItem('default_game');
   return isGameEnabled(stored) ? stored : enabledGames()[0];

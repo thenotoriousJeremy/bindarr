@@ -16,6 +16,7 @@ export const findUrl = ({ recent, ...ask }) => address('/api/find', { ...ask, re
 export const printingsUrl = (ask) => address('/api/find/printings', ask);
 export const resultsUrl = (ask) => address('/api/find/all', ask);
 export const elsewhereUrl = (q, games) => address('/api/find/elsewhere', { q, games: games.join(',') });
+export const everyUrl = ({ games, ...ask }) => address('/api/find/every', { ...ask, games: games.join(',') });
 
 // When to put the same question again: once the line has rested, to have what an
 // answer lacks looked up (`deep`); while that runs, for what it found; and while the
@@ -34,6 +35,33 @@ export function askAgain(answer, rested, asked) {
 export const foundNothing = (a) => !!a.q.trim() && !a.asking && a.list?.state !== 'loading'
   && !a.have.copies && !(a.cards?.total || a.names?.total) && !a.sets.length && !a.places.length && !a.decks.length;
 
+// ---------------------------------------------------------------- several games at once
+
+const totalIn = (a) => a.names?.total ?? a.cards?.total ?? 0;
+export const countsOf = (answers) => Object.fromEntries(answers.filter(a => !a.fix).map(a => [a.game, totalIn(a)]));
+
+// What each game has for one line (GET /api/find/every), as one answer: `answers` are
+// those of the games that have something, the ones that have the words only inside
+// others last. A game that has just what was typed leaves out those that only have
+// something like it.
+export function across(q, answers) {
+  const found = answers.filter(a => a.have.copies || totalIn(a) || a.sets.length || a.decks.length);
+  const kept = (a) => (a.fix ? a.fix.to.split(' ').length : Infinity);
+  const most = Math.max(...found.map(kept));
+  const games = found.filter(a => kept(a) === most).sort((a, b) => !!a.inside - !!b.inside);
+  const sum = (of) => games.reduce((n, a) => n + of(a), 0);
+  const first = (test) => answers.find(test);
+  const list = first(a => a.list.state === 'loading') || first(a => a.list.state === 'failed');
+  return {
+    q, answers: games, words: [], chips: [], bad: answers[0]?.bad || [], also: [], hints: [], fix: null,
+    list: list ? { state: list.list.state, game: list.game } : { state: 'ready' },
+    asking: (first(a => a.asking === 'running') || first(a => a.asking))?.asking || null,
+    error: first(a => a.error)?.error || null,
+    have: { copies: sum(a => a.have.copies), rows: [] }, cards: { total: sum(totalIn), rows: [] },
+    sets: games.flatMap(a => a.sets), decks: games.flatMap(a => a.decks), places: answers[0]?.places || [],
+  };
+}
+
 // ---------------------------------------------------------------- an answer as rows
 
 // Every line the arrow keys stop at is a row: an id that stays the same from one
@@ -45,6 +73,8 @@ export const foundNothing = (a) => !!a.q.trim() && !a.asking && a.list?.state !=
 //   set, place, deck                         { set } { place } { deck }
 //   line    a search made before             { q, have, all }
 //   game    the same words in another game   { game, cards }
+// With several games on screen a row says what it is `of`: { game, words, chips }, its
+// game and how the line was read there.
 export const ownRow = (stack) => ({
   id: ['own', stack.card.id, stack.finish, stack.condition, stack.language,
     // Two slabs of one card are two things, told apart by the oldest copy's id.
@@ -58,13 +88,32 @@ export const nameRow = (row) => ({ id: `name|${row.name}`, kind: 'name', ...row 
 // The line is nothing but a number: "151", "006".
 const loneNumber = ({ words, chips, bad }) => (!words.length && !bad.length && chips.length === 1 && chips[0].k === 'no' ? chips[0] : null);
 
+const FROM_EACH = 5; // rows of one game among several
+
 // The panel's sections, top to bottom: { key, rows, count, all, value }. `count` goes
 // beside the heading and `all` says which results page "See all" opens, when there is
-// more than is shown. `remembered` is recentShown()'s, for the empty line.
+// more than is shown. `remembered` is recentShown()'s, for the empty line. An answer of
+// several games has a section for each, with its `game`, and the `fix` it was found by.
 export function sectionsOf(answer, remembered = []) {
   const out = [];
   const add = (key, rows, more) => { if (rows.length) out.push({ key, rows, ...more }); };
   if (!answer) return out;
+  const storage = () => add('storage', [
+    ...(answer.decks || []).map(deck => ({ id: `deck|${deck.id}`, kind: 'deck', deck })),
+    ...(answer.places || []).map(place => ({ id: `place|${place.id}`, kind: 'place', place })),
+  ]);
+
+  if (answer.answers && answer.q.trim()) {
+    for (const a of answer.answers) {
+      const of = { game: a.game, words: a.words, chips: a.chips };
+      const rows = sectionsOf({ ...a, decks: [], places: [] }).flatMap(s => s.rows).slice(0, FROM_EACH).map(r => ({ ...r, of }));
+      const total = totalIn(a);
+      const cards = new Set(rows.map(r => r.card?.id || r.name).filter(Boolean)).size;
+      add(`game|${a.game}`, rows, { game: a.game, count: total || null, all: total > cards || a.cards?.more ? 'all' : null, fix: a.fix });
+    }
+    storage();
+    return out;
+  }
   const sets = (answer.sets || []).map(set => ({ id: `set|${set.id}`, kind: 'set', set }));
 
   if (!answer.q.trim()) {
@@ -92,10 +141,7 @@ export function sectionsOf(answer, remembered = []) {
     else add('cards', cards, { count: all ? total : cards.length, all });
   }
   if (!setFirst) add('sets', sets);
-  add('storage', [
-    ...(answer.decks || []).map(deck => ({ id: `deck|${deck.id}`, kind: 'deck', deck })),
-    ...(answer.places || []).map(place => ({ id: `place|${place.id}`, kind: 'place', place })),
-  ]);
+  storage();
   return out;
 }
 
@@ -248,8 +294,9 @@ export function copyToAdd(card, chips = [], game = card.game) {
 
 // ---------------------------------------------------------------- what was searched
 
-// The last searches and cards of this browser, newest first, per game. They belong to
-// one account on one server: another one's are not shown, and signing out drops them.
+// The last searches and cards of this browser, newest first, per game, and under 'all'
+// the lines looked for in all of them. They belong to one account on one server: another
+// one's are not shown, and signing out drops them.
 const RECENT_KEY = 'bindarr_recent_searches';
 const KEEP = 8;
 

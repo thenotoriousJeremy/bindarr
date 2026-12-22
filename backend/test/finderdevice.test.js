@@ -37,6 +37,7 @@ async function main() {
   assert.deepStrictEqual([r.list.state, r.cards.rows.map(x => x.card.name)], ['ready', ['Charizard', 'Charizard ex']]);
   assert.strictEqual((await call('GET', '/api/find/all?game=pokemon&q=charizard')).json.total, 2);
   assert.strictEqual((await call('GET', '/api/find/elsewhere?games=mtg&q=charizard')).json.games.length, 0);
+  assert.deepStrictEqual((await call('GET', '/api/find/every?games=pokemon,mtg&q=charizard')).json.answers.map(a => a.game), ['pokemon', 'mtg']);
 }
 
 // A wait that never ends would let the process stop quietly, with exit code 0.

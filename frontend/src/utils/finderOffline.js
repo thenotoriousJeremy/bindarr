@@ -2,7 +2,7 @@
 // collection the service worker keeps (utils/swPolicy.js). The line is read exactly as
 // the server reads it (shared/cardFind.mjs, backend/src/finder); what needs the server
 // is every card they do not own.
-import { fold, numberKey, compareNumbers, createNameIndex, parseLine, sameReading } from '../../../shared/cardFind.mjs';
+import { INSIDE, fold, numberKey, compareNumbers, createNameIndex, parseLine, sameReading } from '../../../shared/cardFind.mjs';
 import { compileFilter } from '../../../shared/scryfallQuery.mjs';
 import { finishesOf } from './addFlow.js';
 import { CONDITIONS, isBinderType } from './cardOptions.js';
@@ -147,7 +147,7 @@ export function openOffline(rows, { game, locations = [], tags = [] } = {}) {
     return {
       game, q: line, offline: true, words: reading.words,
       chips: reading.chips.map(({ k, val, at, many, v }) => ({ k, val, at, ...(many ? { many } : {}), ...(k === 'grade' ? v : {}) })),
-      bad: reading.bad, also: reading.also, fix, list: { state: 'ready', cards: own.length }, hints: [],
+      bad: reading.bad, also: reading.also, fix, list: { state: 'ready', cards: own.length }, hints: [], inside: found[0]?.rank === INSIDE,
       have: { copies: stacks.reduce((n, s) => n + s.qty, 0), cards: new Set(stacks.map(s => s.card.id)).size, rows: stacks.slice(0, have) },
       cards: { total: 0, more: false, rows: [] }, sets: [], places: [], decks: [], recent: [], asking: null, error: null,
     };

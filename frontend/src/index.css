@@ -1025,6 +1025,10 @@ button, input, select, textarea {
     padding: 0.75rem 2rem;
     background: var(--bg-primary);
   }
+  /* The search box gives way to the game's name, not the other way round. */
+  .app-header--main .logo-section {
+    flex-shrink: 0;
+  }
   .app-header--main .logo-icon {
     width: 40px;
     height: 40px;
@@ -3570,7 +3574,11 @@ button, input, select, textarea {
     gap: 0.35rem 0.6rem;
   }
   .app-header--main .logo-section {
-    margin-right: auto;
+    flex: 1 1 7rem; /* a long game name is cut before anything wraps */
+    min-width: 0;
+  }
+  .app-header--main .logo-text {
+    min-width: 0;
   }
   .app-header--main .finder {
     order: 1;

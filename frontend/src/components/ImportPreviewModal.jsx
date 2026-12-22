@@ -4,7 +4,8 @@ import Modal from './Modal';
 import { useT } from '../utils/i18n';
 import { sendJson } from '../utils/request';
 import { saveFile } from '../utils/saveFile';
-import { defaultGame, gameLabel, gameOptions } from '../utils/games';
+import { gameLabel, gameOptions } from '../utils/games';
+import { currentGame, lastGame } from '../utils/currentGame';
 import { conditionLabel, printingLabel } from '../utils/cardOptions';
 import {
   IMPORT_APPS, MAPPING_FIELDS, appName, cleanMapping, mappingComplete, unmatchedCsv, rowsLeftOut,
@@ -145,8 +146,9 @@ export function ImportSummary({ preview, picks = {}, onPick, readAs = {}, onRead
         </div>
       )}
 
-      {/* A list of lines names no game: Magic unless the person says otherwise. */}
-      {preview.kind === 'text' && onListGame && (
+      {/* A list of lines names no game. It is of the app's, and that is asked only where it
+          may not be: in All games, and when there are lines it does not explain. */}
+      {preview.kind === 'text' && onListGame && (!currentGame() || !!s.unmatched_rows || !!readAs.asked) && (
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
           <label htmlFor="import-list-game" style={{ fontSize: '0.8rem', fontWeight: 600 }}>{t('importer.listGame')}</label>
           <select id="import-list-game" className="select-control" style={{ flex: '1 1 12rem', maxWidth: '22rem' }} disabled={disabled}
@@ -294,7 +296,7 @@ export default function ImportPreviewModal({ file, onClose, onImported, showToas
   const [error, setError] = useState(null);
   const [picks, setPicks] = useState({});
   const [draft, setDraft] = useState({});
-  const [draftGame, setDraftGame] = useState(() => file.game || defaultGame());
+  const [draftGame, setDraftGame] = useState(() => file.game || lastGame());
 
   useEffect(() => {
     let cancelled = false;
@@ -321,7 +323,7 @@ export default function ImportPreviewModal({ file, onClose, onImported, showToas
   }, [file, readAs, t]);
 
   const readWith = (preset) => setReadAs({ preset, mapping: null, game: '' });
-  const readListAs = (game) => setReadAs({ preset: '', mapping: null, game });
+  const readListAs = (game) => setReadAs({ preset: '', mapping: null, game, asked: true });
   const editColumns = () => {
     setDraft(readAs.mapping || (preview && preview.columns) || {});
     setStage('mapping');

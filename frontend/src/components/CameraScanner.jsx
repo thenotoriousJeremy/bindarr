@@ -21,6 +21,7 @@ import AutoAddModal from './scanner/AutoAddModal';
 import DupConfirmModal from './scanner/DupConfirmModal';
 import ScanMatchesModal from './scanner/ScanMatchesModal';
 import RecentScans from './scanner/RecentScans';
+import GameChips from './GameChips';
 import ScanSettingsPanel from './scanner/ScanSettingsPanel';
 import QuickAddDrawer from './scanner/QuickAddDrawer';
 import { DetectOutline, AutoStatePill } from './scanner/LiveOverlays';
@@ -69,9 +70,8 @@ function CameraScanner({ onAddSuccess, showToast }) {
   const [debugScoped, setDebugScoped] = useState(null); // set code if set-scoped, false if global, null if n/a
 
   // What is being scanned and how. Switching game or language makes the last
-  // scan's diagnostics meaningless, and a language reset carries to the drawer.
+  // scan's diagnostics meaningless.
   const settings = useScanSettings({
-    onScanLanguageReset: (name) => flow.setLanguage(name),
     onCatalogSwitch: () => {
       setDebugCandidates([]);
       setDebugHashImg('');
@@ -617,8 +617,7 @@ function CameraScanner({ onAddSuccess, showToast }) {
 
   return (
     <div className="scanner-container">
-
-
+      {settings.pickScanGame && <GameChips value={scanGame} onChange={settings.pickScanGame} />}
 
       {/* Camera Window */}
       {!cameraActive ? (
@@ -780,20 +779,15 @@ function CameraScanner({ onAddSuccess, showToast }) {
             </div>
           </div>
 
-          {/* Settings panel (toggled by the gear in the action row): set, auto-add,
-              scan detail, zoom, exposure, diagnostics. Card type and language are NOT
-              here — they are what the user picks before every run, so they live in
-              the row above the camera. Kept off the camera view so it stays clean. */}
+          {/* Settings panel (toggled by the gear in the action row): language, set,
+              auto-add, scan detail, zoom, exposure, diagnostics. Kept off the camera
+              view so it stays clean. */}
           {showScanSettings && (
             <ScanSettingsPanel
               settings={settings}
               camera={camera}
               autoScan={autoScan}
               detectStatsStore={detectStatsStore}
-              onScanLanguage={(code) => {
-                settings.setScanLang(code);
-                flow.setLanguage(langName(code));
-              }}
             />
           )}
 

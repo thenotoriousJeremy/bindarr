@@ -1,7 +1,8 @@
 import { memo, useState, useEffect } from 'react';
 import { Plus, ListChecks, Heart } from 'lucide-react';
 import { useTabParam, setTabParam } from '../utils/router';
-import { gameOptions, showGamePicker, gameLabel } from '../utils/games';
+import { gameLabel } from '../utils/games';
+import { useCurrentGame, useShownGames } from '../utils/currentGame';
 import { LIST_KINDS } from '../utils/listsApi';
 import { useT } from '../utils/i18n';
 import ListDetail, { MissingValue, ProgressBar, WishlistStartHint } from './ListDetail';
@@ -18,7 +19,12 @@ function Lists({ showToast, active = true, statsTrigger, onUpdate }) {
   // New list form
   const [newName, setNewName] = useState('');
   const [newKind, setNewKind] = useState('wishlist');
-  const [newGame, setNewGame] = useState('');
+
+  // The game's lists and those of any game. A new one is of the game, or made in All
+  // games of any.
+  const game = useCurrentGame();
+  const games = useShownGames();
+  const shown = lists.filter(l => !l.game || (game ? l.game === game : games.includes(l.game)));
 
   const loadLists = async () => {
     try {
@@ -47,7 +53,7 @@ function Lists({ showToast, active = true, statsTrigger, onUpdate }) {
     const res = await fetch('/api/lists', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: newName.trim(), kind: newKind, game: newGame || null }),
+      body: JSON.stringify({ name: newName.trim(), kind: newKind, game: game || null }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { showToast(data.error || t('lists.errCreate')); return; }
@@ -91,12 +97,6 @@ function Lists({ showToast, active = true, statsTrigger, onUpdate }) {
           <select className="select-control" value={newKind} onChange={(e) => setNewKind(e.target.value)} aria-label={t('lists.kindLabel')}>
             {LIST_KINDS.map(k => <option key={k} value={k}>{t(`lists.kind.${k}`)}</option>)}
           </select>
-          {showGamePicker() && (
-            <select className="select-control" value={newGame} onChange={(e) => setNewGame(e.target.value)} aria-label={t('lists.game')}>
-              <option value="">{t('lists.anyGame')}</option>
-              {gameOptions().map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
-            </select>
-          )}
           <button type="submit" className="btn btn-primary" disabled={!newName.trim()}>
             <Plus size={16} /> {t('lists.newList')}
           </button>
@@ -105,7 +105,7 @@ function Lists({ showToast, active = true, statsTrigger, onUpdate }) {
 
       {!loading && !lists.some(l => l.is_default) && <WishlistStartHint />}
 
-      {loading ? <div className="spinner" /> : lists.length === 0 ? (
+      {loading ? <div className="spinner" /> : shown.length === 0 ? (
         <div className="glass-panel" style={{ textAlign: 'center', padding: '3rem 1.5rem', color: 'var(--text-secondary)' }}>
           <ListChecks size={36} style={{ opacity: 0.4 }} />
           <p style={{ fontWeight: 700, color: 'var(--text-strong)' }}>{t('lists.empty')}</p>
@@ -113,7 +113,7 @@ function Lists({ showToast, active = true, statsTrigger, onUpdate }) {
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1rem' }}>
-          {lists.map(list => (
+          {shown.map(list => (
             <button key={list.id} type="button" className="glass-panel" onClick={() => setOpenId(list.id)}
               style={{ textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '0.5rem', color: 'inherit', font: 'inherit', ...(list.is_default ? { borderColor: 'var(--accent-red)' } : {}) }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', alignItems: 'baseline' }}>
@@ -122,7 +122,7 @@ function Lists({ showToast, active = true, statsTrigger, onUpdate }) {
                   {list.name}
                 </strong>
                 <span style={{ fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                  {t(`lists.kind.${list.kind}`)}{list.game ? ` · ${gameLabel(list.game, true)}` : ''}
+                  {t(`lists.kind.${list.kind}`)}{list.game && !game ? ` · ${gameLabel(list.game, true)}` : ''}
                 </span>
               </div>
               <ProgressBar summary={list.summary} />

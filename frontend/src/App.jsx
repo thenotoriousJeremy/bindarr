@@ -5,19 +5,20 @@ import Logo from './components/Logo';
 import Toast from './components/Toast';
 import NavMoreMenu from './components/NavMoreMenu';
 import AddMenu from './components/AddMenu';
+import GameMenu from './components/GameMenu';
 import Finder from './components/finder/Finder';
 import { showToast as pushToast, dismissToast, getToast, subscribeToast } from './utils/toast';
 import { App as CapacitorApp } from '@capacitor/app';
 import { useRouteSync, goToTab, initialTab, setTabParam, useTabParam } from './utils/router';
 import { parseFindParam } from './utils/routes';
-import { forgetCurrentGame } from './utils/currentGame';
+import { followAccount, forgetCurrentGame, useCurrentGame, useGameSwitches, useLastGame } from './utils/currentGame';
 import { forgetRecent } from './utils/finder';
 import { useT } from './utils/i18n';
 import { useStableCallback, useStableHandlers } from './utils/useStableCallback';
 import { clearApiCache } from './utils/useApi';
 import { isAbortError } from './utils/request';
 import { isNative, isDeviceMode, setDeviceMode, getServerUrl } from './apiBase';
-import { applyUiPrefs, saveUiPrefs } from './utils/uiPrefs';
+import { applyUiPrefs, saveUiPrefs, storedPrefs } from './utils/uiPrefs';
 import { getCurrency } from './utils/formatPrice';
 import { offersTradeShortcuts } from './utils/tradeAccess';
 import { parseOidcReturn, takeVerifier } from './utils/nativeOidc';
@@ -52,6 +53,9 @@ const Notes = lazyWithReload(() => import('./components/Notes'));
 const SealedList = lazyWithReload(() => import('./components/SealedList'));
 const SetCompletion = lazyWithReload(() => import('./components/SetCompletion'));
 const FindPage = lazyWithReload(() => import('./components/FindPage'));
+
+// The tabs that are about no one game. The others start afresh when the game changes.
+const ANY_GAME_TABS = new Set(['notes', 'settings', 'admin']);
 
 // The header's Settings, Admin and log-out buttons share one look.
 const HEADER_BUTTON_STYLE = { padding: '0.4rem 0.5rem', borderRadius: 'var(--radius-sm)' };
@@ -203,7 +207,17 @@ function App() {
   // Adjusted during render rather than in an effect so the new tab mounts in
   // the same commit that activates it.
   const [mountedTabs, setMountedTabs] = useState([activeTab]);
-  if (!mountedTabs.includes(activeTab)) setMountedTabs([...mountedTabs, activeTab]);
+  // The game (GameMenu.jsx, utils/currentGame.js): when it changes, the hidden tabs that
+  // showed another one go. The one on screen starts afresh too if the change came from
+  // the menu (its key, below), and stays if it is what brought the change.
+  const game = useCurrentGame();
+  const gameSwitches = useGameSwitches();
+  const [mountedGame, setMountedGame] = useState(game);
+  if (mountedGame !== game || !mountedTabs.includes(activeTab)) {
+    const stay = mountedTabs.filter(tab => tab !== activeTab && (mountedGame === game || ANY_GAME_TABS.has(tab)));
+    setMountedTabs([...stay, activeTab]);
+    setMountedGame(game);
+  }
   const transferActionSequenceRef = useRef(0);
   // Bumped when the account's games or currency replace this browser's: views
   // read those once, as they mount, so the panes are remounted with them.
@@ -335,14 +349,17 @@ function App() {
   // Stable identity: the tabs are memoized and receive it as a prop.
   const showToast = useCallback((message, options) => pushToast(message, options), []);
 
-  // Games, default game and currency follow the account (utils/uiPrefs). Called
+  // Games, the game used last and currency follow the account (utils/uiPrefs). Called
   // with every user a sign-in or GET /me hands over, before it is shown.
   const applyAccountPrefs = useStableCallback(account => {
     const { gamesChanged, currencyChanged, push } = applyUiPrefs(account, isDeviceMode() ? 'device' : getServerUrl());
+    followAccount();
     if (currencyChanged) window.dispatchEvent(new CustomEvent('bindarr_currency_change', { detail: getCurrency() }));
     if (gamesChanged || currencyChanged) setPrefsVersion(v => v + 1);
-    if (!push) return;
-    saveUiPrefs(account, push)
+    if (push) keepOnAccount(account, push);
+  });
+  const keepOnAccount = useStableCallback((account, prefs) => {
+    saveUiPrefs(account, prefs)
       .then(ui_prefs => {
         if (!ui_prefs) return;
         setUser(prev => {
@@ -355,6 +372,17 @@ function App() {
       // They stay in this browser and are offered again at the next start.
       .catch(err => console.error('Failed to save preferences to the account:', err));
   });
+
+  // The next visit, on any device, starts in the game used last: once the changing is
+  // over, and not while the server cannot be reached.
+  const last = useLastGame();
+  const unreachable = offline && !isDeviceMode();
+  useEffect(() => {
+    const { default_game } = storedPrefs(['default_game']);
+    if (!user || unreachable || !default_game || default_game === user.ui_prefs?.default_game) return undefined;
+    const timer = setTimeout(() => keepOnAccount(user, { default_game }), 1500);
+    return () => clearTimeout(timer);
+  }, [last, user, unreachable, keepOnAccount]);
 
   // Web SSO return. The callback sends the browser back with ?oidc_code=..., a
   // one-time code that redeems only together with the HttpOnly cookie set when
@@ -483,7 +511,7 @@ function App() {
     if (toast) {
       const timer = setTimeout(() => {
         dismissToast(toast.id);
-      }, toast.onAction ? 6000 : 2500);
+      }, toast.duration || (toast.onAction ? 6000 : 2500));
       return () => clearTimeout(timer);
     }
   }, [toast]);
@@ -541,6 +569,16 @@ function App() {
     shownTabRef.current = activeTab;
     window.scrollTo(0, scrollByTabRef.current[activeTab] || 0);
   }, [activeTab]);
+
+  // Another game's pages start at the top.
+  const shownGameRef = useRef({ game, gameSwitches });
+  useLayoutEffect(() => {
+    const before = shownGameRef.current;
+    shownGameRef.current = { game, gameSwitches };
+    if (before.game === game && before.gameSwitches === gameSwitches) return;
+    for (const tab of Object.keys(scrollByTabRef.current)) if (!ANY_GAME_TABS.has(tab)) delete scrollByTabRef.current[tab];
+    if (before.gameSwitches !== gameSwitches && !ANY_GAME_TABS.has(shownTabRef.current)) window.scrollTo(0, 0);
+  }, [game, gameSwitches]);
 
   // Offer first-run setup to an admin until it is finished or skipped. The flag,
   // and the step the wizard was on, live on the server, so closing it halfway
@@ -828,7 +866,7 @@ function App() {
           <div className="logo-icon">
             <Logo />
           </div>
-          <h1 className="logo-text">Bind<span>arr</span></h1>
+          <h1 className="logo-text"><GameMenu user={user} onUpdateUser={handleUpdateUser} showToast={showToast} /></h1>
         </div>
 
         <Finder
@@ -910,7 +948,7 @@ function App() {
             crash stays in its tab and clears when you leave it. */}
         {mountedTabs.map(tab => (
           <div
-            key={`${tab}:${prefsVersion}`}
+            key={`${tab}:${prefsVersion}:${ANY_GAME_TABS.has(tab) ? 0 : gameSwitches}`}
             className={tab === activeTab ? 'tab-pane view-transition' : 'tab-pane tab-pane-hidden'}
           >
             <ErrorBoundary active={tab === activeTab} t={t}>

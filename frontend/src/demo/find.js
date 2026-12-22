@@ -9,6 +9,9 @@ export function demoFind(path, query, sample) {
   const q = query.get('q') || '';
   const open = (game) => openOffline(sample.collection, { game, locations: sample.locations });
   if (path === '/api/find') return { ...open(query.get('game')).find(q, { have: 8 }), offline: false };
+  if (path === '/api/find/every') {
+    return { answers: (query.get('games') || '').split(',').map(game => ({ ...open(game).find(q, { have: 3 }), offline: false })) };
+  }
   if (path === '/api/find/elsewhere') {
     return { games: (query.get('games') || '').split(',').map(game => ({ game, cards: open(game).find(q).have.cards })).filter(x => x.cards) };
   }

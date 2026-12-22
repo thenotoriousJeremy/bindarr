@@ -34,6 +34,22 @@ export const currencyTotals = (missingValue) => Object.entries(missingValue || {
   .map(([currency, amount]) => ({ currency, amount }))
   .sort((a, b) => b.amount - a.amount);
 
+// Some of a list's items summed up, the way the server does it for all of them
+// (backend/src/utils/listOwnership.js summarize).
+export function summaryOf(items) {
+  const cents = (n) => Math.round(n * 100) / 100;
+  const sum = { items: items.length, complete: 0, wanted: 0, owned: 0, missing: 0, missing_value: {}, unpriced: 0 };
+  for (const it of items) {
+    sum.wanted += it.quantity_wanted;
+    sum.owned += Math.min(it.owned, it.quantity_wanted);
+    sum.missing += it.missing;
+    if (it.missing === 0) sum.complete += 1;
+    else if (it.missing_value == null) sum.unpriced += 1;
+    else sum.missing_value[it.price_currency] = cents((sum.missing_value[it.price_currency] || 0) + it.missing_value);
+  }
+  return sum;
+}
+
 // How far along a list is, 0-100, by copies: owned (capped per item) over wanted.
 export const progressPercent = (summary) => (summary && summary.wanted > 0
   ? Math.round((summary.owned / summary.wanted) * 100)

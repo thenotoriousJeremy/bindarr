@@ -114,6 +114,60 @@ test('the search box and + Add are in the header of every page', async () => {
   }
 });
 
+// The name at the top (components/GameMenu.jsx), and what follows it on the pages.
+const inGame = async (game, off, draw) => {
+  const current = await load('/src/utils/currentGame.js');
+  signIn();
+  current.forgetCurrentGame();
+  localStorage.setItem('hidden_games', JSON.stringify(off));
+  localStorage.setItem('default_game', game || 'pokemon');
+  if (!game) localStorage.setItem('all_games', '1');
+  try {
+    return await draw();
+  } finally {
+    ['hidden_games', 'default_game', 'all_games'].forEach(key => localStorage.removeItem(key));
+    current.forgetCurrentGame();
+    signOut();
+  }
+};
+
+test('the name at the top is the game, and the app\'s own when there is only one', async () => {
+  const { default: App } = await load('/src/App.jsx');
+  const header = () => render(App).split('class="nav-tabs"')[0];
+  assert.match(await inGame('mtg', [], header), /<button[^>]*class="game-button"[^>]*aria-label="Game: Magic\. Change game"[^>]*aria-haspopup="menu"/);
+  assert.match(await inGame('', [], header), /aria-label="Game: All games\. Change game"/);
+  const one = await inGame('pokemon', ['mtg', 'lorcana', 'riftbound'], header);
+  assert.match(one, /class="logo-text">Bind<span>arr<\/span>/);
+  assert.doesNotMatch(one, /game-button/);
+});
+
+test('a page asks for a game in All games only', async () => {
+  for (const name of ['SetCompletion', 'CardSearch', 'CameraScanner']) {
+    const { default: Page } = await load(`/src/components/${name}.jsx`);
+    const page = () => render(Page, { active: true, statsTrigger: 0, showToast: noop, onAddSuccess: noop });
+    assert.match(await inGame('', [], page), /game-chips.*aria-pressed="true">Pokémon</s, name);
+    assert.doesNotMatch(await inGame('mtg', [], page), /game-chips|<option value="mtg"/, name);
+  }
+});
+
+test('the list of games to show: each with its colors and whether it is on', async () => {
+  const { default: GameChoices } = await load('/src/components/GameChoices.jsx');
+  const html = await inGame('pokemon', ['mtg'], () => render(GameChoices, { user: USER, onUpdateUser: noop, showToast: noop }));
+  const { GAMES } = await load('/src/utils/games.js');
+  assert.equal(html.match(/role="checkbox"/g).length, GAMES.length);
+  assert.match(html, /aria-checked="true" class="game-row" data-game="pokemon"/);
+  assert.match(html, /aria-checked="false" class="game-row" data-game="mtg"/);
+});
+
+test('cards of several games in one place: how many are of others, and the switch', async () => {
+  const { default: MixedBar } = await load('/src/components/MixedBar.jsx');
+  const bar = (counts) => render(MixedBar, { game: 'pokemon', counts, everything: false, onChange: noop });
+  assert.match(plain(bar({ pokemon: 143, mtg: 9, lorcana: 3 })), /143 Pokémon cards\. 12 from other games are in here too: 9 Magic, 3 Lorcana\. Pokémon Everything/);
+  assert.match(plain(bar({ mtg: 1 })), /0 Pokémon cards\. 1 from another game is in here too: 1 Magic\./);
+  assert.match(bar({ mtg: 1 }), /aria-pressed="true">Pokémon<.*aria-pressed="false">Everything</);
+  assert.equal(bar({ pokemon: 3 }), '');
+});
+
 test('a cancelled request does not put the app offline; an unreachable server does', async () => {
   await load('/src/App.jsx'); // installs the fetch wrapper
   const offline = await load('/src/utils/offline.js');
@@ -130,6 +184,7 @@ test('the shared Toast component never renders an object', async () => {
   assert.match(render(Toast, { toast: 'Plain string' }), /Plain string/);
   assert.match(render(Toast, { toast: { message: 'From an object', id: 3 } }), /From an object/);
   assert.match(render(Toast, { toast: { error: 'From a server body' } }), /From a server body/);
+  assert.match(render(Toast, { toast: { message: 'Held', onAction: noop, duration: 12000 } }), /animation-duration:12000ms/, 'its fade is as long as it is shown');
   assert.doesNotMatch(render(Toast, { toast: null }), TOAST_PILL);
 });
 
@@ -208,11 +263,26 @@ test('the search panel for Magic: names, and the printings of the one chosen', a
   const magic = { ...NOTHING, game: 'mtg', q: 'bolt', words: ['bolt'], names: { total: 3, rows: [{ name: 'Lightning Bolt', picture: null, printings: 59, have: 4 }, { name: 'Boltwing Marauder', picture: null, printings: null, have: 0 }] } };
   const bolt = { id: 'printing|a', kind: 'printing', card: { ...GENGAR, id: 'mtg-a', game: 'mtg', name: 'Lightning Bolt', set_name: 'Masters 25', number: '141' }, have: 0, entries: [], want: false };
   const printings = { name: 'Lightning Bolt', rows: [bolt], total: 59, asking: false };
-  const text = plain(await drawPanel(magic, { game: 'mtg', printings }));
+  const text = plain(await drawPanel(magic, { game: 'mtg', printings, beside: true }));
   assert.match(text, /Lightning Bolt 59 printings .*Boltwing Marauder/);
   assert.match(text, /Masters 25 .*All 59 printings/);
   const phone = plain(await drawPanel(magic, { game: 'mtg', printings, phone: true }));
   assert.doesNotMatch(phone, /Boltwing Marauder/, 'on a phone the printings take the place of the names');
+});
+
+test('the search panel in All games: a section for each game, a name\'s printings in their place', async () => {
+  const { across } = await load('/src/utils/finder.js');
+  const magic = { ...NOTHING, game: 'mtg', q: 'gengar', cards: undefined, names: { total: 1, rows: [{ name: 'Gengar Bolt', picture: null, printings: 2, have: 0 }] } };
+  const answer = across('gengar', [FOUND, magic, { ...NOTHING, game: 'lorcana', q: 'gengar', list: { state: 'loading' } }]);
+  const text = plain(await drawPanel(answer, { game: '' }));
+  assert.match(text, /Getting the Disney Lorcana card list.*Pokémon 41 See all 41 .*Kanto binder.*Magic: The Gathering 1 .*Gengar Bolt 2 printings/);
+  assert.doesNotMatch(text, /You have|All cards|Disney Lorcana 0/);
+  const bolt = { id: 'printing|a', kind: 'printing', card: { ...GENGAR, id: 'mtg-a', game: 'mtg', set_name: 'Masters 25' }, have: 0, entries: [], want: false, of: { game: 'mtg', words: [], chips: [] } };
+  const chosen = await drawPanel(answer, { game: '', printings: { name: 'Gengar Bolt', of: magic, rows: [bolt], total: 1, asking: false } });
+  assert.match(plain(chosen), /Masters 25/);
+  assert.doesNotMatch(plain(chosen), /Kanto binder/);
+  assert.match(chosen, /aria-label="Back to the names"/);
+  assert.match(plain(await drawPanel(across('zzzz', [NOTHING]), { game: '' })), /No card in any of your games matches “zzzz”/);
 });
 
 test('a stack whose copies cannot be read says so instead of loading for ever', async () => {
