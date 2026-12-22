@@ -276,6 +276,53 @@ async function testLorcanaAndPicker() {
   console.log('PASS: Lorcana listing and the owned-sets list');
 }
 
+// --- 5. A set whose cards share numbers (#222) ---------------------------------------
+async function testSharedNumbers() {
+  const prize = [
+  ['tcgplayer-513798', 'Mimikyu ex - 004', '004'],
+  ['tcgplayer-515641', 'Basic Lightning Energy - 004', '004'],
+  ['tcgplayer-622938', 'Basic Lightning Energy - 004 (Cosmos Holo)', '004'],
+  ['tcgplayer-648328', 'Budew - 004/131', '004/131'],
+  ['tcgplayer-703841', 'Budew - 004/131 (Cosmos Holo)', '004/131'],
+];
+  for (const [id, name, number] of prize) {
+    await db.run(`INSERT INTO card_cache (id, name, set_id, set_name, number, game) VALUES (?, ?, 'tcgp-en-pps', 'Prize Pack Series Cards', ?, 'pokemon')`, [id, name, number]);
+  }
+  await db.run(`INSERT INTO card_cache (id, name, set_id, set_name, number, game) VALUES ('tcgdex-en-sv02-097', 'Mimikyu', 'sv02', 'Paldea Evolved', '097', 'pokemon')`);
+  const user = (await db.run(`INSERT INTO users (username, password_hash, role, share_token) VALUES ('prize', 'x', 'member', 'prize-token')`)).lastID;
+  const add = (card) => db.run(`INSERT INTO collection (card_id, user_id, quantity, game) VALUES (?, ?, 1, 'pokemon')`, [card, user]);
+  const view = async () => {
+    const res = await call(getCompletion, { set: 'tcgp-en-pps', game: 'pokemon' }, user);
+    assert.strictEqual(res.statusCode, 200, JSON.stringify(res.body));
+    return res.body;
+  };
+  const marked = (body, field) => body.cards.filter(c => c[field]).map(c => c.id);
+
+  await add('tcgdex-en-sv02-097');
+  let body = await view();
+  assert.strictEqual(body.cards.length, 5);
+  assert.deepStrictEqual(marked(body, 'owned'), [], 'a Paldea Evolved Mimikyu is nothing of the Prize Pack');
+
+  await add('tcgplayer-648328');
+  const list = (await db.run(`INSERT INTO card_lists (user_id, name, kind) VALUES (?, 'Wants', 'wishlist')`, [user])).lastID;
+  await db.run(`INSERT INTO card_list_items (list_id, card_id) VALUES (?, 'tcgplayer-515641')`, [list]);
+  body = await view();
+  assert.deepStrictEqual(marked(body, 'owned'), ['tcgplayer-648328'], 'owning Budew marks only Budew');
+  assert.deepStrictEqual(marked(body, 'wishlisted'), ['tcgplayer-515641']);
+  assert.strictEqual(body.summary.cards.owned, 1);
+
+  // A row the listing does not name goes to the one card with its name, else to none.
+  const set = { id: 'tcgp-en-pps', name: 'Prize Pack Series Cards' };
+  const cards = prize.map(([id, name, number]) => ({ id, name, number }));
+  const row = (name) => ({ card_id: 'elsewhere', name, set_id: set.id, set_name: set.name, number: '4', quantity: 1 });
+  const owned = (rows, listed = cards) => completion.buildCompletion({ game: 'pokemon', set, cards: listed, owned: rows }).cards.filter(c => c.owned).map(c => c.id);
+  assert.deepStrictEqual(owned([row('mimikyu EX - 004')]), ['tcgplayer-513798']);
+  assert.deepStrictEqual(owned([row('Mimikyu')]), []);
+  assert.deepStrictEqual(owned([row('Twin')], [{ id: 'a', name: 'Twin', number: '4' }, { id: 'b', name: 'Twin', number: '4' }]), []);
+  assert.deepStrictEqual(owned([row('ゲンガー')], [{ id: 'a', name: 'ピカチュウ', number: '4' }, { id: 'b', name: 'ゲンガー', number: '4' }]), ['b']);
+  console.log('PASS: cards sharing a number are owned one by one');
+}
+
 async function main() {
   tcgApi.tcgClient.defaults.adapter = refuse('pokemontcg.io');
   tcgcsvApi.client.defaults.adapter = refuse('TCGCSV');
@@ -285,6 +332,7 @@ async function main() {
     await testPokemon();
     await testMtg();
     await testLorcanaAndPicker();
+    await testSharedNumbers();
   } finally {
     try { db.dbConnection.close(); } catch { /* already closed */ }
     for (const suffix of ['', '-wal', '-shm']) {
