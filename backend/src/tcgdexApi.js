@@ -10,7 +10,8 @@
 // { cards, total } of card_cache-shaped rows, so routes/collection.js can pick a
 // provider and treat the answer identically.
 const db = require('./db');
-const { parseCardRow, recordStoredPrice, shouldSweepPrices, markPricesSwept, WISHLIST_CARDS_SQL } = require('./utils/priceHelpers');
+const { parseCardRow, recordStoredPrice } = require('./utils/priceHelpers');
+const { runSweep, leftDue, cardsToPriceSql } = require('./utils/priceSweeps');
 const { parseSetList } = require('./utils/setQuery');
 const cardSearchSql = require('./utils/cardSearchSql');
 const { cacheNormalizedCards } = require('./utils/cardCache');
@@ -618,56 +619,48 @@ async function fetchAndCacheSets(force = false) {
 // already on the right cadence). Without the gate the boot sweep re-ran on every
 // restart — which under nodemon means every code edit.
 async function updateCollectionPrices(force = false) {
-  try {
-    if (!force && !(await shouldSweepPrices('tcgdex'))) {
-      console.log('Skipping TCGdex price update: already swept within the last 24h.');
-      return;
-    }
-    const rows = await db.all(`
-      SELECT DISTINCT c.card_id AS id FROM collection c
-      JOIN card_cache cc ON c.card_id = cc.id WHERE cc.game = 'pokemon' AND cc.language != 'English' AND cc.id NOT LIKE 'tcgplayer-%'
-      UNION
-      SELECT DISTINCT d.card_id AS id FROM deck_cards d
-      JOIN card_cache cc ON d.card_id = cc.id WHERE cc.game = 'pokemon' AND cc.language != 'English' AND cc.id NOT LIKE 'tcgplayer-%'
-      UNION
-      SELECT DISTINCT w.card_id AS id FROM (${WISHLIST_CARDS_SQL}) w
-      JOIN card_cache cc ON w.card_id = cc.id WHERE cc.game = 'pokemon' AND cc.language != 'English' AND cc.id NOT LIKE 'tcgplayer-%'
-    `);
-    const owned = rows.filter(r => idLanguage(r.id));
-    if (owned.length === 0) return;
-    console.log(`Starting TCGdex price update for ${owned.length} unique cards...`);
-    let lastError = null;
-    const fetchOne = async (row) => {
-      const code = idLanguage(row.id);
-      try {
-        return normalizeCard(await fetchFullCard(code, providerId(row.id)), code);
-      } catch (e) {
-        lastError = e;
-        throw e;
+  await runSweep({
+    key: 'tcgdex',
+    force,
+    source: 'tcgdex',
+    notDue: { log: 'Skipping TCGdex price update: already swept within the last 24h.' },
+    failed: (err) => console.error('Error during TCGdex price update:', err.message),
+    price: async () => {
+      const rows = await db.all(cardsToPriceSql(alias => `${alias}.card_id AS id`,
+        `cc.game = 'pokemon' AND cc.language != 'English' AND cc.id NOT LIKE 'tcgplayer-%'`));
+      const owned = rows.filter(r => idLanguage(r.id));
+      if (owned.length === 0) return leftDue();
+      console.log(`Starting TCGdex price update for ${owned.length} unique cards...`);
+      let lastError = null;
+      const fetchOne = async (row) => {
+        const code = idLanguage(row.id);
+        try {
+          return normalizeCard(await fetchFullCard(code, providerId(row.id)), code);
+        } catch (e) {
+          lastError = e;
+          throw e;
+        }
+      };
+      // A first batch with not one answer is TCGdex being down, not a few cards
+      // missing: report it and leave the sweep due, rather than walking every
+      // card into a timeout and then marking a sweep that priced nothing as done
+      // — which skipped a whole interval with no word to anyone.
+      const probe = owned.slice(0, HYDRATE_CONCURRENCY * 2);
+      const fresh = await mapLimited(probe, fetchOne);
+      if (!fresh.length) {
+        throw new Error(`every TCGdex price request failed (${probe.length} cards tried): ${lastError && lastError.message}`);
       }
-    };
-    // A first batch with not one answer is TCGdex being down, not a few cards
-    // missing: report it (the catch below) and leave the sweep due, rather than
-    // walking every card into a timeout and then marking a sweep that priced
-    // nothing as done — which skipped a whole interval with no word to anyone.
-    const probe = owned.slice(0, HYDRATE_CONCURRENCY * 2);
-    const fresh = await mapLimited(probe, fetchOne);
-    if (!fresh.length) {
-      throw new Error(`every TCGdex price request failed (${probe.length} cards tried): ${lastError && lastError.message}`);
-    }
-    fresh.push(...await mapLimited(owned.slice(probe.length), fetchOne));
-    if (fresh.length) await cacheCards(fresh);
-    // The sweep already visits every non-English card owned, which makes it the one
-    // place rows added before English names were learned can catch up. One extra
-    // request each, once: afterwards the row no longer qualifies.
-    await mapLimited(fresh, learnEnglishName);
-    for (const card of fresh) await recordStoredPrice(card.id);
-    await markPricesSwept('tcgdex');
-    console.log(`TCGdex price update complete: ${fresh.length} priced.`);
-  } catch (err) {
-    console.error('Error during TCGdex price update:', err.message);
-    require('./notify').emit({ type: 'price_sweep_failed', source: 'tcgdex', error: err.message });
-  }
+      fresh.push(...await mapLimited(owned.slice(probe.length), fetchOne));
+      if (fresh.length) await cacheCards(fresh);
+      // The sweep already visits every non-English card owned, which makes it the one
+      // place rows added before English names were learned can catch up. One extra
+      // request each, once: afterwards the row no longer qualifies.
+      await mapLimited(fresh, learnEnglishName);
+      for (const card of fresh) await recordStoredPrice(card.id);
+      console.log(`TCGdex price update complete: ${fresh.length} priced.`);
+      return undefined;
+    },
+  });
 }
 
 // Teach a localized row the card's English name, so a collection can be searched in
