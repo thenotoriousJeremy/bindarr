@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { defaultGame } from '../../utils/games';
+import { defaultGameWith } from '../../utils/games';
 import { newDeckDefaults } from './deckHelpers';
 
 // The new-deck form's state. DeckBuilder holds it (rather than the create dialog)
@@ -8,12 +8,12 @@ export function useNewDeckForm() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newDeckName, setNewDeckName] = useState('');
   const [newDeckDesc, setNewDeckDesc] = useState('');
-  const [newDeckGame, setNewDeckGame] = useState(() => defaultGame()); // 'pokemon' | 'mtg'
-  const [newDeckFormat, setNewDeckFormat] = useState(() => newDeckDefaults(defaultGame()).format);
+  const [newDeckGame, setNewDeckGame] = useState(() => defaultGameWith('decks')); // 'pokemon' | 'mtg'
+  const [newDeckFormat, setNewDeckFormat] = useState(() => newDeckDefaults(defaultGameWith('decks')).format);
   const [newDeckCategory, setNewDeckCategory] = useState('Competitive');
   const [newDeckAccentColor, setNewDeckAccentColor] = useState('#eab308');
-  const [newDeckTargetSize, setNewDeckTargetSize] = useState(() => newDeckDefaults(defaultGame()).targetSize);
-  const [newDeckAnyPrinting, setNewDeckAnyPrinting] = useState(() => newDeckDefaults(defaultGame()).anyPrinting);
+  const [newDeckTargetSize, setNewDeckTargetSize] = useState(() => newDeckDefaults(defaultGameWith('decks')).targetSize);
+  const [newDeckAnyPrinting, setNewDeckAnyPrinting] = useState(() => newDeckDefaults(defaultGameWith('decks')).anyPrinting);
   const [newDeckImportText, setNewDeckImportText] = useState('');
   const [newDeckImportFormat, setNewDeckImportFormat] = useState('plain');
   const [showImportDecklistArea, setShowImportDecklistArea] = useState(false);

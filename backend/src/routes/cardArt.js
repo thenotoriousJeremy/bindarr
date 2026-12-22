@@ -1,7 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const cardArt = require('../cardArt');
-const { authenticateToken, requireAdmin } = require('../middleware/auth');
+const { authenticateToken, requireAdmin, artUploadLimiter } = require('../middleware/auth');
 const { sendFileAt } = require('../utils/sendFileAt');
 
 const router = express.Router();
@@ -34,10 +34,24 @@ router.get('/:cardId.png', (req, res) => {
 
 // Everything below changes files on disk. Admin-only: the art is instance-wide
 // and shown to every user (and on public share pages), so a member replacing it
-// would be editing what everybody else sees.
-router.use(authenticateToken, requireAdmin);
+// would be editing what everybody else sees. The one exception is a custom card,
+// whose picture is its creator's to give, like the rest of what they typed.
+async function mayEditArt(req, res, next) {
+  const { cardId } = req.params;
+  if (req.user.role === 'admin' || !cardId.startsWith('custom-')) return requireAdmin(req, res, next);
+  try {
+    const row = await db.get(`SELECT created_by FROM custom_cards WHERE card_id = ?`, [cardId]);
+    if (row && row.created_by === req.user.id) return next();
+  } catch (error) {
+    console.error('Card art permission check failed:', error.message);
+    return res.status(500).json({ error: 'Could not check that card' });
+  }
+  return requireAdmin(req, res, next);
+}
+// Members' uploads are limited, like their binder artwork.
+const limitMembers = (req, res, next) => (req.user.role === 'admin' ? next() : artUploadLimiter(req, res, next));
 
-// The upload's own parser, here behind the admin gate rather than in server.js:
+// The upload's own parser, here behind the permission gate rather than in server.js:
 // this router sits above the /api gate, so a parser there would read anyone's
 // body before they signed in. The image is up to cardArt.MAX_UPLOAD_BYTES, which
 // base64 inflates by a third, and the global 1 MB limit used to refuse anything
@@ -54,7 +68,7 @@ function parseArt(req, res, next) {
 }
 
 // Upload art for a card. Body: { image: "data:image/png;base64,..." }.
-router.post('/:cardId', parseArt, async (req, res) => {
+router.post('/:cardId', authenticateToken, mayEditArt, limitMembers, parseArt, async (req, res) => {
   const { cardId } = req.params;
   if (!cardArt.isValidId(cardId)) {
     return res.status(400).json({ error: 'Invalid card id' });
@@ -82,7 +96,7 @@ router.post('/:cardId', parseArt, async (req, res) => {
 });
 
 // Drop this instance's copy, falling back to bundled art if the repo has some.
-router.delete('/:cardId', (req, res) => {
+router.delete('/:cardId', authenticateToken, mayEditArt, (req, res) => {
   try {
     const removed = cardArt.remove(req.params.cardId);
     if (!removed) return res.status(404).json({ error: 'No uploaded art for this card' });
@@ -92,5 +106,8 @@ router.delete('/:cardId', (req, res) => {
     res.status(500).json({ error: 'Could not remove that art' });
   }
 });
+
+// For test/invariants.test.js, which checks every write goes through it.
+router.mayEditArt = mayEditArt;
 
 module.exports = router;

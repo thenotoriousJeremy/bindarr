@@ -30,7 +30,7 @@ function isAdmin() {
   }
 }
 
-export default function CardArtEditor({ card, hasProviderArt, showToast, onChanged }) {
+export default function CardArtEditor({ card, hasProviderArt, showToast, onChanged, mayEdit = false }) {
   const { t } = useT();
   const index = useCardArtIndex();
   const fileRef = useRef(null);
@@ -42,7 +42,8 @@ export default function CardArtEditor({ card, hasProviderArt, showToast, onChang
   if (!cardId || isDeviceMode()) return null;
 
   const hasCustom = index.has(cardId);
-  const canEdit = isAdmin();
+  // A custom card's creator may too (the server's gate agrees).
+  const canEdit = isAdmin() || mayEdit;
   // Contributing only downloads the public art and opens an issue, so members
   // keep it. With nothing to contribute and no edit rights, a card with no
   // picture says who can add one: silence reads as a removed feature.

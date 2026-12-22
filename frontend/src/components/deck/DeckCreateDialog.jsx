@@ -1,6 +1,6 @@
 import { X, Upload, Zap, Swords, Gamepad2, FolderPlus, FileText, Layers } from 'lucide-react';
 import Modal from '../Modal';
-import { defaultGame, gameOptions, showGamePicker } from '../../utils/games';
+import { defaultGameWith, gameOptionsWith, showGamePickerWith } from '../../utils/games';
 import { formatNames, defaultTargetSize, supportsAnyPrinting } from '../../utils/deckRules';
 import { useT } from '../../utils/i18n';
 import { apiErrorText } from '../../utils/apiError';
@@ -64,7 +64,7 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
         showToast(t('deck.created'));
         setNewDeckName('');
         setNewDeckDesc('');
-        pickNewDeckGame(defaultGame());
+        pickNewDeckGame(defaultGameWith('decks'));
         setNewDeckCategory('Competitive');
         setNewDeckAccentColor('#eab308');
         setNewDeckImportText('');
@@ -116,11 +116,11 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
           
           {/* Game System Selection — hidden when only one game is shown, in
               which case newDeckGame already holds it. */}
-          {showGamePicker() && (
+          {showGamePickerWith('decks') && (
           <div className="form-group">
             <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-strong)', marginBottom: '0.4rem', display: 'block' }}>{t('deck.gameSystem')}</label>
-            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${gameOptions().length}, 1fr)`, gap: '0.75rem' }}>
-              {gameOptions().map(({ value, label }) => {
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${gameOptionsWith('decks').length}, 1fr)`, gap: '0.75rem' }}>
+              {gameOptionsWith('decks').map(({ value, label }) => {
                 const look = GAME_PICKER_LOOK[value] || PLAIN_PICKER_LOOK;
                 const on = newDeckGame === value;
                 const { Icon } = look;

@@ -1,6 +1,6 @@
 import { useT } from '../../utils/i18n';
 import { langName, getLanguagesForGame } from '../../utils/languages';
-import { gameOptions, showGamePicker } from '../../utils/games';
+import { gameOptionsWith, showGamePickerWith } from '../../utils/games';
 import { AutoTuningPanel } from './LiveOverlays';
 import SetFilter from './SetFilter';
 import { SCAN_PROFILES } from './scanConstants';
@@ -48,7 +48,7 @@ export default function ScanSettingsPanel({ settings, camera, onScanLanguage, au
           Card type is a dropdown, not tabs — the list grows (sports, Yu-Gi-Oh)
           and tabs stop fitting. */}
       <div style={{ display: 'flex', gap: '0.5rem' }}>
-        {showGamePicker() && (
+        {showGamePickerWith('scan') && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', flex: 1, minWidth: 0 }}>
             <label htmlFor="scan-card-type" style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
               {t('scan.cardType')}
@@ -60,7 +60,7 @@ export default function ScanSettingsPanel({ settings, camera, onScanLanguage, au
               onChange={(e) => setScanGame(e.target.value)}
               style={{ fontSize: '0.8rem' }}
             >
-              {gameOptions().map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+              {gameOptionsWith('scan').map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
             </select>
           </div>
         )}

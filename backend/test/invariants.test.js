@@ -7,8 +7,8 @@
 //      state until the import routes picked it up.
 //   2. The auth gate order. Only the deliberate public mounts sit above the one
 //      `/api` authenticateToken gate, and each of those guards itself: admin
-//      behind authenticateToken + requireAdmin, card-art's writes behind the
-//      same, shared read-only, and every /api/auth route outside a short public
+//      behind authenticateToken + requireAdmin, card-art's writes behind
+//      authenticateToken + its permission check, shared read-only, and every /api/auth route outside a short public
 //      list carrying authenticateToken.
 //   3. card_cache is written only through utils/cardCache.cacheNormalizedCards.
 //      An INSERT (or INSERT OR REPLACE) anywhere else re-creates rows with every
@@ -167,15 +167,19 @@ check('the admin router authenticates and requires admin before any route', () =
   assert.ok(guards.indexOf(authenticateToken) < guards.indexOf(requireAdmin), 'authenticate before checking the role');
 });
 
-check('card-art: only reads are public, every write is admin-gated', () => {
+// Writes are admin-only but for one case: the creator of a custom card may manage
+// that card's picture. mayEditArt decides it (and falls back to requireAdmin), so
+// every write must pass sign-in and then it, before anything reads the body.
+check('card-art: only reads are public, every write is permission-gated', () => {
   const art = routerAt('/api/card-art');
-  const gate = art.findIndex(l => !l.route && l.handle === requireAdmin);
-  assert.notStrictEqual(gate, -1, 'card-art has no requireAdmin gate');
-  assert.ok(art.slice(0, gate).some(l => !l.route && l.handle === authenticateToken), 'card-art gate must authenticate first');
-  for (const layer of art.slice(0, gate).filter(l => l.route)) {
-    assert.deepStrictEqual(methodsOf(layer.route), ['GET'], `${layer.route.path} is public and not a GET`);
+  const { mayEditArt } = require('../src/routes/cardArt');
+  const writes = art.filter(l => l.route && methodsOf(l.route).some(m => m !== 'GET'));
+  assert.ok(writes.length >= 2, 'card-art upload and delete are expected');
+  for (const layer of writes) {
+    const handles = layer.route.stack.map(l => l.handle);
+    assert.strictEqual(handles[0], authenticateToken, `${layer.route.path} must authenticate first`);
+    assert.strictEqual(handles[1], mayEditArt, `${layer.route.path} must check permission before anything else`);
   }
-  assert.ok(art.slice(gate).some(l => l.route), 'card-art writes are expected below its gate');
 });
 
 // shared also serves binder art, scoped to the share token's owner and container.

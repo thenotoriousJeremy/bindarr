@@ -3,7 +3,7 @@ import { displayName } from '../../utils/languages';
 import ScryfallSyntaxHelp from '../ScryfallSyntaxHelp';
 import Modal from '../Modal';
 import { onActivateKey } from '../../utils/a11y';
-import { gameOptions, showGamePicker } from '../../utils/games';
+import { gameOptionsWith, showGamePickerWith } from '../../utils/games';
 import CardImage from '../CardImage';
 import DeckListActions from '../DeckListActions';
 import { useT } from '../../utils/i18n';
@@ -473,9 +473,9 @@ export default function DeckEditor({
             <div className="glass-panel">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <h3 style={{ fontSize: '0.95rem', color: 'var(--text-strong)', margin: 0 }}>{t('deck.addCardsTitle')}</h3>
-                {showGamePicker() && (
+                {showGamePickerWith('decks') && (
                   <div className="sub-nav-tabs" style={{ margin: 0 }}>
-                    {gameOptions().map(({ value, short }) => (
+                    {gameOptionsWith('decks').map(({ value, short }) => (
                       <button
                         key={value}
                         type="button"

@@ -69,6 +69,8 @@ const API_MOUNTS = [
   // The user's tags and saved collection views: their own data, so the phone too.
   { path: '/api/tags', router: () => require('./tags'), device: 'mount' },
   { path: '/api/views', router: () => require('./views'), device: 'mount' },
+  // Cards typed in by hand: plain SQL, so the phone runs it too.
+  { path: '/api/custom-cards', router: () => require('./customCards'), device: 'mount' },
   { path: '/api/precons', router: () => require('./precons'), device: 'mount' },
   // Price alerts go out through webhooks and mail relays a server reaches.
   { path: '/api/notifications', router: 'notifications', device: 501 },

@@ -99,6 +99,14 @@ export const showGamePicker = () => enabledGames().length > 1;
 // GAMES entries for the enabled games, for rendering a picker.
 export const gameOptions = () => GAMES.filter(g => isGameEnabled(g.value));
 
+// The same, for a picker of something only some games have (decks, scanning).
+export const gameOptionsWith = (feature) => gameOptions().filter(g => hasFeature(g.value, feature));
+export const showGamePickerWith = (feature) => gameOptionsWith(feature).length > 1;
+export const defaultGameWith = (feature) => {
+  const game = defaultGame();
+  return hasFeature(game, feature) ? game : (gameOptionsWith(feature)[0]?.value || LEGACY_GAME);
+};
+
 // Persist the choice. Refuses to hide the last visible game.
 export function setGameEnabled(game, enabled) {
   if (!ALL.includes(game)) return false;

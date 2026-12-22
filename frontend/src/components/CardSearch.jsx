@@ -15,7 +15,9 @@ import { parseRapidEntry, rapidSuffixHints, SUFFIX_NAMES } from '../utils/rapidE
 import { addedUndo, undoToast } from '../utils/undo';
 import { loadStoredUser } from '../utils/storedUser';
 import { langName, isEnglish, displayName, translatedName, setReference, setCode, getLanguagesForGame, isLanguageSupported } from '../utils/languages';
-import { defaultGame, gameOptions, showGamePicker, gameLabel } from '../utils/games';
+import { defaultGame, gameOptions, showGamePicker, gameLabel, hasFeature } from '../utils/games';
+import CustomCardForm from './CustomCardForm';
+import CustomCardActions from './CustomCardActions';
 import CardImage from './CardImage';
 import AddToListSelect from './AddToListSelect';
 import WishlistHeart, { AddSelectedToWishlist } from './WishlistHeart';
@@ -94,6 +96,13 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
   const [rapidLog, setRapidLog] = useState([]);
   const rapidInputRef = useRef(null);
 
+  // Custom cards: the create form, seeded with what was being looked for; the
+  // set of the last one made, so the next starts there; and a count that
+  // re-reads the set suggestions.
+  const [customForm, setCustomForm] = useState(null);
+  const lastCustomSet = useRef('');
+  const [customRound, setCustomRound] = useState(0);
+
   // Filter states
   const [filterRarity, setFilterRarity] = useState('');
   const [filterType, setFilterType] = useState('');
@@ -146,14 +155,15 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
         const seen = new Set();
         setKnownSets(rows
           .filter(s => !s.game || s.game === game)
-          .map(s => ({ code: String(s.id || '').replace(/^mtg-/, ''), name: s.name }))
+          // A custom set is known by its name; its id means nothing to anyone.
+          .map(s => ({ code: game === 'custom' ? s.name : String(s.id || '').replace(/^mtg-/, ''), name: s.name }))
           .filter(s => s.code && !seen.has(s.code) && seen.add(s.code))
           .reverse()); // newest first — that is what people are adding
       })
       .catch(() => {});
     load();
     return () => { cancelled = true; clearTimeout(retry); };
-  }, [game, searchLang]);
+  }, [game, searchLang, customRound]);
 
   // Only the newest search may write results. Without this a slow "pika"
   // answered after a quick "pikachu" and replaced its results; now starting a
@@ -560,6 +570,37 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
     setIsDrawerOpen(true);
   };
 
+  const openCustomForm = () => setCustomForm({
+    name: searching ? query.trim() : '',
+    set_name: setCodeQuery.trim() || lastCustomSet.current,
+    number: searching ? numberQuery.trim() : '',
+    language: langName(searchLang),
+  });
+
+  // A card just made joins the results and goes on to the usual add step,
+  // unless the form stays open for the next one.
+  const onCustomCreated = (card, { another }) => {
+    lastCustomSet.current = card.set_name;
+    setCustomRound((n) => n + 1);
+    setSearching(true);
+    setSearchError(null);
+    setCards((prev) => [card, ...prev.filter((c) => c.id !== card.id)]);
+    if (!another) { setCustomForm(null); openQuickAdd(card); }
+  };
+
+  // The drawer's card was edited (the card) or deleted (null).
+  const onCustomChanged = (card) => {
+    setCustomRound((n) => n + 1);
+    if (card) {
+      setSelectedCard((prev) => (prev ? { ...prev, ...card } : prev));
+      setCards((prev) => prev.map((c) => (c.id === card.id ? { ...c, ...card } : c)));
+    } else {
+      const gone = selectedCard?.id;
+      closeDrawer();
+      setCards((prev) => prev.filter((c) => c.id !== gone));
+    }
+  };
+
   const closeDrawer = () => {
     // A language lookup still running must not reopen the card it was for.
     printingReq.current.cancel();
@@ -716,7 +757,7 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
                 <input
                   type="text"
                   className="input-control"
-                  placeholder={t(game === 'mtg' ? 'search.namePlaceholderMtg' : game === 'riftbound' ? 'search.namePlaceholderRiftbound' : 'search.namePlaceholderPokemon')}
+                  placeholder={t(game === 'custom' ? 'customCard.name' : game === 'mtg' ? 'search.namePlaceholderMtg' : game === 'riftbound' ? 'search.namePlaceholderRiftbound' : 'search.namePlaceholderPokemon')}
                   value={query}
                   onChange={(e) => { setQuery(e.target.value); setSyntaxError(null); }}
                   aria-invalid={syntaxError ? true : undefined}
@@ -770,7 +811,7 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
                 type="text"
                 className="input-control"
                 list="known-set-codes"
-                placeholder={t(game === 'mtg' ? 'search.setsPlaceholderMtg' : game === 'riftbound' ? 'search.setsPlaceholderRiftbound' : 'search.setsPlaceholderPokemon')}
+                placeholder={t(game === 'custom' ? 'customCard.set' : game === 'mtg' ? 'search.setsPlaceholderMtg' : game === 'riftbound' ? 'search.setsPlaceholderRiftbound' : 'search.setsPlaceholderPokemon')}
                 value={setCodeQuery}
                 onChange={(e) => setSetCodeQuery(e.target.value)}
               />
@@ -801,6 +842,12 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
               <Zap size={18} />
               {t(rapidMode ? 'search.rapidOn' : 'search.rapid')}
             </button>
+            {game === 'custom' && (
+              <button type="button" className="btn btn-secondary" onClick={openCustomForm} style={{ flex: '0 1 auto' }}>
+                <Plus size={18} />
+                {t('customCard.createTitle')}
+              </button>
+            )}
           </div>
         </form>
       </div>
@@ -1101,7 +1148,7 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
                   ) : null}
                   <div className="tcg-card-meta">
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '70%' }}>{card.set_name}</span>
-                    <span className="tcg-card-price"><Price value={card.price_trend} currency={card.price_currency} /></span>
+                    {hasFeature(card.game || game, 'prices') && <span className="tcg-card-price"><Price value={card.price_trend} currency={card.price_currency} /></span>}
                   </div>
                 </div>
               </div>
@@ -1137,7 +1184,16 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
           <p role={searchPending ? 'status' : undefined}>
             {searchPending ? t('search.cataloguePending', { game: gameLabel(game) }) : t('search.noQueryMatches')}
           </p>
+          {game === 'custom' && (
+            <button type="button" className="btn btn-primary" onClick={openCustomForm}>
+              <Plus size={16} /> {t('customCard.createTitle')}
+            </button>
+          )}
         </div>
+      )}
+
+      {customForm && (
+        <CustomCardForm initial={customForm} showToast={showToast} onSaved={onCustomCreated} onClose={() => setCustomForm(null)} />
       )}
 
       {/* Drawer Dialog Backdrop */}
@@ -1157,7 +1213,7 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
                   {' '}({selectedCard.set_name}
                   {/* Code only where the set name isn't readable to an English speaker. */}
                   {!isEnglish(selectedCard.language) && setCode(selectedCard) ? ` / ${setCode(selectedCard)}` : ''}
-                  {' • '}#{selectedCard.number})
+                  {selectedCard.number ? ` • #${selectedCard.number}` : ''})
                 </p>
               </div>
               <button type="button" className="btn btn-secondary btn-icon-only" onClick={closeDrawer} aria-label={t('common.close')} style={{ borderRadius: '50%', flexShrink: 0 }}>
@@ -1188,11 +1244,17 @@ function CardSearch({ onAddSuccess, onDataChanged, showToast, setActiveTab }) {
                 </div>
               </div>
               <div style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
+                {hasFeature(drawerGame, 'prices') && (<>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('search.tcgMarketPrice', { printing: printingLabel(t, drawerFinish, drawerGame) })}</div>
                 <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--accent-yellow)', overflow: 'hidden', textOverflow: 'ellipsis' }}><Price value={resolveCardPrice(selectedCard, drawerFinish)} currency={selectedCard.price_currency} /></div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('search.rarityLabel')} <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{selectedCard.rarity}</span></div>
+                </>)}
+                {selectedCard.rarity && <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('search.rarityLabel')} <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{selectedCard.rarity}</span></div>}
               </div>
             </div>
+
+            {drawerGame === 'custom' && (
+              <CustomCardActions key={selectedCard.id} cardId={selectedCard.id} showToast={showToast} onChanged={onCustomChanged} />
+            )}
 
             <form onSubmit={handleSubmit} style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
               {/* Copies per finish in place of one quantity and one finish, so a

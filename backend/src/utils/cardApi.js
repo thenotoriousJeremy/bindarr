@@ -8,6 +8,7 @@
 //   pokemontcgapi-<id>  pokemontcgapi.com
 //   lorcana-<id>        Lorcast
 //   riftbound-<code>    RiftCodex (riftcodexApi has the encoding)
+//   custom-<uuid>       nobody's API: typed in by a user (customApi)
 //   <set>-<number>      pokemontcg.io, and only in that shape (utils/games)
 //   <anything else>     nobody: null, and the caller answers 404
 //
@@ -73,6 +74,7 @@ const PROVIDERS = {
   scryfall: () => scryfallApi,
   lorcast: () => lorcastApi,
   riftcodex: () => require('../riftcodexApi'),
+  custom: () => require('../customApi'),
   tcgcsv: (game) => require('../tcgcsvGameApi').forGame(game),
 };
 const providerOf = (game) => {

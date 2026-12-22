@@ -69,7 +69,7 @@ export default function SealedCatalogPicker({ game, onGameChange, onPick, confir
       <label>{t('sealed.findProduct')}</label>
       <div style={{ display: 'flex', gap: '0.4rem' }}>
         <select className="select-control" value={game} onChange={(e) => onGameChange(e.target.value)} style={{ maxWidth: '140px' }}>
-          {GAMES.map(g => <option key={g.value} value={g.value}>{g.short}</option>)}
+          {GAMES.filter(g => g.marketplaces?.tcgplayer).map(g => <option key={g.value} value={g.value}>{g.short}</option>)}
         </select>
         <input
           className="input-control" value={query}

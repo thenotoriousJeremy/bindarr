@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { defaultGame, isGameEnabled } from '../../utils/games';
+import { defaultGameWith, isGameEnabled, hasFeature } from '../../utils/games';
 import { langName, isLanguageSupported } from '../../utils/languages';
 import { useStableCallback } from '../../utils/useStableCallback';
 import { MIN_FILL, STEADY_FRAMES_NEEDED, SCAN_PROFILES } from './scanConstants';
@@ -53,8 +53,8 @@ export function useScanSettings({ onScanLanguageReset, onCatalogSwitch }) {
   // remembered one has since been hidden.
   const [scanGame, setScanGameState] = useState(() => {
     const saved = localStorage.getItem('scanner_game');
-    if (saved && isGameEnabled(saved)) return saved;
-    return defaultGame() || 'pokemon';
+    if (saved && isGameEnabled(saved) && hasFeature(saved, 'scan')) return saved;
+    return defaultGameWith('scan');
   });
   // Which language of card is being fed in. Card art is language-specific, so
   // this selects which set index the scan is matched against — and it becomes the
@@ -76,7 +76,7 @@ export function useScanSettings({ onScanLanguageReset, onCatalogSwitch }) {
   // than a global search.
   const [scanSetCodes, setScanSetCodesState] = useState(() => {
     const savedGame = localStorage.getItem('scanner_game');
-    const g = (savedGame && isGameEnabled(savedGame)) ? savedGame : (defaultGame() || 'pokemon');
+    const g = (savedGame && isGameEnabled(savedGame) && hasFeature(savedGame, 'scan')) ? savedGame : defaultGameWith('scan');
     const l = localStorage.getItem('scanner_lang') || 'en';
     return (localStorage.getItem(setsKey(g, l)) || '').split(',').map(s => s.trim()).filter(Boolean);
   });

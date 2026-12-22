@@ -15,7 +15,7 @@
 
 const db = require('../db');
 
-const DESCRIBING_ROWS = ['price_history', 'tcgplayer_product', 'notification_price_state'];
+const DESCRIBING_ROWS = ['price_history', 'tcgplayer_product', 'notification_price_state', 'custom_cards'];
 const quoteName = (name) => `"${String(name).replace(/"/g, '""')}"`;
 // Bound parameters per statement: under the 999 older SQLite allows.
 const CHUNK = 400;

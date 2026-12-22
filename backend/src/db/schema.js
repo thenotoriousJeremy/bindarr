@@ -76,6 +76,16 @@ module.exports = {
     )
   `,
 
+  // Who typed in each custom card (customApi.js), which is who may change it.
+  // The card itself is its card_cache row.
+  custom_cards: `
+    CREATE TABLE IF NOT EXISTS custom_cards (
+      card_id TEXT PRIMARY KEY,
+      created_by INTEGER,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `,
+
   sets: `
     CREATE TABLE IF NOT EXISTS sets (
       id TEXT PRIMARY KEY,
