@@ -92,10 +92,13 @@ async function planMove(row, update, userId) {
       printing: update.printing !== undefined ? update.printing : row.printing,
       language: update.language !== undefined ? update.language : row.language,
     });
-    // No room there. The copy stays where it is rather than being pulled out of
-    // its slot into Unsorted; container_full says why it did not move.
-    if (resolved.full) return { isMoving: false, writes: compartmentId !== undefined, target: stays, full: true };
-    return { isMoving: true, writes: true, target: placedAt(resolved, locationId), rejected: !!resolved.rejected };
+    // No room there, or its rules refuse the card. The copy stays where it is
+    // rather than being pulled out of its slot into Unsorted; container_full or
+    // rule_rejected says why it did not move.
+    if (resolved.full || resolved.rejected) {
+      return { isMoving: false, writes: compartmentId !== undefined, target: stays, full: resolved.full, rejected: resolved.rejected };
+    }
+    return { isMoving: true, writes: true, target: placedAt(resolved, locationId) };
   }
   if (compartmentId === undefined) return { isMoving: false, writes: false, target: stays };
   // Goes straight into the row, so it has to be one of the user's own

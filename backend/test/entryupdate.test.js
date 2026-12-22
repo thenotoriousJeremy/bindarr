@@ -322,6 +322,13 @@ async function moving() {
   assert.deepStrictEqual(await where(loose), { location_id: null, compartment_id: null, position: 0 });
   await newEvents();
 
+  // A filed copy the container refuses keeps its slot; the rest of the edit saves.
+  const filedMtg = await copy('mtg-a', { location_id: home.id, compartment_id: home.page, position: 9000 });
+  await ok(filedMtg, { location_id: picky.id, condition: 'Damaged' }, { history_batch: true, rule_rejected: true });
+  assert.deepStrictEqual(await where(filedMtg), { location_id: home.id, compartment_id: home.page, position: 9000 });
+  [event] = await newEvents();
+  assert.deepStrictEqual([event.event, Object.keys(event.changes)], ['edited', ['condition']]);
+
   // No room: the copy stays, the rest of the edit saves, a compartment_id is ignored.
   const locked = await container('Locked', 'Box', { locked: 1 });
   await db.run(`UPDATE locations SET locked = 1 WHERE user_id = ? AND id != ?`, [alice, locked.id]);
