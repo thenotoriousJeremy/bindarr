@@ -9,7 +9,8 @@ const { cacheNormalizedCards } = require('./utils/cardCache');
 const { parseSetList } = require('./utils/setQuery');
 const cardSearchSql = require('./utils/cardSearchSql');
 const { sameNumber } = require('./utils/setCatalogueMatch');
-const { parseCardRow, parseSqliteUtc, recordPrice, shouldSweepPrices, markPricesSwept, WISHLIST_CARDS_SQL } = require('./utils/priceHelpers');
+const { parseCardRow, parseSqliteUtc, recordPrice, shouldSweepPrices, WISHLIST_CARDS_SQL } = require('./utils/priceHelpers');
+const { runSweep } = require('./utils/priceSweeps');
 const { createProviderClient, USER_AGENT } = require('./utils/providerClient');
 
 const BASE = 'https://api.pokemontcgapi.com/v1';
@@ -375,21 +376,17 @@ async function getCardById(id, { refresh = false } = {}) {
 async function updateCollectionPrices() {
   const provider = require('./utils/pokemonProvider');
   if (!hasKey() || await provider.configured() !== provider.POKEMONTCGAPI) return;
-  if (!await shouldSweepPrices('pokemontcgapi')) return;
-  try {
-    const owned = await db.all(`SELECT id FROM card_cache WHERE id LIKE 'pokemontcgapi-%'
-      AND id IN (SELECT card_id FROM collection UNION SELECT card_id FROM deck_cards UNION ${WISHLIST_CARDS_SQL})
-      AND (price_trend IS NULL OR last_updated IS NULL OR last_updated <= datetime('now', '-${PRICE_AGE_DAYS} days'))`);
-    if (!owned.length) {
-      await markPricesSwept('pokemontcgapi');
-      return;
-    }
-    await refreshPrices(owned.map(c => c.id));
-    await markPricesSwept('pokemontcgapi');
-  } catch (error) {
-    console.warn('pokemontcgapi price refresh:', error.message);
-    require('./notify').emit({ type: 'price_sweep_failed', source: 'pokemontcgapi', error: error.message });
-  }
+  await runSweep({
+    key: 'pokemontcgapi',
+    source: 'pokemontcgapi',
+    failed: (error) => console.warn('pokemontcgapi price refresh:', error.message),
+    price: async () => {
+      const owned = await db.all(`SELECT id FROM card_cache WHERE id LIKE 'pokemontcgapi-%'
+        AND id IN (SELECT card_id FROM collection UNION SELECT card_id FROM deck_cards UNION ${WISHLIST_CARDS_SQL})
+        AND (price_trend IS NULL OR last_updated IS NULL OR last_updated <= datetime('now', '-${PRICE_AGE_DAYS} days'))`);
+      if (owned.length) await refreshPrices(owned.map(c => c.id));
+    },
+  });
 }
 
 // Price these cards now, in bounded OR groups: they stay under the query

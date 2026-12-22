@@ -408,7 +408,7 @@ async function report(plan) {
   for (const r of [...plan.storage.locations, ...plan.storage.compartments]) {
     for (const id of idMap.storageSetIds(r.fixed_slots, [r.rule_config])) namedInStorage.add(id.toLowerCase());
   }
-  const days = Math.ceil((Date.parse(`${pokemonProvider.POKEMONTCG_SUNSET}T00:00:00Z`) - Date.now()) / 86400000);
+  const days = Math.ceil((Date.parse(`${pokemonProvider.POKEMONTCG_SUNSET}T00:00:00Z`) - pokemonProvider.clock.now()) / 86400000);
   return {
     plan_id: plan.id,
     generated_at: new Date(plan.at).toISOString(),
@@ -1017,7 +1017,9 @@ async function undoInTransaction(run) {
     out.storage = await undoStorage(runId);
     const current = await pokemonProvider.configured();
     out.restored_provider = false;
-    if (run.previous_provider && run.previous_provider !== run.target_provider && current === run.target_provider) {
+    // Never back to a provider that has closed: the cards go back to its ids, the setting stays.
+    const gone = run.previous_provider === pokemonProvider.POKEMONTCG && pokemonProvider.pokemontcgClosed();
+    if (run.previous_provider && !gone && run.previous_provider !== run.target_provider && current === run.target_provider) {
       await db.run(`UPDATE app_settings SET pokemon_provider = ? WHERE id = 1`, [run.previous_provider]);
       out.restored_provider = true;
     }
@@ -1074,24 +1076,41 @@ async function revert(runId = null) {
 
 // --- status ----------------------------------------------------------------------
 
-// Cheap enough for every Admin and Dashboard load: local queries only, no provider.
-async function status() {
-  const configured = await pokemonProvider.configured();
+// The pokemontcg.io ids still in use, by everyone or by one account: the copies,
+// the deck rows, and how many of those cards TCGCSV does not price (the only
+// source left for them once pokemontcg.io has closed).
+async function legacyCards(userId = null) {
+  const mine = userId === null ? [] : [userId];
   const rows = await db.all(`SELECT c.card_id AS id, c.user_id, COUNT(*) AS n FROM collection c
       JOIN card_cache cc ON cc.id = c.card_id
      WHERE cc.game = 'pokemon' AND c.card_id NOT LIKE 'tcgdex-%' AND c.card_id NOT LIKE 'pokemontcgapi-%' AND c.card_id NOT LIKE 'tcgplayer-%'
-     GROUP BY c.card_id, c.user_id`);
+       ${userId === null ? '' : 'AND c.user_id = ?'}
+     GROUP BY c.card_id, c.user_id`, mine);
   const decks = await db.all(`SELECT dc.card_id AS id, COUNT(*) AS n FROM deck_cards dc JOIN decks d ON d.id = dc.deck_id
      WHERE COALESCE(d.game, 'pokemon') = 'pokemon' AND dc.card_id NOT LIKE 'tcgdex-%' AND dc.card_id NOT LIKE 'pokemontcgapi-%' AND dc.card_id NOT LIKE 'tcgplayer-%'
-     GROUP BY dc.card_id`);
+       ${userId === null ? '' : 'AND d.user_id = ?'}
+     GROUP BY dc.card_id`, mine);
   const legacy = rows.filter(r => idMap.isLegacyId(r.id));
   const legacyDecks = decks.filter(r => idMap.isLegacyId(r.id));
   const ids = new Set([...legacy.map(r => r.id), ...legacyDecks.map(r => r.id)]);
+  const priced = await selectIn(`SELECT id FROM card_cache WHERE price_source IN ('tcgcsv', 'tcgcsv-en') AND id IN ({in})`, [...ids]);
+  return { legacy, legacyDecks, ids, unpriced: ids.size - priced.length };
+}
+
+// Cheap enough for every Admin and Dashboard load: local queries only, no provider.
+async function status() {
+  const configured = await pokemonProvider.configured();
+  const { legacy, legacyDecks, ids, unpriced } = await legacyCards();
+  const switchedAt = await require('./utils/pokemontcgShutdown').switchedAt();
   const runs = await db.all(`SELECT * FROM pokemon_id_migration_runs ORDER BY id DESC LIMIT 5`);
-  const days = Math.ceil((Date.parse(`${pokemonProvider.POKEMONTCG_SUNSET}T00:00:00Z`) - Date.now()) / 86400000);
+  const days = Math.ceil((Date.parse(`${pokemonProvider.POKEMONTCG_SUNSET}T00:00:00Z`) - pokemonProvider.clock.now()) / 86400000);
   return {
     sunset: pokemonProvider.POKEMONTCG_SUNSET,
     days_left: Math.max(0, days),
+    closed: pokemonProvider.pokemontcgClosed(),
+    switched_at: switchedAt,
+    // The panel says so for a month even when no card is left to renumber.
+    switched_recently: !!switchedAt && pokemonProvider.clock.now() - Date.parse(switchedAt) < 30 * 86400000,
     configured_provider: configured,
     target_provider: pokemonProvider.migrationTarget(configured),
     pending: {
@@ -1099,6 +1118,7 @@ async function status() {
       collection_rows: legacy.reduce((n, r) => n + r.n, 0),
       deck_rows: legacyDecks.reduce((n, r) => n + r.n, 0),
       users: new Set(legacy.map(r => r.user_id)).size,
+      unpriced,
     },
     running: busy,
     follow_up: followUpState(),
@@ -1116,4 +1136,4 @@ function _reset() {
   listingCache.clear();
 }
 
-module.exports = { preview, apply, revert, status, idle, cardIdColumns, rekeyCatalogIds, _reset, PLAN_TTL_MS };
+module.exports = { preview, apply, revert, status, legacyCards, idle, cardIdColumns, rekeyCatalogIds, _reset, PLAN_TTL_MS };

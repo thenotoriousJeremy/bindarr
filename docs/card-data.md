@@ -26,13 +26,29 @@ Choose the provider under **Admin → Instance Settings**.
 | --- | --- | --- |
 | TCGdex (default) | All | None |
 | pokemontcgapi.com | English, Japanese, Simplified Chinese; other languages use TCGdex | `POKEMONTCGAPI_KEY` (required) |
-| pokemontcg.io | English; other languages use TCGdex | Shuts down **1 March 2027**. Offered only to installs already on it. |
+| pokemontcg.io | English; other languages use TCGdex | Shuts down **1 March 2027**. Offered only to installs already on it, until then. |
 
 Cards TCGdex doesn't have (about 6,000 English cards such as World Championship decks, Prize Pack and League promos, and most Japanese sets) come from TCGplayer's catalogue instead, with TCGplayer prices.
 
+### When pokemontcg.io closes
+
+From 1 March 2027 (00:00 UTC) Bindarr never asks pokemontcg.io anything. An install still set to it switches to TCGdex by itself, when the date passes or when it next starts, and admins are told (notification and the Admin panel). Nothing is renumbered.
+
+Cards that still have pokemontcg.io ids:
+
+| What | After the date |
+| --- | --- |
+| Collection, decks, wishlists, trades, opening a card | Unchanged, from the cached card. Its details are no longer refreshed. |
+| Prices | TCGCSV keeps pricing the ones it can match by set and number. The others keep their last price. |
+| Pictures | TCGplayer's picture where TCGCSV can place the card. The others keep their old address, which may stop loading. |
+| Set pages | Counted as owned. Set pickers can list a set twice, once per numbering. |
+| Imports | Cards are matched by set and number on TCGdex. |
+| Scanning | New scans file cards under TCGdex ids. |
+| Restoring a backup file on another install | Old-numbered cards can't be looked up and are skipped. Migrate first. |
+
 ### Moving off pokemontcg.io
 
-Cards collected while pokemontcg.io was the provider keep its ids (`sv1-1`), and those stop working when it shuts down. While any remain, **Admin** shows a migration panel:
+Cards collected while pokemontcg.io was the provider keep its ids (`sv1-1`), and nothing can look those up once it has shut down. While any remain, **Admin** shows a migration panel:
 
 1. **Preview migration** matches each card to the new provider by set and number, checked against name and TCGplayer product. It changes nothing.
 2. **Migrate** takes a backup, then moves collection, decks, price history and every other reference in one transaction, and switches the provider to TCGdex.

@@ -33,7 +33,8 @@ const games = require('./utils/games');
 const tcgcsv = require('./tcgcsvApi');
 const { productImageUrl } = require('./utils/tcgcsvSlim');
 const { cacheNormalizedCards } = require('./utils/cardCache');
-const { parseCardRow, recordPrice, shouldSweepPrices, markPricesSwept } = require('./utils/priceHelpers');
+const { parseCardRow, recordPrice } = require('./utils/priceHelpers');
+const { runSweep } = require('./utils/priceSweeps');
 const { parseSetList, setSqlFilter } = require('./utils/setQuery');
 const cardSearchSql = require('./utils/cardSearchSql');
 
@@ -466,46 +467,56 @@ function embedImageUrl(url) {
 // date (one bundle request per kind that changed), rewrite what moved, and record
 // a history point for each owned or decked card.
 async function updateCollectionPrices(force = false) {
-  const active = await activated();
   // The Pokémon cards TCGdex lacks (pokemonTcgplayer.js) are TCGplayer catalogue
   // rows too, kept current by the same daily pass.
   const pokemonFallback = require('./pokemonTcgplayer');
-  const fallbackLangs = await pokemonFallback.activeLanguages();
-  if (!active.length && !fallbackLangs.length) return { priced: 0, skipped: 'no game activated' };
-  if (!force && !(await shouldSweepPrices('tcgcsvgames'))) return { priced: 0, skipped: 'not due' };
-  await tcgcsv.syncIfUpdatedSafely('TCGplayer-catalogue game prices');
-  let priced = 0;
-  if (fallbackLangs.length) {
-    try {
-      priced += (await pokemonFallback.refresh()).cards || 0;
-      const owned = await db.all(
-        `SELECT DISTINCT cc.id, cc.price_trend FROM card_cache cc
-          WHERE cc.id LIKE 'tcgplayer-%' AND cc.price_trend > 0
-            AND cc.id IN (SELECT card_id FROM collection UNION SELECT card_id FROM deck_cards)`
-      );
-      for (const c of owned) await recordPrice(c.id, c.price_trend);
-    } catch (e) {
-      console.warn(`Pokémon TCGplayer-only price refresh failed: ${e.message}`);
-    }
-  }
-  for (const game of active) {
-    try {
-      const r = await refreshCatalogue(game);
-      priced += r.prices || 0;
-      const owned = await db.all(
-        `SELECT DISTINCT cc.id, cc.price_trend FROM card_cache cc
-          WHERE cc.game = ? AND cc.price_trend > 0
-            AND cc.id IN (SELECT card_id FROM collection UNION SELECT card_id FROM deck_cards)`,
-        [game]
-      );
-      for (const c of owned) await recordPrice(c.id, c.price_trend);
-    } catch (e) {
-      console.warn(`${game}: price refresh failed: ${e.message}`);
-      require('./notify').emit({ type: 'price_sweep_failed', source: game, error: e.message });
-    }
-  }
-  await markPricesSwept('tcgcsvgames');
-  return { priced };
+  // No `source`: each game below reports its own failure, so one cannot stop the
+  // others or leave the sweep due.
+  return runSweep({
+    key: 'tcgcsvgames',
+    force,
+    nothing: { priced: 0, skipped: 'no game activated' },
+    notDue: { result: { priced: 0, skipped: 'not due' } },
+    prepare: async () => {
+      const active = await activated();
+      const fallbackLangs = await pokemonFallback.activeLanguages();
+      return active.length || fallbackLangs.length ? { active, fallbackLangs } : null;
+    },
+    price: async ({ active, fallbackLangs }) => {
+      await tcgcsv.syncIfUpdatedSafely('TCGplayer-catalogue game prices');
+      let priced = 0;
+      if (fallbackLangs.length) {
+        try {
+          priced += (await pokemonFallback.refresh()).cards || 0;
+          const owned = await db.all(
+            `SELECT DISTINCT cc.id, cc.price_trend FROM card_cache cc
+              WHERE cc.id LIKE 'tcgplayer-%' AND cc.price_trend > 0
+                AND cc.id IN (SELECT card_id FROM collection UNION SELECT card_id FROM deck_cards)`
+          );
+          for (const c of owned) await recordPrice(c.id, c.price_trend);
+        } catch (e) {
+          console.warn(`Pokémon TCGplayer-only price refresh failed: ${e.message}`);
+        }
+      }
+      for (const game of active) {
+        try {
+          const r = await refreshCatalogue(game);
+          priced += r.prices || 0;
+          const owned = await db.all(
+            `SELECT DISTINCT cc.id, cc.price_trend FROM card_cache cc
+              WHERE cc.game = ? AND cc.price_trend > 0
+                AND cc.id IN (SELECT card_id FROM collection UNION SELECT card_id FROM deck_cards)`,
+            [game]
+          );
+          for (const c of owned) await recordPrice(c.id, c.price_trend);
+        } catch (e) {
+          console.warn(`${game}: price refresh failed: ${e.message}`);
+          require('./notify').emit({ type: 'price_sweep_failed', source: game, error: e.message });
+        }
+      }
+      return { priced };
+    },
+  });
 }
 
 // What utils/cardApi.PROVIDERS hands out per game: the provider surface every

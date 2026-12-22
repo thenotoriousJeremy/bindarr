@@ -61,7 +61,7 @@ backend/
       npz.js               Minimal .npz reader, for the published (not locally built) catalogs
       pokemonProvider.js   The single Pokémon provider decision for this language
       languages.js         Language code/name resolution
-      priceSweeps.js       The ordered price-sweep list and its sequential, single-flight runner
+      priceSweeps.js       The steps every price sweep takes, the ordered list and its single-flight runner
       shutdown.js          SIGTERM/SIGINT: close listeners, stop jobs, bounded wait, close SQLite
       staticCache.js       Cache headers for frontend/dist (hashed assets/ immutable, the rest revalidated)
       syncJobs.js          Set sync and the price-sweep entry point, shared by server.js and embedded/
@@ -483,8 +483,18 @@ currencies, quota backoff and cache fallback. No live key is needed by the tests
 
 #### Migrating pokemontcg.io card ids
 
-pokemontcg.io shuts down on `pokemonProvider.POKEMONTCG_SUNSET` (1 March 2027),
-and `cardApi` cannot translate its ids: a provider switch leaves every owned row
+pokemontcg.io shuts down on `pokemonProvider.POKEMONTCG_SUNSET` (1 March 2027).
+From then `decide()`/`configured()` answer TCGdex whatever is stored, `tcgApi`
+answers from the cache and its client refuses to send (all read
+`pokemonProvider.clock`, which tests move), and `utils/pokemontcgShutdown`
+(boot, an hourly scheduler job, the phone's launch and upkeep) rewrites a stored
+`pokemontcg` setting once, records it in `job_runs` (`pokemontcg-auto-switch`),
+runs the same `followProviderSwitch` as Settings, emits `pokemontcg_closed` to
+admins and gives old cards TCGplayer art where TCGCSV can place them. It never
+renumbers. The pokemontcg.io client, its branches and that module are to be
+removed after the date.
+
+`cardApi` cannot translate pokemontcg.io ids: a provider switch leaves every owned row
 on them. `pokemonMigration.js` is the one-off, admin-triggered move
 (`/api/admin/pokemon-migration/{status,preview,apply,revert}`, mounted inside
 `routes/admin.js`). The target is `pokemonProvider.migrationTarget(setting)`:
@@ -1194,7 +1204,7 @@ only `decks.checked_out` changes.
 
 - **Backend has no auto-reload** in production/local `node src/server.js`; restart it after backend changes so new routes/data load. Frontend uses Vite HMR.
 - **SQLite runs in WAL mode** — checkpoint/stop before file-level backups so `-wal`/`-shm` are flushed. A clean stop (SIGTERM/SIGINT) closes the connection, which does the checkpoint. `synchronous` is `NORMAL` there, so commits do not wait for the disk: after a power cut the last few may be missing, but the file is never damaged. Where WAL is not in force (`db/connection.js` asks) SQLite's own `FULL` stays.
-- **Background work goes in `server.js`'s scheduler job list**, not a new `setInterval`: an in-memory timer resets on every restart. A new price provider is one `utils/priceSweeps.js` entry plus its `SWEEP_COLUMN` key (`test/pricesweeplist.test.js` holds the two together).
+- **Background work goes in `server.js`'s scheduler job list**, not a new `setInterval`: an in-memory timer resets on every restart. A new price provider is one `utils/priceSweeps.js` entry plus its `SWEEP_COLUMN` key (`test/pricesweeplist.test.js` holds the two together). Its `updateCollectionPrices` runs through `runSweep` (due, mark, failure report), with `cardsToPriceSql` and `priceOneByOne` where they fit; `test/pricesweepsteps.test.js` pins each provider's requests, rows and logs.
 - **Everything is game-scoped** (the values in `shared/games.json`); new card fields must be threaded through every provider's normalization, and a new game is a registry entry first.
 - **`position = slot * 1000`** is the single source of truth for slot order; never assume packed array index equals slot.
 - **Scanning needs a catalog**: the two ONNX models identify nothing on their own, and there is no second matcher to fall back to. `/api/scan-match` answers `503 notBuilt` with the fix in the message rather than an empty candidate list, which reads to the user as "your card could not be identified". A catalog is per (game, language) and only as complete as the provider's data for that language.

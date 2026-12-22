@@ -392,7 +392,13 @@ async function step(name, fn) {
 // scanning or for other machines (catalog warm-up, session purge, server backups).
 // Never awaited by a request: the app is usable while the set lists download.
 // Stacked rows are split by initDb itself (db.splitStackedRows), as on a server.
+// pokemontcg.io closing (utils/pokemontcgShutdown), as the server's boot and job.
+function pokemontcgShutdown() {
+  return background('pokemontcg.io shutdown', () => require('../utils/pokemontcgShutdown').afterPokemontcgCloses());
+}
+
 async function warmUp() {
+  await step('pokemontcg.io shutdown', pokemontcgShutdown);
   await step('set refresh', refreshSets);
   await step('set check', dailySetCheck);
   await step('TCGCSV sync', weeklyTcgcsv);
@@ -435,6 +441,7 @@ function startBackground() {
   // The weekly TCGCSV sync and the daily trash purge keep their clocks in
   // device_state, for an app left open across days.
   every(HOUR, () => step('upkeep', async () => {
+    await pokemontcgShutdown();
     await dailySetCheck();
     await weeklyTcgcsv();
     await dailyTrashPurge();

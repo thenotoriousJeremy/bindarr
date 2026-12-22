@@ -10,9 +10,10 @@ import { useT } from '../utils/i18n';
 // (share links, which nothing can follow to a phone) and pokemontcgapi.com,
 // whose key is server configuration.
 function InstanceSettings({ showToast, deviceMode = false }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const [publicBaseUrl, setPublicBaseUrl] = useState('');
   const [pokemonProvider, setPokemonProvider] = useState('tcgdex');
+  const [pokemontcg, setPokemontcg] = useState({ closed: false, switchedAt: null });
   const [mtgPriceSource, setMtgPriceSource] = useState('tcgplayer');
   const [priceRefreshDays, setPriceRefreshDays] = useState(1);
   const [sealedTcgExtra, setSealedTcgExtra] = useState(false);
@@ -22,6 +23,7 @@ function InstanceSettings({ showToast, deviceMode = false }) {
   const applySettings = (data) => {
     setPublicBaseUrl(data.public_base_url || '');
     setPokemonProvider(data.pokemon_provider || 'tcgdex');
+    setPokemontcg({ closed: !!data.pokemontcg_closed, switchedAt: data.pokemontcg_switched_at || null });
     setMtgPriceSource(data.mtg_price_source || 'tcgplayer');
     setPriceRefreshDays(data.price_refresh_days ?? 1);
     setSealedTcgExtra(!!data.sealed_tcg_extra_enabled);
@@ -127,7 +129,9 @@ function InstanceSettings({ showToast, deviceMode = false }) {
             {pokemonProvider === 'pokemontcg' && <option value="pokemontcg">{t('admin.providerPokemontcg')}</option>}
           </select>
           <p style={{ margin: '0.4rem 0 0', fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-            {t(pokemonProvider === 'pokemontcgapi' ? 'admin.pokemontcgapiHint' : 'admin.pokemonProviderHint')}
+            {t(pokemonProvider === 'pokemontcgapi' ? 'admin.pokemontcgapiHint'
+              : pokemontcg.closed ? 'admin.pokemonProviderHintClosed' : 'admin.pokemonProviderHintDated')}
+            {pokemontcg.switchedAt && ` ${t('migration.autoSwitched', { date: new Date(pokemontcg.switchedAt).toLocaleDateString(locale) })}`}
           </p>
         </div>
         {/* Which marketplace Magic prices are read from first (#93). Scryfall

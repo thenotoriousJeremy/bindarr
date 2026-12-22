@@ -69,7 +69,7 @@ Node reads it once at startup, so it must be in the container's environment, not
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `POKEMONTCGAPI_KEY` | | Key for the optional pokemontcgapi.com Pokémon provider. See [Card data](card-data.md#pokémon). |
-| `POKEMON_TCG_API_KEY` | | Only for installs still on pokemontcg.io, which shuts down on 1 March 2027. |
+| `POKEMON_TCG_API_KEY` | | Only for installs still on pokemontcg.io. Ignored from 1 March 2027, when it shuts down. |
 | `TCGCSV_BASE_URL` | the project's mirror | Where TCGplayer data comes from. See [the TCGCSV mirror](card-data.md#the-tcgcsv-mirror). Don't point it at tcgcsv.com. |
 | `RIFTCODEX_BASE_URL` | `https://api.riftcodex.com` | Riftbound card data. |
 | `CV_MODEL_DIR` | `/app/database/models` in Docker | Scan models and catalogs. Must be persistent storage. |
