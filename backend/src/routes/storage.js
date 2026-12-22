@@ -478,7 +478,7 @@ router.post('/locations/:id/compartments', async (req, res) => {
     // longer held the other.
     const created = await db.withTransaction(async () => {
       const existing = await loadCompartmentOrder(id);
-      const defaultCapacity = existing.length > 0 ? existing[existing.length - 1].capacity : (loc.type === 'Binder' ? 9 : 400);
+      const defaultCapacity = existing.length > 0 ? existing[existing.length - 1].capacity : defaultCompartmentPlan(loc.type).capacity;
       const targetCapacity = Math.max(1, parseInt(capacity, 10) || defaultCapacity);
       const { insertAt } = await resolveCompartmentInsertPosition(id, before_id, after_id, idx);
       const insertResult = await db.run(`INSERT INTO compartments (location_id, idx, capacity) VALUES (?, ?, ?)`, [id, 1000000, targetCapacity]);

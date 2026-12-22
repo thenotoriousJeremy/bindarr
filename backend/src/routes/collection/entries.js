@@ -6,7 +6,7 @@ const pokeinvestApi = require('../../pokeinvestApi');
 const { GRADED_PRICE_PROVIDERS, readGradedPriceProvider } = require('../../../../shared/gradedPriceProviders.mjs');
 const { searchLimiter } = require('../../middleware/auth');
 const { resolveCardPrice, parseCardRow, copyValue, valuationOf } = require('../../utils/priceHelpers');
-const { compartmentLabel } = require('../../utils/compartmentSort');
+const { compartmentLabel, isBinderType } = require('../../utils/compartmentSort');
 const { checkedOutAllocation } = require('../../utils/collectionHelpers');
 const { trashEntries } = require('../../utils/collectionTrash');
 const { updateEntry } = require('./updateEntry');
@@ -322,7 +322,7 @@ function formatCollectionRows(rows, alloc, grid, valuation) {
       ? compartmentLabel({ idx: row.compartment_idx, label: row.compartment_label }, row.location_type)
       : null;
     card.sub_location = row.compartment_id
-      ? `${row.location_type === 'Binder' ? 'Page' : 'Row'} ${row.compartment_idx}`
+      ? `${isBinderType(row.location_type) ? 'Page' : 'Row'} ${row.compartment_idx}`
       : '';
     return card;
   });

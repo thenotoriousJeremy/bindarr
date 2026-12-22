@@ -10,8 +10,10 @@ const fs = require('fs');
 const http = require('http');
 const assert = require('assert');
 
-const tmpDb = path.join(os.tmpdir(), `bindarr-custompockets-${process.pid}.db`);
-process.env.DB_PATH = tmpDb;
+// A folder of its own: the upgrade case below leaves a pre-upgrade snapshot in it.
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'bindarr-custompockets-'));
+process.env.DB_PATH = path.join(scratch, 'pockets.db');
+delete process.env.BACKUP_DIR;
 delete process.env.DEFAULT_ADMIN_PASSWORD;
 
 const express = require('express');
@@ -25,9 +27,7 @@ let userId;
 async function cleanup() {
   if (server && server.listening) await new Promise(resolve => server.close(resolve));
   await new Promise(resolve => { try { db.dbConnection.close(() => resolve()); } catch { resolve(); } });
-  for (const suffix of ['', '-wal', '-shm']) {
-    try { fs.unlinkSync(tmpDb + suffix); } catch { /* already gone */ }
-  }
+  fs.rmSync(scratch, { recursive: true, force: true });
 }
 
 function startApp() {
@@ -129,6 +129,11 @@ async function gapsAndAdds(type) {
   const again = await ok('POST', '/collection', { card_id: await card('Delta'), location_id: b.id });
   assert.strictEqual((await at(again.id)).pocket, 1, `${type}: the freed pocket is handed out again`);
   assert.strictEqual((await at(far)).pocket, 2);
+  // Both kinds of binder have pages, and a first page is the kind's own size.
+  const rows = (await ok('GET', `/collection?location_id=${b.id}`)).filter(r => r.entry_id === far);
+  assert.deepStrictEqual(rows.map(r => [r.sub_location, r.compartment_display_label]), [['Page 2', 'Page 2']], `${type}: pages, not rows`);
+  const bare = (await db.run(`INSERT INTO locations (name, type, user_id) VALUES ('Bare', ?, ?)`, [type, userId])).lastID;
+  assert.strictEqual((await ok('POST', `/locations/${bare}/compartments`, {})).capacity, type === 'Binder' ? 9 : 4, `${type}: a first page`);
   console.log(`PASS: ${type}: gaps stay, new cards take empty pockets, nothing already filed moves`);
 }
 
