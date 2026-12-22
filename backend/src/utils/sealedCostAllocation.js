@@ -2,13 +2,16 @@ const db = require('../db');
 const { splitPrice } = require('./splitPrice');
 const { productCardCount, templateCardCount } = require('./sealedContents');
 const { getOwnedUnit } = require('./sealedOwnership');
+const { convert, pickUnit } = require('./fx');
+const fxRates = require('../fxRates');
 
 async function allocateSealedUnitCost(unitId, userId, total, method = 'equal') {
   const source = await getOwnedUnit(userId, unitId);
   if (!source) return { linkedRows: [], cardCount: 0, componentCount: 0 };
 
   const linkedRows = await db.all(
-    `SELECT c.id, c.quantity, COALESCE(cc.price_trend, 0) AS price FROM collection c
+    `SELECT c.id, c.quantity, COALESCE(cc.price_trend, 0) AS price,
+            COALESCE(cc.price_currency, 'USD') AS currency FROM collection c
        LEFT JOIN card_cache cc ON cc.id = c.card_id
       WHERE c.sealed_unit_id = ? AND c.user_id = ?`,
     [unitId, userId]
@@ -61,8 +64,14 @@ async function allocateSealedUnitCost(unitId, userId, total, method = 'equal') {
     ? Math.round(totalPrice * cardCount / allocationCardCount * 100) / 100
     : totalPrice;
   if (linkedRows.length) {
+    // The weights in one currency, at the day's rate, as a sale's total is split
+    // (routes/externalTransfers.js): 10 EUR is not worth the same as 10 USD. Without
+    // a rate they are compared as quoted.
+    const fx = await fxRates.latestRates();
+    const unit = pickUnit(new Set(linkedRows.filter(row => row.price > 0).map(row => row.currency)), 'USD', fx);
     const copyPrices = linkedRows.flatMap(row =>
-      Array(Math.max(1, Number(row.quantity) || 1)).fill(row.price || 0));
+      Array(Math.max(1, Number(row.quantity) || 1))
+        .fill((unit ? convert(row.price, row.currency, unit, fx) : null) ?? row.price));
     const copyShares = splitPrice(copyPrices, cardTotal, method);
     let copyOffset = 0;
     for (let i = 0; i < linkedRows.length; i++) {
