@@ -240,7 +240,7 @@ export default function PokemonMigrationBanner({ showToast, onProviderChanged })
     setBusy(null);
   };
 
-  if (!status) return null;
+  if (!status?.pending) return null; // the demo has no answer to this
   const lastRun = (status.runs || []).find(r => !r.reverted_at) || null;
   if (!status.pending.ids && !following && !lastRun && !report && !status.switched_recently) return null;
   const target = providerName(t, status.target_provider);

@@ -66,7 +66,7 @@ window.fetch = (input, opts = {}) => {
   // views render instead of crashing. List-ish paths get [], everything else {}.
   if (method === 'GET') {
     if (path === '/api/notes') return Promise.resolve(json({ notes: [] }));
-    const listish = /\/(collection|locations|decks|sets|search|users|compartments|notes)/.test(path);
+    const listish = /\/(collection|locations|decks|sets|search|users|compartments|notes|lists|tags)/.test(path);
     return Promise.resolve(json(listish ? [] : {}));
   }
   return Promise.resolve(json({ message: 'Demo mode: changes are not saved.' }));

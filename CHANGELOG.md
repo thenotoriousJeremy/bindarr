@@ -43,6 +43,7 @@ release also carries fuller notes on its
 - **Adding a sealed purchase on a phone shows the Search button**, which was outside the dialog.
 - **A card's condition is no longer cut off when you pick cards for a trade.**
 - **The current step of a new container can be read in the light theme.**
+- **The public demo opens on the sample collection** instead of the setup wizard, and its Lists and Admin tabs no longer crash.
 
 ### For developers
 - Every request handler ends the same way (`utils/route.js`), the eight price updaters share their steps (`utils/priceSweeps.js`), and database setup, the card update, bulk edits, Storage and Settings are split into named parts.
