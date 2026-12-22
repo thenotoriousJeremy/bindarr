@@ -44,4 +44,19 @@ export default [
   },
   // Node scripts written as CommonJS.
   { files: ['**/*.cjs'], languageOptions: { sourceType: 'commonjs' } },
+  {
+    // Requests go through utils/request.js, which drops an answer that arrives
+    // after a newer one and turns a failed request into an error with the
+    // server's message. The bare calls from before this rule are counted per file
+    // in eslint-suppressions.json. Converting one means running
+    // `npm run lint:prune` to lower its file's count, which can never go back up.
+    files: ['src/**/*.{js,jsx}'],
+    ignores: ['src/**/*.test.js', 'src/utils/request.js', 'src/sw/**', 'src/device/**', 'src/demo/**'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: "CallExpression[callee.name='fetch'], CallExpression[callee.object.name=/^(window|globalThis|self)$/][callee.property.name='fetch']",
+        message: 'Load data with useApi, or call fetchJson/sendJson from utils/request.js. If the answer is not JSON (a file, an image), disable this rule for that line and say so.',
+      }],
+    },
+  },
 ];

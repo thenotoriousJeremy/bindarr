@@ -12,6 +12,7 @@
     "predev": "node scripts/copy-ort.mjs && node scripts/build-device-backend.mjs",
     "build": "vite build",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
+    "lint:prune": "eslint . --prune-suppressions",
     "check:locales": "node scripts/check-locales.mjs",
     "locales:reviewed": "node scripts/locales-reviewed.mjs",
     "preview": "vite preview",

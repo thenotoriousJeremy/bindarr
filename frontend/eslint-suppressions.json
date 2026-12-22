@@ -1,0 +1,272 @@
+{
+  "src/App.jsx": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "src/components/AddToDeckSelect.jsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/AddToListSelect.jsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/AdminPanel.jsx": {
+    "no-restricted-syntax": {
+      "count": 10
+    }
+  },
+  "src/components/BinderArtworkEditor.jsx": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "src/components/BulkEditDialog.jsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/CameraScanner.jsx": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "src/components/CardArtEditor.jsx": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "src/components/CardImage.jsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/CardInspectorModal.jsx": {
+    "no-restricted-syntax": {
+      "count": 18
+    }
+  },
+  "src/components/CardSearch.jsx": {
+    "no-restricted-syntax": {
+      "count": 7
+    }
+  },
+  "src/components/CatalogPanel.jsx": {
+    "no-restricted-syntax": {
+      "count": 15
+    }
+  },
+  "src/components/CollectionList.jsx": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "src/components/DeckBuilder.jsx": {
+    "no-restricted-syntax": {
+      "count": 17
+    }
+  },
+  "src/components/DeckListActions.jsx": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "src/components/ExportShownButton.jsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/InstanceSettings.jsx": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/components/ListDetail.jsx": {
+    "no-restricted-syntax": {
+      "count": 7
+    }
+  },
+  "src/components/Lists.jsx": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/components/Login.jsx": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "src/components/Notes.jsx": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "src/components/PackPriceSplitter.jsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/PokemonMigrationBanner.jsx": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "src/components/PreconImportModal.jsx": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "src/components/PriceHistoryChart.jsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/PrintingPicker.jsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/SavedViews.jsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/SealedList.jsx": {
+    "no-restricted-syntax": {
+      "count": 9
+    }
+  },
+  "src/components/SealedPurchaseForm.jsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/SealedTemplateEditor.jsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/SetCompletion.jsx": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "src/components/SetupWizard.jsx": {
+    "no-restricted-syntax": {
+      "count": 10
+    }
+  },
+  "src/components/SharedCollection.jsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/SharedContainer.jsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/SlabLookup.jsx": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/components/TagManager.jsx": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/components/TrashModal.jsx": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/components/UnpublishedSetsNotice.jsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/UsedInDecks.jsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/deck/DeckCreateDialog.jsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/deck/DeckImportDialog.jsx": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "src/components/scanner/useAddFlow.js": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "src/components/scanner/useScanSettings.js": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/components/settings/BackupSection.jsx": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/components/storage/useContainerSettings.js": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "src/utils/cardArt.js": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/utils/cardDetector.js": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/utils/i18n.jsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/utils/listsApi.js": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "src/utils/useBinderArt.js": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/utils/useFx.js": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/utils/useMultiSelect.js": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/utils/useTags.js": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/utils/wishlist.js": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  }
+}
