@@ -34,6 +34,7 @@ release also carries fuller notes on its
 - **The Dashboard's charts are lighter**, and can be read by touch, with the arrow keys and by screen readers.
 
 ### Fixed
+- **The page behind a dialog is blurred again**, and so are panels. Builds left the blur out; only the development server showed it.
 - **Scryfall's display words no longer break a Magic search.** With `order:cmc`, `unique:art`, `prefer:oldest` or another of them in it, Scryfall refused the whole search.
 - **A stack whose copies can't be read says so** in the card's popup, which showed a spinner that never ended.
 - **Cards that share a collector number are counted separately in a set** ([#222](https://github.com/thenotoriousJeremy/bindarr/issues/222)). In sets such as Prize Pack Series, owning one card marked every other card with its number as owned. The set page, its − button, wishlist marks and the Dashboard's progress now go by the card.

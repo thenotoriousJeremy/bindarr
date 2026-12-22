@@ -211,8 +211,8 @@
 
 :root[data-theme="pokemon"] select,
 :root[data-theme="pokemon"] .select-control {
-  appearance: none;
   -webkit-appearance: none;
+  appearance: none;
   -moz-appearance: none;
   font-family: var(--font-main);
   font-weight: 600;
@@ -397,8 +397,8 @@
 
 :root[data-theme="mtg"] select,
 :root[data-theme="mtg"] .select-control {
-  appearance: none;
   -webkit-appearance: none;
+  appearance: none;
   -moz-appearance: none;
   font-family: var(--font-main);
   font-weight: 600;
@@ -585,8 +585,8 @@
 
 :root[data-theme="lorcana"] select,
 :root[data-theme="lorcana"] .select-control {
-  appearance: none;
   -webkit-appearance: none;
+  appearance: none;
   -moz-appearance: none;
   font-family: var(--font-main);
   font-weight: 600;
@@ -758,8 +758,8 @@
 
 :root[data-theme="lcars"] select,
 :root[data-theme="lcars"] .select-control {
-  appearance: none;
   -webkit-appearance: none;
+  appearance: none;
   -moz-appearance: none;
   font-family: var(--font-main);
   font-weight: 600;
@@ -916,8 +916,8 @@ button, input, select, textarea {
    feed does not compete with it. */
 .modal-overlay--camera {
   background: var(--overlay-backdrop-camera);
-  backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
 }
 
 /* A dialog that is a sheet from the bottom edge on a phone. */
@@ -980,8 +980,8 @@ button, input, select, textarea {
 /* Glassmorphic Panel Component */
 .glass-panel {
   background: var(--bg-glass);
-  backdrop-filter: blur(16px) saturate(180%);
   -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
   border: 1px solid var(--border-glass);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-glow);
@@ -1354,8 +1354,8 @@ button, input, select, textarea {
     z-index: 1000;
     /* Opaque bar so content scrolling underneath doesn't show through the nav. */
     background: var(--bg-primary);
-    backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
     /* Clear the home indicator / gesture bar under the pinned tab bar. On
        Android env(safe-area-inset-bottom) is 0, so also honor --sab (set from
        native window insets in MainActivity). */
