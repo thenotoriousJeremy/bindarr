@@ -6,9 +6,12 @@
 // card was printed in — that lives in utils/languages.js and is stored per
 // collection entry. A German-speaking user may well collect Japanese cards, so the
 // two settings never touch each other.
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import en from '../locales/en.json';
 import { pickLocale, translate, setActiveLocale } from './translate';
+import { withoutStaleReload, reloadForStaleBuild } from './chunkReload';
+import { keepLanguageOffline } from './registerSw';
+import { showToast } from './toast';
 
 // Every *.json in ../locales is picked up automatically, so a translator only has
 // to drop de.json beside en.json — no registry to update, no import to add. Each
@@ -37,35 +40,80 @@ export const localeName = (code, inLocale = code) => {
 
 const Ctx = createContext(null);
 
+// With a button, so a whole sentence stays up long enough to read.
+const sayWhy = (message, close) => showToast(message, { onAction: () => {}, actionLabel: close });
+
+// Whether the server answers, to tell "no connection" from "this build's files
+// are gone" when a language fails to load. The worker leaves this request alone.
+const serverReachable = () => fetch('/api/health', { cache: 'no-store' })
+  .then(res => res.ok, () => false);
+
 export function I18nProvider({ children }) {
-  const [locale, setLocale] = useState(() => {
+  const [{ locale, dict }, setLanguage] = useState(() => {
     const initial = localStorage.getItem('bindarr_ui_lang')
       || pickLocale(LOCALES, navigator.languages?.length ? navigator.languages : [navigator.language || 'en']);
     setActiveLocale(initial);
-    return initial;
+    return { locale: initial, dict: initial === 'en' ? en : null };
   });
-  const [dict, setDict] = useState(() => (locale === 'en' ? en : null));
+  // The latest language asked for, so a slow load cannot undo a later choice.
+  const wanted = useRef(locale);
 
+  // The language to start with. If it cannot be loaded (offline, and not yet
+  // saved), the app runs in English and says so. The saved choice is kept.
   useEffect(() => {
-    const load = LOCALE_FILES[locale];
-    if (!load) { setDict(en); return; }
+    if (dict) return undefined;
     let live = true;
-    load().then(mod => { if (live) setDict(mod.default || mod); })
-      .catch(() => { if (live) setDict(en); });
+    const fallBack = () => {
+      setActiveLocale('en');
+      setLanguage({ locale: 'en', dict: en });
+    };
+    const load = LOCALE_FILES[locale];
+    if (!load) { fallBack(); return undefined; }
+    load().then(mod => { if (live) setLanguage({ locale, dict: mod.default || mod }); })
+      .catch(() => {
+        if (!live) return;
+        sayWhy(translate(en, en, 'en', 'prefs.languageFallback', { language: localeName(locale, 'en') }),
+          translate(en, en, 'en', 'common.close'));
+        fallBack();
+      });
     return () => { live = false; };
-  }, [locale]);
+  }, [locale, dict]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
-  }, [locale]);
+    // Only a language that did load: a fallback must not replace the saved copy.
+    if (dict && (dict !== en || localStorage.getItem('bindarr_ui_lang') === 'en')) keepLanguageOffline(locale);
+  }, [locale, dict]);
 
   const value = useMemo(() => ({
     locale,
-    setLocale: (next) => {
-      localStorage.setItem('bindarr_ui_lang', next);
-      // Before the re-render, so prices in it are already in the new notation.
-      setActiveLocale(next);
-      setLocale(next);
+    // Loaded before it is applied, so a language that cannot be fetched leaves
+    // the one on screen alone.
+    setLocale: async (next) => {
+      wanted.current = next;
+      const apply = (nextDict) => {
+        localStorage.setItem('bindarr_ui_lang', next);
+        // Before the re-render, so prices in it are already in the new notation.
+        setActiveLocale(next);
+        setLanguage({ locale: next, dict: nextDict });
+      };
+      const load = LOCALE_FILES[next];
+      if (!load) { apply(en); return; }
+      try {
+        const mod = await withoutStaleReload(load);
+        if (wanted.current === next) apply(mod.default || mod);
+      } catch {
+        const reachable = await serverReachable();
+        if (wanted.current !== next) return;
+        // With the server there, the failure is an old tab after an upgrade (or
+        // a browser remembering the offline attempt): a reload fetches it.
+        if (reachable) {
+          localStorage.setItem('bindarr_ui_lang', next);
+          if (reloadForStaleBuild()) return;
+        }
+        sayWhy(translate(dict, en, locale, 'prefs.languageOffline', { language: localeName(next, locale) }),
+          translate(dict, en, locale, 'common.close'));
+      }
     },
     // t('key') / t('key', { name: 'Ash' }) / t('cards.count', { count: 3 })
     t: (key, vars) => translate(dict, en, locale, key, vars),

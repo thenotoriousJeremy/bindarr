@@ -2528,6 +2528,8 @@
   "prefs.errSave": "Could not save this preference to your account.",
   "prefs.language": "Language",
   "prefs.languageHint": "Changes the language of the app itself. The language a card was printed in is chosen per card, and is not affected by this.",
+  "prefs.languageOffline": "{language} is not downloaded yet. Choose it again when you are back online.",
+  "prefs.languageFallback": "Could not load {language}, so this is English for now. Reload the page when you are back online.",
   "prefs.languageOnlyEnglish": "Bindarr is only available in English so far. The language a card was printed in is a separate setting, chosen per card.",
   "prefs.translateCta": "Speak another language? Translations are community-made and very welcome.",
   "prefs.translateCtaLink": "How to translate Bindarr",

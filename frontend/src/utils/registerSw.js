@@ -49,3 +49,23 @@ export function registerServiceWorker({ native, device, env }) {
     navigator.serviceWorker.register('/sw.js').catch(err => console.warn('Service worker registration failed:', err));
   });
 }
+
+// Tells the worker which interface language to keep for offline use. Called on
+// every load and switch (utils/i18n.jsx). To all the workers there are: on a
+// first visit the page is not controlled yet, and after an upgrade the new one
+// has to fetch its own copy while the server is still reachable. Where no worker
+// is registered, `ready` never settles and nothing happens.
+let offlineLanguage = null;
+let watching = false;
+
+export function keepLanguageOffline(code, container = globalThis.navigator?.serviceWorker) {
+  if (!container) return;
+  offlineLanguage = code;
+  const tell = (worker) => worker?.postMessage({ type: 'language', code: offlineLanguage });
+  container.ready.then((registration) => {
+    [registration.installing, registration.waiting, registration.active].forEach(tell);
+    if (watching) return;
+    watching = true;
+    registration.addEventListener('updatefound', () => tell(registration.installing));
+  }).catch(() => {});
+}
