@@ -6,27 +6,6 @@ import { useT } from '../utils/i18n';
 import { isDeviceMode } from '../apiBase';
 import { saveFile } from '../utils/saveFile';
 
-// INCOMPLETE — not mounted anywhere, and not ready to be.
-//
-// ponytail: unfinished feature, no call site. To finish it: add the fourteen art.*
-// keys to frontend/src/locales/en.json (art.add, art.replace, art.remove,
-// art.contribute, art.saved, art.removed, art.tooLarge, art.notAnImage,
-// art.saveFailed, art.removeFailed, art.shareFailed, art.issueIntro,
-// art.issueAttach, art.issueRights), then render this in CardInspectorModal's
-// image column where the comment marks the spot.
-//
-// Why it is not mounted: NONE of those keys exist in any locale file, and
-// translate() falls back to the key itself (see utils/translate.js) — so every
-// control here renders its own key as its label: a button reading "art.add".
-// CHANGELOG 1.7.0 lists "per-card art overrides" as shipped, which is true of the
-// backend (POST/DELETE /api/card-art) and of DISPLAY (CardImage prefers
-// contributed art over provider art everywhere, inspector included). It is the
-// upload UI that never landed.
-//
-// Everything else here is done and was checked against the live endpoints: the
-// global fetch interceptor in App.jsx supplies the Bearer token, so the POST and
-// DELETE authenticate without this component doing anything.
-//
 // The controls under the inspector's card image for supplying art the upstream
 // APIs do not have, and for passing that art back so everyone else gets it too.
 //
@@ -65,8 +44,16 @@ export default function CardArtEditor({ card, hasProviderArt, showToast, onChang
   const hasCustom = index.has(cardId);
   const canEdit = isAdmin();
   // Contributing only downloads the public art and opens an issue, so members
-  // keep it; with nothing to contribute and no edit rights there is nothing to show.
-  if (!canEdit && !hasCustom) return null;
+  // keep it. With nothing to contribute and no edit rights, a card with no
+  // picture says who can add one: silence reads as a removed feature.
+  if (!canEdit && !hasCustom) {
+    if (hasProviderArt) return null;
+    return (
+      <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textAlign: 'center', marginTop: '0.6rem' }}>
+        {t('art.adminOnly')}
+      </p>
+    );
+  }
 
   const pick = () => fileRef.current?.click();
 
@@ -95,7 +82,7 @@ export default function CardArtEditor({ card, hasProviderArt, showToast, onChang
       onChanged?.();
       showToast?.(t('art.saved'));
     } catch (err) {
-      showToast?.(t('art.saveFailed', { message: err.message }));
+      showToast?.(t('art.saveFailed', { error: err.message }));
     } finally {
       setBusy(false);
     }
@@ -113,7 +100,7 @@ export default function CardArtEditor({ card, hasProviderArt, showToast, onChang
       onChanged?.();
       showToast?.(t('art.removed'));
     } catch (err) {
-      showToast?.(t('art.removeFailed', { message: err.message }));
+      showToast?.(t('art.removeFailed', { error: err.message }));
     } finally {
       setBusy(false);
     }
@@ -151,7 +138,7 @@ export default function CardArtEditor({ card, hasProviderArt, showToast, onChang
         body,
       }), '_blank', 'noopener');
     } catch (err) {
-      showToast?.(t('art.shareFailed', { message: err.message }));
+      showToast?.(t('art.shareFailed', { error: err.message }));
     } finally {
       setBusy(false);
     }

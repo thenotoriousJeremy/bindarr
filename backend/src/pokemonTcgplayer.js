@@ -10,7 +10,7 @@
 //
 //   · a TCGplayer group no TCGdex set with cards covers is served from TCGplayer:
 //     cards `tcgplayer-<productId>`, sets `tcgp-<lang>-<code>`, TCGplayer prices;
-//   · a TCGdex card with no art borrows the TCGplayer product's image.
+//   · a TCGdex card with no art borrows the TCGplayer product's image (fillArt).
 //
 // Which groups are covered is decided ONCE A WEEK by the scan-catalogs workflow,
 // which walks every TCGdex set anyway, and published beside the catalogs as
@@ -32,6 +32,8 @@ const releaseAssets = require('./utils/releaseAssets');
 const { cacheNormalizedCards } = require('./utils/cardCache');
 const { parseCardRow } = require('./utils/priceHelpers');
 const { referencingTables, deleteUnreferenced } = require('./utils/cardReferences');
+const { normName } = require('./utils/setCatalogueMatch');
+const { productImageUrl } = require('./utils/tcgcsvSlim');
 
 const PREFIX = 'tcgplayer-';
 const isFallbackId = (id) => String(id || '').startsWith(PREFIX);
@@ -232,6 +234,90 @@ async function dropFallbackSet(setId) {
   });
 }
 
+// --- borrowed art -----------------------------------------------------------------
+
+// A name as both sides write it. TCGplayer appends the number to some names
+// ('Meganium - 001'); `loose` also drops '(Delta Species)' and '[Staff]'.
+const plainName = (s, loose = false) => {
+  let name = String(s || '').replace(/☆/g, ' Star');
+  if (loose) name = name.replace(/\([^)]*\)|\[[^\]]*\]/g, '').trim();
+  return normName(name.replace(/\s-\s[a-z]*\d+(\/[a-z]*\d+)?$/i, ''));
+};
+const only = (list) => (list.length === 1 ? list[0] : null);
+const letters = (key) => /^[a-z]*/.exec(key)[0];
+
+// The one product of a group that is `card`, or null. By number; by name only when
+// the two number the set differently: TCGdex's Classic Collection counts CC001,
+// while TCGplayer keeps each reprint's original number (Blastoise is 2/102).
+function productFor(card, products, byNumber) {
+  const key = tcgcsv.normNumber(card.number);
+  const name = plainName(card.name);
+  const hits = byNumber.get(key);
+  if (hits) return only(hits) || (name ? only(hits.filter(p => plainName(p.name) === name)) : null);
+  const prefix = letters(key);
+  if (!prefix || [...byNumber.keys()].some(k => letters(k) === prefix)) return null;
+  const loose = plainName(card.name, true);
+  return loose ? only(products.filter(p => plainName(p.name, true) === loose)) : null;
+}
+
+// Art for TCGdex cards that have none, from the TCGplayer group of their set.
+//
+// Worked out here from the rows this install holds, not only from the published
+// `artFill`: the weekly build never caches a set whose cards all lack art (the
+// Shiny Vaults, the Classic Collection), so it lists nothing for them. Reads the
+// TCGCSV cache only, and never replaces an image. `cardId` limits it to one card.
+// Returns how many cards were given art.
+async function fillArt(meta, cardId = null) {
+  const bare = await db.all(
+    `SELECT id, name, number, set_id, set_name FROM card_cache
+      WHERE id LIKE ? AND (image_url IS NULL OR image_url = '')${cardId ? ' AND id = ?' : ''}`,
+    [`tcgdex-${meta.code}-%`, ...(cardId ? [cardId] : [])]
+  );
+  if (!bare.length) return 0;
+  let groups;
+  try {
+    groups = await tcgcsv.getGroups(meta.categoryId);
+  } catch (e) {
+    if (tcgcsv.isCacheMissError(e)) return 0;
+    throw e;
+  }
+  const match = tcgcsv.buildGroupMatcher({ [meta.categoryId]: groups });
+  const bySet = new Map();
+  for (const card of bare) {
+    if (!bySet.has(card.set_id)) bySet.set(card.set_id, []);
+    bySet.get(card.set_id).push(card);
+  }
+  let art = 0;
+  for (const [setId, cards] of bySet) {
+    const hit = match(setId, cards[0].set_name, meta.name);
+    if (!hit || hit.categoryId !== meta.categoryId) continue;
+    const products = ((await productsToday(meta, hit.group.groupId)) || []).filter(p => p.number);
+    const byNumber = new Map();
+    for (const p of products) {
+      const k = tcgcsv.normNumber(p.number);
+      if (!byNumber.has(k)) byNumber.set(k, []);
+      byNumber.get(k).push(p);
+    }
+    for (const card of cards) {
+      const p = productFor(card, products, byNumber);
+      if (!p || p.imageUrl === null) continue;   // null: TCGplayer has no picture either
+      const r = await db.run(
+        `UPDATE card_cache SET image_url = ? WHERE id = ? AND (image_url IS NULL OR image_url = '')`,
+        [p.imageUrl || productImageUrl(p.productId), card.id]
+      );
+      art += (r && r.changes) || 0;
+    }
+  }
+  return art;
+}
+
+// The same for one card that has just been added (cardApi.hydrate).
+async function fillArtForCard(id) {
+  const meta = Object.keys(LANGS).map(langMeta).find(m => String(id).startsWith(`tcgdex-${m.code}-`));
+  if (!meta || await pokemonProvider.providerFor(meta.code) !== pokemonProvider.TCGDEX) return 0;
+  return fillArt(meta, id);
+}
+
 // Write the fallback cards and the borrowed art for one language from the TCGCSV
 // cache. Only the groups whose products or prices changed are rewritten.
 async function materialize(lang, coverage, { force = false } = {}) {
@@ -239,10 +325,12 @@ async function materialize(lang, coverage, { force = false } = {}) {
   if (!meta || !coverage) return { skipped: true };
   const version = await tcgcsv.currentVersion();
   if (!version) return { missing: true };
+  // Before the stamp check: users add cards on days the data does not change.
+  let art = await fillArt(meta);
   const coverageHash = tcgcsvGames.hashOf([coverage.fallbackGroups, coverage.artFill]);
   const stamp = `${version}|${coverageHash}`;
   const state = await db.get(`SELECT * FROM tcgcsv_catalogues WHERE game = ?`, [stateKey(meta.code)]);
-  if (!force && state && state.catalogue_version === stamp) return { unchanged: true };
+  if (!force && state && state.catalogue_version === stamp) return art ? { unchanged: true, art } : { unchanged: true };
 
   let groups;
   try {
@@ -343,13 +431,11 @@ async function materialize(lang, coverage, { force = false } = {}) {
   const listed = new Set(fallback.map(g => setIdFor(meta.code, codes.get(g.groupId))));
   const keptPriced = await priceKeptCards(meta, groups, codes, listed);
 
-  // Art for TCGdex cards that have none: the TCGplayer product's image. Never
-  // replaces art TCGdex does have.
-  let art = 0;
+  // The art the weekly build did find for cards fillArt could not match.
   for (const [tcgdexId, productId] of Object.entries(coverage.artFill || {})) {
     const r = await db.run(
       `UPDATE card_cache SET image_url = ? WHERE id = ? AND (image_url IS NULL OR image_url = '')`,
-      [require('./utils/tcgcsvSlim').productImageUrl(productId), tcgdexId]
+      [productImageUrl(productId), tcgdexId]
     );
     art += (r && r.changes) || 0;
   }
@@ -502,5 +588,5 @@ async function fallbackSets(lang) {
 
 module.exports = {
   isFallbackId, idFor, productIdOf, setIdFor, coverageAsset, finishOf, quotesByProduct,
-  computeCoverage, knownSetIds, loadCoverage, materialize, ensure, refresh, getCardById, fallbackSets, activeLanguages, LANGS,
+  computeCoverage, knownSetIds, loadCoverage, materialize, fillArtForCard, ensure, refresh, getCardById, fallbackSets, activeLanguages, LANGS,
 };

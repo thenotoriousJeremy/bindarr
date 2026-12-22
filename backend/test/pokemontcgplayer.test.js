@@ -155,6 +155,61 @@ async function main() {
 
   // Nothing changed: one comparison, no writes.
   assert.deepStrictEqual(await tcgplayer.materialize('English', coverage), { unchanged: true });
+  // Cards of sets the build never saw (every card artless, so none cached there,
+  // and no artFill for them) are given art from the rows this install holds, on
+  // days nothing else changed too.
+  GROUPS[3].push({ groupId: 600, name: 'Shining Fates: Shiny Vault', abbreviation: 'SHFSV' },
+    { groupId: 700, name: 'Celebrations: Classic Collection', abbreviation: 'CCC' });
+  PRODUCTS[600] = [
+    { productId: 61, name: 'Corviknight', number: 'SV102/SV122' },
+    { productId: 62, name: 'Ditto - SV103', number: 'SV103/SV122' },
+    { productId: 63, name: 'Ditto - SV103 [Staff]', number: 'SV103/SV122' },
+    { productId: 64, name: 'Eevee', number: 'SV104/SV122' },
+    { productId: 65, name: 'Eevee', number: 'SV104/SV122' },
+    { productId: 66, name: 'Snorlax', number: 'SV105/SV122', imageUrl: null },
+    { productId: 67, name: 'Mew', number: 'SV106/SV122' },
+  ];
+  PRODUCTS[700] = [
+    { productId: 71, name: 'Blastoise', number: '2/102' },
+    { productId: 72, name: 'Umbreon Star', number: '17/17' },
+  ];
+  const bare = (setId, setName, number, name) => ({
+    id: `tcgdex-en-${setId}-${number}`, name, set_id: setId, set_name: setName, number,
+    image_url: '', language: 'English', supertype: 'Pokémon',
+  });
+  const vault = (number, name) => bare('swsh4.5sv', 'Shining Fates Shiny Vault', number, name);
+  const classic = (number, name) => bare('cel25cc', 'Celebrations Classic Collection', number, name);
+  const artless = [
+    vault('SV102', 'Corvisquire'), vault('SV103', 'Ditto'), vault('SV104', 'Eevee'), vault('SV105', 'Snorlax'),
+    vault('SV999', 'Mew'), classic('CC001', 'Blastoise'), classic('CC015', 'Umbreon \u2606'),
+  ];
+  await cacheNormalizedCards(artless, 'pokemon');
+  const imageOf = async (id) => (await db.get(`SELECT image_url FROM card_cache WHERE id = ?`, [id])).image_url;
+  const picture = (productId) => `https://tcgplayer-cdn.tcgplayer.com/product/${productId}_200w.jpg`;
+  assert.deepStrictEqual(await tcgplayer.materialize('English', coverage), { unchanged: true, art: 4 });
+  assert.strictEqual(await imageOf('tcgdex-en-swsh4.5sv-SV102'), picture(61), 'by number');
+  assert.strictEqual(await imageOf('tcgdex-en-swsh4.5sv-SV103'), picture(62), 'a shared number: the one with the name');
+  assert.strictEqual(await imageOf('tcgdex-en-swsh4.5sv-SV104'), '', 'a shared number and name: neither');
+  assert.strictEqual(await imageOf('tcgdex-en-swsh4.5sv-SV105'), '', 'TCGplayer has no picture');
+  assert.strictEqual(await imageOf('tcgdex-en-swsh4.5sv-SV999'), '', 'numbered alike, so a missing number is not matched by name');
+  assert.strictEqual(await imageOf('tcgdex-en-cel25cc-CC001'), picture(71), 'numbered differently: by name');
+  assert.strictEqual(await imageOf('tcgdex-en-cel25cc-CC015'), picture(72));
+  assert.match(await imageOf('tcgdex-en-sv01-001'), /assets\.tcgdex\.net/, 'never overwritten');
+
+  // TCGdex sends the card again, still without art: the borrowed picture stays.
+  await cacheNormalizedCards(artless, 'pokemon');
+  assert.strictEqual(await imageOf('tcgdex-en-swsh4.5sv-SV102'), picture(61));
+  // Art TCGdex does send replaces it.
+  await cacheNormalizedCards([{ ...artless[0], image_url: 'https://assets.tcgdex.net/x/low.webp' }], 'pokemon');
+  assert.strictEqual(await imageOf('tcgdex-en-swsh4.5sv-SV102'), 'https://assets.tcgdex.net/x/low.webp');
+
+  // A card just added gets its art without waiting for the next pass.
+  await db.run(`UPDATE card_cache SET image_url = '' WHERE id = 'tcgdex-en-cel25cc-CC001'`);
+  await require('../src/utils/cardApi').hydrate('tcgdex-en-cel25cc-CC001');
+  assert.strictEqual(await imageOf('tcgdex-en-cel25cc-CC001'), picture(71));
+  await db.run(`DELETE FROM card_cache WHERE set_id IN ('swsh4.5sv', 'cel25cc')`);
+  GROUPS[3] = GROUPS[3].filter(g => g.groupId < 600);
+
   // A new TCGCSV day with the same data rewrites nothing...
   version = 'v2';
   assert.deepStrictEqual(await tcgplayer.materialize('English', coverage), { cards: 0, art: 0 });
