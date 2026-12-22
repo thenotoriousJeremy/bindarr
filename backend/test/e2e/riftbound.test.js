@@ -204,6 +204,37 @@ async function main() {
       assert.strictEqual((await api('POST', '/api/decks', { name: 'x', game: 'notagame' })).status, 400);
     });
 
+    await tc('F9-TC8b a Piltover Archive list: "A, B" finds "A - B" (#211)', async () => {
+      const search = async (name) => (await api('GET', `/api/search?game=riftbound&name=${encodeURIComponent(name)}`)).json.map(c => c.name);
+      // Only Riftbound: a Magic comma is part of the name.
+      const { nameClause } = require('../../src/utils/cardSearchSql');
+      assert.deepStrictEqual(nameClause('', "Atraxa, Praetors' Voice", 'mtg').params, ["%Atraxa, Praetors' Voice%", "%Atraxa, Praetors' Voice%"]);
+      assert.ok((await search('Yasuo, Unforgiven')).includes('Yasuo - Unforgiven'));
+      const owned = (await db.get(`SELECT name FROM card_cache WHERE id = ?`, [METAL])).name;
+      const mine = await api('GET', `/api/search?game=riftbound&scope=collection&name=${encodeURIComponent(owned.replace(' - ', ', '))}`);
+      assert.ok(mine.json.some(c => c.id === METAL), `${owned}: ${mine.text}`);
+
+      const list = [
+        'Legend:', '1 Vi, Piltover Enforcer', '', 'Champion:', '1 Yasuo, Unforgiven', '', 'MainDeck:', '2 Vi, Peacekeeper', '',
+        'Runes:', '6 Order Rune', '', 'Sideboard:', '1 Vi, Peacekeeper',
+      ].join('\n');
+      const made = await api('POST', '/api/decks', { name: 'Piltover', game: 'riftbound', format: 'Constructed', decklist_text: list });
+      assert.strictEqual(made.status, 201, made.text);
+      const { cards } = (await api('GET', `/api/decks/${made.json.id}`)).json;
+      const got = cards.map(c => `${c.board} ${c.quantity} ${c.name}`).sort();
+      const rune = got.find(line => line.includes('Order Rune'));
+      assert.deepStrictEqual(got.filter(line => line !== rune && !line.includes('Piltover Enforcer')), [
+        'main 1 Yasuo - Unforgiven', 'main 2 Vi - Peacekeeper', 'side 1 Vi - Peacekeeper',
+      ]);
+      // Only suffixed printings of this one are catalogued: still found.
+      assert.strictEqual(got.filter(line => /^main 1 Vi - Piltover Enforcer \(/.test(line)).length, 1, got.join('; '));
+
+      // The collection's text import, told the list is Riftbound, takes the plain printing.
+      const preview = await api('POST', '/api/import', { format: 'manabox', game: 'riftbound', preview: true, data: '1 Yasuo, Unforgiven' });
+      assert.strictEqual(preview.status, 200, preview.text);
+      assert.deepStrictEqual(preview.json.matched.map(m => m.name), ['Yasuo - Unforgiven'], preview.text);
+    });
+
     await tc('F9-TC9 stats and net worth by game', async () => {
       const s = await api('GET', '/api/stats?game=riftbound');
       assert.strictEqual(s.status, 200);
