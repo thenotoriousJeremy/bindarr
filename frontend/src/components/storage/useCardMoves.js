@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSensor, useSensors, MouseSensor } from '@dnd-kit/core';
+import { keepsPockets, pocketFor } from '../../utils/pockets';
 import { undoToast, placementUndo } from '../../utils/undo';
 import { apiErrorText } from '../../utils/apiError';
 import { ApiError, fetchJson, sendJson } from '../../utils/request';
@@ -27,9 +28,16 @@ export default function useCardMoves({
       showToast(t('loc.lockedMove'));
       return;
     }
-    const from = allCards.find(c => c.entry_id === entryId)?.compartment_id;
+    const card = allCards.find(c => c.entry_id === entryId);
+    const from = card?.compartment_id;
     try {
-      await sendJson(`/api/collection/${entryId}`, 'PUT', { compartment_id: compartmentId });
+      // In a binder that keeps pockets the card takes an empty one on the other
+      // page; a bare move would keep its old pocket number, taken or not.
+      if (card && keepsPockets(selectedLoc)) {
+        const pageCards = allCards.filter(c => c.compartment_id === compartmentId);
+        await sendJson(`/api/collection/${entryId}/place`, 'POST',
+          { compartment_id: compartmentId, slot: pocketFor(card, pageCards, !!selectedLoc.allow_stacking) });
+      } else await sendJson(`/api/collection/${entryId}`, 'PUT', { compartment_id: compartmentId });
       showToast(t('loc.cardMoved'));
       await refreshCards({ compartments: [from, compartmentId], entries: [entryId] });
     } catch (err) { showFailure(err, 'loc.errMove'); }

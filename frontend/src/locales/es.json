@@ -676,7 +676,6 @@
   "loc.autoFileAll": "Archivar todo automáticamente (en el contenedor abierto)",
   "loc.autoFileHint": "Archivar de una vez todas las cartas sin ordenar en el contenedor abierto",
   "loc.binderLower": "carpeta",
-  "loc.binderTip": "Aviso: al ordenar y archivar se renumeran las posiciones de las fundas, así que una carta nueva desplaza todas las siguientes y tu carpeta física deja de coincidir. Si quieres una distribución fija de fundas, abre los Ajustes del contenedor y quita todas las reglas de ordenación para pasar esta carpeta a orden Personalizado; después usa Colocar para poner e intercambiar las cartas a mano.",
   "loc.boxLower": "caja",
   "loc.cardMoved": "Carta movida.",
   "loc.cardRemoved": "Carta quitada.",

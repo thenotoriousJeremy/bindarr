@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useBackGuard } from '../../utils/useBackGuard';
+import { fileAsShown } from '../../utils/pockets';
 import { applyAllText } from '../../utils/storageQueries';
 import { apiErrorText } from '../../utils/apiError';
 import { ApiError, fetchJson, sendJson } from '../../utils/request';
@@ -157,9 +158,9 @@ export default function useFiling({
     // Re-sort review: the DB already reflects this placement, just advance.
     if (filingReadOnly) { advanceFiling(); return; }
     try {
-      const { data } = await sendJson(`/api/collection/${entryId}`, 'PUT', { location_id: locationId, compartment_id: compartmentId, position });
+      const rec = { location_id: locationId, compartment_id: compartmentId, position };
       // Filled up since the recommendation was made: the card stays unfiled.
-      const filed = data || {};
+      const filed = await fileAsShown(entryId, rec, locations.find(l => l.id === locationId));
       if (filed.container_full) showToast(t('loc.containerFull'));
       // Read back only the page or row it landed in (the server picks the
       // slot, and re-sorts that compartment), not the whole collection per card.

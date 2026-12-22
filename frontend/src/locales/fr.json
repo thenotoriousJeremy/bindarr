@@ -681,7 +681,6 @@
   "loc.autoFileAll": "Tout classer automatiquement (dans le conteneur ouvert)",
   "loc.autoFileHint": "Classer toutes les cartes non triées dans le conteneur ouvert en une fois",
   "loc.binderLower": "classeur",
-  "loc.binderTip": "Attention : trier et classer renumérote les positions des pochettes, donc une nouvelle carte décale toutes les suivantes et ton classeur physique n'est plus synchronisé. Pour une disposition de pochettes fixe, ouvre les Paramètres du conteneur et supprime toutes les règles de tri afin de passer ce classeur en ordre Personnalisé, puis utilise Disposer pour placer et échanger les cartes à la main.",
   "loc.boxLower": "boîte",
   "loc.cardMoved": "Carte déplacée.",
   "loc.cardRemoved": "Carte retirée.",

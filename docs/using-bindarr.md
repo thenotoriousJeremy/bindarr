@@ -88,9 +88,10 @@ Imported lists keep their sideboard. Bindarr reads `Sideboard`, `//SIDEBOARD`, `
 
 ## Binders and boxes
 
-Create containers in **Storage**: binders by page and pocket (up to 12 pockets per page), boxes by row and divider. Each one files cards by a sort order you choose, or by hand.
+Create containers in **Storage**: binders by page and pocket (up to 12 pockets per page), boxes by row and divider. A new binder keeps each card in its pocket; a new box sorts by name.
 
-- **Arrange by hand:** set a binder's order to **Custom**, then drag cards from Unsorted into pockets, between pockets (an occupied pocket swaps), or back to Unsorted. On a phone, turn on **Arrange** and tap the card, then the pocket.
+- **Pockets or sorting:** a binder either keeps each card in its pocket or sorts automatically. Keeping pockets (what new binders do): a new card takes the next empty pocket, and nothing already filed moves. Sorting: cards stay in the order you choose, so a new card can move others to another pocket. Choose when you create the binder, or later in **Container Settings**; binders made before this choice stay as they were.
+- **Arrange by hand:** in a binder that keeps pockets, drag cards from Unsorted into pockets, between pockets (an occupied pocket swaps), or back to Unsorted. On a phone, turn on **Arrange** and tap the card, then the pocket.
 - **Import a box from ManaBox:** the upload button beside **Create Container** turns a ManaBox `.txt` export into a box, filing the cards you already have in Unsorted.
 - **Binder artwork:** open a page and choose **Artwork** to lay your own picture across its pockets. **Print** produces the inserts at real size, with cut marks. Print at 100% with *Fit to page* off, and check the 50 mm test line.
 

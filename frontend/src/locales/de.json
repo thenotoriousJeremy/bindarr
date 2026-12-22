@@ -672,7 +672,6 @@
   "loc.autoFileAll": "Alles automatisch einsortieren (in offenen Behälter)",
   "loc.autoFileHint": "Jede unsortierte Karte in einem Zug in den offenen Behälter einsortieren",
   "loc.binderLower": "Ordner",
-  "loc.binderTip": "Hinweis: Sortieren und Einsortieren nummeriert die Taschenplätze neu, eine neue Karte verschiebt also jede folgende Karte und dein physischer Ordner läuft aus dem Takt. Für eine feste Taschenaufteilung öffne die Behältereinstellungen, entferne alle Sortierregeln, um diesen Ordner auf Eigene Reihenfolge zu stellen, und platziere und tausche die Karten dann über Anordnen von Hand.",
   "loc.boxLower": "Box",
   "loc.cardMoved": "Karte verschoben.",
   "loc.cardRemoved": "Karte entfernt.",

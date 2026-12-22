@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X, BookOpen, Box, Package, Award, LayoutGrid, Layers, Archive, HelpCircle, ArrowLeft, ArrowRight } from 'lucide-react';
 import { SortBuilder, FilterBuilder } from './SortFilterBuilder';
 import PageColumnsSelect from './PageColumnsSelect';
+import SortChoice from './storage/SortChoice';
 import { isBinderType, containerTypeKey } from '../utils/cardOptions';
 import Modal from './Modal';
 import { gameOptions, showGamePicker } from '../utils/games';
@@ -162,14 +163,14 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
         )}
 
         {/* Step 3: Sort */}
-        {step === 2 && (
+        {step === 2 && (isBinderType(type) ? <SortChoice value={sortDraft} onChange={setSortDraft} /> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)', margin: 0 }}>
               {t('container.sortHint')}
             </p>
             <SortBuilder value={sortDraft} onChange={setSortDraft} />
           </div>
-        )}
+        ))}
 
         {/* Step 4: Filing rules */}
         {step === 3 && (

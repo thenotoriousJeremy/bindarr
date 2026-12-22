@@ -47,7 +47,19 @@ async function placeEntry(req, res) {
 
       if (!Number.isInteger(slot) || slot < 1) return { status: 400, body: { error: 'Invalid slot' } };
 
-      if (entry.compartment_id !== compartment_id) {
+      // In a binder a slot is a pocket: two different cards never share one. Only a
+      // copy joining its own stack may go into a pocket in use.
+      let joinsStack = false;
+      if (isBinder) {
+        const there = await db.all(
+          `SELECT card_id, printing, language FROM collection
+           WHERE compartment_id = ? AND user_id = ? AND id != ? AND position >= ? AND position < ?`,
+          [compartment_id, req.user.id, entry.id, slot * 1000, (slot + 1) * 1000]);
+        joinsStack = there.length > 0 && !!comp.allow_stacking && there.every(o => stackKey(o) === stackKey(entry));
+        if (there.length > 0 && !joinsStack) return { status: 409, body: { error: 'That pocket already holds a card' } };
+      }
+
+      if (entry.compartment_id !== compartment_id && !joinsStack) {
         // Slots used, not cards held, once copies are allowed to share a pocket.
         const cnt = await db.get(
           `SELECT ${occupancySql(!!comp.allow_stacking)} AS n

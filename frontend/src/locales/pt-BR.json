@@ -676,7 +676,6 @@
   "loc.autoFileAll": "Arquivar tudo automaticamente (no contêiner aberto)",
   "loc.autoFileHint": "Arquivar de uma vez todas as cartas não organizadas no contêiner aberto",
   "loc.binderLower": "fichário",
-  "loc.binderTip": "Atenção: ordenar e arquivar renumera as posições dos bolsos, então uma carta nova desloca todas as seguintes e seu fichário físico deixa de corresponder. Para uma disposição fixa de bolsos, abra as Configurações do contêiner e remova todas as regras de ordenação para deixar este fichário em ordem Personalizada; depois use Organizar para colocar e trocar as cartas à mão.",
   "loc.boxLower": "caixa",
   "loc.cardMoved": "Carta movida.",
   "loc.cardRemoved": "Carta removida.",

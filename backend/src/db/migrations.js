@@ -1258,7 +1258,9 @@ async function seedStarterLocations(userId) {
   if (locCount.count > 0) return;
 
   console.log('Populating default locations...');
-  const binder = await run(`INSERT INTO locations (name, type, user_id) VALUES (?, ?, ?)`, [
+  // 'custom': each card keeps its pocket (compartmentSort defaultSortOrder). The box
+  // takes the column's default, which sorts by name.
+  const binder = await run(`INSERT INTO locations (name, type, sort_order, user_id) VALUES (?, ?, 'custom', ?)`, [
     'Main Binder', 'Binder', userId
   ]);
   await createCompartments(binder.lastID, 10, 9);

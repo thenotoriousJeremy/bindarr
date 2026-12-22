@@ -12,7 +12,8 @@ const {
   planResort,
   writePlacements,
   occupancySql,
-  normalizeFixedSlots
+  normalizeFixedSlots,
+  defaultSortOrder
 } = require('../utils/compartmentSort');
 const { defaultCompartmentPlan, normalizeRuleConfig } = require('../utils/collectionHelpers');
 const sortSchemes = require('../../../shared/sortSchemes.json');
@@ -199,7 +200,7 @@ function normalizePageColumns(value) {
 }
 
 router.post('/locations', async (req, res) => {
-  const { name, type, sort_order = 'name-asc', foil_sorting = 'normals_first', rule_type = 'any', rule_config, compartmentPlan, game = 'any', fixed_slots, page_columns } = req.body;
+  const { name, type, sort_order, foil_sorting = 'normals_first', rule_type = 'any', rule_config, compartmentPlan, game = 'any', fixed_slots, page_columns } = req.body;
 
   if (!name || !type) {
     return res.status(400).json({ error: 'name and type are required' });
@@ -218,7 +219,7 @@ router.post('/locations', async (req, res) => {
   }
   let sortOrder;
   try {
-    sortOrder = normalizeSortOrder(sort_order);
+    sortOrder = normalizeSortOrder(sort_order ?? defaultSortOrder(type));
   } catch (e) {
     return res.status(400).json({ error: e.message });
   }

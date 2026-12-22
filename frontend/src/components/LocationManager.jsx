@@ -41,7 +41,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
     activeLocationId, active, statsTrigger, onUpdate,
   });
 
-  // Binder "sorting renumbers pockets" heads-up: dismissible, and stays dismissed
+  // The "this binder sorts itself" heads-up: dismissible, and stays dismissed
   // across sessions so it doesn't permanently occupy screen space.
   const [binderTipDismissed, setBinderTipDismissed] = useState(
     () => localStorage.getItem('bindarr_binder_tip_dismissed') === '1'
@@ -320,11 +320,18 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
               </div>
             )}
 
-            {isBinderType && !isCustom && !binderTipDismissed && (
+            {/* Only a binder that sorts itself, and only once there is a card for
+                a new one to move. New binders keep pockets, so most never see it. */}
+            {isBinderType && !isCustom && (selectedLoc.total_cards || 0) > 0 && !binderTipDismissed && (
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', background: 'rgba(255, 170, 0, 0.1)', border: '1px solid #d97706', padding: '0.6rem 0.75rem', borderRadius: 'var(--radius-sm)', fontSize: '0.72rem', color: 'var(--text-primary)', lineHeight: 1.4 }}>
                 <span style={{ flex: 1 }}>
-                  {t('loc.binderTip')}
+                  {t('loc.sortedBinderTip')}
                 </span>
+                {!selectedLoc.locked && (
+                  <button type="button" className="btn btn-secondary" onClick={openContainerSettings} style={{ flexShrink: 0, fontSize: '0.72rem', padding: '0.25rem 0.6rem' }}>
+                    {t('loc.changeSorting')}
+                  </button>
+                )}
                 <button type="button" onClick={dismissBinderTip} title={t('loc.dismiss')} aria-label={t('loc.dismiss')} style={{ flexShrink: 0, background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '0.1rem', lineHeight: 0 }}>
                   <X size={15} />
                 </button>
