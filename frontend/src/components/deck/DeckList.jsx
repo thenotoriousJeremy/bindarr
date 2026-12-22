@@ -1,8 +1,25 @@
+import { useEffect, useState } from 'react';
 import { Plus, Trash2, X, Search, LogOut, PackageCheck, LayoutGrid, List, Filter, Layers, Zap, Swords, Gamepad2, SlidersHorizontal, ArrowRight } from 'lucide-react';
 import { onActivateKey } from '../../utils/a11y';
 import { gameOptions, showGamePicker, gameInfo, LEGACY_GAME } from '../../utils/games';
 import { useT } from '../../utils/i18n';
 import { deckCategoryLabel } from './deckHelpers';
+import './DeckList.css';
+
+// A phone has no room for the table: its actions ran off the right edge.
+const NARROW = '(max-width: 768px)';
+function useNarrow() {
+  const [narrow, setNarrow] = useState(() => !!window.matchMedia?.(NARROW).matches);
+  useEffect(() => {
+    const query = window.matchMedia?.(NARROW);
+    if (!query) return undefined;
+    const update = () => setNarrow(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  return narrow;
+}
 
 // A deck's game as its badge names it: the registry's short name, so a Lorcana or
 // Riftbound deck is not labelled Pokémon.
@@ -19,6 +36,8 @@ export default function DeckList({
   setShowCreateModal, openDeck, handleCheckout, handleReturn, handleDeleteDeck,
 }) {
   const { t } = useT();
+  const narrow = useNarrow();
+  const showCards = narrow || deckSelectionViewMode === 'grid';
 
   // --- SELECTION MENU METRICS & FILTERING ---
   const totalDecksCount = decks.length;
@@ -47,7 +66,7 @@ export default function DeckList({
   });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div className="deck-list" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       
       {/* Top Banner Header & Primary Action. The glass panel's own themed
           background: a fixed dark gradient left the subtitle at about 1.3:1 in
@@ -91,7 +110,7 @@ export default function DeckList({
                 type="button"
                 className="btn btn-secondary btn-icon-only"
                 onClick={() => setDeckSearchTerm('')}
-                style={{ position: 'absolute', right: '0.4rem', top: '50%', transform: 'translateY(-50%)', width: '20px', height: '20px', padding: 0, fontSize: '0.7rem' }}
+                style={{ position: 'absolute', right: '0.4rem', top: '50%', transform: 'translateY(-50%)', width: '24px', height: '24px', padding: 0 }}
                 aria-label={t('deck.clearSearch')}
                 title={t('deck.clearSearch')}
               >
@@ -159,7 +178,8 @@ export default function DeckList({
             </div>
           </div>
 
-          {/* View Mode Toggle: Grid vs Table */}
+          {/* View Mode Toggle: Grid vs Table. A phone only has cards. */}
+          {!narrow && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '3px', background: 'var(--surface-2)', padding: '2px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)' }}>
             <button
               type="button"
@@ -182,6 +202,7 @@ export default function DeckList({
               <List size={13} /> {t('deck.viewTable')}
             </button>
           </div>
+          )}
 
         </div>
       </div>
@@ -204,9 +225,9 @@ export default function DeckList({
             </button>
           )}
         </div>
-      ) : deckSelectionViewMode === 'grid' ? (
+      ) : showCards ? (
         /* --- GRID VIEW --- */
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.25rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: '1.25rem' }}>
           {filteredDecks.map(deck => {
             const deckGameVal = deck.game || 'pokemon';
             const isMtg = deckGameVal === 'mtg';
@@ -269,7 +290,7 @@ export default function DeckList({
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px',
-                    fontSize: '0.65rem',
+                    fontSize: '0.75rem',
                     fontWeight: 800,
                     color: '#000',
                     letterSpacing: '0.06em',
@@ -289,11 +310,11 @@ export default function DeckList({
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                        <h3 style={{ color: 'var(--text-strong)', fontSize: '1.15rem', fontWeight: 800, margin: 0, letterSpacing: '-0.01em' }}>
+                        <h3 style={{ color: 'var(--text-strong)', fontSize: '1.15rem', fontWeight: 800, margin: 0, letterSpacing: '-0.01em', overflowWrap: 'anywhere' }}>
                           {deck.name}
                         </h3>
                         <span style={{
-                          fontSize: '0.6rem',
+                          fontSize: '0.75rem',
                           fontWeight: 800,
                           textTransform: 'uppercase',
                           letterSpacing: '0.05em',
@@ -312,7 +333,7 @@ export default function DeckList({
 
                         {deck.format && (
                           <span style={{
-                            fontSize: '0.6rem',
+                            fontSize: '0.75rem',
                             fontWeight: 700,
                             padding: '0.1rem 0.4rem',
                             borderRadius: '4px',
@@ -326,7 +347,7 @@ export default function DeckList({
 
                         {deck.category && (
                           <span style={{
-                            fontSize: '0.6rem',
+                            fontSize: '0.75rem',
                             fontWeight: 700,
                             padding: '0.1rem 0.4rem',
                             borderRadius: '4px',
@@ -342,7 +363,7 @@ export default function DeckList({
 
                     {/* Status Badge */}
                     <span style={{
-                      fontSize: '0.7rem',
+                      fontSize: '0.75rem',
                       fontWeight: 700,
                       padding: '0.2rem 0.5rem',
                       borderRadius: '12px',
@@ -381,21 +402,33 @@ export default function DeckList({
                   </div>
                   {/* The count above is the main deck's; the sideboard is apart. */}
                   {deck.side_cards > 0 && (
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textAlign: 'right' }}>{t('deck.plusSideboard', { count: deck.side_cards })}</span>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'right' }}>{t('deck.plusSideboard', { count: deck.side_cards })}</span>
                   )}
                 </div>
 
-                {/* Card Footer Actions */}
-                <div style={{ borderTop: '1px solid var(--border-glass)', paddingTop: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                {/* Card Footer Actions. Delete sits apart from the rest, so a
+                    thumb aiming at Open does not land on it. */}
+                <div className="deck-card-footer">
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                     {t('deck.createdOn', { date: new Date(deck.created_at).toLocaleDateString() })}
                   </span>
 
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                  <div className="deck-card-actions">
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-icon-only deck-card-delete"
+                      onClick={(e) => { e.stopPropagation(); handleDeleteDeck(deck.id, deck.name); }}
+                      title={t('deck.deleteDeck')}
+                      aria-label={t('deck.deleteDeck')}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+
                     {deck.checked_out ? (
                       <button
+                        type="button"
                         className="btn btn-secondary"
-                        style={{ padding: '0.3rem 0.65rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '4px', border: '1px solid var(--accent-yellow-glow)', color: 'var(--accent-yellow)' }}
+                        style={{ border: '1px solid var(--accent-yellow-glow)', color: 'var(--accent-yellow)' }}
                         onClick={(e) => { e.stopPropagation(); handleReturn(deck); }}
                         disabled={checkingOut}
                       >
@@ -403,8 +436,8 @@ export default function DeckList({
                       </button>
                     ) : (
                       <button
+                        type="button"
                         className="btn btn-secondary"
-                        style={{ padding: '0.3rem 0.65rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '4px' }}
                         onClick={(e) => { e.stopPropagation(); handleCheckout(deck); }}
                         disabled={checkingOut}
                       >
@@ -413,21 +446,11 @@ export default function DeckList({
                     )}
 
                     <button
-                      className="btn btn-primary"
-                      style={{ padding: '0.3rem 0.65rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+                      type="button"
+                      className="btn btn-primary deck-card-open"
                       onClick={(e) => { e.stopPropagation(); openDeck(deck.id); }}
                     >
                       {t('deck.open')} <ArrowRight size={12} />
-                    </button>
-
-                    <button
-                      className="btn btn-danger btn-icon-only"
-                      style={{ padding: '0.3rem' }}
-                      onClick={(e) => { e.stopPropagation(); handleDeleteDeck(deck.id, deck.name); }}
-                      title={t('deck.deleteDeck')}
-                      aria-label={t('deck.deleteDeck')}
-                    >
-                      <Trash2 size={12} />
                     </button>
                   </div>
                 </div>
@@ -473,7 +496,7 @@ export default function DeckList({
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                           <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: accentColor, display: 'inline-block' }} />
                           <span style={{
-                            fontSize: '0.65rem',
+                            fontSize: '0.75rem',
                             fontWeight: 800,
                             padding: '0.15rem 0.45rem',
                             borderRadius: '4px',
@@ -489,7 +512,7 @@ export default function DeckList({
                           </span>
                         </div>
                         {deck.format && (
-                          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                             {deck.format}
                           </span>
                         )}
@@ -499,7 +522,7 @@ export default function DeckList({
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <span style={{ fontWeight: 700, color: 'var(--text-strong)' }}>{deck.name}</span>
                         {deck.category && (
-                          <span style={{ fontSize: '0.6rem', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: 'rgba(59,130,246,0.12)', color: 'var(--accent-blue)', border: '1px solid rgba(59,130,246,0.25)' }}>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: 'rgba(59,130,246,0.12)', color: 'var(--accent-blue)', border: '1px solid rgba(59,130,246,0.25)' }}>
                             {deckCategoryLabel(t, deck.category)}
                           </span>
                         )}
@@ -517,21 +540,21 @@ export default function DeckList({
                           <div style={{ height: '100%', width: `${percent}%`, background: isComplete ? 'var(--accent-green)' : 'var(--accent-blue)' }} />
                         </div>
                         {deck.side_cards > 0 && (
-                          <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{t('deck.plusSideboard', { count: deck.side_cards })}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('deck.plusSideboard', { count: deck.side_cards })}</div>
                         )}
                       </div>
                     </td>
                     <td style={{ padding: '0.75rem 1rem' }}>
                       {deck.checked_out ? (
-                        <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '2px 8px', borderRadius: '10px', background: 'rgba(234,179,8,0.15)', color: 'var(--accent-yellow)', border: '1px solid var(--accent-yellow-glow)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 800, padding: '2px 8px', borderRadius: '10px', background: 'rgba(234,179,8,0.15)', color: 'var(--accent-yellow)', border: '1px solid var(--accent-yellow-glow)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                           <Gamepad2 size={11} /> {t('deck.inPlayShort')}
                         </span>
                       ) : isComplete ? (
-                        <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '2px 8px', borderRadius: '10px', background: 'rgba(74, 222, 128, 0.15)', color: 'var(--accent-green)', border: '1px solid rgba(74, 222, 128, 0.3)' }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 800, padding: '2px 8px', borderRadius: '10px', background: 'rgba(74, 222, 128, 0.15)', color: 'var(--accent-green)', border: '1px solid rgba(74, 222, 128, 0.3)' }}>
                           {t('deck.statusReady')}
                         </span>
                       ) : (
-                        <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '2px 8px', borderRadius: '10px', background: 'var(--surface-2)', color: 'var(--text-secondary)', border: '1px solid var(--border-glass)' }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 800, padding: '2px 8px', borderRadius: '10px', background: 'var(--surface-2)', color: 'var(--text-secondary)', border: '1px solid var(--border-glass)' }}>
                           {t('deck.statusBuilding')}
                         </span>
                       )}

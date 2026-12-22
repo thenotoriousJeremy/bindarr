@@ -55,6 +55,21 @@ for (const mode of ['grid', 'table']) {
   });
 }
 
+test('on a phone every deck is a card, whichever view is chosen', async () => {
+  const { default: DeckList } = await load('/src/components/deck/DeckList.jsx');
+  assert.match(render(DeckList, listProps('table')), /<table/);
+  globalThis.matchMedia = (query) => ({ matches: query === '(max-width: 768px)', addEventListener: noop, removeEventListener: noop });
+  try {
+    const html = render(DeckList, listProps('table'));
+    assert.doesNotMatch(html, /<table/);
+    assert.doesNotMatch(text(html), /Table/, 'no view to switch to');
+    for (const action of ['Open', 'Checkout', 'Return']) assert.match(text(html), new RegExp(action));
+    assert.equal((html.match(/aria-label="Delete Deck"/g) || []).length, DECKS.length);
+  } finally {
+    delete globalThis.matchMedia;
+  }
+});
+
 test('the deck list header follows the theme instead of a fixed dark gradient', async () => {
   const { default: DeckList } = await load('/src/components/deck/DeckList.jsx');
   const html = render(DeckList, listProps('grid'));
