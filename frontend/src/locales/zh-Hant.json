@@ -2896,7 +2896,7 @@
   "migration.errPreview": "無法產生遷移預覽。",
   "migration.errApply": "遷移失敗並已回復原狀，沒有任何變更。",
   "migration.errUndo": "復原失敗並已回復原狀，沒有任何變更。",
-  "migration.notice.other": "{count} 張卡仍使用 pokemontcg.io ID，該 ID 將於 {date} 失效（剩 {days} 天）。",
+  "migration.notice.other": "{count} 張卡仍使用 pokemontcg.io ID。從 {date} 起，它們的詳細資料將無法再更新。",
   "migration.review": "到「管理」檢視",
   "migration.noticeClosed.other": "pokemontcg.io 已關閉。{count} 張卡仍使用 pokemontcg.io ID。",
   "migration.memberNotice.other": "pokemontcg.io 已關閉。你有 {count} 張卡仍是舊 ID，因此它們的系列可能重複顯示。管理員可以修正。",

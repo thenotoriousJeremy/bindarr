@@ -2896,7 +2896,7 @@
   "migration.errPreview": "移行のプレビューを作成できませんでした。",
   "migration.errApply": "移行に失敗したため元に戻しました。何も変更されていません。",
   "migration.errUndo": "取り消しに失敗したため元に戻しました。何も変更されていません。",
-  "migration.notice.other": "{count} 種類のカードがまだ pokemontcg.io の ID を使っています。この ID は {date} に使えなくなります（残り {days} 日）。",
+  "migration.notice.other": "{count} 種類のカードがまだ pokemontcg.io の ID を使っています。{date} 以降は詳細を更新できなくなります。",
   "migration.review": "管理画面で確認",
   "migration.noticeClosed.other": "pokemontcg.io は終了しました。{count} 種類のカードがまだ pokemontcg.io の ID を使っています。",
   "migration.memberNotice.other": "pokemontcg.io は終了しました。あなたのカードのうち {count} 種類が古い ID のままで、セットが 2 つに表示されることがあります。管理者が修正できます。",

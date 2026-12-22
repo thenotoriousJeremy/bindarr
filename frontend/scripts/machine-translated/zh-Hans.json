@@ -1540,7 +1540,7 @@
   "migration.errPreview": "a087b9ca:8124bd57",
   "migration.errApply": "b2260c03:52fc392c",
   "migration.errUndo": "b5c70615:1db84eae",
-  "migration.notice.other": "04280ed0:30d3c97a",
+  "migration.notice.other": "e2289e81:df4e1ec0",
   "migration.review": "76922630:93bfd033",
   "migration.noticeClosed.other": "ed7b9b91:37e73b90",
   "migration.memberNotice.other": "ac83d4b6:eab449f9",

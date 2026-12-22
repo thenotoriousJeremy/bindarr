@@ -1541,7 +1541,7 @@
   "migration.errPreview": "2088eb65:8124bd57",
   "migration.errApply": "c4a8bfb3:52fc392c",
   "migration.errUndo": "5c85b691:1db84eae",
-  "migration.notice.other": "0c7b088d:30d3c97a",
+  "migration.notice.other": "a84cdaad:df4e1ec0",
   "migration.review": "b759b956:93bfd033",
   "migration.noticeClosed.other": "68aabce2:37e73b90",
   "migration.memberNotice.other": "14bd96f2:eab449f9",

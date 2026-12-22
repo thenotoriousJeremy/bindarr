@@ -111,7 +111,7 @@ export function PokemonMigrationNotice({ onNavigate }) {
     >
       {status.closed
         ? t('migration.noticeClosed', { count: status.pending.ids })
-        : t('migration.notice', { count: status.pending.ids, date: status.sunset, days: status.days_left })}
+        : t('migration.notice', { count: status.pending.ids, date: status.sunset })}
     </NoticeLine>
   );
 }

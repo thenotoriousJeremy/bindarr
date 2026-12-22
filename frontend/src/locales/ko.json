@@ -2896,7 +2896,7 @@
   "migration.errPreview": "마이그레이션 미리보기를 만들 수 없습니다.",
   "migration.errApply": "마이그레이션에 실패해 롤백했습니다. 아무것도 변경되지 않았습니다.",
   "migration.errUndo": "되돌리기에 실패해 롤백했습니다. 아무것도 변경되지 않았습니다.",
-  "migration.notice.other": "카드 {count}장이 아직 pokemontcg.io ID를 사용하며, 이 ID는 {date}에 작동을 멈춥니다({days}일 남음).",
+  "migration.notice.other": "카드 {count}장이 아직 pokemontcg.io ID를 사용합니다. {date}부터는 상세 정보를 새로 고칠 수 없습니다.",
   "migration.review": "관리에서 확인",
   "migration.noticeClosed.other": "pokemontcg.io가 종료되었습니다. 카드 {count}장이 아직 pokemontcg.io ID를 사용합니다.",
   "migration.memberNotice.other": "pokemontcg.io가 종료되었습니다. 내 카드 {count}장이 아직 기존 ID를 사용해 세트가 두 번 표시될 수 있습니다. 관리자가 해결할 수 있습니다.",

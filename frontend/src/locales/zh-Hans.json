@@ -2896,7 +2896,7 @@
   "migration.errPreview": "无法生成迁移预览。",
   "migration.errApply": "迁移失败并已回滚，没有做任何更改。",
   "migration.errUndo": "撤销失败并已回滚，没有做任何更改。",
-  "migration.notice.other": "{count} 张卡仍使用 pokemontcg.io 的 ID，这些 ID 将于 {date} 失效（还剩 {days} 天）。",
+  "migration.notice.other": "{count} 张卡仍使用 pokemontcg.io 的 ID。从 {date} 起，它们的详情将无法再刷新。",
   "migration.review": "在“管理”中查看",
   "migration.noticeClosed.other": "pokemontcg.io 已关闭。{count} 张卡仍使用 pokemontcg.io 的 ID。",
   "migration.memberNotice.other": "pokemontcg.io 已关闭。你有 {count} 张卡仍是旧 ID，所以它们的系列可能显示两次。管理员可以解决此问题。",
