@@ -3,7 +3,10 @@ import { createPortal } from 'react-dom';
 import { Plus, Package, ChevronDown, ChevronUp, Unlock, Lock, Trash2, X, Pencil, RefreshCw, Link2, Share2, Search, SlidersHorizontal, LayoutGrid, List, MousePointerClick, ArrowLeftRight } from 'lucide-react';
 import { useT } from '../utils/i18n';
 import { gameLabel, gameOptions } from '../utils/games';
-import { formatPrice } from '../utils/formatPrice';
+import { priceText } from '../utils/formatPrice';
+import { useFx } from '../utils/useFx';
+import { marketValueCurrency, unopenedValue } from '../utils/sealedValue';
+import Price from './Price';
 import { provenanceText } from '../utils/transferView';
 import { printingLabel } from '../utils/cardOptions';
 import { useLongPress } from '../utils/useLongPress';
@@ -147,7 +150,7 @@ function LinkSourcePanel({ purchase, refreshKey, showToast, onSaved }) {
       if (!res.ok) { showToast?.(data.error || t('sealed.errSave')); return; }
       showToast?.(data.unit_price == null
         ? t('sealed.sourceLinkUpdated')
-        : t('sealed.sourcePriceAllocated', { price: `$${formatPrice(data.unit_price)}` }));
+        : t('sealed.sourcePriceAllocated', { price: priceText(data.unit_price) }));
       onSaved?.();
     } catch {
       showToast?.(t('sealed.errSave'));
@@ -244,7 +247,7 @@ function LinkedCardsPanel({ unitId, expectedCards, refreshKey, showToast, onChan
             <div key={c.entry_id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--text-strong)' }}>
               <span>{c.quantity > 1 ? `${c.quantity}x ` : ''}{c.name} <span style={{ color: 'var(--text-secondary)' }}>· {c.set_name} · {printingLabel(t, c.printing, c.game)}</span></span>
               <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                {c.purchase_price != null && <span style={{ color: 'var(--text-secondary)' }}>${formatPrice(c.purchase_price)}</span>}
+                {c.purchase_price != null && <span style={{ color: 'var(--text-secondary)' }}>{priceText(c.purchase_price)}</span>}
                 <button type="button" className="btn btn-secondary btn-icon-only" title={t('sealed.unlink')} aria-label={t('sealed.unlink')}
                   onClick={() => unlink(c.entry_id)} style={{ padding: '0.2rem', color: 'var(--accent-red)' }}>
                   <X size={12} />
@@ -399,6 +402,7 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
   // someone outside Bindarr, says so from its acquired_* fields; the server no
   // longer writes "Transfer from X" into store and notes.
   const receivedFrom = provenanceText(t, purchase);
+  const valueCurrency = marketValueCurrency(purchase, useFx().currency);
   const total = purchase.unit_price == null ? null : Number(purchase.unit_price) * Number(purchase.quantity);
   const unopenedMarketValue = purchase.market_value == null ? null : purchase.market_value * (purchase.sealed_count || 0);
   const hasSealedUnits = (purchase.sealed_count || 0) > 0;
@@ -426,12 +430,12 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
   const purchaseFinancials = (
     <div className="sealed-purchase-card-financials">
       <div style={{ color: 'var(--text-strong)', fontWeight: 600 }}>
-        {t('sealed.totalSpent')}: {total == null ? '—' : `$${formatPrice(total)}`}
+        {t('sealed.totalSpent')}: {total == null ? '—' : priceText(total)}
       </div>
       <div style={{ color: 'var(--text-secondary)' }}>
-        {t('sealed.unopenedMarketValue')}: {unopenedMarketValue == null ? '—' : `$${formatPrice(unopenedMarketValue)}`}
+        {t('sealed.unopenedMarketValue')}: {unopenedMarketValue == null ? '—' : <Price value={unopenedMarketValue} currency={valueCurrency} />}
       </div>
-      {purchase.market_value != null && <div style={{ color: 'var(--text-secondary)' }}>{t('sealed.marketValuePerUnit')}: ${formatPrice(purchase.market_value)}</div>}
+      {purchase.market_value != null && <div style={{ color: 'var(--text-secondary)' }}>{t('sealed.marketValuePerUnit')}: <Price value={purchase.market_value} currency={valueCurrency} /></div>}
     </div>
   );
 
@@ -750,7 +754,9 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
     purchase => showClaimedByOthers || !purchase.is_owner || purchase.visible_unit_count > 0
   );
   const totalSpent = purchases.reduce((s, p) => s + (p.is_owner ? (p.unit_price || 0) * p.quantity : 0), 0);
-  const unopenedMarketValue = visiblePurchases.reduce((sum, p) => sum + (p.market_value || 0) * (p.sealed_count || 0), 0);
+  const { fx, currency } = useFx();
+  const marketTotal = unopenedValue(visiblePurchases, currency, fx);
+  const subtotalTexts = marketTotal.subtotals.map(x => priceText(x.amount, x.currency));
   const hasMarketValue = visiblePurchases.some(p => p.market_value != null && p.sealed_count > 0);
   const totalSealed = visiblePurchases.reduce((s, p) => s + (p.sealed_count || 0), 0);
   const totalOpened = visiblePurchases.reduce((s, p) => s + (p.opened_count || 0), 0);
@@ -856,8 +862,18 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
       </div>
 
       <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-        <span>{t('sealed.totalSpent')}: <strong style={{ color: 'var(--text-strong)' }}>${formatPrice(totalSpent)}</strong></span>
-        <span>{t('sealed.unopenedMarketValue')}: <strong style={{ color: 'var(--text-strong)' }}>{hasMarketValue ? `$${formatPrice(unopenedMarketValue)}` : '—'}</strong></span>
+        <span>{t('sealed.totalSpent')}: <strong style={{ color: 'var(--text-strong)' }}>{priceText(totalSpent)}</strong></span>
+        <span>{t('sealed.unopenedMarketValue')}: <strong
+          style={{ color: 'var(--text-strong)' }}
+          title={marketTotal.converted
+            ? `${t('fx.convertedTotal', { currency: marketTotal.currency, date: marketTotal.date })} · ${t('fx.subtotals', { list: subtotalTexts.join(' · ') })}`
+            : undefined}
+        >
+          {!hasMarketValue ? '—'
+            : marketTotal.total != null ? priceText(marketTotal.total, marketTotal.currency)
+              : subtotalTexts.join(' + ')}
+        </strong></span>
+        {hasMarketValue && marketTotal.total == null && <span>{t('fx.noRatesTotal')}</span>}
         <span>{t('sealed.sealedLabel')}: <strong style={{ color: 'var(--text-strong)' }}>{totalSealed}</strong></span>
         <span>{t('sealed.openedLabel')}: <strong style={{ color: 'var(--text-strong)' }}>{totalOpened}</strong></span>
       </div>

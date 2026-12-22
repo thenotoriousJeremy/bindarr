@@ -103,12 +103,15 @@ Deleted cards stay in the trash for 30 days, and restoring one puts it back in i
 - **Recipes** list a product's guaranteed contents. They're shared across the server, and only their creator or an admin can edit them. Opening a unit adds its recipe's cards to your collection, linked to that unit.
 - **Sharing:** a purchase can be made available to every account. The first person to open a unit claims it and gets its contents.
 - **Value:** market value is tracked separately from what you paid, and only unopened units count toward it. Catalog-linked products can refresh their value from TCGplayer data.
+- **Currency:** what you paid and a value you typed are shown in your chosen currency (**Settings**) as they are, never converted. A value refreshed from TCGplayer is in US dollars and is converted at the day's rate; without a rate it stays in dollars, and the total lists the two amounts instead of adding them.
 
 Magic and Lorcana sealed prices are off by default: turn them on under **Admin → Instance Settings**.
 
 ## Trades and gifts
 
 Under **Add/Remove Cards → Trades & Gifts**, offer cards or sealed units to another member as a gift or a trade, then accept, decline, counter or cancel. Each member opts in under **Settings**. Trades with people outside Bindarr can be recorded too; they move the cards in or out of your collection. So can sales: choose **Sale** under **New**, or use **Sell** in the collection (see [Selling](#managing-your-collection)).
+
+The pickers show how many items match. They draw only the ones on screen, so your browser's own page search finds only those: use the search box above the list.
 
 ## Settings
 

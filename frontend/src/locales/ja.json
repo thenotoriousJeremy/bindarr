@@ -1347,7 +1347,6 @@
   "sort.dividerHint": "この項目でグループを区切ります。",
   "sort.hint": "上のルールが先に適用され、同じ値のときは次のルールが使われます。この項目でグループ分けするには仕切りをオンにしてください。",
   "sort.title": "並び替えの優先順位",
-  "split.applied": "分割を適用しました。",
   "split.byValue": "価値で按分",
   "split.errNoCards": "分割するカードがありません。",
   "split.errNoTotal": "先に支払総額を入力してください。",

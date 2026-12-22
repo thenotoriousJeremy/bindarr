@@ -1398,7 +1398,6 @@
   "sort.dividerHint": "Separa i gruppi in base a questo campo.",
   "sort.hint": "La prima regola viene applicata per prima; in caso di parità valgono le successive. Spunta Separatore per raggruppare in base a questo campo.",
   "sort.title": "Elenco di priorità dell'ordinamento",
-  "split.applied": "Ripartizione applicata.",
   "split.byValue": "Per valore",
   "split.errNoCards": "Nessuna carta su cui ripartire.",
   "split.errNoTotal": "Inserisci prima il totale pagato.",
