@@ -33,6 +33,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   const [activeDeck, setActiveDeck] = useState(null);
   const [loading, setLoading] = useState(true);
   const [decksLoaded, setDecksLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [viewMode, setViewMode] = useState('list'); // 'list' or 'detail'
   // The open deck is in the URL (/decks/:id), so Back/Forward, a reload and a
   // link all open it; the list's clicks and the close button only change the URL.
@@ -158,8 +159,10 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
         const data = await response.json();
         setDecks(data);
       }
+      setLoadFailed(!response.ok);
     } catch (err) {
       console.error(err);
+      setLoadFailed(true);
       showToast(t('deck.errLoadDecks'));
     } finally {
       setLoading(false);
@@ -589,6 +592,9 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
         <DeckList
           decks={decks}
           loading={loading}
+          loadFailed={loadFailed}
+          onRetry={() => fetchDecks()}
+          onImportDeck={() => { newDeckForm.setShowImportDecklistArea(true); setShowCreateModal(true); }}
           checkingOut={checkingOut}
           deckSearchTerm={deckSearchTerm}
           setDeckSearchTerm={setDeckSearchTerm}

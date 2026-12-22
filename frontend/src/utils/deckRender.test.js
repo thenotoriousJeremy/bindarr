@@ -70,6 +70,25 @@ test('on a phone every deck is a card, whichever view is chosen', async () => {
   }
 });
 
+test('with no decks the screen says what they are for and offers one', async () => {
+  const { default: DeckList } = await load('/src/components/deck/DeckList.jsx');
+  const shown = text(render(DeckList, { ...listProps('table'), decks: [] }));
+  assert.match(shown, /No decks yet/);
+  assert.match(shown, /Create Deck/);
+  assert.match(shown, /Import a decklist/);
+  assert.doesNotMatch(shown, /match your filter|All Statuses/);
+  assert.doesNotMatch(text(render(DeckList, { ...listProps('table'), decks: [], loadFailed: true })), /No decks yet/,
+    'a list that failed to load is not an empty one');
+});
+
+test('decks hidden by a filter are said to be, with a button that clears it', async () => {
+  const { default: DeckList } = await load('/src/components/deck/DeckList.jsx');
+  const shown = text(render(DeckList, { ...listProps('table'), deckSearchTerm: 'nothing has this name' }));
+  assert.match(shown, /No decks match your filter/);
+  assert.match(shown, /Clear Filters/);
+  assert.doesNotMatch(shown, /No decks yet/);
+});
+
 test('the deck list header follows the theme instead of a fixed dark gradient', async () => {
   const { default: DeckList } = await load('/src/components/deck/DeckList.jsx');
   const html = render(DeckList, listProps('grid'));

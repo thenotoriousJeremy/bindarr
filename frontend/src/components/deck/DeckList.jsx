@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Plus, Trash2, X, Search, LogOut, PackageCheck, LayoutGrid, List, Filter, Layers, Zap, Swords, Gamepad2, SlidersHorizontal, ArrowRight } from 'lucide-react';
+import { Plus, Trash2, X, Search, LogOut, PackageCheck, LayoutGrid, List, Filter, Layers, Zap, Swords, Gamepad2, SlidersHorizontal, ArrowRight, Upload } from 'lucide-react';
 import { onActivateKey } from '../../utils/a11y';
 import { gameOptions, showGamePicker, gameInfo, LEGACY_GAME } from '../../utils/games';
 import { useT } from '../../utils/i18n';
 import { deckCategoryLabel } from './deckHelpers';
+import EmptyState from '../EmptyState';
 import './DeckList.css';
 
 // A phone has no room for the table: its actions ran off the right edge.
@@ -29,7 +30,7 @@ const gameShort = (game) => gameInfo(game)?.short || game;
 // The filter state lives in DeckBuilder so it survives opening a deck and coming
 // back; opening, checkout/return and delete are DeckBuilder's handlers too.
 export default function DeckList({
-  decks, loading, checkingOut,
+  decks, loading, loadFailed = false, onRetry, onImportDeck, checkingOut,
   deckSearchTerm, setDeckSearchTerm, deckGameFilter, setDeckGameFilter,
   deckStatusFilter, setDeckStatusFilter, deckSortBy, setDeckSortBy,
   deckSelectionViewMode, setDeckSelectionViewMode,
@@ -64,6 +65,25 @@ export default function DeckList({
     if (deckSortBy === 'created_asc') return new Date(a.created_at) - new Date(b.created_at);
     return new Date(b.created_at) - new Date(a.created_at);
   });
+
+  // Nothing to search or sort yet: say what decks are for and how to get one. A
+  // list that failed to load is not an empty one.
+  if (!loading && decks.length === 0) {
+    return loadFailed ? (
+      <EmptyState icon={Layers} title={t('deck.errLoadDecks')}>
+        <button type="button" className="btn btn-primary" onClick={onRetry}>{t('dash.retry')}</button>
+      </EmptyState>
+    ) : (
+      <EmptyState icon={Layers} title={t('deck.emptyTitle')} body={t('deck.emptyBody')}>
+        <button type="button" className="btn btn-primary" onClick={() => setShowCreateModal(true)}>
+          <Plus size={16} /> {t('deck.createDeck')}
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={onImportDeck}>
+          <Upload size={16} /> {t('deck.importDecklist')}
+        </button>
+      </EmptyState>
+    );
+  }
 
   return (
     <div className="deck-list" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -215,15 +235,14 @@ export default function DeckList({
           <Layers size={36} style={{ color: 'var(--text-muted)', marginBottom: '0.75rem', opacity: 0.5 }} />
           <h3 style={{ color: 'var(--text-strong)', fontSize: '1.05rem', marginBottom: '0.25rem' }}>{t('deck.noMatches')}</h3>
           <p style={{ fontSize: '0.85rem' }}>{t('deck.noMatchesHint')}</p>
-          {(deckSearchTerm || deckGameFilter !== 'all' || deckStatusFilter !== 'all') && (
-            <button
-              className="btn btn-secondary"
-              style={{ marginTop: '1rem', fontSize: '0.8rem' }}
-              onClick={() => { setDeckSearchTerm(''); setDeckGameFilter('all'); setDeckStatusFilter('all'); }}
-            >
-              {t('deck.clearFilters')}
-            </button>
-          )}
+          <button
+            type="button"
+            className="btn btn-secondary"
+            style={{ marginTop: '1rem', minHeight: '44px' }}
+            onClick={() => { setDeckSearchTerm(''); setDeckGameFilter('all'); setDeckStatusFilter('all'); }}
+          >
+            {t('deck.clearFilters')}
+          </button>
         </div>
       ) : showCards ? (
         /* --- GRID VIEW --- */
