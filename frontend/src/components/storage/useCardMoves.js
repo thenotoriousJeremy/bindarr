@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useSensor, useSensors, MouseSensor } from '@dnd-kit/core';
-import { keepsPockets, pocketFor } from '../../utils/pockets';
 import { undoToast, placementUndo } from '../../utils/undo';
-import { apiErrorText } from '../../utils/apiError';
+import { failureText } from '../../utils/apiError';
 import { ApiError, fetchJson, sendJson } from '../../utils/request';
 import { useT } from '../../utils/i18n';
 
@@ -13,11 +12,6 @@ export default function useCardMoves({
   refreshAll, refreshCards, fetchLocations,
 }) {
   const { t } = useT();
-  // A refusal says why; a request that never got an answer is logged.
-  const showFailure = (err, key) => {
-    if (!(err instanceof ApiError)) console.error(err);
-    showToast(err instanceof ApiError ? apiErrorText(t, err.body, key) : t(key));
-  };
   // Manual tap-to-place ("Arrange"), custom-order containers only. Pick a card
   // (unsorted or in-container), then tap a slot to place/swap it.
   const [moveMode, setMoveMode] = useState(false);
@@ -28,19 +22,13 @@ export default function useCardMoves({
       showToast(t('loc.lockedMove'));
       return;
     }
-    const card = allCards.find(c => c.entry_id === entryId);
-    const from = card?.compartment_id;
+    const from = allCards.find(c => c.entry_id === entryId)?.compartment_id;
     try {
-      // In a binder that keeps pockets the card takes an empty one on the other
-      // page; a bare move would keep its old pocket number, taken or not.
-      if (card && keepsPockets(selectedLoc)) {
-        const pageCards = allCards.filter(c => c.compartment_id === compartmentId);
-        await sendJson(`/api/collection/${entryId}/place`, 'POST',
-          { compartment_id: compartmentId, slot: pocketFor(card, pageCards, !!selectedLoc.allow_stacking) });
-      } else await sendJson(`/api/collection/${entryId}`, 'PUT', { compartment_id: compartmentId });
+      const { data } = await sendJson(`/api/collection/${entryId}`, 'PUT', { compartment_id: compartmentId });
+      if (data?.container_full) { showToast(t('apiError.compartmentFull')); return; }
       showToast(t('loc.cardMoved'));
       await refreshCards({ compartments: [from, compartmentId], entries: [entryId] });
-    } catch (err) { showFailure(err, 'loc.errMove'); }
+    } catch (err) { showToast(failureText(t, err, 'loc.errMove')); }
   };
 
   // --- Manual tap-to-place (Arrange) ---
@@ -81,7 +69,7 @@ export default function useCardMoves({
         fetchLocations(),
       ]);
       notifyChanged();
-    } catch (err) { showFailure(err, 'loc.errPlace'); }
+    } catch (err) { showToast(failureText(t, err, 'loc.errPlace')); }
   };
 
   // --- Drag-and-drop filing ---
@@ -113,7 +101,7 @@ export default function useCardMoves({
       setPickedEntryId(null);
       await Promise.all([refreshCards({ compartments: [card?.compartment_id], entries: [entryId] }), fetchLocations()]);
       notifyChanged();
-    } catch (err) { showFailure(err, 'loc.errPlace'); }
+    } catch (err) { showToast(failureText(t, err, 'loc.errPlace')); }
   };
 
   const handleDragEnd = ({ active, over }) => {

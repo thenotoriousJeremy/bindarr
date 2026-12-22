@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useBackGuard } from '../../utils/useBackGuard';
 import { fileAsShown } from '../../utils/pockets';
 import { applyAllText } from '../../utils/storageQueries';
-import { apiErrorText } from '../../utils/apiError';
+import { failureText } from '../../utils/apiError';
 import { ApiError, fetchJson, sendJson } from '../../utils/request';
 import { useT } from '../../utils/i18n';
 
@@ -78,8 +78,7 @@ export default function useFiling({
       await refreshAll();
       notifyChanged();
     } catch (err) {
-      if (!(err instanceof ApiError)) console.error(err);
-      showToast(err instanceof ApiError ? apiErrorText(t, err.body, 'loc.errFileBatch') : t('loc.errFileBatch'));
+      showToast(failureText(t, err, 'loc.errFileBatch'));
     }
   };
 

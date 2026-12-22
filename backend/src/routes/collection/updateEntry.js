@@ -6,8 +6,8 @@ const tcgdexApi = require('../../tcgdexApi');
 const cardApi = require('../../utils/cardApi');
 const { recordPrice } = require('../../utils/priceHelpers');
 const { recordEvents, diff, newBatchId } = require('../../utils/collectionHistory');
-const { rebalanceCompartmentByScheme } = require('../../utils/compartmentSort');
-const { resolveCompartmentAndPosition, describePlacement, reconcileIdenticalRows, setTileQuantity, tileMembers, ownedLocation, ownedCompartment } = require('../../utils/collectionHelpers');
+const { rebalanceCompartmentByScheme, isBinderType } = require('../../utils/compartmentSort');
+const { resolveCompartmentAndPosition, describePlacement, reconcileIdenticalRows, setTileQuantity, tileMembers, ownedLocation, ownedCompartment, emptyPocket } = require('../../utils/collectionHelpers');
 const { readUpdate, Refusal, refuse } = require('./updateRequest');
 const {
   conflictingSealedLinks, moveCopiesToWishlist, ownsSealedUnit, cardIdForLanguage,
@@ -106,10 +106,20 @@ async function planMove(row, update, userId) {
   // location_id can never name a different one.
   const comp = compartmentId === null ? null : await ownedCompartment(compartmentId, userId);
   if (compartmentId !== null && !comp) throw refuse(404, 'Compartment not found');
+  let { position } = row;
+  if (comp && comp.id !== row.compartment_id && comp.sort_order === 'custom' && isBinderType(comp.type)) {
+    // Its old pocket number may be another card's on this page.
+    position = await emptyPocket(comp, {
+      card_id: row.card_id,
+      printing: update.printing !== undefined ? update.printing : row.printing,
+      language: update.language !== undefined ? update.language : row.language,
+    }, userId);
+    if (position === null) return { isMoving: false, writes: false, target: stays, full: true };
+  }
   return {
     isMoving: false,
     writes: true,
-    target: { ...stays, compartment_id: comp ? comp.id : null, location_id: comp ? comp.location_id : row.location_id },
+    target: { compartment_id: comp ? comp.id : null, location_id: comp ? comp.location_id : row.location_id, position },
   };
 }
 

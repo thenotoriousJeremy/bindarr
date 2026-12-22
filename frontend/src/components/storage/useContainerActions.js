@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { evictedText, importContainerText } from '../../utils/storageQueries';
-import { apiErrorText } from '../../utils/apiError';
+import { apiErrorText, failureText } from '../../utils/apiError';
 import { ApiError, fetchJson, sendJson } from '../../utils/request';
 import { useT } from '../../utils/i18n';
 
@@ -10,11 +10,6 @@ export default function useContainerActions({
   showToast,
 }) {
   const { t } = useT();
-  // A refusal says why; a request that never got an answer is logged.
-  const showFailure = (err, key) => {
-    if (!(err instanceof ApiError)) console.error(err);
-    showToast(err instanceof ApiError ? apiErrorText(t, err.body, key) : t(key));
-  };
   const [showCreate, setShowCreate] = useState(false);
 
   // Receives the full payload built by the create wizard.
@@ -26,7 +21,7 @@ export default function useContainerActions({
       await fetchLocations();
       setActiveLocationId(data.id);
       notifyChanged();
-    } catch (err) { showFailure(err, 'loc.errCreate'); }
+    } catch (err) { showToast(failureText(t, err, 'loc.errCreate')); }
   };
 
   const handleContainerImportFile = (event) => {
@@ -80,7 +75,7 @@ export default function useContainerActions({
       showToast(evictedText(t, data, 'loc.containerUpdated', 'loc.containerUpdatedEvicted'));
       await refreshAll();
       notifyChanged();
-    } catch (err) { showFailure(err, 'loc.errUpdateContainer'); }
+    } catch (err) { showToast(failureText(t, err, 'loc.errUpdateContainer')); }
   };
 
   // Lock/unlock a whole container: filing (and overflow) skip it entirely.

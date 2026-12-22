@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { keepsPockets, pocketFor, fileAsShown } from './pockets.js';
+import { keepsPockets, fileAsShown } from './pockets.js';
 import { ApiError } from './request.js';
 
 const binder = { id: 1, type: 'Binder', sort_order: 'custom' };
@@ -12,13 +12,6 @@ test('only a binder in Custom order keeps pockets', () => {
   assert.ok(!keepsPockets({ type: 'Box', sort_order: 'custom' }));
   assert.ok(!keepsPockets({ type: 'Binder', sort_order: 'name-asc' }));
   assert.ok(!keepsPockets(undefined));
-});
-
-test('a card goes to the first empty pocket, or onto its stack', () => {
-  const page = [{ entry_id: 1, card_id: 'a', position: 1000 }, { entry_id: 2, card_id: 'b', position: 3000 }];
-  assert.equal(pocketFor({ entry_id: 9, card_id: 'z' }, page), 2);
-  assert.equal(pocketFor({ entry_id: 9, card_id: 'b' }, page), 2, 'no stacking: a duplicate takes its own pocket');
-  assert.equal(pocketFor({ entry_id: 9, card_id: 'b' }, page, true), 3);
 });
 
 const sender = (refuse) => {

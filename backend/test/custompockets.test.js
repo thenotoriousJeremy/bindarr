@@ -206,6 +206,39 @@ async function placingWhereShown() {
   console.log('PASS: a card is placed in the pocket asked for, and never on top of another');
 }
 
+// Moved to a page by name, with no pocket given: the old pocket number may be
+// another card's there.
+async function movingToAPage() {
+  await reset();
+  const b = await binder('Pages', { pages: 3, capacity: 3 });
+  const [p1, p2, p3] = b.pages;
+  const golf = await card('Golf');
+  const twin = await copy(golf, p1, 1);
+  const moved = await copy(await card(), p1, 2);
+  await copy(golf, p2, 1);
+  await copy(await card(), p2, 2);
+  for (const pocket of [1, 2, 3]) await copy(await card(), p3, pocket);
+  let before = await layout(b);
+  const went = await ok('PUT', `/collection/${moved}`, { compartment_id: p2 });
+  assert.deepStrictEqual([went.container_full, await at(moved)], [false, { compartment_id: p2, location_id: b.id, pocket: 3 }], 'the first empty pocket, not its old number');
+  delete before[moved];
+  unmoved(before, await layout(b), 'moving to a page');
+  await onePerPocket(b, 'moving to a page');
+
+  before = await layout(b);
+  const full = await ok('PUT', `/collection/${moved}`, { compartment_id: p3, notes: 'kept' });
+  assert.strictEqual(full.container_full, true, 'a full page says so');
+  assert.deepStrictEqual(await layout(b), before, 'and the card stays where it was');
+  assert.strictEqual((await db.get(`SELECT notes FROM collection WHERE id = ?`, [moved])).notes, 'kept', 'the rest of the edit is saved');
+  await ok('PUT', `/collection/${moved}`, { compartment_id: p2 });
+  assert.deepStrictEqual(await layout(b), before, 'a page it is already on moves nothing');
+
+  await ok('PUT', `/locations/${b.id}`, { allow_stacking: true });
+  await ok('PUT', `/collection/${twin}`, { compartment_id: p2 });
+  assert.strictEqual((await at(twin)).pocket, 1, 'a duplicate joins its stack, full page or not');
+  console.log('PASS: moving to a page takes an empty pocket there');
+}
+
 async function rulesCategoriesAndLocks() {
   await reset();
   const b = await binder('Rules', { pages: 4, capacity: 4 });
@@ -334,6 +367,7 @@ async function main() {
   await quantityChanges();
   await filingInBulk();
   await placingWhereShown();
+  await movingToAPage();
   await rulesCategoriesAndLocks();
   await stacking();
   await fixedSlots();

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { apiErrorText, apiErrorKey } from './apiError.js';
+import { apiErrorText, apiErrorKey, failureText } from './apiError.js';
+import { ApiError } from './request.js';
 import { translate } from './translate.js';
 
 const en = JSON.parse(readFileSync(new URL('../locales/en.json', import.meta.url), 'utf8'));
@@ -84,4 +85,13 @@ test('too_many_pending names the limit when the server sends it', () => {
   );
   assert.equal(apiErrorText(tEn, { error: 'x', code: 'too_many_pending' }, 'transfer.errSave'), en['apiError.tooManyPending']);
   assert.doesNotMatch(apiErrorText(tDe, { error: 'x', code: 'too_many_pending', params: { max: 10 } }, 'transfer.errSave'), /\{max\}/);
+});
+
+test('failureText: a refusal says why, a request with no answer is logged', (t) => {
+  const logged = t.mock.method(console, 'error', () => {});
+  assert.equal(failureText(tEn, new ApiError(400, { error: 'COMPARTMENT_FULL', code: 'compartment_full' }), 'loc.errPlace'), en['apiError.compartmentFull']);
+  assert.equal(failureText(tEn, new ApiError(500, null), 'loc.errPlace'), en['loc.errPlace']);
+  assert.equal(logged.mock.callCount(), 0);
+  assert.equal(failureText(tEn, new TypeError('Failed to fetch'), 'loc.errPlace'), en['loc.errPlace']);
+  assert.equal(logged.mock.callCount(), 1);
 });
