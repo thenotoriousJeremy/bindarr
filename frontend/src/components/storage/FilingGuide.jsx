@@ -5,7 +5,7 @@ import { displayName } from '../../utils/languages';
 import { onActivateKey } from '../../utils/a11y';
 import { useT } from '../../utils/i18n';
 
-// Sort & File / re-sort review walkthrough. The queue, index and every handler
+// The filing / re-sort review walkthrough. The queue, index and every handler
 // are LocationManager's; these two only show the card under review and where
 // it goes.
 

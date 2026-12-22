@@ -1,0 +1,72 @@
+.page-menu-button {
+  min-width: 28px;
+  min-height: 28px;
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+@media (max-width: 768px) {
+  .page-menu-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+.page-state {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+.page-state.is-locked {
+  color: var(--accent-yellow);
+}
+.page-fill {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.page-dialog {
+  width: min(360px, 100%);
+  padding: 1.25rem;
+}
+.page-dialog-form,
+.page-dialog-form > label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.page-dialog-form {
+  gap: 0.9rem;
+}
+.page-dialog-form h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.page-dialog-form > label {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+.page-dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.file-cards-summary {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+/* A binder page is dark in every theme; the header brings its own ground so the
+   page's name stays readable in a light one. */
+.page-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 2px 2px 2px 8px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+}

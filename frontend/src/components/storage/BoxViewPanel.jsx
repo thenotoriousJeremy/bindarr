@@ -1,15 +1,16 @@
-import { Lock, Edit3 } from 'lucide-react';
 import CompartmentView from '../CompartmentView';
 import BoxMap from '../BoxMap';
+import PageMenu from './PageMenu';
+import PageState from './PageState';
 import { displayName } from '../../utils/languages';
 import { useT } from '../../utils/i18n';
 
-// A box's row layout: the row picker and its rename / rules / lock controls,
+// A box's row layout: the row picker and the row's menu,
 // the open row's coverflow, and the box map kept in step with it.
 export default function BoxViewPanel({
   compartments, cardsByCompartment, selectedLoc, setsList,
   activeCompartmentId, setActiveCompartmentId, boxSeek, boxCursor, setBoxCursor, seekBox,
-  handleAddCompartment, handleRenameCompartment, handleSetCapacity, handleRemoveCompartment,
+  handleAddCompartment, handleRenameCompartment,
   handleToggleCompartmentLock, openCompartmentRules,
   setInspectorCard, handleDeleteCard, handleMoveCard,
   currentRecSpot, recCard, focusEntryId, storage,
@@ -21,9 +22,6 @@ export default function BoxViewPanel({
   const activeComp = compartments.find(c => c.id === activeCompartmentId) || compartments[0];
   if (!activeComp) return null;
   const activeCompIdx = compartments.findIndex(c => c.id === activeComp.id);
-  const activeCompRuleCount = Array.isArray(activeComp.assignedFilters) ? activeComp.assignedFilters.length : (activeComp.rule_config ? 1 : 0);
-  // Worded as a binder page's button is (CompartmentView).
-  const activeAcceptsLabel = activeCompRuleCount > 0 ? t('compartment.acceptsCount', { count: activeCompRuleCount }) : t('compartment.accepts');
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
@@ -52,54 +50,29 @@ export default function BoxViewPanel({
           </button>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => {
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginLeft: 'auto' }}>
+          <PageState kind="row" compartment={{ ...activeComp, count: (cardsByCompartment.get(activeComp.id) || []).length }} containerLocked={!!selectedLoc.locked} />
+          <PageMenu
+            kind="row"
+            compartment={activeComp}
+            containerLocked={!!selectedLoc.locked}
+            onRename={() => {
               const newLabel = window.prompt(t('loc.promptRename', { name: activeComp.display_label }), activeComp.label || '');
               if (newLabel !== null) handleRenameCompartment(activeComp.id, newLabel);
             }}
-            title={t('loc.renameRow')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', fontSize: '0.6rem', padding: '0.2rem 0.5rem' }}
-          >
-            <Edit3 size={11} /> {t('common.rename')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => openCompartmentRules(activeComp)}
-            title={t('compartment.acceptsHintRow')}
-            style={{ fontSize: '0.6rem', padding: '0.2rem 0.5rem', ...(activeCompRuleCount > 0 ? { borderColor: 'var(--accent-red)', color: 'var(--text-strong)' } : {}) }}
-          >
-            {activeAcceptsLabel}
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => handleToggleCompartmentLock(activeComp.id, !activeComp.locked)}
-            disabled={!!selectedLoc.locked}
-            title={t(selectedLoc.locked ? 'compartment.lockContainerRow' : activeComp.locked ? 'compartment.lockedHintRow' : 'compartment.lockHintRow')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', fontSize: '0.6rem', padding: '0.2rem 0.5rem', opacity: selectedLoc.locked ? 0.5 : 1, ...((activeComp.locked || selectedLoc.locked) ? { borderColor: 'var(--accent-yellow)', color: 'var(--accent-yellow)' } : {}) }}
-          >
-            <Lock size={12} /> {t(activeComp.locked ? 'compartment.locked' : 'compartment.lock')}
-          </button>
+            onEditRules={openCompartmentRules}
+            onToggleLock={() => handleToggleCompartmentLock(activeComp.id, !activeComp.locked)}
+          />
         </div>
       </div>
       
       <CompartmentView 
-        hideHeader={true}
         compartment={activeComp}
         cards={cardsByCompartment.get(activeComp.id) || []}
         locationType={selectedLoc.type}
         sortOrder={selectedLoc.sort_order}
         setsList={setsList}
         moveTargets={compartments}
-        onRename={(label) => handleRenameCompartment(activeComp.id, label)}
-        onSetCapacity={(cap) => handleSetCapacity(activeComp.id, cap)}
-        onRemove={() => handleRemoveCompartment(activeComp.id)}
-        onToggleLock={() => handleToggleCompartmentLock(activeComp.id, !activeComp.locked)}
-        containerLocked={!!selectedLoc.locked}
         onCardClick={setInspectorCard}
         onDeleteCard={handleDeleteCard}
         onMoveCard={handleMoveCard}
@@ -112,12 +85,10 @@ export default function BoxViewPanel({
         } : null}
         focusEntryId={focusEntryId}
         targetActiveIndex={currentRecSpot && currentRecSpot.compartment_id === activeComp.id ? Math.floor(currentRecSpot.position / 1000) - 1 : null}
-        canRemove={compartments.length > 1 && (cardsByCompartment.get(activeComp.id) || []).length === 0}
         selectMode={storage.selectMode}
         selectedIds={storage.selectedIds}
         onCardLongPress={storage.arm}
         onCardToggle={storage.toggleSelect}
-        onEditRules={openCompartmentRules}
         placementMode={moveMode}
         pickedEntryId={pickedEntryId}
         onPickCard={handlePickCard}

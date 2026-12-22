@@ -1,6 +1,7 @@
-import { useState, useRef } from 'react';
+import { useRef } from 'react';
 import { Plus, Minus, Trash2, MoreVertical, Settings, RefreshCw, Lock, LayoutGrid, Upload, BookOpen, GalleryHorizontal } from 'lucide-react';
 import { useT } from '../../utils/i18n';
+import MenuButton from '../MenuButton';
 import { containerTypeKey } from '../../utils/cardOptions';
 import StorageBulkEdit from './StorageBulkEdit';
 
@@ -17,7 +18,6 @@ export default function ContainerList({
 }) {
   const { t } = useT();
   const containerImportInput = useRef(null);
-  const [showKebabMenu, setShowKebabMenu] = useState(false);
   // The stored type is English; a type with no key (an older install's) shows as stored.
   const typeName = (type) => {
     const key = containerTypeKey(type);
@@ -45,7 +45,7 @@ export default function ContainerList({
           </button>
           <input ref={containerImportInput} type="file" accept=".txt,text/plain" onChange={handleContainerImportFile} style={{ display: 'none' }} />
           {selectedLoc && !!selectedLoc.locked && (
-            <button type="button" onClick={handleToggleContainerLock} title={t('loc.lockedBadgeHint')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.62rem', fontWeight: 800, padding: '0.15rem 0.45rem', borderRadius: '999px', cursor: 'pointer', background: 'rgba(255,193,7,0.15)', border: '1px solid var(--accent-yellow)', color: 'var(--accent-yellow)' }}>
+            <button type="button" onClick={handleToggleContainerLock} title={t('loc.lockedBadgeNote')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.62rem', fontWeight: 800, padding: '0.15rem 0.45rem', borderRadius: '999px', cursor: 'pointer', background: 'rgba(255,193,7,0.15)', border: '1px solid var(--accent-yellow)', color: 'var(--accent-yellow)' }}>
               <Lock size={11} /> {t('compartment.locked')}
             </button>
           )}
@@ -129,47 +129,25 @@ export default function ContainerList({
               {t(moveMode ? 'loc.doneArranging' : 'loc.arrange')}
             </button>
           )}
-          <div className="kebab-menu">
-            <button
-              type="button"
-              className="kebab-menu-button"
-              onClick={() => setShowKebabMenu(s => !s)}
-              aria-label={t('loc.containerActions')}
-              title={t('loc.containerActions')}
-              aria-expanded={showKebabMenu}
-            >
-              <MoreVertical size={16} color="var(--text-secondary)" />
-            </button>
-            {showKebabMenu && (
-              <div className="kebab-dropdown">
-                <button className="kebab-item" disabled={!!selectedLoc.locked} onClick={() => { setShowKebabMenu(false); handleAddCompartment(); }}>
-                  <Plus size={14} /> {t(isBinderType ? 'loc.addPage' : 'loc.addCompartment')}
-                </button>
-                <button className="kebab-item" 
-                        disabled={!!selectedLoc.locked || compartments.length <= 1 || (cardsByCompartment.get(compartments[compartments.length-1]?.id) || []).length > 0} 
-                        onClick={() => { setShowKebabMenu(false); handleRemoveCompartment(compartments[compartments.length-1].id); }}
-                        title={t(selectedLoc.locked ? 'loc.containerLockedShort' : 'loc.removeLastHint')}
-                >
-                  <Trash2 size={14} /> {t(isBinderType ? 'loc.removeLastPage' : 'loc.removeLastCompartment')}
-                </button>
-                <button className="kebab-item" onClick={() => { setShowKebabMenu(false); startResort(); }} disabled={!!selectedLoc.locked || (selectedLoc.total_cards || 0) === 0}>
-                  <RefreshCw size={14} /> {t('loc.resortContainer')}
-                </button>
-                <button className="kebab-item" onClick={() => { setShowKebabMenu(false); handleToggleContainerLock(); }} title={t('loc.lockKebabHint')}>
-                  <Lock size={14} /> {t(selectedLoc.locked ? 'loc.unlockContainer' : 'loc.lockContainer')}
-                </button>
-                <button className="kebab-item" disabled={!!selectedLoc.locked} onClick={() => {
-                  setShowKebabMenu(false);
-                  openContainerSettings();
-                }}>
-                  <Settings size={14} /> {t('loc.containerSettings')}
-                </button>
-                <button className="kebab-item" disabled={!!selectedLoc.locked} onClick={() => { setShowKebabMenu(false); handleDeleteLocation(selectedLoc.id, selectedLoc.name); }} style={{ color: 'var(--accent-red)' }}>
-                  <Trash2 size={14} /> {t('loc.deleteContainer')}
-                </button>
-              </div>
-            )}
-          </div>
+          <MenuButton
+            label={t('loc.containerActions')}
+            buttonClassName="kebab-menu-button"
+            groups={[{ items: [
+              { key: 'add', Icon: Plus, label: t(isBinderType ? 'loc.addPage' : 'loc.addCompartment'), disabled: !!selectedLoc.locked, onSelect: () => handleAddCompartment() },
+              {
+                key: 'removeLast', Icon: Trash2, label: t(isBinderType ? 'loc.removeLastPage' : 'loc.removeLastCompartment'),
+                disabled: !!selectedLoc.locked || compartments.length <= 1 || (cardsByCompartment.get(compartments[compartments.length - 1]?.id) || []).length > 0,
+                title: t(selectedLoc.locked ? 'loc.containerLockedShort' : 'loc.removeLastHint'),
+                onSelect: () => handleRemoveCompartment(compartments[compartments.length - 1].id),
+              },
+              { key: 'resort', Icon: RefreshCw, label: t('loc.resortContainer'), disabled: !!selectedLoc.locked || (selectedLoc.total_cards || 0) === 0, onSelect: () => startResort() },
+              { key: 'lock', Icon: Lock, label: t(selectedLoc.locked ? 'loc.unlockContainer' : 'loc.lockContainer'), title: t('loc.lockMenuHint'), onSelect: handleToggleContainerLock },
+              { key: 'settings', Icon: Settings, label: t('loc.containerSettings'), disabled: !!selectedLoc.locked, onSelect: openContainerSettings },
+              { key: 'delete', Icon: Trash2, label: t('loc.deleteContainer'), disabled: !!selectedLoc.locked, danger: true, onSelect: () => handleDeleteLocation(selectedLoc.id, selectedLoc.name) },
+            ] }]}
+          >
+            <MoreVertical size={16} color="var(--text-secondary)" aria-hidden="true" />
+          </MenuButton>
           </div>
         )}
       </div>

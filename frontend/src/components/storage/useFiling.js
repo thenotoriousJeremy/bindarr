@@ -72,8 +72,6 @@ export default function useFiling({
 
   const handleApplyAll = async () => {
     if (!activeLocationId || unsortedCards.length === 0) return;
-    const target = locations.find(l => l.id === activeLocationId);
-    if (!window.confirm(t('loc.confirmAutoFile', { count: unsortedCards.length, name: target?.name }))) return;
     try {
       const { data } = await sendJson(`/api/locations/${activeLocationId}/apply-all`, 'POST', { entry_ids: unsortedCards.map(c => c.entry_id) });
       showToast(applyAllText(t, data));
