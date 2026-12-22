@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useT } from '../utils/i18n';
 import { useFx } from '../utils/useFx';
 import { currencySymbol } from '../utils/formatPrice';
+import { failureText } from '../utils/apiError';
+import { sendJson } from '../utils/request';
 import SealedCatalogPicker from './SealedCatalogPicker';
 import SealedTemplateEditor from './SealedTemplateEditor';
 
@@ -57,17 +59,13 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
           available_to_all: availableToAll,
         };
       if (editing && !marketValueChanged) delete body.market_value;
-      const res = await fetch(editing ? `/api/sealed/purchases/${initial.id}` : '/api/sealed/purchases', {
-        method: editing ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast?.(data.error || t('sealed.errSave')); return; }
+      const { data } = editing
+        ? await sendJson(`/api/sealed/purchases/${initial.id}`, 'PUT', body)
+        : await sendJson('/api/sealed/purchases', 'POST', body);
       showToast?.(t(editing ? 'sealed.updated' : 'sealed.added'));
       onSaved?.(data.purchase);
-    } catch {
-      showToast?.(t('sealed.errSave'));
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errSave'));
     } finally {
       setBusy(false);
     }

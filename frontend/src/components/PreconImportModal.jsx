@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { X, Search, ArrowLeft, PackageOpen } from 'lucide-react';
 import Modal from './Modal';
 import { useT } from '../utils/i18n';
+import { failureText } from '../utils/apiError';
+import { fetchJson, sendJson } from '../utils/request';
 import './deck/DeckEditor.css';
 
 // Import a preconstructed Magic deck or a Secret Lair drop, by name, from
@@ -40,14 +42,12 @@ export default function PreconImportModal({ onClose, showToast, onImported, init
       setLoading(true);
       try {
         const params = new URLSearchParams({ q, type, set: setCode, limit: '100' });
-        const res = await fetch(`/api/precons?${params}`);
-        const body = await res.json().catch(() => ({}));
+        const { data } = await fetchJson(`/api/precons?${params}`);
         if (cancelled) return;
-        if (!res.ok) throw new Error(body.error || t('precon.errList'));
-        setResults(body);
+        setResults(data);
         setError(null);
       } catch (err) {
-        if (!cancelled) setError(err.message || t('precon.errList'));
+        if (!cancelled) setError(failureText(t, err, 'precon.errList'));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -59,9 +59,8 @@ export default function PreconImportModal({ onClose, showToast, onImported, init
   // card, so it is not offered.
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/locations')
-      .then(r => (r.ok ? r.json() : []))
-      .then(rows => { if (!cancelled) setLocations((Array.isArray(rows) ? rows : []).filter(l => !l.game || l.game === 'any' || l.game === 'mtg')); })
+    fetchJson('/api/locations')
+      .then(({ data }) => { if (!cancelled) setLocations((Array.isArray(data) ? data : []).filter(l => !l.game || l.game === 'any' || l.game === 'mtg')); })
       .catch(() => {});
     return () => { cancelled = true; };
   }, []);
@@ -70,14 +69,9 @@ export default function PreconImportModal({ onClose, showToast, onImported, init
     if (!selected) { setDeck(null); return undefined; }
     let cancelled = false;
     setDeck(null);
-    fetch(`/api/precons/deck?file=${encodeURIComponent(selected)}`)
-      .then(async r => {
-        const body = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(body.error || t('precon.errDeck'));
-        return body;
-      })
-      .then(body => { if (!cancelled) { setDeck(body); setDeckName(body.name); setError(null); } })
-      .catch(err => { if (!cancelled) setError(err.message); });
+    fetchJson(`/api/precons/deck?file=${encodeURIComponent(selected)}`)
+      .then(({ data }) => { if (!cancelled) { setDeck(data); setDeckName(data.name); setError(null); } })
+      .catch(err => { if (!cancelled) setError(failureText(t, err, 'precon.errDeck')); });
     return () => { cancelled = true; };
   }, [selected, t]);
 
@@ -86,27 +80,20 @@ export default function PreconImportModal({ onClose, showToast, onImported, init
   const runImport = async () => {
     setImporting(true);
     try {
-      const res = await fetch('/api/precons/import', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          file: selected,
-          mode,
-          location_id: mode !== 'deck' && locationId ? Number(locationId) : null,
-          deck_name: mode !== 'collection' ? deckName : undefined,
-        }),
+      const { data } = await sendJson('/api/precons/import', 'POST', {
+        file: selected,
+        mode,
+        location_id: mode !== 'deck' && locationId ? Number(locationId) : null,
+        deck_name: mode !== 'collection' ? deckName : undefined,
       });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(body.error || t('precon.errImport'));
-        if (body.unresolved) setResult({ added: 0, unplaced: 0, deck: null, unresolved: body.unresolved, failed: true });
-        return;
-      }
-      setResult(body);
+      setResult(data);
       showToast(t('precon.imported', { name: deck ? deck.name : selected }));
       if (onImported) onImported();
     } catch (err) {
-      setError(err.message || t('precon.errImport'));
+      setError(failureText(t, err, 'precon.errImport'));
+      // None of its cards could be found: which ones.
+      const unresolved = err.body?.unresolved;
+      if (unresolved) setResult({ added: 0, unplaced: 0, deck: null, unresolved, failed: true });
     } finally {
       setImporting(false);
     }

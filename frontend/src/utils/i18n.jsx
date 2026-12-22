@@ -45,6 +45,7 @@ const sayWhy = (message, close) => showToast(message, { onAction: () => {}, acti
 
 // Whether the server answers, to tell "no connection" from "this build's files
 // are gone" when a language fails to load. The worker leaves this request alone.
+// eslint-disable-next-line no-restricted-syntax -- only whether it answers
 const serverReachable = () => fetch('/api/health', { cache: 'no-store' })
   .then(res => res.ok, () => false);
 

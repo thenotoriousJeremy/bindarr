@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { fetchJson } from '../../utils/request';
+import { fetchJson, sendJson } from '../../utils/request';
+import { failureText } from '../../utils/apiError';
 import { useT } from '../../utils/i18n';
 
 // The Container Settings dialog's drafts, and saving them.
@@ -107,10 +108,8 @@ export default function useContainerSettings({
     const capNum = parseInt(capacityDraft, 10);
     if (capNum > 0 && compartments[0] && capNum !== compartments[0].capacity) {
       try {
-        await fetch(`/api/compartments/${compartments[0].id}?updateAll=true`, {
-          method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ capacity: capNum })
-        });
-      } catch (err) { console.error(err); showToast(t('loc.errResizeRows')); }
+        await sendJson(`/api/compartments/${compartments[0].id}?updateAll=true`, 'PATCH', { capacity: capNum });
+      } catch (err) { showToast(failureText(t, err, 'loc.errResizeRows')); }
     }
 
     const targetCount = parseInt(countDraft, 10);
@@ -119,21 +118,16 @@ export default function useContainerSettings({
         if (targetCount > compartments.length) {
           const toAdd = targetCount - compartments.length;
           for (let i = 0; i < toAdd; i++) {
-            await fetch(`/api/locations/${selectedLoc.id}/compartments`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({})
-            });
+            await sendJson(`/api/locations/${selectedLoc.id}/compartments`, 'POST', {});
           }
         } else if (targetCount < compartments.length) {
           const trailing = compartments.slice(targetCount);
           for (const comp of trailing) {
-            await fetch(`/api/locations/${selectedLoc.id}/compartments/${comp.id}`, { method: 'DELETE' });
+            await sendJson(`/api/locations/${selectedLoc.id}/compartments/${comp.id}`, 'DELETE');
           }
         }
       } catch (err) {
-        console.error(err);
-        showToast(t('loc.errPageCount'));
+        showToast(failureText(t, err, 'loc.errPageCount'));
       }
     }
 

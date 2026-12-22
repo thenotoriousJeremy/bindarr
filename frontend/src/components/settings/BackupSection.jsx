@@ -20,6 +20,7 @@ export default function BackupSection({ user, showToast, onDataChanged }) {
   // one is also how a collection moves between installs, a phone's included.
   const handleFullBackup = async () => {
     try {
+      // eslint-disable-next-line no-restricted-syntax -- a file to save, not JSON to read
       const response = await fetch('/api/backup');
       if (!response.ok) {
         showToast(t('settings.errExport'));
@@ -83,6 +84,7 @@ export default function BackupSection({ user, showToast, onDataChanged }) {
   // `app`: another app's layout (EXPORT_APPS), instead of Bindarr's own.
   const handleExport = async (format, app = null) => {
     try {
+      // eslint-disable-next-line no-restricted-syntax -- a file to save, not JSON to read
       const response = await fetch(`/api/export?format=${format}${app ? `&ecosystem=${encodeURIComponent(app)}` : ''}`);
       if (!response.ok) {
         showToast(t('settings.errExport'));

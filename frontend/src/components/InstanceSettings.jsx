@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { Globe } from 'lucide-react';
 import { useT } from '../utils/i18n';
+import { failureText } from '../utils/apiError';
+import { fetchJson, sendJson } from '../utils/request';
 
 // Instance-wide settings: data providers, price source, refresh cadence. Lives in
 // the Admin panel on a server and in Settings in device mode, where the phone's
@@ -33,11 +35,8 @@ function InstanceSettings({ showToast, deviceMode = false }) {
     mountedRef.current = true;
     (async () => {
       try {
-        const response = await fetch('/api/settings');
-        if (response.ok) {
-          const data = await response.json();
-          if (mountedRef.current) applySettings(data);
-        }
+        const { data } = await fetchJson('/api/settings');
+        if (mountedRef.current) applySettings(data);
       } catch (err) {
         console.error(err);
       }
@@ -49,28 +48,17 @@ function InstanceSettings({ showToast, deviceMode = false }) {
     e.preventDefault();
     setSettingsLoading(true);
     try {
-      const response = await fetch('/api/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...(deviceMode ? {} : { public_base_url: publicBaseUrl }),
-          pokemon_provider: pokemonProvider,
-          mtg_price_source: mtgPriceSource,
-          price_refresh_days: Number(priceRefreshDays),
-          sealed_tcg_extra_enabled: sealedTcgExtra,
-        })
+      const { data } = await sendJson('/api/settings', 'PUT', {
+        ...(deviceMode ? {} : { public_base_url: publicBaseUrl }),
+        pokemon_provider: pokemonProvider,
+        mtg_price_source: mtgPriceSource,
+        price_refresh_days: Number(priceRefreshDays),
+        sealed_tcg_extra_enabled: sealedTcgExtra,
       });
-
-      if (response.ok) {
-        applySettings(await response.json());
-        showToast(t('admin.settingsUpdated'));
-      } else {
-        const data = await response.json();
-        showToast(data.error || t('admin.errSettings'));
-      }
+      applySettings(data);
+      showToast(t('admin.settingsUpdated'));
     } catch (err) {
-      console.error(err);
-      showToast(t('admin.errSettingsGeneric'));
+      showToast(failureText(t, err, 'admin.errSettings'));
     } finally {
       setSettingsLoading(false);
     }

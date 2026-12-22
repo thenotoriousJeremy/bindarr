@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, RefreshCw, ArrowRight, Undo2 } from 'lucide-react';
 import { useT } from '../utils/i18n';
+import { failureText } from '../utils/apiError';
+import { fetchJson, sendJson } from '../utils/request';
 
 // pokemontcg.io stops serving on 1 March 2027, and every card an install collected
 // from it is keyed by its ids. This is the admin's way off them: a dry run that
@@ -28,10 +30,6 @@ function isAdmin() {
   }
 }
 
-async function readJson(res) {
-  return res.json().catch(() => ({}));
-}
-
 function useMigrationStatus(enabled) {
   const [status, setStatus] = useState(null);
   const [unavailable, setUnavailable] = useState(false); // no admin routes (the phone)
@@ -39,15 +37,11 @@ function useMigrationStatus(enabled) {
   const load = useCallback(async () => {
     if (!enabled) return null;
     try {
-      const res = await fetch(`${API}/status`);
-      if (!res.ok) {
-        if (res.status === 501 && live.current) setUnavailable(true);
-        return null;
-      }
-      const data = await res.json();
+      const { data } = await fetchJson(`${API}/status`);
       if (live.current) setStatus(data);
       return data;
-    } catch {
+    } catch (err) {
+      if (err.status === 501 && live.current) setUnavailable(true);
       return null;
     }
   }, [enabled]);
@@ -82,9 +76,8 @@ function OwnCardsNotice({ member }) {
   useEffect(() => {
     if (dismissed) return undefined;
     let live = true;
-    fetch('/api/settings/pokemontcg-notice')
-      .then(res => (res.ok ? res.json() : null))
-      .then(data => { if (live) setNotice(data); })
+    fetchJson('/api/settings/pokemontcg-notice')
+      .then(({ data }) => { if (live) setNotice(data); })
       .catch(() => {});
     return () => { live = false; };
   }, [dismissed]);
@@ -202,12 +195,11 @@ export default function PokemonMigrationBanner({ showToast, onProviderChanged })
   const preview = async () => {
     setBusy('preview');
     try {
-      const res = await fetch(`${API}/preview`);
-      const data = await readJson(res);
-      if (res.ok) { setReport(data); setResult(null); }
-      else showToast(data.error || t('migration.errPreview'));
-    } catch {
-      showToast(t('migration.errPreview'));
+      const { data } = await fetchJson(`${API}/preview`);
+      setReport(data);
+      setResult(null);
+    } catch (err) {
+      showToast(failureText(t, err, 'migration.errPreview'));
     } finally {
       setBusy(null);
     }
@@ -218,21 +210,14 @@ export default function PokemonMigrationBanner({ showToast, onProviderChanged })
     if (!window.confirm(t('migration.confirm', { count: report.counts.migratable, target }))) return;
     setBusy('apply');
     try {
-      const res = await fetch(`${API}/apply`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan_id: report.plan_id }),
-      });
-      const data = await readJson(res);
-      if (!res.ok) {
-        showToast(data.error || t('migration.errApply'));
-        return;
-      }
+      const { data } = await sendJson(`${API}/apply`, 'POST', { plan_id: report.plan_id });
       setResult(data);
       setReport(null);
       if (data.run) showToast(t('migration.done', { count: data.run.summary?.ids || 0, file: data.run.backup_file || '' }));
       await reload();
       onProviderChanged?.();
-    } catch {
-      showToast(t('migration.errApply'));
+    } catch (err) {
+      showToast(failureText(t, err, 'migration.errApply'));
     } finally {
       setBusy(null);
     }
@@ -242,21 +227,17 @@ export default function PokemonMigrationBanner({ showToast, onProviderChanged })
     if (!window.confirm(t('migration.confirmUndo', { date: new Date(`${run.applied_at}Z`).toLocaleString(locale) }))) return;
     setBusy('revert');
     try {
-      const res = await fetch(`${API}/revert`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ run_id: run.id }),
-      });
-      const data = await readJson(res);
-      if (!res.ok) showToast(data.error || t('migration.errUndo'));
-      else showToast(t('migration.undone'));
-      setResult(null);
-      setReport(null);
-      await reload();
-      onProviderChanged?.();
-    } catch {
-      showToast(t('migration.errUndo'));
-    } finally {
-      setBusy(null);
+      await sendJson(`${API}/revert`, 'POST', { run_id: run.id });
+      showToast(t('migration.undone'));
+    } catch (err) {
+      showToast(failureText(t, err, 'migration.errUndo'));
     }
+    // Refused or not, the report on screen is about cards that may have moved.
+    setResult(null);
+    setReport(null);
+    await reload();
+    onProviderChanged?.();
+    setBusy(null);
   };
 
   if (!status) return null;

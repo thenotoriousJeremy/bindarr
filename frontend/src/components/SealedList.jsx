@@ -11,7 +11,8 @@ import { provenanceText } from '../utils/transferView';
 import { printingLabel } from '../utils/cardOptions';
 import { useLongPress } from '../utils/useLongPress';
 import { useApi } from '../utils/useApi';
-import { LatestRequest, fetchJson, isAbortError } from '../utils/request';
+import { LatestRequest, fetchJson, isAbortError, sendJson } from '../utils/request';
+import { failureText } from '../utils/apiError';
 import { useShownTrigger } from '../utils/useShownTrigger';
 import { linkableCardsUrl, purchasesUrl, purchasesFrom } from '../utils/sealedQueries';
 import SealedPurchaseForm from './SealedPurchaseForm';
@@ -128,32 +129,26 @@ function LinkSourcePanel({ purchase, refreshKey, showToast, onSaved }) {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    fetch('/api/sealed/units?opened=1')
-      .then(async res => {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || t('sealed.errLoad'));
-        setUnits(data.units || []);
-      })
-      .catch(() => showToast?.(t('sealed.errLoad')))
-      .finally(() => setLoading(false));
+    let live = true;
+    fetchJson('/api/sealed/units?opened=1')
+      .then(({ data }) => { if (live) setUnits(data.units || []); })
+      .catch(err => { if (live) showToast?.(failureText(t, err, 'sealed.errLoad')); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
   }, [showToast, t, refreshKey]);
 
   const save = async () => {
     setSaving(true);
     try {
-      const res = await fetch(`/api/sealed/purchases/${purchase.id}/source-unit`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ source_unit_id: selectedUnitId ? Number(selectedUnitId) : null }),
+      const { data } = await sendJson(`/api/sealed/purchases/${purchase.id}/source-unit`, 'PUT', {
+        source_unit_id: selectedUnitId ? Number(selectedUnitId) : null,
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast?.(data.error || t('sealed.errSave')); return; }
       showToast?.(data.unit_price == null
         ? t('sealed.sourceLinkUpdated')
         : t('sealed.sourcePriceAllocated', { price: priceText(data.unit_price) }));
       onSaved?.();
-    } catch {
-      showToast?.(t('sealed.errSave'));
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errSave'));
     } finally {
       setSaving(false);
     }
@@ -217,13 +212,13 @@ function LinkedCardsPanel({ unitId, expectedCards, refreshKey, showToast, onChan
   useEffect(load, [unitId, refreshKey]);
 
   const unlink = async (entryId) => {
-    const res = await fetch(`/api/collection/${entryId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sealed_unit_id: null }),
-    });
-    if (res.ok) { load(); onChanged?.(); }
-    else showToast?.(t('sealed.errSave'));
+    try {
+      await sendJson(`/api/collection/${entryId}`, 'PUT', { sealed_unit_id: null });
+      load();
+      onChanged?.();
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errSave'));
+    }
   };
 
   if (cards == null) return <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{t('common.loading')}</div>;
@@ -320,15 +315,16 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
 
   const toggleUnit = async (unit) => {
     const opening = !unit.opened_at;
-    const res = await fetch(`/api/sealed/units/${unit.id}/open`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ opened: opening }),
-    });
-    if (!res.ok) { showToast?.(t('sealed.errSave')); return; }
-    const data = await res.json().catch(() => ({}));
+    let data;
+    try {
+      ({ data } = await sendJson(`/api/sealed/units/${unit.id}/open`, 'PUT', { opened: opening }));
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errSave'));
+      return;
+    }
     loadUnits();
     onChanged?.();
-    if (opening && Array.isArray(data.applied) && data.applied.length > 0) {
+    if (opening && Array.isArray(data?.applied) && data.applied.length > 0) {
       const cardCount = data.applied.filter(c => c.component_type === 'card').reduce((n, c) => n + (c.quantity || 1), 0);
       const productCount = data.applied.filter(c => c.component_type === 'product').reduce((n, c) => n + (c.quantity || 1), 0);
       // Two counts, so each is its own plural phrase inside the sentence.
@@ -342,14 +338,12 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
   const openAll = async () => {
     setOpeningAll(true);
     try {
-      const res = await fetch(`/api/sealed/purchases/${purchase.id}/open-all`, { method: 'PUT' });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast?.(data.error || t('sealed.errSave')); return; }
+      const { data } = await sendJson(`/api/sealed/purchases/${purchase.id}/open-all`, 'PUT');
       loadUnits();
       onChanged?.();
       showToast?.(t('sealed.markedOpen', { count: Number(data.opened) || 0 }));
-    } catch {
-      showToast?.(t('sealed.errSave'));
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errSave'));
     } finally {
       setOpeningAll(false);
     }
@@ -358,19 +352,10 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
   const toggleSharing = async () => {
     setSavingAvailability(true);
     try {
-      const res = await fetch(`/api/sealed/purchases/${purchase.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ available_to_all: !purchase.available_to_all }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        showToast?.(data.error || t('sealed.errSave'));
-        return;
-      }
+      await sendJson(`/api/sealed/purchases/${purchase.id}`, 'PUT', { available_to_all: !purchase.available_to_all });
       onChanged?.();
-    } catch {
-      showToast?.(t('sealed.errSave'));
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errSave'));
     } finally {
       setSavingAvailability(false);
     }
@@ -378,21 +363,22 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
 
   const remove = async () => {
     if (!window.confirm(t('sealed.confirmDelete'))) return;
-    const res = await fetch(`/api/sealed/purchases/${purchase.id}`, { method: 'DELETE' });
-    if (res.ok) onChanged?.();
-    else showToast?.(t('sealed.errSave'));
+    try {
+      await sendJson(`/api/sealed/purchases/${purchase.id}`, 'DELETE');
+      onChanged?.();
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errDelete'));
+    }
   };
 
   const refreshMarketValue = async () => {
     setRefreshingValue(true);
     try {
-      const res = await fetch(`/api/sealed/purchases/${purchase.id}/refresh-value`, { method: 'POST' });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast?.(data.error || t('sealed.errSave')); return; }
+      await sendJson(`/api/sealed/purchases/${purchase.id}/refresh-value`, 'POST');
       showToast?.(t('sealed.valueRefreshed'));
       onChanged?.();
-    } catch {
-      showToast?.(t('sealed.errSave'));
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errRefresh'));
     } finally {
       setRefreshingValue(false);
     }
@@ -821,21 +807,12 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
 
     setSavingSharing(true);
     try {
-      const res = await fetch('/api/sealed/purchases/bulk-sharing', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ purchase_ids: ids, available_to_all: availableToAll }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        showToast?.(data.error || t('sealed.errSave'));
-        return;
-      }
+      const { data } = await sendJson('/api/sealed/purchases/bulk-sharing', 'PUT', { purchase_ids: ids, available_to_all: availableToAll });
       setSelectedPurchaseIds(new Set());
       showToast?.(t('sealed.sharingUpdated', { count: Number(data.updated) || 0 }));
       load();
-    } catch {
-      showToast?.(t('sealed.errSave'));
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errSave'));
     } finally {
       setSavingSharing(false);
     }

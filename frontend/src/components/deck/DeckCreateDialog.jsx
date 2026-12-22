@@ -3,7 +3,8 @@ import Modal from '../Modal';
 import { defaultGame, gameOptions, showGamePicker } from '../../utils/games';
 import { formatNames, defaultTargetSize, supportsAnyPrinting } from '../../utils/deckRules';
 import { useT } from '../../utils/i18n';
-import { apiErrorText } from '../../utils/apiError';
+import { failureText } from '../../utils/apiError';
+import { sendJson } from '../../utils/request';
 import AnyPrintingField from './AnyPrintingField';
 import { DECK_CATEGORIES, DECK_ACCENT_COLORS, deckCategoryLabel } from './deckHelpers';
 
@@ -43,43 +44,31 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
     if (!newDeckName.trim()) return;
 
     try {
-      const response = await fetch('/api/decks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          name: newDeckName, 
-          description: newDeckDesc, 
-          game: newDeckGame,
-          format: newDeckFormat,
-          category: newDeckCategory,
-          accent_color: newDeckAccentColor,
-          target_size: newDeckTargetSize,
-          any_printing: newDeckAnyPrinting,
-          decklist_text: newDeckImportText,
-          decklist_format: newDeckImportFormat
-        })
+      await sendJson('/api/decks', 'POST', {
+        name: newDeckName,
+        description: newDeckDesc,
+        game: newDeckGame,
+        format: newDeckFormat,
+        category: newDeckCategory,
+        accent_color: newDeckAccentColor,
+        target_size: newDeckTargetSize,
+        any_printing: newDeckAnyPrinting,
+        decklist_text: newDeckImportText,
+        decklist_format: newDeckImportFormat
       });
-
-      if (response.ok) {
-        showToast(t('deck.created'));
-        setNewDeckName('');
-        setNewDeckDesc('');
-        pickNewDeckGame(defaultGame());
-        setNewDeckCategory('Competitive');
-        setNewDeckAccentColor('#eab308');
-        setNewDeckImportText('');
-        setNewDeckImportFormat('plain');
-        setShowImportDecklistArea(false);
-        setShowCreateModal(false);
-        fetchDecks();
-      } else {
-        // A known code (no name, say) in the interface language.
-        const body = await response.json().catch(() => null);
-        showToast(apiErrorText(t, body, 'deck.errCreate'));
-      }
+      showToast(t('deck.created'));
+      setNewDeckName('');
+      setNewDeckDesc('');
+      pickNewDeckGame(defaultGame());
+      setNewDeckCategory('Competitive');
+      setNewDeckAccentColor('#eab308');
+      setNewDeckImportText('');
+      setNewDeckImportFormat('plain');
+      setShowImportDecklistArea(false);
+      setShowCreateModal(false);
+      fetchDecks();
     } catch (err) {
-      console.error(err);
-      showToast(t('deck.errCreateGeneric'));
+      showToast(failureText(t, err, 'deck.errCreate'));
     }
   };
 

@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useT } from '../utils/i18n';
+import { failureText } from '../utils/apiError';
+import { sendJson } from '../utils/request';
 import { currencySymbol, priceText } from '../utils/formatPrice';
 
 // Distribute a total price paid (a pack/deck) across a set of collection
@@ -29,21 +31,15 @@ export default function PackPriceSplitter({ entryIds, onApplied, showToast, styl
     if (!entryIds.length) { showToast(t('split.errNoCards')); return; }
     setBusy(true);
     try {
-      const res = await fetch('/api/collection/bulk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(sealedUnitId
-          ? { entry_ids: entryIds, action: 'link_sealed_unit', value: { unit_id: sealedUnitId, total: amount, method } }
-          : { entry_ids: entryIds, action: 'purchase_split', value: { total: amount, method } }),
-      });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast(d.error || t('split.failed')); return; }
-      // Not the server's d.message: it is English and writes a dollar sign.
+      await sendJson('/api/collection/bulk', 'POST', sealedUnitId
+        ? { entry_ids: entryIds, action: 'link_sealed_unit', value: { unit_id: sealedUnitId, total: amount, method } }
+        : { entry_ids: entryIds, action: 'purchase_split', value: { total: amount, method } });
+      // Not the server's message: it is English and writes a dollar sign.
       showToast(t('split.appliedTotal', { total: priceText(amount) }));
       setTotal('');
       onApplied?.();
-    } catch {
-      showToast(t('split.error'));
+    } catch (err) {
+      showToast(failureText(t, err, 'split.failed'));
     } finally {
       setBusy(false);
     }

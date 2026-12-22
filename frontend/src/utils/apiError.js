@@ -124,10 +124,11 @@ export function apiErrorText(t, body, fallbackKey, fallbackVars) {
   return t(fallbackKey, fallbackVars);
 }
 
-// The same for what fetchJson and sendJson throw: a refusal says why; a request
-// that never got an answer is logged, and shows the caller's message.
+// The same for what fetchJson and sendJson throw: a refusal says why. A request
+// that never got an answer, or that broke the server (a 500, whose English says
+// only that it failed), is logged and shows the caller's message.
 export function failureText(t, err, key) {
-  if (err instanceof ApiError) return apiErrorText(t, err.body, key);
+  if (err instanceof ApiError && (err.status !== 500 || apiErrorKey(err.body))) return apiErrorText(t, err.body, key);
   console.error(err);
   return t(key);
 }

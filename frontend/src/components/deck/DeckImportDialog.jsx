@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import Modal from '../Modal';
 import { parseDeckList, pickDeckLineCard } from '../../utils/deckText';
 import { useT } from '../../utils/i18n';
+import { fetchJson, sendJson } from '../../utils/request';
 
 // The import dialog: a pasted decklist, compared against the collection, then the
 // owned cards added to the open deck. The text and comparison live in DeckBuilder,
@@ -16,7 +17,8 @@ export default function DeckImportDialog({
   const game = activeDeck?.game || 'pokemon';
   // The cards of the pasted list a deck takes: a Maybeboard card is in no board.
   const deckLines = (text) => parseDeckList(text).filter(line => line.board && line.qty >= 1);
-  const search = (name) => fetch(`/api/search?name=${encodeURIComponent(name)}&scope=collection&game=${game}`);
+  const search = (name) => fetchJson(`/api/search?name=${encodeURIComponent(name)}&scope=collection&game=${game}`)
+    .then(({ data }) => data);
 
   const handleCompareImport = async () => {
     if (!importText.trim() || !activeDeck) return;
@@ -30,36 +32,33 @@ export default function DeckImportDialog({
       const { qty, name: rawName, board, commander } = parsed;
 
       try {
-        const res = await search(rawName);
-        if (res.ok) {
-          const cards = await res.json();
-          if (cards.length > 0) {
-            const card = pickDeckLineCard(cards, parsed, game);
-            const owned = Math.max(0, (card.owned_qty || 0) - (promised.get(card.id) || 0));
-            promised.set(card.id, (promised.get(card.id) || 0) + Math.min(qty, owned));
-            const inDeck = activeDeck.cards.find(c => c.id === card.id && (c.board || 'main') === board)?.quantity || 0;
-            results.push({
-              rawName,
-              requestedQty: qty,
-              ownedQty: owned,
-              inDeckQty: inDeck,
-              card: card,
-              board,
-              commander,
-              status: owned >= qty ? 'full' : owned > 0 ? 'partial' : 'missing'
-            });
-          } else {
-            results.push({
-              rawName,
-              requestedQty: qty,
-              ownedQty: 0,
-              inDeckQty: 0,
-              card: null,
-              board,
-              commander,
-              status: 'missing'
-            });
-          }
+        const cards = await search(rawName);
+        if (cards.length > 0) {
+          const card = pickDeckLineCard(cards, parsed, game);
+          const owned = Math.max(0, (card.owned_qty || 0) - (promised.get(card.id) || 0));
+          promised.set(card.id, (promised.get(card.id) || 0) + Math.min(qty, owned));
+          const inDeck = activeDeck.cards.find(c => c.id === card.id && (c.board || 'main') === board)?.quantity || 0;
+          results.push({
+            rawName,
+            requestedQty: qty,
+            ownedQty: owned,
+            inDeckQty: inDeck,
+            card: card,
+            board,
+            commander,
+            status: owned >= qty ? 'full' : owned > 0 ? 'partial' : 'missing'
+          });
+        } else {
+          results.push({
+            rawName,
+            requestedQty: qty,
+            ownedQty: 0,
+            inDeckQty: 0,
+            card: null,
+            board,
+            commander,
+            status: 'missing'
+          });
         }
       } catch (err) {
         console.error(err);
@@ -70,21 +69,13 @@ export default function DeckImportDialog({
   };
 
   // Add one card to its board, and mark it as a commander where the list says it
-  // leads the deck and the format has a command zone. True when the add was taken.
+  // leads the deck and the format has a command zone. Throws when the add is refused.
   const addLine = async (cardId, quantity, board, commander) => {
-    const added = await fetch(`/api/decks/${activeDeck.id}/cards`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ card_id: cardId, quantity, board })
-    });
-    if (added.ok && commander && board === 'main' && deckRules?.commander) {
-      await fetch(`/api/decks/${activeDeck.id}/cards/${encodeURIComponent(cardId)}/commander`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ commander: true })
-      }).catch(() => {});
+    const cards = `/api/decks/${activeDeck.id}/cards`;
+    await sendJson(cards, 'POST', { card_id: cardId, quantity, board });
+    if (commander && board === 'main' && deckRules?.commander) {
+      await sendJson(`${cards}/${encodeURIComponent(cardId)}/commander`, 'PUT', { commander: true }).catch(() => {});
     }
-    return added.ok;
   };
 
   const handleImportDeck = async () => {
@@ -103,7 +94,8 @@ export default function DeckImportDialog({
       for (const item of itemsToImport) {
         try {
           const addQty = Math.min(item.requestedQty, item.ownedQty);
-          if (await addLine(item.card.id, addQty, item.board || 'main', item.commander)) addedCount++;
+          await addLine(item.card.id, addQty, item.board || 'main', item.commander);
+          addedCount++;
         } catch (err) {
           console.error(err);
         }
@@ -111,12 +103,10 @@ export default function DeckImportDialog({
     } else {
       for (const parsed of deckLines(importText)) {
         try {
-          const res = await search(parsed.name);
-          if (res.ok) {
-            const cards = await res.json();
-            if (cards.length > 0 && await addLine(pickDeckLineCard(cards, parsed, game).id, parsed.qty, parsed.board, parsed.commander)) {
-              addedCount++;
-            }
+          const cards = await search(parsed.name);
+          if (cards.length > 0) {
+            await addLine(pickDeckLineCard(cards, parsed, game).id, parsed.qty, parsed.board, parsed.commander);
+            addedCount++;
           }
         } catch (err) {
           console.error(err);

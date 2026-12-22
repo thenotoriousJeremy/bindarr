@@ -87,11 +87,13 @@ test('too_many_pending names the limit when the server sends it', () => {
   assert.doesNotMatch(apiErrorText(tDe, { error: 'x', code: 'too_many_pending', params: { max: 10 } }, 'transfer.errSave'), /\{max\}/);
 });
 
-test('failureText: a refusal says why, a request with no answer is logged', (t) => {
+test('failureText: a refusal says why; what broke is logged and shows the caller\'s message', (t) => {
   const logged = t.mock.method(console, 'error', () => {});
   assert.equal(failureText(tEn, new ApiError(400, { error: 'COMPARTMENT_FULL', code: 'compartment_full' }), 'loc.errPlace'), en['apiError.compartmentFull']);
-  assert.equal(failureText(tEn, new ApiError(500, null), 'loc.errPlace'), en['loc.errPlace']);
+  assert.equal(failureText(tEn, new ApiError(503, { error: 'Prices have not been synced yet' }), 'loc.errPlace'), 'Prices have not been synced yet');
+  assert.equal(failureText(tEn, new ApiError(500, { error: 'x', code: 'update_failed' }), 'loc.errPlace'), en['apiError.updateFailed'], 'a known code is translated whatever the status');
   assert.equal(logged.mock.callCount(), 0);
+  assert.equal(failureText(tDe, new ApiError(500, { error: 'Failed to place the card' }), 'loc.errPlace'), de['loc.errPlace'], 'not the English of a 500');
   assert.equal(failureText(tEn, new TypeError('Failed to fetch'), 'loc.errPlace'), en['loc.errPlace']);
-  assert.equal(logged.mock.callCount(), 1);
+  assert.equal(logged.mock.callCount(), 2);
 });

@@ -64,11 +64,6 @@
       "count": 4
     }
   },
-  "src/components/DeckBuilder.jsx": {
-    "no-restricted-syntax": {
-      "count": 17
-    }
-  },
   "src/components/DeckListActions.jsx": {
     "no-restricted-syntax": {
       "count": 3
@@ -77,11 +72,6 @@
   "src/components/ExportShownButton.jsx": {
     "no-restricted-syntax": {
       "count": 1
-    }
-  },
-  "src/components/InstanceSettings.jsx": {
-    "no-restricted-syntax": {
-      "count": 2
     }
   },
   "src/components/ListDetail.jsx": {
@@ -104,42 +94,12 @@
       "count": 5
     }
   },
-  "src/components/PackPriceSplitter.jsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/components/PokemonMigrationBanner.jsx": {
-    "no-restricted-syntax": {
-      "count": 5
-    }
-  },
-  "src/components/PreconImportModal.jsx": {
-    "no-restricted-syntax": {
-      "count": 4
-    }
-  },
-  "src/components/PriceHistoryChart.jsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "src/components/PrintingPicker.jsx": {
     "no-restricted-syntax": {
       "count": 1
     }
   },
   "src/components/SavedViews.jsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/components/SealedList.jsx": {
-    "no-restricted-syntax": {
-      "count": 9
-    }
-  },
-  "src/components/SealedPurchaseForm.jsx": {
     "no-restricted-syntax": {
       "count": 1
     }
@@ -194,16 +154,6 @@
       "count": 1
     }
   },
-  "src/components/deck/DeckCreateDialog.jsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/components/deck/DeckImportDialog.jsx": {
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
   "src/components/scanner/useAddFlow.js": {
     "no-restricted-syntax": {
       "count": 4
@@ -214,16 +164,6 @@
       "count": 2
     }
   },
-  "src/components/settings/BackupSection.jsx": {
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
-  "src/components/storage/useContainerSettings.js": {
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
   "src/utils/cardArt.js": {
     "no-restricted-syntax": {
       "count": 1
@@ -232,11 +172,6 @@
   "src/utils/cardDetector.js": {
     "no-restricted-syntax": {
       "count": 2
-    }
-  },
-  "src/utils/i18n.jsx": {
-    "no-restricted-syntax": {
-      "count": 1
     }
   },
   "src/utils/listsApi.js": {
