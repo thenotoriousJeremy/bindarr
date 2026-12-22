@@ -68,7 +68,7 @@ backend/
     embedded/              Device mode: the composition root the phone app runs instead of server.js,
                            plus stand-ins for the Node modules a phone lacks (see "Device mode" below)
     backup.js              Atomic, verified VACUUM INTO snapshots in BACKUP_DIR; pre-migration snapshots
-  scripts/                 fetch-models.mjs, catalog builders, the scan-gate measurement harness
+  scripts/                 fetch-models.mjs, build-catalog.mjs, the scan-gate measurement harness
                            and prune-onnxruntime.mjs (packaging: keeps one platform's scan libraries)
   data/models/             cornelius.onnx, milo.onnx and the built catalogs (CV_MODEL_DIR)
   test/                    Node test suites and an e2e runner under test/e2e/

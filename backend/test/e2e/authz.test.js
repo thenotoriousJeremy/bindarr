@@ -113,14 +113,6 @@ async function runTests() {
       });
       assert.strictEqual(unknownComp.status, 404);
       assert.deepStrictEqual(await filtersOf(999999), []);
-
-      const flat = await fetch(`${base}/api/compartments/${alice.compId}/filters`, {
-        method: 'PUT',
-        headers: bobHeaders,
-        body: JSON.stringify({ filters: ['bob-filter'] })
-      });
-      assert.strictEqual(flat.status, 404);
-      assert.deepStrictEqual(await filtersOf(alice.compId), ['alice-filter']);
       console.log('PASS: F8-TC2');
     } catch (err) {
       console.error('FAIL: F8-TC2 -', err.message);
@@ -135,6 +127,13 @@ async function runTests() {
         body: JSON.stringify({ label: 'Page 1', assignedFilters: ['set-a', 'set-b'] })
       });
       assert.strictEqual(res.status, 200);
+      assert.deepStrictEqual(await filtersOf(alice.compId), ['set-a', 'set-b']);
+      // The route above is the only way to set them: a second one that nothing
+      // called (PUT /compartments/:id/filters) is gone, for the owner too.
+      const flat = await fetch(`${base}/api/compartments/${alice.compId}/filters`, {
+        method: 'PUT', headers: aliceHeaders, body: JSON.stringify({ filters: ['flat'] })
+      });
+      assert.strictEqual(flat.status, 404);
       assert.deepStrictEqual(await filtersOf(alice.compId), ['set-a', 'set-b']);
       const row = await db.get(`SELECT label FROM compartments WHERE id = ?`, [alice.compId]);
       assert.strictEqual(row.label, 'Page 1');

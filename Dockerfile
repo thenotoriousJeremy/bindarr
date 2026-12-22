@@ -116,8 +116,8 @@ COPY --chown=node:node backend/src/ ./src/
 # Nothing here is on a runtime path — the server never loads these — but they
 # are the operator's tools inside a running container: fetch-models.mjs
 # downloads the scan models, reset-password.js is the way back in for a locked-out
-# admin, build-catalog.mjs runs a long catalog build from a terminal, and the
-# rest are one-off repairs and measurements.
+# admin, build-catalog.mjs runs a long catalog build from a terminal, and
+# measure-scan-floor.js tunes the scan gate.
 COPY --chown=node:node backend/scripts/ ./scripts/
 
 # Shared JSON tables required at runtime by backend/src/utils/compartmentSort.js
