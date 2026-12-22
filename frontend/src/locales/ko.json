@@ -1349,7 +1349,6 @@
   "sort.dividerHint": "이 항목을 기준으로 그룹을 나눕니다.",
   "sort.hint": "맨 위 규칙이 먼저 적용되고, 값이 같으면 다음 규칙이 사용됩니다. 이 항목으로 묶으려면 구분선을 켜세요.",
   "sort.title": "정렬 우선순위 목록",
-  "split.applied": "분배를 적용했습니다.",
   "split.byValue": "가치 기준",
   "split.errNoCards": "나눌 카드가 없습니다.",
   "split.errNoTotal": "총 지불액을 먼저 입력하세요.",

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useT } from '../utils/i18n';
+import { useFx } from '../utils/useFx';
+import { currencySymbol } from '../utils/formatPrice';
 import SealedCatalogPicker from './SealedCatalogPicker';
 import SealedTemplateEditor from './SealedTemplateEditor';
 
@@ -24,6 +26,15 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
   const [availableToAll, setAvailableToAll] = useState(Boolean(initial?.available_to_all));
   const [contentsNote, setContentsNote] = useState(initial?.contents_note || '');
   const [busy, setBusy] = useState(false);
+  const { currency, show } = useFx();
+  // A value fetched from TCGplayer is in dollars. Until it is typed over (and so
+  // becomes the person's own, in their currency) the box shows it converted, or
+  // nothing when there is no rate: never a dollar figure beside another sign.
+  const catalogValue = !marketValueChanged && initial?.market_value != null && initial.market_value_source === 'tcgcsv'
+    ? show(initial.market_value, 'USD')
+    : null;
+  const shownMarketValue = !catalogValue ? marketValue : catalogValue.currency === currency ? catalogValue.amount : '';
+  const symbol = <span aria-hidden="true" style={{ color: 'var(--text-secondary)' }}>{currencySymbol(currency)}</span>;
 
   const save = async () => {
     if (!editing && !product?.name) { showToast?.(t('sealed.errNoProduct')); return; }
@@ -96,12 +107,21 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
         </div>
         <div className="form-group">
           <label>{t('sealed.unitPrice')}</label>
-          <input type="number" step="0.01" min="0" className="input-control" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} placeholder="0.00" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            {symbol}
+            <input type="number" step="0.01" min="0" className="input-control" style={{ minWidth: 0 }} value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} placeholder="0.00" />
+          </div>
         </div>
         <div className="form-group">
           <label>{t('sealed.marketValuePerUnit')}</label>
-          <input type="number" step="0.01" min="0" className="input-control" value={marketValue}
-            onChange={(e) => { setMarketValue(e.target.value); setMarketValueChanged(true); }} placeholder="0.00" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            {symbol}
+            <input type="number" step="0.01" min="0" className="input-control" style={{ minWidth: 0 }} value={shownMarketValue}
+              onChange={(e) => { setMarketValue(e.target.value); setMarketValueChanged(true); }} placeholder="0.00" />
+          </div>
+          {catalogValue && (
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('sealed.valueFromCatalog', { price: catalogValue.text })}</div>
+          )}
         </div>
       </div>
       <div className="form-group">

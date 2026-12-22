@@ -1350,7 +1350,6 @@
   "sort.dividerHint": "按这个字段分隔各组。",
   "sort.hint": "最上面的规则先生效，数值相同时再用后面的规则。勾选分隔标记可按该字段分组。",
   "sort.title": "排序优先级列表",
-  "split.applied": "分摊已应用。",
   "split.byValue": "按价值",
   "split.errNoCards": "没有可分摊的卡牌。",
   "split.errNoTotal": "请先输入支付总额。",

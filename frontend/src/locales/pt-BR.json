@@ -1399,7 +1399,6 @@
   "sort.dividerHint": "Separa os grupos por este campo.",
   "sort.hint": "A primeira regra é aplicada antes das outras; em caso de empate valem as seguintes. Marque Divisor para agrupar por este campo.",
   "sort.title": "Lista de prioridade da ordenação",
-  "split.applied": "Divisão aplicada.",
   "split.byValue": "Por valor",
   "split.errNoCards": "Nenhuma carta para dividir.",
   "split.errNoTotal": "Informe primeiro o total pago.",

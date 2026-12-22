@@ -1350,7 +1350,6 @@
   "sort.dividerHint": "依這個欄位分隔各組。",
   "sort.hint": "最上面的規則先生效，數值相同時再看後面的規則。勾選分隔標記可依這個欄位分組。",
   "sort.title": "排序優先順序清單",
-  "split.applied": "分攤已套用。",
   "split.byValue": "依價值",
   "split.errNoCards": "沒有可分攤的卡牌。",
   "split.errNoTotal": "請先輸入支付總額。",

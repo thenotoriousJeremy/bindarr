@@ -1404,7 +1404,6 @@
   "sort.dividerHint": "Sépare les groupes sur ce champ.",
   "sort.hint": "La première règle s'applique en premier ; en cas d'égalité, les suivantes prennent le relais. Coche Séparateur pour regrouper par ce champ.",
   "sort.title": "Liste de priorité de tri",
-  "split.applied": "Répartition appliquée.",
   "split.byValue": "Par valeur",
   "split.errNoCards": "Aucune carte sur laquelle répartir.",
   "split.errNoTotal": "Saisis d'abord le total payé.",

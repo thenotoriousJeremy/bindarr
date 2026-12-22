@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useT } from '../utils/i18n';
+import { currencySymbol, priceText } from '../utils/formatPrice';
 
 // Distribute a total price paid (a pack/deck) across a set of collection
 // entries, setting each card's per-card purchase_price. The split math lives
@@ -37,7 +38,8 @@ export default function PackPriceSplitter({ entryIds, onApplied, showToast, styl
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { showToast(d.error || t('split.failed')); return; }
-      showToast(d.message || t('split.applied'));
+      // Not the server's d.message: it is English and writes a dollar sign.
+      showToast(t('split.appliedTotal', { total: priceText(amount) }));
       setTotal('');
       onApplied?.();
     } catch {
@@ -49,7 +51,7 @@ export default function PackPriceSplitter({ entryIds, onApplied, showToast, styl
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', ...style }}>
-      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{t('split.totalPaid')} $</span>
+      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{t('split.totalPaid')} {currencySymbol()}</span>
       <input
         type="number" step="0.01" min="0" value={total}
         onChange={(e) => setTotal(e.target.value)}

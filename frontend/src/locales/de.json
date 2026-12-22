@@ -1386,7 +1386,6 @@
   "sort.dividerHint": "Die Gruppen an diesem Feld trennen.",
   "sort.hint": "Die oberste Regel gilt zuerst, bei Gleichstand greifen die folgenden. Aktiviere Trenner, um Karten nach diesem Feld zu gruppieren.",
   "sort.title": "Sortier-Prioritätsliste",
-  "split.applied": "Aufteilung angewendet.",
   "split.byValue": "Nach Wert",
   "split.errNoCards": "Keine Karten zum Aufteilen.",
   "split.errNoTotal": "Gib zuerst den gesamten Kaufpreis ein.",
