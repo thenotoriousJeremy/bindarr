@@ -86,6 +86,8 @@ export function translatedName(card) {
 const SET_PREFIXES = GAME_TABLE.map(g => g.setIdPrefix).filter(Boolean);
 export function setCode(card) {
   const raw = String(card?.set_id || '');
+  // A custom set's id is made from its name (backend customApi.js): not a code.
+  if (raw.startsWith('custom-')) return null;
   const prefix = SET_PREFIXES.find(p => raw.toLowerCase().startsWith(p));
   const code = prefix ? raw.slice(prefix.length) : raw;
   return code || null;

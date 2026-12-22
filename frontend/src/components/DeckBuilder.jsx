@@ -8,7 +8,7 @@ import CheckoutWizardModal from './CheckoutWizardModal';
 import { syntaxErrorText } from '../utils/scryfallSyntax';
 import { useTabParam, setTabParam } from '../utils/router';
 import Modal from './Modal';
-import { defaultGame, showGamePicker } from '../utils/games';
+import { defaultGameWith, showGamePickerWith } from '../utils/games';
 import CardImage from './CardImage';
 import { useT } from '../utils/i18n';
 import { rulesFor, copyLimit, isOutsideDeck, isSideboard } from '../utils/deckRules';
@@ -52,7 +52,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
-  const [deckSearchGame, setDeckSearchGame] = useState(() => defaultGame()); // 'pokemon' | 'mtg'
+  const [deckSearchGame, setDeckSearchGame] = useState(() => defaultGameWith('decks')); // 'pokemon' | 'mtg'
   // Which board the card search adds to: 'main' or 'side' (the sideboard).
   const [addBoard, setAddBoard] = useState('main');
 
@@ -60,7 +60,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   const [deckSearchTerm, setDeckSearchTerm] = useState('');
   // 'all' | 'pokemon' | 'mtg'. With one game hidden, 'all' would show its decks
   // anyway, so open scoped to the visible game instead.
-  const [deckGameFilter, setDeckGameFilter] = useState(() => (showGamePicker() ? 'all' : defaultGame()));
+  const [deckGameFilter, setDeckGameFilter] = useState(() => (showGamePickerWith('decks') ? 'all' : defaultGameWith('decks')));
   const [deckStatusFilter, setDeckStatusFilter] = useState('all'); // 'all' | 'ready' | 'in_progress' | 'in_play'
   const [deckSortBy, setDeckSortBy] = useState('created_desc'); // 'created_desc' | 'created_asc' | 'name_asc' | 'cards_desc'
   const [deckSelectionViewMode, setDeckSelectionViewMode] = useState('table'); // 'grid' | 'table'

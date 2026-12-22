@@ -1,0 +1,46 @@
+// The custom-card form and what a game without prices or grading leaves out,
+// rendered like addFlowRender.test.js: a first paint, no effects, no requests.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { installBrowserGlobals, startRenderer } from './renderHarness.js';
+
+installBrowserGlobals();
+
+const noop = () => {};
+let renderer;
+const load = (path) => renderer.load(path);
+const render = (Component, props) => renderer.render(Component, props);
+
+before(async () => { renderer = await startRenderer(); });
+after(async () => { await renderer?.close(); });
+
+test('the create form asks for a name and a set, and can go straight on to the next card', async () => {
+  const { default: CustomCardForm } = await load('/src/components/CustomCardForm.jsx');
+  const html = render(CustomCardForm, { initial: { set_name: 'Beyond the Gates' }, onSaved: noop, onClose: noop });
+  assert.match(html, /role="dialog"/);
+  assert.match(html, /value="Beyond the Gates"/);
+  for (const label of ['Card name', 'Set name', 'Collector number', 'Rarity', 'Card type', 'Language', 'Picture (optional)']) {
+    assert.ok(html.includes(`>${label}</label>`), label);
+  }
+  assert.match(html, /Create and start another/);
+});
+
+test('editing starts from the card and offers no "another"', async () => {
+  const { default: CustomCardForm } = await load('/src/components/CustomCardForm.jsx');
+  const card = { id: 'custom-1', name: 'Kelon Burst', set_name: 'Beyond the Gates', number: '1', language: 'French' };
+  const html = render(CustomCardForm, { card, onSaved: noop, onClose: noop });
+  assert.match(html, /Edit custom card/);
+  assert.match(html, /value="Kelon Burst"/);
+  assert.doesNotMatch(html, /Create and start another/);
+});
+
+test('a custom card is not graded', async () => {
+  const { default: CardEntryFields } = await load('/src/components/CardEntryFields.jsx');
+  const props = {
+    quantity: 1, purchasePrice: '', condition: 'Near Mint', printing: 'Normal', language: 'English',
+    onQuantity: noop, onPurchasePrice: noop, onCondition: noop, onPrinting: noop, onLanguage: noop,
+    onGrader: noop, onGrade: noop, onCertNumber: noop,
+  };
+  assert.match(render(CardEntryFields, { ...props, game: 'pokemon' }), /PSA/);
+  assert.doesNotMatch(render(CardEntryFields, { ...props, game: 'custom' }), /PSA/);
+});

@@ -1,6 +1,6 @@
 import { Plus, Trash2, X, Search, LogOut, PackageCheck, LayoutGrid, List, Filter, Layers, Zap, Swords, Gamepad2, SlidersHorizontal, ArrowRight } from 'lucide-react';
 import { onActivateKey } from '../../utils/a11y';
-import { gameOptions, showGamePicker, gameInfo, LEGACY_GAME } from '../../utils/games';
+import { gameOptionsWith, showGamePickerWith, gameInfo, LEGACY_GAME } from '../../utils/games';
 import { useT } from '../../utils/i18n';
 import { deckCategoryLabel } from './deckHelpers';
 
@@ -101,11 +101,11 @@ export default function DeckList({
           </div>
 
           {/* Game Tabs — only the games Settings is showing. */}
-          {showGamePicker() && (
+          {showGamePickerWith('decks') && (
           <div className="sub-nav-tabs" style={{ margin: 0, padding: '3px', borderRadius: 'var(--radius-sm)' }}>
             {[
               ['all', t('deck.allDecks'), totalDecksCount],
-              ...gameOptions().map(g => [g.value, g.short, decksOfGame(g.value)]),
+              ...gameOptionsWith('decks').map(g => [g.value, g.short, decksOfGame(g.value)]),
             ].map(([val, label, count]) => (
               <button
                 key={val}

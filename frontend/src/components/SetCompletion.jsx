@@ -12,7 +12,7 @@ import { onActivateKey } from '../utils/a11y';
 import { priceText } from '../utils/formatPrice';
 import { useFx } from '../utils/useFx';
 import { totalPrices } from '../utils/convertPrice';
-import { GAMES, defaultGame, gameOptions, showGamePicker } from '../utils/games';
+import { GAMES, defaultGame, gameOptions, showGamePicker, hasFeature } from '../utils/games';
 import { getLanguagesForGame, displayName, langName } from '../utils/languages';
 import { getPrintingBadgeLabel, getPrintingBadgeStyle } from '../utils/cardPrinting';
 import { printingLabel } from '../utils/cardOptions';
@@ -27,6 +27,8 @@ import { setParam, parseSetParam } from '../utils/routes';
 // Every game's set-id prefix ('mtg-', 'yugioh-'...), stripped for display. From the
 // registry, so a new game's codes do not show up with the prefix on screen.
 const SET_PREFIX_RE = new RegExp(`^(?:${GAMES.map(g => g.setIdPrefix).filter(Boolean).map(p => p.replace(/[^a-z0-9]/gi, '')).join('|')})-`);
+// A set's code as people know it. A custom set has none: its id is made from its name.
+const shownSetCode = (id) => (String(id || '').startsWith('custom-') ? '' : String(id || '').replace(SET_PREFIX_RE, '').toUpperCase());
 
 const BAR_BUTTON = { fontSize: '0.72rem', padding: '0.3rem 0.6rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' };
 // Cards per bulk-add request from the selection bar (see addMany).
@@ -352,7 +354,7 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
     }
   };
 
-  const setCodeShown = data ? String(data.set.id || '').replace(SET_PREFIX_RE, '').toUpperCase() : '';
+  const setCodeShown = data ? shownSetCode(data.set.id) : '';
   const art = data ? (data.set.logo_url || data.set.symbol_url) : null;
 
   return (
@@ -403,7 +405,7 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
                 <button key={`mine-${s.set_id}`} type="button" onClick={() => pick({ id: s.set_id, lang: s.lang })}
                   style={{ display: 'flex', width: '100%', gap: '0.5rem', alignItems: 'center', padding: '0.45rem 0.75rem', background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', textAlign: 'left', fontSize: '0.82rem' }}>
                   <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.set_name || s.set_id}</span>
-                  <code style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>{String(s.set_id).replace(SET_PREFIX_RE, '').toUpperCase()}</code>
+                  <code style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>{shownSetCode(s.set_id)}</code>
                   <span style={{ fontSize: '0.68rem', color: 'var(--type-grass)' }}>{t('sets.ownedCards', { count: s.owned })}</span>
                 </button>
               ))}
@@ -412,7 +414,7 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
                 <button key={`all-${s.id}`} type="button" onClick={() => pick({ id: s.id })}
                   style={{ display: 'flex', width: '100%', gap: '0.5rem', alignItems: 'center', padding: '0.45rem 0.75rem', background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', textAlign: 'left', fontSize: '0.82rem' }}>
                   <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
-                  <code style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>{String(s.id).replace(SET_PREFIX_RE, '').toUpperCase()}</code>
+                  <code style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>{shownSetCode(s.id)}</code>
                   {s.release_date && <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>{String(s.release_date).slice(0, 4)}</span>}
                 </button>
               ))}
@@ -509,17 +511,19 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
               )}
             </div>
 
-            <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-              <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{t('sets.missingValue')}: </span>
-              {summary.missing === 0 ? t('sets.complete') : parts.length ? (
-                <>
-                  <span style={{ color: 'var(--accent-yellow)', fontWeight: 700 }} title={missingTitle}>
-                    {summary.unpriced_missing ? t('sets.atLeast', { value: missingText }) : missingText}
-                  </span>
-                  {summary.unpriced_missing > 0 && <span> · {t('sets.unpriced', { count: summary.unpriced_missing })}</span>}
-                </>
-              ) : t('sets.valueUnknown')}
-            </div>
+            {hasFeature(data.game, 'prices') && (
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{t('sets.missingValue')}: </span>
+                {summary.missing === 0 ? t('sets.complete') : parts.length ? (
+                  <>
+                    <span style={{ color: 'var(--accent-yellow)', fontWeight: 700 }} title={missingTitle}>
+                      {summary.unpriced_missing ? t('sets.atLeast', { value: missingText }) : missingText}
+                    </span>
+                    {summary.unpriced_missing > 0 && <span> · {t('sets.unpriced', { count: summary.unpriced_missing })}</span>}
+                  </>
+                ) : t('sets.valueUnknown')}
+              </div>
+            )}
 
             {data.stale && <div style={{ fontSize: '0.75rem', color: 'var(--accent-yellow)' }}>{t('sets.stale')}</div>}
 
@@ -545,11 +549,13 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
                 style={{ marginLeft: 'auto', fontSize: '0.8rem', padding: '0.45rem 0.9rem' }}>
                 {t(selectMode ? 'bulk.done' : 'collection.select')}
               </button>
-              <button type="button" className="btn btn-primary" onClick={buyMissing} disabled={summary.missing === 0}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', padding: '0.45rem 0.9rem' }}>
-                <ShoppingCart size={14} />
-                {t('sets.buyMissing')}
-              </button>
+              {hasFeature(data.game, 'prices') && (
+                <button type="button" className="btn btn-primary" onClick={buyMissing} disabled={summary.missing === 0}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', padding: '0.45rem 0.9rem' }}>
+                  <ShoppingCart size={14} />
+                  {t('sets.buyMissing')}
+                </button>
+              )}
             </div>
           </div>
 
@@ -596,7 +602,7 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
                 const activate = () => (selectMode ? toggleSelected(card.id) : setZoom(card));
                 return (
                   <div key={card.id} className="tcg-card" role="button" tabIndex={0} onClick={activate} onKeyDown={onActivateKey(activate)}
-                    aria-pressed={selectMode ? isSelected : undefined} title={`${displayName(card)} #${card.number}`}>
+                    aria-pressed={selectMode ? isSelected : undefined} title={card.number ? `${displayName(card)} #${card.number}` : displayName(card)}>
                     <div className="tcg-card-inner" style={{ ...(done ? {} : { borderStyle: 'dashed' }), ...(isSelected ? { outline: '3px solid var(--accent-red)', outlineOffset: '2px' } : {}) }}>
                       <CardImage card={card} game={data.game} className="tcg-card-image" loading="lazy" draggable={false}
                         style={have ? undefined : { filter: 'grayscale(1)', opacity: 0.4 }} />
@@ -611,7 +617,7 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
                     <div className="tcg-card-info">
                       <div className="tcg-card-name" style={have ? undefined : { color: 'var(--text-secondary)' }}>{displayName(card)}</div>
                       <div className="tcg-card-meta">
-                        <span>#{card.number}</span>
+                        <span>{card.number ? `#${card.number}` : ''}</span>
                         {!done && card.price != null && <span className="tcg-card-price">{showPrice(card.price, card.price_currency).text}</span>}
                       </div>
                       {variantView && card.variants.length > 0 ? (

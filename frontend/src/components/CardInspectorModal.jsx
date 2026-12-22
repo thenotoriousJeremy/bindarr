@@ -16,6 +16,7 @@ import AddToListSelect from './AddToListSelect';
 import WishlistHeart from './WishlistHeart';
 import UsedInDecks from './UsedInDecks';
 import CardArtEditor from './CardArtEditor';
+import CustomCardActions from './CustomCardActions';
 import Modal from './Modal';
 import { onActivateKey } from '../utils/a11y';
 import { useT } from '../utils/i18n';
@@ -33,6 +34,7 @@ import RiotNotice from './RiotNotice';
 import { isLandscape } from '../utils/riftbound';
 import { apiErrorText } from '../utils/apiError';
 import { LatestRequest, isAbortError } from '../utils/request';
+import { useApi } from '../utils/useApi';
 import { bulkResultText } from '../utils/bulkResult';
 import { localizedPreview, savedPrintingFields } from '../utils/inspectorCard';
 import { canOpenTradeHistory } from '../utils/tradeAccess';
@@ -208,6 +210,10 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
   const membersKey = members.join(',');
 
   const activeCard = card ? (localizedCard || card) : null;
+  // A custom card's details, picture included, are its creator's to change.
+  const customId = activeCard?.game === 'custom' ? (activeCard.card_id || activeCard.id) : null;
+  const { data: customCard } = useApi(customId ? `/api/custom-cards/${encodeURIComponent(customId)}` : null);
+  const mayEditCustom = !!customId && customCard?.id === customId && !!customCard.can_edit;
   const flipped = showBack && !!activeCard?.image_url_back;
   // The back face as a card of its own for CardImage. No id on purpose: contributed
   // art is keyed by card id and is front art, so it must not cover the back.
@@ -901,6 +907,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
           <CardArtEditor
             card={activeCard}
             hasProviderArt={!!activeCard.image_url}
+            mayEdit={mayEditCustom}
             showToast={showToast}
             onChanged={onUpdate}
           />
@@ -1246,7 +1253,13 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
               )}
 
               {/* Price History Area Chart */}
-              <PriceHistoryChart cardId={activeCard.card_id || activeCard.id} currency={activeCard.price_currency} height={100} defaultRange="30d" />
+              {customId ? (
+                <CustomCardActions key={customId} cardId={customId} showToast={showToast}
+                  // This popup holds the row it was opened with: close, and let the view reload it.
+                  onChanged={() => { onUpdate?.(); onClose?.(); }} />
+              ) : (
+                <PriceHistoryChart cardId={activeCard.card_id || activeCard.id} currency={activeCard.price_currency} height={100} defaultRange="30d" />
+              )}
 
               {/* Specifications Details Grid */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem 1rem', background: 'var(--surface-1)', border: '1px solid var(--border-glass)', padding: '0.75rem', borderRadius: 'var(--radius-sm)', fontSize: '0.75rem' }}>
@@ -1426,11 +1439,13 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
                   {isStack ? t('stack.editAll', { count: members.length }) : t('inspector.editCard')}
                 </button>
 
-                <AddToDeckSelect
-                  onAdd={handleAddToDeck}
-                  placeholder={t('inspector.addToDeck')}
-                  style={{ fontSize: '0.8rem', padding: '0.45rem 0.5rem', maxWidth: '140px' }}
-                />
+                {!customId && (
+                  <AddToDeckSelect
+                    onAdd={handleAddToDeck}
+                    placeholder={t('inspector.addToDeck')}
+                    style={{ fontSize: '0.8rem', padding: '0.45rem 0.5rem', maxWidth: '140px' }}
+                  />
+                )}
                 <WishlistHeart
                   card={{ id: activeCard.card_id || activeCard.id, name: activeCard.name }}
                   showToast={showToast}
