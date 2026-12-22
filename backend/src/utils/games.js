@@ -1,9 +1,6 @@
 // The card games Bindarr knows, and what each one supports.
 //
-// The table is shared/games.json, which the frontend reads too (through its ESM
-// twin shared/games.js — Vite bundles either, but bare Node cannot import JSON
-// without an import attribute, and ESLint 8 cannot parse one). test/games.test.js
-// fails if the two ever disagree.
+// The table is shared/games.json, which the frontend reads too.
 //
 // It exists because the list of games used to be written out wherever something
 // needed it — ['pokemon','mtg','lorcana'] in decks, three hand-written ORs in the

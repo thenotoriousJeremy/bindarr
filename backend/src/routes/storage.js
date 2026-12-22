@@ -760,20 +760,6 @@ router.delete('/compartments/:id', async (req, res) => {
   }
 });
 
-router.put('/compartments/:id/filters', async (req, res) => {
-  const { id } = req.params;
-  const { filters } = req.body;
-  try {
-    const comp = await getOwnedCompartment(id, req.user.id);
-    if (!comp) return res.status(404).json({ error: 'Compartment not found' });
-    await db.withTransaction(() => replaceFilters(id, Array.isArray(filters) ? filters : []));
-    res.json({ message: 'Filters updated' });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to update filters' });
-  }
-});
-
 // Recommendation endpoints
 router.post('/locations/:id/recommend', async (req, res) => {
   const { id } = req.params;

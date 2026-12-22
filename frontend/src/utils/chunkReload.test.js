@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { claimReload, createChunkReloader, reloadingImport, RELOAD_WINDOW_MS } from './chunkReload.js';
+import { claimReload, createChunkReloader, reloadingImport, RELOAD_WINDOW_MS, reloadForStaleBuild, withoutStaleReload } from './chunkReload.js';
 
 const memoryStorage = () => {
   const store = new Map();
@@ -70,4 +70,10 @@ test('reloadingImport waits for the reload, or hands the error on', async () => 
   const waiting = reloadingImport(() => Promise.reject(gone), () => true)();
   const winner = await Promise.race([waiting.then(() => 'settled', () => 'settled'), new Promise(r => setTimeout(() => r('pending'), 20))]);
   assert.equal(winner, 'pending', 'reloading: never settles, so Suspense keeps the spinner');
+});
+
+test('a load that handles its own failure holds the reload back', async () => {
+  // Node has no window, so a reload attempted here would throw.
+  await withoutStaleReload(async () => assert.equal(reloadForStaleBuild(), false));
+  await assert.rejects(withoutStaleReload(async () => { throw new Error('offline'); }), /offline/);
 });

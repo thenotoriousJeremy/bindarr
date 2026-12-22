@@ -53,7 +53,7 @@ Publish only the one you use. Behind a proxy, drop `3443` and set `TRUST_PROXY=1
 
 The HTTPS certificate is self-signed, so each device warns once (**Advanced → Proceed**; on iOS, **Show Details → Visit this website**). To use your own, mount it and set `SSL_CERT_PATH` and `SSL_KEY_PATH`.
 
-On the self-signed port the app runs without its offline mode (the service worker that keeps the last-loaded collection readable without a connection). Safari would register the worker but then send its requests without the certificate exception you accepted, so every request failed with "Load failed". With your own certificate or a reverse proxy, offline mode works as usual.
+On the self-signed port the app runs without its offline mode (the service worker that keeps the last-loaded collection readable without a connection). Safari would register the worker but then send its requests without the certificate exception you accepted, so every request failed with "Load failed". With your own certificate or a reverse proxy, offline mode works as usual. Offline mode keeps the interface language in use, not all of them: switching to another one needs a connection.
 
 ### Image tags
 
@@ -86,7 +86,7 @@ Data lives in `app/backend/database/` and the scan models in `app/backend/data/m
 
 ## Mobile apps
 
-The Android APK is attached to each release (allow installing from unknown sources). The iOS app is on TestFlight.
+The Android APK is attached to each release (allow installing from unknown sources). It is for phones and tablets with ARM processors, so it does not install on an emulator or an Intel/AMD Chromebook. The iOS app is on TestFlight.
 
 At sign-in, choose:
 

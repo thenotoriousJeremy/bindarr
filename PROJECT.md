@@ -68,7 +68,8 @@ backend/
     embedded/              Device mode: the composition root the phone app runs instead of server.js,
                            plus stand-ins for the Node modules a phone lacks (see "Device mode" below)
     backup.js              Atomic, verified VACUUM INTO snapshots in BACKUP_DIR; pre-migration snapshots
-  scripts/                 fetch-models.mjs, catalog builders, the scan-gate measurement harness
+  scripts/                 fetch-models.mjs, build-catalog.mjs, the scan-gate measurement harness
+                           and prune-onnxruntime.mjs (packaging: keeps one platform's scan libraries)
   data/models/             cornelius.onnx, milo.onnx and the built catalogs (CV_MODEL_DIR)
   test/                    Node test suites and an e2e runner under test/e2e/
 frontend/
@@ -375,9 +376,8 @@ asks TCGdex for them.
 
 #### The game registry
 
-Which games exist is one table, `shared/games.json` (with an ESM twin,
-`shared/games.js`, for the frontend and bare-Node tests; `test/games.test.js`
-fails if they differ). Each entry carries the game's value and labels, card-id
+Which games exist is one table, `shared/games.json`, which both halves load (the
+frontend with `with { type: 'json' }`, so its bare-Node tests can too). Each entry carries the game's value and labels, card-id
 prefixes, provider, printed languages, printing scheme, feature flags (prices,
 scan, grading, graded prices, decks), default deck format and size, card-back
 key, marketplace link kinds and how a published scan catalog keys its rows.

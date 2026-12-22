@@ -14,7 +14,7 @@ process.env.BINDARR_DISABLE_TCGCSV_SYNC = '1';
 //
 // Not repeated here, because test/e2e/authz.test.js already pins them:
 // PUT /api/locations/:id/compartments/:comp_id with a foreign compartment,
-// PUT /api/compartments/:id/filters, and card-art writes.
+// and card-art writes.
 const assert = require('assert');
 const harness = require('./harness');
 

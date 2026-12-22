@@ -43,6 +43,7 @@ export const OFFLINE_HEADER = 'X-Bindarr-Offline';
 // they are network-first: a new logo or manifest is picked up on the next load.
 export const SHELL_FILES = [
   '/manifest.webmanifest',
+  '/theme-init.js',
   '/logo.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
