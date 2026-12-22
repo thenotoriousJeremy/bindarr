@@ -14,6 +14,10 @@ const backgroundWork = require('./backgroundWork');
 // job is named after, so nothing rewrites it.
 const RECORD = 'pokemontcg-auto-switch';
 
+// The version of the TCGCSV data that pictures were last looked for in. The same
+// version would only find the same ones again, every hour.
+let picturedWith;
+
 async function switchedAt() {
   try {
     const row = await db.get(`SELECT last_run_at FROM job_runs WHERE name = ?`, [RECORD]);
@@ -48,9 +52,23 @@ async function afterPokemontcgCloses(now = pokemonProvider.clock.now()) {
     // Not waited for: it downloads set lists, and boot must not wait on TCGdex.
     backgroundWork.start('Pokémon provider switch', pokemonProvider.followProviderSwitch);
   }
-  const pictures = await require('../pokemonTcgplayer').replacePokemontcgArt();
-  if (pictures) console.log(`pokemontcg.io has closed: ${pictures} card picture(s) now come from TCGplayer.`);
-  return { switched, pictures };
+  return { switched, pictures: await replacePictures() };
+}
+
+// Never throws: pictures are an addition, and the start-up steps and jobs that come
+// after this one have to run without them.
+async function replacePictures() {
+  try {
+    const version = await require('../tcgcsvApi').currentVersion();
+    if (version === picturedWith) return 0;
+    const pictures = await require('../pokemonTcgplayer').replacePokemontcgArt();
+    picturedWith = version;
+    if (pictures) console.log(`pokemontcg.io has closed: ${pictures} card picture(s) now come from TCGplayer.`);
+    return pictures;
+  } catch (err) {
+    console.warn(`pokemontcg.io has closed: its card pictures could not be replaced yet: ${err.message}`);
+    return 0;
+  }
 }
 
 module.exports = { afterPokemontcgCloses, switchedAt };

@@ -142,6 +142,27 @@ async function testOffOnTheDay(userId) {
   assert.deepStrictEqual([setWalks, events.length], [1, 1]);
   assert.strictEqual(await switchedAt(), '2027-04-15T12:00:00.000Z');
   assert.deepStrictEqual(asked, []);
+
+  // Pictures are looked for again only once there is newer data to find them in,
+  // and failing to look stops nothing that runs after this.
+  const pictures = require('../src/pokemonTcgplayer');
+  const { replacePokemontcgArt } = pictures;
+  let looked = 0;
+  pictures.replacePokemontcgArt = async () => { looked++; throw new Error('unreadable data'); };
+  const { warn } = console;
+  console.warn = () => {};
+  try {
+    await afterPokemontcgCloses();
+    assert.strictEqual(looked, 0, 'the same data is not searched twice');
+    await db.run(`UPDATE app_settings SET tcgcsv_data_version = 'v2' WHERE id = 1`);
+    assert.deepStrictEqual(await afterPokemontcgCloses(), { switched: false, pictures: 0 }, 'a failure is not passed on');
+    pictures.replacePokemontcgArt = async () => { looked++; return 7; };
+    assert.strictEqual((await afterPokemontcgCloses()).pictures, 7, 'and it is tried again');
+    assert.strictEqual(looked, 2);
+  } finally {
+    console.warn = warn;
+    pictures.replacePokemontcgArt = replacePokemontcgArt;
+  }
 }
 
 // Every way a card lookup, a sweep or a search reaches tcgApi, after the date.
