@@ -1,0 +1,133 @@
+/* Settings only: every rule here is under .settings-page, so the shared
+   classes look as before everywhere else. */
+
+.settings-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.settings-grid {
+  display: grid;
+  /* minmax(0, ...): a long link or select must not widen the column past the screen. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.settings-section {
+  scroll-margin-top: calc(var(--settings-top, 0px) + 3.75rem);
+  min-width: 0;
+}
+
+.settings-section:empty {
+  display: none;
+}
+
+/* Sections */
+.settings-page .settings-nav {
+  position: sticky;
+  top: var(--settings-top, 0px);
+  z-index: 20;
+  background: var(--bg-primary);
+  padding: 0.35rem 0;
+}
+
+.settings-page .settings-nav-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.settings-page .settings-nav-label {
+  color: var(--text-secondary);
+}
+
+.settings-page .settings-nav-current {
+  flex: 1;
+  text-align: left;
+  font-weight: 700;
+}
+
+.settings-page .settings-nav-list {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem;
+}
+
+.settings-page .settings-nav--open .settings-nav-list {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  max-height: 60vh;
+  overflow-y: auto;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-glow);
+}
+
+.settings-page .settings-nav-list a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border-left: 3px solid transparent;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.settings-page .settings-nav-list a:hover {
+  background: var(--surface-2);
+}
+
+.settings-page .settings-nav-list a[aria-current] {
+  color: var(--text-primary);
+  border-left-color: var(--accent-red);
+  background: var(--surface-1);
+}
+
+@media (min-width: 900px) {
+  .settings-layout {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .settings-page .settings-nav {
+    top: calc(var(--settings-top, 0px) + 1rem);
+    background: none;
+    padding: 0;
+  }
+
+  .settings-page .settings-nav-toggle {
+    display: none;
+  }
+
+  .settings-page .settings-nav-list {
+    display: block;
+    padding: 0;
+  }
+
+  .settings-page .settings-nav-list a {
+    min-height: 36px;
+  }
+
+  .settings-section {
+    scroll-margin-top: calc(var(--settings-top, 0px) + 1rem);
+  }
+}

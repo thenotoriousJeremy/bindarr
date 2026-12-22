@@ -8,8 +8,8 @@ import { apiErrorText } from '../../utils/apiError';
 import { REPO_URL } from '../../utils/repo';
 import NavTabsSettings from '../NavTabsSettings';
 
-// Language, nav bar, theme, currency and games. theme and shownGames belong to
-// Settings, because other sections are drawn from them too.
+// Language, nav bar, theme, currency and games, one block each below. theme and
+// shownGames belong to Settings, because other sections are drawn from them too.
 export default function PreferencesSection({ user, onUpdateUser, showToast, deviceMode, theme, setTheme, shownGames, setShownGames }) {
   const { locale, setLocale, t } = useT();
   const [currency, setCurrencyState] = useState(() => getCurrency());
@@ -80,8 +80,10 @@ export default function PreferencesSection({ user, onUpdateUser, showToast, devi
         </div>
       </div>
 
+      {/* Navigation bar */}
       <NavTabsSettings user={user} onUpdateUser={onUpdateUser} showToast={showToast} />
 
+      {/* Theme */}
       <div className="form-group" style={{ marginBottom: 0 }}>
         <label htmlFor="settings-theme">{t('prefs.theme')}</label>
         <select
@@ -108,6 +110,7 @@ export default function PreferencesSection({ user, onUpdateUser, showToast, devi
         </div>
       </div>
 
+      {/* Currency */}
       <div className="form-group" style={{ marginBottom: 0 }}>
         <label htmlFor="settings-currency">{t('prefs.currency')}</label>
         <select
@@ -178,6 +181,7 @@ export default function PreferencesSection({ user, onUpdateUser, showToast, devi
         </div>
       </div>
 
+      {/* Default game */}
       <div className="form-group" style={{ marginBottom: 0 }}>
         <label htmlFor="settings-default-game">{t('prefs.defaultGame')}</label>
         <select

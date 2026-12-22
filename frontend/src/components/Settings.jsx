@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense, memo } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense, memo } from 'react';
 import { useT } from '../utils/i18n';
 import { enabledGames } from '../utils/games';
 import { fetchJson } from '../utils/request';
@@ -13,6 +13,10 @@ import KeysSection from './settings/KeysSection';
 import BackupSection from './settings/BackupSection';
 import PreferencesSection from './settings/PreferencesSection';
 import AboutSection from './settings/AboutSection';
+import SectionNav from './settings/SectionNav';
+import { sectionIds } from './settings/sections';
+import { useSectionNav } from './settings/useSectionNav';
+import './settings/settings.css';
 
 // Device mode only; a server-mode build never loads the download manager.
 const DeviceScanSetup = lazy(() => import('./DeviceScanSetup'));
@@ -46,45 +50,47 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
 
   const origin = publicBaseUrl || `${window.location.protocol}//${window.location.host}`;
 
+  const pageRef = useRef(null);
+  const ids = sectionIds(deviceMode);
+  const { present, current, goTo } = useSectionNav({ rootRef: pageRef, ids, active });
+
+  // Drawn in the order sectionIds gives.
+  const sections = {
+    preferences: (
+      <PreferencesSection user={user} onUpdateUser={onUpdateUser} showToast={showToast} deviceMode={deviceMode}
+        theme={theme} setTheme={setTheme} shownGames={shownGames} setShownGames={setShownGames} />
+    ),
+    sharing: <SharingSection active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={onUpdateUser} showToast={showToast} origin={origin} theme={theme} />,
+    backup: <BackupSection user={user} showToast={showToast} onDataChanged={onDataChanged} />,
+    // Valuation: how copies are valued, saved on the account.
+    valuation: <ValuationSettings user={user} onUpdateUser={onUpdateUser} showToast={showToast} onChanged={dataChanged} />,
+    // Sent by a server; a phone-only install has none to send them.
+    notifications: <NotificationSettings isAdmin={user?.role === 'admin'} showToast={showToast} />,
+    password: <PasswordSection showToast={showToast} />,
+    keys: <KeysSection user={user} onUpdateUser={onUpdateUser} showToast={showToast} deviceMode={deviceMode} origin={origin} />,
+    about: <AboutSection showToast={showToast} />,
+    device: <DeviceSection onLeaveDevice={onLeaveDevice} />,
+    scanning: (
+      <Suspense fallback={null}>
+        <DeviceScanSetup showToast={showToast} />
+      </Suspense>
+    ),
+    data: <InstanceSettings showToast={showToast} deviceMode />,
+  };
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <div ref={pageRef} className="settings-page" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       {/* Title Panel */}
       <div className="glass-panel">
         <h2 style={{ fontSize: '1.25rem', color: 'var(--text-strong)' }}>{t('settings.title')}</h2>
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{t(deviceMode ? 'settings.subtitleDevice' : 'settings.subtitle')}</p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.5rem' }} className="settings-grid">
-        {deviceMode && <DeviceSection onLeaveDevice={onLeaveDevice} />}
-
-        {deviceMode && (
-          <Suspense fallback={null}>
-            <DeviceScanSetup showToast={showToast} />
-          </Suspense>
-        )}
-
-        {deviceMode && <InstanceSettings showToast={showToast} deviceMode />}
-
-        {!deviceMode && (
-          <SharingSection active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={onUpdateUser} showToast={showToast} origin={origin} theme={theme} />
-        )}
-
-        {!deviceMode && <PasswordSection showToast={showToast} />}
-
-        <KeysSection user={user} onUpdateUser={onUpdateUser} showToast={showToast} deviceMode={deviceMode} origin={origin} />
-
-        {/* Sent by a server; a phone-only install has none to send them. */}
-        {!deviceMode && <NotificationSettings isAdmin={user?.role === 'admin'} showToast={showToast} />}
-
-        <BackupSection user={user} showToast={showToast} onDataChanged={onDataChanged} />
-
-        {/* Valuation: how copies are valued, saved on the account. */}
-        <ValuationSettings user={user} onUpdateUser={onUpdateUser} showToast={showToast} onChanged={dataChanged} />
-
-        <PreferencesSection user={user} onUpdateUser={onUpdateUser} showToast={showToast} deviceMode={deviceMode}
-          theme={theme} setTheme={setTheme} shownGames={shownGames} setShownGames={setShownGames} />
-
-        <AboutSection showToast={showToast} />
+      <div className="settings-layout">
+        <SectionNav sections={present} current={current} onJump={goTo} />
+        <div className="settings-grid">
+          {ids.map(id => <div key={id} data-section={id} className="settings-section">{sections[id]}</div>)}
+        </div>
       </div>
     </div>
   );

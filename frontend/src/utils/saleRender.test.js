@@ -97,12 +97,12 @@ test('the valuation settings show each share as percent off Near Mint', async ()
   assert.match(inputLabelled(own, 'Damaged: percent off Near Mint'), /disabled=""/, 'the shares wait while condition is off');
 });
 
-test('Settings places Valuation just before Preferences', async () => {
+test('Settings carries Valuation, after Preferences', async () => {
   const { default: Settings } = await load('/src/components/Settings.jsx');
   const html = render(Settings, { user: USER, onUpdateUser: noop, showToast: noop, onLeaveDevice: noop, onDataChanged: noop });
-  const valuation = html.indexOf('>Valuation<');
-  const preferences = html.indexOf('>Preferences<');
-  assert.ok(valuation > 0 && preferences > valuation, 'Valuation, then Preferences');
+  const valuation = html.indexOf('>Valuation</h3>');
+  const preferences = html.indexOf('>Preferences</h3>');
+  assert.ok(preferences > 0 && valuation > preferences, 'Preferences, then Valuation');
 });
 
 test('the dashboard\'s realized gain card', async () => {

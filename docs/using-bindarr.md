@@ -110,6 +110,10 @@ Magic and Lorcana sealed prices are off by default: turn them on under **Admin �
 
 Under **Add/Remove Cards → Trades & Gifts**, offer cards or sealed units to another member as a gift or a trade, then accept, decline, counter or cancel. Each member opts in under **Settings**. Trades with people outside Bindarr can be recorded too; they move the cards in or out of your collection. So can sales: choose **Sale** under **New**, or use **Sell** in the collection (see [Selling](#managing-your-collection)).
 
+## Settings
+
+**Preferences** (language, navigation bar, theme, currency, card types) come first. The list of sections beside the page, or the **Sections** button on a phone, jumps to the rest, and each has its own address, for example `/settings#backup`.
+
 ## API access
 
 Create a key under **Settings → API Keys** and send it as a bearer token:

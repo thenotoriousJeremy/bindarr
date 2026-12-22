@@ -1131,7 +1131,8 @@ app otherwise. The server's SPA fallback (`utils/staticCache.js`) serves
 | `CheckoutWizardModal` | Checkout **and** check-in locator (mode prop): grouped by container→page, grid highlight, select-all per page/container/all |
 | `SortFilterBuilder` | Drag-and-drop sort scheme + filter rule builders |
 | `CatalogPanel` | Scan catalogs: what is built per game/language, coverage against the provider's own totals, build/stop with live progress |
-| `Settings`, `AdminPanel`, `SharedCollection`, `PriceHistoryChart` | Preferences, user admin, public view, price charts |
+| `Settings` | The Settings page: one file per section in `components/settings/`; `settings/sections.js` lists them in page order and feeds the section links (`/settings#backup`) |
+| `AdminPanel`, `SharedCollection`, `PriceHistoryChart` | User admin, public view, price charts |
 
 Client utils (`utils/`): `cardSort` (shared sort comparators + `sortCardsByOrder`),
 `sortCategories` (divider categories and where they change, shared by every
