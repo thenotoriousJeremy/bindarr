@@ -24,7 +24,8 @@
 // price_trend prefers the Normal quote and falls back to the Foil one.
 const db = require('./db');
 const tcgcsv = require('./tcgcsvApi');
-const { recordPrice, shouldSweepPrices, markPricesSwept, WISHLIST_CARDS_SQL } = require('./utils/priceHelpers');
+const { recordPrice, WISHLIST_CARDS_SQL } = require('./utils/priceHelpers');
+const { runSweep, leftDue } = require('./utils/priceSweeps');
 
 const CATEGORY_ID = 89;
 const GAME = 'riftbound';
@@ -53,102 +54,107 @@ function quotesByProduct(rows, into = new Map()) {
 }
 
 async function updateCollectionPrices(force = false) {
-  try {
-    const listed = await db.get(
-      `SELECT COUNT(*) AS n FROM card_cache WHERE game = ? AND tcgplayer_product_id IS NOT NULL`, [GAME]
-    );
-    // An install that has never cached a Riftbound card has nothing to price, and
-    // the sync does not fetch category 89 for it either.
-    if (!listed || !listed.n) return { priced: 0, skipped: 'no Riftbound cards' };
-
-    // A failed or paused sync (network, 5xx, the 403 cooldown) leaves the last
-    // complete version in the cache, and yesterday's prices beat none.
-    await tcgcsv.syncIfUpdatedSafely('Riftbound price update');
-    // The cards of the sets RiftCodex lacks come from that same data
-    // (riftboundTcgplayer.js): a card TCGplayer listed since is written before the
-    // sweep below prices it. They are an addition; failing them fails no price.
-    await require('./riftboundTcgplayer').ensure({ sync: false })
-      .catch(e => console.warn(`Riftbound: the TCGplayer rows for sets RiftCodex lacks were not refreshed: ${e.message}`));
-    if (!force && !(await shouldSweepPrices(GAME))) {
-      return { priced: 0, skipped: 'swept recently' };
-    }
-
-    let groups;
-    try {
-      groups = await tcgcsv.getGroups(CATEGORY_ID);
-    } catch (err) {
-      if (tcgcsv.isCacheMissError(err)) {
-        // Not marked swept: the next tick tries again once a sync has landed.
-        console.warn(`Skipping Riftbound price update: TCGCSV category ${CATEGORY_ID} is not cached yet.`);
-        return { priced: 0, skipped: 'not cached' };
-      }
-      throw err;
-    }
-
-    const quotes = new Map();
-    let missing = 0;
-    for (const group of groups) {
-      try {
-        quotesByProduct(await tcgcsv.getPrices(CATEGORY_ID, group.groupId), quotes);
-      } catch (err) {
-        if (!tcgcsv.isCacheMissError(err)) throw err;
-        missing++;
-        console.warn(`Riftbound prices: group ${group.groupId} is not cached; its cards keep their prices.`);
-      }
-    }
-    // Not one group's prices to read is the same as the category not being cached
-    // at all (above): nothing was priced, so the sweep is not done, and marking it
-    // so would skip a whole interval in silence.
-    if (groups.length && missing === groups.length) {
-      console.warn(`Skipping Riftbound price update: no TCGCSV category ${CATEGORY_ID} prices are cached yet.`);
-      return { priced: 0, skipped: 'not cached' };
-    }
-
-    // Every listed card, not only owned ones: the requests are per group either
-    // way, and a card being browsed is worth a price too. History is recorded for
-    // owned, decked and wishlisted cards only — it is what the trend charts and
-    // price alerts read, and a point per catalogue card per day would be most of
-    // price_history.
-    const cards = await db.all(
-      `SELECT id, tcgplayer_product_id FROM card_cache WHERE game = ? AND tcgplayer_product_id IS NOT NULL`, [GAME]
-    );
-    const tracked = new Set((await db.all(
-      `SELECT card_id FROM collection WHERE game = ? UNION SELECT dc.card_id FROM deck_cards dc
-        JOIN card_cache cc ON cc.id = dc.card_id WHERE cc.game = ?
-       UNION SELECT w.card_id FROM (${WISHLIST_CARDS_SQL}) w JOIN card_cache cc ON cc.id = w.card_id WHERE cc.game = ?`,
-      [GAME, GAME, GAME]
-    )).map(r => r.card_id));
-
-    let priced = 0;
-    let unquoted = 0;
-    for (const card of cards) {
-      const q = quotes.get(Number(card.tcgplayer_product_id));
-      // No quote today leaves the stored price alone. Writing null would erase a
-      // real price over a gap in one day's data; writing 0 would invent one.
-      if (!q) { unquoted++; continue; }
-      const trend = q.price_normal ?? q.price_holofoil;
-      // Today's quote for this product is the whole answer for its finishes, the
-      // same rule as tcgcsvApi.priceSet: a finish it no longer quotes is cleared.
-      await db.run(
-        `UPDATE card_cache
-            SET price_trend = ?, price_normal = ?, price_holofoil = ?,
-                price_source = ?, price_currency = 'USD'
-          WHERE id = ?`,
-        [trend, q.price_normal, q.price_holofoil, SOURCE, card.id]
+  return runSweep({
+    key: GAME,
+    force,
+    source: 'riftbound',
+    nothing: { priced: 0, skipped: 'no Riftbound cards' },
+    notDue: { result: { priced: 0, skipped: 'swept recently' } },
+    failed: (err) => {
+      console.error('Error during Riftbound price update:', err.message);
+      return { priced: 0, error: err.message };
+    },
+    // Before asking whether the sweep is due: a card TCGplayer listed since has
+    // to be written for today's data even when its price waits for the next one.
+    prepare: async () => {
+      const listed = await db.get(
+        `SELECT COUNT(*) AS n FROM card_cache WHERE game = ? AND tcgplayer_product_id IS NOT NULL`, [GAME]
       );
-      if (tracked.has(card.id)) await recordPrice(card.id, trend);
-      priced++;
-    }
-    await markPricesSwept(GAME);
-    console.log(`Riftbound price update complete: ${priced} cards priced, ${unquoted} with no TCGplayer quote.`);
-    return { priced, unquoted };
-  } catch (err) {
-    console.error('Error during Riftbound price update:', err.message);
-    // The same report every other sweep makes on the way out; without it a broken
-    // Riftbound sweep was visible only in the server log.
-    require('./notify').emit({ type: 'price_sweep_failed', source: 'riftbound', error: err.message });
-    return { priced: 0, error: err.message };
-  }
+      // An install that has never cached a Riftbound card has nothing to price, and
+      // the sync does not fetch category 89 for it either.
+      if (!listed || !listed.n) return null;
+
+      // A failed or paused sync (network, 5xx, the 403 cooldown) leaves the last
+      // complete version in the cache, and yesterday's prices beat none.
+      await tcgcsv.syncIfUpdatedSafely('Riftbound price update');
+      // The cards of the sets RiftCodex lacks come from that same data
+      // (riftboundTcgplayer.js): a card TCGplayer listed since is written before the
+      // sweep below prices it. They are an addition; failing them fails no price.
+      await require('./riftboundTcgplayer').ensure({ sync: false })
+        .catch(e => console.warn(`Riftbound: the TCGplayer rows for sets RiftCodex lacks were not refreshed: ${e.message}`));
+      return true;
+    },
+    price: async () => {
+      let groups;
+      try {
+        groups = await tcgcsv.getGroups(CATEGORY_ID);
+      } catch (err) {
+        if (tcgcsv.isCacheMissError(err)) {
+          // Not marked swept: the next tick tries again once a sync has landed.
+          console.warn(`Skipping Riftbound price update: TCGCSV category ${CATEGORY_ID} is not cached yet.`);
+          return leftDue({ priced: 0, skipped: 'not cached' });
+        }
+        throw err;
+      }
+
+      const quotes = new Map();
+      let missing = 0;
+      for (const group of groups) {
+        try {
+          quotesByProduct(await tcgcsv.getPrices(CATEGORY_ID, group.groupId), quotes);
+        } catch (err) {
+          if (!tcgcsv.isCacheMissError(err)) throw err;
+          missing++;
+          console.warn(`Riftbound prices: group ${group.groupId} is not cached; its cards keep their prices.`);
+        }
+      }
+      // Not one group's prices to read is the same as the category not being cached
+      // at all (above): nothing was priced, so the sweep is not done, and marking it
+      // so would skip a whole interval in silence.
+      if (groups.length && missing === groups.length) {
+        console.warn(`Skipping Riftbound price update: no TCGCSV category ${CATEGORY_ID} prices are cached yet.`);
+        return leftDue({ priced: 0, skipped: 'not cached' });
+      }
+
+      // Every listed card, not only owned ones: the requests are per group either
+      // way, and a card being browsed is worth a price too. History is recorded for
+      // owned, decked and wishlisted cards only — it is what the trend charts and
+      // price alerts read, and a point per catalogue card per day would be most of
+      // price_history.
+      const cards = await db.all(
+        `SELECT id, tcgplayer_product_id FROM card_cache WHERE game = ? AND tcgplayer_product_id IS NOT NULL`, [GAME]
+      );
+      const tracked = new Set((await db.all(
+        `SELECT card_id FROM collection WHERE game = ? UNION SELECT dc.card_id FROM deck_cards dc
+          JOIN card_cache cc ON cc.id = dc.card_id WHERE cc.game = ?
+         UNION SELECT w.card_id FROM (${WISHLIST_CARDS_SQL}) w JOIN card_cache cc ON cc.id = w.card_id WHERE cc.game = ?`,
+        [GAME, GAME, GAME]
+      )).map(r => r.card_id));
+
+      let priced = 0;
+      let unquoted = 0;
+      for (const card of cards) {
+        const q = quotes.get(Number(card.tcgplayer_product_id));
+        // No quote today leaves the stored price alone. Writing null would erase a
+        // real price over a gap in one day's data; writing 0 would invent one.
+        if (!q) { unquoted++; continue; }
+        const trend = q.price_normal ?? q.price_holofoil;
+        // Today's quote for this product is the whole answer for its finishes, the
+        // same rule as tcgcsvApi.priceSet: a finish it no longer quotes is cleared.
+        await db.run(
+          `UPDATE card_cache
+              SET price_trend = ?, price_normal = ?, price_holofoil = ?,
+                  price_source = ?, price_currency = 'USD'
+            WHERE id = ?`,
+          [trend, q.price_normal, q.price_holofoil, SOURCE, card.id]
+        );
+        if (tracked.has(card.id)) await recordPrice(card.id, trend);
+        priced++;
+      }
+      console.log(`Riftbound price update complete: ${priced} cards priced, ${unquoted} with no TCGplayer quote.`);
+      return { priced, unquoted };
+    },
+  });
 }
 
 module.exports = { CATEGORY_ID, FINISH_COLUMN, quotesByProduct, updateCollectionPrices };
