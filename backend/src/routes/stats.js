@@ -7,6 +7,7 @@ const fxRates = require('../fxRates');
 const { OWNED_SQL, typeBuckets } = require('../utils/collectionMetrics');
 const { realizedGains } = require('../utils/sales');
 const { ownedByNumber } = require('../utils/setCompletion');
+const { recordedPrices } = require('../utils/valueHistory');
 const setListing = require('../setListing');
 const languages = require('../utils/languages');
 
@@ -458,63 +459,6 @@ router.get('/stats/history', async (req, res) => {
     // filter below), so one conversion per point covers it.
     const { unit, toUnit } = await reportingUnit(items, req.query.currency);
 
-    // Real recorded price snapshots for every card this user owns, oldest
-    // first, so each item's price at any past point can be looked up without
-    // per-item queries. No source anywhere provides price history beyond
-    // what this table accumulates over the app's actual real lifetime.
-    //
-    // "Every card this user owns" is a subquery on the collection, the same
-    // rows and game filter as the query above, not a list of ids. That list
-    // bound one variable per distinct card, and past SQLite's 32,766 a large
-    // collection's whole timeline was a 500.
-    //
-    // Only points in the card's current currency. After a currency switch (the
-    // admin's MTG price source, #93) the old points are a different unit, and
-    // mixing them in would draw the switch as a price move. Dropping them makes
-    // the card's earliest point in the new currency carry backward instead —
-    // the same rule realPriceAt already applies to any card with short history.
-    const historyByCard = {};
-    const historyRows = await db.all(
-      `SELECT ph.card_id, ph.price, ph.recorded_at FROM price_history ph
-         JOIN card_cache cc ON cc.id = ph.card_id
-        WHERE ph.card_id IN (SELECT card_id FROM collection c WHERE c.user_id = ? AND ${OWNED_SQL})${gameFilter}
-          AND (ph.currency IS NULL OR ph.currency = COALESCE(cc.price_currency, 'USD'))
-        ORDER BY ph.recorded_at ASC`,
-      params
-    );
-    historyRows.forEach(r => {
-      if (!historyByCard[r.card_id]) historyByCard[r.card_id] = [];
-      historyByCard[r.card_id].push({ price: r.price, time: parseSqliteUtc(r.recorded_at).getTime() });
-    });
-
-    // Real price for a card at a point in time: the latest recorded snapshot
-    // at or before that time; if history only starts later, carry the
-    // earliest real snapshot backward rather than guess; if the card has no
-    // history at all, fall back to its current real price_trend. Every value
-    // used here was actually recorded or is the actual current price — never
-    // a fabricated curve.
-    const valuation = valuationOf(req.user);
-    const realPriceAt = (item, targetTime) => {
-      if (Number(item.proxy)) return 0;
-      // price_history tracks the PRINTING, so for a copy with its own value (a
-      // slab) it is the wrong series entirely — a PSA 10 does not follow the raw
-      // card down. There is no per-copy history to draw instead, so it holds flat
-      // at the value on record rather than reporting the raw card's movement.
-      if (item.market_value > 0) return item.market_value;
-      const hist = historyByCard[item.card_id];
-      if (!hist || hist.length === 0) return copyValue(item, valuation);
-      let best = null;
-      for (const h of hist) {
-        if (h.time <= targetTime) best = h;
-        else break;
-      }
-      // The card's price then, at the share its condition is worth, as today's
-      // total values it: otherwise the line would jump at the latest point.
-      const share = valuation.byCondition && (!item.grader || item.grader === 'Raw')
-        ? conditionFactor(item.condition || 'Near Mint', valuation.factors) : 1;
-      return (best || hist[0]).price * share;
-    };
-
     const now = Date.now();
     let step = 0;
     let count = 0;
@@ -542,25 +486,45 @@ router.get('/stats/history', async (req, res) => {
       formatLabel = (d) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     }
 
-    const historyData = [];
-    for (let i = count - 1; i >= 0; i--) {
-      const targetTime = now - (i * step);
-      const targetDate = new Date(targetTime);
+    const times = Array.from({ length: count }, (_, i) => now - (count - 1 - i) * step);
+    const history = await recordedPrices([...new Set(items.map(item => item.card_id))], times);
 
+    // Real price for a copy at times[i]: the card's recorded price then
+    // (utils/valueHistory.js); with no history at all, its current real price.
+    // Every value used here was actually recorded or is the actual current
+    // price — never a fabricated curve.
+    const valuation = valuationOf(req.user);
+    const realPriceAt = (item, i) => {
+      if (Number(item.proxy)) return 0;
+      // price_history tracks the PRINTING, so for a copy with its own value (a
+      // slab) it is the wrong series entirely — a PSA 10 does not follow the raw
+      // card down. There is no per-copy history to draw instead, so it holds flat
+      // at the value on record rather than reporting the raw card's movement.
+      if (item.market_value > 0) return item.market_value;
+      const recorded = history.get(item.card_id);
+      if (!recorded) return copyValue(item, valuation);
+      // The card's price then, at the share its condition is worth, as today's
+      // total values it: otherwise the line would jump at the latest point.
+      const share = valuation.byCondition && (!item.grader || item.grader === 'Raw')
+        ? conditionFactor(item.condition || 'Near Mint', valuation.factors) : 1;
+      return recorded.prices[i] * share;
+    };
+
+    const added = items.map(item => parseSqliteUtc(item.added_at).getTime());
+    const historyData = times.map((targetTime, i) => {
       let totalValue = 0;
-      items.forEach(item => {
-        const addedTime = parseSqliteUtc(item.added_at).getTime();
-        if (addedTime <= targetTime) {
-          totalValue += toUnit(item.quantity * realPriceAt(item, targetTime), rowCurrency(item)) || 0;
+      items.forEach((item, n) => {
+        if (added[n] <= targetTime) {
+          totalValue += toUnit(item.quantity * realPriceAt(item, i), rowCurrency(item)) || 0;
         }
       });
 
-      historyData.push({
-        date: formatLabel(targetDate),
+      return {
+        date: formatLabel(new Date(targetTime)),
         // Null for a mixed collection with no rates: no single line is honest.
         value: unit ? roundMoney(totalValue, unit) : null
-      });
-    }
+      };
+    });
 
     res.json(historyData);
   } catch (error) {
