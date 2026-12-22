@@ -11,7 +11,9 @@ import { useT } from './utils/i18n';
 import { useStableCallback } from './utils/useStableCallback';
 import { clearApiCache } from './utils/useApi';
 import { isAbortError } from './utils/request';
-import { isNative, isDeviceMode, setDeviceMode } from './apiBase';
+import { isNative, isDeviceMode, setDeviceMode, getServerUrl } from './apiBase';
+import { applyUiPrefs, saveUiPrefs } from './utils/uiPrefs';
+import { getCurrency } from './utils/formatPrice';
 import { offersTradeShortcuts } from './utils/tradeAccess';
 import { parseOidcReturn, takeVerifier } from './utils/nativeOidc';
 import { isSessionExpired } from './utils/sessionExpiry';
@@ -195,6 +197,9 @@ function App() {
   const [mountedTabs, setMountedTabs] = useState([activeTab]);
   if (!mountedTabs.includes(activeTab)) setMountedTabs([...mountedTabs, activeTab]);
   const transferActionSequenceRef = useRef(0);
+  // Bumped when the account's games or currency replace this browser's: views
+  // read those once, as they mount, so the panes are remounted with them.
+  const [prefsVersion, setPrefsVersion] = useState(0);
 
   // The page itself (window) is the scroller, shared by every tab, so each
   // tab's offset is read as you leave it (showTab, before the DOM changes — a
@@ -296,6 +301,27 @@ function App() {
   // Stable identity: the tabs are memoized and receive it as a prop.
   const showToast = useCallback((message, options) => pushToast(message, options), []);
 
+  // Games, default game and currency follow the account (utils/uiPrefs). Called
+  // with every user a sign-in or GET /me hands over, before it is shown.
+  const applyAccountPrefs = useStableCallback(account => {
+    const { gamesChanged, currencyChanged, push } = applyUiPrefs(account, isDeviceMode() ? 'device' : getServerUrl());
+    if (currencyChanged) window.dispatchEvent(new CustomEvent('bindarr_currency_change', { detail: getCurrency() }));
+    if (gamesChanged || currencyChanged) setPrefsVersion(v => v + 1);
+    if (!push) return;
+    saveUiPrefs(account, push)
+      .then(ui_prefs => {
+        if (!ui_prefs) return;
+        setUser(prev => {
+          if (!prev || prev.id !== account.id) return prev;
+          const next = { ...prev, ui_prefs };
+          saveStoredUser(next);
+          return next;
+        });
+      })
+      // They stay in this browser and are offered again at the next start.
+      .catch(err => console.error('Failed to save preferences to the account:', err));
+  });
+
   // Web SSO return. The callback sends the browser back with ?oidc_code=..., a
   // one-time code that redeems only together with the HttpOnly cookie set when
   // THIS browser started the login (utils/webOidc) -- never the session itself,
@@ -321,6 +347,7 @@ function App() {
         setUser(data.user);
         localStorage.setItem('bindarr_token', data.token);
         saveStoredUser(data.user);
+        applyAccountPrefs(data.user);
         showToast(t('toast.welcomeBack', { name: data.user.username }));
         setActiveTab('dashboard');
       })
@@ -328,7 +355,7 @@ function App() {
         console.error('OIDC exchange failed:', err);
         showToast(t('login.errOidcFailed'));
       });
-  }, [t, showToast]);
+  }, [t, showToast, applyAccountPrefs]);
 
   // Native SSO return (issue #94). The login ran in the system browser; the
   // server sends it back as bindarr://oidc?code=... (or ?oidc_error=...), either
@@ -372,6 +399,7 @@ function App() {
           setUser(data.user);
           localStorage.setItem('bindarr_token', data.token);
           saveStoredUser(data.user);
+          applyAccountPrefs(data.user);
           showToast(t('toast.welcomeBack', { name: data.user.username }));
           setActiveTab('dashboard');
         })
@@ -392,7 +420,7 @@ function App() {
       cancelled = true;
       if (listener) listener.remove();
     };
-  }, [t, showToast]);
+  }, [t, showToast, applyAccountPrefs]);
 
   // Upgrade profiles cached before login responses included the user ID.
   useEffect(() => {
@@ -409,12 +437,13 @@ function App() {
         if (!active) return;
         setUser(profile);
         saveStoredUser(profile);
+        applyAccountPrefs(profile);
       })
       .catch(error => {
         if (active) console.error('Failed to refresh user profile:', error);
       });
     return () => { active = false; };
-  }, [token, user]);
+  }, [token, user, applyAccountPrefs]);
 
   useEffect(() => {
     if (toast) {
@@ -546,10 +575,11 @@ function App() {
         if (cancelled || !data || !data.user) return;
         setUser(prev => (JSON.stringify(prev) === JSON.stringify(data.user) ? prev : data.user));
         saveStoredUser(data.user);
+        applyAccountPrefs(data.user);
       })
       .catch(() => { /* offline or server down: the stored copy stands */ });
     return () => { cancelled = true; };
-  }, [token]);
+  }, [token, applyAccountPrefs]);
 
   // Pointer-reactive foil: one delegated listener drives --px/--py (0-100%) on
   // whichever card the pointer is over, so the holo/reverse-holo rainbow tracks
@@ -580,6 +610,7 @@ function App() {
     setUser(newUser);
     localStorage.setItem('bindarr_token', newToken);
     saveStoredUser(newUser);
+    applyAccountPrefs(newUser);
     showToast(isDeviceMode() ? t('toast.deviceReady') : t('toast.welcomeBack', { name: newUser.username }));
     setActiveTab('dashboard');
   };
@@ -751,7 +782,7 @@ function App() {
     <div className="app-container">
       {setupStep !== null && (
         <Suspense fallback={null}>
-          <SetupWizard user={user} initialStep={setupStep} onUpdateUser={handleUpdateUser} showToast={showToast} onClose={() => setSetupStep(null)} />
+          <SetupWizard key={prefsVersion} user={user} initialStep={setupStep} onUpdateUser={handleUpdateUser} showToast={showToast} onClose={() => setSetupStep(null)} />
         </Suspense>
       )}
       {/* Premium Header */}
@@ -836,7 +867,7 @@ function App() {
             crash stays in its tab and clears when you leave it. */}
         {mountedTabs.map(tab => (
           <div
-            key={tab}
+            key={`${tab}:${prefsVersion}`}
             className={tab === activeTab ? 'tab-pane view-transition' : 'tab-pane tab-pane-hidden'}
           >
             <ErrorBoundary active={tab === activeTab} t={t}>

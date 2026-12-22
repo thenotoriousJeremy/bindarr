@@ -908,6 +908,9 @@ async function initDb() {
   // NULL means the default set, so a tab added later reaches everyone who never
   // chose.
   await addColumns('users', { nav_tabs: 'TEXT' });
+  // Display preferences that follow the account (utils/uiPrefs.js): games shown,
+  // default game and currency, as a JSON object. NULL: never chosen.
+  await addColumns('users', { ui_prefs: 'TEXT' });
   // Trading with other members is opt-in (routes/transfers.js): a member who has
   // not turned it on is not listed to others and cannot be sent an offer.
   await addColumns('users', { trades_enabled: 'INTEGER NOT NULL DEFAULT 0' });

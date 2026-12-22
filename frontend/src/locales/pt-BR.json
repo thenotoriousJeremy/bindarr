@@ -886,6 +886,8 @@
   "prefs.themeHint": "Muda as cores do aplicativo na hora.",
   "prefs.themeSet": "Tema definido como {theme}.",
   "prefs.title": "Preferências",
+  "prefs.syncHint": "Os tipos de carta, o tipo padrão e a moeda acompanham sua conta em todos os dispositivos. O tema, o idioma e as configurações do scanner ficam neste dispositivo.",
+  "prefs.errSave": "Não foi possível salvar essa preferência na sua conta.",
   "prefs.translateCta": "Você fala outro idioma? As traduções são feitas pela comunidade e são muito bem-vindas.",
   "prefs.translateCtaLink": "Como traduzir o Bindarr",
   "priceHistory.insufficient": "Ainda não há histórico de preços suficiente para este período.",

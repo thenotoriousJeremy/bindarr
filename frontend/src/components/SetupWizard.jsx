@@ -5,6 +5,8 @@ import {
   Languages, Library, ListChecks, Package,
 } from 'lucide-react';
 import { GAMES, enabledGames, setGameEnabled, defaultGame, gameLabel } from '../utils/games';
+import { saveUiPrefs, storedPrefs } from '../utils/uiPrefs';
+import { apiErrorText } from '../utils/apiError';
 import { containerTypeKey } from '../utils/cardOptions';
 import { LOCALES, localeName, useT } from '../utils/i18n';
 import { SETUP_STEPS as STEPS, resumeStep, pokemonTcgKeyApplies, keysToSave } from '../utils/setupWizard';
@@ -75,6 +77,16 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
   // Step 1: which cards this collector keeps
   const [shownGames, setShownGames] = useState(() => enabledGames());
   const [defaultGameValue, setDefaultGameValue] = useState(() => defaultGame());
+
+  // The newest stored user, for a save that answers after another change.
+  const userRef = useRef(user);
+  useEffect(() => { userRef.current = user; }, [user]);
+  // Games chosen here follow the account (utils/uiPrefs).
+  const saveToAccount = (...keys) => {
+    saveUiPrefs(user, storedPrefs(keys))
+      .then(ui_prefs => { if (ui_prefs) onUpdateUser?.({ ...userRef.current, ui_prefs }); })
+      .catch(err => showToast?.(apiErrorText(t, err.body, 'prefs.errSave')));
+  };
 
   // Step 3: optional provider keys. Write-only, as in Settings: the server says
   // whether each is saved (user.has_*), never what it is, so these hold only what
@@ -377,6 +389,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
                   if (!setGameEnabled(value, e.target.checked)) return;
                   setShownGames(enabledGames());
                   setDefaultGameValue(defaultGame());
+                  saveToAccount('hidden_games', 'shown_games');
                 }}
                 style={{ width: 16, height: 16, accentColor: 'var(--accent-red)' }}
               />
@@ -390,7 +403,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
         <select
           className="select-control" style={input} value={defaultGameValue}
           disabled={shownGames.length === 1}
-          onChange={(e) => { setDefaultGameValue(e.target.value); localStorage.setItem('default_game', e.target.value); }}
+          onChange={(e) => { setDefaultGameValue(e.target.value); localStorage.setItem('default_game', e.target.value); saveToAccount('default_game'); }}
         >
           {GAMES.filter(g => shownGames.includes(g.value)).map(g => (
             <option key={g.value} value={g.value}>{g.label}</option>
