@@ -21,6 +21,10 @@ const STAT = { background: 'rgba(0, 0, 0, 0.18)', border: '1px solid var(--borde
 
 const providerName = (t, p) => t(`migration.provider.${p}`);
 
+// The closing day in the reader's language. It is a day, not a moment: in local
+// time it would be 28 February west of Greenwich.
+const closingDay = (status, locale) => new Date(`${status.sunset}T00:00:00Z`).toLocaleDateString(locale, { dateStyle: 'long', timeZone: 'UTC' });
+
 // Same check CardArtEditor uses: advisory only, the endpoints enforce admin.
 function isAdmin() {
   try {
@@ -96,7 +100,7 @@ function OwnCardsNotice({ member }) {
 
 // Dashboard: one line while ids are left. Admins are pointed at Admin.
 export function PokemonMigrationNotice({ onNavigate }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const admin = isAdmin();
   const [status, , unavailable] = useMigrationStatus(admin);
   if (!admin) return <OwnCardsNotice member />;
@@ -111,7 +115,7 @@ export function PokemonMigrationNotice({ onNavigate }) {
     >
       {status.closed
         ? t('migration.noticeClosed', { count: status.pending.ids })
-        : t('migration.notice', { count: status.pending.ids, date: status.sunset })}
+        : t('migration.notice', { count: status.pending.ids, date: closingDay(status, locale) })}
     </NoticeLine>
   );
 }
@@ -250,7 +254,7 @@ export default function PokemonMigrationBanner({ showToast, onProviderChanged })
     <div className="glass-panel" style={PANEL}>
       <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
         <AlertTriangle size={18} style={{ color: 'var(--accent-yellow)' }} />
-        {status.closed ? t('migration.titleClosed') : t('migration.title', { date: status.sunset })}
+        {status.closed ? t('migration.titleClosed') : t('migration.title', { date: closingDay(status, locale) })}
         {!status.closed && <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent-yellow)' }}>{t('migration.daysLeft', { count: status.days_left })}</span>}
       </h3>
 
@@ -267,7 +271,7 @@ export default function PokemonMigrationBanner({ showToast, onProviderChanged })
               </p>
               <p style={HINT}>{t('migration.brings')}</p>
             </>
-          ) : status.configured_provider === 'pokemontcg' && <p style={HINT}>{t('migration.willSwitch', { date: status.sunset })}</p>}
+          ) : status.configured_provider === 'pokemontcg' && <p style={HINT}>{t('migration.willSwitch', { date: closingDay(status, locale) })}</p>}
           <p style={HINT}>{t('migration.explain', { target })}</p>
           {status.configured_provider !== status.target_provider && <p style={HINT}>{t('migration.switchesProvider', { target })}</p>}
         </>
