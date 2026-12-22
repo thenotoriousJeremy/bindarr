@@ -1165,7 +1165,7 @@ only `decks.checked_out` changes.
 ## Conventions & gotchas
 
 - **Backend has no auto-reload** in production/local `node src/server.js`; restart it after backend changes so new routes/data load. Frontend uses Vite HMR.
-- **SQLite runs in WAL mode** — checkpoint/stop before file-level backups so `-wal`/`-shm` are flushed. A clean stop (SIGTERM/SIGINT) closes the connection, which does the checkpoint.
+- **SQLite runs in WAL mode** — checkpoint/stop before file-level backups so `-wal`/`-shm` are flushed. A clean stop (SIGTERM/SIGINT) closes the connection, which does the checkpoint. `synchronous` is `NORMAL` there, so commits do not wait for the disk: after a power cut the last few may be missing, but the file is never damaged. Where WAL is not in force (`db/connection.js` asks) SQLite's own `FULL` stays.
 - **Background work goes in `server.js`'s scheduler job list**, not a new `setInterval`: an in-memory timer resets on every restart. A new price provider is one `utils/priceSweeps.js` entry plus its `SWEEP_COLUMN` key (`test/pricesweeplist.test.js` holds the two together).
 - **Everything is game-scoped** (the values in `shared/games.json`); new card fields must be threaded through every provider's normalization, and a new game is a registry entry first.
 - **`position = slot * 1000`** is the single source of truth for slot order; never assume packed array index equals slot.
