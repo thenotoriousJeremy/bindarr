@@ -1,5 +1,6 @@
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, AreaChart, Area } from 'recharts';
 import { useT } from '../../utils/i18n';
+import { formatPrice } from '../../utils/formatPrice';
 
 // The Dashboard's plots, in their own module so recharts loads after the
 // Dashboard's numbers and lists instead of holding up its first paint. Each one
@@ -8,9 +9,10 @@ import { useT } from '../../utils/i18n';
 // `symbol` is the display currency the values were converted into (useFx).
 export function ValueTimeline({ data, symbol }) {
   const { t } = useT();
+  const amount = (v) => `${symbol}${formatPrice(v)}`;
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <AreaChart data={data} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+      <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="colorVal" x1="0" y1="0" x2="0" y2="1">
             <stop offset="5%" stopColor="var(--type-grass)" stopOpacity={0.4}/>
@@ -18,11 +20,12 @@ export function ValueTimeline({ data, symbol }) {
           </linearGradient>
         </defs>
         <XAxis dataKey="date" stroke="var(--text-secondary)" style={{ fontSize: '0.7rem' }} />
-        <YAxis stroke="var(--text-secondary)" style={{ fontSize: '0.7rem' }} tickFormatter={(v) => `${symbol}${v}`} />
+        {/* Near the values, not from zero, so a normal week is not a flat line. */}
+        <YAxis domain={['auto', 'auto']} width={96} stroke="var(--text-secondary)" style={{ fontSize: '0.75rem' }} tickFormatter={amount} />
         <Tooltip
           contentStyle={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-glass)' }}
           labelStyle={{ color: 'var(--text-primary)' }}
-          formatter={(v) => [`${symbol}${v}`, t('dash.portfolioValue')]}
+          formatter={(v) => [amount(v), t('dash.portfolioValue')]}
         />
         <Area type="monotone" dataKey="value" stroke="var(--type-grass)" strokeWidth={2} fillOpacity={1} fill="url(#colorVal)" />
       </AreaChart>

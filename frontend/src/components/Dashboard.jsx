@@ -2,6 +2,7 @@ import { memo, Suspense, useState } from 'react';
 import { TrendingUp, Coins, Library, Trophy, Plus, ArrowUpRight, HandCoins } from 'lucide-react';
 import { getCardDisplayName } from '../utils/langHelper';
 import { priceText, currencySymbol } from '../utils/formatPrice';
+import { readTimeline, changeSince, shortDay } from '../utils/valueTimeline';
 import { useFx } from '../utils/useFx';
 import { getPrintingBadgeLabel, getPrintingBadgeStyle } from '../utils/cardPrinting';
 import { defaultGameFilter, gameOptions, showGamePicker, gameLabel } from '../utils/games';
@@ -63,11 +64,13 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
   const fetchStats = statsQuery.refetch;
 
   const historyQuery = useApi(
-    `/api/stats/history?period=${timePeriod}&currency=${displayCurrency}${gameFilter ? `&game=${gameFilter}` : ''}`,
+    `/api/stats/history?detail=1&period=${timePeriod}&currency=${displayCurrency}${gameFilter ? `&game=${gameFilter}` : ''}`,
     null,
     { enabled: !!(stats && stats.summary.totalCards > 0), deps: [shownTrigger] }
   );
-  const historyData = Array.isArray(historyQuery.data) ? historyQuery.data : [];
+  // Null until the first answer. The chart and the change under Net Worth both
+  // read this one response, so they cannot disagree.
+  const timeline = readTimeline(historyQuery.data);
   const loadingHistory = historyQuery.loading && !historyQuery.data;
 
   const renderGameTabs = () => {
@@ -148,7 +151,10 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
   const unitSymbol = unit ? currencySymbol(unit) : '';
   const subtotals = Object.entries(summary.valueByCurrency || {});
   const subtotalText = subtotals.map(([c, v]) => priceText(v, c)).join(' + ');
-  const chartHistory = historyData.filter(p => p.value != null);
+  // Points have no value when the collection cannot be given one total.
+  const chartHistory = (timeline?.points || [])
+    .filter(p => p.value != null)
+    .map(p => ({ ...p, date: p.label ?? shortDay(p.at, locale) }));
   const chartSets = sets.filter(s => s.value != null);
   // What copies sold fetched, less what they cost (sales recorded in Trades &
   // Gifts): a card of its own beside the unrealized gain, once anything is sold.
@@ -208,30 +214,7 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
               <span>{t('fx.noRatesTotal')}</span>
             </div>
           )}
-          {(() => {
-            const change = timePeriod === '7d' ? summary.change7d :
-                           timePeriod === '30d' ? summary.change30d :
-                           timePeriod === '1y' ? summary.change1y : summary.change5y;
-            // change7d/30d use Cardmarket's real avg7/avg30 (only real source
-            // available); change1y/5y have no real historical price source
-            // anywhere, so they're marked unavailable rather than faked.
-            if (!change || !change.available) {
-              return (
-                <div className="metric-footer" style={{ color: 'var(--text-muted)' }}>
-                  <span>{t('dash.noPriceHistory')}</span>
-                </div>
-              );
-            }
-            const isPositive = change.abs >= 0;
-            return (
-              <div className={`metric-footer ${isPositive ? 'positive' : 'negative'}`} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <TrendingUp size={12} style={{ transform: isPositive ? 'none' : 'rotate(180deg)' }} />
-                <span>
-                  {isPositive ? '+' : ''}{unitSymbol}{money(change.abs)} ({isPositive ? '+' : ''}{change.pct}%)
-                </span>
-              </div>
-            );
-          })()}
+          <NetWorthChange timeline={timeline} currency={unit} />
         </div>
 
         {/* Total Invested (cost basis) */}
@@ -296,7 +279,7 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
           {loadingHistory ? (
             <div className="spinner" style={{ position: 'absolute', top: '45%', left: '45%' }}></div>
           ) : chartHistory.length < 2 ? (
-            <div className="chart-empty">{t('dash.notEnoughHistory')}</div>
+            <div className="chart-empty">{historyQuery.error ? t('dash.errStats') : t('fx.noRatesTotal')}</div>
           ) : (
             <Suspense fallback={<ChartFallback />}>
               <ValueTimeline data={chartHistory} symbol={unitSymbol} />
@@ -501,6 +484,36 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
             }}
           />
         </Suspense>
+      )}
+    </div>
+  );
+}
+
+// Under Net Worth: how far prices moved the line on the chart below, and, when
+// cards joined the collection in that range, what they added to it. The two add
+// up to what the line rose.
+export function NetWorthChange({ timeline, currency }) {
+  const { t, locale } = useT();
+  const change = timeline?.change;
+  if (!change) return null;
+  const signed = (n) => `${n < 0 ? '−' : '+'}${priceText(Math.abs(n), currency)}`;
+  const since = changeSince(timeline);
+  const falling = change.price < 0;
+  return (
+    <div className="networth-change">
+      {timeline.recordedSince === null ? (
+        <div className="metric-footer"><span>{t('dash.pricesFromNow')}</span></div>
+      ) : (
+        <div className={`metric-footer ${change.price > 0 ? 'positive' : falling ? 'negative' : ''}`}>
+          <TrendingUp size={12} aria-hidden="true" style={{ transform: falling ? 'rotate(180deg)' : 'none' }} />
+          <span>
+            {signed(change.price)}{change.percent != null && ` (${change.percent > 0 ? '+' : ''}${change.percent.toLocaleString(locale)}%)`}
+            {since && ` ${t('dash.changeSince', { date: shortDay(since, locale) })}`}
+          </span>
+        </div>
+      )}
+      {change.addedCopies > 0 && (
+        <div className="metric-footer"><span>{t('dash.cardsAdded', { amount: signed(change.added) })}</span></div>
       )}
     </div>
   );

@@ -7,7 +7,7 @@ const fxRates = require('../fxRates');
 const { OWNED_SQL, typeBuckets } = require('../utils/collectionMetrics');
 const { realizedGains } = require('../utils/sales');
 const { ownedByNumber } = require('../utils/setCompletion');
-const { recordedPrices } = require('../utils/valueHistory');
+const { recordedPrices, valueTimeline } = require('../utils/valueHistory');
 const setListing = require('../setListing');
 const languages = require('../utils/languages');
 
@@ -399,6 +399,8 @@ router.get('/stats', async (req, res) => {
         duplicateCopies: Math.max(totalCards - uniqueCards, 0),
         mintRate,
         vintageRatio,
+        // For API key users; the Dashboard takes its change from the timeline
+        // (/stats/history?detail=1) so it matches its chart.
         // change7d/change30d compare current vs. real Cardmarket avg7/avg30
         // over the same subset of cards that have that data — never
         // simulated. change1y/change5y have no real data source anywhere
@@ -436,7 +438,20 @@ router.get('/stats', async (req, res) => {
   }
 });
 
+// What the Dashboard's chart draws for each period (?detail=1): points that
+// reach the whole way back, the last one now. [how many, days apart]
+const TIMELINE_POINTS = {
+  '7d': [8, 1],
+  '30d': [31, 1],
+  '1y': [53, 365 / 52],
+  '5y': [61, 1826 / 60],
+};
+
 // 7b. Get Collection Net Worth Timeline History
+//
+// A bare array of { date, value }, which API key holders may read, so it stays as
+// it was. With ?detail=1 it is { points, change, recordedSince } for the
+// Dashboard (utils/valueHistory.js valueTimeline).
 router.get('/stats/history', async (req, res) => {
   try {
     const { period = '30d', game } = req.query;
@@ -458,6 +473,15 @@ router.get('/stats/history', async (req, res) => {
     // above it agree. Each item's history is in its card's current currency (the
     // filter below), so one conversion per point covers it.
     const { unit, toUnit } = await reportingUnit(items, req.query.currency);
+    const cardIds = [...new Set(items.map(item => item.card_id))];
+
+    if (req.query.detail === '1') {
+      const [points, days] = TIMELINE_POINTS[period] || TIMELINE_POINTS['30d'];
+      const end = Date.now();
+      const times = Array.from({ length: points }, (_, i) => Math.round(end - (points - 1 - i) * days * 24 * 60 * 60 * 1000));
+      const history = await recordedPrices(cardIds, times);
+      return res.json(valueTimeline({ items, history, times, valuation: valuationOf(req.user), toUnit, unit }));
+    }
 
     const now = Date.now();
     let step = 0;
@@ -487,7 +511,7 @@ router.get('/stats/history', async (req, res) => {
     }
 
     const times = Array.from({ length: count }, (_, i) => now - (count - 1 - i) * step);
-    const history = await recordedPrices([...new Set(items.map(item => item.card_id))], times);
+    const history = await recordedPrices(cardIds, times);
 
     // Real price for a copy at times[i]: the card's recorded price then
     // (utils/valueHistory.js); with no history at all, its current real price.

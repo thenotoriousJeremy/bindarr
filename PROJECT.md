@@ -939,6 +939,13 @@ currencies as-is; `/api/stats/networth` reports `currencies` so a consumer can t
 read only points in the card's current one, so a currency switch starts a new series
 rather than drawing a price move.
 
+The timeline (`/api/stats/history`) reads only the moments it draws
+(`utils/valueHistory.js`). Its bare `{ date, value }` array holds one price per
+card. `?detail=1` is what the Dashboard uses: `{ points, change, recordedSince }`,
+where a copy is worth at a past moment its value today times the card's recorded
+price then over its recorded price now, so the last point equals Net Worth, and
+`change.price + change.added` is what the line rose.
+
 `tcgcsv-en` exists because TCGplayer has no German, Korean or Chinese Pokémon
 catalogue: those cards are priced off the English product for the same set and
 number. That is the closest real quote and much better than 0.00, but it is not the
