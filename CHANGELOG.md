@@ -37,7 +37,9 @@ release also carries fuller notes on its
 - **Editing a card into a container that refuses it leaves it where it was**, instead of dropping it into Unsorted without a word.
 - **A bulk move or sealed link with an invalid target is refused**, instead of unfiling or unlinking the whole selection; an unknown language is refused when editing a card.
 - **Failures are no longer silent** when a container's number of pages or page size can't be changed, or a deck is gone or can't be deleted. Some errors that always showed in English can now be translated.
-- **The container's menu, Select and Arrange stay on the screen of a phone.**
+- **The container's menu, Select and Arrange stay on the screen of a phone**, and a binder's page buttons no longer wrap or slide off its edge.
+- **Deleting selected cards no longer says it can't be undone** in the ten languages besides English. The cards wait in the Trash for 30 days there too.
+- **Japanese and Korean labels break between words** instead of in the middle of one.
 
 ### For developers
 - Every request handler ends the same way (`utils/route.js`), the eight price updaters share their steps (`utils/priceSweeps.js`), and database setup, the card update, bulk edits, Storage and Settings are split into named parts.

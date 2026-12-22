@@ -12,6 +12,7 @@ import { pickLocale, translate, setActiveLocale } from './translate';
 import { withoutStaleReload, reloadForStaleBuild } from './chunkReload';
 import { keepLanguageOffline } from './registerSw';
 import { showToast } from './toast';
+import './i18n.css';
 
 // Every *.json in ../locales is picked up automatically, so a translator only has
 // to drop de.json beside en.json — no registry to update, no import to add. Each

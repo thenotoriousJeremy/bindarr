@@ -1,0 +1,13 @@
+/* Where a line may break. Korean and Japanese break between any two characters
+   unless told otherwise, which cuts words in half on a narrow button. Korean has
+   spaces to break at; for Japanese, Chromium knows where a phrase ends. */
+:root:lang(ko) {
+  word-break: keep-all;
+}
+:root:lang(ja) :is(button, .btn, label, th, h1, h2, h3, h4) {
+  word-break: auto-phrase;
+}
+/* A table column is as narrow as its text can break, which here is one character. */
+:root:is(:lang(ja), :lang(ko), :lang(zh)) td .btn {
+  white-space: nowrap;
+}

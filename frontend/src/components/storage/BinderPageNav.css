@@ -1,0 +1,37 @@
+.binder-page-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin: 0.2rem 0;
+  padding: 0.4rem;
+  background: rgba(0, 0, 0, 0.1);
+  border-radius: var(--radius-sm);
+}
+.binder-page-nav .btn {
+  flex-shrink: 0;
+  gap: 0.3rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.binder-page-nav .select-control {
+  min-width: 0;
+  padding: 0.15rem 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+/* Arrows alone: "← Zurück" and "Weiter →" leave a phone no room for the page's name. */
+@media (max-width: 768px) {
+  .binder-page-nav {
+    gap: 0.5rem;
+  }
+  .binder-page-nav .btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .binder-page-nav .select-control {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+}

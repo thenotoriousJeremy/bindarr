@@ -1,8 +1,9 @@
-import { Image as ImageIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import CompartmentView, { FocusedCardInfo } from '../CompartmentView';
 import { binderSpread } from '../../utils/cardOptions';
 import { displayName } from '../../utils/languages';
 import { useT } from '../../utils/i18n';
+import './BinderPageNav.css';
 
 // A binder's page layout: the page navigator above it (with the artwork
 // button), and the open page or spread with the focused card's details below.
@@ -11,7 +12,7 @@ import { useT } from '../../utils/i18n';
 export function BinderPageNav({ compartments, activePageIndex, setActivePageIndex, isMobile, selectedLoc, handleAddCompartment, artworkAvailable, setArtworkOpen }) {
   const { t } = useT();
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '1rem', margin: '0.2rem 0', background: 'rgba(0,0,0,0.1)', padding: '0.4rem', borderRadius: 'var(--radius-sm)' }}>
+    <div className="binder-page-nav">
       <button
         type="button"
         className="btn btn-secondary"
@@ -21,9 +22,9 @@ export function BinderPageNav({ compartments, activePageIndex, setActivePageInde
           const { spread } = binderSpread(prev);
           return spread <= 1 ? 0 : (spread - 1) * 2 - 1;
         })}
-        style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}
+        aria-label={t('loc.prev')}
       >
-        {t('loc.prev')}
+        {isMobile ? <ChevronLeft size={18} aria-hidden="true" /> : t('loc.prev')}
       </button>
       <select
         className="select-control"
@@ -35,7 +36,6 @@ export function BinderPageNav({ compartments, activePageIndex, setActivePageInde
             setActivePageIndex(parseInt(e.target.value, 10));
           }
         }}
-        style={{ fontSize: '0.75rem', padding: '0.15rem 0.35rem', fontWeight: 600 }}
       >
         {compartments.map((c, idx) => (
           <option key={c.id} value={idx}>
@@ -56,16 +56,15 @@ export function BinderPageNav({ compartments, activePageIndex, setActivePageInde
           const next = isMobile ? prev + 1 : binderSpread(prev).spread * 2 + 1;
           return next < compartments.length ? next : prev;
         })}
-        style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}
+        aria-label={t('loc.next')}
       >
-        {t('loc.next')}
+        {isMobile ? <ChevronRight size={18} aria-hidden="true" /> : t('loc.next')}
       </button>
       {artworkAvailable && <button
         type="button"
         className="btn btn-secondary"
         onClick={() => setArtworkOpen(true)}
         title={t('binderArt.title')}
-        style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
       >
         <ImageIcon size={14} /> {t('binderArt.open')}
       </button>}
