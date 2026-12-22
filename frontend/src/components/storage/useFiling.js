@@ -3,7 +3,7 @@ import { useBackGuard } from '../../utils/useBackGuard';
 import { fileAsShown } from '../../utils/pockets';
 import { applyAllText } from '../../utils/storageQueries';
 import { failureText } from '../../utils/apiError';
-import { ApiError, fetchJson, sendJson } from '../../utils/request';
+import { fetchJson, sendJson } from '../../utils/request';
 import { useT } from '../../utils/i18n';
 
 // Filing Unsorted cards into the open container: the card-by-card walkthrough
@@ -106,8 +106,7 @@ export default function useFiling({
         showToast(t('loc.filingStarted', { count: placeable.length, name: target?.name, left: noRoom.length }));
       }
     } catch (err) {
-      console.error(err);
-      showToast(t(err instanceof ApiError ? 'loc.errFilingMode' : 'loc.errFilingModeGeneric'));
+      showToast(failureText(t, err, 'loc.errFilingMode'));
     }
   };
 
@@ -166,8 +165,7 @@ export default function useFiling({
       else await refreshAll();
       advanceFiling();
     } catch (err) {
-      console.error(err);
-      showToast(t(err instanceof ApiError ? 'loc.errFileCard' : 'loc.errFileCardGeneric'));
+      showToast(failureText(t, err, 'loc.errFileCard'));
     }
   };
 
@@ -186,8 +184,7 @@ export default function useFiling({
       setActiveLocationId(selectedLoc.id);
       showToast(t('loc.resorted'));
     } catch (err) {
-      console.error(err);
-      showToast(t(err instanceof ApiError ? 'loc.errResort' : 'loc.errResortGeneric'));
+      showToast(failureText(t, err, 'loc.errResort'));
     }
   };
 

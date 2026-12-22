@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { ShieldAlert, Share2, Clipboard, RefreshCw, Check } from 'lucide-react';
 import { useT } from '../../utils/i18n';
-import { apiErrorText } from '../../utils/apiError';
+import { failureText } from '../../utils/apiError';
 import { tradesEnabledFor } from '../../utils/tradeAccess';
-import { fetchJson, sendJson, ApiError } from '../../utils/request';
+import { fetchJson, sendJson } from '../../utils/request';
 import { useShownTrigger } from '../../utils/useShownTrigger';
 import SettingsSwitch from './SettingsSwitch';
 
@@ -45,9 +45,8 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
       onUpdateUser(data.user);
       showToast(t(checked ? 'settings.sharingOn' : 'settings.sharingOff'));
     } catch (err) {
-      console.error(err);
       setShareEnabled(!checked); // Revert
-      showToast(t(err instanceof ApiError ? 'settings.errSharing' : 'settings.errSharingGeneric'));
+      showToast(failureText(t, err, 'settings.errSharing'));
     } finally {
       setShareLoading(false);
     }
@@ -61,9 +60,8 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
       onUpdateUser(data.user);
       showToast(t(checked ? 'settings.locationsOn' : 'settings.locationsOff'));
     } catch (err) {
-      console.error(err);
       setShareLocations(!checked);
-      showToast(t(err instanceof ApiError ? 'settings.errLocations' : 'settings.errLocationsGeneric'));
+      showToast(failureText(t, err, 'settings.errLocations'));
     } finally {
       setShareLoading(false);
     }
@@ -79,9 +77,8 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
       onUpdateUser(data.user);
       showToast(t(checked ? 'settings.tradesOn' : 'settings.tradesOff'));
     } catch (err) {
-      console.error(err);
       setTradesEnabled(!checked);
-      showToast(err instanceof ApiError ? apiErrorText(t, err.body, 'settings.errTrades') : t('settings.errTradesGeneric'));
+      showToast(failureText(t, err, 'settings.errTrades'));
     } finally {
       setTradesLoading(false);
     }
@@ -98,8 +95,7 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
       onUpdateUser(data.user);
       showToast(t('settings.tokenRegenerated'));
     } catch (err) {
-      console.error(err);
-      showToast(t(err instanceof ApiError ? 'settings.errRegenerate' : 'settings.errRegenerateGeneric'));
+      showToast(failureText(t, err, 'settings.errRegenerate'));
     } finally {
       setShareLoading(false);
     }

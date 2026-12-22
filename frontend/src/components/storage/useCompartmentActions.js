@@ -37,8 +37,7 @@ export default function useCompartmentActions({
         if (created.idx) setActivePageIndex(created.idx - 1);
       }
     } catch (err) {
-      console.error(err);
-      showToast(t(err instanceof ApiError ? 'loc.errAddCompartment' : 'loc.errAddCompartmentGeneric'));
+      showToast(failureText(t, err, 'loc.errAddCompartment'));
     }
   };
 
@@ -102,8 +101,7 @@ export default function useCompartmentActions({
       showToast(t(locked ? 'loc.rowLocked' : 'loc.rowUnlocked'));
       await fetchCompartments(activeLocationId);
     } catch (err) {
-      console.error(err);
-      showToast(t(err instanceof ApiError ? 'loc.errLock' : 'loc.errLockGeneric'));
+      showToast(failureText(t, err, 'loc.errLock'));
     }
   };
 
@@ -160,8 +158,7 @@ export default function useCompartmentActions({
       await refreshAll();
       notifyChanged();
     } catch (err) {
-      console.error(err);
-      showToast(t(err instanceof ApiError ? 'loc.errRowRules' : 'loc.errRowRulesGeneric'));
+      showToast(failureText(t, err, 'loc.errRowRules'));
     }
   };
 

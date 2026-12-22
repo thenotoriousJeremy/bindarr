@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import { useT } from '../../utils/i18n';
-import { apiErrorText } from '../../utils/apiError';
-import { sendJson, ApiError } from '../../utils/request';
+import { failureText } from '../../utils/apiError';
+import { sendJson } from '../../utils/request';
 
 // Changing the password. Server mode only.
 export default function PasswordSection({ showToast }) {
@@ -35,10 +35,7 @@ export default function PasswordSection({ showToast }) {
       setPassword('');
       setConfirmPassword('');
     } catch (err) {
-      console.error(err);
-      showToast(err instanceof ApiError && err.body
-        ? apiErrorText(t, err.body, 'settings.errPasswordUpdate')
-        : t('settings.errPasswordUpdateGeneric'));
+      showToast(failureText(t, err, 'settings.errPasswordUpdate'));
     } finally {
       setPasswordLoading(false);
     }

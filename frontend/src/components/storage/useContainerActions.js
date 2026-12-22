@@ -59,8 +59,7 @@ export default function useContainerActions({
       await refreshAll();
       notifyChanged();
     } catch (err) {
-      console.error(err);
-      showToast(t(err instanceof ApiError ? 'loc.errDelete' : 'loc.errDeleteGeneric'));
+      showToast(failureText(t, err, 'loc.errDelete'));
     }
   };
 
@@ -87,8 +86,7 @@ export default function useContainerActions({
       showToast(t(next ? 'loc.containerLocked' : 'loc.containerUnlocked', { name: selectedLoc.name }));
       await fetchLocations();
     } catch (err) {
-      console.error(err);
-      showToast(t(err instanceof ApiError ? 'loc.errLock' : 'loc.errLockGeneric'));
+      showToast(failureText(t, err, 'loc.errLock'));
     }
   };
 

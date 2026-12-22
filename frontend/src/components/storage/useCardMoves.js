@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useSensor, useSensors, MouseSensor } from '@dnd-kit/core';
 import { undoToast, placementUndo } from '../../utils/undo';
 import { failureText } from '../../utils/apiError';
-import { ApiError, fetchJson, sendJson } from '../../utils/request';
+import { fetchJson, sendJson } from '../../utils/request';
 import { useT } from '../../utils/i18n';
 
 // Moving single cards by hand: Arrange (tap to place), drag and drop, the
@@ -132,8 +132,7 @@ export default function useCardMoves({
       await Promise.all([refreshCards({ compartments: [from], entries: [entryId] }), fetchLocations()]);
       notifyChanged();
     } catch (err) {
-      console.error(err);
-      showToast(t(err instanceof ApiError ? 'loc.errRemoveCard' : 'loc.errRemoveCardGeneric'));
+      showToast(failureText(t, err, 'loc.errRemoveCard'));
     }
   };
 
