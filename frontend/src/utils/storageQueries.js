@@ -151,7 +151,7 @@ export const evictedText = (t, data, doneKey, evictedKey) => {
   return evicted > 0 ? t(evictedKey, { count: evicted }) : t(doneKey);
 };
 
-// The toast after Auto-File All (POST /locations/:id/apply-all): filed of total,
+// The toast after filing all cards at once (POST /locations/:id/apply-all): filed of total,
 // phrased here; the server's English message only for an answer without counts.
 export const applyAllText = (t, data) => {
   if (data && Number.isInteger(data.filed) && Number.isInteger(data.total)) {

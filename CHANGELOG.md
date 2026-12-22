@@ -6,15 +6,43 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+### Added
+- **Every text is translated** in the ten languages besides English, which used to cover less than half of the app. A machine wrote the missing ones, so expect some odd wording: each is on a list until somebody who speaks the language has read it, and correcting one takes it off. `npm run check:locales` says how complete each language is, `npm run locales:fill` adds what is missing. See [Translating](docs/TRANSLATING.md).
+- **New binders keep each card in its pocket.** A new card takes the next empty pocket and nothing already filed moves, so your real binder stays in step. "Sort automatically" is a choice when you create a binder, and later in Container Settings. Binders you already have stay as they are.
+- **Settings starts with Preferences, and every section has a link and its own address**, such as `/settings#backup`.
+- **Decks says what it is for when it is empty**, with buttons to create or import a deck.
+- **Bindarr leaves pokemontcg.io by itself when it closes.** An install still set to it switches to TCGdex on 1 March 2027 and tells its admins. No card is renumbered, and old cards take TCGplayer's picture where it has one. See [When pokemontcg.io closes](docs/card-data.md#when-pokemontcgio-closes).
+
 ### Changed
 - **The games shown, the default game and the currency follow your account** ([#220](https://github.com/thenotoriousJeremy/bindarr/issues/220)). They were kept in the browser, so another device, or a browser that clears its storage, started from the defaults again. The first sign-in after the update saves what that browser has.
 - **Members are told who can add a card's picture** ([#218](https://github.com/thenotoriousJeremy/bindarr/issues/218)). A card with no picture says an admin can add one, where the button used to be missing without a word.
+- **Storage has one menu per page or row, and one "File cards" button.** The menu holds everything you can do to a page, in words. File cards says how many cards go into which container, and shows you where each goes or files them all at once.
+- **Large collections open much faster.** With 20,000 copies, the Dashboard's chart takes 0.3 seconds instead of 4 to work out, Trades & Gifts opens in under half a second instead of nearly three and no longer lags behind your typing, and a deck's Browse collection loads less than half as much.
+- **Saving no longer waits for the disk**, which was slow on SD cards and hard disks. If the power fails, the last change or two can be missing; the database is never damaged.
+- **The app downloads less.** The Docker image is about 100 MB smaller to download and the server downloads carry only the scanner library for their own system. A first visit in the browser takes about 0.6 MB less, and offline mode works right after it.
+- **The Android APK on GitHub is for phones and tablets only.** It leaves out the parts for Intel and AMD processors, so it no longer installs on an emulator or an Intel Chromebook.
+- **Daily prices are kept for 90 days, then one a week.** Old prices are thinned only right after an automatic backup; set `PRICE_HISTORY_DAILY_DAYS` to keep them longer, or `0` to keep them all. **The first start after the update rewrites the price history** and answers nothing until that is done: seconds, or minutes on a very large database. It needs free disk space about the size of the database. See [Old prices](docs/backups.md#old-prices).
+- **Backups leave out cached cards you don't use**, so they are smaller. They are looked up again when you search for them.
+- **Decks, Dashboard and Settings fit phones.** Decks show as cards there, no amount or button is cut off, and text and buttons are larger.
+- **The Dashboard's charts are lighter**, and can be read by touch, with the arrow keys and by screen readers.
 
 ### Fixed
 - **Cards that share a collector number are counted separately in a set** ([#222](https://github.com/thenotoriousJeremy/bindarr/issues/222)). In sets such as Prize Pack Series, owning one card marked every other card with its number as owned. The set page, its − button, wishlist marks and the Dashboard's progress now go by the card.
 - **Pokémon sets without pictures get them from TCGplayer** ([#218](https://github.com/thenotoriousJeremy/bindarr/issues/218)): Celebrations: Classic Collection, Shining Fates' Shiny Vault and others TCGdex has no images for. Cards already saved get theirs at the next daily price update, or when you search for them. A failed picture upload now says why.
 - **Riftbound deck imports find cards whose names are written with a comma** ([#211](https://github.com/thenotoriousJeremy/bindarr/issues/211)): "Name, Title" in a list now matches the catalogue's "Name - Title".
 - **The Collection search box has its own row on phones** ([#224](https://github.com/thenotoriousJeremy/bindarr/issues/224)), with the sort and Filters under it, in Cards and in Sealed.
+- **Net Worth's change comes from the same prices as the chart under it.** It said there was not enough history above a chart full of it, never counted Magic cards, and the chart ended on a different amount than Net Worth.
+- **Sealed and Storage's Unsorted list show your currency.** They wrote a dollar sign before every amount. TCGplayer's values are converted, and splitting a box's cost by card value no longer counts euros as dollars.
+- **A card moved to another page of a binder never lands in a taken pocket**; a full page says so. A Toploader Binder in Custom order no longer renumbers its pockets after an add, and fixed slots no longer pull back a card placed by hand.
+- **Editing a card into a container that refuses it leaves it where it was**, instead of dropping it into Unsorted without a word.
+- **A bulk move or sealed link with an invalid target is refused**, instead of unfiling or unlinking the whole selection; an unknown language is refused when editing a card.
+- **Failures are no longer silent** when a container's number of pages or page size can't be changed, or a deck is gone or can't be deleted. Some errors that always showed in English can now be translated.
+- **The container's menu, Select and Arrange stay on the screen of a phone.**
+
+### For developers
+- Every request handler ends the same way (`utils/route.js`), the eight price updaters share their steps (`utils/priceSweeps.js`), and database setup, the card update, bulk edits, Storage and Settings are split into named parts.
+- Lint refuses a bare `fetch` in new frontend code; load through `utils/request.js`.
+- One copy of each shared table: the `.js` twins beside the `.json` files are gone, and so is Recharts. Three unused maintenance scripts and `PUT /compartments/:id/filters` are removed.
 
 ## [1.10.4] - 2026-12-01
 

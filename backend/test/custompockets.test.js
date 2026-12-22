@@ -163,7 +163,7 @@ async function filingInBulk() {
   const loose = [];
   for (let i = 0; i < 4; i++) loose.push(await copy(await card()));
 
-  // Sort & File: what the walkthrough proposes is what filing all of them does.
+  // File cards: what the walkthrough proposes is what filing all of them does.
   const recs = await ok('POST', `/locations/${b.id}/recommend-batch`, { entry_ids: loose });
   assert.deepStrictEqual(recs.map(r => [r.recommended.compartment_id, r.recommended.position / 1000]),
     [[p1, 1], [p1, 3], [p1, 4], [p2, 1]], 'each card is offered the next empty pocket');
