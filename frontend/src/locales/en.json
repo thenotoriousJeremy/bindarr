@@ -1944,6 +1944,8 @@
   "transfer.heldByDeck.one": "{count} held by a checked-out deck",
   "transfer.heldByDeck.other": "{count} held by a checked-out deck",
   "transfer.selectedCount": "{count} selected",
+  "transfer.shownCount.one": "{count} item shown",
+  "transfer.shownCount.other": "{count} items shown",
   "transfer.selectedItems": "Selected items",
   "transfer.removeSelected": "Remove {item} from selection",
   "transfer.searchItems": "Search name, set, or number",
