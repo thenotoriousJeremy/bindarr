@@ -9,6 +9,8 @@ import { gameOptions } from '../../utils/games';
 import { currencySymbol, getCurrency } from '../../utils/formatPrice';
 import { sizeText } from '../../utils/friendsView';
 import SettingsSwitch from '../settings/SettingsSwitch';
+import PictureButtons from './PictureButtons';
+import { Avatar } from './parts';
 
 // Every game there is, also one this build leaves out (utils/games.js): turning one off
 // must not turn off another that has no box here.
@@ -159,19 +161,20 @@ function Address({ address, showToast }) {
 }
 
 // What one shares and with whom. Every control saves by itself.
-export default function FriendSettings({ data, onSave, act, showToast }) {
+export default function FriendSettings({ data, onSave, onTurnOff, act, showToast }) {
   const { t, locale } = useT();
   const field = useId();
   const { profile, address, mode, holding } = data;
   const [name, setName] = useState(profile.name);
   // Nobody here to be found by: a phone, or a server whose admin turned that off.
   const alone = isDeviceMode() || data.members === false;
-  const turnOff = async () => {
-    if (await onSave({ enabled: false })) showToast(t('friends.turnedOff'), { onAction: () => onSave({ enabled: true }) });
-  };
 
   return (
     <div className="friend-panel">
+      <div className="friend-inline">
+        <Avatar name={profile.name} picture={profile.picture} large />
+        <PictureButtons picture={profile.picture} act={act} showToast={showToast} />
+      </div>
       <form className="form-group" onSubmit={async (e) => { e.preventDefault(); if (await onSave({ name })) showToast(t('friends.saved')); }}>
         <label htmlFor={field}>{t('friends.name')}</label>
         <div className="friend-inline">
@@ -197,7 +200,7 @@ export default function FriendSettings({ data, onSave, act, showToast }) {
 
       <Clear act={act} />
       <section>
-        <button type="button" className="btn btn-danger" onClick={turnOff}>{t('friends.turnOff')}</button>
+        <button type="button" className="btn btn-danger" onClick={onTurnOff}>{t('friends.turnOff')}</button>
       </section>
     </div>
   );

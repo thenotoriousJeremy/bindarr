@@ -36,7 +36,7 @@ export default function PeopleHere({ friends, onAdded, showToast }) {
       <ul className="friend-rows">
         {people.map(person => (
           <li key={person.id} className="friend-row">
-            <Avatar name={person.name} />
+            <Avatar name={person.name} picture={person.picture} />
             <div className="friend-row-who friend-row-name">{person.name}</div>
             <button type="button" className={`btn btn-${person.open ? 'primary' : 'secondary'}`} disabled={busy} onClick={() => add(person)}>
               {person.open ? <><UserPlus size={16} aria-hidden="true" /> {t('common.add')}</> : t('friends.ask')}

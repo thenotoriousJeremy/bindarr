@@ -5,7 +5,7 @@ import { cardDetails, showable, wantsText } from '../../utils/friendsView';
 import ActionMenu from './ActionMenu';
 import ReactionButton from './ReactionButton';
 import { REACTIONS } from './reactions';
-import { Ago, Avatar, Picture, Sentence } from './parts';
+import { Ago, AvatarLink, Picture, Sentence } from './parts';
 
 // The best few cards of a post. On a narrow screen friends.css hides the last two, so the
 // line under them says how many there are in all rather than how many more.
@@ -47,17 +47,21 @@ export function Reacted({ reactions }) {
 }
 
 // One post of the feed. `on` holds the page's handlers and never changes, so a post is only
-// drawn again when it is a different object (utils/friendsView changePost).
-function Post({ post, self, on }) {
+// drawn again when it is a different object (utils/friendsView changePost). `self` and
+// `selfPicture` are the reader's own name and picture.
+function Post({ post, self, selfPicture, on }) {
   const { t, locale } = useT();
   const name = post.mine ? self : post.name;
+  const visit = on.visit && (() => on.visit(post));
   return (
     <article className="friend-post">
       <header className="friend-post-head">
-        <Avatar name={name} />
+        <AvatarLink name={name} picture={post.mine ? selfPicture : post.picture} onClick={visit} />
         <div>
-          <div><Sentence post={post} onName={post.mine || post.followed || !on.visit ? undefined : () => on.visit(post)} /></div>
+          <div><Sentence post={post} onName={post.mine ? undefined : visit} /></div>
           <div className="friend-post-when">
+            {/* "You added…" has no name in it to press. */}
+            {post.mine && visit && <button type="button" className="friend-name" onClick={visit}>{name}</button>}
             <Ago at={post.at} />
             {post.followed && <span>{t('friends.follow.on')}</span>}
             {post.unread && <span className="friend-post-new">{t('friends.new')}</span>}

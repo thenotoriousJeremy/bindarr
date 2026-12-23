@@ -633,6 +633,38 @@ async function testMembersFindEachOther() {
   assert.deepStrictEqual([await state(max), await state(nia), await state(off)], [[1, 1], [1, 1], [0, 0]]);
   assert.deepStrictEqual((await folk.directory(kim)).map(p => p.name), ['Maxine', 'nia'], 'under the name they had');
   await Promise.all([members.meet(), members.meet()]);
+
+  // Whoever wants no feed has none, had they turned it on or not, until they want it again.
+  const oda = await user(own, 'oda');
+  for (const id of [oda, max]) {
+    await profile.close(id);
+    await members.meet();
+    assert.deepStrictEqual([await state(id), await own.feed.summary(id)], [[0, 0], { on: false, closed: true }]);
+  }
+  assert.deepStrictEqual((await folk.directory(kim)).map(p => p.name), ['nia']);
+  await profile.reopen(max);
+  assert.strictEqual((await own.feed.summary(max)).on, true, 'as it was');
+  await profile.reopen(oda);
+  assert.deepStrictEqual(await own.feed.summary(oda), { on: false }, 'offered, and to be read first');
+}
+
+// Everybody on the server has the same picture of somebody, except who blocked them.
+async function testPictures() {
+  const { ann, ben, annName } = await friends();
+  await it.pictures.set(ann, net.jpeg('ann'));
+  const { picture } = await link(ben, annName);
+  assert.strictEqual(await it.pictures.imageOf(picture), net.jpeg('ann'));
+  await add(it, ann, await card(it, 'Shown'));
+  await post(ann);
+  assert.strictEqual((await it.feed.page(ben)).posts[0].picture, picture);
+  assert.strictEqual((await it.feed.summary(ann)).picture, picture);
+  const eve = await user(it, 'evelyn');
+  await turnOn(it, eve, 'Evelyn');
+  assert.strictEqual((await it.people.directory(eve)).find(p => p.id === ann).picture, picture);
+  await it.people.block(ben, (await link(ben, annName)).id);
+  assert.strictEqual((await link(ben, annName)).picture, null);
+  await it.feed.purge();
+  assert.ok(await it.pictures.imageOf(picture), 'in use');
 }
 
 // An account that does not have Friends on is never looked at.
@@ -658,6 +690,6 @@ async function testNobodyElsePaysForIt() {
     testFriendRequests, testAddedWithoutAsking, testASittingIsOnePost, testAPostSaysNothingPrivate, testWhatIsNeverPosted, testNothingFromBeforeTurningItOn,
     testAPostFollowsItsCopies, testAnUndoneAddTakesThePostBack, testAskingBeforeADearCard, testTheLimitIsInItsOwnCurrency,
     testDraftsAndDeleting, testWishlistMatches, testReactions, testNewReactionsAreNews, testMuteHideReportBlockRemove, testOneAccountCannotTouchAnothers,
-    testDeletingAnAccountTakesItsFriendsDataWithIt, testPagesAndPurge, testQueriesUseTheirIndexes, testNobodyElsePaysForIt, testMembersFindEachOther,
+    testDeletingAnAccountTakesItsFriendsDataWithIt, testPagesAndPurge, testQueriesUseTheirIndexes, testPictures, testNobodyElsePaysForIt, testMembersFindEachOther,
   ]);
 })();

@@ -1,6 +1,6 @@
 import { memo, useEffect, useState } from 'react';
-import { ArrowLeftRight, Newspaper, SlidersHorizontal, UserPlus, Users } from 'lucide-react';
-import { setTabParam, useTabParam } from '../../utils/router';
+import { ArrowLeftRight, Newspaper, SlidersHorizontal, UserMinus, UserPlus, Users } from 'lucide-react';
+import { navigate, setTabParam, useTabParam } from '../../utils/router';
 import { useApi } from '../../utils/useApi';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
@@ -16,12 +16,17 @@ import FriendList from './FriendList';
 import FriendPage from './FriendPage';
 import FriendSettings from './FriendSettings';
 import FriendsIntro from './FriendsIntro';
+import PictureButtons from './PictureButtons';
+import ProfilePage from './ProfilePage';
 import TradeDialog from './TradeDialog';
 import Trades from './Trades';
+import { Avatar } from './parts';
 import './friends.css';
 
 // The Friends page: what friends added to their collections, trades with them, who they are,
-// and what one shares oneself. A friend's name opens a page of their own (FriendPage.jsx). How it works underneath is in docs/friends.md.
+// and what one shares oneself. A friend's name opens a page of their own
+// (FriendPage.jsx), and so do one's own name, at /friends/me, and that of somebody who is only
+// followed (ProfilePage.jsx). How it works underneath is in docs/friends.md.
 //
 // One overview (GET /api/friends) feeds all of it, and the feed, the trades and a friend's
 // page ask for the rest themselves. They are read again when there is news (utils/friendsStatus.js) and
@@ -144,7 +149,12 @@ function Friends({ active = true, user, onUpdate, showToast }) {
   };
   const friendOf = (id) => data.friends.find(friend => friend.id === id && friend.status === 'friends');
   const visited = visiting && friendOf(visiting.friend);
-  const visit = (where) => { if (friendOf(where.friend)) setVisiting(where); };
+  const followed = data.follow?.following && visiting?.friend === data.follow.following ? data.follow : null;
+  const away = visited || followed;   // on somebody's page, so in none of the views
+  const visit = (where) => {
+    if (where.friend === 'me') show('me');
+    else if (friendOf(where.friend) || where.friend === data.follow?.following) setVisiting(where);
+  };
   const trade = (friend, want) => setTrading({ friend, want });
   // Their request the other way round, to change and send back.
   const counter = ({ id, friend, name, want, give }) => setTrading({ friend: { id: friend, name }, want, give, insteadOf: id });
@@ -154,7 +164,9 @@ function Friends({ active = true, user, onUpdate, showToast }) {
   const waiting = { feed: view === 'feed' ? 0 : unread + held + reactions, trades: view === 'trades' ? 0 : trades, people: requests, settings: 0 };
 
   const turnOff = async () => {
-    if (await save({ enabled: false })) showToast(t('friends.turnedOff'), { onAction: () => save({ enabled: true }) });
+    if (!await save({ enabled: false })) return;
+    navigate('/');   // there is no such page any more
+    showToast(t('friends.turnedOff'), { onAction: () => save({ enabled: true }), duration: 10000 });
   };
 
   return (
@@ -173,13 +185,16 @@ function Friends({ active = true, user, onUpdate, showToast }) {
       <div className="friends-bar">
         <div className="sub-nav-tabs" role="group" aria-label={t('nav.friends')}>
           {VIEWS.map(([key, Icon]) => (
-            <button key={key} type="button" aria-pressed={!visited && view === key} className={`sub-nav-tab${!visited && view === key ? ' active' : ''}`} onClick={() => show(key)}>
+            <button key={key} type="button" aria-pressed={!away && view === key} className={`sub-nav-tab${!away && view === key ? ' active' : ''}`} onClick={() => show(key)}>
               <Icon size={18} aria-hidden="true" />
               <span>{t(`friends.view.${key}`)}</span>
               {waiting[key] > 0 && <span className="tab-count-badge has-unsorted">{waiting[key]}</span>}
             </button>
           ))}
         </div>
+        <button type="button" className="friend-avatar-link" aria-pressed={!away && view === 'me'} aria-label={t('friends.profile')} title={t('friends.profile')} onClick={() => show('me')}>
+          <Avatar name={data.profile.name} picture={data.profile.picture} />
+        </button>
         <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
           <UserPlus size={18} aria-hidden="true" /> <span>{t('friends.add')}</span>
         </button>
@@ -203,17 +218,29 @@ function Friends({ active = true, user, onUpdate, showToast }) {
           onClose={() => setVisiting(null)} onTrade={trade} showToast={showToast}
         />
       )}
-      {!visited && view === 'feed' && <Feed {...feed} active={active} who={who} onWho={setWho} showToast={showToast} />}
-      {!visited && view === 'trades' && (
+      {followed && (
+        <ProfilePage name={followed.name} picture={followed.picture} who={followed.following} active={active} feed={feed} onClose={() => setVisiting(null)} showToast={showToast}>
+          <button type="button" className="btn btn-secondary" onClick={() => act(() => sendJson('/api/friends/follow', 'DELETE'), 'friends.follow.ended', { name: followed.name })}>
+            <UserMinus size={16} aria-hidden="true" /> {t('friends.follow.stop')}
+          </button>
+        </ProfilePage>
+      )}
+      {!away && view === 'me' && (
+        <ProfilePage name={data.profile.name} picture={data.profile.picture} who="mine" active={active} feed={feed} onClose={() => show('feed')} showToast={showToast}>
+          <PictureButtons picture={data.profile.picture} act={act} showToast={showToast} />
+        </ProfilePage>
+      )}
+      {!away && view === 'feed' && <Feed {...feed} active={active} who={who} onWho={setWho} showToast={showToast} />}
+      {!away && view === 'trades' && (
         <Trades active={active} act={act} onBlock={block} onVisit={visit} onCounter={counter} onUpdate={onUpdate} showToast={showToast} />
       )}
-      {!visited && view === 'people' && (
+      {!away && view === 'people' && (
         <FriendList
           data={data} active={active} refetch={refetch} act={act} onBlock={block} onVisit={visit} onTrade={trade} onAdd={() => setAdding(true)} onAdded={added} showToast={showToast}
           onCalled={(friend) => setLooking({ id: friend.id, asked: false, last: friend.last || 0, step: 0 })}
         />
       )}
-      {!visited && view === 'settings' && <FriendSettings data={data} onSave={save} act={act} showToast={showToast} />}
+      {!away && view === 'settings' && <FriendSettings data={data} onSave={save} onTurnOff={turnOff} act={act} showToast={showToast} />}
 
       {trading && (
         <TradeDialog

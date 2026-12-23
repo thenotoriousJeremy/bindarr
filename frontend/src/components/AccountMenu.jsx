@@ -13,6 +13,8 @@ import { unopenedValue } from '../utils/sealedValue';
 import { formatCount } from '../utils/translate';
 import { useApi } from '../utils/useApi';
 import { useFx } from '../utils/useFx';
+import { useFriendsStatus } from '../utils/useFriendsStatus';
+import { usePicture } from '../utils/usePicture';
 import { usePhone } from '../utils/useMediaQuery';
 import { newsWaiting } from '../utils/whatsNew';
 import { useT } from '../utils/i18n';
@@ -92,7 +94,8 @@ export default function AccountMenu({ user, tabs, page, deviceMode, admin, on })
   const host = deviceMode ? '' : hostOf(getServerUrl() || window.location.origin);
   const name = deviceMode ? t('account.onDevice') : user.username;
   const where = admin ? t('account.adminOn', { host }) : host;
-  const face = deviceMode ? <Smartphone size={18} aria-hidden="true" /> : <span aria-hidden="true">{[...name][0]?.toLocaleUpperCase()}</span>;
+  const picture = usePicture(useFriendsStatus().picture);
+  const face = picture ? <img src={picture} alt="" /> : deviceMode ? <Smartphone size={18} aria-hidden="true" /> : <span aria-hidden="true">{[...name][0]?.toLocaleUpperCase()}</span>;
   return (
     <HeaderMenu
       title={phone ? name : label}

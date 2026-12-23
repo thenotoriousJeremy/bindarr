@@ -1848,7 +1848,7 @@
   "friends.carriesHint": "5deb2301:4a444b84",
   "friends.holding.other": "62b8f28e:fba6c16a",
   "friends.turnOff": "d9ebf198:7880c50a",
-  "friends.turnedOff": "e2c20b25:f0edc830",
+  "friends.turnedOff": "16c6a631:0b721819",
   "friends.elsewhere": "99daa843:c937f450",
   "friends.takeOver": "cf2e2bf8:fbf933fe",
   "friends.askTakeOver": "1cca3cf0:850b8f93",
@@ -3106,5 +3106,12 @@
   "demo.about": "bdb4c7d1:248fb53d",
   "friends.byServer": "433ddbdf:fda49bbc",
   "admin.friendsMembers": "b58b0509:f64edec0",
-  "admin.friendsMembersHint": "f2b2ea78:d3ce80b4"
+  "admin.friendsMembersHint": "f2b2ea78:d3ce80b4",
+  "friends.feedHint": "01b327b8:2c34db9c",
+  "friends.profile": "93ae38fc:528d89ad",
+  "friends.picture.add": "0c56bcf5:4058365d",
+  "friends.picture.change": "06704786:d226d188",
+  "friends.picture.saved": "de7dfb88:1e38e687",
+  "friends.picture.removed": "06a744a0:f0f3fcdd",
+  "friends.picture.unreadable": "66da379b:505a7467"
 }

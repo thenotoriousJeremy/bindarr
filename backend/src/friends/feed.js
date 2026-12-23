@@ -12,6 +12,7 @@ const { changed } = require('./links');
 const { REACTIONS } = require('./messages');
 const { profileOf, nextSeq } = require('./profile');
 const { Refused } = require('./people');
+const pictures = require('./pictures');
 const wants = require('./wants');
 
 const PAGE = 20;
@@ -31,10 +32,11 @@ function cursorOf(raw) {
 }
 
 async function namesFor(userId) {
-  const links = await db.all(`SELECT id, public_key, name, nickname, status FROM friend_links WHERE user_id = ?`, [userId]);
+  const links = await db.all(`SELECT l.id, l.public_key, l.name, l.nickname, l.status, ${pictures.OF_LINK} AS picture FROM friend_links l WHERE l.user_id = ?`, [userId]);
   const name = (link) => link.nickname || link.name;
   return {
     byId: new Map(links.map(link => [link.id, name(link)])),
+    pictures: new Map(links.map(link => [link.id, link.picture])),
     byKey: new Map(links.map(link => [link.public_key, name(link)])),
     followed: new Set(links.filter(link => link.status === 'following').map(link => link.id)),
   };
@@ -67,6 +69,7 @@ const present = (post, names, reacted, { whole = false } = {}) => {
   return {
     id: post.post, at: post.at, mine: post.link_id === null, friend: post.link_id,
     name: post.link_id === null ? null : names.byId.get(post.link_id) || null,
+    ...(names.pictures.get(post.link_id) ? { picture: names.pictures.get(post.link_id) } : {}),
     ...(names.followed.has(post.link_id) ? { followed: true } : {}),
     unread: !post.seen, ...head, ...(box ? { box: whole ? { ...named, pages } : named } : {}), wants: parsed(post.wants, []), ...reacted,
   };
@@ -227,18 +230,20 @@ async function markSeen(userId, upTo, reactedTo) {
 }
 
 // For the number on the tab: six index lookups, and no post is read. Nothing counts while
-// Friends is off for the account.
+// Friends is off for the account. `closed`: its owner wants no feed, so no tab either.
 async function summary(userId) {
-  const { on, ...counts } = await db.get(
+  const { on, closed, picture, ...counts } = await db.get(
     `SELECT (SELECT enabled FROM friend_profiles WHERE user_id = ?) AS "on",
+            (SELECT closed FROM friend_profiles WHERE user_id = ?) AS closed,
+            (SELECT picture FROM friend_profiles WHERE user_id = ?) AS picture,
             (SELECT COUNT(*) FROM friend_inbox WHERE user_id = ? AND seen = 0 AND hidden = 0) AS unread,
             (SELECT COUNT(*) FROM friend_links WHERE user_id = ? AND (status = 'asking' OR (status = 'friends' AND fresh = 1))) AS requests,
             (SELECT COUNT(*) FROM friend_posts WHERE user_id = ? AND state IN ('open', 'held') AND state = 'held') AS held,
             (SELECT COUNT(*) FROM friend_reactions WHERE news_for = ? AND reaction IS NOT NULL) AS reactions,
             (SELECT COUNT(*) FROM friend_trades WHERE user_id = ? AND news = 1) AS trades`,
-    [userId, userId, userId, userId, userId, userId]
+    Array(8).fill(userId)
   );
-  return on ? { on: true, ...counts } : { on: false };
+  return on ? { on: true, ...(picture ? { picture } : {}), ...counts } : { on: false, ...(closed ? { closed: true } : {}) };
 }
 
 // What is past its time, on every account: posts here and received, codes nobody used,
@@ -253,6 +258,7 @@ async function purge(now = Date.now()) {
     await db.run(`DELETE FROM friend_invites WHERE expires_at < ?`, [now]);
     await db.run(`DELETE FROM friend_mail WHERE at < ?`, [now - mail.KEEP_MS]);
     await db.run(`DELETE FROM friend_links WHERE status = 'leaving' AND created_at < ?`, [now - mail.KEEP_MS]);
+    await pictures.sweep();
   });
 }
 

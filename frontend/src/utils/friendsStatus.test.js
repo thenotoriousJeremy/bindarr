@@ -41,14 +41,26 @@ test('the number adds up what is waiting, and only something new is news', async
 
 test('a server without Friends has no tab, which is remembered', async () => {
   const { store, storage } = build([answer('Cannot GET', 404), answer({ mode: 'on', on: false })]);
-  assert.ok(showsTab(store.get().mode, 'friends'), 'shown until the server has said no');
+  assert.ok(showsTab(store.get(), 'friends'), 'shown until the server has said no');
   await store.check();
   assert.equal(store.get().mode, 'off');
-  assert.ok(!showsTab(store.get().mode, 'friends'));
-  assert.ok(showsTab(store.get().mode, 'notes'));
+  assert.ok(!showsTab(store.get(), 'friends'));
+  assert.ok(showsTab(store.get(), 'notes'));
   assert.equal(build([], storage).store.get().mode, 'off', 'the next start does not show it first');
   await store.check();   // the server was updated
   assert.deepEqual([store.get().mode, store.get().on, storage.items.size], ['on', false, 0]);
+});
+
+test('an account that turned the feed off has no tab, from the start next time', async () => {
+  const { store, storage } = build([answer({ mode: 'on', on: false, closed: true }), answer({ ...ON, picture: 'abc' }), answer({ mode: 'on', on: false, closed: true })]);
+  await store.check();
+  assert.ok(!showsTab(store.get(), 'friends'));
+  assert.ok(!showsTab(build([], storage).store.get(), 'friends'), 'the tab does not flash by');
+  await store.check();
+  assert.deepEqual([showsTab(store.get(), 'friends'), store.get().picture], [true, 'abc'], 'on again');
+  await store.check();
+  store.reset();
+  assert.deepEqual([showsTab(store.get(), 'friends'), store.get().picture], [true, null], 'the next account has its own choice');
 });
 
 test('no answer changes nothing', async () => {

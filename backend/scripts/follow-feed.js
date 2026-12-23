@@ -5,9 +5,11 @@
 //   docker exec bindarr node scripts/follow-feed.js list <username>
 //   docker exec bindarr node scripts/follow-feed.js add <username> <file> <post number> …
 //   docker exec bindarr node scripts/follow-feed.js drop <username> <file> <post number> …
+//   docker exec bindarr node scripts/follow-feed.js picture <username> <file>
 //   node scripts/follow-feed.js …                     (from backend/, without Docker)
 //
-// `add` puts only the posts it is given into the file, and `drop` takes them out again. It
+// `add` puts only the posts it is given into the file, and `drop` takes them out again.
+// `picture` puts the account's profile picture there, or takes it out if it has none. It
 // publishes nothing itself: the file is to be read through, and then pushed to the
 // `follow-feed` branch by hand.
 //
@@ -29,17 +31,19 @@ require('dotenv').config(DOTENV);
 require('dotenv').config({ ...DOTENV, path: path.join(__dirname, '..', '.env') });
 
 class Usage extends Error {}
-const USAGE = 'Usage: follow-feed.js list <username> | add|drop <username> <file> <post number> …';
+const USAGE = 'Usage: follow-feed.js list <username> | add|drop <username> <file> <post number> … | picture <username> <file>';
 const idOf = (number) => `bindarr-post-${number}`;
 
 async function run([command, username, target, ...numbers], say = console.log) {
-  if (!['list', 'add', 'drop'].includes(command) || !username) throw new Usage(USAGE);
-  if (command !== 'list' && (!target || !numbers.length || !numbers.every(n => /^\d+$/.test(n)))) throw new Usage(USAGE);
+  if (!['list', 'add', 'drop', 'picture'].includes(command) || !username) throw new Usage(USAGE);
+  if (command === 'picture' && (!target || numbers.length)) throw new Usage(USAGE);
+  if (['add', 'drop'].includes(command) && (!target || !numbers.length || !numbers.every(n => /^\d+$/.test(n)))) throw new Usage(USAGE);
 
   // Here and not at the top: db.js opens the database as soon as it is loaded.
   const db = require('../src/db');
   const feed = require('../src/friends/feed');
   const { MAX_BYTES } = require('../src/friends/follow');
+  const { imageOf } = require('../src/friends/pictures');
   const { KEEP_MS, SHARED, postOfFriend } = require('../src/friends/cards');
   const user = await db.get('SELECT id FROM users WHERE username = ?', [username.trim().toLowerCase()]);
   if (!user) throw new Error(`Nobody here is called ${username}.`);
@@ -58,7 +62,9 @@ async function run([command, username, target, ...numbers], say = console.log) {
     return;
   }
 
-  const old = fs.existsSync(target) ? JSON.parse(fs.readFileSync(target, 'utf8')).posts : [];
+  const { posts: old = [], picture: before = null } = fs.existsSync(target) ? JSON.parse(fs.readFileSync(target, 'utf8')) : {};
+  const own = command === 'picture' && await db.get('SELECT picture FROM friend_profiles WHERE user_id = ?', [user.id]);
+  const picture = command === 'picture' ? own && await imageOf(own.picture) : before;
   const named = new Set(numbers.map(idOf));
   const posts = old.filter(post => !named.has(post.id) && post.at > Date.now() - KEEP_MS);
   if (command === 'add') {
@@ -71,10 +77,10 @@ async function run([command, username, target, ...numbers], say = console.log) {
     }
   }
   posts.sort((a, b) => a.at - b.at);
-  const text = `${JSON.stringify({ v: 1, posts }, null, 1)}\n`;
+  const text = `${JSON.stringify({ v: 1, ...(picture ? { picture } : {}), posts }, null, 1)}\n`;
   if (Buffer.byteLength(text) > MAX_BYTES) throw new Error('That is more than followers read (1 MB). Drop a post first. Nothing was written.');
   fs.writeFileSync(target, text);
-  say(`${target}: ${posts.length} posts. Read it through before you push it: it is public.`);
+  say(`${target}: ${posts.length} posts, ${picture ? 'with' : 'no'} picture. Read it through before you push it: it is public.`);
 }
 
 module.exports = { run };

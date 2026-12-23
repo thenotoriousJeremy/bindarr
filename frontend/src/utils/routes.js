@@ -52,7 +52,7 @@ const PARAM_PATTERNS = {
 const CARDS_PARAM = /^(unsorted|for-trade|favorites|wishlist|trash|(lists|tags|views)\/\d+)$/;
 // Trades: a list other than the open ones, the form for a new one, or an offer.
 const TRADES_PARAM = /^(finished|sales|new|offers\/\d+)$/;
-const WHOLE_PARAMS = { collection: CARDS_PARAM, trades: TRADES_PARAM, friends: /^(trades|people|settings)$/ };
+const WHOLE_PARAMS = { collection: CARDS_PARAM, trades: TRADES_PARAM, friends: /^(trades|people|settings|me)$/ };
 // How many of a tab's segments are required.
 const PARAM_REQUIRED = { sets: 2, numbers: 2 };
 

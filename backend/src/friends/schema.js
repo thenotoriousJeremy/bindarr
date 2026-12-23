@@ -26,6 +26,9 @@ const STATEMENTS = [
   //   carries       holds friends' sealed posts for each other (friends/mail.js)
   //   opens         JSON list of what friends may look at (friends/shelf.js OPENS); NULL is
   //                 nothing, which is how it starts
+  //   picture       the account's picture, by its id in friend_pictures; NULL is none
+  //   closed        its owner turned the feed off, so the app does not offer its tab either
+  //   follow_offered  "Follow Jeremy" has been put to them once (friends/follow.js)
   //   wants_version which state of the wishlist `friend_inbox.wants` was worked out for
   `CREATE TABLE IF NOT EXISTS friend_profiles (
     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -45,6 +48,9 @@ const STATEMENTS = [
     ask_currency TEXT NOT NULL DEFAULT 'USD',
     carries INTEGER NOT NULL DEFAULT 0,
     opens TEXT,
+    picture TEXT,
+    closed INTEGER NOT NULL DEFAULT 0,
+    follow_offered INTEGER NOT NULL DEFAULT 0,
     wants_version TEXT,
     created_at INTEGER NOT NULL
   )`,
@@ -65,6 +71,8 @@ const STATEMENTS = [
   //                  cannot put an old name or address back
   //   mailed_*       what the last sealed post left with a mutual friend covered
   //   fresh          they added this account without asking, and it has not been noted yet
+  //   picture        the picture of a friend elsewhere, by its id in friend_pictures
+  //   picture_told   which of ours they last said they have ('' for none)
   //   news_from      their posts from before this are there to read, but are not news:
   //                  when they became friends, or when all of it had to be read again
   `CREATE TABLE IF NOT EXISTS friend_links (
@@ -79,6 +87,8 @@ const STATEMENTS = [
     secret TEXT,
     muted INTEGER NOT NULL DEFAULT 0,
     fresh INTEGER NOT NULL DEFAULT 0,
+    picture TEXT,
+    picture_told TEXT,
     log_id TEXT,
     seq INTEGER NOT NULL DEFAULT 0,
     acked INTEGER NOT NULL DEFAULT 0,
@@ -94,6 +104,12 @@ const STATEMENTS = [
     UNIQUE (user_id, public_key)
   )`,
   `CREATE INDEX IF NOT EXISTS idx_friend_links_local ON friend_links(local_user_id) WHERE local_user_id IS NOT NULL`,
+
+  // Profile pictures, each once, under the hash of itself (friends/pictures.js).
+  `CREATE TABLE IF NOT EXISTS friend_pictures (
+    id TEXT PRIMARY KEY,
+    image TEXT NOT NULL
+  )`,
 
   // A friend code's one-time secret, kept as a hash. Used once, then deleted.
   `CREATE TABLE IF NOT EXISTS friend_invites (
@@ -285,9 +301,13 @@ async function allowFollowing() {
 async function ensureFriendTables() {
   for (const sql of STATEMENTS) await db.run(sql);
   // Columns from after the tables were first made.
-  for (const [table, column] of [['friend_profiles', 'open_here'], ['friend_profiles', 'by_server'], ['friend_links', 'fresh']]) {
-    const has = (await db.all(`PRAGMA table_info(${table})`)).some(c => c.name === column);
-    if (!has) await db.run(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
+  const FLAG = 'INTEGER NOT NULL DEFAULT 0';
+  for (const [table, columns] of [
+    ['friend_profiles', { open_here: FLAG, by_server: FLAG, picture: 'TEXT', closed: FLAG, follow_offered: FLAG }],
+    ['friend_links', { fresh: FLAG, picture: 'TEXT', picture_told: 'TEXT' }],
+  ]) {
+    const has = new Set((await db.all(`PRAGMA table_info(${table})`)).map(c => c.name));
+    for (const [column, type] of Object.entries(columns)) if (!has.has(column)) await db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
   }
   await allowFollowing();
 }

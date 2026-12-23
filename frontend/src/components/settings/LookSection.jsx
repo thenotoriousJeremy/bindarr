@@ -6,6 +6,7 @@ import { LOOKS, PLAINS, SIZES, lessMovement, lookFor, setLessMovement, setLook, 
 import { saveUiPrefs, storedPrefs } from '../../utils/uiPrefs';
 import { apiErrorText } from '../../utils/apiError';
 import NavTabsSettings from '../NavTabsSettings';
+import FeedSwitch from './FeedSwitch';
 import SettingsSwitch from './SettingsSwitch';
 import LanguageChoice from './LanguageChoice';
 
@@ -114,6 +115,7 @@ export default function LookSection({ user, onUpdateUser, showToast }) {
       {user?.ui_prefs !== undefined && (
         <div className="glass-panel look-panel">
           <NavTabsSettings user={user} onUpdateUser={onUpdateUser} showToast={showToast} />
+          <FeedSwitch showToast={showToast} />
         </div>
       )}
 

@@ -20,6 +20,7 @@ const { deliverTo } = require('./delivery');
 const { KEY: FOLLOW_KEY, restoreFollow } = require('./follow');
 const { MAX_FRIENDS } = require('./links');
 const { gamesOf, isLogId, lastEventId, newLogId, profileOf } = require('./profile');
+const pictures = require('./pictures');
 const { opensOf } = require('./shelf');
 const { cleanSide } = require('./trades');
 const { isGame } = require('../utils/games');
@@ -50,6 +51,7 @@ async function dump(userId, now = Date.now()) {
       enabled: profile.enabled, public_key: profile.public_key, secret_key: profile.secret_key, log_id: profile.log_id, name: profile.name,
       listed: profile.listed, open_here: profile.open_here, games: gamesOf(profile), share_trades: profile.share_trades,
       ask_over: profile.ask_over, ask_currency: profile.ask_currency, carries: profile.carries, opens: opensOf(profile),
+      picture: await pictures.imageOf(profile.picture), follow_offered: profile.follow_offered,
     },
     links: links.map(link => ({
       public_key: link.public_key, status: link.status, name: link.name, nickname: link.nickname,
@@ -168,14 +170,15 @@ async function restore(userId, saved, now = Date.now()) {
   const stays = !!(own && own.by_server && own.enabled) && profile.enabled !== 0
     && !(Array.isArray(links) && links.some(link => link && ['asked', 'friends'].includes(link.status)));
   const games = Array.isArray(profile.games) ? JSON.stringify(profile.games.filter(isGame)) : null;
+  const picture = pictures.clean(profile.picture);
   await db.run(
     `INSERT INTO friend_profiles (user_id, enabled, name, public_key, secret_key, log_id, event_cursor, listed, open_here, games, share_trades,
-                                  ask_over, ask_currency, carries, opens, by_server, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                  ask_over, ask_currency, carries, opens, by_server, picture, follow_offered, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [userId, flag(stays), cleanName(profile.name) || '?', profile.public_key, profile.secret_key, newLogId(isLogId(profile.log_id) ? profile.log_id : null),
       await lastEventId(), flag(profile.listed), flag(profile.open_here), games, flag(profile.share_trades), amount(profile.ask_over),
       /^[A-Z]{3}$/.test(String(profile.ask_currency)) ? profile.ask_currency : 'USD', flag(profile.carries),
-      JSON.stringify(opensOf({ opens: JSON.stringify(Array.isArray(profile.opens) ? profile.opens : []) })), flag(stays), now]
+      JSON.stringify(opensOf({ opens: JSON.stringify(Array.isArray(profile.opens) ? profile.opens : []) })), flag(stays), picture && await pictures.keep(picture), flag(profile.follow_offered), now]
   );
   const friends = await restoreLinks(userId, links, profile.public_key, now);
   const seq = await restoreTrades(userId, trades, await restorePosts(userId, posts, now), now);

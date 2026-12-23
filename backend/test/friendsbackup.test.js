@@ -90,7 +90,8 @@ async function testMovingToAnotherServer() {
   await befriend(ann, dan);
   await connect(ann, ben);
   await alpha.people.edit(ann.id, (await linkOf(ann, ben)).id, { nickname: 'Benny' });
-  await alpha.profile.save(ann.id, { ask_over: 50, games: JSON.stringify(['mtg']) });
+  await alpha.pictures.set(ann.id, net.jpeg('ann'));
+  await alpha.profile.save(ann.id, { follow_offered: 1, ask_over: 50, games: JSON.stringify(['mtg']) });
   const earlier = { at: Date.now() - 60 * 60 * 1000 };
   await post(ann, 'Shock', earlier);
   await post(dan, 'Elf', earlier);
@@ -107,7 +108,8 @@ async function testMovingToAnotherServer() {
 
   // It came turned off: nobody is called, and the account on the old server is still hers.
   let there = await profileOf(moved);
-  assert.deepStrictEqual([there.enabled, there.ask_over, there.games], [0, 50, '["mtg"]']);
+  assert.deepStrictEqual([there.enabled, there.ask_over, there.games, there.follow_offered], [0, 50, '["mtg"]', 1]);
+  assert.strictEqual(await gamma.pictures.imageOf(there.picture), net.jpeg('ann'));
   await post(ann, 'Still from the old one');
   await call(beta, ben.id, ann.name);
   assert.strictEqual((await feed(ben)).length, 3);

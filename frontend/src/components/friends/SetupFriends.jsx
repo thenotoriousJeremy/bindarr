@@ -6,6 +6,7 @@ import { friendsStatus } from '../../utils/friendsStatus';
 import { useT } from '../../utils/i18n';
 import AddFriendDialog from './AddFriendDialog';
 import FollowCard from './FollowCard';
+import FollowOffer from './FollowOffer';
 import './friends.css';
 
 // The first-run wizard's step about friends (SetupWizard.jsx): turn it on, under which name,
@@ -55,7 +56,9 @@ export default function SetupFriends({ data, user, onChanged, showToast }) {
     <>
       <div className="setup-friends">
         <p className="friend-following"><Check size={15} aria-hidden="true" /> {t('setup.friends.on', { name: data.profile.name })}</p>
-        <FollowCard follow={data.follow} onChanged={onChanged} showToast={showToast} />
+        {data.follow?.following
+          ? <FollowCard follow={data.follow} onChanged={onChanged} showToast={showToast} />
+          : <FollowOffer follow={data.follow} onChanged={onChanged} showToast={showToast} />}
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAdding(true)}><UserPlus size={14} aria-hidden="true" /> {t('friends.add')}</button>
         {data.mode === 'on' && <p className="friend-hint">{data.address ? t('setup.friends.reachable', { address: data.address }) : t('setup.friends.unreachable')}</p>}
       </div>

@@ -10,7 +10,7 @@ import { useFriendsStatus } from '../../utils/useFriendsStatus';
 import { cardDetails, cardName, showable, tradeGroups } from '../../utils/friendsView';
 import Modal from '../Modal';
 import ActionMenu from './ActionMenu';
-import { Ago, Avatar, Picture } from './parts';
+import { Ago, AvatarLink, Picture } from './parts';
 
 function Cards({ title, cards }) {
   const { t } = useT();
@@ -51,7 +51,7 @@ function Trade({ trade, onAnswer, onSwap, act, onBlock, onVisit }) {
   return (
     <article className="friend-post friend-trade">
       <header className="friend-post-head">
-        <Avatar name={name} />
+        <AvatarLink name={name} picture={trade.picture} onClick={() => onVisit({ friend: trade.friend })} />
         <div>
           <button type="button" className="friend-name" onClick={() => onVisit({ friend: trade.friend })}>{name}</button>
           <div className="friend-post-when">

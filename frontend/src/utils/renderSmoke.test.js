@@ -342,7 +342,9 @@ test('Friends draws posts: small pictures, Wishlist matches, and who reacted to 
   assert.match(one, /class="friend-react is-given"[^>]*aria-label="React: Love it"/);
   const followed = render(Post, { post: { ...posts[0], followed: true, name: 'Jeremy' }, self: 'demo', on: { open: noop, visit: noop, trade: noop } });
   assert.match(followed, /Following/);
-  assert.doesNotMatch(followed, /friend-react|friend-name/, 'nothing goes back to somebody who is only followed');
+  assert.doesNotMatch(followed, /friend-react/, 'nothing goes back to somebody who is only followed');
+  assert.match(followed, /class="friend-name"[^>]*>Jeremy</, 'who has a page as well');
+  assert.match(mine, /class="friend-name"[^>]*>demo</, 'and so has one\'s own name');
   assert.doesNotMatch(one, /\/small\//, 'a single card is shown larger');
 });
 
@@ -383,6 +385,8 @@ test('Friends asks before posting what is over the limit, and says when the rest
   const following = render(Feed, { ...FRIENDS_ON, data: { ...data, friends: [], follow: { name: 'Jeremy', following: 7 } }, who: '', onWho: noop });
   assert.match(following, /<option value="7">Jeremy<\/option>/);
   assert.doesNotMatch(following, /who makes Bindarr/, 'nothing to offer any more');
+  const offered = { ...data, friends: [], follow: { ...data.follow, offered: true } };
+  assert.doesNotMatch(render(Feed, { ...FRIENDS_ON, data: offered, who: '', onWho: noop }), /Jeremy/, 'offered once');
   assert.doesNotMatch(render(Feed, { ...FRIENDS_ON, data: { ...data, friends: [], follow: null }, who: '', onWho: noop }), /Jeremy/, 'turned off on this server');
 });
 
@@ -404,6 +408,7 @@ test('Friends lists who asks, who cannot be reached and who is blocked', async (
   assert.match(html, /Accept<\/button>/);
   assert.match(html, /friend-problem">Not answering/);
   assert.match(html, /2 friend codes you made/);
+  assert.doesNotMatch(html, /Jeremy/, 'nobody to follow is offered here');
   assert.match(html.slice(html.indexOf('>Out<')), /^>Out<[^U]*out\.example<\/span><\/div>.*Unblock/, 'nothing about contact with somebody blocked');
 });
 
@@ -449,6 +454,16 @@ test('Friends draws trades by whose turn it is, and the dialogs to ask and to sh
   const share = render(ShareDialog, { location: { id: 3, name: 'Dragons' }, onClose: noop, showToast: noop });
   assert.match(share, /Share Dragons/);
   assert.match(share, /Post it/);
+});
+
+test('one\'s own page has the posts, and the picture to choose', async () => {
+  const { default: ProfilePage } = await load('/src/components/friends/ProfilePage.jsx');
+  const { default: PictureButtons } = await load('/src/components/friends/PictureButtons.jsx');
+  const html = render(ProfilePage, { name: 'Ash', who: 'mine', active: true, feed: { ...FRIENDS_ON, data: await friendsDemo() }, onClose: noop, showToast: noop });
+  assert.match(html, /friend-avatar is-large[^>]*>A<\/span><h2>Ash<\/h2>/);
+  assert.doesNotMatch(html, /<select|Share a container/);
+  assert.match(render(PictureButtons, { picture: null, act: noop, showToast: noop }), /Add a picture/);
+  assert.match(render(PictureButtons, { picture: 'abc', act: noop, showToast: noop }), /Change picture.*Remove/);
 });
 
 test('Friends settings: what is asked about first, and the address friends call', async () => {

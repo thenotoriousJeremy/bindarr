@@ -7,9 +7,12 @@
 //
 //   v, id, re, from, to, at   which message, and which one it answers
 //   name, address, carries    who the sender is and where they answer
+//   pic, picture              which picture they have, and the picture while the reader
+//                             lacks it (friends/pictures.js)
 //   log, since, through, more, items
 //                             changes `since`..`through` of the sender's log
-//   have: { log, seq }        how far the sender has read the reader's log
+//   have: { log, seq, pic }   how far the sender has read the reader's log, and which
+//                             picture of the reader's they have
 //   secret                    from the friend code being used, on a first message
 //   bye                       "I have removed you"
 //   mail                      sealed posts for mutual friends (friends/mail.js)
@@ -33,6 +36,7 @@ const { deliverTo } = require('./delivery');
 const { randomId } = require('./keys');
 const { epochOf, isLogId, newLog } = require('./profile');
 const trades = require('./trades');
+const pictures = require('./pictures');
 const notices = require('../utils/socialNotices');
 const wants = require('./wants');
 
@@ -111,9 +115,9 @@ async function build(profile, link, { address = null, re = null, extra = {}, cha
   const { items, more, since, through } = changes || await changesSince(profile, link, link.acked);
   return {
     v: VERSION, id: randomId(), ...(re ? { re } : {}), from: profile.public_key, to: link.public_key, at: Date.now(),
-    name: profile.name, address: address || '', ...(profile.carries ? { carries: true } : {}),
+    name: profile.name, ...(await pictures.toSay(profile, link)), address: address || '', ...(profile.carries ? { carries: true } : {}),
     log: profile.log_id, since, through, ...(more ? { more } : {}), ...(items.length ? { items } : {}),
-    have: { log: link.log_id, seq: link.seq },
+    have: { log: link.log_id, seq: link.seq, pic: link.picture || '' },
     ...(link.secret ? { secret: link.secret } : {}),
     ...extra,
   };
@@ -246,8 +250,17 @@ async function apply(profile, linkId, message, { now = Date.now(), direct = true
     }
 
     // Who they are now, unless this message is older than the last change to it.
-    const said = { name: cleanName(message.name) || link.name, address: cleanAddress(message.address), carries: message.carries ? 1 : 0 };
-    if (at > link.clock && Object.keys(said).some(key => said[key] !== link[key])) Object.assign(set, said, { clock: at });
+    const picture = pictures.said(message, link);
+    const said = {
+      name: cleanName(message.name) || link.name, address: cleanAddress(message.address), carries: message.carries ? 1 : 0,
+      picture: picture ? picture.id : link.picture,
+    };
+    if (at > link.clock && Object.keys(said).some(key => said[key] !== link[key])) {
+      if (picture && picture.image) await pictures.keep(picture.image);
+      Object.assign(set, said, { clock: at });
+    }
+    const told = pictures.told(have);
+    if (told !== null && told !== link.picture_told) set.picture_told = told;
 
     // When they were last heard from, to the hour: enough to tell whether they can be
     // reached, without a write for every message.

@@ -5,6 +5,8 @@ See what your friends add to their collections, and let them see what you add. Y
 On a server with more than one account it's on for everybody, so you find each other without doing anything. The **Feed** tab says so the first time, with a button to turn it off. Alone on a server, or on a phone, it's off until you turn it on there or in the setup wizard. Once it's on, Bindarr opens on the feed, and the tab comes first. Home stays open if you go there and reload the page. Turn the tab off in Settings, under **Tabs**, and it opens on Home again.
 
 - [Adding a friend](#adding-a-friend)
+- [Your profile](#your-profile)
+- [Turning the feed off](#turning-the-feed-off)
 - [Following Jeremy](#following-jeremy)
 - [What gets posted](#what-gets-posted)
 - [Sharing a container](#sharing-a-container)
@@ -27,7 +29,7 @@ Under **Feed → Settings** you choose this for yourself:
 
 - **People on this server can add me without asking.** It's on to begin with. Turn it off and they have to ask, and you accept or decline. If you had Friends on before this setting existed, it starts off.
 - **Let people on this server find me.** Turn it off and you're not in the list at all.
-- **Turn off Friends** stops all of it. Your friends and posts are kept in case you turn it on again.
+- **Turn off Friends** stops all of it: see [Turning the feed off](#turning-the-feed-off).
 
 An admin can turn this off for the whole server: see [Running a server](#running-a-server).
 
@@ -37,9 +39,21 @@ If only one of you can be reached from outside, that one has to make the code. T
 
 A friend's menu has **Mute**, **Remove friend** and **Block**. When you remove or block somebody, their Bindarr deletes your posts the next time the two are in contact.
 
+## Your profile
+
+Press a name or picture on the feed to open that person's page. Your own opens the same way, or with the round button beside **Add a friend**. It has your posts, and **Add a picture**.
+
+A picture is cut to a small square and shown next to your name: on your posts, in your friends' lists and in trades. Friends on other servers and phones get it the next time your Bindarrs are in contact. Where and when a photo was taken is left out of it. **Remove** takes it away again, for your friends too. People on your server see it before you're friends, if they can find you.
+
+## Turning the feed off
+
+Turn **Feed** off in **Settings → Look**, or press **Turn off Friends** in the feed's own settings. Nothing is posted or received any more, the tab goes away and Bindarr opens on Home. Your friends and posts are kept, and the same switch brings it all back.
+
+To keep the feed but not its tab, untick **Feed** under **Tabs**. It moves to your account menu.
+
 ## Following Jeremy
 
-Jeremy makes Bindarr. **Follow** shows the cards and containers Jeremy posts in your feed, so there is something in it before you've added anybody. It goes one way: Jeremy doesn't see your cards, or that you follow. It's off until you press it, on the feed, in your **Friends** list or in the setup wizard, and **Unfollow** takes the posts out again.
+Jeremy makes Bindarr. **Follow** shows the cards and containers Jeremy posts in your feed, so there is something in it before you've added anybody. It goes one way: Jeremy doesn't see your cards, or that you follow. It's offered once, in the setup wizard or on the feed while you have no friends yet, and doesn't come up again. **Unfollow**, on Jeremy's page or in your **Friends** list, takes the posts out again.
 
 You can't react to these posts or ask for a trade, and Jeremy doesn't count as one of your friends. Nobody else can be followed for now.
 
@@ -137,6 +151,8 @@ The code is in [`backend/src/friends/`](../backend/src/friends), and each file s
 **A friend code** is `bindarr1.<public key>.<one-time secret>.<expiry>.<name>.<address>.<check>`. The secret lets its first user in without a second question; the server keeps only its hash. `codes.js`
 
 **From cards to posts.** Adding a card only notes that the account changed. The composer reads the copies' history from where it last stopped, once per sitting, and builds each post field by field from a fixed list, so a column added to the collection later stays private by default. The same list checks what arrives from others. `watch.js`, `composer.js`, `cards.js`
+
+**Pictures.** A square JPEG of at most 40 KB, made in the browser and stored once under its hash (`friend_pictures`). Everything else carries only the hash, and the page asks for the picture itself with its session. Two Bindarrs tell each other the hash in every message, and send the picture only while the other side has a different one. `pictures.js`
 
 **The exchange.** `POST /api/friend-exchange` carries the caller's news, and the answer carries the other side's. Every change has a number, and each side says how far it has read. A message that arrives twice changes nothing, and one that got lost is sent again. A call with no news is one request of under 1 KB, and writes nothing on either side. Longer messages are compressed before they are sealed, and unpacked to 2 MB at most. `messages.js`, `exchange.js`, `receive.js`
 

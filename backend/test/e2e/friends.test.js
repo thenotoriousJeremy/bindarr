@@ -12,6 +12,7 @@ const http = require('http');
 const path = require('path');
 const harness = require('./harness');
 const { freePort } = require('../freePort');
+const jpeg = require('../jpeg');
 const { loadEmbedded } = require('../deviceHarness');
 
 const SRC = path.join(__dirname, '..', '..', 'src') + path.sep;
@@ -105,7 +106,7 @@ async function main() {
   const feedOf = async (who) => (await who('GET', '/friends/feed')).posts.map(post => `${post.name || 'me'}: ${post.cards.map(card => card.name).join(', ')}`);
 
   // --- Off until turned on, and not for anybody else -------------------------------
-  assert.deepStrictEqual(await alice('GET', '/friends'), { mode: 'on', address: `http://localhost:${port}`, profile: null, known: 0, follow: { name: 'Jeremy', following: null, last: null, problem: false } });
+  assert.deepStrictEqual(await alice('GET', '/friends'), { mode: 'on', address: `http://localhost:${port}`, profile: null, known: 0, follow: { name: 'Jeremy', picture: null, offered: false, following: null, last: null, problem: false } });
   assert.strictEqual((await alice('POST', '/friends/follow', undefined, 409)).code, 'friends_off');
   assert.strictEqual((await alice('GET', '/friends/feed', undefined, 409)).code, 'friends_off');
   assert.deepStrictEqual(await alice('GET', '/friends/summary'), { mode: 'on', on: false });
@@ -116,6 +117,20 @@ async function main() {
   await bob('PUT', '/friends/profile', { enabled: true, name: 'Bob' });
   await pia('PUT', '/friends/profile', { enabled: true, name: 'Pia' });
   assert.strictEqual((await pia('GET', '/friends')).address, null, 'a phone cannot be called');
+
+  // --- A picture, and no feed at all ---------------------------------------------------
+  const image = jpeg('alice');
+  await alice('PUT', '/friends/picture', { image: 'data:image/png;base64,AAAA' }, 400);
+  const { picture } = (await alice('PUT', '/friends/picture', { image })).profile;
+  assert.deepStrictEqual(await bob('GET', `/friends/pictures/${picture}`, undefined, 404), await bob('GET', '/friends/pictures/nothing', undefined, 404), 'not on his server yet');
+  assert.deepStrictEqual(await alice('GET', `/friends/pictures/${picture}`), { image });
+  await alice('POST', '/friends/follow/offered');
+  assert.strictEqual((await alice('GET', '/friends')).follow.offered, true);
+  const closed = await alice('PUT', '/friends/profile', { enabled: false });
+  assert.deepStrictEqual([closed.profile.enabled, closed.profile.closed], [false, true]);
+  assert.deepStrictEqual(await alice('GET', '/friends/summary'), { mode: 'on', on: false, closed: true });
+  const open = await alice('PUT', '/friends/profile', { closed: false });
+  assert.deepStrictEqual([open.profile.enabled, open.profile.closed, open.profile.picture], [true, false, picture]);
 
   // --- Following, which is one way -----------------------------------------------------
   await alice('POST', '/friends/follow');

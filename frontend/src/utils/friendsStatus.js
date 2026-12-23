@@ -5,29 +5,29 @@
 //
 // A server from before Friends answers 404. That reads as mode 'off', like one whose
 // operator turned it off (FRIENDS=off), and the tab is not shown. It is remembered between
-// visits, or the tab would appear and vanish again at every start.
+// visits, or the tab would appear and vanish again at every start. So is an account whose
+// owner turned the feed off (`closed`).
 
 const OFF_KEY = 'bindarr_friends_off';
 const ON_KEY = 'bindarr_friends_on';   // this account has it on, so the app opens there
-const NOTHING = { mode: null, on: false, unread: 0, requests: 0, held: 0, reactions: 0, trades: 0, count: 0, news: 0 };
+const CLOSED_KEY = 'bindarr_friends_closed';   // this account wants no feed
+const NOTHING = { mode: null, on: false, closed: false, picture: null, unread: 0, requests: 0, held: 0, reactions: 0, trades: 0, count: 0, news: 0 };
 const COUNTS = ['unread', 'requests', 'held', 'reactions', 'trades'];
 
-// Whether the bar offers a tab at all. `mode` null is "not asked yet".
-export const showsTab = (mode, tab) => tab !== 'friends' || mode !== 'off';
+// Whether there is such a tab at all, by the state below. `mode` null is "not asked yet".
+export const showsTab = ({ mode, closed }, tab) => tab !== 'friends' || (mode !== 'off' && !closed);
 
 export function createFriendsStatus({
   // eslint-disable-next-line no-restricted-syntax -- a server without Friends answers 404, which is an answer here
   fetchFn = (...args) => globalThis.fetch(...args), storage = () => globalThis.localStorage, now = Date.now,
 } = {}) {
-  const knownOff = () => { try { return storage().getItem(OFF_KEY) === '1'; } catch { return false; } };
-  const remember = (off) => {
-    try { if (off) storage().setItem(OFF_KEY, '1'); else storage().removeItem(OFF_KEY); } catch { /* storage blocked */ }
+  const known = (key) => { try { return storage().getItem(key) === '1'; } catch { return false; } };
+  const remember = (key, yes) => {
+    if (yes === known(key)) return;
+    try { if (yes) storage().setItem(key, '1'); else storage().removeItem(key); } catch { /* storage blocked */ }
   };
-  const wasOn = () => { try { return storage().getItem(ON_KEY) === '1'; } catch { return false; } };
-  const rememberOn = (on) => {
-    try { if (on) storage().setItem(ON_KEY, '1'); else storage().removeItem(ON_KEY); } catch { /* storage blocked */ }
-  };
-  const unknown = () => ({ ...NOTHING, mode: knownOff() ? 'off' : null });
+  const wasOn = () => known(ON_KEY);
+  const unknown = () => ({ ...NOTHING, mode: known(OFF_KEY) ? 'off' : null, closed: known(CLOSED_KEY) });
 
   let state = unknown();
   let latest = 0;      // the newest answer counts, whichever question it was to
@@ -43,11 +43,12 @@ export function createFriendsStatus({
 
   function apply(summary) {
     answeredAt = now();
-    if (summary.mode !== state.mode) remember(summary.mode === 'off');
-    if (!!summary.on !== wasOn()) rememberOn(!!summary.on);
+    remember(OFF_KEY, summary.mode === 'off');
+    remember(ON_KEY, !!summary.on);
+    remember(CLOSED_KEY, !!summary.closed);
     const counts = Object.fromEntries(COUNTS.map(key => [key, (summary.on && Number(summary[key])) || 0]));
     replace({
-      mode: summary.mode, on: !!summary.on, ...counts,
+      mode: summary.mode, on: !!summary.on, closed: !!summary.closed, picture: summary.picture || null, ...counts,
       count: COUNTS.reduce((n, key) => n + counts[key], 0),
       // Goes up when there is something new to fetch, which going down is not.
       news: state.news + (COUNTS.some(key => counts[key] > state[key]) ? 1 : 0),
@@ -84,7 +85,8 @@ export function createFriendsStatus({
     latest++;
     pending = null;
     answeredAt = 0;
-    rememberOn(false);
+    remember(ON_KEY, false);
+    remember(CLOSED_KEY, false);
     replace(unknown());
   }
 

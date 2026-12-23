@@ -1,5 +1,5 @@
 import { useT } from '../../utils/i18n';
-import FollowCard from './FollowCard';
+import FollowOffer from './FollowOffer';
 import PeopleHere from './PeopleHere';
 
 // The feed of somebody without friends: what there is to do about it. Bindarr opens on this
@@ -12,8 +12,9 @@ export default function Welcome({ data, refetch, onAdded, showToast }) {
         <h2>{t('friends.welcome')}</h2>
         <p className="friend-hint">{t('friends.noFriends')}</p>
       </div>
+      {/* First, since it is only here once and the list can be long. */}
+      <FollowOffer follow={data.follow} onChanged={refetch} showToast={showToast} />
       <PeopleHere friends={data.friends} onAdded={onAdded} showToast={showToast} />
-      {!data.follow?.following && <FollowCard follow={data.follow} onChanged={refetch} showToast={showToast} />}
     </section>
   );
 }
