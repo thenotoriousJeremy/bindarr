@@ -54,6 +54,8 @@ release also carries fuller notes on its
 - **Put cards away, one after another.** Bindarr works out where each card goes across all your containers and shows the page and pocket, or the cards it stands between. Say **It's in**, skip it, or put it somewhere else, or put the rest away at once and undo it if you like (`POST /api/locations/put-away`, `POST /api/locations/put-away/all`). "Unsorted" is now called "Not put away".
 - **A box is a map you can press.** Every row is a strip colored by type with its sets marked, and the set you press is laid out below it. Flipping through is still there, in the box's menu. In a binder that keeps a pocket for each number, an empty one says which card it waits for.
 
+- **Sealed, one product to a row.** How many are sealed and opened, what you paid, what one is worth now, the difference, and **Open one**. An opened box takes you to the scanner, and what you scan there is recorded as out of it, with its price shared over the cards. A purchase has a page of its own (`/sealed/12`) with your copies, **Sell one**, what came out of the opened ones and what's in one. A price left blank is now kept as unknown, not as nothing paid.
+
 ### Changed
 - **Messages stay long enough to use**: 12 seconds with an Undo, and what went wrong until you close it. They wait while you point at them.
 - **Delete on a stack of copies takes the whole stack**, in the list of cards, and Undo brings all of it back. **−** takes one.

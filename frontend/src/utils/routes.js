@@ -41,6 +41,8 @@ const SET_SEGMENTS = [/^[a-z]{2,20}$/, /^[^/]{1,60}$/, /^[A-Za-z]{2,3}(-[A-Za-z]
 const PARAM_PATTERNS = {
   storage: [/^(\d+|loose)$/], // a container, or the pile in none
   deckbuilder: [/^\d+$/],
+  // One purchase.
+  sealed: [/^\d+$/],
   sets: SET_SEGMENTS,
   numbers: SET_SEGMENTS,
   // MTGJSON's name of a ready-made deck: DeathToll_DSC.

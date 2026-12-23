@@ -1,0 +1,646 @@
+/* The Sealed tab (components/sealed/): what was bought, and one purchase open. It shares
+   its head with the page of cards (cards.css) and its panels with Home (home.css). */
+
+.sealed-page ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sealed-filters,
+.sealed-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  margin-bottom: 1rem;
+  padding: 0.8rem 1rem;
+}
+
+.sealed-filters .select-control {
+  width: auto;
+}
+
+.sealed-search {
+  flex: 1 1 14rem;
+}
+
+.sealed-selection > span {
+  margin-right: auto;
+  color: var(--text-secondary);
+}
+
+.sealed-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+/* A product's picture, or a box on a tint. */
+.sealed-picture {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text-strong);
+}
+
+.sealed-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+:is(.sealed-tint-0, .sealed-tint-1, .sealed-tint-2, .sealed-tint-3) { color: #fff; }
+.sealed-tint-0 { background: color-mix(in srgb, var(--accent-red) 72%, #000); }
+.sealed-tint-1 { background: color-mix(in srgb, var(--accent-blue) 62%, #000); }
+.sealed-tint-2 { background: color-mix(in srgb, var(--accent-green) 68%, #000); }
+.sealed-tint-3 { background: color-mix(in srgb, var(--accent-yellow) 55%, #000); }
+
+/* ---------------------------------------------------------------- the list */
+
+.sealed-table-box {
+  padding: 0;
+  overflow-x: auto;
+}
+
+.sealed-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.sealed-table :is(th, td) {
+  padding: 0.6rem 0.75rem;
+  text-align: right;
+  vertical-align: middle;
+  font-weight: 400;
+}
+
+.sealed-table :is(th, td):nth-child(1) {
+  text-align: left;
+}
+
+.sealed-table thead th {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+  border-bottom: 2px solid var(--border-glass-hover);
+}
+
+.sealed-table tbody tr + tr {
+  border-top: 1px solid var(--border-glass);
+}
+
+.sealed-table td {
+  white-space: nowrap;
+}
+
+.sealed-table tbody th {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.sealed-table tbody th button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+}
+
+.sealed-table b {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.sealed-table b:is(.home-up, .home-down) {
+  font-weight: 700;
+}
+
+.sealed-table .home-up { color: var(--accent-green); }
+.sealed-table .home-down { color: var(--accent-red); }
+
+.sealed-page small {
+  color: var(--text-secondary);
+  font-size: 0.83rem;
+}
+
+.sealed-page .sealed-phone {
+  display: none;
+}
+
+.sealed-unknown {
+  color: var(--text-secondary);
+}
+
+.sealed-foot {
+  margin-top: 1rem;
+}
+
+.sealed-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 1rem;
+}
+
+.sealed-tiles button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.9rem;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+}
+
+.sealed-tiles button[aria-pressed="true"] {
+  outline: 3px solid var(--focus-ring);
+}
+
+.sealed-tiles .sealed-picture {
+  width: 100%;
+  height: 150px;
+}
+
+.sealed-tiles .sealed-picture svg {
+  width: 48px;
+  height: 48px;
+}
+
+/* ---------------------------------------------------------------- one purchase */
+
+.sealed-back {
+  margin-bottom: 0.5rem;
+}
+
+.sealed-facts {
+  margin: -0.6rem 0 1rem;
+  overflow-wrap: anywhere;
+}
+
+.sealed-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  align-items: start;
+  gap: 1.4rem;
+}
+
+.sealed-columns > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+  min-width: 0;
+}
+
+.sealed-units li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  padding: 0.6rem 0;
+}
+
+.sealed-units li + li {
+  border-top: 1px solid var(--border-glass);
+}
+
+.sealed-units .sealed-picture {
+  width: 40px;
+  height: 40px;
+}
+
+.sealed-units li.is-selected .sealed-picture {
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+.sealed-unit-name {
+  display: flex;
+  flex: 1 1 9rem;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+}
+
+button.sealed-unit-name {
+  cursor: pointer;
+}
+
+.sealed-price > header strong {
+  color: var(--text-strong);
+  font-size: 1.3rem;
+}
+
+.sealed-price > p {
+  margin-bottom: 0.4rem;
+}
+
+.sealed-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 0.9rem 1rem;
+}
+
+.sealed-cards img {
+  width: 100%;
+  aspect-ratio: 0.718;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.sealed-cards li > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.sealed-cards li b {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sealed-card-rows li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+  border-top: 1px solid var(--border-glass);
+}
+
+.sealed-card-rows li > span:first-child {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sealed-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin-top: 0.9rem;
+}
+
+.sealed-purchase {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.sealed-purchase > header {
+  align-items: flex-start;
+  margin: 0;
+}
+
+.sealed-contents {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.sealed-contents h3 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 1.05rem;
+}
+
+.sealed-contents li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  padding: 0.3rem 0;
+}
+
+.sealed-contents .sealed-picture {
+  width: 36px;
+  height: 36px;
+  background: var(--surface-1);
+}
+
+.sealed-part {
+  display: flex;
+  flex: 1 1 10rem;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sealed-part label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.83rem;
+}
+
+.sealed-part .input-control,
+.sealed-total .input-control {
+  width: 5.5rem;
+  min-height: 32px;
+  padding: 0.2rem 0.5rem;
+}
+
+.sealed-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: 18px;
+  background: var(--surface-1);
+}
+
+.sealed-stepper button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.sealed-stepper button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.sealed-stepper input {
+  width: 2.8rem;
+  border: 0;
+  background: none;
+  color: var(--text-strong);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  appearance: textfield;
+}
+
+.sealed-stepper input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.sealed-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+}
+
+.sealed-contents-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.sealed-contents .finder-chips {
+  padding: 0;
+}
+
+.sealed-contents > .btn {
+  align-self: flex-end;
+}
+
+.sealed-card-search > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.sealed-card-search .input-control {
+  flex: 1 1 8rem;
+  width: auto;
+  min-width: 0;
+}
+
+.sealed-choose {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  max-height: min(40vh, 320px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sealed-choose > button:not(.finder-link) {
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: 0;
+  border-bottom: 1px solid var(--border-glass);
+  background: none;
+  color: var(--text-strong);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sealed-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+}
+
+.sealed-setting + .sealed-setting {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-glass);
+}
+
+.sealed-setting > div:first-child:not(.sealed-share) {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+}
+
+.sealed-setting b {
+  color: var(--text-strong);
+}
+
+.sealed-setting label {
+  margin: 0;
+}
+
+.sealed-setting .select-control {
+  flex: 0 1 18rem;
+  min-width: 0;
+}
+
+.sealed-setting--down {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.sealed-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+}
+
+.sealed-share label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  color: var(--text-strong);
+  font-weight: 700;
+}
+
+.sealed-share .copy-money {
+  width: 8rem;
+}
+
+.sealed-share .copy-money .input-control {
+  width: 100%;
+  padding-left: 2rem;
+}
+
+.sealed-share > div {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.sealed-share .finder-chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------- the dialogs */
+
+.sealed-sheet {
+  gap: 0.75rem;
+  width: min(100%, 560px);
+}
+
+.sealed-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.sealed-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+}
+
+.sealed-form-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+/* Over the camera's list: which box what is scanned goes down as coming out of. */
+.scan-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  padding: 0.5rem 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 1000px) {
+  .sealed-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A phone has a list: the picture, the name and how many, and what one is worth. */
+@media (max-width: 768px) {
+  .sealed-table thead,
+  .sealed-page .sealed-wide {
+    display: none;
+  }
+
+  .sealed-page .sealed-phone {
+    display: inline;
+  }
+
+  .sealed-product-head {
+    flex-wrap: wrap;
+  }
+
+  .sealed-facts {
+    margin-top: 0;
+  }
+
+  .sealed-product-head .cards-tools {
+    flex-shrink: 1;
+  }
+
+  .sealed-unit-name {
+    flex-basis: 6rem;
+  }
+
+  .sealed-units li {
+    gap: 0.4rem 0.5rem;
+  }
+
+  .sealed-table,
+  .sealed-table tbody {
+    display: block;
+  }
+
+  .sealed-table tbody tr {
+    display: flex;
+    align-items: center;
+  }
+
+  .sealed-table tbody th {
+    flex: 1;
+  }
+
+  .sealed-page .sealed-table .sealed-phone {
+    display: block;
+  }
+}

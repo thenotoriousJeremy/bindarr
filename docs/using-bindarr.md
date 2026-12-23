@@ -208,10 +208,13 @@ Deleted cards stay in the **Trash**, at the side of Cards, for 30 days, and rest
 
 ## Sealed product
 
-**Sealed** tracks purchases unit by unit, so opening one box doesn't mark its twin as opened.
+**Sealed** tracks purchases unit by unit, so opening one box doesn't mark its twin as opened. The list shows each purchase with what is still sealed, what you paid, what one is worth now and the difference. **Filter** searches and narrows it, and switches between the table and pictures; **Select** (or a long press) shares several at once. A purchase has a page of its own.
 
-- **Recipes** list a product's guaranteed contents. They're shared across the server, and only their creator or an admin can edit them. Opening a unit adds its recipe's cards to your collection, linked to that unit.
-- **Sharing:** a purchase can be made available to every account. The first person to open a unit claims it and gets its contents.
+- **Open one:** a product with a list of contents adds its cards. Anything else opens the scanner, and the cards you add there are recorded as out of that box, with its price shared over them. **Stop**, or leaving the scanner, ends that. **Link cards** does the same for cards you already have, by value or evenly.
+- **Sell one** records a sale of a sealed unit under **Trades**.
+- **What's in one** lists the cards always in a product and the products inside it. The list is shared across the server, and only its creator or an admin can edit it.
+- **Came out of** says a purchase was inside an opened unit of another, whose price is then shared with it.
+- **Sharing:** with **Anyone here can open one**, the first person to open a unit claims it and gets its contents.
 - **Value:** market value is tracked separately from what you paid, and only unopened units count toward it. Catalog-linked products can refresh their value from TCGplayer data.
 - **Currency:** what you paid and a value you typed are shown in your chosen currency (**Settings**) as they are, never converted. A value refreshed from TCGplayer is in US dollars and is converted at the day's rate; without a rate it stays in dollars, and the total lists the two amounts instead of adding them.
 

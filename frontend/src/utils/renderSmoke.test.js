@@ -215,7 +215,7 @@ const VIEWS = {
   'sets/SetsPage': { statsTrigger: 0, nav: {}, onUpdate: noop, showToast: noop },
   DeckBuilder: { showToast: noop, statsTrigger: 0 },
   Notes: { showToast: noop },
-  SealedList: { showToast: noop },
+  'sealed/SealedPage': { showToast: noop, nav: {}, onUpdate: noop, onSell: noop, onProposeTrade: noop },
   Settings: { user: USER, onUpdateUser: noop, showToast: noop, onLeaveDevice: noop, onDataChanged: noop },
   AdminPanel: { showToast: noop, onRunSetup: noop },
   SetupWizard: { user: USER, onUpdateUser: noop, showToast: noop, onClose: noop },

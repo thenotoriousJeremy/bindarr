@@ -1,15 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
-import { useT } from '../utils/i18n';
-import { LatestRequest, fetchJson, isAbortError } from '../utils/request';
-import SealedCatalogPicker from './SealedCatalogPicker';
+import { Gift, Minus, Plus, Square, Trash2 } from 'lucide-react';
+import { useT } from '../../utils/i18n';
+import { LatestRequest, fetchJson, isAbortError, sendJson } from '../../utils/request';
+import { failureText } from '../../utils/apiError';
+import SealedCatalogPicker from '../SealedCatalogPicker';
 
-// A product's "recipe": specific guaranteed cards (an alt-art promo, an
-// oversized card — NOT a whole decklist, since quantity multiplies ONE
-// card_id) plus sub-products (a 40-card precon deck is its own sealed item,
-// opened and linked later, not 40 enumerated cards). Recipes are shared across
-// this instance and remain live for existing purchases.
-export default function SealedTemplateEditor({ productId, productName, game, showToast }) {
+// What is in one of a product: cards that are always there (a promo, an oversized card;
+// not a whole deck, since the number multiplies one card) and products inside it (a deck
+// or a pack is its own sealed product, opened later). One list per product, shared by
+// everybody on the server.
+export default function Contents({ productId, productName, game, showToast, onSaved }) {
   const { t } = useT();
   const [components, setComponents] = useState([]);
   const [expectedCards, setExpectedCards] = useState('');
@@ -23,8 +23,8 @@ export default function SealedTemplateEditor({ productId, productName, game, sho
   const [cardPage, setCardPage] = useState(1);
   const [cardHasMore, setCardHasMore] = useState(false);
   const [cardSearchBusy, setCardSearchBusy] = useState(false);
-  const [showCardSearch, setShowCardSearch] = useState(false);
-  const [showProductPicker, setShowProductPicker] = useState(false);
+  const [adding, setAdding] = useState(null); // null, or '', 'card' or 'product'
+  const [dirty, setDirty] = useState(false);
   // Cards-per-pack already entered on other recipes, keyed by product,
   // so a repeated component (e.g. the same booster pack) starts pre-filled.
   const [knownCounts, setKnownCounts] = useState({ byId: {}, byName: {} });
@@ -36,6 +36,7 @@ export default function SealedTemplateEditor({ productId, productName, game, sho
     setExpectedCards('');
     setExpectedCardsEdited(false);
     setComponents([]);
+    setDirty(false);
     const params = new URLSearchParams({ product_name: productName, game: game || 'pokemon' });
     if (productId) params.set('product_id', productId);
     // Only the product still picked: an answer for the one picked before is
@@ -92,7 +93,7 @@ export default function SealedTemplateEditor({ productId, productName, game, sho
     const name = String(productName || '').toLowerCase();
     const suggested = (productId != null ? knownCounts.byId[productId] : null)
       ?? knownCounts.byName[name];
-    if (suggested != null && suggested !== '') setExpectedCards(suggested);
+    if (suggested != null && suggested !== '') { setExpectedCards(suggested); setDirty(true); }
   }, [loading, existingId, expectedCardsEdited, expectedCards, knownCounts, productId, productName]);
 
   // Enter can start a search while one is running: only the newest answers.
@@ -124,7 +125,7 @@ export default function SealedTemplateEditor({ productId, productName, game, sho
 
   const addCard = (card) => {
     setComponents(c => [...c, { component_type: 'card', quantity: 1, card_id: card.id, label: card.name }]);
-    setCardQuery(''); setCardSet(''); setCardResults([]); setShowCardSearch(false);
+    setCardQuery(''); setCardSet(''); setCardResults([]); setAdding(null); setDirty(true);
   };
 
   // Saved recipes first, then anything already entered in this unsaved recipe.
@@ -144,11 +145,12 @@ export default function SealedTemplateEditor({ productId, productName, game, sho
       expected_cards: lookupCount(product),
       label: product.name,
     }]);
-    setShowProductPicker(false);
+    setAdding(null);
+    setDirty(true);
   };
 
-  const updateQuantity = (idx, qty) => setComponents(c => c.map((x, i) => i === idx ? { ...x, quantity: qty === '' ? '' : Math.max(1, parseInt(qty, 10) || 1) } : x));
-  const removeComponent = (idx) => setComponents(c => c.filter((_, i) => i !== idx));
+  const updateQuantity = (idx, qty) => { setComponents(c => c.map((x, i) => i === idx ? { ...x, quantity: qty === '' ? '' : Math.max(1, parseInt(qty, 10) || 1) } : x)); setDirty(true); };
+  const removeComponent = (idx) => { setComponents(c => c.filter((_, i) => i !== idx)); setDirty(true); };
 
   const save = async () => {
     if (components.length === 0 && (expectedCards === '' || expectedCards == null)) {
@@ -156,24 +158,20 @@ export default function SealedTemplateEditor({ productId, productName, game, sho
     }
     setSaving(true);
     try {
-      const res = await fetch('/api/sealed/templates', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          product_id: productId || null,
-          product_name: productName,
-          game,
-          expected_cards: expectedCards === '' ? null : expectedCards,
-          components: components.map(c => ({ ...c, quantity: Math.max(1, parseInt(c.quantity, 10) || 1) })),
-        }),
+      const { data } = await sendJson('/api/sealed/templates', 'POST', {
+        product_id: productId || null,
+        product_name: productName,
+        game,
+        expected_cards: expectedCards === '' ? null : expectedCards,
+        components: components.map(c => ({ ...c, quantity: Math.max(1, parseInt(c.quantity, 10) || 1) })),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast?.(data.error || t('sealed.errSave'), { error: true }); return; }
       setExistingId(data.template.id);
+      setDirty(false);
       showToast?.(t('sealed.recipeSaved'));
       loadKnownCounts();
-    } catch {
-      showToast?.(t('sealed.errSave'), { error: true });
+      onSaved?.();
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errSave'), { error: true });
     } finally {
       setSaving(false);
     }
@@ -181,74 +179,82 @@ export default function SealedTemplateEditor({ productId, productName, game, sho
 
   if (loading) return null;
 
-  return (
-    <div className="glass-panel" style={{ padding: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-      <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-strong)' }}>
-        {t(existingId ? 'sealed.recipeExisting' : 'sealed.recipeDefine')}
-      </div>
-      <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', margin: 0 }}>{t('sealed.recipeHint')}</p>
-      <div className="form-group">
-        <label>{t('sealed.expectedCards')}</label>
-        <input type="number" min="0" step="1" className="input-control" value={expectedCards}
-          onChange={event => { setExpectedCards(event.target.value); setExpectedCardsEdited(true); }}
-          placeholder={t('sealed.perUnitHint')} />
-        <small style={{ color: 'var(--text-secondary)' }}>{t('sealed.recipeCardsPerUnitHint')}</small>
-      </div>
+  const setComponent = (i, patch) => {
+    setComponents(rows => rows.map((row, index) => (index === i ? { ...row, ...patch } : row)));
+    setDirty(true);
+  };
 
+  return (
+    <div className="sealed-contents">
+      <h3>{t('sealed.contents')}</h3>
+      <p className="home-note">{t('sealed.contentsHint')}</p>
       {components.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+        <ul>
           {components.map((c, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-strong)' }}>
-              <input type="number" min="1" max="1000" className="input-control" value={c.quantity} onChange={(e) => updateQuantity(i, e.target.value)} onBlur={() => c.quantity === '' && updateQuantity(i, '1')} style={{ width: '3.5rem', padding: '0.2rem' }} />
-              <span style={{ flex: 1 }}>{c.label} <span style={{ color: 'var(--text-secondary)' }}>({t(c.component_type === 'card' ? 'sealed.componentCard' : 'sealed.componentProduct')})</span>
-                {c.component_type === 'product' && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', marginLeft: '0.5rem' }}>
-                    <label htmlFor={`expected-cards-${i}`} style={{ color: 'var(--text-secondary)', fontSize: '0.72rem' }}>{t('sealed.expectedCardsPerPack')}</label>
-                    <input id={`expected-cards-${i}`} aria-label={t('sealed.expectedCardsPerPack')} type="number" min="0" step="1" className="input-control"
-                      value={c.expected_cards ?? ''} onChange={e => setComponents(rows => rows.map((row, index) => index === i ? { ...row, expected_cards: e.target.value } : row))}
-                      placeholder="?" style={{ width: '3.5rem', padding: '0.2rem' }} />
-                  </span>
-                )}
+            <li key={i}>
+              <span className="sealed-picture" aria-hidden="true">{c.component_type === 'card' ? <Square size={18} /> : <Gift size={18} />}</span>
+              <span className="sealed-part">
+                <b>{c.label}</b>
+                {c.component_type === 'product' ? (
+                  <label>
+                    <input type="number" min="0" step="1" className="input-control" value={c.expected_cards ?? ''} placeholder="?"
+                      onChange={e => setComponent(i, { expected_cards: e.target.value })} />
+                    {t('sealed.cardsEach')}
+                  </label>
+                ) : <small>{t('sealed.componentCard')}</small>}
               </span>
-              <button type="button" className="btn btn-secondary btn-icon-only" onClick={() => removeComponent(i)} style={{ color: 'var(--accent-red)', padding: '0.2rem' }}
-                title={t('common.delete')} aria-label={t('common.delete')}>
-                <Trash2 size={12} />
+              <span className="sealed-stepper">
+                <button type="button" onClick={() => updateQuantity(i, Math.max(1, (Number(c.quantity) || 1) - 1))} disabled={Number(c.quantity) <= 1} aria-label={t('sealed.oneLess', { name: c.label })}><Minus size={14} aria-hidden="true" /></button>
+                <input type="number" min="1" max="1000" value={c.quantity} aria-label={t('sealed.howMany', { name: c.label })}
+                  onChange={(e) => updateQuantity(i, e.target.value)} onBlur={() => c.quantity === '' && updateQuantity(i, '1')} />
+                <button type="button" onClick={() => updateQuantity(i, (Number(c.quantity) || 1) + 1)} aria-label={t('sealed.oneMore', { name: c.label })}><Plus size={14} aria-hidden="true" /></button>
+              </span>
+              <button type="button" className="finder-tool" onClick={() => removeComponent(i)} title={t('common.delete')} aria-label={`${t('common.delete')}: ${c.label}`}>
+                <Trash2 size={16} aria-hidden="true" />
               </button>
-            </div>
+            </li>
           ))}
+        </ul>
+      )}
+      <label className="sealed-total" title={t('sealed.recipeCardsPerUnitHint')}>
+        <span>{t('sealed.expectedCards')}</span>
+        <input type="number" min="0" step="1" className="input-control" value={expectedCards} placeholder={t('sealed.perUnitHint')}
+          onChange={event => { setExpectedCards(event.target.value); setExpectedCardsEdited(true); setDirty(true); }} />
+      </label>
+
+      <div className="sealed-contents-foot">
+        <button type="button" className="finder-link" aria-expanded={adding !== null} onClick={() => setAdding(adding === null ? '' : null)}>
+          <Plus size={15} aria-hidden="true" /> {t('sealed.addPart')}
+        </button>
+        <small>{t('sealed.everyone')}</small>
+      </div>
+      {adding !== null && (
+        <div className="finder-chips">
+          <button type="button" className="finder-chip" aria-pressed={adding === 'card'} onClick={() => setAdding('card')}>{t('sealed.addCardComponent')}</button>
+          <button type="button" className="finder-chip" aria-pressed={adding === 'product'} onClick={() => setAdding('product')}>{t('sealed.addProductComponent')}</button>
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowCardSearch(s => !s)}>
-          <Plus size={12} /> {t('sealed.addCardComponent')}
-        </button>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowProductPicker(s => !s)}>
-          <Plus size={12} /> {t('sealed.addProductComponent')}
-        </button>
-      </div>
-
-      {showCardSearch && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-          <div style={{ display: 'flex', gap: '0.4rem' }}>
+      {adding === 'card' && (
+        <div className="sealed-card-search">
+          <div>
             <input className="input-control" value={cardQuery} onChange={(e) => setCardQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); searchCards(1); } }}
-              placeholder={t('sealed.cardSearchPlaceholder')} />
+              placeholder={t('sealed.cardSearchPlaceholder')} aria-label={t('sealed.cardSearchPlaceholder')} />
             <input className="input-control" value={cardSet} onChange={(e) => setCardSet(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); searchCards(1); } }}
-              placeholder={t('sealed.cardSetPlaceholder')} style={{ maxWidth: '8rem' }} />
+              placeholder={t('sealed.cardSetPlaceholder')} aria-label={t('sealed.cardSetPlaceholder')} />
             <button type="button" className="btn btn-secondary" disabled={cardSearchBusy} onClick={() => searchCards(1)}>{t('common.search')}</button>
           </div>
           {(cardResults.length > 0 || cardHasMore) && (
-            <div style={{ maxHeight: 'min(40vh, 320px)', overflowY: 'auto', overscrollBehavior: 'contain', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)' }}>
+            <div className="sealed-choose">
               {cardResults.map(card => (
-                <button type="button" key={card.id} onClick={() => addCard(card)}
-                  style={{ display: 'block', width: '100%', textAlign: 'left', padding: '0.45rem 0.55rem', background: 'transparent', border: 'none', borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-strong)', fontSize: '0.8rem' }}>
-                  {card.name} <span style={{ color: 'var(--text-secondary)' }}>· {card.set_name}</span>
+                <button type="button" key={card.id} onClick={() => addCard(card)}>
+                  {card.name} <small>{card.set_name}</small>
                 </button>
               ))}
               {cardHasMore && (
-                <button type="button" className="btn btn-secondary btn-sm" disabled={cardSearchBusy} onClick={() => searchCards(cardPage + 1)} style={{ margin: '0.4rem' }}>
+                <button type="button" className="finder-link" disabled={cardSearchBusy} onClick={() => searchCards(cardPage + 1)}>
                   {cardSearchBusy ? t('common.loading') : t('sealed.loadMoreCards')}
                 </button>
               )}
@@ -256,16 +262,11 @@ export default function SealedTemplateEditor({ productId, productName, game, sho
           )}
         </div>
       )}
+      {adding === 'product' && <SealedCatalogPicker game={game} onPick={addProduct} confirmManual />}
 
-      {showProductPicker && (
-        <SealedCatalogPicker game={game} onPick={addProduct} confirmManual />
+      {dirty && (
+        <button type="button" className="btn btn-primary" disabled={saving} onClick={save}>{t('sealed.saveRecipe')}</button>
       )}
-
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <button type="button" className="btn btn-primary btn-sm" disabled={saving} onClick={save}>
-          {t('sealed.saveRecipe')}
-        </button>
-      </div>
     </div>
   );
 }

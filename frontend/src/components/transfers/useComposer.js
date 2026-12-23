@@ -65,8 +65,9 @@ export function useComposer() {
     state,
     patch,
     reset: () => setState(EMPTY),
-    // A card's or sealed unit's "Propose trade": a trade offering that one copy.
-    startOffer: (type, id, game) => setState({ ...EMPTY, type: 'trade', game: game || LEGACY_GAME, offered: { [itemKey({ type, id })]: { type, id, quantity: 1 } } }),
+    // A card's or sealed unit's "Propose trade", or a sealed unit's "Sell one": a trade or
+    // a sale of that one copy.
+    startOffer: (type, id, game, kind = 'trade') => setState({ ...EMPTY, type: kind, game: game || LEGACY_GAME, offered: { [itemKey({ type, id })]: { type, id, quantity: 1 } } }),
     // An incoming offer answered with one of your own: what they asked of you
     // and still own is offered back, what they offered is asked for.
     startCounter: (transfer, ownItemsByKey) => {
