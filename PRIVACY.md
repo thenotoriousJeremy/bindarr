@@ -18,7 +18,7 @@ may include:
   info, market values, and binder/box slot locations.
 - Photos you take with your device camera to identify cards.
 - Data you export (CSV or database files).
-- If you turn on Friends: the name you chose for it, who your friends are, and
+- If Friends is on: the name you chose for it, who your friends are, and
   what you and they posted.
 
 None of this is transmitted to the developer or to any third-party analytics,
@@ -85,7 +85,10 @@ conditions, prices paid and storage locations never go with them.
 
 ### Friends
 
-Friends is off until you turn it on. Your server (or your phone) then exchanges
+On a server with more than one account, Friends is on for everybody unless an
+admin or the person turned it off. The other members can then see your name and
+add you as a friend, and friends see the cards you add from then on. Alone on a
+server, or on a phone, it's off until you turn it on. Your server (or your phone) then exchanges
 posts with your friends' Bindarrs directly. Nothing passes through the
 developer or any central service.
 

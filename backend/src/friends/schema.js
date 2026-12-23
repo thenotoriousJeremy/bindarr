@@ -8,7 +8,7 @@
 const db = require('../db/connection');
 
 const STATEMENTS = [
-  // One row per account that has ever turned Friends on. The key pair IS the
+  // One row per account that has ever had Friends on. The key pair IS the
   // account to its friends: whoever holds secret_key can post as it, so it never
   // leaves the server except in the owner's own full backup.
   //   log_id        names this run of `seq` ("<epoch>.<random>"); a restore starts a
@@ -20,6 +20,8 @@ const STATEMENTS = [
   //   open_here     members of this server become friends by adding this account, with no
   //                 yes needed. On for whoever turns Friends on and is told so there; off for
   //                 an account that had it on before there was a choice
+  //   by_server     on because everybody here is (friends/members.js); 0 once its owner has
+  //                 chosen anything themselves
   //   games         JSON list of the games to post; NULL is every game
   //   carries       holds friends' sealed posts for each other (friends/mail.js)
   //   opens         JSON list of what friends may look at (friends/shelf.js OPENS); NULL is
@@ -36,6 +38,7 @@ const STATEMENTS = [
     event_cursor INTEGER NOT NULL DEFAULT 0,
     listed INTEGER NOT NULL DEFAULT 1,
     open_here INTEGER NOT NULL DEFAULT 0,
+    by_server INTEGER NOT NULL DEFAULT 0,
     games TEXT,
     share_trades INTEGER NOT NULL DEFAULT 1,
     ask_over REAL,
@@ -282,7 +285,7 @@ async function allowFollowing() {
 async function ensureFriendTables() {
   for (const sql of STATEMENTS) await db.run(sql);
   // Columns from after the tables were first made.
-  for (const [table, column] of [['friend_profiles', 'open_here'], ['friend_links', 'fresh']]) {
+  for (const [table, column] of [['friend_profiles', 'open_here'], ['friend_profiles', 'by_server'], ['friend_links', 'fresh']]) {
     const has = (await db.all(`PRAGMA table_info(${table})`)).some(c => c.name === column);
     if (!has) await db.run(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
   }

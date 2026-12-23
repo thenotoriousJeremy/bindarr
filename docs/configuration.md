@@ -85,7 +85,7 @@ Node reads it once at startup, so it must be in the container's environment, not
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `FRIENDS` | `on` | `local` lets members be friends with each other only: no friend codes, and nothing goes in or out. `off` removes Friends. With `on`, each member still has to turn it on for themselves. |
+| `FRIENDS` | `on` | `local` lets members be friends with each other only: no friend codes, and nothing goes in or out. `off` removes Friends. With `on` and `local`, members find each other without turning anything on; an admin can change that under **People and server**, and each member for themselves. |
 | `FRIENDS_PORT` | | A separate port that answers friends' servers and nothing else, to open to the internet instead of the whole app. HTTPS with your own certificate (`SSL_CERT_PATH`), plain HTTP otherwise. |
 | `FRIENDS_PUBLIC_URL` | `PUBLIC_BASE_URL` | The address friends' servers call, when it isn't the one your members use. Needed with `FRIENDS_PORT`. |
 | `FRIENDS_FOLLOW_URL` | the file on GitHub | Where [Follow Jeremy](friends.md#following-jeremy) reads its posts. `off` removes the button, and nothing is read. |

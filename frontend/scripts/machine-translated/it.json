@@ -3587,7 +3587,7 @@
   "friends.intro.here": "80fa61e3:edb58804",
   "friends.addedYou": "950b20fa:3033e606",
   "friends.keep": "565339bc:565339bc",
-  "friends.nobodyHere": "ef724665:8b0d6c6c",
+  "friends.nobodyHere": "4da85562:75b356a4",
   "friends.openHere": "8959357f:53516621",
   "friends.openHereHint": "756d6ec5:1754bb4b",
   "friends.welcome": "1e576174:19d0d1b5",
@@ -3623,5 +3623,8 @@
   "demo.ready": "9eff717f:ef55cd19",
   "demo.bar": "7cc64b03:b9886c08",
   "demo.leave": "1c65f810:b2348546",
-  "demo.about": "b1243387:248fb53d"
+  "demo.about": "b1243387:248fb53d",
+  "friends.byServer": "1adfd925:fda49bbc",
+  "admin.friendsMembers": "bb6b9fe3:f64edec0",
+  "admin.friendsMembersHint": "f7bc2787:d3ce80b4"
 }

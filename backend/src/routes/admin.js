@@ -212,6 +212,7 @@ router.post('/users', route('Failed to create user', async (req, res) => {
   `, [cleanUsername, passwordHash, role, shareToken, 0]);
   // A binder and a box to put the first card in, as every new account gets.
   await db.seedStarterLocations(created.lastID);
+  await require('../friends/members').meetQuietly();
 
   res.status(201).json({ message: `User "${cleanUsername}" created successfully.` });
 }));

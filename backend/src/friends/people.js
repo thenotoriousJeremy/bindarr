@@ -15,6 +15,7 @@ const { mode, ownAddress } = require('./address');
 const { cleanName } = require('./cards');
 const { LIFETIME_MS, encodeCode, parseCode } = require('./codes');
 const { MUTED, backfill } = require('./delivery');
+const { membersMeet } = require('./members');
 const envelopes = require('./envelope');
 const { linkTo, ownLink, hasRoom, makeLink, forget, changed } = require('./links');
 const { parting } = require('./messages');
@@ -63,7 +64,8 @@ async function befriend(a, b, { fresh = false } = {}) {
 // a request to anybody else. One who blocked this account, or has no room, looks like the latter.
 async function ask(userId, otherId) {
   const profile = await profileOn(userId);
-  const other = await db.get(`SELECT * FROM friend_profiles WHERE user_id = ? AND enabled = 1 AND listed = 1`, [otherId]);
+  const other = await membersMeet()
+    && await db.get(`SELECT * FROM friend_profiles WHERE user_id = ? AND enabled = 1 AND listed = 1`, [otherId]);
   if (!other || other.user_id === userId) throw new Refused('That person does not have Friends on.', 404, 'friend_not_here');
   return db.withTransaction(async () => {
     const mine = await linkTo(userId, other.public_key);
@@ -250,14 +252,15 @@ async function edit(userId, id, { nickname, muted, fresh }) {
 }
 
 // Members of this server who can be asked: Friends on, not hidden from this list, and
-// not already a friend, asked or blocked. `open`: adding them needs no yes.
-const directory = (userId) => db.all(
+// not already a friend, asked or blocked. `open`: adding them needs no yes. Nobody, where
+// an admin does not want members to find each other.
+const directory = async (userId) => (!await membersMeet() ? [] : db.all(
   `SELECT p.user_id AS id, p.name, p.open_here AS open FROM friend_profiles p
     WHERE p.enabled = 1 AND p.listed = 1 AND p.user_id <> ?
       AND NOT EXISTS (SELECT 1 FROM friend_links l WHERE l.user_id = ? AND l.public_key = p.public_key)
     ORDER BY p.name COLLATE NOCASE LIMIT 200`,
   [userId, userId]
-);
+));
 
 // A friend as the Friends page shows them.
 function shown(link) {

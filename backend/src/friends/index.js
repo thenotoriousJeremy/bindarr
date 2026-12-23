@@ -8,17 +8,19 @@ const contact = require('./contact');
 const { answer } = require('./exchange');
 const { purge } = require('./feed');
 const follow = require('./follow');
+const { meetQuietly } = require('./members');
 const { loadSharing } = require('./profile');
 const shelf = require('./shelf');
 const sync = require('./sync');
 const { setOnPhone } = require('./transport');
 const watch = require('./watch');
 
-// Costs an install where nobody uses it two indexed reads at startup, and nothing after.
+// Costs an install where nobody uses it a few indexed reads at startup, and nothing after.
 async function start({ onPhone = false } = {}) {
   if (mode() === 'off') return;
   setOnPhone(onPhone);
   await loadSharing();
+  await meetQuietly();
   watch.listen(composer.noticed);
   await composer.start(sync.wake);
   if (mode() === 'on') await sync.start();

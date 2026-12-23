@@ -164,7 +164,8 @@ export default function FriendSettings({ data, onSave, act, showToast }) {
   const field = useId();
   const { profile, address, mode, holding } = data;
   const [name, setName] = useState(profile.name);
-  const alone = isDeviceMode();
+  // Nobody here to be found by: a phone, or a server whose admin turned that off.
+  const alone = isDeviceMode() || data.members === false;
   const turnOff = async () => {
     if (await onSave({ enabled: false })) showToast(t('friends.turnedOff'), { onAction: () => onSave({ enabled: true }) });
   };

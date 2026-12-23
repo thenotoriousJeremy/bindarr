@@ -30,6 +30,8 @@ async function prepareServers() {
   const db = require('../../src/db');
   await harness.prepare(db);
   const [alice, bob, admin] = [await harness.member(db, 'alice'), await harness.member(db, 'bob'), await harness.admin(db)];
+  // Nobody has it on to begin with (the members' switch is at the end).
+  await db.run(`UPDATE app_settings SET friends_members = 0 WHERE id = 1`);
   const { hashApiKey } = require('../../src/utils/authHelpers');
   await db.run(`UPDATE users SET api_key = ? WHERE id = ?`, [hashApiKey('key-of-alice'), alice.id]);
   for (const name of ['alice', 'bob']) await seedCard(db, `e2e-${name}`, `${name}'s card`);
@@ -210,6 +212,19 @@ async function main() {
   const [report] = await over(() => serverB, made.admin)('GET', '/friends/reports');
   assert.deepStrictEqual([report.reason, report.friend_name, report.username], ['just testing', 'Pia', 'bob']);
 
+  // --- The members' switch ---------------------------------------------------------------
+  const boss = over(() => serverB, made.admin);
+  assert.deepStrictEqual(await bob('GET', '/friends/directory'), []);
+  await bob('PUT', '/settings', { friends_members: true }, 403);
+  await boss('PUT', '/settings', { friends_members: 'yes' }, 400);
+  assert.strictEqual((await boss('PUT', '/settings', { friends_members: true })).friends_members, true);
+  assert.deepStrictEqual((await bob('GET', '/friends/directory')).map(p => p.name), ['admin', 'alice']);
+  await boss('POST', '/admin/users', { username: 'newcomer', password: 'long enough', role: 'member' }, 201);
+  assert.deepStrictEqual((await bob('GET', '/friends/directory')).map(p => p.name), ['admin', 'alice', 'newcomer']);
+  assert.strictEqual((await boss('GET', '/friends')).profile.by_server, true);
+  assert.strictEqual((await boss('PUT', '/friends/profile', { enabled: true })).profile.by_server, false, 'noted');
+  await boss('PUT', '/friends/profile', { enabled: false });
+
   // --- Restarts: everything is still there; and the operator's switches -------------------
   await serverB.stop();
   serverB = await harness.startServer(made.b, { env: { ...near, FRIENDS: 'off', FRIENDS_PORT: String(await freePort()) } });
@@ -220,6 +235,7 @@ async function main() {
   await serverB.stop();
   serverB = await harness.startServer(made.b, { env: { ...near, FRIENDS_ALLOW_PRIVATE: undefined } });
   assert.ok((await feedOf(bob)).includes('Alice: alice\'s card'));
+  assert.deepStrictEqual((await bob('GET', '/friends/directory')).map(p => p.name), ['alice', 'newcomer'], 'who turned it off stays off');
   await bob('POST', `/friends/people/${(await friendOf(bob, 'Alice')).id}/call`);
   const refused = await until('an address on this machine is refused', async () => { const found = await friendOf(bob, 'Alice'); return found.problem && found; });
   assert.strictEqual(refused.problem, 'private');

@@ -571,6 +571,9 @@ async function addPriceRefreshSettings(addColumns) {
     // and a daily sweep of a large collection is a recurring bill.
     price_refresh_days: 'INTEGER NOT NULL DEFAULT 1',
     lorcana_prices_swept_at: 'DATETIME',
+    // Whether the members of this server find each other on the Feed page, with Friends
+    // on for all of them until they turn it off (friends/members.js).
+    friends_members: 'INTEGER NOT NULL DEFAULT 1',
 
     // VESTIGIAL. This gated non-admin members building an individual per-set ORB
     // index, and there are no per-set indexes any more — scanning is CollectorVision
