@@ -64,6 +64,7 @@ release also carries fuller notes on its
 - **A deck on one page.** Find a card on the left and **Put in**, the deck in the middle, and on the right what it costs to play and whether it is ready. **Draw a hand**, **Copy as text**, a copy of the deck, and a cover card to pick.
 - **Taking a deck out is a list by place**, which nothing changes until you have it all, and the same list puts it back.
 - **A pasted list says how much of it you have** before the deck is made, what is missing and about what it costs.
+- **Notifications about more than prices.** Get a message when a card you want is down to the most you'd pay (**Up to**, on any list), when a friend posts a card on your wishlist, when somebody offers you a trade or wants to be friends, and when they answer yours. Each channel picks what it is sent under **Settings → Notifications**: price moves, wishlist, friends and trades. A channel you already have gets the new ones if it was getting price moves.
 
 ### Changed
 - **Messages stay long enough to use**: 12 seconds with an Undo, and what went wrong until you close it. They wait while you point at them.

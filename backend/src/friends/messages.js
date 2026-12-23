@@ -33,6 +33,7 @@ const { deliverTo } = require('./delivery');
 const { randomId } = require('./keys');
 const { epochOf, isLogId, newLog } = require('./profile');
 const trades = require('./trades');
+const notices = require('../utils/socialNotices');
 const wants = require('./wants');
 
 const VERSION = 1;
@@ -194,7 +195,10 @@ async function apply(profile, linkId, message, { now = Date.now(), direct = true
     const set = {};
     // I added them, and here they are, sealing messages to me: they have my key, so
     // they added me too, or let my code in.
-    if (link.status === 'asked') Object.assign(set, { status: 'friends', clock: at });
+    if (link.status === 'asked') {
+      Object.assign(set, { status: 'friends', clock: at });
+      await notices.friendAdded(link, { since: link.created_at, now });
+    }
     if (link.secret) set.secret = null;
 
     let newer = false;

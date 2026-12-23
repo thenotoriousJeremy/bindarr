@@ -255,7 +255,7 @@ if `card_cache` gains a writer other than `cacheNormalizedCards`;
 | `/api` | lists.js | Lists (`/lists` with each list's sums, in all and `by_game`, the default Wishlist at `/lists/default`, buylists, `decks/:id/missing-list`): items CRUD; `lists/:id/items/:itemId/acquire` ("Got it") adds the copies still wanted through `addCardToCollection`, and takes a wishlist item the collection now covers off its list |
 | `/api/set-completion` | setCompletion.js | A set's checklist against the collection (by card, or by finish), `sets`, `started` (how far along each is, `utils/setProgress.js`); `remove` sends one copy of a set's card to the trash: one in no container first, then one no checked-out deck holds, then the newest |
 | `/api/settings` | settings.js | App-wide settings (read any; write requires admin) |
-| `/api/notifications` | notifications.js | Per-user notification channels (Discord/ntfy/webhook/Apprise; URL and token write-only, reported as `has_url`/`has_token`), `channels/:id/test`, price-move thresholds (`PUT /prefs`) |
+| `/api/notifications` | notifications.js | Per-user notification channels (Discord/ntfy/webhook/Apprise; URL and token write-only, reported as `has_url`/`has_token`), `channels/:id/test`, what each channel is sent (`events_*`), price-move thresholds (`PUT /prefs`) |
 | `/api/shared` | shared.js | Public, read-only collection view by `share_token` (no auth); `?list=trade` the copies for trade, `?list=wishlist` the owner's default Wishlist in the same row shape |
 | `/api` | transfers.js | Trades and gifts between members: `/transfers` (list, propose), `/transfers/:id/counter`, `accept`, `reject`, `cancel`; `/transfers/users` (members who trade, with their trades with the reader and how much they have for trade), `/transfers/marked/:userId` (what a member marked for trade, with what each is worth), `/transfers/sealed/:unitId/trade`. Opt-in per member (`users.trades_enabled`); refused to API keys; a card on an open offer carries `value`, what it is worth to the reader; at accept the offered copies must be unchanged and not held by a checked-out deck; 501 on the phone |
 | `/api` | historicalTrades.js | Trades made before Bindarr, recorded by one member and confirmed or declined by the other (`/transfers/history`, `:id/confirm`, `:id/reject`) |
@@ -1109,7 +1109,7 @@ allocation.
 
 ### Notifications
 
-`notify.js` is the whole surface: `notify.emit({ type, ... })` returns at once
+Background jobs report through `notify.emit({ type, ... })`, which returns at once
 and never throws. Price sweeps, the auto-backup and catalog builds call it from
 their failure paths (`price_sweep_failed`, `backup_failed`,
 `catalog_build_failed`, sent only to channels of current admins), and the
@@ -1121,6 +1121,22 @@ price sweep prices too) card's latest `price_history` point is compared with the
 was last told about (`notification_price_state`). Over either per-user bar
 (`notification_prefs.price_pct` / `price_abs`, `min_price` floor) it joins one
 digest message; a card is reported at most once per 20 h.
+
+The same round looks for wanted cards down to their owner's price: a card they still
+lack, on any list, whose price is no more than that item's `price_max` (converted at
+the ECB rate). It is said once, and again only after the price has been back above
+the limit or the limit was lowered below what was said (`notification_target_state`).
+Price sweeps price every card with a `price_max`, not only wishlist ones.
+
+What one person does to another goes through `notify.tell()`, called by
+`utils/socialNotices.js`: trades and trade records between members, trades and requests
+between friends, and a friend's post with a card on the reader's wishlist. It is awaited
+inside the transaction that does the thing, so the message is queued with it or not at
+all, and it never throws. One person can cause ten messages an hour per channel, and one
+friend request a day. A muted friend causes none.
+
+A channel picks its groups: `events_price`, `events_wishlist` (prices reached and friends'
+posts), `events_friends` (friends and trades) and, for admins, `events_admin`.
 
 `notification_log` is both the record and the queue: messages are inserted
 `pending` and a single-flight worker POSTs them with backoff (30 s × 4ⁿ, five
@@ -1171,8 +1187,9 @@ always refused.
 | `deck_cards` | Deck contents: `deck_id`, `card_id`, `board` (`main` or `side`; key `(deck_id, card_id, board)`, so a card can be in both; an older table is rebuilt at boot with every row `main`), `quantity`, `is_commander` (main rows only). Which games keep a sideboard, and how big per format, is `deck.sideboard` in `shared/games.json` (`{ max, formats: { name: { max, companionOnly } } }`, `null` unchecked, `0` none), read by `sideboardRule`/`offersSideboard` in `shared/deckRules.mjs`. Every decklist is read by one section-aware reader, `shared/decklist.mjs` (`readDecklist`, also `writeDecklist` for exports), for deck creation, the deck builder's import, precons and the collection import |
 | `card_name_list` / `card_name_lists` | Cards a source lists that nobody here has looked up: `game`, `language`, `ref` (the card id, or the name for Scryfall), `name`, `set_id`, `number`, `image_url`; and when each list was fetched. For the search box only (`db/searchIndex.js`); fetched again if dropped |
 | `price_history` | Per-card price points over time, powering trend charts |
-| `notification_channels` | Per-user destinations: `type`, `url`/`token` (secrets, never returned), ntfy `topic`, `enabled`, `events_price`, `events_admin` |
+| `notification_channels` | Per-user destinations: `type`, `url`/`token` (secrets, never returned), ntfy `topic`, `enabled`, and what it is sent: `events_price`, `events_wishlist`, `events_friends`, `events_admin` |
 | `notification_prefs` / `notification_price_state` | Per-user price-move thresholds; the last price each user was notified about, per card |
+| `notification_target_state` | Which wanted cards a user was told are down to their price, and at what price |
 | `notification_log` | Every delivery, and the outbound queue (`status`, `attempts`, `next_attempt_at`, `dedupe_key`) |
 | `sets` | Set catalog (names/ordering) for dividers and set-scoped scan |
 | `pokemontcgapi_cache` | Bounded persistent response cache: `request` (credential digest + path/query), `body`, `etag`, `fetched_at`; no API keys |

@@ -5,7 +5,7 @@
 // caller uses:
 //
 //   db/connection.js  the connection, its transaction lock, and run/get/all,
-//                     withTransaction and runExclusive
+//                     withTransaction, outsideTransaction and runExclusive
 //   db/schema.js      every CREATE TABLE and CREATE INDEX
 //   db/migrations.js  initDb, which creates the schema and brings an older
 //                     database up to it, and the helpers it shares with
@@ -24,6 +24,7 @@ module.exports = {
   get: connection.get,
   all: connection.all,
   withTransaction: connection.withTransaction,
+  outsideTransaction: connection.outsideTransaction,
   runExclusive: connection.runExclusive,
   initDb: migrations.initDb,
   splitStackedRows: migrations.splitStackedRows,

@@ -48,8 +48,7 @@ function publicChannel(ch) {
     has_url: !!ch.url,
     has_token: !!ch.token,
     enabled: !!ch.enabled,
-    events_price: !!ch.events_price,
-    events_admin: !!ch.events_admin,
+    ...Object.fromEntries(notify.GROUPS.map(g => [`events_${g}`, !!ch[`events_${g}`]])),
     last_status: ch.last_status || null,
     last_error: ch.last_status === 'failed' ? (ch.last_error || null) : null,
     last_at: ch.last_at || null,
@@ -134,11 +133,12 @@ router.post('/channels', route('Failed to create notification channel', async (r
   }
   const token = cleanText(b.token, 512) || null;
   const { lastID } = await db.run(
-    `INSERT INTO notification_channels (user_id, type, name, url, topic, token, enabled, events_price, events_admin)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO notification_channels (user_id, type, name, url, topic, token, enabled, ${notify.GROUPS.map(g => `events_${g}`).join(', ')})
+     VALUES (?, ?, ?, ?, ?, ?, ?, ${notify.GROUPS.map(() => '?').join(', ')})`,
     [req.user.id, type, cleanText(b.name, 80) || null, url, type === 'ntfy' ? topic : null,
       type === 'discord' ? null : token,
       flag(b.enabled !== false), flag(b.events_price !== false),
+      flag(b.events_wishlist !== false), flag(b.events_friends !== false),
       // Instance failures are only ever sent to admins; a member's channel
       // never subscribes to them.
       flag(req.user.role === 'admin' && b.events_admin !== false)]
@@ -177,7 +177,9 @@ router.put('/channels/:id', route('Failed to update notification channel', async
     else if (b.token) { sets.push('token = ?'); vals.push(cleanText(b.token, 512)); }
   }
   if (b.enabled !== undefined) { sets.push('enabled = ?'); vals.push(flag(b.enabled)); }
-  if (b.events_price !== undefined) { sets.push('events_price = ?'); vals.push(flag(b.events_price)); }
+  for (const column of ['events_price', 'events_wishlist', 'events_friends']) {
+    if (b[column] !== undefined) { sets.push(`${column} = ?`); vals.push(flag(b[column])); }
+  }
   if (b.events_admin !== undefined) { sets.push('events_admin = ?'); vals.push(flag(req.user.role === 'admin' && b.events_admin)); }
   if (sets.length) {
     await db.run(`UPDATE notification_channels SET ${sets.join(', ')} WHERE id = ? AND user_id = ?`, [...vals, ch.id, req.user.id]);

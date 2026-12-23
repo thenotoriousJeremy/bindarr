@@ -1250,7 +1250,7 @@
   "riftbound.power": "848e9656:848e9656",
   "riftbound.artist": "ede2fe8a:50d7336a",
   "notify.title": "d4baf8f6:78801183",
-  "notify.intro": "2b22d84e:e53c9384",
+  "notify.intro": "b1515dfb:8ee29674",
   "notify.type.discord": "053bc658:053bc658",
   "notify.type.ntfy": "1d8ada3e:1d8ada3e",
   "notify.type.webhook": "4814f62c:4814f62c",
@@ -3876,5 +3876,9 @@
   "setup.friends.on": "548f3924:82b410d4",
   "setup.friends.reachable": "df611661:5f1bba64",
   "setup.friends.unreachable": "c2fa3c3e:a319a19c",
-  "setup.tour.feed": "5c3ec648:30b02f2d"
+  "setup.tour.feed": "5c3ec648:30b02f2d",
+  "notify.sendHere": "7ef94b83:42821f63",
+  "notify.eventsWishlist": "2f96763b:edc279c6",
+  "notify.eventsFriends": "eafcb4c3:5e9adc13",
+  "notify.groupsHint": "5728a4f5:f56ab6d3"
 }

@@ -18,6 +18,7 @@
 'use strict';
 
 const db = require('../db');
+const notices = require('../utils/socialNotices');
 const { KEEP_MS, cleanNote, isPostId, numberIn, shelfCardOfFriend, within } = require('./cards');
 
 const LINES_MAX = 40;            // different cards on one side of a trade
@@ -57,6 +58,7 @@ async function begin(profile, link, item, now) {
     [profile.user_id, link.id, item.id, item.state, item.done === true ? 1 : 0, news ? 1 : 0, at, now, cleanNote(item.note) || null,
       JSON.stringify(give), JSON.stringify(want)]
   );
+  if (news) await notices.friendTrade(link, 'offered', { give, want, note: cleanNote(item.note) });
   return true;
 }
 
@@ -80,6 +82,10 @@ async function apply(profile, link, item, now = Date.now()) {
     `UPDATE friend_trades SET state = ?, their_done = ?, answer = ?, news = ?, hidden = 0, changed_at = ? WHERE id = ?`,
     [state, theirDone, answer, link.muted ? row.news : 1, now, row.id]
   );
+  const event = state !== row.state ? state : theirDone && !row.their_done ? 'swapped' : null;
+  if (event && !link.muted) {
+    await notices.friendTrade(link, event, { give: JSON.parse(row.give), want: JSON.parse(row.want), note: event === 'swapped' ? null : answer });
+  }
   return true;
 }
 
