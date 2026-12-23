@@ -64,13 +64,3 @@ async function addOneByOne(listId, cardIds) {
   }
   return { added, failed, error };
 }
-
-// A new list for one game (null: any game). Resolves to the created list or null.
-export async function createList(name, game, kind = 'wishlist') {
-  const res = await fetch('/api/lists', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, game: game || null, kind }),
-  });
-  return res.ok ? res.json() : null;
-}

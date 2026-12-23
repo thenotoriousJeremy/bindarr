@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import AddToListSelect from '../AddToListSelect';
-import SelectionBar, { BarDivider } from '../SelectionBar';
-import { AddSelectedToWishlist } from '../WishlistHeart';
+import { CopyPlus } from 'lucide-react';
+import SelectionBar, { SelectHead } from '../SelectionBar';
+import { useListAction } from '../useListAction';
 import { apiErrorText } from '../../utils/apiError';
 import { fetchPrinting } from '../../utils/fetchPrinting';
 import { copyToAdd } from '../../utils/finder';
@@ -11,15 +11,13 @@ import { addedUndo, undoToast } from '../../utils/undo';
 import { useT } from '../../utils/i18n';
 
 const AT_ONCE = 4;
-const SMALL = { fontSize: '0.75rem', padding: '0.3rem 0.6rem' };
 
 // What to do with the cards picked on the results page: one of each into the collection,
 // or onto the wishlist or a list. `picked` is a Map of card id -> card.
 export default function PickedBar({ picked, total, game, chips, onAll, onClear, onDone, onChanged, showToast }) {
   const { t } = useT();
   const [adding, setAdding] = useState(null);
-  const ids = () => [...picked.keys()];
-  const none = picked.size === 0 || !!adding;
+  const list = useListAction({ game, ids: [...picked.keys()], showToast });
 
   const add = async () => {
     const cards = [...picked.values()];
@@ -61,11 +59,15 @@ export default function PickedBar({ picked, total, game, chips, onAll, onClear, 
   };
 
   return (
-    <SelectionBar count={picked.size} total={total} onSelectAll={onAll} onClear={onClear} onDone={onDone}>
-      <BarDivider />
-      <button type="button" className="btn btn-primary" style={SMALL} disabled={none} onClick={add}>{adding ? t('addFlow.addingProgress', adding) : t('find.addPicked', { count: picked.size })}</button>
-      <AddSelectedToWishlist cardIds={ids} showToast={showToast} disabled={none} style={SMALL} />
-      <AddToListSelect cardIds={ids} game={game} showToast={showToast} disabled={none} style={{ fontSize: '0.75rem', maxWidth: '160px', padding: '0.3rem 0.4rem' }} />
-    </SelectionBar>
+    <>
+      <SelectHead small count={picked.size} total={total} onAll={onAll} onDone={onDone} />
+      {picked.size > 0 && (
+        <SelectionBar about={t('pick.cards', { count: picked.size })} onClear={onClear} actions={[
+          { key: 'add', label: adding ? t('addFlow.addingProgress', adding) : t('find.addPicked'), Icon: CopyPlus, main: true, solid: true, disabled: !!adding, onSelect: add },
+          { ...list.action, disabled: !!adding },
+        ]} />
+      )}
+      {list.dialog}
+    </>
   );
 }

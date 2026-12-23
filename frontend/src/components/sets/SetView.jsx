@@ -1,9 +1,8 @@
 import { Suspense, useState } from 'react';
-import { ArrowLeft, ArrowUpDown, Copy, CopyPlus, Ellipsis, ExternalLink, Heart, ListChecks, Plus, RefreshCw } from 'lucide-react';
-import AddToListSelect from '../AddToListSelect';
+import { ArrowLeft, ArrowUpDown, Copy, CopyPlus, Ellipsis, ExternalLink, Heart, ListChecks, RefreshCw } from 'lucide-react';
 import MenuButton from '../MenuButton';
-import SelectionBar, { BarDivider } from '../SelectionBar';
-import { AddSelectedToWishlist } from '../WishlistHeart';
+import SelectionBar, { SelectHead } from '../SelectionBar';
+import { useListAction } from '../useListAction';
 import SetTile from './SetTile';
 import { useOneSet } from './useOneSet';
 import { failureText } from '../../utils/apiError';
@@ -48,6 +47,7 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
   const [opened, setOpened] = useState(null);
   const one = useOneSet({ game, set, lang, active, trigger: useShownTrigger(statsTrigger, active), onUpdate, showToast });
   const { data, error, adding } = one;
+  const list = useListAction({ game: data?.game, ids: [...(selected || [])], showToast, onDone: () => setSelected(null) });
 
   const open = useStableCallback((card) => {
     if (selected) {
@@ -56,7 +56,7 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
         if (!next.delete(card.id)) next.add(card.id);
         return next;
       });
-    } else setOpened(card.entry_ids?.length ? { entries: card.entry_ids } : { card });
+    } else setOpened(card.entry_ids?.length ? { entries: card.entry_ids } : { card: { ...card, price_trend: card.price } });
   });
 
   const back = <button type="button" className="finder-link sets-back" onClick={() => navigateUp('/sets')}><ArrowLeft size={16} aria-hidden="true" /> {t('nav.sets')}</button>;
@@ -164,14 +164,17 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
       </div>
 
       {selected && (
-        <SelectionBar count={selected.size} total={shown.length} onSelectAll={() => setSelected(new Set(shown.map(c => c.id)))} onClear={() => setSelected(new Set())} onDone={() => setSelected(null)}
-          selectExtras={<button type="button" className="btn btn-secondary set-bar" disabled={none} onClick={() => setSelected(new Set(missing.map(c => c.id)))}>{t('sets.selectMissing')}</button>}>
-          <BarDivider />
-          <button type="button" className="btn btn-primary set-bar" disabled={!selected.size || !!adding} onClick={() => addMany('selected')}><Plus size={13} /> {t('addFlow.addSelected', { count: selected.size })}</button>
-          <AddSelectedToWishlist cardIds={() => [...selected]} showToast={showToast} disabled={!selected.size} onDone={() => setSelected(null)} style={{ fontSize: '0.72rem', padding: '0.3rem 0.6rem' }} />
-          <AddToListSelect cardIds={() => [...selected]} game={data.game} showToast={showToast} disabled={!selected.size} style={{ fontSize: '0.72rem', maxWidth: '160px', padding: '0.3rem 0.4rem' }} />
-        </SelectionBar>
+        <SelectHead small count={selected.size} total={shown.length} onAll={() => setSelected(new Set(shown.map(c => c.id)))} onDone={() => setSelected(null)}>
+          <button type="button" className="finder-link" disabled={none} onClick={() => setSelected(new Set(missing.map(c => c.id)))}>{t('sets.selectMissing')}</button>
+        </SelectHead>
       )}
+      {selected?.size > 0 && (
+        <SelectionBar about={t('pick.cards', { count: selected.size })} onClear={() => setSelected(new Set())} actions={[
+          { key: 'add', label: t('find.addPicked'), Icon: CopyPlus, main: true, solid: true, disabled: !!adding, onSelect: () => addMany('selected') },
+          list.action,
+        ]} />
+      )}
+      {list.dialog}
 
       {shown.length === 0 && <p className="find-empty">{t('sets.noCardsShown')}</p>}
       <ul className="set-cards">

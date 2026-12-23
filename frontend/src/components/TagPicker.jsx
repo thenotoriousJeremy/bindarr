@@ -36,7 +36,7 @@ export default function TagPicker({ tags, value, onChange, onCreate, label, show
 
   return (
     <div role="group" aria-label={label || t('tags.title')} style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-      {label && <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>{label}</div>}
+      {label && <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>{label}</div>}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
         {tags.length === 0 && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('tags.none')}</span>}
         {tags.map(tag => {

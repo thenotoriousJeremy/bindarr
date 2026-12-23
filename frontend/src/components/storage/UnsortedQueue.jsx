@@ -9,7 +9,9 @@ import CardImage from '../CardImage';
 import Price from '../Price';
 import VirtualGrid from '../VirtualGrid';
 import { useT } from '../../utils/i18n';
-import StorageBulkEdit from './StorageBulkEdit';
+import CopyBar from '../cards/CopyBar';
+import { SelectHead } from '../SelectionBar';
+import { useCurrentGame } from '../../utils/currentGame';
 import FileCardsDialog from './FileCardsDialog';
 
 // An Unsorted-queue card that can be dragged into a binder pocket. Split in two
@@ -67,12 +69,13 @@ function UnsortedDropZone({ enabled, children }) {
 export default function UnsortedQueue({
   unsortedCards, locations, activeLocationId, focusEntryId, unsortedGridRef,
   unsortedSearch, setUnsortedSearch, unsortedSort, setUnsortedSort, unsortedViewMode, setUnsortedViewMode,
-  unsortedSelectMode, setUnsortedSelectMode, exitUnsortedSelectMode, unsortedSelectedIds, setUnsortedSelectedIds,
-  clearUnsortedSelection, unsortedPressHandlers, runUnsortedBulk, unsortedBulkLocation, setUnsortedBulkLocation,
+  unsortedPile, unsortedSelectMode, setUnsortedSelectMode, exitUnsortedSelectMode, unsortedSelectedIds, setUnsortedSelectedIds,
+  unsortedPicks, unsortedPressHandlers,
   activateUnsortedCard, startFilingMode, handleApplyAll, moveMode, pickedEntryId, dndEnabled,
   onBulkEdited, showToast,
 }) {
   const { t } = useT();
+  const game = useCurrentGame();
   const [fileDialog, setFileDialog] = useState(false);
   const target = locations.find(l => l.id === activeLocationId);
   return (
@@ -118,55 +121,11 @@ export default function UnsortedQueue({
       </div>
 
       {unsortedSelectMode && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', background: 'var(--surface-2)', padding: '0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)', marginTop: '0.25rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-strong)' }}>{t('bulk.selectedCount', { count: unsortedSelectedIds.size })}</span>
-            <div style={{ display: 'flex', gap: '0.3rem' }}>
-              <button type="button" className="btn btn-secondary" style={{ fontSize: '0.65rem', padding: '0.15rem 0.4rem' }} onClick={() => setUnsortedSelectedIds(new Set(unsortedCards.map(c => c.entry_id)))}>{t('loc.selectAll')}</button>
-              <button type="button" className="btn btn-secondary" style={{ fontSize: '0.65rem', padding: '0.15rem 0.4rem' }} onClick={clearUnsortedSelection}>{t('bulk.clear')}</button>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '0.3rem' }}>
-            <select
-              className="select-control"
-              value={unsortedBulkLocation}
-              onChange={(e) => setUnsortedBulkLocation(e.target.value)}
-              aria-label={t('loc.fileSelectedTo')}
-              style={{ fontSize: '0.7rem', padding: '0.25rem 0.4rem', flex: 1, minWidth: 0 }}
-            >
-              <option value="">{t('loc.fileSelectedTo')}</option>
-              {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-            </select>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={!unsortedBulkLocation || !unsortedSelectedIds.size}
-              onClick={() => {
-                if (!unsortedBulkLocation) return;
-                const locObj = locations.find(l => String(l.id) === String(unsortedBulkLocation));
-                runUnsortedBulk('move', unsortedBulkLocation, t('loc.confirmFileCards', { count: unsortedSelectedIds.size, name: locObj?.name || t('loc.containerLower') }));
-                setUnsortedBulkLocation('');
-              }}
-              style={{ fontSize: '0.7rem', padding: '0.25rem 0.5rem', fontWeight: 'bold' }}
-            >
-              {t('loc.file')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
-              disabled={!unsortedSelectedIds.size}
-              onClick={() => runUnsortedBulk('delete', null, t('bulk.confirmDelete', { count: unsortedSelectedIds.size }))}
-              style={{ fontSize: '0.7rem', padding: '0.25rem 0.5rem' }}
-            >
-              {t('common.delete')}
-            </button>
-          </div>
-          {onBulkEdited && (
-            <StorageBulkEdit rows={unsortedCards.filter(c => unsortedSelectedIds.has(c.entry_id))} locations={locations}
-              onDone={onBulkEdited} showToast={showToast} style={{ fontSize: '0.7rem', padding: '0.25rem 0.5rem', alignSelf: 'flex-start' }} />
-          )}
-        </div>
+        <>
+          <SelectHead small count={unsortedSelectedIds.size} total={unsortedCards.length} of={unsortedPile.length}
+            onAll={() => setUnsortedSelectedIds(prev => new Set([...prev, ...unsortedCards.map(c => c.entry_id)]))} />
+          <CopyBar picks={unsortedPicks} rows={unsortedPile} places={locations} game={game} showToast={showToast} onChanged={onBulkEdited} />
+        </>
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.4rem' }}>

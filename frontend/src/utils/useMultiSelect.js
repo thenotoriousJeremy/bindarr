@@ -19,7 +19,6 @@ export function useMultiSelect({ showToast, onChanged, guard, membersOf } = {}) 
   const { t } = useT();
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
-  const [bulkMoveTarget, setBulkMoveTarget] = useState('');
 
   // Last plainly-clicked id: the far end of a shift-click range.
   const anchorId = useRef(null);
@@ -55,7 +54,7 @@ export function useMultiSelect({ showToast, onChanged, guard, membersOf } = {}) 
   };
 
   const clearSelection = () => { anchorId.current = null; setSelectedIds(new Set()); };
-  const exitSelectMode = () => { setSelectMode(false); clearSelection(); setBulkMoveTarget(''); };
+  const exitSelectMode = () => { setSelectMode(false); clearSelection(); };
 
   // Enter select mode and select `entryId`. Exposed so callers that own the
   // long-press elsewhere (CompartmentView) can arm the same state.
@@ -138,6 +137,6 @@ export function useMultiSelect({ showToast, onChanged, guard, membersOf } = {}) 
 
   return {
     selectMode, setSelectMode, selectedIds, setSelectedIds, toggleSelect, toggleMany, selectAt, clearSelection, exitSelectMode, arm,
-    bulkMoveTarget, setBulkMoveTarget, pressHandlers, longPressFired, runBulk,
+    pressHandlers, longPressFired, runBulk,
   };
 }

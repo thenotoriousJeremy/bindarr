@@ -6,8 +6,8 @@ import { currencySymbol, priceText } from '../utils/formatPrice';
 
 // Distribute a total price paid (a pack/deck) across a set of collection
 // entries, setting each card's per-card purchase_price. The split math lives
-// server-side in POST /api/collection/bulk (action 'purchase_split'); this is
-// just the total input + method picker of the collection's bulk bar.
+// server-side in POST /api/collection/bulk; this is just the total input + method
+// picker.
 //
 // `sealedUnitId` + `sealedUnitPrice` are set when this is opened from an
 // opened sealed unit ("link cards from this pack"): the total is pre-filled

@@ -2,8 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { ArrowUpDown, LayoutGrid, List, ListFilter, MousePointerClick, Table2, X } from 'lucide-react';
 import VirtualGrid from '../VirtualGrid';
 import CardPanel from '../card/CardPanel';
-import BulkEditDialog from '../BulkEditDialog';
-import SellCopiesDialog from '../SellCopiesDialog';
+import { SelectHead } from '../SelectionBar';
 import CollectionTable from '../CollectionTable';
 import Modal from '../Modal';
 import CardsHead from './CardsHead';
@@ -11,12 +10,13 @@ import CopyBar from './CopyBar';
 import CopyFilters from './CopyFilters';
 import { CollectionRow, CollectionTile } from './CopyTile';
 import { SORT_KEYS, copiesIn, describeCopies, filterCopies, filtersOn, inScope, sortCopies, stackOptionsOf } from '../../utils/cardsView';
-import { stackCollectionRows } from '../../utils/stackTiles';
+import { spareCopyIds, stackCollectionRows } from '../../utils/stackTiles';
 import { readColumns, sortRows } from '../../utils/collectionTable';
 import { compileCollectionFilter } from '../../utils/scryfallSyntax';
 import { placeOfCopy, placeText, stackPlaceNote } from '../../utils/finder';
 import { getCardDisplayName, hasJapaneseText, translateJapaneseName } from '../../utils/langHelper';
 import { useNameDictionaries } from '../../utils/useNameDictionaries';
+import { playsetFor } from '../../utils/games';
 import { priceText } from '../../utils/formatPrice';
 import { formatCount } from '../../utils/translate';
 import { totalPrices } from '../../utils/convertPrice';
@@ -36,7 +36,7 @@ const idsOf = (item) => item.member_ids || [item.entry_id];
 // The copies the page is on (`scope`), narrowed down and drawn as `view` says
 // (utils/useCardsView.js). `source` is their useApi answer, `rows` those of the games shown.
 export default function CopyList({
-  scope, title, source, whole, rows: everything, view, set, clear, changed, save, places, sets, tags, tagById, onCreateTag, reloadTags,
+  scope, title, source, whole, rows: everything, view, set, clear, changed, save, places, sets, tags, tagById, reloadTags,
   game, stamp, empty, onPick, extra, onUpdate, showToast, onShowCopy, onProposeTrade, onViewTrade,
 }) {
   const { t } = useT();
@@ -45,7 +45,6 @@ export default function CopyList({
   const beside = useMediaQuery('(min-width: 820px)');
   const [opened, setOpened] = useState(null); // the tile whose panel is open
   const [filtering, setFiltering] = useState(false);
-  const [dialog, setDialog] = useState(null); // 'edit' or 'sell': the copies chosen
   const refresh = () => { onUpdate(); refetch(); };
 
   // ---------------------------------------------------------------- which copies
@@ -99,8 +98,14 @@ export default function CopyList({
       onUpdate();
     },
   });
-  const { selectMode, setSelectMode, selectedIds, setSelectedIds, toggleMany, clearSelection, exitSelectMode, pressHandlers, longPressFired } = picks;
-  const chosenRows = useMemo(() => (dialog === 'edit' ? rows.filter(item => selectedIds.has(item.entry_id)) : []), [dialog, rows, selectedIds]);
+  const filing = places.length > 0 && kind !== 'unsorted';
+  const { selectMode, setSelectMode, selectedIds, setSelectedIds, toggleMany, exitSelectMode, pressHandlers, longPressFired } = picks;
+  const spares = useMemo(() => {
+    if (!selectMode) return [];
+    const spare = spareCopyIds(all, playsetFor);
+    return rows.filter(item => spare.has(item.entry_id));
+  }, [selectMode, all, rows]);
+  const pickToo = (list) => setSelectedIds(prev => new Set([...prev, ...list.map(item => item.entry_id)]));
 
   // ---------------------------------------------------------------- one copy, or one stack
 
@@ -222,10 +227,9 @@ export default function CopyList({
 
   const chosenOf = (item) => idsOf(item).reduce((n, x) => n + (selectedIds.has(x) ? 1 : 0), 0);
   const renderTile = useCallback((item) => (
-    <CollectionTile key={item.entry_id} item={item} open={item.entry_id === openId} selectedCount={chosenOf(item)} selectMode={selectMode} onActivate={activate} onStep={step} pressHandlers={pressHandlers}
-      tagColors={(item.tag_ids || []).map(x => tagById.get(x)?.color).filter(Boolean).join(',') || null} t={t} />
+    <CollectionTile key={item.entry_id} item={item} open={item.entry_id === openId} selectedCount={chosenOf(item)} selectMode={selectMode} filing={filing} onActivate={activate} onStep={step} pressHandlers={pressHandlers} t={t} />
   // eslint-disable-next-line react-hooks/exhaustive-deps -- chosenOf reads selectedIds, listed
-  ), [selectedIds, selectMode, activate, step, pressHandlers, tagById, openId, t]);
+  ), [selectedIds, selectMode, filing, activate, step, pressHandlers, openId, t]);
   const renderRow = useCallback((item) => (
     <CollectionRow key={item.entry_id} item={item} open={item.entry_id === openId} selectedCount={chosenOf(item)} place={placeOf(item)} selectMode={selectMode} onActivate={activate} onQuantity={setCount} pressHandlers={pressHandlers} t={t} />
   // eslint-disable-next-line react-hooks/exhaustive-deps -- chosenOf reads selectedIds, listed
@@ -255,9 +259,13 @@ export default function CopyList({
     </div>
   );
   const choose = (
-    <button type="button" className="finder-chip" aria-pressed={selectMode} title={t('collection.selectHint')}
-      onClick={() => { setFiltering(false); if (selectMode) exitSelectMode(); else setSelectMode(true); }}>
-      <MousePointerClick size={16} aria-hidden="true" /> {t(selectMode ? 'bulk.done' : 'collection.select')}
+    <button type="button" className="finder-chip" title={t('collection.selectHint')} onClick={() => { setFiltering(false); setOpened(null); setSelectMode(true); }}>
+      <MousePointerClick size={16} aria-hidden="true" /> {t('collection.select')}
+    </button>
+  );
+  const filter = (
+    <button type="button" className="finder-chip" aria-pressed={on > 0 || (filtering && !phone)} aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>
+      <ListFilter size={16} aria-hidden="true" /> {t('cards.filter')}{on > 0 && <b>{formatCount(on)}</b>}
     </button>
   );
   const asks = (on > 0 || changed) && (
@@ -279,15 +287,20 @@ export default function CopyList({
   return (
     <div className={`cards-split${opened && beside ? ' has-panel' : ''}`}>
       <div>
-      <CardsHead title={title} about={about} onPick={onPick}>
-        {!(phone && kind === 'unsorted') && extra}
-        <button type="button" className="finder-chip" aria-pressed={on > 0 || (filtering && !phone)} aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>
-          <ListFilter size={16} aria-hidden="true" /> {t('cards.filter')}{on > 0 && <b>{formatCount(on)}</b>}
-        </button>
-        {sort}
-        {!phone && look}
-        {!phone && choose}
-      </CardsHead>
+      {selectMode ? (
+        <SelectHead count={selectedIds.size} total={rows.length} of={here.length} onAll={() => pickToo(rows)} onDone={exitSelectMode}>
+          {filter}
+          {spares.length > 0 && <button type="button" className="finder-link" title={t('collection.sparesOnlyHint')} onClick={() => pickToo(spares)}>{t('bulk.selectSpares')}</button>}
+        </SelectHead>
+      ) : (
+        <CardsHead title={title} about={about} onPick={onPick}>
+          {!(phone && kind === 'unsorted') && extra}
+          {filter}
+          {sort}
+          {!phone && look}
+          {!phone && choose}
+        </CardsHead>
+      )}
 
       {phone && kind === 'unsorted' && extra && <div className="cards-below">{extra}</div>}
       {!filtering && asks}
@@ -305,7 +318,7 @@ export default function CopyList({
             <button type="button" className="finder-tool" onClick={() => setFiltering(false)} aria-label={t('common.close')}><X size={20} aria-hidden="true" /></button>
           </div>
           <div className="find-sheet-body">
-            <div className="find-tools">{look}{choose}</div>
+            <div className="find-tools">{look}{!selectMode && choose}</div>
             {filters}
             {asks}
           </div>
@@ -314,8 +327,7 @@ export default function CopyList({
       )}
 
       {selectMode && (
-        <CopyBar picks={picks} rows={rows} all={all} places={places} game={game} stamp={stamp} showToast={showToast}
-          onEdit={() => setDialog('edit')} onSell={() => setDialog('sell')} onChanged={refresh} />
+        <CopyBar picks={picks} rows={all} places={places} game={game} stamp={stamp} showToast={showToast} onChanged={() => { refresh(); reloadTags(); }} />
       )}
 
       {loading ? <div key="wait" className="spinner" /> : tiles.length === 0 ? (
@@ -355,14 +367,6 @@ export default function CopyList({
           onClose={close} onChanged={refresh} showToast={showToast}
           onViewStorage={(card) => { setOpened(null); onShowCopy(card); }} onProposeTrade={onProposeTrade} onViewTrade={onViewTrade}
         />
-      )}
-      {dialog === 'edit' && (
-        <BulkEditDialog rows={chosenRows} locations={places} tags={tags} onCreateTag={onCreateTag} showToast={showToast} onClose={() => setDialog(null)}
-          onApplied={(result) => { if (!result?.undone) clearSelection(); refresh(); reloadTags(); }} />
-      )}
-      {dialog === 'sell' && (
-        <SellCopiesDialog entryIds={[...selectedIds]} showToast={showToast} onClose={() => setDialog(null)}
-          onDone={(result) => { if (!result?.undone) clearSelection(); refresh(); }} />
       )}
     </div>
   );

@@ -191,7 +191,7 @@ function CardsPage({ active = true, ask = null, onAsked, statsTrigger, onUpdate,
       <CopyList
         key={at || 'all'} scope={scope} title={own?.name ?? (kind === 'tag' ? tag?.name : t(`cards.${kind}`))} source={source} whole={whole} rows={rows}
         view={view} set={set} clear={clear} save={<SaveView view={viewToSave(view, scope)} own={changed ? own : null} onSaved={onViewSaved} showToast={showToast} />} changed={changed}
-        places={places} sets={sets} tags={tags} tagById={tagById} onCreateTag={createTag} reloadTags={reloadTags} game={game} stamp={stamp}
+        places={places} sets={sets} tags={tags} tagById={tagById} reloadTags={reloadTags} game={game} stamp={stamp}
         empty={<EmptyCards game={game} other={other} nav={nav} />} onPick={onPick} extra={extra}
         onUpdate={onUpdate} showToast={showToast} onShowCopy={nav.showCopy} onProposeTrade={onProposeTrade} onViewTrade={onViewTrade}
       />

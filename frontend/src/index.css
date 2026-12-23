@@ -1862,19 +1862,6 @@ button, input, select, textarea {
   }
 }
 
-.bulk-action-bar {
-  padding: 0.75rem 1rem;
-}
-
-@media (max-width: 768px) {
-  .bulk-action-bar {
-    padding: 0.5rem 0.6rem !important;
-    gap: 0.35rem !important;
-    max-height: 40vh !important;
-    overflow-y: auto !important;
-  }
-}
-
 /* Double Page Binder Layout Styles */
 .binder-page-container {
   display: flex;
@@ -2068,7 +2055,7 @@ button, input, select, textarea {
   grid-template-columns: 1fr 420px;
   gap: 1.25rem;
   min-height: 70vh;
-  overflow-x: hidden;
+  overflow-x: clip; /* not hidden: the pane switch sticks to the page, not to this */
 }
 
 @media (max-width: 1024px) {

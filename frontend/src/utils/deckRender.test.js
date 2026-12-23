@@ -291,13 +291,13 @@ test('ContainerList names the kebab button and translates the container type', a
     compartments: [], cardsByCompartment: new Map(), cardsInActiveLocation: [], shownCards: [],
     isBinderType: true, isCustom: false, filingMode: false, moveMode: false, setMoveMode: noop, setPickedEntryId: noop,
     containerViewMode: 'layout', setContainerViewMode: noop, viewMode: 'layout', containerCardScale: 1, setContainerCardScale: noop,
-    storage: { selectMode: true, selectedIds: new Set([1]), setSelectMode: noop, exitSelectMode: noop, setSelectedIds: noop, runBulk: noop },
+    storage: { selectMode: true, selectedIds: new Set([1]), setSelectMode: noop, exitSelectMode: noop, clearSelection: noop, setSelectedIds: noop, runBulk: noop },
     setShowCreate: noop, handleContainerImportFile: noop, handleToggleContainerLock: noop, handleAddCompartment: noop, handleRemoveCompartment: noop,
     startResort: noop, openContainerSettings: noop, handleDeleteLocation: noop,
   });
   const shown = text(html);
   assert.match(html, /aria-label="Container actions"/);
   assert.match(shown, /Main \(Toploader Binder\)/);
-  assert.match(shown, /1 selected/);
-  assert.match(shown, /Select all \(0\)/);
+  assert.match(shown, /1 of 0 chosen/);
+  assert.match(shown, /All 0/);
 });

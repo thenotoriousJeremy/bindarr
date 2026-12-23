@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EMPTY_FORM, changesFromForm, formProblem, previewEdit, selectionOptions, singleCardOf } from './bulkEdit.js';
+import { EMPTY_FORM, changesFromForm, flagNow, flagPressed, formProblem, previewEdit, selectionOptions, singleCardOf } from './bulkEdit.js';
 
 const row = (entry_id, extra = {}) => ({
   entry_id, card_id: 'mtg-a', name: 'Sol Ring', game: 'mtg', condition: 'Near Mint', printing: 'Normal', language: 'English',
@@ -13,21 +13,34 @@ test('an untouched form changes nothing', () => {
 
 test('each field becomes what the edit endpoint takes', () => {
   const changes = changesFromForm({
-    ...EMPTY_FORM, condition: 'Lightly Played', printing: 'Holofoil', paidMode: 'set', paid: '2.50', valueMode: 'clear',
-    notesMode: 'append', notes: 'binder 2', trade: 'yes', proxy: 'no', location: 'unsorted', tagsAdd: [3], grading: 'raw',
+    ...EMPTY_FORM, condition: 'Lightly Played', printing: 'Holofoil', paid: '2.50', valueMode: 'market',
+    notes: 'binder 2', flags: { is_trade: true, proxy: false }, tagsAdd: [3], grader: 'Raw', grade: '9',
   });
   assert.deepEqual(changes, {
     condition: 'Lightly Played', printing: 'Holofoil', purchase_price: 2.5, market_value: null,
-    notes: { mode: 'append', text: 'binder 2' }, is_trade: true, proxy: false, location_id: null, tags_add: [3], grader: 'Raw',
+    notes: { mode: 'append', text: 'binder 2' }, is_trade: true, proxy: false, tags_add: [3], grader: 'Raw',
   });
-  assert.equal(changesFromForm({ ...EMPTY_FORM, notesMode: 'append', notes: '  ' }), null, 'an empty line adds nothing');
-  assert.deepEqual(changesFromForm({ ...EMPTY_FORM, location: '7' }), { location_id: 7 });
+  assert.equal(changesFromForm({ ...EMPTY_FORM, notes: '  ' }), null, 'an empty line adds nothing');
+  assert.deepEqual(changesFromForm({ ...EMPTY_FORM, notesMode: 'replace' }), { notes: { mode: 'replace', text: '' } }, 'nothing in place of the notes');
+  assert.deepEqual(changesFromForm({ ...EMPTY_FORM, paid: '30', paidMode: 'weighted' }), { purchase_split: { total: 30, method: 'weighted' } });
+  assert.equal(changesFromForm({ ...EMPTY_FORM, paidMode: 'equal' }), null, 'no amount yet');
+  assert.deepEqual(changesFromForm({ ...EMPTY_FORM, paid: '30', paidMode: 'none' }), { purchase_price: null });
+});
+
+test('a tick shows what the copies have, and changes only what is pressed', () => {
+  const rows = [row(1, { is_trade: 1 }), row(2)];
+  assert.equal(flagNow(rows, EMPTY_FORM, 'is_trade'), null, 'one of the two');
+  const on = { ...EMPTY_FORM, ...flagPressed(rows, EMPTY_FORM, 'is_trade') };
+  assert.deepEqual(on.flags, { is_trade: true });
+  assert.deepEqual(flagPressed(rows, on, 'is_trade').flags, { is_trade: false });
+  const loved = { ...EMPTY_FORM, ...flagPressed(rows, EMPTY_FORM, 'favorite') };
+  assert.deepEqual(flagPressed(rows, loved, 'favorite').flags, {}, 'pressed twice, it is as it was');
 });
 
 test('a price that is not a number of 0 or more is a problem', () => {
-  assert.equal(formProblem({ ...EMPTY_FORM, paidMode: 'set', paid: '-1' }), 'paid');
-  assert.equal(formProblem({ ...EMPTY_FORM, valueMode: 'set', value: '' }), 'value');
-  assert.equal(formProblem({ ...EMPTY_FORM, paidMode: 'set', paid: '0' }), null);
+  assert.equal(formProblem({ ...EMPTY_FORM, paid: '-1' }), 'paid');
+  assert.equal(formProblem({ ...EMPTY_FORM, value: '-0.5' }), 'value');
+  assert.equal(formProblem({ ...EMPTY_FORM, paidMode: 'equal', paid: '0' }), null);
 });
 
 test('the preview counts what will change and what will be skipped', () => {

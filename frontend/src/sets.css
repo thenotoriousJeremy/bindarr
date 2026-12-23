@@ -233,14 +233,6 @@
   min-height: 36px;
 }
 
-.set-bar {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.3rem 0.6rem;
-  font-size: 0.72rem;
-}
-
 .set-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));

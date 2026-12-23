@@ -1,10 +1,11 @@
-import { memo, useCallback, useState, Suspense } from 'react';
+import { memo, useCallback, useState, Suspense, useEffect } from 'react';
 import { DndContext, DragOverlay, pointerWithin } from '@dnd-kit/core';
 import { X, Lock, Plus } from 'lucide-react';
 import OpenedCard from './finder/OpenedCard';
 import MixedBar from './MixedBar';
 import { isOffline } from '../utils/offline';
 import { useMultiSelect } from '../utils/useMultiSelect';
+import { useStableHandlers } from '../utils/useStableCallback';
 import { isBinderType as computeIsBinder } from '../utils/cardOptions';
 import { displayName } from '../utils/languages';
 import { useCurrentGame } from '../utils/currentGame';
@@ -75,6 +76,13 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
     guard: () => selectedLoc?.locked ? t('loc.lockedModifyCards') : null,
     onChanged: () => { storage.exitSelectMode(); refreshAll(); notifyChanged(); },
   });
+
+  // Picked in one place at a time: the container or the pile, and on a phone the one shown.
+  const { exitSelectMode: leaveContainer, selectMode: picksContainer } = storage;
+  const { exitUnsortedSelectMode: leaveUnsorted } = unsorted;
+  const leave = useStableHandlers({ leaveContainer, leaveUnsorted });
+  useEffect(() => { if (picksContainer) leave.leaveUnsorted(); }, [picksContainer, leave]);
+  useEffect(() => { if (unsortedSelectMode) leave.leaveContainer(); }, [unsortedSelectMode, leave]);
 
   const [openedCard, setOpenedCard] = useState(null);
   const openCard = useCallback((card) => setOpenedCard(isOffline() ? { rows: [card] } : { entries: card.member_ids || [card.entry_id] }), []);

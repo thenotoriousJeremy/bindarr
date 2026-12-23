@@ -34,11 +34,6 @@
   gap: 1.5rem;
 }
 
-.cards-page .is-open .tcg-card-inner {
-  outline: 3px solid var(--accent-blue);
-  outline-offset: 2px;
-}
-
 .copy-table tr.is-open {
   background: var(--surface-3);
 }

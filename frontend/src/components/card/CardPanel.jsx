@@ -238,7 +238,7 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
         <div className="card-about">
           {!phone && <h2>{name}</h2>}
           <p>{shown.set_name}{setReference(shown) ? `, ${setReference(shown)}` : ''}</p>
-          <strong><Price value={price} currency={shown.price_currency} /></strong>
+          {price > 0 && <strong><Price value={price} currency={shown.price_currency} /></strong>}
           {movedText && <p className={`card-moved ${moved > 0 ? 'home-up' : 'home-down'}`}>{moved > 0 ? <TrendingUp size={16} aria-hidden="true" /> : <TrendingDown size={16} aria-hidden="true" />} {movedText}</p>}
           {owned && (
             <div className="card-marks">

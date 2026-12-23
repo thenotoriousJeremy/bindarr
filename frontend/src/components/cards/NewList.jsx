@@ -6,8 +6,9 @@ import { failureText } from '../../utils/apiError';
 import { currentGame } from '../../utils/currentGame';
 import { useT } from '../../utils/i18n';
 
-// A name, and the list is there: of the game the app is in, or made in All games of any.
-export default function NewList({ onMade, onClose, showToast }) {
+// A name, and the list is there: of `game`, or the one the app is in, or made in All games
+// of any.
+export default function NewList({ game, onMade, onClose, showToast }) {
   const { t } = useT();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -16,7 +17,7 @@ export default function NewList({ onMade, onClose, showToast }) {
     if (!name.trim() || busy) return;
     setBusy(true);
     try {
-      const { data } = await sendJson('/api/lists', 'POST', { name: name.trim(), game: currentGame() || null });
+      const { data } = await sendJson('/api/lists', 'POST', { name: name.trim(), game: game || currentGame() || null });
       onMade(data);
     } catch (err) {
       showToast(failureText(t, err, 'lists.errCreate'));

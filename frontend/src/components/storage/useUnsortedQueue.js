@@ -12,26 +12,24 @@ export default function useUnsortedQueue({ allCards, selectedLoc, setsList, show
   const [unsortedSearch, setUnsortedSearch] = useState('');
   const [unsortedSort, setUnsortedSort] = useState('scanned-desc');
   const [unsortedViewMode, setUnsortedViewMode] = useState('grid'); // 'grid' | 'detail'
-  const [unsortedBulkLocation, setUnsortedBulkLocation] = useState('');
 
-  const {
-    selectMode: unsortedSelectMode,
-    setSelectMode: setUnsortedSelectMode,
-    selectedIds: unsortedSelectedIds,
-    setSelectedIds: setUnsortedSelectedIds,
-    toggleSelect: toggleUnsortedSelect,
-    clearSelection: clearUnsortedSelection,
-    exitSelectMode: exitUnsortedSelectMode,
-    pressHandlers: unsortedPressHandlers,
-    longPressFired: unsortedLongPressFired,
-    runBulk: runUnsortedBulk,
-  } = useMultiSelect({
+  const unsortedPicks = useMultiSelect({
     showToast,
     onChanged: () => {
       notifyChanged();
       refreshAll();
     }
   });
+  const {
+    selectMode: unsortedSelectMode,
+    setSelectMode: setUnsortedSelectMode,
+    selectedIds: unsortedSelectedIds,
+    setSelectedIds: setUnsortedSelectedIds,
+    toggleSelect: toggleUnsortedSelect,
+    exitSelectMode: exitUnsortedSelectMode,
+    pressHandlers: unsortedPressHandlers,
+    longPressFired: unsortedLongPressFired,
+  } = unsortedPicks;
 
   const unsortedCards = useMemo(() => {
     let cards = allCards.filter(c => !c.location_id && isShown(c.game || LEGACY_GAME) && (
@@ -40,16 +38,17 @@ export default function useUnsortedQueue({ allCards, selectedLoc, setsList, show
     ));
     return sortCardsByOrder([...cards], unsortedSort, selectedLoc?.foil_sorting, setsList);
   }, [allCards, isShown, unsortedSearch, unsortedSort, selectedLoc, setsList]);
+  // The whole pile: what is picked stays picked while the search narrows what is shown.
+  const unsortedPile = useMemo(() => allCards.filter(c => !c.location_id && isShown(c.game || LEGACY_GAME)), [allCards, isShown]);
   // For locating a card the windowed queue has not mounted (see the focus effect).
   const unsortedGridRef = useRef(null);
   const unsortedCardsRef = useRef(unsortedCards);
   unsortedCardsRef.current = unsortedCards;
 
   return {
-  unsortedCards, unsortedGridRef, unsortedCardsRef, unsortedSearch, setUnsortedSearch,
+  unsortedCards, unsortedPile, unsortedGridRef, unsortedCardsRef, unsortedSearch, setUnsortedSearch,
   unsortedSort, setUnsortedSort, unsortedViewMode, setUnsortedViewMode, unsortedSelectMode,
   setUnsortedSelectMode, exitUnsortedSelectMode, unsortedSelectedIds, setUnsortedSelectedIds,
-  toggleUnsortedSelect, clearUnsortedSelection, unsortedPressHandlers, unsortedLongPressFired,
-  runUnsortedBulk, unsortedBulkLocation, setUnsortedBulkLocation,
+  toggleUnsortedSelect, unsortedPicks, unsortedPressHandlers, unsortedLongPressFired,
   };
 }

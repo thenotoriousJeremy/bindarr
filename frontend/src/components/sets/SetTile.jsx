@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import CardImage from '../CardImage';
 import Price from '../Price';
+import { PickBox } from '../SelectionBar';
 import WishlistHeart from '../WishlistHeart';
 import { printingLabel, printingShort } from '../../utils/cardOptions';
 import { usualFinish } from '../../utils/addFlow';
@@ -40,6 +41,7 @@ export default memo(function SetTile({ card, variants, phone, selecting, selecte
     <li className={`find-tile set-tile${card.owned > 0 ? '' : ' is-missing'}${selected ? ' is-picked' : ''}`}>
       <button type="button" className="find-tile-open" aria-pressed={selecting ? selected : undefined} onClick={() => onOpen(card)}>
         <CardImage card={card} alt="" loading="lazy" draggable={false} />
+        {selecting && <PickBox on={selected} />}
         <b>{name}</b>
         <span className="find-tile-line"><span>{card.number && `#${card.number}`}</span>{card.price != null && <b><Price value={card.price} currency={card.price_currency} /></b>}</span>
       </button>

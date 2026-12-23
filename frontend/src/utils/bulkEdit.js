@@ -5,22 +5,34 @@ import { getPrintings } from './cardOptions.js';
 import { getLanguageNamesForGame } from './languages.js';
 import { addedAtFromInput } from './addedAt.js';
 
-// The form as it starts: every field "leave as is".
+// The form as it starts, with nothing filled in: every copy keeps what it has.
 export const EMPTY_FORM = Object.freeze({
   condition: '', printing: '', language: '',
-  paidMode: 'leave', paid: '',
-  valueMode: 'leave', value: '',
-  notesMode: 'leave', notes: '',
-  trade: 'leave', favorite: 'leave',
-  signed: 'leave', altered: 'leave', misprint: 'leave', proxy: 'leave',
+  paidMode: 'each', paid: '',      // each, or in all: 'weighted' (by worth) or 'equal'; 'none' clears it
+  valueMode: 'set', value: '',     // or 'market', the market price again
+  notesMode: 'append', notes: '',  // or 'replace', where nothing written leaves no note
+  flags: {},                       // { is_trade: true, … }, the ones that were changed
   addedAt: '',
-  location: 'leave',
   tagsAdd: [], tagsRemove: [],
-  grading: 'leave', grader: 'PSA', grade: '',
+  grader: '', grade: '',
   version: null,
 });
 
-const FLAGS = ['signed', 'altered', 'misprint', 'proxy'];
+// What the copies have of a flag as the form stands: true, false, or null where they differ.
+export function flagNow(rows, form, flag) {
+  if (flag in form.flags) return form.flags[flag];
+  const on = rows.filter(row => Number(row[flag])).length;
+  return on === rows.length ? true : on ? null : false;
+}
+
+// The form after a flag was pressed. Back to what every copy has, it changes nothing.
+export function flagPressed(rows, form, flag) {
+  const flags = { ...form.flags };
+  delete flags[flag];
+  const next = !flagNow(rows, form, flag);
+  if (flagNow(rows, { flags }, flag) !== next) flags[flag] = next;
+  return { flags };
+}
 
 // `changes` for the server, or null when the form changes nothing.
 export function changesFromForm(form) {
@@ -28,27 +40,22 @@ export function changesFromForm(form) {
   if (form.condition) out.condition = form.condition;
   if (form.printing) out.printing = form.printing;
   if (form.language) out.language = form.language;
-  if (form.paidMode === 'set' && form.paid !== '') out.purchase_price = Number(form.paid);
-  if (form.paidMode === 'clear') out.purchase_price = null;
+  if (form.paidMode === 'none') out.purchase_price = null;
+  else if (form.paid !== '' && form.paidMode === 'each') out.purchase_price = Number(form.paid);
+  else if (form.paid !== '') out.purchase_split = { total: Number(form.paid), method: form.paidMode };
   if (form.valueMode === 'set' && form.value !== '') out.market_value = Number(form.value);
-  if (form.valueMode === 'clear') out.market_value = null;
+  if (form.valueMode === 'market') out.market_value = null;
   if (form.notesMode === 'replace') out.notes = { mode: 'replace', text: form.notes };
   if (form.notesMode === 'append' && form.notes.trim()) out.notes = { mode: 'append', text: form.notes };
-  if (form.trade !== 'leave') out.is_trade = form.trade === 'yes';
-  if (form.favorite !== 'leave') out.favorite = form.favorite === 'yes';
-  for (const flag of FLAGS) if (form[flag] !== 'leave') out[flag] = form[flag] === 'yes';
+  Object.assign(out, form.flags);
   if (form.addedAt) {
     const when = addedAtFromInput(form.addedAt);
     if (when) out.added_at = when;
   }
-  if (form.location !== 'leave') out.location_id = form.location === 'unsorted' ? null : Number(form.location);
   if (form.tagsAdd.length) out.tags_add = form.tagsAdd;
   if (form.tagsRemove.length) out.tags_remove = form.tagsRemove;
-  if (form.grading === 'raw') out.grader = 'Raw';
-  if (form.grading === 'set') {
-    out.grader = form.grader;
-    if (form.grade !== '') out.grade = Number(form.grade);
-  }
+  if (form.grader) out.grader = form.grader;
+  if (form.grader && form.grader !== 'Raw' && form.grade !== '') out.grade = Number(form.grade);
   if (form.version) out.card_id = form.version.id;
   return Object.keys(out).length ? out : null;
 }
@@ -56,8 +63,8 @@ export function changesFromForm(form) {
 // Whether the form is something the server will refuse: a price that is not a
 // number of 0 or more. Returns the field at fault or null.
 export function formProblem(form) {
-  const bad = (v) => v === '' || !Number.isFinite(Number(v)) || Number(v) < 0;
-  if (form.paidMode === 'set' && bad(form.paid)) return 'paid';
+  const bad = (v) => v !== '' && !(Number(v) >= 0 && Number.isFinite(Number(v)));
+  if (form.paidMode !== 'none' && bad(form.paid)) return 'paid';
   if (form.valueMode === 'set' && bad(form.value)) return 'value';
   return null;
 }
@@ -91,12 +98,11 @@ export function previewEdit(rows, changes, { version = null } = {}) {
       else differs = true;
     }
     for (const [field, value] of Object.entries(changes)) {
-      if (['printing', 'language', 'card_id', 'tags_add', 'tags_remove', 'notes', 'location_id'].includes(field)) continue;
+      if (['printing', 'language', 'card_id', 'tags_add', 'tags_remove', 'notes', 'purchase_split'].includes(field)) continue;
       const have = row[field];
       if (typeof value === 'boolean' ? Number(have || 0) !== (value ? 1 : 0) : String(have ?? '') !== String(value ?? '')) differs = true;
     }
-    if (changes.notes) differs = true;
-    if (changes.location_id !== undefined && (row.location_id ?? null) !== changes.location_id) differs = true;
+    if (changes.notes || changes.purchase_split) differs = true;
     if (changes.tags_add && changes.tags_add.some(id => !(row.tag_ids || []).includes(id))) differs = true;
     if (changes.tags_remove && changes.tags_remove.some(id => (row.tag_ids || []).includes(id))) differs = true;
     if (differs) changing++;

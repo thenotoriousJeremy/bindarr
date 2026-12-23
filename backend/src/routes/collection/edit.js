@@ -11,6 +11,9 @@
 //   condition, printing, language          as the single edit takes them
 //   card_id                                 another printing of the same card
 //   purchase_price                          a number, or null to clear it
+//   purchase_split                          { total, method: 'weighted' | 'equal' }: what
+//                                           they cost together, shared out by what each
+//                                           card is worth or evenly
 //   notes                                   { mode: 'replace' | 'append', text }
 //   is_trade, favorite, signed, altered, misprint, proxy   true / false
 //   added_at                                as readAddedAt reads it
@@ -27,6 +30,7 @@
 const db = require('../../db');
 const languages = require('../../utils/languages');
 const cardApi = require('../../utils/cardApi');
+const { splitPrice } = require('../../utils/splitPrice');
 const tcgdexApi = require('../../tcgdexApi');
 const { rebalanceCompartments } = require('../../utils/compartmentSort');
 const { placeCopies, ownedLocation } = require('../../utils/collectionHelpers');
@@ -69,6 +73,11 @@ function readChanges(raw, { oneCopy }) {
     const price = readPurchasePrice(raw.purchase_price);
     if (price.error) throw refuse(price.error, 'invalid_price');
     out.purchase_price = price.value;
+  }
+  if (raw.purchase_split !== undefined) {
+    const total = readPurchasePrice(raw.purchase_split && raw.purchase_split.total);
+    if (total.error || total.value == null || raw.purchase_price !== undefined) throw refuse(total.error || 'purchase_split needs a total, and no purchase_price beside it', 'invalid_price');
+    out.purchase_split = { total: total.value, method: raw.purchase_split.method === 'equal' ? 'equal' : 'weighted' };
   }
   if (raw.notes !== undefined) {
     const mode = raw.notes && raw.notes.mode === 'append' ? 'append' : 'replace';
@@ -117,7 +126,7 @@ async function ownedRows(ids, userId) {
   const rows = [];
   for (const part of chunks(ids)) {
     rows.push(...await db.all(
-      `SELECT c.*, cc.name AS card_name, cc.printed_name AS card_printed_name, cc.game AS card_game,
+      `SELECT c.*, cc.name AS card_name, cc.printed_name AS card_printed_name, cc.game AS card_game, cc.price_trend AS card_price,
               (SELECT 1 FROM deck_allocations da WHERE da.entry_id = c.id) AS held
          FROM collection c JOIN card_cache cc ON cc.id = c.card_id
         WHERE c.id IN (${holes(part)}) AND c.user_id = ?`,
@@ -201,7 +210,10 @@ async function applyCopyChanges(user, entryIds, rawChanges, { count = null, even
       throw new Refusal(409, certInUseMessage(changes.grading), 'cert_in_use');
     }
 
-    for (const row of rows) {
+    const shares = changes.purchase_split
+      ? splitPrice(rows.map(row => row.card_price || 0), changes.purchase_split.total, changes.purchase_split.method)
+      : null;
+    for (const [at, row] of rows.entries()) {
       const game = row.card_game || row.game;
       const next = {};
       if (changes.condition !== undefined) next.condition = changes.condition;
@@ -225,6 +237,7 @@ async function applyCopyChanges(user, entryIds, rawChanges, { count = null, even
         else skip('other_card');
       }
       if (changes.purchase_price !== undefined) next.purchase_price = changes.purchase_price;
+      if (shares) next.purchase_price = shares[at];
       if (changes.notes) {
         const old = String(row.notes || '');
         next.notes = changes.notes.mode === 'append' && old.trim()

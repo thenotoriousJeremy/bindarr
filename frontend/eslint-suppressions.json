@@ -9,11 +9,6 @@
       "count": 1
     }
   },
-  "src/components/AddToListSelect.jsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "src/components/AdminPanel.jsx": {
     "no-restricted-syntax": {
       "count": 10
@@ -22,11 +17,6 @@
   "src/components/BinderArtworkEditor.jsx": {
     "no-restricted-syntax": {
       "count": 4
-    }
-  },
-  "src/components/BulkEditDialog.jsx": {
-    "no-restricted-syntax": {
-      "count": 1
     }
   },
   "src/components/CardImage.jsx": {
@@ -101,7 +91,7 @@
   },
   "src/utils/listsApi.js": {
     "no-restricted-syntax": {
-      "count": 3
+      "count": 2
     }
   },
   "src/utils/useBinderArt.js": {

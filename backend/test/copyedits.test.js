@@ -175,12 +175,28 @@ async function main() {
   assert.deepStrictEqual(res.body.map(r => r.entry_id), [pika, stack[0]]);
   assert.ok(Array.isArray(res.body[1].tag_ids) && 'market_price' in res.body[1]);
 
+  // What they cost together, shared out in the same edit and taken back with it.
+  {
+    const three = [await copy('mtg-a'), await copy('mtg-a2'), await copy('mtg-b')];
+    const paid = async () => (await db.all(`SELECT purchase_price FROM collection WHERE id IN (${three.join(',')}) ORDER BY id`)).map(r => r.purchase_price);
+    res = await call('POST', '/api/collection/edit', { entry_ids: three, changes: { purchase_split: { total: 12 }, condition: 'Lightly Played' } });
+    assert.strictEqual(res.body.affected, 3, JSON.stringify(res.body));
+    assert.deepStrictEqual(await paid(), [4, 6, 2], 'by what each is worth: 2, 3 and 1');
+    await call('POST', `/api/collection/history/${res.body.batch_id}/undo`);
+    assert.deepStrictEqual(await paid(), [null, null, null]);
+    await call('POST', '/api/collection/edit', { entry_ids: three, changes: { purchase_split: { total: 1, method: 'equal' } } });
+    assert.strictEqual((await paid()).reduce((sum, p) => sum + Math.round(p * 100), 0), 100, 'to the cent');
+  }
+
   // --- 11. Refusals ----------------------------------------------------------------
   for (const [body, code] of [
     [{ entry_ids: [], changes: { condition: 'Near Mint' } }, 'no_entries'],
     [{ entry_ids: [pika], changes: {} }, 'nothing_to_change'],
     [{ entry_ids: [pika], changes: { condition: 'Mint' } }, 'invalid_condition'],
     [{ entry_ids: [stack[0], stack[1]], changes: { grader: 'PSA', grade: 10, cert_number: '123' } }, 'cert_one_copy'],
+    [{ entry_ids: [pika], changes: { purchase_split: { total: -1 } } }, 'invalid_price'],
+    [{ entry_ids: [pika], changes: { purchase_split: {} } }, 'invalid_price'],
+    [{ entry_ids: [pika], changes: { purchase_price: 1, purchase_split: { total: 2 } } }, 'invalid_price'],
     [{ entry_ids: [pika], count: 0, changes: { favorite: true } }, 'invalid_count'],
   ]) {
     res = await call('POST', '/api/collection/edit', body);

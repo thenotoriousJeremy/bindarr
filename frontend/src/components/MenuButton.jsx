@@ -17,7 +17,7 @@ import './MenuButton.css';
 //
 // `groups` is [{ label?, items: [{ key, label, Icon, onSelect, disabled, title, danger }] }].
 export default function MenuButton({
-  label, title = label, groups, note, buttonClassName, children,
+  label, title = label, groups, note, buttonClassName, disabled, children,
   menuClassName = 'kebab-dropdown', itemClassName = 'kebab-item', iconSize = 14,
 }) {
   const [open, setOpen] = useState(false);
@@ -100,6 +100,7 @@ export default function MenuButton({
         ref={buttonRef}
         type="button"
         className={buttonClassName}
+        disabled={disabled}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}

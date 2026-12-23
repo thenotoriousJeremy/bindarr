@@ -7,11 +7,12 @@ import { useCurrentGame } from '../../utils/currentGame';
 import { useFriendsStatus } from '../../utils/useFriendsStatus';
 import ShareDialog from '../friends/ShareDialog';
 import { gameLabel, takesGame } from '../../utils/games';
-import StorageBulkEdit from './StorageBulkEdit';
+import CopyBar from '../cards/CopyBar';
+import { SelectHead } from '../SelectionBar';
 
 // The Storage header: which container is open (and creating/importing one),
 // the view switches, Select / Arrange, and the container's kebab menu. Below it,
-// the bulk bar for cards selected inside the open container. All state that
+// what can be done with cards picked inside the open container. All state that
 // outlives the header stays in LocationManager and comes in as props. `shownCards` are
 // those of the container's cards that are in sight, the ones Select all takes.
 export default function ContainerList({
@@ -171,33 +172,11 @@ export default function ContainerList({
       {sharing && selectedLoc && <ShareDialog location={selectedLoc} onClose={() => setSharing(false)} showToast={showToast} />}
 
       {storage.selectMode && (
-        <div className="glass-panel" style={{ padding: '0.6rem 0.8rem', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', background: 'rgba(255,71,71,0.08)' }}>
-          <span style={{ fontWeight: 800, color: 'var(--text-strong)', fontSize: '0.8rem' }}>{t('bulk.selected', { count: storage.selectedIds.size })}</span>
-          <button className="btn btn-secondary" style={{ fontSize: '0.68rem', padding: '0.25rem 0.5rem' }} onClick={() => storage.setSelectedIds(new Set(shownCards.map(c => c.entry_id)))}>{t('bulk.selectAll', { count: shownCards.length })}</button>
-          <button className="btn btn-secondary" style={{ fontSize: '0.68rem', padding: '0.25rem 0.5rem' }} onClick={() => storage.setSelectedIds(new Set())}>{t('bulk.clear')}</button>
-          <div style={{ width: '1px', height: '20px', background: 'var(--border-glass)' }} />
-          <button
-            className="btn btn-primary"
-            style={{ fontSize: '0.68rem', padding: '0.25rem 0.6rem' }}
-            disabled={!storage.selectedIds.size}
-            onClick={() => storage.runBulk('move', null, t('loc.confirmRemoveFromStorage', { count: storage.selectedIds.size }))}
-          >
-            {t('loc.removeFromStorage')}
-          </button>
-          {onBulkEdited && (
-            <StorageBulkEdit rows={cardsInActiveLocation.filter(c => storage.selectedIds.has(c.entry_id))} locations={locations}
-              onDone={onBulkEdited} showToast={showToast} style={{ fontSize: '0.68rem', padding: '0.25rem 0.6rem' }} />
-          )}
-          <button
-            className="btn btn-danger"
-            style={{ fontSize: '0.68rem', padding: '0.25rem 0.6rem' }}
-            disabled={!storage.selectedIds.size}
-            onClick={() => storage.runBulk('delete', null, t('loc.confirmDeleteFromCollection', { count: storage.selectedIds.size }))}
-          >
-            {t('common.delete')}
-          </button>
-          <button className="btn btn-secondary" style={{ fontSize: '0.68rem', padding: '0.25rem 0.5rem', marginLeft: 'auto' }} onClick={storage.exitSelectMode}>{t('bulk.done')}</button>
-        </div>
+        <>
+          <SelectHead small count={storage.selectedIds.size} total={shownCards.length}
+            onAll={() => storage.setSelectedIds(new Set(shownCards.map(c => c.entry_id)))} />
+          <CopyBar picks={storage} rows={cardsInActiveLocation} places={locations} here={activeLocationId} game={game} showToast={showToast} onChanged={onBulkEdited} />
+        </>
       )}
     </>
   );
