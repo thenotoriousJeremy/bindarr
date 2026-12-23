@@ -3493,7 +3493,7 @@
   "look.gameHint": "Changes when you change game",
   "look.plain": "Keep it plain",
   "look.plainHint": "Light, dark, or like your device",
-  "look.one": "One look for all",
+  "look.forAll": "One look for all",
   "look.oneHint": "Any of the {count}",
   "look.yourGames": "Your games",
   "look.own": "{look}, its own look",
