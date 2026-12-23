@@ -48,7 +48,7 @@ test('choices made before the account kept any are offered to it once', () => {
   setGameEnabled('mtg', false);
   store.set('bindarr_currency', 'JPY');
   const { push, gamesChanged, currencyChanged } = applyUiPrefs(ash(null));
-  assert.deepEqual(push, { hidden_games: ['mtg'], shown_games: [], currency: 'JPY' });
+  assert.deepEqual(push, { hidden_games: ['mtg'], shown_games: ['pokemon', 'lorcana'], currency: 'JPY' });
   assert.equal(gamesChanged || currencyChanged, false);
   assert.equal(applyUiPrefs(ash(push)).push, null);
 });
@@ -57,13 +57,22 @@ test('a key the account lacks is offered, the rest come from it', () => {
   store.set('bindarr_currency', 'JPY');
   setGameEnabled('mtg', false);
   const { push } = applyUiPrefs(ash({ currency: 'EUR' }));
-  assert.deepEqual(push, { hidden_games: ['mtg'], shown_games: [] });
+  assert.deepEqual(push, { hidden_games: ['mtg'], shown_games: ['pokemon', 'lorcana'] });
   assert.equal(getCurrency(), 'EUR');
 });
 
 test('nothing stored and nothing on the account: nothing happens', () => {
   assert.deepEqual(applyUiPrefs(ash(null)), { gamesChanged: false, currencyChanged: false, push: null });
   assert.deepEqual(storedPrefs(), {});
+});
+
+test('until they choose, a member sees the games they have cards of', () => {
+  const result = applyUiPrefs({ ...ash(null), owned_games: ['mtg'] });
+  assert.ok(result.gamesChanged);
+  assert.equal(result.push, null, 'not a choice, so not saved as one');
+  assert.deepEqual(enabledGames(), ['mtg']);
+  applyUiPrefs({ ...misty(null), owned_games: [] });
+  assert.ok(enabledGames().length > 1, 'the next account has its own');
 });
 
 test('an older server (no ui_prefs) leaves the browser alone', async () => {

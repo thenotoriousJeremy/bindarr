@@ -68,6 +68,7 @@ release also carries fuller notes on its
 - **The scanner's settings are one panel.** Camera, zoom, brightness, sets and language are in it, Scan Detail is Quick or Careful, and what tunes the detection is folded away. A scan counts against a limit of its own, so a long session no longer runs into the one for searches.
 - **The search box and + Add stay in sight** while you scroll, and the tabs have a row of their own under them.
 - **Bindarr opens in the game you used last**, on all your devices, instead of a default game from Settings.
+- **Only the games you have cards of are shown**, until you choose. With no cards yet it is the four best known ones, as before. A game shows up by itself when its first card comes in, and **Choose games** turns any of them on or off.
 - **A new binder or box is for the game you are in**, unless you let other games in. The ones you have stay as they are.
 - **The games shown, the game used last and the currency follow your account** ([#220](https://github.com/thenotoriousJeremy/bindarr/issues/220)). They were kept in the browser, so another device, or a browser that clears its storage, started from the defaults again. The first sign-in after the update saves what that browser has.
 - **Members are told who can add a card's picture** ([#218](https://github.com/thenotoriousJeremy/bindarr/issues/218)). A card with no picture says an admin can add one, where the button used to be missing without a word.

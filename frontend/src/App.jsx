@@ -17,8 +17,9 @@ import { forgetRecent } from './utils/finder';
 import { useT } from './utils/i18n';
 import { useStableCallback, useStableHandlers } from './utils/useStableCallback';
 import { clearApiCache } from './utils/useApi';
-import { isAbortError } from './utils/request';
+import { fetchJson, isAbortError } from './utils/request';
 import { isNative, isDeviceMode, setDeviceMode, getServerUrl } from './apiBase';
+import { addOwnedGames } from './utils/games';
 import { applyUiPrefs, saveUiPrefs, storedPrefs } from './utils/uiPrefs';
 import { getCurrency } from './utils/formatPrice';
 import { offersTradeShortcuts } from './utils/tradeAccess';
@@ -704,6 +705,16 @@ function App() {
       .catch(() => { /* offline or server down: the stored copy stands */ });
     return () => { cancelled = true; };
   }, [token, applyAccountPrefs]);
+
+  // Cards were added or changed: a game that is new to the collection is shown.
+  useEffect(() => {
+    if (!token || !statsTrigger) return undefined;
+    const stop = new AbortController();
+    fetchJson('/api/auth/me', { signal: stop.signal })
+      .then(({ data }) => { if (!stop.signal.aborted) addOwnedGames(data?.user?.owned_games); })
+      .catch(() => { /* offline, or changed again meanwhile: the next answer says */ });
+    return () => stop.abort();
+  }, [token, statsTrigger]);
 
   // Pointer-reactive foil: one delegated listener drives --px/--py (0-100%) on
   // whichever card the pointer is over, so the holo/reverse-holo rainbow tracks
