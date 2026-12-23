@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useT } from '../utils/i18n';
 import { failureText } from '../utils/apiError';
 import { sendJson } from '../utils/request';
+import { historyUndo, undoToast } from '../utils/undo';
 import { currencySymbol, priceText } from '../utils/formatPrice';
 
 // Distribute a total price paid (a pack/deck) across a set of collection
@@ -31,11 +32,12 @@ export default function PackPriceSplitter({ entryIds, onApplied, showToast, styl
     if (!entryIds.length) { showToast(t('split.errNoCards')); return; }
     setBusy(true);
     try {
-      await sendJson('/api/collection/bulk', 'POST', sealedUnitId
+      const { data } = await sendJson('/api/collection/bulk', 'POST', sealedUnitId
         ? { entry_ids: entryIds, action: 'link_sealed_unit', value: { unit_id: sealedUnitId, total: amount, method } }
         : { entry_ids: entryIds, action: 'purchase_split', value: { total: amount, method } });
       // Not the server's message: it is English and writes a dollar sign.
-      showToast(t('split.appliedTotal', { total: priceText(amount) }));
+      showToast(t('split.appliedTotal', { total: priceText(amount) }),
+        undoToast(historyUndo(data), { showToast, t, onDone: () => onApplied?.() }));
       setTotal('');
       onApplied?.();
     } catch (err) {

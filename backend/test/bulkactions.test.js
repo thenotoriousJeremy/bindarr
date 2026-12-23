@@ -50,6 +50,20 @@ const everything = async () => ({
   purchases: await db.all(`SELECT * FROM sealed_purchases ORDER BY id`),
 });
 
+// An answer whose history batch is new each time: checks the rest, resolves the batch.
+async function answersWithBatch(res, body) {
+  const got = await res;
+  const { history_batch: batch, ...rest } = got.body;
+  assert.deepStrictEqual({ status: got.status, body: rest }, { status: 200, body });
+  assert.match(batch, /^[0-9a-f-]{36}$/);
+  return batch;
+}
+
+const undo = async (batch) => {
+  const res = await fetch(`${base}/api/collection/history/${batch}/undo`, { method: 'POST' });
+  return { status: res.status, body: await res.json() };
+};
+
 let eventMark = 0;
 const newEvents = async () => {
   const rows = await db.all(`SELECT * FROM collection_events WHERE id > ? ORDER BY id`, [eventMark]);
@@ -268,10 +282,15 @@ async function sealedUnits() {
   await rollsBack(`BEFORE UPDATE OF purchase_price ON collection WHEN NEW.id = ${d}`, { entry_ids: [a, d], action: 'set_sealed_unit', value: priced });
   await rollsBack(`BEFORE UPDATE OF purchase_price ON collection WHEN NEW.id = ${d}`, { entry_ids: [a, d], action: 'link_sealed_unit', value: { unit_id: free, total: 4 } });
 
-  await answers(bulk([a, d, bobs], 'set_sealed_unit', `${priced}`), 200,
+  await db.run(`UPDATE collection SET purchase_price = 81.07 WHERE id = ?`, [a]);
+  const linked = await answersWithBatch(bulk([a, d, bobs], 'set_sealed_unit', `${priced}`),
     { message: 'Linked 3 card copy/copies; allocated $8.00 across the opened pack', affected: 2 });
   assert.deepStrictEqual(await links(), [priced, priced, null]);
   assert.deepStrictEqual((await column([a, d], 'purchase_price')).map(p => p.toFixed(3)), ['2.660', '2.670']);
+  const [ofA, ofD] = await newEvents();
+  assert.deepStrictEqual([ofA.entry_id, ofA.event, ofA.batch_id, ofA.changes.sealed_unit_id, ofA.changes.purchase_price[0]],
+    [a, 'edited', linked, [null, priced], 81.07], 'the price paid before is in the history');
+  assert.deepStrictEqual([ofD.entry_id, ofD.changes.sealed_unit_id], [d, [null, priced]]);
 
   for (const action of ['set_sealed_unit', 'link_sealed_unit']) {
     await refused({ entry_ids: [a], action, value: action === 'set_sealed_unit' ? free : { unit_id: free, total: 1 } }, 409,
@@ -285,31 +304,123 @@ async function sealedUnits() {
 
   for (const value of [null, '', 0]) {
     await db.run(`UPDATE collection SET sealed_unit_id = ? WHERE id = ?`, [free, a]);
-    await answers(bulk([a], 'set_sealed_unit', value), 200, { message: 'Linked 1 card(s) to the sealed unit', affected: 1 });
+    await answersWithBatch(bulk([a], 'set_sealed_unit', value), { message: 'Linked 1 card(s) to the sealed unit', affected: 1 });
     assert.deepStrictEqual(await column([a], 'sealed_unit_id'), [null]);
   }
 
   // A copy already in the unit does not count twice against what it may hold.
   const only = await copy('mtg-a');
-  for (let i = 0; i < 2; i++) {
-    await answers(bulk([only], 'set_sealed_unit', small), 200, { message: 'Linked 1 card copy/copies; allocated $0.00 across the opened pack', affected: 1 });
-  }
+  const once = { message: 'Linked 1 card copy/copies; allocated $0.00 across the opened pack', affected: 1 };
+  await answersWithBatch(bulk([only], 'set_sealed_unit', small), once);
+  // Linked again: nothing changed, so nothing to undo.
+  await answers(bulk([only], 'set_sealed_unit', small), 200, { ...once, history_batch: null });
 
   // No price on the unit: linked, nothing allocated.
-  await answers(bulk([a], 'set_sealed_unit', free), 200,
+  await answersWithBatch(bulk([a], 'set_sealed_unit', free),
     { message: 'Linked 1 card copy/copies; allocated $0.00 across the opened pack', affected: 1 });
 
   const e = await copy('mtg-a');
   const f = await copy('mtg-a');
   const unit = await purchase(alice, 'Paid');
-  await answers(bulk([e, f], 'link_sealed_unit', { unit_id: `${unit}`, total: '6', method: 'equal' }), 200,
+  await answersWithBatch(bulk([e, f], 'link_sealed_unit', { unit_id: `${unit}`, total: '6', method: 'equal' }),
     { message: 'Linked 2 card copy/copies; allocated $6.00 across 2 cards and sealed components', affected: 2 });
   assert.deepStrictEqual(await column([e, f], 'purchase_price'), [3, 3]);
   // Nothing of the caller's selected: the unit's cards are priced again.
-  await answers(bulk([bobs], 'link_sealed_unit', { unit_id: unit, total: 10, method: 'equal' }), 200,
+  await newEvents();
+  await answersWithBatch(bulk([bobs], 'link_sealed_unit', { unit_id: unit, total: 10, method: 'equal' }),
     { message: 'Linked 2 card copy/copies; allocated $10.00 across 2 cards and sealed components', affected: 0 });
   assert.deepStrictEqual(await column([e, f, bobs], 'purchase_price'), [5, 5, null]);
-  assert.deepStrictEqual(await newEvents(), []);
+  assert.deepStrictEqual((await newEvents()).map(ev => [ev.entry_id, ev.changes]),
+    [[e, { purchase_price: [3, 5] }], [f, { purchase_price: [3, 5] }]]);
+}
+
+// Undoing a link puts back every price it replaced: the copies linked, the ones
+// linked before them, and the boxes that came out of the same unit.
+async function sealedLinksUndone() {
+  const purchase = async (name, price, source = null) => {
+    const id = (await db.run(`INSERT INTO sealed_purchases (user_id, product_name, game, unit_price, expected_cards, source_unit_id) VALUES (?, ?, 'mtg', ?, 2, ?)`, [alice, name, price, source])).lastID;
+    return { id, unit: (await db.run(`INSERT INTO sealed_units (purchase_id) VALUES (?)`, [id])).lastID };
+  };
+  const state = async (ids, box) => ({
+    paid: await column(ids, 'purchase_price'), unit: await column(ids, 'sealed_unit_id'),
+    box: (await db.get(`SELECT unit_price FROM sealed_purchases WHERE id = ?`, [box.id])).unit_price,
+  });
+  const outer = await purchase('Outer', 12);
+  const inner = await purchase('Inner', 7.5, outer.unit);
+  const ids = [await copy('mtg-a', { purchase_price: 81.07 }), await copy('mtg-b', { purchase_price: 63.11 })];
+  const start = await state(ids, inner);
+  const link = async (id) => (await bulk([id], 'set_sealed_unit', outer.unit)).body.history_batch;
+
+  const first = await link(ids[0]);
+  const between = await state(ids, inner);
+  assert.notStrictEqual(between.paid[0], 81.07);
+  assert.notStrictEqual(between.box, 7.5, "the box's own price is split again too");
+  const second = await link(ids[1]);
+  assert.notStrictEqual((await state(ids, inner)).paid[0], between.paid[0], 'the card linked before is split again');
+  assert.deepStrictEqual(await undo(second), { status: 200, body: { restored: 2, kept: 0, missing: 0, found: true } });
+  assert.deepStrictEqual(await state(ids, inner), between);
+  assert.deepStrictEqual((await undo(first)).body, { restored: 1, kept: 0, missing: 0, found: true });
+  assert.deepStrictEqual(await state(ids, inner), start);
+
+  // A price typed in since the link stays.
+  const again = await link(ids[0]);
+  await db.run(`UPDATE collection SET purchase_price = 5 WHERE id = ?`, [ids[0]]);
+  await undo(again);
+  assert.deepStrictEqual([(await row(ids[0])).purchase_price, (await row(ids[0])).sealed_unit_id], [5, null]);
+
+  // Unlinking is undone, unless the unit is gone.
+  await link(ids[0]);
+  let off = (await bulk([ids[0]], 'set_sealed_unit', null)).body.history_batch;
+  await undo(off);
+  assert.strictEqual((await row(ids[0])).sealed_unit_id, outer.unit);
+  off = (await bulk([ids[0]], 'set_sealed_unit', null)).body.history_batch;
+  await db.run(`DELETE FROM sealed_purchases WHERE id IN (?, ?)`, [inner.id, outer.id]);
+  assert.strictEqual((await undo(off)).status, 200);
+  assert.strictEqual((await row(ids[0])).sealed_unit_id, null);
+  await newEvents();
+}
+
+// A container that sorts itself closes the gaps a bulk move leaves; a Custom one
+// keeps them. Either way an Undo puts the cards back.
+async function movesCloseGaps() {
+  const names = ['Ant', 'Bee', 'Cat', 'Dog', 'Elk'];
+  for (const name of names) await card(`mtg-gap-${name}`, name);
+  const fill = async (type, sort) => {
+    const box = await container(`${sort} ${type}`, type, { sort_order: sort, capacity: 9 });
+    const ids = [];
+    for (const [i, name] of names.entries()) ids.push(await copy(`mtg-gap-${name}`, { location_id: box.id, compartment_id: box.page, position: (i + 1) * 1000 }));
+    return { box, ids };
+  };
+  const slots = async ({ box }) => (await db.all(
+    `SELECT cc.name || CAST(c.position / 1000 AS INTEGER) AS slot FROM collection c JOIN card_cache cc ON cc.id = c.card_id WHERE c.compartment_id = ? ORDER BY c.position`, [box.page]
+  )).map(r => r.slot).join(' ');
+  const full = 'Ant1 Bee2 Cat3 Dog4 Elk5';
+
+  for (const [type, sort, left] of [
+    ['Binder', 'name-asc', 'Bee1 Dog2 Elk3'], ['Box', 'name-asc', 'Bee1 Dog2 Elk3'],
+    ['Binder', 'custom', 'Bee2 Dog4 Elk5'], ['Box', 'custom', 'Bee2 Dog4 Elk5'],
+  ]) {
+    const what = `${type}, ${sort}`;
+    const from = await fill(type, sort);
+    const taken = [from.ids[0], from.ids[2]];
+    let res = await bulk(taken, 'move', null);
+    assert.strictEqual(await slots(from), left, `${what}, to Unsorted`);
+    const back = await fetch(`${base}/api/collection/restore-placement`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ placements: res.body.previous }),
+    });
+    assert.deepStrictEqual(await back.json(), { restored: 2, unplaced: 0 }, what);
+    assert.strictEqual(await slots(from), full, `${what}, undone`);
+
+    const to = await container(`To ${what}`, 'Binder', { capacity: 9 });
+    await copy('mtg-gap-Bee', { location_id: to.id, compartment_id: to.page, position: 1000 });
+    res = await bulk(taken, 'move', to.id);
+    assert.strictEqual(await slots(from), left, `${what}, to a container`);
+    assert.strictEqual(await slots({ box: to }), 'Ant1 Bee2 Cat3');
+    assert.deepStrictEqual((await undo(res.body.history_batch)).body, { restored: 2, kept: 0, missing: 0, found: true }, what);
+    assert.strictEqual(await slots(from), full, `${what}, undone from a container`);
+    assert.strictEqual(await slots({ box: to }), 'Bee1');
+  }
+  await newEvents();
 }
 
 async function moveToUnsorted() {
@@ -360,10 +471,10 @@ async function moveToContainer() {
       affected: 2, container_full: false, rule_rejected: 1, history_batch: res.body.history_batch,
     },
   });
-  // Sorted by name in the new container; the source is left as it was.
+  // Sorted by name in the new container, and the source closes up.
   assert.deepStrictEqual(await where(bolt), [to.id, to.page, 1000]);
   assert.deepStrictEqual(await where(ring), [to.id, to.page, 2000]);
-  assert.deepStrictEqual(await where(pika), [from.id, from.page, 3000]);
+  assert.deepStrictEqual(await where(pika), [from.id, from.page, 1000]);
   assert.deepStrictEqual((await newEvents()).map(e => [e.entry_id, e.event, e.changes.location_id, e.batch_id]),
     [ring, bolt].map(id => [id, 'moved', [from.id, to.id], res.body.history_batch]));
 
@@ -403,7 +514,7 @@ async function main() {
   app.use('/api', require('../src/routes/collection'));
   base = await new Promise(resolve => { server = http.createServer(app).listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)); });
 
-  for (const part of [requestIsChecked, fieldActions, deleting, listType, purchaseSplit, decks, sealedUnits, moveToUnsorted, moveToContainer]) {
+  for (const part of [requestIsChecked, fieldActions, deleting, listType, purchaseSplit, decks, sealedUnits, sealedLinksUndone, moveToUnsorted, moveToContainer, movesCloseGaps]) {
     await part();
     console.log(`PASS: ${part.name}`);
   }

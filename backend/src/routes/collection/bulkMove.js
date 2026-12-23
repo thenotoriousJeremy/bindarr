@@ -4,7 +4,7 @@ const { rebalanceCompartments } = require('../../utils/compartmentSort');
 const { placeCopies, ownedLocation } = require('../../utils/collectionHelpers');
 const { recordEvents, diff, newBatchId } = require('../../utils/collectionHistory');
 const { Refusal } = require('../../utils/route');
-const { placedAt } = require('./shared');
+const { placedAt, chunks, holes } = require('./shared');
 const { readTargetId, selectOwned, updateOwned, updateEach } = require('./bulkRows');
 
 const UNSORTED = { location_id: null, compartment_id: null, position: 0 };
@@ -21,6 +21,22 @@ async function selection(ids, userId) {
   return ids.map(id => byId.get(id)).filter(Boolean);
 }
 
+// A container that sorts itself closes the gaps its cards leave, as after a single
+// move. A Custom one keeps them: its order is the owner's, and an Undo puts each
+// copy back by the slot it had.
+async function selfSorting(compartmentIds) {
+  const ids = [...new Set(compartmentIds.filter(Boolean))];
+  const sorted = [];
+  for (const part of chunks(ids)) {
+    sorted.push(...await db.all(
+      `SELECT cp.id FROM compartments cp JOIN locations l ON l.id = cp.location_id
+        WHERE cp.id IN (${holes(part)}) AND COALESCE(l.sort_order, '') != 'custom'`,
+      part
+    ));
+  }
+  return sorted.map(row => row.id);
+}
+
 async function recordMoves(userId, copies, targetOf) {
   const batchId = newBatchId();
   await recordEvents(userId, copies.map(copy => ({
@@ -35,6 +51,7 @@ async function unfile(copies, userId) {
   // /collection/restore-placement).
   const previous = filed.map(c => ({ entry_id: c.id, location_id: c.location_id, compartment_id: c.compartment_id, position: c.position }));
   await updateOwned('location_id = NULL, compartment_id = NULL, position = 0', [], copies.map(c => c.id), userId);
+  await rebalanceCompartments(db, await selfSorting(filed.map(c => c.compartment_id)));
   const historyBatch = await recordMoves(userId, filed, () => UNSORTED);
   return { moved: copies.length, noRoom: 0, refused: 0, previous, historyBatch: previous.length ? historyBatch : null };
 }
@@ -66,8 +83,13 @@ async function fileInto(locationId, copies, userId) {
   for (const column of ['location_id', 'compartment_id', 'position']) {
     await updateEach(column, new Map([...targets].map(([id, target]) => [id, target[column]])), userId);
   }
-  if (plan) await rebalanceCompartments(db, plan.touched());
-  const historyBatch = await recordMoves(userId, copies.filter(c => targets.has(c.id)), c => targets.get(c.id));
+  const moved = copies.filter(c => targets.has(c.id));
+  const left = await selfSorting(moved.map(c => c.compartment_id));
+  await rebalanceCompartments(db, [...(plan ? plan.touched() : []), ...left]);
+  // Where each one ended up once the containers were renumbered: an Undo only moves
+  // a copy that is still where the history says this put it.
+  const filed = new Map((await selection([...targets.keys()], userId)).map(c => [c.id, placedAt(c, c.location_id)]));
+  const historyBatch = await recordMoves(userId, moved, c => filed.get(c.id));
   return { moved: targets.size, noRoom, refused, historyBatch: targets.size ? historyBatch : null };
 }
 

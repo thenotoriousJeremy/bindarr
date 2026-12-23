@@ -32,6 +32,8 @@ release also carries fuller notes on its
 - **The Dashboard's charts are lighter**, and can be read by touch, with the arrow keys and by screen readers.
 
 ### Fixed
+- **Linking cards to a sealed product can be undone.** Its price is split across the cards, which replaces what each was recorded as costing, and nothing kept the old amounts. The toast now has Undo, which also puts back the cards and boxes linked before, and the change is in each card's history.
+- **Moving several cards out of a container that sorts itself closes the gaps they leave**, as moving one always did, and Undo puts them back in order. Custom binders keep each card in its pocket.
 - **Cards that share a collector number are counted separately in a set** ([#222](https://github.com/thenotoriousJeremy/bindarr/issues/222)). In sets such as Prize Pack Series, owning one card marked every other card with its number as owned. The set page, its − button, wishlist marks and the Dashboard's progress now go by the card.
 - **Pokémon sets without pictures get them from TCGplayer** ([#218](https://github.com/thenotoriousJeremy/bindarr/issues/218)): Celebrations: Classic Collection, Shining Fates' Shiny Vault and others TCGdex has no images for. Cards already saved get theirs at the next daily price update, or when you search for them. A failed picture upload now says why.
 - **Riftbound deck imports find cards whose names are written with a comma** ([#211](https://github.com/thenotoriousJeremy/bindarr/issues/211)): "Name, Title" in a list now matches the catalogue's "Name - Title".

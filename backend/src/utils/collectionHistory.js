@@ -25,7 +25,7 @@ const BATCH_ID = /^[0-9a-f-]{36}$/;
 const UNDOABLE = new Set([
   'condition', 'printing', 'language', 'card_id', 'purchase_price', 'notes', 'is_trade', 'favorite',
   'added_at', 'signed', 'altered', 'misprint', 'proxy', 'grader', 'grade', 'cert_number',
-  'market_value', 'market_value_source', 'market_value_at',
+  'market_value', 'market_value_source', 'market_value_at', 'sealed_unit_id',
 ]);
 const PLACEMENT = ['location_id', 'compartment_id', 'position'];
 // Fields a container sorts by (shared/cardSort.mjs criteria): a copy whose value
@@ -95,6 +95,7 @@ async function undoBatch(userId, batchId) {
   if (!BATCH_ID.test(String(batchId || ''))) return null;
   const { rebalanceCompartments } = require('./compartmentSort');
   const { placementFor } = require('./collectionTrash');
+  const { getOwnedUnit } = require('./sealedOwnership');
   return db.withTransaction(async () => {
     const events = await db.all(
       `SELECT id, entry_id, event, changes FROM collection_events
@@ -126,13 +127,24 @@ async function undoBatch(userId, batchId) {
       for (const [field, pair] of Object.entries(changes)) {
         if (!UNDOABLE.has(field) || !Array.isArray(pair)) continue;
         if (!sameValue(row[field], pair[1])) { conflict = true; continue; }
+        let before = pair[0];
+        // The unit it was linked to may have been deleted or handed on since.
+        if (field === 'sealed_unit_id' && before != null && !(await getOwnedUnit(userId, before))) before = null;
         sets.push(`${field} = ?`);
-        params.push(pair[0]);
-        back[field] = [pair[1], pair[0]];
+        params.push(before);
+        back[field] = [pair[1], before];
       }
       if (sets.length) {
         await db.run(`UPDATE collection SET ${sets.join(', ')} WHERE id = ? AND user_id = ?`, [...params, row.id, userId]);
         if (row.compartment_id && Object.keys(back).some(f => SORTED_BY.has(f))) touched.add(row.compartment_id);
+      }
+      // What a sealed link made the boxes inside that unit cost (bulkSealed.js).
+      for (const [id, [was, now]] of Object.entries(changes.sealed_prices || {})) {
+        const purchase = await db.get(`SELECT unit_price FROM sealed_purchases WHERE id = ? AND user_id = ?`, [id, userId]);
+        if (!purchase) continue;
+        if (!sameValue(purchase.unit_price, now)) { conflict = true; continue; }
+        await db.run(`UPDATE sealed_purchases SET unit_price = ? WHERE id = ? AND user_id = ?`, [was, id, userId]);
+        back.sealed_prices = { ...back.sealed_prices, [id]: [now, was] };
       }
       // Tags: take off the ones the batch put on, put back the ones it took off.
       if (changes.tags && Array.isArray(changes.tags)) {
@@ -154,7 +166,7 @@ async function undoBatch(userId, batchId) {
         const after = Object.fromEntries(PLACEMENT.map(f => [f, Array.isArray(changes[f]) ? changes[f][1] : row[f]]));
         if (PLACEMENT.every(f => sameValue(row[f], after[f]))) {
           const before = Object.fromEntries(PLACEMENT.map(f => [f, Array.isArray(changes[f]) ? changes[f][0] : row[f]]));
-          const place = await placementFor({ ...row, ...before }, userId);
+          const place = await placementFor({ ...row, ...before }, userId, { resort: true });
           await db.run(`UPDATE collection SET location_id = ?, compartment_id = ?, position = ? WHERE id = ? AND user_id = ?`,
             [place.location_id, place.compartment_id, place.position, row.id, userId]);
           if (row.compartment_id) touched.add(row.compartment_id);

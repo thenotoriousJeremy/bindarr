@@ -117,7 +117,7 @@ const restorePlacement = route('Failed to put cards back', async (req, res) => {
         location_id: parseInt(p.location_id, 10) || null,
         compartment_id: parseInt(p.compartment_id, 10) || null,
         position: Number(p.position) || 0
-      }, req.user.id);
+      }, req.user.id, { resort: true });
       if (!place.compartment_id && !place.location_id) { unplaced++; continue; }
       await db.run(`UPDATE collection SET location_id = ?, compartment_id = ?, position = ? WHERE id = ? AND user_id = ?`,
         [place.location_id, place.compartment_id, place.position, entryId, req.user.id]);
