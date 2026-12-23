@@ -51,6 +51,8 @@ release also carries fuller notes on its
 - **Settings for whoever runs the server:** `FRIENDS=local` keeps friends to the accounts on it, `FRIENDS=off` removes the tab, and `FRIENDS_PORT` opens a port that answers friends' servers and nothing else. Posts that members report are listed under People and server.
 - **Custom cards** ([#221](https://github.com/thenotoriousJeremy/bindarr/issues/221), [#212](https://github.com/thenotoriousJeremy/bindarr/issues/212)). Type in cards of a game or set Bindarr has no catalogue for: name, set, number, rarity, type, language and a picture. Turn on **Custom cards** under Settings → Preferences, then choose **+ Add → A card no list has**. They can be collected, stored, listed, traded and exported, and each set has its page under Sets; they have no prices, decks or scanning. Everyone on the server can find them; only the member who made a card, or an admin, can change it, its picture included, or delete it once nobody has it (`/api/custom-cards`).
 
+- **Sealed, one product to a row.** How many are sealed and opened, what you paid, what one is worth now, the difference, and **Open one**. An opened box takes you to the scanner, and what you scan there is recorded as out of it, with its price shared over the cards. A purchase has a page of its own (`/sealed/12`) with your copies, **Sell one**, what came out of the opened ones and what's in one. A price left blank is now kept as unknown, not as nothing paid.
+
 ### Changed
 - **Messages stay long enough to use**: 12 seconds with an Undo, and what went wrong until you close it. They wait while you point at them.
 - **Delete on a stack of copies takes the whole stack**, in the list of cards, and Undo brings all of it back. **−** takes one.

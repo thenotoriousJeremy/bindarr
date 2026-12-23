@@ -52,7 +52,7 @@ const SharedCollection = lazyWithReload(() => import('./components/SharedCollect
 const SharedContainer = lazyWithReload(() => import('./components/SharedContainer'));
 const DeckBuilder = lazyWithReload(() => import('./components/DeckBuilder'));
 const Notes = lazyWithReload(() => import('./components/Notes'));
-const SealedList = lazyWithReload(() => import('./components/SealedList'));
+const SealedPage = lazyWithReload(() => import('./components/sealed/SealedPage'));
 const SetsPage = lazyWithReload(() => import('./components/sets/SetsPage'));
 const FindPage = lazyWithReload(() => import('./components/FindPage'));
 const ScanPage = lazyWithReload(() => import('./components/add/ScanPage'));
@@ -318,6 +318,13 @@ function App() {
       unitId: unit.id,
       requestId: ++transferActionSequenceRef.current
     });
+    goTab('trades');
+  });
+
+  // "Sell one" of a sealed product is a sale recorded under Trades, a phone on its own too.
+  const sellSealed = useStableCallback(unit => {
+    if (!unit?.id) return;
+    setTransferLaunch({ type: 'sealed', unitId: unit.id, sale: true, requestId: ++transferActionSequenceRef.current });
     goTab('trades');
   });
 
@@ -862,7 +869,7 @@ function App() {
       case 'notes':
         return <Notes active={active} showToast={showToast} />;
       case 'sealed':
-        return <SealedList active={active} statsTrigger={statsTrigger} showToast={showToast} onProposeTrade={proposeSealedTrade} />;
+        return <SealedPage active={active} statsTrigger={statsTrigger} showToast={showToast} onUpdate={triggerRefresh} onProposeTrade={proposeSealedTrade} onSell={sellSealed} nav={cardNav} />;
       case 'find':
         return <FindPage active={active} statsTrigger={statsTrigger} offline={offline && !deviceMode} showToast={showToast} nav={cardNav} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'scan':

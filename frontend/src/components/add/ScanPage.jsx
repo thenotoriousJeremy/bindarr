@@ -1,4 +1,4 @@
-import { Suspense, lazy, memo, useState } from 'react';
+import { Suspense, lazy, memo, useEffect, useState } from 'react';
 import DemoNotice from './DemoNotice';
 import CameraScanner from '../CameraScanner';
 import { useScanSession } from './useScanSession';
@@ -6,6 +6,7 @@ import { isDeviceMode } from '../../apiBase';
 import { takesGame } from '../../utils/games';
 import { useApi } from '../../utils/useApi';
 import { useOneGame } from '../../utils/currentGame';
+import { useOpeningUnit } from '../../utils/openingUnit';
 
 // Only a phone without a server needs it: it downloads what the phone scans with.
 const DeviceScanSetup = lazy(() => import('../DeviceScanSetup'));
@@ -16,6 +17,9 @@ const DEMO = !!import.meta.env.VITE_DEMO;
 // onLeave closes it on a phone, where it fills the screen, and onDone leads to the cards.
 function ScanPage({ active = true, offline = false, onChanged, onLeave, onDone, showToast, onShowCopy, onProposeTrade, onViewTrade }) {
   const [game, pickGame] = useOneGame('scan');
+  // Opening a box of one game starts the scanner in it.
+  const unit = useOpeningUnit();
+  useEffect(() => { if (unit) pickGame?.(unit.game); }, [unit]); // eslint-disable-line react-hooks/exhaustive-deps
   // The boxes are read again each time the page is come back to.
   const [visit, setVisit] = useState(0);
   const [wasActive, setWasActive] = useState(active);
