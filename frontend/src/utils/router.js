@@ -145,7 +145,8 @@ export function useTabParam(tab) {
 //   enabled  - false on public share pages, which the router leaves alone
 //   signedIn - whether the app (not the login screen) is showing
 //   showTab  - App's tab switch (it saves the scroll offset of the tab it leaves)
-export function useRouteSync({ enabled, signedIn, activeTab, showTab }) {
+//   onAdd    - opens the menu of ways to add cards, for the address that page had
+export function useRouteSync({ enabled, signedIn, activeTab, showTab, onAdd }) {
   const path = useRoutePath();
   const wasSignedIn = useRef(signedIn);
   const expired = useRef(false);
@@ -191,6 +192,7 @@ export function useRouteSync({ enabled, signedIn, activeTab, showTab }) {
     const own = routePath(route.tab, route.param);
     if (own !== path) navigate(own, { replace: true });
     if (route.tab !== activeTab) showTab(route.tab);
+    if (route.open === 'add') onAdd();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- showTab is a fresh closure every App render
   }, [enabled, signedIn, path, activeTab]);
 }

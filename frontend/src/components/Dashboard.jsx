@@ -8,6 +8,7 @@ import { getPrintingBadgeLabel, getPrintingBadgeStyle } from '../utils/cardPrint
 import { gameLabel } from '../utils/games';
 import { useCurrentGame, useShownGames } from '../utils/currentGame';
 import { useT } from '../utils/i18n';
+import { navigate } from '../utils/router';
 import { onActivateKey } from '../utils/a11y';
 import { lazyNamed, lazyWithReload } from '../utils/lazyWithReload';
 import ChartFallback from './charts/ChartFallback';
@@ -120,7 +121,7 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem' }}>
             <div style={{ display: 'inline-block' }}>
-              <button className="btn btn-primary" onClick={() => onNavigate && onNavigate('add-cards')}>{t('dash.goToAddCards')}</button>
+              <button className="btn btn-primary" onClick={() => navigate('/add', { replace: true })}>{t('addMenu.title')}</button>
             </div>
           </div>
         </div>

@@ -61,7 +61,7 @@ The first search in a game fetches the names of all its cards, which takes a few
 
 **+ Add**, at the top of every page, has every way to add cards: the search box, the camera, a run of numbers from one set, a slab's certificate number, a file or a pasted list, a ready-made Magic deck, and sealed product.
 
-**Search & Add.** Open a card from the results. The drawer has − and + for each finish the game has, with that finish's price, so two Normal and one Reverse Holofoil go in with one press. Leave price paid blank and the copies are recorded at that day's value (see **Value** below). The toast has Undo.
+**From the search box.** **+** beside a card adds one, Near Mint and in its usual finish, or in the ones you typed (`charizard lp reverse`). Open the card to choose: it has − and + for each finish the game has, with that finish's price, and the condition, language, container and price paid. Leave the price blank and the copies are recorded at that day's value (see **Value** below). On the page of results, **Select** picks several cards, to add one of each or put them on a list. Everything has Undo.
 
 **Scan with the camera.** Lay one card down at a time: each goes in as soon as it is recognized and joins the list beside the camera, where you can count it up or down, or open it. When Bindarr isn't sure, or two cards look alike, it asks and goes on scanning; answer whenever you like. The same card twice in a row is asked about too, in case it only moved. **Where do they go?** takes them to a container, the ones already scanned included. With **Add by itself** off you confirm each card, with its finish, condition and price, before it goes in. **Type it instead** finds a card the camera can't read. See [Scanning](scanning.md).
 

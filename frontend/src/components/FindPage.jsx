@@ -1,12 +1,15 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUpDown, LayoutGrid, List, ListFilter, Table2, X } from 'lucide-react';
+import { ArrowUpDown, Check, LayoutGrid, List, ListFilter, MousePointerClick, Table2, X } from 'lucide-react';
 import CardImage from './CardImage';
 import GameChips from './GameChips';
 import Modal from './Modal';
 import Price from './Price';
 import WishlistHeart from './WishlistHeart';
+import RiotNotice from './RiotNotice';
 import CountOrAdd from './finder/CountOrAdd';
+import DeckMatches from './finder/DeckMatches';
 import OpenedCard from './finder/OpenedCard';
+import PickedBar from './finder/PickedBar';
 import { LookingFor, Notes, Nothing } from './finder/FinderPanel';
 import { RowBody } from './finder/FinderRow';
 import { askServer, useAnswer, useOwnCards } from './finder/useAnswer';
@@ -45,51 +48,58 @@ function aboutRow(t, row, game, chips) {
   return [printingShort(t, stack.finish, game), stack.grader ? `${stack.grader} ${stack.grade ?? ''}`.trim() : conditionShort(t, stack.condition)].join(' · ');
 }
 
-function Tile({ row, onOpen, showToast, ...rest }) {
+// The count and the heart of a row, or while cards are being picked whether it is.
+function Acts({ row, picked, showToast, size = 18, ...rest }) {
+  if (picked !== undefined) return <span className={`find-pick${picked ? ' is-on' : ''}`} aria-hidden="true">{picked && <Check size={16} strokeWidth={3} />}</span>;
+  return (
+    <>
+      <CountOrAdd row={row} {...rest} />
+      <WishlistHeart card={row.card} showToast={showToast} variant="plain" size={size} />
+    </>
+  );
+}
+
+function Tile({ row, onOpen, picked, ...rest }) {
   const { t } = useT();
   const { card } = row;
   const { game, chips } = rest;
   const price = priceOf(row, game, chips);
   return (
-    <li className="find-tile">
-      <button type="button" className="find-tile-open" onClick={() => onOpen(row)}>
+    <li className={`find-tile${picked ? ' is-picked' : ''}`}>
+      <button type="button" className="find-tile-open" aria-pressed={picked} onClick={() => onOpen(row)}>
         <CardImage card={card} alt="" loading="lazy" />
         <b>{displayName(card)}</b>
         <span className="find-tile-about">{card.set_name}</span>
         {row.kind === 'own' && <span className="find-tile-about">{aboutRow(t, row, game, chips)} · {stackPlaceText(t, row.stack)}</span>}
         <span className="find-tile-line"><span>{card.number ? `#${card.number}` : ''}</span>{price > 0 && <b><Price value={price} currency={card.price_currency} /></b>}</span>
       </button>
-      <div className="find-tile-act">
-        <CountOrAdd row={row} {...rest} />
-        <WishlistHeart card={card} showToast={showToast} variant="plain" size={18} />
-      </div>
+      <div className="find-tile-act"><Acts row={row} picked={picked} {...rest} /></div>
     </li>
   );
 }
 
-function Line({ row, words, phone, onOpen, showToast, ...rest }) {
+function Line({ row, words, phone, onOpen, picked, ...rest }) {
   return (
     <li className="find-line">
-      <button type="button" className="find-line-open" onClick={() => onOpen(row)}><RowBody row={row} words={words} game={rest.game} chips={rest.chips} phone={phone} /></button>
-      <CountOrAdd row={row} {...rest} />
-      <WishlistHeart card={row.card} showToast={showToast} variant="plain" size={18} />
+      <button type="button" className="find-line-open" aria-pressed={picked} onClick={() => onOpen(row)}><RowBody row={row} words={words} game={rest.game} chips={rest.chips} phone={phone} /></button>
+      <Acts row={row} picked={picked} {...rest} />
     </li>
   );
 }
 
-function TableRow({ row, onOpen, showToast, ...rest }) {
+function TableRow({ row, onOpen, picked, ...rest }) {
   const { t } = useT();
   const { card } = row;
   const price = priceOf(row, rest.game, rest.chips);
   return (
     <tr>
-      <td><button type="button" className="finder-link" onClick={() => onOpen(row)}>{displayName(card)}</button></td>
+      <td><button type="button" className="finder-link" aria-pressed={picked} onClick={() => onOpen(row)}>{displayName(card)}</button></td>
       <td>{card.set_name}</td>
       <td>{card.number}</td>
       <td>{card.rarity}</td>
       <td>{aboutRow(t, row, rest.game, rest.chips)}</td>
       <td className="find-number">{price > 0 && <Price value={price} currency={card.price_currency} />}</td>
-      <td><div className="find-table-act"><CountOrAdd row={row} {...rest} /><WishlistHeart card={card} showToast={showToast} variant="plain" size={16} /></div></td>
+      <td><div className="find-table-act"><Acts row={row} picked={picked} size={16} {...rest} /></div></td>
     </tr>
   );
 }
@@ -126,11 +136,12 @@ const NAME_COLUMNS = ['name', 'printings', 'copies'];
 
 // One page of results. `found` is useAnswer's for it; until that is in, as many empty
 // places as it will fill keep the page's height.
-function Page({ found, expected, view, game, phone, offline, showToast, onChanged, onOpen }) {
+function Page({ found, expected, view, game, phone, offline, showToast, onChanged, onOpen, picked, onLoaded }) {
   const { answer, answered } = found;
   const chips = answer?.chips;
   const say = ({ text, undo }) => showToast(text, undo && { onAction: undo });
   const actions = useCardActions({ game, chips, answered, onChanged, say });
+  useEffect(() => { if (answer && !answer.byName) onLoaded(answer.rows); }, [answer, onLoaded]);
   if (!answer) {
     return Array.from({ length: Math.min(expected, PAGE) }, (_, i) => (view === 'table'
       ? <tr key={i} className="find-blank"><td colSpan={7} /></tr> : <li key={i} className="find-blank" />));
@@ -143,7 +154,7 @@ function Page({ found, expected, view, game, phone, offline, showToast, onChange
   return answer.rows.map((r) => {
     // Whether it is wanted, the heart beside it says.
     const row = answer.scope === 'mine' ? ownRow(r) : cardRow({ ...r, want: null });
-    return <Row key={row.id} row={row} words={answer.words} chips={chips} game={game} phone={phone} actions={actions} offline={offline} showToast={showToast} onOpen={(one) => onOpen(one, answer)} />;
+    return <Row key={row.id} row={row} words={answer.words} chips={chips} game={game} phone={phone} actions={actions} offline={offline} showToast={showToast} picked={picked ? picked.has(row.card.id) : undefined} onOpen={(one) => onOpen(one, answer)} />;
   });
 }
 
@@ -249,6 +260,8 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
   const [pages, setPages] = useState({ of: null, n: 1 });
   const [narrowing, setNarrowing] = useState(false);
   const [opened, setOpened] = useState(null);
+  // Cards picked to do something with, as a Map of id -> card; null while none are being.
+  const [picking, setPicking] = useState({ of: null, cards: null });
 
   useAdoptGame(active, q ? game : null, 'search');
 
@@ -281,6 +294,18 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
   const n = pages.of === question ? pages.n : 1;
   const more = first.settled && !!answer && !offline && n * PAGE < answer.total;
 
+  // Copies of one's own are changed several at a time on the Cards page.
+  const canPick = !offline && where !== 'mine' && !!answer && !answer.byName && answer.rows.length > 0;
+  const picks = `${game}\n${q}\n${where}`;
+  const picked = canPick && picking.of === picks ? picking.cards : null;
+  const pick = (cards) => setPicking({ of: picks, cards });
+  // Every card on screen, which "Select all" takes.
+  const loaded = useRef({ of: null, cards: new Map() });
+  const onLoaded = useCallback((list) => {
+    if (loaded.current.of !== picks) loaded.current = { of: picks, cards: new Map() };
+    for (const r of list) { const { card } = cardRow({ ...r, want: null }); loaded.current.cards.set(card.id, card); }
+  }, [picks]);
+
   const showMore = () => setPages({ of: question, n: n + 1 });
   const end = useRef(null);
   const next = useRef(showMore);
@@ -299,6 +324,14 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
   if (!q) return <p className="find-empty">{t('find.empty')}</p>;
 
   const onOpen = (row, { chips, ...of }) => {
+    if (picked) {
+      setPicking(now => {
+        const cards = new Map(now.cards);
+        if (!cards.delete(row.card.id)) cards.set(row.card.id, row.card);
+        return { of: picks, cards };
+      });
+      return;
+    }
     if (row.kind === 'name') onLine(lineOfName(row.name, { chips, ...of }));
     else if (row.kind === 'own') setOpened(row.stack.rows ? { rows: row.stack.rows } : { entries: row.stack.entries });
     else if (row.entries.length) setOpened({ entries: row.entries });
@@ -310,7 +343,7 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
   const totals = answer?.totals;
   const orders = ['best', 'new', 'cheap', 'dear', 'name', ...(where === 'mine' ? ['added'] : [])];
 
-  const page = { view, game, phone, offline, showToast, onChanged: askAgain, onOpen };
+  const page = { view, game, phone, offline, showToast, onChanged: askAgain, onOpen, picked, onLoaded };
   const rows = (
     <>
       <Page found={{ ...first, answer }} expected={PAGE} {...page} />
@@ -322,6 +355,11 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
   const narrow = answer?.facets && <Narrow line={q} answer={answer} onLine={onLine} />;
   const tools = (
     <div className="find-tools">
+      {canPick && (
+        <button type="button" className="finder-chip" aria-pressed={!!picked} onClick={() => { setNarrowing(false); pick(picked ? null : new Map()); }}>
+          <MousePointerClick size={16} aria-hidden="true" /> {t('collection.select')}
+        </button>
+      )}
       {!offline && (
         <label className="find-sort">
           <ArrowUpDown size={16} aria-hidden="true" />
@@ -364,6 +402,13 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
         )}
         <Notes answer={answer} error={first.error} offline={offline} game={game} on={on} />
         {answer && <LookingFor answer={answer} game={game} on={on} />}
+        {!offline && where === 'all' && answer?.chips.length === 0 && <DeckMatches game={game} words={q} />}
+        {picked && (
+          <PickedBar
+            picked={picked} total={Math.min(n * PAGE, answer.total)} game={game} chips={answer.chips}
+            onAll={() => pick(new Map(loaded.current.cards))} onClear={() => pick(new Map())} onDone={() => pick(null)} onChanged={askAgain} showToast={showToast}
+          />
+        )}
         {elsewhere.length > 0 && (
           <div className="finder-chips">
             <span>{t('finder.group.elsewhere')}</span>
@@ -379,6 +424,7 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
           </table></div>
         ) : <ul className={`find-results find-results--${view}`}>{rows}</ul>}
         {more && <button ref={end} type="button" className="btn btn-secondary find-more" onClick={showMore}>{t('find.more')}</button>}
+        {game === 'riftbound' && <RiotNotice />}
       </section>
       {narrowing && !wide && narrow && (
         <Modal onClose={() => setNarrowing(false)} label={t('find.narrow')} overlayClassName="modal-overlay modal-overlay--sheet" className="add-sheet find-sheet">

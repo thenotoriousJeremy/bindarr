@@ -1235,7 +1235,6 @@ place go through `utils/mixedGames.js`.
 |-----------|------|
 | `Login` | Auth screen (login/register) |
 | `Dashboard` | Collection value, net-worth trends, distributions, milestones |
-| `AddCards` | The older Search & Add page |
 | `add/ScanPage` | "Scan with the camera" (`/scan`). Keeps the session (`add/useScanSession`, its rules in `utils/scanSession.js`): the cards that went in, the questions still open and the box they go to |
 | `CameraScanner` | The scanner on that page: camera (`scanner/useCameraStream`), in-browser corner detection + dewarp and POST `/api/scan-match` (`scanner/useScanPipeline`), what a match means (`scanner/scanDecision`), the picker (`scanner/WhichCard`) and the Camera panel. Stays mounted, camera on, when the game changes |
 | `GameMenu` | The game the app is in, as the name at the top of every page, with the menu that switches it; `GamesDialog` picks which are shown |
@@ -1252,7 +1251,6 @@ place go through `utils/mixedGames.js`.
 | `AccountMenu` | The round button in the header: the tabs not on the bar, settings, the server for its admin, help |
 | `HeaderMenu` | What those two and `GameMenu` are made of: a menu under its button, a sheet on a phone |
 | `help/Help` | Help and the list of keys (`utils/useShortcuts.js` has the keys themselves) |
-| `CardSearch` | Name/number text search against the card APIs |
 | `CardInspectorModal` | Card detail: pricing, types, printing/rarity, location |
 | `CollectionList` | Browse/filter/sort the collection; bulk actions |
 | `LocationManager` | The Storage screen: puts together the parts below and the hooks in `components/storage/` |

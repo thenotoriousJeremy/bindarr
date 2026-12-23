@@ -876,6 +876,30 @@
   flex: 1;
 }
 
+/* Picking cards: what a press chose. */
+.find-tile.is-picked {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 1px var(--focus-ring);
+}
+
+.find-pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  margin-left: auto;
+  border: 2px solid var(--border-glass-hover);
+  border-radius: 50%;
+}
+
+.find-pick.is-on {
+  border-color: var(--accent-red);
+  background: var(--accent-red);
+  color: #fff;
+}
+
 .wish-heart-plain {
   margin-left: auto;
 }

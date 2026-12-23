@@ -40,7 +40,6 @@ import { oidcErrorKey } from './utils/oidcErrors';
 // load on demand instead of in the initial bundle. A view whose chunk an upgrade
 // removed reloads the page once rather than crashing (see utils/chunkReload).
 const Dashboard = lazyWithReload(() => import('./components/Dashboard'));
-const AddCards = lazyWithReload(() => import('./components/AddCards'));
 const CollectionList = lazyWithReload(() => import('./components/CollectionList'));
 const LocationManager = lazyWithReload(() => import('./components/LocationManager'));
 const Settings = lazyWithReload(() => import('./components/Settings'));
@@ -192,7 +191,6 @@ function App() {
   const [selectedLocationId, setSelectedLocationId] = useState(null);
   const [focusEntryId, setFocusEntryId] = useState(null);
   const [selectedCardFilter, setSelectedCardFilter] = useState('');
-  // A way to add cards picked from the header, for AddCards to open on.
   // Which page of Help is open (components/help/Help.jsx), or null.
   const [help, setHelp] = useState(null);
   const [transferLaunch, setTransferLaunch] = useState(null);
@@ -366,7 +364,7 @@ function App() {
     return /^\d+$/.test(id || '') ? id : null;
   });
 
-  useRouteSync({ enabled: !shareToken, signedIn: !!(token && user), activeTab, showTab });
+  useRouteSync({ enabled: !shareToken, signedIn: !!(token && user), activeTab, showTab, onAdd: () => addMenuRef.current?.open() });
 
   // showToast(message) for a note; showToast(message, { onAction, actionLabel })
   // adds a button (Undo by default) and keeps the toast up long enough to use it.
@@ -788,8 +786,6 @@ function App() {
     switch (tab === 'admin' && !showAdmin ? 'dashboard' : tab) {
       case 'dashboard':
         return <Dashboard active={active} statsTrigger={statsTrigger} onNavigate={goTab} onOpenSet={openSet} setSelectedLocationId={setSelectedLocationId} setFocusEntryId={setFocusEntryId} onUpdate={triggerRefresh} showToast={showToast} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
-      case 'add-cards':
-        return <AddCards onAddSuccess={triggerRefresh} onDataChanged={handleDataChanged} showToast={showToast} setActiveTab={goTab} />;
       case 'collection':
         return (
           <CollectionList

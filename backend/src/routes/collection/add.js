@@ -339,7 +339,7 @@ const bulkAdd = route({ error: 'Failed to add cards', code: 'add_failed' }, asyn
     for (const { card_id, resolvedCard } of ready) {
       try {
         const result = await addCardToCollection(req.user, { ...shared, card_id }, { resolvedCard });
-        added.push({ card_id, id: result.id });
+        added.push({ card_id, ids: result.ids });
       } catch (error) {
         failure(card_id, error);
       }
@@ -353,6 +353,7 @@ const bulkAdd = route({ error: 'Failed to add cards', code: 'add_failed' }, asyn
       ? `Added ${added.length} of ${card_ids.length} cards; ${failed.length} failed.`
       : `Added ${added.length} card${added.length === 1 ? '' : 's'}${qty.value > 1 ? ` (x${qty.value} each)` : ''} to collection.`,
     added: added.length,
+    ids: added.flatMap(a => a.ids),
     failed
   });
 });

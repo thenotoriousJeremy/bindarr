@@ -9,7 +9,6 @@
 
 export const TAB_PATHS = {
   dashboard: '',
-  'add-cards': 'add',
   collection: 'cards',
   sets: 'sets',
   storage: 'storage',
@@ -87,6 +86,8 @@ export function parseRoute(path) {
   });
   if (parts.some(p => p == null)) return null;
   if (parts.length === 0) return { tab: 'dashboard', param: null };
+  // Adding cards was a page. Now it is a menu on every one, which Home opens for it.
+  if (parts[0] === 'add') return parts.length === 1 ? { tab: 'dashboard', param: null, open: 'add' } : null;
   const tab = TAB_BY_SEGMENT[parts[0]];
   if (!tab || tab === 'dashboard') return null;
   if (tab === 'find') return parts.length > 1 ? null : { tab, param: findParam(parseFindParam(/\?([^#]*)/.exec(path)?.[1])) };

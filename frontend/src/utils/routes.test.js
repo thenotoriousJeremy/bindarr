@@ -16,7 +16,7 @@ test('every tab round-trips through its path', () => {
     assert.deepEqual(parseRoute(routePath(tab)), { tab, param: null }, tab);
   }
   assert.equal(routePath('dashboard'), '/');
-  assert.equal(routePath('add-cards'), '/add');
+  assert.deepEqual(parseRoute('/add'), { tab: 'dashboard', param: null, open: 'add' }, 'the menu took the place of that page');
   assert.equal(routePath('collection'), '/cards');
   assert.equal(routePath('trades'), '/trades');
 });

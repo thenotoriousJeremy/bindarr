@@ -44,11 +44,6 @@
       "count": 18
     }
   },
-  "src/components/CardSearch.jsx": {
-    "no-restricted-syntax": {
-      "count": 6
-    }
-  },
   "src/components/CatalogPanel.jsx": {
     "no-restricted-syntax": {
       "count": 15

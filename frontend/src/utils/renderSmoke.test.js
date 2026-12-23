@@ -146,7 +146,7 @@ test('the name at the top is the game, and the app\'s own when there is only one
 });
 
 test('a page asks for a game in All games only', async () => {
-  for (const name of ['SetCompletion', 'CardSearch', 'add/ScanPage', 'add/NumberRun']) {
+  for (const name of ['SetCompletion', 'add/ScanPage', 'add/NumberRun']) {
     const { default: Page } = await load(`/src/components/${name}.jsx`);
     const page = () => render(Page, { active: true, statsTrigger: 0, showToast: noop, onAddSuccess: noop });
     assert.match(await inGame('', [], page), /game-chips.*aria-pressed="true">Pokémon</s, name);
@@ -195,7 +195,6 @@ test('the shared Toast component never renders an object', async () => {
 // Every view App lazy-loads, with the props App gives it.
 const VIEWS = {
   Dashboard: { statsTrigger: 0, onNavigate: noop, onOpenSet: noop, setSelectedLocationId: noop, setFocusEntryId: noop, onUpdate: noop, showToast: noop },
-  AddCards: { onAddSuccess: noop, showToast: noop, setActiveTab: noop },
   'add/ScanPage': { active: true, onChanged: noop, onLeave: noop, onDone: noop, showToast: noop, onShowCopy: noop, onProposeTrade: noop, onViewTrade: noop },
   'add/NumberRun': { active: true, onChanged: noop, onOpenSet: noop, showToast: noop, onShowCopy: noop, onProposeTrade: noop, onViewTrade: noop },
   'add/SlabPage': { active: true, onChanged: noop, showToast: noop, onShowCopy: noop, onProposeTrade: noop, onViewTrade: noop },
