@@ -159,7 +159,7 @@ function SlabPage({ active = true, offline = false, onChanged, showToast, onShow
       showToast(t('inspector.valueFetched', { basis: data.basis }));
       onChanged();
     } catch (err) {
-      showToast(failureText(t, err, 'inspector.errFetchValue'));
+      showToast(failureText(t, err, 'inspector.errFetchValue'), { error: true });
     }
     setPricing(null);
   };

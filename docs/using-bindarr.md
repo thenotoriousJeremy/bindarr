@@ -132,6 +132,12 @@ Terms combine (`cond<nm is:trade`), `-` negates one (`-is:graded`), and `or` and
 
 **Value.** A copy is valued at its finish's market price. By default a played copy is worth a share of the Near Mint price (Lightly Played 85%, Moderately Played 75%, Heavily Played 60%, Damaged 40%), and a proxy is worth nothing. A card added without a price paid is recorded at that day's value, so its gain starts at zero. **Settings → Valuation** turns either off and sets how much each condition takes off the Near Mint price.
 
+### When you delete something
+
+It's gone at once, and the message at the bottom has **Undo** for 12 seconds. After that it's in **Cards → Trash** for 30 days: cards, and also decks, lists, notes, tags, saved views, containers, pages, sealed purchases, people you trade with, notification channels and binder artwork. **Put back** returns it with everything that was in it. Cards go back to their slot, unless you've put them somewhere else since. If another list or container took its name meanwhile, it comes back with a 2 behind it.
+
+Bindarr asks first only where there's no way back: deleting from the trash, putting a backup back, deleting an account, and making new share links or keys.
+
 ## Importing and exporting
 
 **Importing.** **+ Add → A file or a pasted list** opens a page for it (`/import`). Drop a file there, choose one, or paste the text. It reads:

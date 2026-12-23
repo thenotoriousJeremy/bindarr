@@ -128,7 +128,7 @@ function ImportPage({ active = true, offline = false, onChanged, showToast }) {
       await saveFile(new Blob([lines], { type }), name);
     } catch (err) {
       console.error(err);
-      showToast(t('settings.errExportGeneric'));
+      showToast(t('settings.errExportGeneric'), { error: true });
     }
   };
   const bringIn = async (how) => {
@@ -149,7 +149,7 @@ function ImportPage({ active = true, offline = false, onChanged, showToast }) {
     setSending(true);
     const { ok, data } = await runUndo({ kind: 'history', batch: done.batch_id });
     setSending(false);
-    if (!ok) { showToast(t('undo.failed')); return; }
+    if (!ok) { showToast(t('undo.failed'), { error: true }); return; }
     setDone({ undone: data.restored || 0 });
     onChanged();
   };

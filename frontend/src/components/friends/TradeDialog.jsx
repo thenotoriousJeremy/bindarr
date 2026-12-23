@@ -77,7 +77,7 @@ export default function TradeDialog({ friend, want = [], give = [], insteadOf = 
       showToast(t('friends.trade.sent', { name: friend.name }));
       onSent();
     } catch (err) {
-      showToast(apiErrorText(t, err.body, 'friends.errAction'));
+      showToast(apiErrorText(t, err.body, 'friends.errAction'), { error: true });
       setSending(false);
     }
   };

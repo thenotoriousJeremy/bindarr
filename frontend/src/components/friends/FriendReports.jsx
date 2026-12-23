@@ -20,7 +20,7 @@ export default function FriendReports({ showToast }) {
       await sendJson(`/api/friends/reports/${report.id}`, 'DELETE');
       mutate(now => now.filter(other => other.id !== report.id));
     } catch (err) {
-      showToast(apiErrorText(t, err.body, 'friends.errAction'));
+      showToast(apiErrorText(t, err.body, 'friends.errAction'), { error: true });
     }
   };
 

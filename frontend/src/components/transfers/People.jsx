@@ -57,7 +57,7 @@ export default function People({ users, contacts, on, friends }) {
     ...users.map(user => ({ key: `user:${user.id}`, name: user.username, about: traded(user.trades) })),
     ...contacts.map(person => ({ key: `contact:${person.id}`, name: person.name, about: traded(person.deals, true), person })),
   ];
-  const remove = (person) => { if (window.confirm(t('trades.confirmRemove', { name: person.name }))) on.removePerson(person); };
+  const remove = (person) => on.removePerson(person);
   return (
     <section className="glass-panel home-panel">
       <header>

@@ -121,7 +121,7 @@ export default function DeckImportDialog({
       setImportComparison(null);
       setShowImportModal(false);
     } else {
-      showToast(t('deck.errNoMatches'));
+      showToast(t('deck.errNoMatches'), { error: true });
     }
   };
 

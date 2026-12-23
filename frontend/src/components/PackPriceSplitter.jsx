@@ -26,8 +26,8 @@ export default function PackPriceSplitter({ entryIds, onApplied, showToast, styl
 
   const apply = async () => {
     const amount = parseFloat(total);
-    if (!(amount >= 0)) { showToast(t('split.errNoTotal')); return; }
-    if (!entryIds.length) { showToast(t('split.errNoCards')); return; }
+    if (!(amount >= 0)) { showToast(t('split.errNoTotal'), { error: true }); return; }
+    if (!entryIds.length) { showToast(t('split.errNoCards'), { error: true }); return; }
     setBusy(true);
     try {
       await sendJson('/api/collection/bulk', 'POST', sealedUnitId
@@ -38,7 +38,7 @@ export default function PackPriceSplitter({ entryIds, onApplied, showToast, styl
       setTotal('');
       onApplied?.();
     } catch (err) {
-      showToast(failureText(t, err, 'split.failed'));
+      showToast(failureText(t, err, 'split.failed'), { error: true });
     } finally {
       setBusy(false);
     }

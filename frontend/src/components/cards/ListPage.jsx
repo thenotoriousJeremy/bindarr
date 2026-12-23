@@ -21,11 +21,12 @@ import { usePhone } from '../../utils/useMediaQuery';
 import { copyText, currencyTotals, filterItems, inBudget, listAsText, summaryOf } from '../../utils/listText';
 import { buildMassEntry, massEntryPage, productLine } from '../../utils/tcgMassEntryUrl';
 import { loadStoredUser } from '../../utils/storedUser';
+import GoneThing from '../GoneThing';
 import { useT } from '../../utils/i18n';
 import { sendJson } from '../../utils/request';
 import { useApi } from '../../utils/useApi';
 import { usualFinish } from '../../utils/addFlow';
-import { addedUndo, undoToast } from '../../utils/undo';
+import { addedUndo, trashUndo, undoToast } from '../../utils/undo';
 import { failureText } from '../../utils/apiError';
 
 const gameOfItem = (item) => gameOfCard(item.card) || LEGACY_GAME;
@@ -140,8 +141,8 @@ function Wanted({ item, game, faded, busy, onChange, onGotIt, onRemove }) {
 // One list on the Cards page (CardsPage.jsx), its cards counted against the collection.
 // The default Wishlist, which the hearts on cards fill, is one like the others.
 //
-// `onPick` opens what else the page can show. `onGone` runs when the list is not there
-// (deleted elsewhere), `onDeleted` after its Delete, `onChanged` after its name or its
+// `onPick` opens what else the page can show. `onGone` leaves a list that is not there,
+// `onDeleted` runs after its Delete, and with its id once that is undone, `onChanged` after its name or its
 // cards changed, and `onUpdate` after a "Got it" changed the collection (every tab reads
 // again).
 export default function ListPage({ listId, active = true, statsTrigger, showToast, onPick, onGone, onDeleted, onChanged, onUpdate }) {
@@ -163,10 +164,9 @@ export default function ListPage({ listId, active = true, statsTrigger, showToas
 
   const gone = error?.status === 404;
   useEffect(() => {
-    if (!error) return;
-    if (!gone) console.error(error);
-    showToast(t(gone ? 'lists.gone' : 'lists.errLoad'));
-    if (gone) onGone();
+    if (!error || gone) return;
+    console.error(error);
+    showToast(t('lists.errLoad'), { error: true });
   // eslint-disable-next-line react-hooks/exhaustive-deps -- said once per failure
   }, [error]);
 
@@ -184,7 +184,7 @@ export default function ListPage({ listId, active = true, statsTrigger, showToas
       ok = true;
     } catch (err) {
       console.error(err);
-      showToast(failureText(t, err, 'lists.errUpdate'));
+      showToast(failureText(t, err, 'lists.errUpdate'), { error: true });
     }
     await refetch();
     if (isDefault) { quiet.current = true; await wishlist.load({ force: true }); quiet.current = false; }
@@ -208,14 +208,14 @@ export default function ListPage({ listId, active = true, statsTrigger, showToas
     return ok;
   };
   const deleteList = async () => {
-    if (!window.confirm(t('lists.confirmDelete', { name: detail.name }))) return;
+    let data;
     try {
-      await sendJson(url, 'DELETE');
+      ({ data } = await sendJson(url, 'DELETE'));
     } catch (err) {
-      showToast(failureText(t, err, 'lists.errDelete'));
+      showToast(failureText(t, err, 'lists.errDelete'), { error: true });
       return;
     }
-    showToast(t('lists.deleted', { name: detail.name }));
+    showToast(t('lists.deleted', { name: detail.name }), undoToast(trashUndo(data), { showToast, t, onDone: () => { onDeleted(listId); if (isDefault) wishlist.load({ force: true }); } }));
     if (isDefault) wishlist.load({ force: true });
     onDeleted();
   };
@@ -238,11 +238,12 @@ export default function ListPage({ listId, active = true, statsTrigger, showToas
       collectionChanged();
     } catch (err) {
       console.error(err);
-      showToast(failureText(t, err, 'addFlow.errGotIt'));
+      showToast(failureText(t, err, 'addFlow.errGotIt'), { error: true });
     }
     setBusy(false);
   };
 
+  if (gone) return <><CardsHead title="" onPick={onPick} /><GoneThing kind="list" id={listId} all={t('gone.allLists')} onAll={onGone} onBack={() => { refetch(); onChanged?.(); }} showToast={showToast} /></>;
   if (!detail) return <><CardsHead title="" onPick={onPick} />{!error && <div key="wait" className="spinner" />}</>;
 
   // ---------------------------------------------------------------- buying them
@@ -253,11 +254,12 @@ export default function ListPage({ listId, active = true, statsTrigger, showToas
   const converted = cost.converted ? t('fx.convertedTotal', { currency: cost.currency, date: cost.date }) : undefined;
   const copyAll = async () => {
     const text = listAsText(shown, { useMissing: s.missing > 0 });
-    showToast(t(!text ? 'lists.copyEmpty' : await copyText(text) ? 'lists.copied' : 'lists.errCopy'));
+    if (!text) { showToast(t('lists.copyEmpty')); return; }
+    if (await copyText(text)) showToast(t('lists.copied')); else showToast(t('lists.errCopy'), { error: true });
   };
   const user = loadStoredUser();
   const shareUrl = isDefault && user?.share_enabled && user.share_token ? `${window.location.origin}/share/${user.share_token}?list=wishlist` : null;
-  const share = async () => showToast(t(await copyText(shareUrl) ? 'lists.linkCopied' : 'lists.errCopy'));
+  const share = async () => { if (await copyText(shareUrl)) showToast(t('lists.linkCopied')); else showToast(t('lists.errCopy'), { error: true }); };
 
   // TCGplayer takes a list of one game at a time.
   const toBuy = shown.filter(item => item.missing > 0 && !isOther(item));
@@ -271,7 +273,7 @@ export default function ListPage({ listId, active = true, statsTrigger, showToas
     const page = massEntryPage(buyGame, language);
     const copying = copyText(text); // before the page takes the focus
     window.open(page, '_blank', 'noopener');
-    showToast(t(await copying ? 'massEntry.copied' : 'massEntry.copyFailed'));
+    if (await copying) showToast(t('massEntry.copied')); else showToast(t('massEntry.copyFailed'), { error: true });
   };
 
   // ---------------------------------------------------------------- the page

@@ -1,3 +1,4 @@
+import { ask } from './ask.js';
 import { ApiError, sendJson } from './request.js';
 import { apiErrorText } from './apiError.js';
 import { backupForUpload } from './backupUpload.js';
@@ -19,7 +20,7 @@ export function fullBackup(text) {
 
 // Put it back, once the person has said so. `done` runs after.
 export async function restoreBackup(backup, fileName, { t, showToast, done }) {
-  if (!window.confirm(t('settings.confirmRestore', { file: fileName }))) return;
+  if (!await ask({ title: t('settings.askRestore', { file: fileName }), text: t('settings.askRestoreText'), yes: t('settings.askRestoreYes') })) return;
   showToast(t('settings.restoring'));
   try {
     const { data } = await sendJson('/api/backup/restore', 'POST', { backup: backupForUpload(backup, loadStoredUser()?.role) });
@@ -34,6 +35,6 @@ export async function restoreBackup(backup, fileName, { t, showToast, done }) {
     done();
   } catch (err) {
     console.error(err);
-    showToast(t('settings.restoreFailed', { error: err instanceof ApiError ? apiErrorText(t, err.body, 'settings.unknownError') : err.message }));
+    showToast(t('settings.restoreFailed', { error: err instanceof ApiError ? apiErrorText(t, err.body, 'settings.unknownError') : err.message }), { error: true });
   }
 }

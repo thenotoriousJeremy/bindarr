@@ -15,15 +15,15 @@ export default function PasswordSection({ showToast }) {
   const handlePasswordChange = async (e) => {
     e.preventDefault();
     if (!currentPassword) {
-      showToast(t('settings.errCurrentPassword'));
+      showToast(t('settings.errCurrentPassword'), { error: true });
       return;
     }
     if (password.length < 8) {
-      showToast(t('login.errPasswordShort', { count: 8 }));
+      showToast(t('login.errPasswordShort', { count: 8 }), { error: true });
       return;
     }
     if (password !== confirmPassword) {
-      showToast(t('login.errPasswordMismatch'));
+      showToast(t('login.errPasswordMismatch'), { error: true });
       return;
     }
 
@@ -35,7 +35,7 @@ export default function PasswordSection({ showToast }) {
       setPassword('');
       setConfirmPassword('');
     } catch (err) {
-      showToast(failureText(t, err, 'settings.errPasswordUpdate'));
+      showToast(failureText(t, err, 'settings.errPasswordUpdate'), { error: true });
     } finally {
       setPasswordLoading(false);
     }

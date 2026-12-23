@@ -11,6 +11,7 @@
 
 const express = require('express');
 const db = require('../db');
+const { trashThing } = require('../utils/thingTrash');
 const { route, Refusal } = require('../utils/route');
 
 const router = express.Router();
@@ -93,12 +94,9 @@ router.put('/:id', route('Failed to update the tag', async (req, res) => {
 router.delete('/:id', route('Failed to delete the tag', async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'Invalid tag id' });
-  const result = await db.withTransaction(async () => {
-    await db.run(`DELETE FROM collection_tags WHERE tag_id IN (SELECT id FROM tags WHERE id = ? AND user_id = ?)`, [id, req.user.id]);
-    return db.run(`DELETE FROM tags WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-  });
-  if (!result.changes) return res.status(404).json({ error: 'Tag not found' });
-  res.json({ message: 'Tag deleted' });
+  const batch = await trashThing('tag', id, req.user.id);
+  if (!batch) return res.status(404).json({ error: 'Tag not found' });
+  res.json({ message: 'Tag deleted', trash_batch: batch });
 }));
 
 module.exports = router;

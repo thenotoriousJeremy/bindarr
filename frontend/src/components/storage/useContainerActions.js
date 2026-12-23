@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { evictedText, importContainerText } from '../../utils/storageQueries';
 import { apiErrorText, failureText } from '../../utils/apiError';
 import { ApiError, fetchJson, sendJson } from '../../utils/request';
+import { trashUndo, undoToast } from '../../utils/undo';
 import { useT } from '../../utils/i18n';
 
 // What can be done to a whole container: create, import, delete, lock, save fields.
@@ -21,7 +22,7 @@ export default function useContainerActions({
       await fetchLocations();
       setActiveLocationId(data.id);
       notifyChanged();
-    } catch (err) { showToast(failureText(t, err, 'loc.errCreate')); }
+    } catch (err) { showToast(failureText(t, err, 'loc.errCreate'), { error: true }); }
   };
 
   const handleContainerImportFile = (event) => {
@@ -38,10 +39,10 @@ export default function useContainerActions({
         notifyChanged();
       } catch (error) {
         console.error(error);
-        showToast(error instanceof ApiError ? apiErrorText(t, error.body, 'loc.errCreate') : error.message);
+        showToast(error instanceof ApiError ? apiErrorText(t, error.body, 'loc.errCreate') : error.message, { error: true });
       }
     };
-    reader.onerror = () => showToast(t('settings.errReadFile'));
+    reader.onerror = () => showToast(t('settings.errReadFile'), { error: true });
     reader.readAsText(file);
     event.target.value = '';
   };
@@ -51,15 +52,14 @@ export default function useContainerActions({
       showToast(t('loc.lockedDelete'));
       return;
     }
-    if (!window.confirm(t('loc.confirmDeleteContainer', { name }))) return;
     try {
-      await fetchJson(`/api/locations/${locId}`, { method: 'DELETE' });
-      showToast(t('loc.containerDeleted', { name }));
+      const { data } = await fetchJson(`/api/locations/${locId}`, { method: 'DELETE' });
+      showToast(t('loc.containerDeleted', { name }), undoToast(trashUndo(data), { showToast, t, onDone: async () => { await refreshAll(); notifyChanged(); } }));
       if (activeLocationId === locId) setActiveLocationId(null);
       await refreshAll();
       notifyChanged();
     } catch (err) {
-      showToast(failureText(t, err, 'loc.errDelete'));
+      showToast(failureText(t, err, 'loc.errDelete'), { error: true });
     }
   };
 
@@ -74,7 +74,7 @@ export default function useContainerActions({
       showToast(evictedText(t, data, 'loc.containerUpdated', 'loc.containerUpdatedEvicted'));
       await refreshAll();
       notifyChanged();
-    } catch (err) { showToast(failureText(t, err, 'loc.errUpdateContainer')); }
+    } catch (err) { showToast(failureText(t, err, 'loc.errUpdateContainer'), { error: true }); }
   };
 
   // Lock/unlock a whole container: filing (and overflow) skip it entirely.
@@ -86,7 +86,7 @@ export default function useContainerActions({
       showToast(t(next ? 'loc.containerLocked' : 'loc.containerUnlocked', { name: selectedLoc.name }));
       await fetchLocations();
     } catch (err) {
-      showToast(failureText(t, err, 'loc.errLock'));
+      showToast(failureText(t, err, 'loc.errLock'), { error: true });
     }
   };
 

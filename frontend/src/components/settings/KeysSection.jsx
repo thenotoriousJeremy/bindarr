@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { KeyRound } from 'lucide-react';
+import { ask } from '../../utils/ask';
 import { useT } from '../../utils/i18n';
 import { apiErrorText } from '../../utils/apiError';
 import { sendJson, ApiError } from '../../utils/request';
@@ -42,7 +43,7 @@ export default function KeysSection({ user, onUpdateUser, showToast, deviceMode,
       showToast(t(okMessage));
     } catch (err) {
       console.error(err);
-      showToast(err.body?.error || t('settings.errKeys'));
+      showToast(err.body?.error || t('settings.errKeys'), { error: true });
     } finally {
       setKeysLoading(false);
     }
@@ -55,8 +56,8 @@ export default function KeysSection({ user, onUpdateUser, showToast, deviceMode,
 
   // Removing a key is deliberate, and it cannot be undone from here -- the saved
   // value is not shown anywhere to copy back.
-  const handleClearKey = (field) => {
-    if (!window.confirm(t('settings.keyConfirmClear'))) return;
+  const handleClearKey = async (field) => {
+    if (!await ask({ title: t('settings.askKeyClear'), text: t('settings.askKeyClearText'), yes: t('common.remove') })) return;
     putKeys({ [field]: '' }, 'settings.keyCleared');
   };
 
@@ -73,7 +74,7 @@ export default function KeysSection({ user, onUpdateUser, showToast, deviceMode,
     } catch (err) {
       console.error(err);
       setGradedProvider(before);
-      showToast(err instanceof ApiError ? apiErrorText(t, err.body, 'settings.errGradedSource') : t('settings.errGradedSource'));
+      showToast(err instanceof ApiError ? apiErrorText(t, err.body, 'settings.errGradedSource') : t('settings.errGradedSource'), { error: true });
     } finally {
       setKeysLoading(false);
     }

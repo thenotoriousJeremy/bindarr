@@ -75,8 +75,8 @@ of its three integer forms. A plural can also carry a
 `{count}`, in which case every form needs it:
 
 ```json
-"bulk.confirmDelete.one":   "Delete {count} selected card? You can restore it from the Trash for 30 days.",
-"bulk.confirmDelete.other": "Delete {count} selected cards? You can restore them from the Trash for 30 days."
+"undo.restored.one":   "Restored {count} card.",
+"undo.restored.other": "Restored {count} cards."
 ```
 
 Where English leaves the number out for one ("Removed the copy just added."), your

@@ -393,7 +393,7 @@ function BuildPicker({ game, lang, disabled, onBuild, showToast, label }) {
     ]).then(([tree, sc]) => {
       setSets(tree);
       setCounts(sc?.sets || null);
-    }).catch(() => showToast?.(t('catalog.errListSets')))
+    }).catch(() => showToast?.(t('catalog.errListSets'), { error: true }))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -502,7 +502,7 @@ function OtherLanguages({ disabled, onBuild, showToast }) {
     fetch('/api/admin/catalogs/languages?game=pokemon')
       .then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
       .then(j => setLangs(j.languages || []))
-      .catch(e => { setError(e.message); showToast?.(t('catalog.errListLangs')); });
+      .catch(e => { setError(e.message); showToast?.(t('catalog.errListLangs'), { error: true }); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -630,7 +630,7 @@ export default function CatalogPanel({ showToast }) {
         if (e.ok) setEngine(await e.json());
       } catch { /* the panel still lists catalogs without it */ }
     } catch (e) {
-      showToast?.(t('catalog.errLoadCatalogs', { message: e.message }));
+      showToast?.(t('catalog.errLoadCatalogs', { message: e.message }), { error: true });
     } finally {
       setLoading(false);
     }
@@ -701,23 +701,23 @@ export default function CatalogPanel({ showToast }) {
         body: JSON.stringify({ keys }),
       });
       const j = await r.json();
-      if (!r.ok) return showToast?.(j.error || t('catalog.errStartDownloadGeneric'));
+      if (!r.ok) return showToast?.(j.error || t('catalog.errStartDownloadGeneric'), { error: true });
       setReleases(prev => ({ ...(prev || {}), progress: j.progress }));
     } catch (e) {
-      showToast?.(t('catalog.errStartDownload', { message: e.message }));
+      showToast?.(t('catalog.errStartDownload', { message: e.message }), { error: true });
     }
   };
 
   const removeRelease = async (c) => {
-    if (!window.confirm(t('catalog.confirmRemoveCatalog', { game: gameLabel(c.game), lang: c.lang }))) return;
     try {
       const r = await fetch(`/api/admin/catalog-releases/${encodeURIComponent(c.key)}`, { method: 'DELETE' });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) return showToast?.(j.error || t('catalog.errRemoveCatalog'));
+      if (!r.ok) return showToast?.(j.error || t('catalog.errRemoveCatalog'), { error: true });
+      showToast?.(t('catalog.removed', { game: gameLabel(c.game), lang: c.lang }));
       loadReleases();
       load();
     } catch (e) {
-      showToast?.(e.message);
+      showToast?.(e.message, { error: true });
     }
   };
 
@@ -729,10 +729,10 @@ export default function CatalogPanel({ showToast }) {
         body: JSON.stringify({ what }),
       });
       const j = await r.json();
-      if (!r.ok) return showToast?.(j.error || t('catalog.errStartDownloadGeneric'));
+      if (!r.ok) return showToast?.(j.error || t('catalog.errStartDownloadGeneric'), { error: true });
       setEngine(prev => ({ ...(prev || {}), progress: j.progress }));
     } catch (e) {
-      showToast?.(t('catalog.errStartDownload', { message: e.message }));
+      showToast?.(t('catalog.errStartDownload', { message: e.message }), { error: true });
     }
   };
 
@@ -747,13 +747,13 @@ export default function CatalogPanel({ showToast }) {
         body: JSON.stringify({ game }),
       });
       const j = await r.json();
-      if (!r.ok) return showToast?.(j.error || t('catalog.errStartProductMapGeneric'));
+      if (!r.ok) return showToast?.(j.error || t('catalog.errStartProductMapGeneric'), { error: true });
       setEngine(prev => ({
         ...(prev || {}),
         productMaps: { ...(prev?.productMaps || {}), [game]: { ...(prev?.productMaps?.[game] || {}), progress: j.progress } },
       }));
     } catch (e) {
-      showToast?.(t('catalog.errStartProductMap', { message: e.message }));
+      showToast?.(t('catalog.errStartProductMap', { message: e.message }), { error: true });
     }
   };
 
@@ -767,10 +767,10 @@ export default function CatalogPanel({ showToast }) {
         body: JSON.stringify({ game, lang, sets }),
       });
       const j = await r.json();
-      if (!r.ok) return showToast?.(j.error || t('catalog.errStartBuildGeneric'));
+      if (!r.ok) return showToast?.(j.error || t('catalog.errStartBuildGeneric'), { error: true });
       setProgress(j.progress);
     } catch (e) {
-      showToast?.(t('catalog.errStartBuild', { message: e.message }));
+      showToast?.(t('catalog.errStartBuild', { message: e.message }), { error: true });
     }
   };
 
@@ -779,11 +779,11 @@ export default function CatalogPanel({ showToast }) {
       const r = await fetch('/api/admin/catalogs/stop', { method: 'POST' });
       const j = await r.json().catch(() => ({}));
       // A refusal is not progress: storing its body showed the build as stopped.
-      if (!r.ok) return showToast?.(t('catalog.errStop', { message: j.error || `HTTP ${r.status}` }));
+      if (!r.ok) return showToast?.(t('catalog.errStop', { message: j.error || `HTTP ${r.status}` }), { error: true });
       setProgress(j.progress);
       showToast?.(t('catalog.stoppingToast'));
     } catch (e) {
-      showToast?.(t('catalog.errStop', { message: e.message }));
+      showToast?.(t('catalog.errStop', { message: e.message }), { error: true });
     }
   };
 

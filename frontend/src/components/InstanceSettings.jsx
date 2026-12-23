@@ -58,7 +58,7 @@ function InstanceSettings({ showToast, deviceMode = false }) {
       applySettings(data);
       showToast(t('admin.settingsUpdated'));
     } catch (err) {
-      showToast(failureText(t, err, 'admin.errSettings'));
+      showToast(failureText(t, err, 'admin.errSettings'), { error: true });
     } finally {
       setSettingsLoading(false);
     }

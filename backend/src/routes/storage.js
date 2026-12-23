@@ -18,6 +18,8 @@ const {
 const { LOCATION_TYPES, MAX_COMPARTMENTS, defaultCompartmentPlan, normalizeRuleConfig } = require('../utils/collectionHelpers');
 const sortSchemes = require('../../../shared/sortSchemes.json');
 const { route, Refusal } = require('../utils/route');
+const { loadCompartmentOrder, renumberCompartmentOrder } = require('../utils/compartmentOrder');
+const { trashRows, trashThing } = require('../utils/thingTrash');
 
 const router = express.Router();
 
@@ -103,28 +105,6 @@ function normalizeSortOrder(value) {
   return typeof value === 'string' ? value : JSON.stringify(value);
 }
 const FOIL_SORTINGS = ['normals_first', 'foils_first'];
-
-async function loadCompartmentOrder(locationId) {
-  return db.all(`SELECT * FROM compartments WHERE location_id = ? ORDER BY idx ASC`, [locationId]);
-}
-
-async function renumberCompartmentOrder(locationId, orderedIds) {
-  if (!orderedIds || orderedIds.length === 0) return;
-
-  const rows = await db.all(`SELECT id FROM compartments WHERE location_id = ? ORDER BY idx ASC, id ASC`, [locationId]);
-  const tempBase = 1000000;
-
-  // Existing data can already be stale or duplicated from prior failed moves.
-  // Move everything to a temporary unique range first so we never create a
-  // duplicate idx value while the final ordering is applied.
-  for (let i = 0; i < rows.length; i++) {
-    await db.run(`UPDATE compartments SET idx = ? WHERE id = ? AND location_id = ?`, [tempBase + i + 1, rows[i].id, locationId]);
-  }
-
-  for (let i = 0; i < orderedIds.length; i++) {
-    await db.run(`UPDATE compartments SET idx = ? WHERE id = ? AND location_id = ?`, [i + 1, orderedIds[i], locationId]);
-  }
-}
 
 async function resolveCompartmentInsertPosition(locationId, beforeId = null, afterId = null, idx = null) {
   const ordered = await loadCompartmentOrder(locationId);
@@ -383,18 +363,9 @@ router.put('/locations/:id', route('Failed to update location', async (req, res)
 
 router.delete('/locations/:id', route('Failed to delete location', async (req, res) => {
   const { id } = req.params;
-  // Both or neither: the cards leave the container and the container goes.
-  const found = await db.withTransaction(async () => {
-    const loc = await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-    if (!loc) return false;
-    await db.run(`UPDATE collection SET location_id = NULL, compartment_id = NULL WHERE location_id = ? AND user_id = ?`, [id, req.user.id]);
-    await db.run(`DELETE FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-    return true;
-  });
-  if (!found) {
-    return res.status(404).json({ error: 'Location not found' });
-  }
-  res.json({ message: 'Location deleted successfully (any stored cards moved to Unsorted)' });
+  const batch = await trashThing('place', id, req.user.id);
+  if (!batch) return res.status(404).json({ error: 'Location not found' });
+  res.json({ message: 'Location deleted successfully (any stored cards moved to Unsorted)', trash_batch: batch });
 }));
 
 // 6b. Manage Compartments
@@ -406,25 +377,24 @@ router.get('/locations/:id/compartments', route('Failed to retrieve compartments
   res.json(compartments.map(c => ({ ...c, display_label: compartmentLabel(c, loc.type) })));
 }));
 
-// Dry run of cutting a container down to `count` pages/rows: how many copies the
-// pages past the cut hold, all of which would go to Unsorted. The client asks
-// before saving so the user can see that number and back out.
-router.get('/locations/:id/shrink-preview', route('Failed to preview the change', async (req, res) => {
+// Cut a container down to its first `count` pages or rows. The rest go to the trash as
+// one batch, and what they held to Unsorted.
+router.post('/locations/:id/shrink', route('Failed to remove those pages', async (req, res) => {
   const { id } = req.params;
-  const count = parseInt(req.query.count, 10);
+  const count = Number((req.body || {}).count);
   if (!Number.isInteger(count) || count < 1) return res.status(400).json({ error: 'count must be a positive integer' });
-  const loc = await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-  if (!loc) return res.status(404).json({ error: 'Location not found' });
-  const removed = (await loadCompartmentOrder(id)).slice(count).map(c => c.id);
-  let wouldMove = 0;
-  if (removed.length > 0) {
-    const row = await db.get(
-      `SELECT COUNT(*) AS n FROM collection WHERE user_id = ? AND compartment_id IN (${removed.map(() => '?').join(',')})`,
-      [req.user.id, ...removed]
+  const outcome = await db.withTransaction(async () => {
+    const loc = await db.get(`SELECT id, name FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
+    if (!loc) throw new Refusal(404, 'Location not found');
+    const removed = (await loadCompartmentOrder(loc.id)).slice(count);
+    if (!removed.length) return { removed: 0, moved: 0, trash_batch: null };
+    const { n } = await db.get(
+      `SELECT COUNT(*) AS n FROM collection WHERE user_id = ? AND compartment_id IN (SELECT value FROM json_each(?))`,
+      [req.user.id, JSON.stringify(removed.map(c => c.id))]
     );
-    wouldMove = row.n;
-  }
-  res.json({ wouldMove, pagesRemoved: removed.length });
+    return { removed: removed.length, moved: n, trash_batch: await trashRows('page', removed, req.user.id, { name: loc.name }) };
+  });
+  res.json(outcome);
 }));
 
 router.post('/locations/:id/compartments', route('Failed to add compartment', async (req, res) => {
@@ -588,24 +558,9 @@ router.delete('/locations/:id/compartments/:comp_id', route('Failed to delete co
   const { id, comp_id } = req.params;
   const loc = await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
   if (!loc) return res.status(404).json({ error: 'Location not found' });
-  // Same pairing as the PUT above: the deletes below are scoped to this
-  // location, so a compartment id from anywhere else deleted nothing — and was
-  // answered "deleted successfully" all the same.
-  const comp = await db.get(`SELECT id FROM compartments WHERE id = ? AND location_id = ?`, [comp_id, id]);
-  if (!comp) return res.status(404).json({ error: 'Compartment not found' });
-
-  const deleted = await db.withTransaction(async () => {
-    const totalComps = await db.get(`SELECT COUNT(*) as count FROM compartments WHERE location_id = ?`, [id]);
-    if (totalComps.count <= 1) return false;
-    await db.run(`UPDATE collection SET location_id = NULL, compartment_id = NULL, position = 0 WHERE compartment_id = ? AND user_id = ?`, [comp_id, req.user.id]);
-    await db.run(`DELETE FROM compartments WHERE id = ? AND location_id = ?`, [comp_id, id]);
-    return true;
-  });
-  if (!deleted) {
-    return res.status(400).json({ error: 'Cannot delete the last compartment of a location', code: 'last_compartment' });
-  }
-
-  res.json({ message: 'Compartment deleted successfully (cards inside moved to Unsorted)' });
+  // Same pairing as the PUT above: a compartment id from anywhere else is not found.
+  const batch = await deletePage(comp_id, req.user.id, loc.id);
+  res.json({ message: 'Compartment deleted successfully (cards inside moved to Unsorted)', trash_batch: batch });
 }));
 
 // Flat compartment routes (compartment id is globally unique). The storage UI
@@ -615,6 +570,19 @@ async function getOwnedCompartment(compId, userId) {
     SELECT cp.*, l.id AS loc_id, l.type AS loc_type, l.sort_order, l.foil_sorting
     FROM compartments cp JOIN locations l ON cp.location_id = l.id
     WHERE cp.id = ? AND l.user_id = ?`, [compId, userId]);
+}
+
+// Take a page or row out of its container: to the trash, its cards to Unsorted. Answers
+// the batch. A container keeps at least one.
+function deletePage(compId, userId, locationId = null) {
+  return db.withTransaction(async () => {
+    const comp = await db.get(`SELECT * FROM compartments WHERE id = ?`, [compId]);
+    const loc = comp && await db.get(`SELECT id, name FROM locations WHERE id = ? AND user_id = ?`, [comp.location_id, userId]);
+    if (!loc || (locationId !== null && loc.id !== locationId)) throw new Refusal(404, 'Compartment not found');
+    const { n } = await db.get(`SELECT COUNT(*) AS n FROM compartments WHERE location_id = ?`, [loc.id]);
+    if (n <= 1) throw new Refusal(400, 'Cannot delete the last compartment of a location', 'last_compartment');
+    return trashRows('page', [comp], userId, { name: loc.name });
+  });
 }
 
 // The categories a compartment is assigned to, replaced wholesale. Callers run it
@@ -672,18 +640,8 @@ router.patch('/compartments/:id', route('Failed to update compartment', async (r
 }));
 
 router.delete('/compartments/:id', route('Failed to delete compartment', async (req, res) => {
-  const { id } = req.params;
-  const comp = await getOwnedCompartment(id, req.user.id);
-  if (!comp) return res.status(404).json({ error: 'Compartment not found' });
-  const deleted = await db.withTransaction(async () => {
-    const total = await db.get(`SELECT COUNT(*) AS count FROM compartments WHERE location_id = ?`, [comp.loc_id]);
-    if (total.count <= 1) return false;
-    await db.run(`UPDATE collection SET location_id = NULL, compartment_id = NULL, position = 0 WHERE compartment_id = ? AND user_id = ?`, [id, req.user.id]);
-    await db.run(`DELETE FROM compartments WHERE id = ?`, [id]);
-    return true;
-  });
-  if (!deleted) return res.status(400).json({ error: 'Cannot delete the last compartment of a location', code: 'last_compartment' });
-  res.json({ message: 'Compartment deleted (cards inside moved to Unsorted)' });
+  const batch = await deletePage(req.params.id, req.user.id);
+  res.json({ message: 'Compartment deleted (cards inside moved to Unsorted)', trash_batch: batch });
 }));
 
 // Recommendation endpoints
@@ -814,6 +772,9 @@ router.post('/locations/:id/resort', route('Failed to re-sort container', async 
     }
     const { placed, plan } = resort;
     if (placed.length === 0) return [];
+    const was = new Map((await db.all(
+      `SELECT id, compartment_id, position FROM collection WHERE location_id = ? AND user_id = ?`, [id, req.user.id]
+    )).map(({ id: copy, ...place }) => [copy, place]));
 
     await db.run(`UPDATE collection SET compartment_id = NULL, position = 0 WHERE location_id = ? AND user_id = ?`, [id, req.user.id]);
     await writePlacements(db, placed.filter(p => p.recommended).map(p => ({
@@ -827,11 +788,45 @@ router.post('/locations/:id/resort', route('Failed to re-sort container', async 
     // compartments by their own scheme, as any other add into them is.
     const own = new Set(plan.primary.comps.map(c => c.id));
     await rebalanceCompartments(db, plan.touched().filter(compId => !own.has(compId)));
-    return placed;
+    return placed.map(p => ({ ...p, was: was.get(p.entry.entry_id) }));
   });
   if (!results) return res.status(404).json({ error: 'Location not found' });
 
   res.json(results);
+}));
+
+// Take a re-sort back: { copies: [{ id, was, now }] }, each with the place it had and the
+// one the re-sort gave it, both { compartment_id, position } as /resort answered them.
+// All of it or nothing: with a copy filed, moved or added since, the old slots may be taken.
+router.post('/locations/:id/resort/undo', route('Failed to undo the re-sort', async (req, res) => {
+  const copies = Array.isArray(req.body?.copies) ? req.body.copies : [];
+  const placed = (place) => place && (place.compartment_id === null || Number.isInteger(place.compartment_id)) && Number.isFinite(place.position);
+  if (!copies.length || !copies.every(c => c && Number.isInteger(c.id) && placed(c.was) && placed(c.now))) return res.status(400).json({ error: 'copies must say where each copy was and is' });
+  const restored = await db.withTransaction(async () => {
+    const loc = await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [req.params.id, req.user.id]);
+    if (!loc) throw new Refusal(404, 'Location not found');
+    const changed = () => new Refusal(409, 'The cards here were moved again since', 'resort_changed');
+    const pages = new Set((await loadCompartmentOrder(loc.id)).map(c => c.id));
+    if (copies.some(c => c.was.compartment_id !== null && !pages.has(c.was.compartment_id))) throw changed();
+    const byId = new Map(copies.map(c => [c.id, c]));
+    const here = await db.all(`SELECT id, compartment_id, position FROM collection WHERE location_id = ? AND user_id = ?`, [loc.id, req.user.id]);
+    for (const copy of here) {
+      const { now } = byId.get(copy.id) || {};
+      if (!now || now.compartment_id !== copy.compartment_id || (now.compartment_id !== null && now.position !== copy.position)) throw changed();
+      byId.delete(copy.id);
+    }
+    // The rest went on to another container, which has its own order.
+    const over = await db.all(
+      `SELECT id, compartment_id FROM collection WHERE user_id = ? AND id IN (SELECT value FROM json_each(?))`,
+      [req.user.id, JSON.stringify([...byId.keys()])]
+    );
+    if (over.some(copy => copy.compartment_id === null || copy.compartment_id !== byId.get(copy.id).now.compartment_id)) throw changed();
+    const still = new Set([...here, ...over].map(copy => copy.id));
+    await writePlacements(db, copies.filter(c => still.has(c.id)).map(c => ({ id: c.id, location_id: loc.id, ...c.was })), req.user.id);
+    await rebalanceCompartments(db, [...new Set(over.map(copy => copy.compartment_id))]);
+    return still.size;
+  });
+  res.json({ restored });
 }));
 
 module.exports = router;

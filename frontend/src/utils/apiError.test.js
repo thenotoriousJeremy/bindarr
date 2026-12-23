@@ -28,7 +28,7 @@ test('no known code: the server\'s words, then the caller\'s message', () => {
   assert.equal(apiErrorText(tEn, { error: 'Something specific' }, 'loc.errMove'), 'Something specific');
   assert.equal(apiErrorText(tEn, {}, 'loc.errMove'), en['loc.errMove']);
   assert.equal(apiErrorText(tEn, null, 'loc.errMove'), en['loc.errMove']);
-  assert.equal(apiErrorText(tEn, undefined, 'settings.importFailed', { error: 'x' }), 'Import failed: x');
+  assert.equal(apiErrorText(tEn, undefined, 'settings.restoreFailed', { error: 'x' }), 'Restore failed: x');
 });
 
 test('every code maps to a key that exists in en.json', () => {

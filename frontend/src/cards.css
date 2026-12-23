@@ -343,6 +343,37 @@
   font-size: 0.85rem;
 }
 
+/* A deck, a list, a container: its kind's picture where a card has its own. */
+.trash-card .trash-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+/* In the place of a deck or a list that is not there (components/GoneThing.jsx). */
+.gone-thing {
+  max-width: 32rem;
+  margin: 2rem auto;
+  padding: 2rem 1.5rem;
+  text-align: center;
+}
+
+.gone-thing h2 {
+  margin: 0 0 0.5rem;
+}
+
+.gone-thing > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+
 /* ---------------------------------------------------------------- copies as a list */
 
 /* Every row is as high as the others: VirtualGrid draws the ones in sight and leaves the

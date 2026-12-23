@@ -3,6 +3,7 @@ import { Ban, Flag } from 'lucide-react';
 import { useApi } from '../../utils/useApi';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
+import { ask } from '../../utils/ask';
 import { useT } from '../../utils/i18n';
 import { friendsStatus } from '../../utils/friendsStatus';
 import { useFriendsStatus } from '../../utils/useFriendsStatus';
@@ -41,7 +42,7 @@ function standing(trade) {
 function Trade({ trade, onAnswer, onSwap, act, onBlock, onVisit }) {
   const { t } = useT();
   const { name } = trade;
-  const cancel = () => window.confirm(t('friends.trade.confirmCancel'))
+  const cancel = async () => await ask({ title: t('friends.trade.askCancel', { name }), text: t('friends.trade.askCancelText'), yes: t('friends.trade.askCancelYes'), no: t('friends.trade.askCancelNo') })
     && act(() => sendJson(`/api/friends/trades/${trade.id}/cancel`, 'POST'), 'friends.trade.nowCancelled');
   const report = () => {
     const reason = window.prompt(t('friends.trade.reportPrompt'));
@@ -125,7 +126,7 @@ function SwapDialog({ trade, onDone, onClose, showToast }) {
       onDone(move, data);
       onClose();
     } catch (err) {
-      showToast(apiErrorText(t, err.body, 'friends.errAction'));
+      showToast(apiErrorText(t, err.body, 'friends.errAction'), { error: true });
       setBusy(false);
     }
   };
@@ -176,7 +177,7 @@ export default function Trades({ active, act, onBlock, onVisit, onCounter, onUpd
     if (moved) onUpdate?.();
     showToast(t(!moved ? 'friends.trade.marked' : warnings?.length ? 'friends.trade.updatedDecks' : gave ? 'friends.trade.updatedTrash' : 'friends.trade.updated'));
   };
-  const clear = () => window.confirm(t('friends.trade.confirmClear')) && does(() => sendJson('/api/friends/trades', 'DELETE'));
+  const clear = async () => await ask({ title: t('friends.trade.askClear'), text: t('friends.trade.askClearText'), yes: t('friends.clear.yes') }) && does(() => sendJson('/api/friends/trades', 'DELETE'));
 
   return (
     <>

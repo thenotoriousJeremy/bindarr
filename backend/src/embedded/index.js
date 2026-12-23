@@ -313,14 +313,14 @@ async function weeklyTcgcsv() {
   });
 }
 
-// Deleted cards past their 30 days in the trash (utils/collectionTrash.js), as
+// What has been in the trash for 30 days (utils/trash.js), as
 // server.js's daily trash-purge job.
 function dailyTrashPurge() {
   return background('trash purge', async () => {
     if (!(await due('trash_purged_at', DAY))) return;
-    const removed = await require('../utils/collectionTrash').purgeExpiredTrash();
+    const removed = await require('../utils/trash').purgeExpired();
     await deviceState('trash_purged_at', Date.now());
-    if (removed) console.log(`Trash: removed ${removed} card(s) deleted more than 30 days ago.`);
+    if (removed) console.log(`Trash: removed ${removed} thing(s) deleted more than 30 days ago.`);
   });
 }
 

@@ -336,7 +336,7 @@ async function testTrashOnDevice() {
   await call('DELETE', `/api/collection/${id}`);
   const emptied = await call('DELETE', '/api/collection/trash');
   assert.strictEqual(emptied.status, 200, JSON.stringify(emptied.json));
-  assert.strictEqual(emptied.json.removed, 1);
+  assert.strictEqual(emptied.json.removed, 1 + listed.json.items.length);
   assert.strictEqual((await call('GET', '/api/collection/trash')).json.batches.length, 0);
 }
 

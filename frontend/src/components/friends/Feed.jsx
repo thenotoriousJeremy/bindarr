@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Box, Clock, Heart, UserPlus } from 'lucide-react';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
+import { ask } from '../../utils/ask';
 import { useT } from '../../utils/i18n';
 import { useStableHandlers } from '../../utils/useStableCallback';
 import { useFriendsStatus } from '../../utils/useFriendsStatus';
@@ -24,8 +25,8 @@ function Waiting({ waiting, act, onOpen }) {
     : post.asks > 0 ? t('friends.asks', { count: post.asks })
       : t('friends.postsAt', { time: clockText(post.posts_at, locale) });
   const send = () => act(() => (held ? sendJson(`/api/friends/posts/${post.id}/approve`, 'POST') : sendJson('/api/friends/draft/post', 'POST')), 'friends.posted');
-  const drop = () => {
-    if (held && !window.confirm(t('friends.confirmDrop'))) return;
+  const drop = async () => {
+    if (held && !await ask({ title: t('friends.askDrop'), text: t('friends.askDropText'), yes: t('friends.dontPost') })) return;
     act(() => sendJson(held ? `/api/friends/posts/${post.id}` : '/api/friends/draft', 'DELETE'), 'friends.dropped');
   };
   return (
@@ -71,7 +72,7 @@ export default function Feed({ data, active, who, onWho, only = false, act, onBl
     filter: mine ? 'mine' : wanted ? 'matches' : 'all', friend, active, news,
   });
 
-  const failed = (err) => showToast(apiErrorText(t, err.body, 'friends.errAction'));
+  const failed = (err) => showToast(apiErrorText(t, err.body, 'friends.errAction'), { error: true });
   // Shown at once, and put back if the server refuses.
   const change = (edit, request) => optimistic(edit, request).catch(failed);
   const on = useStableHandlers({
@@ -84,7 +85,7 @@ export default function Feed({ data, active, who, onWho, only = false, act, onBl
     ),
     hide: (post) => change(now => dropPost(now, post.id), () => sendJson(`/api/friends/posts/${post.id}/hide`, 'POST'))
       .then(() => showToast(t('friends.hidden'))),
-    remove: (post) => window.confirm(t('friends.confirmDelete'))
+    remove: async (post) => await ask({ title: t('friends.askDelete'), text: t('friends.askDeleteText'), yes: t('friends.askDeleteYes') })
       && change(now => dropPost(now, post.id), () => sendJson(`/api/friends/posts/${post.id}`, 'DELETE')),
     mute: async (post) => {
       if (await act(() => sendJson(`/api/friends/people/${post.friend}`, 'PUT', { muted: true }), 'friends.nowMuted', { name: post.name })) refetch();

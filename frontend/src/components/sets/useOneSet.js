@@ -80,7 +80,7 @@ export function useOneSet({ game, set, lang, active, trigger, onUpdate, showToas
           const { data: body } = await sendJson('/api/collection', 'POST', { ...newCopy(), card_id: card.id, quantity: 1, printing, location_id: null });
           if (say) showToast(t('sets.addedOne', { name: displayName(card) }), undoToast(addedUndo(body.ids), { showToast, t, onDone: reread }));
         } catch (err) {
-          showToast(apiErrorText(t, err.body, 'search.errAddCard'));
+          showToast(apiErrorText(t, err.body, 'search.errAddCard'), { error: true });
         }
       });
     },
@@ -96,18 +96,17 @@ export function useOneSet({ game, set, lang, active, trigger, onUpdate, showToas
             undoToast(body.trash_batch ? { kind: 'trash', batch: body.trash_batch } : null, { showToast, t, onDone: reread }),
           );
         } catch (err) {
-          showToast(err.body?.code === 'no_copy' ? t('addFlow.noCopyToRemove') : apiErrorText(t, err.body, 'addFlow.errRemove'));
+          showToast(err.body?.code === 'no_copy' ? t('addFlow.noCopyToRemove') : apiErrorText(t, err.body, 'addFlow.errRemove'), { error: true });
         }
       });
     },
     // One copy each of the selected cards ('selected') or of everything missing
-    // ('missing'), asked about first. Answers how many went in.
+    // ('missing'). Answers how many went in.
     addMany: async (mode, { selected, variants }) => {
       if (!data || adding) return 0;
       const adds = addsFor(data.cards, { mode, selected, variants, game });
       if (!adds.length) { showToast(t(mode === 'selected' ? 'search.errNoneSelected' : 'sets.nothingMissing')); return 0; }
-      const ask = mode === 'selected' ? 'addFlow.confirmAddSelected' : (variants ? 'addFlow.confirmAddMissingPrintings' : 'addFlow.confirmAddMissing');
-      if (!window.confirm(t(ask, { count: adds.length }))) return 0;
+      const ids = [];
       setData(prev => prev && { ...prev, cards: adds.reduce((cards, a) => adjustOwned(cards, a.card_id, a.printing, 1), prev.cards) });
       setAdding({ done: 0, total: adds.length });
       let done = 0;
@@ -119,6 +118,7 @@ export function useOneSet({ game, set, lang, active, trigger, onUpdate, showToas
           try {
             const { data: body } = await sendJson('/api/collection/bulk-add', 'POST', { ...newCopy(), card_ids: batch.card_ids, quantity: 1, printing: batch.printing });
             added += Number(body?.added) || 0;
+            ids.push(...(body?.ids || []));
             const refused = Array.isArray(body?.failed) ? body.failed : [];
             failed += refused.length;
             why ||= refused[0]?.error || null;
@@ -133,7 +133,7 @@ export function useOneSet({ game, set, lang, active, trigger, onUpdate, showToas
       });
       showToast(failed
         ? t('addFlow.addedSomeFailed', { count: added, failed, error: why || t('search.errAddCards') })
-        : t('addFlow.addedCopies', { count: added }));
+        : t('addFlow.addedCopies', { count: added }), undoToast(addedUndo(ids), { showToast, t, onDone: reread }));
       return added;
     },
   });

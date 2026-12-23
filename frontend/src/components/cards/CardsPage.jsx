@@ -24,6 +24,7 @@ import { useApi } from '../../utils/useApi';
 import { useMediaQuery } from '../../utils/useMediaQuery';
 import { useShownTrigger } from '../../utils/useShownTrigger';
 import { useStableCallback } from '../../utils/useStableCallback';
+import { trashCount, trashUndo, undoToast } from '../../utils/undo';
 import { useTags } from '../../utils/useTags';
 import { useT } from '../../utils/i18n';
 
@@ -53,15 +54,19 @@ function useCounts(rows, whole, { tags, views, tagById, placeNames }) {
 }
 
 // Rename a saved view, or delete it.
-function ViewMenu({ own, onSaved, onGone, showToast }) {
+function ViewMenu({ own, onSaved, onGone, onBack, showToast }) {
   const { t } = useT();
-  const run = async (fn) => { try { await fn(); } catch (err) { showToast(failureText(t, err, 'views.errSave')); } };
+  const run = async (fn) => { try { await fn(); } catch (err) { showToast(failureText(t, err, 'views.errSave'), { error: true }); } };
   const rename = () => {
     const name = window.prompt(t('views.namePlaceholder'), own.name)?.trim();
     if (name && name !== own.name) run(async () => { await sendJson(`/api/views/${own.id}`, 'PUT', { name }); onSaved(own.id); });
   };
   const remove = () => {
-    if (window.confirm(t('views.confirmDelete', { name: own.name }))) run(async () => { await sendJson(`/api/views/${own.id}`, 'DELETE'); onGone(); });
+    run(async () => {
+      const { data } = await sendJson(`/api/views/${own.id}`, 'DELETE');
+      showToast(t('toast.deleted', { name: own.name }), undoToast(trashUndo(data), { showToast, t, onDone: () => onBack(own.id) }));
+      onGone();
+    });
   };
   return (
     <MenuButton label={t('views.menu')} buttonClassName="finder-tool" groups={[{ items: [
@@ -122,13 +127,13 @@ function CardsPage({ active = true, ask = null, onAsked, statsTrigger, onUpdate,
   const counts = {
     ...useCounts(rows, whole, { tags, views, tagById, placeNames }),
     wishlist: wishlist?.summary.wanted ?? (listsData ? 0 : null),
-    trash: trash.data?.batches?.reduce((n, b) => n + b.count, 0),
+    trash: trashCount(trash.data),
   };
 
   useEffect(() => {
     if (!source.error) return;
     console.error(source.error);
-    showToast(t('collection.errLoad'));
+    showToast(t('collection.errLoad'), { error: true });
   // eslint-disable-next-line react-hooks/exhaustive-deps -- said once per failure
   }, [source.error]);
 
@@ -169,7 +174,7 @@ function CardsPage({ active = true, ask = null, onAsked, statsTrigger, onUpdate,
   const onViewSaved = async (viewId) => { await loadViews(); go(`views/${viewId}`); };
   const extra = kind === 'unsorted' && rows.some(item => !item.location_id)
     ? <button type="button" className="finder-chip" onClick={() => nav.openPlace('unsorted')}><PackageOpen size={16} aria-hidden="true" /> {t('cards.putAway')}</button>
-    : own ? <ViewMenu own={own} showToast={showToast} onSaved={() => loadViews()} onGone={async () => { go(null, { replace: true }); await loadViews(); }} /> : null;
+    : own ? <ViewMenu own={own} showToast={showToast} onSaved={() => loadViews()} onGone={async () => { go(null, { replace: true }); await loadViews(); }} onBack={async (id) => { await loadViews(); go(`views/${id}`); }} /> : null;
 
   let page;
   if (kind === 'trash') {
@@ -177,7 +182,7 @@ function CardsPage({ active = true, ask = null, onAsked, statsTrigger, onUpdate,
   } else if (!copies) {
     page = openList ? (
       <ListPage key={openList} listId={openList} active={active} statsTrigger={stamp} showToast={showToast} onUpdate={onUpdate} onPick={onPick} onChanged={loadLists}
-        onGone={() => go(null, { replace: true })} onDeleted={() => { go(null, { replace: true }); loadLists(); }} />
+        onGone={() => go(null, { replace: true })} onDeleted={(back) => { go(back ? `lists/${back}` : null, { replace: !back }); loadLists(); }} />
     ) : (
       <>
         <CardsHead title={t('collection.wishlist')} onPick={onPick} />

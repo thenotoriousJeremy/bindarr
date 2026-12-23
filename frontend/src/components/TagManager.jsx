@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { X, Trash2, Link2, Check } from 'lucide-react';
 import Modal from './Modal';
+import { trashUndo, undoToast } from '../utils/undo';
+import { failureText } from '../utils/apiError';
+import { sendJson } from '../utils/request';
 import { useT } from '../utils/i18n';
 import { apiErrorText } from '../utils/apiError';
 import { TAG_COLORS } from '../utils/useTags';
@@ -20,7 +23,7 @@ export default function TagManager({ tags, onCreate, onChanged, onClose, showToa
     const name = fresh.trim();
     if (!name) return;
     const { tag, error } = await onCreate(name, TAG_COLORS[tags.length % TAG_COLORS.length]);
-    if (tag) setFresh(''); else showToast(apiErrorText(t, error, 'tags.errCreate'));
+    if (tag) setFresh(''); else showToast(apiErrorText(t, error, 'tags.errCreate'), { error: true });
   };
   const user = loadStoredUser();
   const shareOn = !!(user && user.share_enabled && user.share_token);
@@ -31,11 +34,11 @@ export default function TagManager({ tags, onCreate, onChanged, onClose, showToa
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
       });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast(apiErrorText(t, body, 'tags.errSave')); return false; }
+      if (!res.ok) { showToast(apiErrorText(t, body, 'tags.errSave'), { error: true }); return false; }
       onChanged();
       return true;
     } catch {
-      showToast(t('tags.errSave'));
+      showToast(t('tags.errSave'), { error: true });
       return false;
     }
   };
@@ -47,14 +50,12 @@ export default function TagManager({ tags, onCreate, onChanged, onClose, showToa
   };
 
   const remove = async (tag) => {
-    if (!window.confirm(t('tags.confirmDelete', { name: tag.name, count: tag.count }))) return;
     try {
-      const res = await fetch(`/api/tags/${tag.id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      showToast(t('tags.deleted', { name: tag.name }));
+      const { data } = await sendJson(`/api/tags/${tag.id}`, 'DELETE');
+      showToast(t('tags.deleted', { name: tag.name }), undoToast(trashUndo(data), { showToast, t, onDone: onChanged }));
       onChanged();
-    } catch {
-      showToast(t('tags.errSave'));
+    } catch (err) {
+      showToast(failureText(t, err, 'tags.errSave'), { error: true });
     }
   };
 

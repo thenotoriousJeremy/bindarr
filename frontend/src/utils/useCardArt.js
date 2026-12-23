@@ -74,7 +74,7 @@ export function useCardArt(card, { showToast, onChanged }) {
       onChanged?.();
       showToast?.(t('art.saved'));
     } catch (err) {
-      showToast?.(t('art.saveFailed', { error: err.body?.error || err.message }));
+      showToast?.(t('art.saveFailed', { error: err.body?.error || err.message }), { error: true });
     } finally {
       setBusy(false);
     }
@@ -90,7 +90,7 @@ export function useCardArt(card, { showToast, onChanged }) {
       onChanged?.();
       showToast?.(t('art.removed'));
     } catch (err) {
-      showToast?.(t('art.removeFailed', { error: err.body?.error || err.message }));
+      showToast?.(t('art.removeFailed', { error: err.body?.error || err.message }), { error: true });
     } finally {
       setBusy(false);
     }
@@ -129,7 +129,7 @@ export function useCardArt(card, { showToast, onChanged }) {
         body,
       }), '_blank', 'noopener');
     } catch (err) {
-      showToast?.(t('art.shareFailed', { error: err.message }));
+      showToast?.(t('art.shareFailed', { error: err.message }), { error: true });
     } finally {
       setBusy(false);
     }

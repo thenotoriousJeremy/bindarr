@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { ShieldAlert, Share2, Clipboard, RefreshCw, Check } from 'lucide-react';
+import { ask } from '../../utils/ask';
 import { useT } from '../../utils/i18n';
 import { linkLook, useShownLook } from '../../utils/look';
 import { failureText } from '../../utils/apiError';
@@ -47,7 +48,7 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
       showToast(t(checked ? 'settings.sharingOn' : 'settings.sharingOff'));
     } catch (err) {
       setShareEnabled(!checked); // Revert
-      showToast(failureText(t, err, 'settings.errSharing'));
+      showToast(failureText(t, err, 'settings.errSharing'), { error: true });
     } finally {
       setShareLoading(false);
     }
@@ -62,7 +63,7 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
       showToast(t(checked ? 'settings.locationsOn' : 'settings.locationsOff'));
     } catch (err) {
       setShareLocations(!checked);
-      showToast(failureText(t, err, 'settings.errLocations'));
+      showToast(failureText(t, err, 'settings.errLocations'), { error: true });
     } finally {
       setShareLoading(false);
     }
@@ -79,16 +80,14 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
       showToast(t(checked ? 'settings.tradesOn' : 'settings.tradesOff'));
     } catch (err) {
       setTradesEnabled(!checked);
-      showToast(failureText(t, err, 'settings.errTrades'));
+      showToast(failureText(t, err, 'settings.errTrades'), { error: true });
     } finally {
       setTradesLoading(false);
     }
   };
 
   const handleRegenerateToken = async () => {
-    if (!window.confirm(t('settings.confirmRegenerate'))) {
-      return;
-    }
+    if (!await ask({ title: t('settings.askLinks'), text: t('settings.askLinksText'), yes: t('settings.askLinksYes'), no: t('settings.askLinksNo') })) return;
 
     setShareLoading(true);
     try {
@@ -96,7 +95,7 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
       onUpdateUser(data.user);
       showToast(t('settings.tokenRegenerated'));
     } catch (err) {
-      showToast(failureText(t, err, 'settings.errRegenerate'));
+      showToast(failureText(t, err, 'settings.errRegenerate'), { error: true });
     } finally {
       setShareLoading(false);
     }
@@ -119,7 +118,7 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
       showToast(t(`settings.copied.${messageType}`));
       setTimeout(() => setCopiedType(''), 2000);
     }).catch(() => {
-      showToast(t('settings.errCopy'));
+      showToast(t('settings.errCopy'), { error: true });
     });
   };
 

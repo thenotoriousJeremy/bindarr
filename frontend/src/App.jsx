@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useSyncExternalStore, Suspense } from 'react';
 import Login from './components/Login';
 import Logo from './components/Logo';
+import Ask from './components/Ask';
 import Toast from './components/Toast';
 import AccountMenu from './components/AccountMenu';
 import AddMenu from './components/AddMenu';
@@ -369,10 +370,11 @@ function App() {
     return /^\d+$/.test(id || '') ? id : null;
   });
 
-  useRouteSync({ enabled: !shareToken, signedIn: !!(token && user), activeTab, showTab, onAdd: () => addMenuRef.current?.open() });
+  useRouteSync({ enabled: !shareToken, signedIn: !!(token && user), activeTab, showTab, onAdd: () => addMenuRef.current?.open(), onLost: () => showToast(t('gone.lost')) });
 
   // showToast(message) for a note; showToast(message, { onAction, actionLabel })
-  // adds a button (Undo by default) and keeps the toast up long enough to use it.
+  // adds a button (Undo by default) and keeps the toast up long enough to use it;
+  // { error: true } is for what did not work, and stays until it is closed.
   // Stable identity: the tabs are memoized and receive it as a prop.
   const showToast = useCallback((message, options) => pushToast(message, options), []);
 
@@ -442,7 +444,7 @@ function App() {
       })
       .catch(err => {
         console.error('OIDC exchange failed:', err);
-        showToast(t('login.errOidcFailed'));
+        showToast(t('login.errOidcFailed'), { error: true });
       });
   }, [t, showToast, applyAccountPrefs]);
 
@@ -494,7 +496,7 @@ function App() {
         })
         .catch(err => {
           console.error('OIDC native exchange failed:', err);
-          showToast(t('login.errOidcFailed'));
+          showToast(t('login.errOidcFailed'), { error: true });
         });
     };
 
@@ -533,15 +535,6 @@ function App() {
       });
     return () => { active = false; };
   }, [token, user, applyAccountPrefs]);
-
-  useEffect(() => {
-    if (toast) {
-      const timer = setTimeout(() => {
-        dismissToast(toast.id);
-      }, toast.duration || (toast.onAction ? 6000 : 2500));
-      return () => clearTimeout(timer);
-    }
-  }, [toast]);
 
   // Fit the tabs by measuring, not by breakpoint. How much room they need depends on
   // Android's system font scale (the WebView honours it), the language and how many there
@@ -769,6 +762,7 @@ function App() {
     return (
       <>
         <Login onLoginSuccess={handleLoginSuccess} />
+        <Ask />
         <Toast toast={toast} onDismiss={dismissToast} />
       </>
     );
@@ -930,6 +924,7 @@ function App() {
           <Help page={help} onPage={setHelp} onClose={() => setHelp(null)} showToast={showToast} tabs={bar.length} admin={showAdmin} />
         </Suspense>
       )}
+      <Ask />
       <Toast toast={toast} onDismiss={dismissToast} />
     </div>
   );

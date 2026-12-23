@@ -195,7 +195,7 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
       showToast(bulkResultText(t, 'add_to_deck', deckId, data));
     } catch (err) {
       console.error(err);
-      showToast(apiErrorText(t, err.body, 'inspector.errAddDeck'));
+      showToast(apiErrorText(t, err.body, 'inspector.errAddDeck'), { error: true });
     }
   };
 

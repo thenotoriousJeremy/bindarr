@@ -18,7 +18,7 @@ export default function DeviceSection({ onLeaveDevice }) {
       <button
         type="button"
         className="btn btn-secondary"
-        onClick={() => { if (window.confirm(t('settings.deviceConfirmLeave'))) onLeaveDevice(); }}
+        onClick={onLeaveDevice}
         style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}
       >
         <Server size={14} />

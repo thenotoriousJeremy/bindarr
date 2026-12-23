@@ -7,6 +7,9 @@ import { GAMES, gameLabel } from '../utils/games';
 import { useShownGames } from '../utils/currentGame';
 import { containerTypeKey } from '../utils/cardOptions';
 import { NAV_TAB_META } from '../utils/navTabMeta';
+import { trashUndo, undoToast } from '../utils/undo';
+import { failureText } from '../utils/apiError';
+import { sendJson } from '../utils/request';
 import { LOCALES, localeName, useT } from '../utils/i18n';
 import { SETUP_STEPS as STEPS, resumeStep, pokemonTcgKeyApplies, keysToSave } from '../utils/setupWizard';
 import GameChoices from './GameChoices';
@@ -161,7 +164,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
     try {
       const j = await post('/api/admin/models/download', { what });
       setEngine(prev => ({ ...(prev || {}), progress: j.progress }));
-    } catch (e) { showToast?.(e.message); }
+    } catch (e) { showToast?.(e.message, { error: true }); }
   };
 
   // True when there is nothing left unsaved: nothing was typed, or it saved. A
@@ -184,7 +187,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
       showToast?.(t('setup.keys.saved'));
       return true;
     } catch (e) {
-      showToast?.(e.message);
+      showToast?.(e.message, { error: true });
       return false;
     } finally { setSavingKeys(false); }
   };
@@ -213,7 +216,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
       await post('/api/locations', { name, type: newType });
       setNewName('');
       await loadLocations();
-    } catch (e) { showToast?.(e.message); }
+    } catch (e) { showToast?.(e.message, { error: true }); }
   };
 
   const renameLocation = async (id) => {
@@ -227,21 +230,15 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
       if (!r.ok) throw new Error(j.error || t('setup.storage.errRename'));
       setEditingId(null);
       await loadLocations();
-    } catch (e) { showToast?.(e.message); }
+    } catch (e) { showToast?.(e.message, { error: true }); }
   };
 
   const deleteLocation = async (loc) => {
-    // Deleting a location unfiles its cards rather than deleting them, but that is
-    // not obvious from a trash icon, so say it before doing it.
-    const warn = loc.total_cards > 0
-      ? t('setup.storage.confirmDeleteCards', { name: loc.name, count: loc.total_cards })
-      : t('setup.storage.confirmDelete', { name: loc.name });
-    if (!window.confirm(warn)) return;
     try {
-      const r = await fetch(`/api/locations/${loc.id}`, { method: 'DELETE' });
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || t('setup.storage.errDelete'));
+      const { data } = await sendJson(`/api/locations/${loc.id}`, 'DELETE');
+      showToast?.(t('loc.containerDeleted', { name: loc.name }), undoToast(trashUndo(data), { showToast, t, onDone: loadLocations }));
       await loadLocations();
-    } catch (e) { showToast?.(e.message); }
+    } catch (err) { showToast?.(failureText(t, err, 'setup.storage.errDelete'), { error: true }); }
   };
 
   // Done and Skip setup: marked finished for good, after any typed key is saved.

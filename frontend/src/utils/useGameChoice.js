@@ -21,7 +21,7 @@ export function useGameChoice({ user, onUpdateUser, showToast }) {
     if (currentGame() !== before) switchGame(currentGame());
     saveUiPrefs(user, storedPrefs(['hidden_games', 'shown_games']))
       .then(ui_prefs => { if (ui_prefs) onUpdateUser({ ...latest.current, ui_prefs }); })
-      .catch(err => showToast(apiErrorText(t, err.body, 'prefs.errSave')));
+      .catch(err => showToast(apiErrorText(t, err.body, 'prefs.errSave'), { error: true }));
   };
   return [shown, choose];
 }

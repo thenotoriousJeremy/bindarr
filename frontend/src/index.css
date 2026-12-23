@@ -998,11 +998,15 @@ textarea.input-control {
   z-index: 2000;
 }
 
-/* Starting in the middle, it would take half of the screen at most: its own width. */
+/* Starting in the middle, it would take half of the screen at most: its own width.
+   Above the tab bar on a phone. */
 .toast {
   position: fixed;
-  bottom: 80px;
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
   left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   width: max-content;
   max-width: min(calc(100vw - 2rem), 40rem);
   transform: translateX(-50%);
@@ -1014,29 +1018,23 @@ textarea.input-control {
   box-shadow: var(--shadow-glow);
   font-weight: 600;
   z-index: 2000;
-  pointer-events: none;
-  animation: slide-up-fade 2s forwards;
+  animation: toast-in 0.25s ease-out;
 }
 
-@keyframes slide-up-fade {
-  0% { opacity: 0; bottom: 60px; }
-  15% { opacity: 1; bottom: 80px; }
-  85% { opacity: 1; bottom: 80px; }
-  100% { opacity: 0; bottom: 90px; }
-}
-
-/* A toast with a button (Undo): clickable, and held for the 6s App.jsx gives it
-   rather than the plain toast's 2s fade. */
-.toast.toast-action {
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+.toast.toast-action,
+.toast.toast-error {
   padding: 0.5rem 0.6rem 0.5rem 1.25rem;
-  animation: toast-hold 6s forwards;
 }
 
-.toast-action-btn {
+.toast.toast-error {
+  border-color: var(--accent-red);
+  border-inline-start-width: 4px;
+}
+
+.toast-action-btn,
+.toast-close {
+  flex: none;
+  min-height: 36px;
   background: transparent;
   color: inherit;
   border: 1px solid currentColor;
@@ -1046,27 +1044,75 @@ textarea.input-control {
   cursor: pointer;
 }
 
-.toast-action-btn:hover,
-.toast-action-btn:focus-visible {
-  background: rgba(255, 255, 255, 0.2);
+.toast-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+  border-color: transparent;
 }
 
-@keyframes toast-hold {
-  0% { opacity: 0; transform: translate(-50%, 20px); }
-  4% { opacity: 1; transform: translate(-50%, 0); }
-  95% { opacity: 1; transform: translate(-50%, 0); }
-  100% { opacity: 0; transform: translate(-50%, 0); }
+.toast-action-btn:hover,
+.toast-close:hover {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 20px); }
 }
 
 @media (min-width: 769px) {
   .toast {
     bottom: 2rem;
   }
-  @keyframes slide-up-fade {
-    0% { opacity: 0; bottom: 1rem; }
-    15% { opacity: 1; bottom: 2rem; }
-    85% { opacity: 1; bottom: 2rem; }
-    100% { opacity: 0; bottom: 3rem; }
+}
+
+@media (pointer: coarse) {
+  .toast-action-btn,
+  .toast-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* A question before something that cannot be undone (components/Ask.jsx), over any
+   dialog it was asked from. */
+.modal-overlay--ask {
+  z-index: calc(var(--z-modal) + 1);
+}
+
+.ask {
+  width: min(100%, 27rem);
+  padding: 1.5rem;
+}
+
+.ask h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.ask p {
+  margin: 0.6rem 0 0;
+  color: var(--text-secondary);
+}
+
+.ask .form-group {
+  display: block;
+  margin: 1rem 0 0;
+}
+
+.ask-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 1.5rem;
+}
+
+@media (max-width: 480px) {
+  .ask-foot .btn {
+    flex: 1 1 auto;
   }
 }
 

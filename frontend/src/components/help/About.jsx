@@ -97,7 +97,7 @@ export default function About({ onPage, showToast }) {
 
   const copyDetails = () => {
     const text = `Bindarr app v${version || 'unknown'} | server v${serverVersion} | ${navigator.platform || 'unknown'} | ${navigator.userAgent}`;
-    navigator.clipboard?.writeText(text).then(() => showToast(t('settings.versionCopied'))).catch(() => showToast(t('settings.errCopyShort')));
+    navigator.clipboard?.writeText(text).then(() => showToast(t('settings.versionCopied'))).catch(() => showToast(t('settings.errCopyShort'), { error: true }));
   };
 
   return (

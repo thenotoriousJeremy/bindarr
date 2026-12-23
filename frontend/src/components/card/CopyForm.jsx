@@ -66,7 +66,7 @@ export default function CopyForm({ rows, pool, how = 'one', start = {}, copies, 
     } catch (err) {
       console.error(err);
       // Its own words where it has any: they say what to do instead.
-      showToast(err.body?.error || apiErrorText(t, err.body, fetchKind === 'sold' ? 'inspector.errFetchSoldValue' : 'inspector.errFetchValue'));
+      showToast(err.body?.error || apiErrorText(t, err.body, fetchKind === 'sold' ? 'inspector.errFetchSoldValue' : 'inspector.errFetchValue'), { error: true });
     } finally {
       setFetching(false);
     }
@@ -83,7 +83,7 @@ export default function CopyForm({ rows, pool, how = 'one', start = {}, copies, 
       showToast(labelText(data.cert));
     } catch (err) {
       console.error(err);
-      showToast(failureText(t, err, 'slab.errLookup'));
+      showToast(failureText(t, err, 'slab.errLookup'), { error: true });
     } finally {
       setFetching(false);
     }

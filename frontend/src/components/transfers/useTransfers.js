@@ -250,11 +250,13 @@ export function useTransfers({ user, active = true, statsTrigger, deviceMode = f
     await contactsQuery.refetch();
   };
   const removeContact = async (contact) => {
-    await sendJson(`/api/transfers/external/contacts/${contact.id}`, 'DELETE');
+    const { data } = await sendJson(`/api/transfers/external/contacts/${contact.id}`, 'DELETE');
     await contactsQuery.refetch();
+    return data;
   };
 
   return {
+    readContacts: contactsQuery.refetch,
     me,
     access,
     markTradesOff,

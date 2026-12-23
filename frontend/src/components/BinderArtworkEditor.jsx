@@ -10,6 +10,8 @@ import {
 import BinderArtPiece from './BinderArtPiece';
 import CardImage from './CardImage';
 import Modal from './Modal';
+import { ask } from '../utils/ask';
+import { trashUndo, undoToast } from '../utils/undo';
 import { useT } from '../utils/i18n';
 import { apiErrorText } from '../utils/apiError';
 
@@ -234,24 +236,22 @@ function BinderArtworkEditor({ location, compartments, pageIndex, cardsByCompart
 
   const dirty = JSON.stringify({ target, ...draft }) !== saved;
 
-  const switchTarget = (next) => {
-    if (next === target) return;
-    if (dirty && !window.confirm(t('binderArt.confirmClose'))) return;
+  const leave = async () => !dirty || ask({ title: t('ask.discard'), text: t('ask.discardText'), yes: t('ask.discardYes'), no: t('ask.discardNo') });
+
+  const switchTarget = async (next) => {
+    if (next === target || !await leave()) return;
     const loaded = stateFor(next);
     setTarget(next);
     setDraft(loaded);
     setSaved(JSON.stringify({ target: next, ...loaded }));
   };
 
-  const close = () => {
-    if (dirty && !window.confirm(t('binderArt.confirmClose'))) return;
-    onClose();
-  };
+  const close = async () => { if (await leave()) onClose(); };
 
   const upload = async (file) => {
     if (!file || !composition) return;
-    if (!TYPES.includes(file.type)) return showToast(t('binderArt.errType'));
-    if (file.size > MAX_BYTES) return showToast(t('binderArt.errSize'));
+    if (!TYPES.includes(file.type)) return showToast(t('binderArt.errType'), { error: true });
+    if (file.size > MAX_BYTES) return showToast(t('binderArt.errSize'), { error: true });
     setBusy(true);
     try {
       const res = await fetch('/api/binder-art', { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
@@ -265,7 +265,7 @@ function BinderArtworkEditor({ location, compartments, pageIndex, cardsByCompart
         mask: artwork ? mask : fullMask(composition),
       });
     } catch (err) {
-      showToast(err.message);
+      showToast(err.message, { error: true });
     } finally {
       setBusy(false);
     }
@@ -297,14 +297,14 @@ function BinderArtworkEditor({ location, compartments, pageIndex, cardsByCompart
       onSaved();
       showToast(t('binderArt.saved'));
     } catch (err) {
-      showToast(err.message);
+      showToast(err.message, { error: true });
     } finally {
       setBusy(false);
     }
   };
 
   const remove = async () => {
-    if (!anchor || !window.confirm(t('binderArt.confirmRemove'))) return;
+    if (!anchor) return;
     const stored = layerFor(anchor);
     if (!stored) {
       // Never saved: just drop the draft.
@@ -320,9 +320,9 @@ function BinderArtworkEditor({ location, compartments, pageIndex, cardsByCompart
       setDraft(empty);
       setSaved(JSON.stringify({ target, ...empty }));
       onSaved();
-      showToast(t('binderArt.removed'));
+      showToast(t('binderArt.removed'), undoToast(trashUndo(data), { showToast, t, onDone: () => { onSaved(); onClose(); } }));
     } catch (err) {
-      showToast(err.message);
+      showToast(err.message, { error: true });
     } finally {
       setBusy(false);
     }

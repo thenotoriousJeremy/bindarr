@@ -438,10 +438,10 @@ const scheduler = createScheduler({
       run: () => db.run(`DELETE FROM sessions WHERE expires_at <= DATETIME('now')`),
     },
     {
-      // Deleted cards past their 30 days in the trash (utils/collectionTrash.js).
+      // What has been in the trash for 30 days (utils/trash.js).
       name: 'trash-purge',
       every: () => 24 * HOUR,
-      run: () => require('./utils/collectionTrash').purgeExpiredTrash(),
+      run: () => require('./utils/trash').purgeExpired(),
     },
     {
       // Friends' posts past their 90 days, unused friend codes (friends/feed.js).

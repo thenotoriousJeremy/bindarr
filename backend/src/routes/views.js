@@ -11,6 +11,7 @@
 
 const express = require('express');
 const db = require('../db');
+const { trashThing } = require('../utils/thingTrash');
 const { route, Refusal } = require('../utils/route');
 
 const router = express.Router();
@@ -94,9 +95,9 @@ router.put('/:id', route('Failed to update the view', async (req, res) => {
 router.delete('/:id', route('Failed to delete the view', async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'Invalid view id' });
-  const result = await db.run(`DELETE FROM saved_views WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-  if (!result.changes) return res.status(404).json({ error: 'View not found' });
-  res.json({ message: 'View deleted' });
+  const batch = await trashThing('view', id, req.user.id);
+  if (!batch) return res.status(404).json({ error: 'View not found' });
+  res.json({ message: 'View deleted', trash_batch: batch });
 }));
 
 module.exports = router;

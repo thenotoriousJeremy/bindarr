@@ -9,10 +9,10 @@ export async function exportCopies(ids, { showToast, t }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ entry_ids: ids }),
     });
-    if (!res.ok) { showToast(t('settings.errExport')); return; }
+    if (!res.ok) { showToast(t('settings.errExport'), { error: true }); return; }
     await saveFile(await res.blob(), 'bindarr_collection_filtered.csv');
   } catch (err) {
     console.error(err);
-    showToast(t('settings.errExportGeneric'));
+    showToast(t('settings.errExportGeneric'), { error: true });
   }
 }

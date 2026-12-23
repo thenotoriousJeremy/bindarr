@@ -42,6 +42,7 @@ const CARD_ID_COLUMNS = {
 };
 const CARD_JSON_COLUMNS = {
   collection_trash: ['row_json', 'links_json'],
+  trash_items: ['rows_json'],
   collection_events: ['changes'],
   user_transfer_items: ['item_snapshot'],
   historical_trade_items: ['item_snapshot'],

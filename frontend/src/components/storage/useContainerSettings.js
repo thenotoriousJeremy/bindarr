@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { fetchJson, sendJson } from '../../utils/request';
+import { sendJson } from '../../utils/request';
 import { failureText } from '../../utils/apiError';
+import { trashUndo, undoToast } from '../../utils/undo';
 import { useT } from '../../utils/i18n';
 
 // The Container Settings dialog's drafts, and saving them.
 export default function useContainerSettings({
   selectedLoc, isBinderType, compartments, showToast, fetchCompartments, fetchLocations,
-  handleUpdateLocationFields, startResort,
+  handleUpdateLocationFields, startResort, refreshAll, notifyChanged,
 }) {
   const { t } = useT();
   const [showRulesModal, setShowRulesModal] = useState(false);
@@ -68,7 +69,7 @@ export default function useContainerSettings({
 
   // Save the Container Settings modal: rename, sort/filter rules, and a
   // one-shot capacity applied to every row/page. Switching to Custom freezes
-  // the current order server-side; a structured sort change offers a re-sort.
+  // the current order server-side; a structured sort change offers a re-sort in its message.
   const saveContainerSettings = async () => {
     if (!selectedLoc) return;
     const newSort = sortDraft.length > 0 ? JSON.stringify(sortDraft) : 'custom';
@@ -94,28 +95,17 @@ export default function useContainerSettings({
     if (trimmedName && trimmedName !== selectedLoc.name) fields.name = trimmedName;
     if (gameDraft !== (selectedLoc.game || 'any')) fields.game = gameDraft;
 
-    // Fewer pages/rows sends whatever the cut ones hold to Unsorted: say how many
-    // before anything is saved, so backing out leaves the container untouched.
-    const shrinkTo = parseInt(countDraft, 10);
-    if (shrinkTo > 0 && shrinkTo < compartments.length) {
-      let message = t('loc.confirmShrinkUnknown');
-      try {
-        const { data: { wouldMove } } = await fetchJson(`/api/locations/${selectedLoc.id}/shrink-preview?count=${shrinkTo}`);
-        message = wouldMove > 0 ? t('loc.confirmShrink', { count: wouldMove }) : null;
-      } catch (err) { console.error(err); }
-      if (message && !window.confirm(message)) return;
-    }
-
     await handleUpdateLocationFields(fields);
 
     const capNum = parseInt(capacityDraft, 10);
     if (capNum > 0 && compartments[0] && capNum !== compartments[0].capacity) {
       try {
         await sendJson(`/api/compartments/${compartments[0].id}?updateAll=true`, 'PATCH', { capacity: capNum });
-      } catch (err) { showToast(failureText(t, err, 'loc.errResizeRows')); }
+      } catch (err) { showToast(failureText(t, err, 'loc.errResizeRows'), { error: true }); }
     }
 
     const targetCount = parseInt(countDraft, 10);
+    let cut = null;
     if (!isNaN(targetCount) && targetCount > 0 && targetCount !== compartments.length) {
       try {
         if (targetCount > compartments.length) {
@@ -124,13 +114,10 @@ export default function useContainerSettings({
             await sendJson(`/api/locations/${selectedLoc.id}/compartments`, 'POST', {});
           }
         } else if (targetCount < compartments.length) {
-          const trailing = compartments.slice(targetCount);
-          for (const comp of trailing) {
-            await sendJson(`/api/locations/${selectedLoc.id}/compartments/${comp.id}`, 'DELETE');
-          }
+          ({ data: cut } = await sendJson(`/api/locations/${selectedLoc.id}/shrink`, 'POST', { count: targetCount }));
         }
       } catch (err) {
-        showToast(failureText(t, err, 'loc.errPageCount'));
+        showToast(failureText(t, err, 'loc.errPageCount'), { error: true });
       }
     }
 
@@ -138,10 +125,14 @@ export default function useContainerSettings({
 
     setShowRulesModal(false);
 
-    if ((fixedChanged || (sortChanged && newSort !== 'custom')) && (selectedLoc.total_cards || 0) > 0) {
-      if (window.confirm(t('loc.confirmResortAfterChange'))) {
-        startResort(true);
-      }
+    // One message: the pages that went, with what they held, or else that the cards still
+    // lie in the old order.
+    if (cut?.trash_batch) {
+      showToast(t(cut.moved > 0 ? 'loc.pagesCutMoved' : 'loc.pagesCut', { count: cut.moved || cut.removed }), undoToast(trashUndo(cut), {
+        showToast, t, onDone: async () => { await Promise.all([fetchCompartments(selectedLoc.id), refreshAll()]); notifyChanged(); }
+      }));
+    } else if ((fixedChanged || (sortChanged && newSort !== 'custom')) && (selectedLoc.total_cards || 0) > 0) {
+      showToast(t('loc.oldOrder'), { onAction: startResort, actionLabel: t('loc.resortNow') });
     }
   };
 

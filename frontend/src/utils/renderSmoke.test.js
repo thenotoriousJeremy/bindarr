@@ -197,7 +197,7 @@ test('the shared Toast component never renders an object', async () => {
   assert.match(render(Toast, { toast: 'Plain string' }), /Plain string/);
   assert.match(render(Toast, { toast: { message: 'From an object', id: 3 } }), /From an object/);
   assert.match(render(Toast, { toast: { error: 'From a server body' } }), /From a server body/);
-  assert.match(render(Toast, { toast: { message: 'Held', onAction: noop, duration: 12000 } }), /animation-duration:12000ms/, 'its fade is as long as it is shown');
+  assert.match(render(Toast, { toast: { message: 'Did not save', error: true } }), /toast-error.*Did not save.*toast-close/, 'what did not work can be closed');
   assert.doesNotMatch(render(Toast, { toast: null }), TOAST_PILL);
 });
 

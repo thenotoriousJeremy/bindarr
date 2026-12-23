@@ -30,7 +30,7 @@ export default function OpenedCard({ what, onClose, onChanged, showToast, onShow
       .catch((err) => {
         if (isAbortError(err)) return;
         console.error(err);
-        showToast(t('collection.errOpenCard'));
+        showToast(t('collection.errOpenCard'), { error: true });
         onClose();
       });
     return () => controller.abort();

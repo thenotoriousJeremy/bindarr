@@ -16,7 +16,7 @@ export default function SaveView({ view, own, onSaved, showToast }) {
       showToast(t('views.updated', { name: own.name }));
       onSaved(own.id);
     } catch (err) {
-      showToast(failureText(t, err, 'views.errSave'));
+      showToast(failureText(t, err, 'views.errSave'), { error: true });
     }
   };
   const save = async (e) => {
@@ -29,7 +29,7 @@ export default function SaveView({ view, own, onSaved, showToast }) {
       showToast(t('views.saved', { name: clean }));
       onSaved(data.view.id);
     } catch (err) {
-      showToast(failureText(t, err, 'views.errSave'));
+      showToast(failureText(t, err, 'views.errSave'), { error: true });
     }
   };
 

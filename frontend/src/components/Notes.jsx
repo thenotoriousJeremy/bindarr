@@ -1,5 +1,8 @@
 import { useState, useEffect, useMemo, useRef, memo } from 'react';
 import { Plus, Pin, Trash2, Search } from 'lucide-react';
+import { trashUndo, undoToast } from '../utils/undo';
+import { failureText } from '../utils/apiError';
+import { fetchJson, sendJson } from '../utils/request';
 import { useT } from '../utils/i18n';
 import { createAutosave } from '../utils/noteAutosave';
 import { useStableCallback } from '../utils/useStableCallback';
@@ -95,7 +98,7 @@ function Notes({ showToast, active = true }) {
     });
     return r.ok;
   });
-  const saveFailed = useStableCallback(() => showToast?.(t('notes.errSave')));
+  const saveFailed = useStableCallback(() => showToast?.(t('notes.errSave'), { error: true }));
   const saverRef = useRef(null);
   if (!saverRef.current) saverRef.current = createAutosave({ save: saveText, onError: saveFailed });
   const saver = saverRef.current;
@@ -121,23 +124,20 @@ function Notes({ showToast, active = true }) {
     if (!active) saver.flushAll();
   }, [active, saver]);
 
-  // Loaded once. It used to reload whenever `t` changed (a language switch),
+  // Loaded once, and again when a deleted note comes back. It used to reload whenever `t` changed (a language switch),
   // which could put an older copy of a note over text still being saved; and a
   // failed load showed an empty notebook instead of saying it failed.
-  const loadFailed = useStableCallback(() => showToast?.(t('notes.errLoad')));
-  useEffect(() => {
-    let cancelled = false;
-    fetch('/api/notes')
-      .then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then(d => {
-        if (cancelled) return;
-        const list = Array.isArray(d.notes) ? d.notes : (Array.isArray(d) ? d : []);
-        setNotes(list);
-      })
-      .catch(() => { if (!cancelled) loadFailed(); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [loadFailed]);
+  const loadFailed = useStableCallback(() => showToast?.(t('notes.errLoad'), { error: true }));
+  const readNotes = useStableCallback(async () => {
+    try {
+      const { data } = await fetchJson('/api/notes');
+      setNotes(data.notes || data);
+    } catch {
+      loadFailed();
+    }
+    setLoading(false);
+  });
+  useEffect(() => { readNotes(); }, [readNotes]);
 
   const createNote = async () => {
     try {
@@ -150,13 +150,13 @@ function Notes({ showToast, active = true }) {
         body: JSON.stringify({ title: t('notes.untitled'), body: '' }),
       });
       if (!r.ok) {
-        showToast?.(t('notes.errCreate'));
+        showToast?.(t('notes.errCreate'), { error: true });
         return;
       }
       const d = await r.json();
       if (d.note) setNotes(prev => [d.note, ...prev]);
     } catch {
-      showToast?.(t('notes.errCreate'));
+      showToast?.(t('notes.errCreate'), { error: true });
     }
   };
 
@@ -183,28 +183,25 @@ function Notes({ showToast, active = true }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ [field]: value }),
       });
-      if (!r.ok) showToast?.(t('notes.errSave'));
+      if (!r.ok) showToast?.(t('notes.errSave'), { error: true });
     } catch {
-      showToast?.(t('notes.errSave'));
+      showToast?.(t('notes.errSave'), { error: true });
     }
   };
 
   const togglePin = (note) => saveField(note.id, 'pinned', note.pinned ? 0 : 1);
 
   const deleteNote = async (id) => {
-    if (!window.confirm(t('notes.confirmDelete'))) return;
+    // What was just typed goes to the trash with it.
+    await Promise.all([saver.flush(fieldKey(id, 'title')), saver.flush(fieldKey(id, 'body'))]);
     try {
-      const r = await fetch(`/api/notes/${id}`, { method: 'DELETE' });
-      if (!r.ok) {
-        showToast?.(t('notes.errDelete'));
-        return;
-      }
-      // Typing still waiting to be saved has no note to go to now.
+      const { data } = await sendJson(`/api/notes/${id}`, 'DELETE');
       saver.forget(fieldKey(id, 'title'));
       saver.forget(fieldKey(id, 'body'));
       setNotes(prev => prev.filter(n => n.id !== id));
-    } catch {
-      showToast?.(t('notes.errDelete'));
+      showToast?.(t('notes.deleted'), undoToast(trashUndo(data), { showToast, t, onDone: readNotes }));
+    } catch (err) {
+      showToast?.(failureText(t, err, 'notes.errDelete'), { error: true });
     }
   };
 

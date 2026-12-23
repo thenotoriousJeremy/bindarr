@@ -348,9 +348,7 @@ router.put('/:id', route('Failed to update deck', async (req, res) => {
 // Delete Deck
 router.delete('/:id', route('Failed to delete deck', async (req, res) => {
   const { id } = req.params;
-  // Ownership is checked inside, and the cascade (cards, held copies) is manual.
-  await deleteDeck(id, req.user.id);
-  res.json({ message: 'Deck deleted successfully' });
+  res.json({ message: 'Deck deleted successfully', trash_batch: await deleteDeck(id, req.user.id) });
 }));
 
 // Add/Update Card in Deck. `quantity` is the card's new count in `board` ('main',

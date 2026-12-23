@@ -43,7 +43,7 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
   const symbol = <span aria-hidden="true" style={{ color: 'var(--text-secondary)' }}>{currencySymbol(currency)}</span>;
 
   const save = async () => {
-    if (!editing && !product?.name) { showToast?.(t('sealed.errNoProduct')); return; }
+    if (!editing && !product?.name) { showToast?.(t('sealed.errNoProduct'), { error: true }); return; }
     setBusy(true);
     try {
       const body = editing
@@ -69,7 +69,7 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
       showToast?.(t(editing ? 'sealed.updated' : 'sealed.added'));
       onSaved?.(data.purchase);
     } catch (err) {
-      showToast?.(failureText(t, err, 'sealed.errSave'));
+      showToast?.(failureText(t, err, 'sealed.errSave'), { error: true });
     } finally {
       setBusy(false);
     }

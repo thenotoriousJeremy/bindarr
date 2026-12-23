@@ -54,12 +54,14 @@ function DeviceScanSetup({ gate = false, children = null, showToast }) {
     try {
       await downloadScanData(game);
     } catch (err) {
-      showToast?.(t('deviceScan.errDownload', { error: err.message || String(err) }));
+      showToast?.(t('deviceScan.errDownload', { error: err.message || String(err) }), { error: true });
     }
   };
   const remove = async (game) => {
-    if (!window.confirm(t('deviceScan.confirmRemove', { game: label(game) }))) return;
-    await removeScanData(game).catch(err => showToast?.(err.message));
+    try {
+      await removeScanData(game);
+      showToast?.(t('deviceScan.removed', { game: label(game) }), { onAction: () => download(game), actionLabel: t('deviceScan.downloadAgain') });
+    } catch (err) { showToast?.(err.message, { error: true }); }
   };
 
   const busyName = state.busy && state.busy.name;

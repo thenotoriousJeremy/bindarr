@@ -40,14 +40,14 @@ function GiveCode({ address, onMade, showToast }) {
       setMade((await sendJson('/api/friends/invites', 'POST')).data);
       onMade();
     } catch (err) {
-      showToast(apiErrorText(t, err.body, 'friends.errAction'));
+      showToast(apiErrorText(t, err.body, 'friends.errAction'), { error: true });
     } finally {
       setBusy(false);
     }
   };
   const copy = () => navigator.clipboard.writeText(text)
     .then(() => showToast(t('friends.codeCopied')))
-    .catch(() => showToast(t('settings.errCopyShort')));
+    .catch(() => showToast(t('settings.errCopyShort'), { error: true }));
   const share = async () => {
     const message = { title: t('friends.shareTitle'), text: `${t(made.link ? 'friends.shareLink' : 'friends.shareCode')}\n\n${text}` };
     try {
@@ -98,7 +98,7 @@ export default function AddFriendDialog({ data, code, onAdded, onClose, onMade, 
     try {
       onAdded((await sendJson('/api/friends/people', 'POST', who)).data);
     } catch (err) {
-      showToast(apiErrorText(t, err.body, 'friends.errAction'));
+      showToast(apiErrorText(t, err.body, 'friends.errAction'), { error: true });
       setBusy(false);
     }
   };

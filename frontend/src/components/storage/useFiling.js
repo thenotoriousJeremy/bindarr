@@ -4,6 +4,7 @@ import { fileAsShown } from '../../utils/pockets';
 import { applyAllText } from '../../utils/storageQueries';
 import { failureText } from '../../utils/apiError';
 import { fetchJson, sendJson } from '../../utils/request';
+import { resortUndo, undoToast } from '../../utils/undo';
 import { useT } from '../../utils/i18n';
 
 // Filing Unsorted cards into the open container: the card-by-card walkthrough
@@ -78,7 +79,7 @@ export default function useFiling({
       await refreshAll();
       notifyChanged();
     } catch (err) {
-      showToast(failureText(t, err, 'loc.errFileBatch'));
+      showToast(failureText(t, err, 'loc.errFileBatch'), { error: true });
     }
   };
 
@@ -106,7 +107,7 @@ export default function useFiling({
         showToast(t('loc.filingStarted', { count: placeable.length, name: target?.name, left: noRoom.length }));
       }
     } catch (err) {
-      showToast(failureText(t, err, 'loc.errFilingMode'));
+      showToast(failureText(t, err, 'loc.errFilingMode'), { error: true });
     }
   };
 
@@ -165,13 +166,12 @@ export default function useFiling({
       else await refreshAll();
       advanceFiling();
     } catch (err) {
-      showToast(failureText(t, err, 'loc.errFileCard'));
+      showToast(failureText(t, err, 'loc.errFileCard'), { error: true });
     }
   };
 
-  const startResort = async (skipConfirm = false) => {
+  const startResort = async () => {
     if (!selectedLoc) return;
-    if (!skipConfirm && !window.confirm(t('loc.confirmResort', { name: selectedLoc.name }))) return;
     try {
       const { data } = await fetchJson(`/api/locations/${selectedLoc.id}/resort`, { method: 'POST' });
       await refreshAll();
@@ -182,9 +182,11 @@ export default function useFiling({
       setFilingMode(true);
       setMobilePane('container'); // keep the binder visible on mobile; guide is the pinned bar
       setActiveLocationId(selectedLoc.id);
-      showToast(t('loc.resorted'));
+      showToast(t('loc.resorted'), undoToast(resortUndo(selectedLoc.id, data), {
+        showToast, t, onDone: async () => { setFilingMode(false); setFilingReadOnly(false); await refreshAll(); notifyChanged(); }
+      }));
     } catch (err) {
-      showToast(failureText(t, err, 'loc.errResort'));
+      showToast(failureText(t, err, 'loc.errResort'), { error: true });
     }
   };
 

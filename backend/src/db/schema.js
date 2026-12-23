@@ -910,6 +910,24 @@ module.exports = {
   idx_collection_trash_user_batch: `CREATE INDEX IF NOT EXISTS idx_collection_trash_user_batch ON collection_trash(user_id, batch_id)`,
   idx_collection_trash_deleted: `CREATE INDEX IF NOT EXISTS idx_collection_trash_deleted ON collection_trash(deleted_at)`,
 
+  // Anything else that was deleted, kept as long (utils/thingTrash.js): one row for
+  // each delete, `rows_json` the deleted row with all that hung on it. `item_id` is
+  // the id it had, and gets back.
+  trash_items: `
+    CREATE TABLE IF NOT EXISTS trash_items (
+      batch_id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL,
+      item_id INTEGER NOT NULL,
+      name TEXT NOT NULL DEFAULT '',
+      game TEXT,
+      card_count INTEGER,
+      deleted_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      rows_json TEXT NOT NULL
+    )
+  `,
+  idx_trash_items_user: `CREATE INDEX IF NOT EXISTS idx_trash_items_user ON trash_items(user_id, deleted_at)`,
+
   // A user's own labels for copies ("Trade box 2", "Grading queue", "Cube"). The
   // shape is the one the retired tags feature had, so an install that kept those
   // tables (migrations.js left them in place) carries on with them. `shared`

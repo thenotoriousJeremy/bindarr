@@ -1,6 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const { withTransaction } = require('../db');
+const { trashThing } = require('../utils/thingTrash');
 const tcgcsv = require('../tcgcsvApi');
 const { productCardCount, unitCardProgress, recipeMemo } = require('../utils/sealedContents');
 const { allocateSealedUnitCost } = require('../utils/sealedCostAllocation');
@@ -760,7 +761,7 @@ router.put('/sealed/purchases/:id/source-unit', route('Failed to link sealed pur
 router.delete('/sealed/purchases/:id', route('Failed to delete sealed purchase', async (req, res) => {
   // The claim check and the delete in one transaction: checked first and deleted
   // after, another member could claim a unit in between and lose it to the delete.
-  await withTransaction(async () => {
+  const batch = await withTransaction(async () => {
     const purchase = await db.get(
       `SELECT id FROM sealed_purchases WHERE id = ? AND user_id = ?`,
       [req.params.id, req.user.id]
@@ -773,9 +774,9 @@ router.delete('/sealed/purchases/:id', route('Failed to delete sealed purchase',
     if (claimedByOthers) {
       throw new Refusal(409, 'This purchase has units claimed by other users and cannot be deleted');
     }
-    await db.run(`DELETE FROM sealed_purchases WHERE id = ? AND user_id = ?`, [purchase.id, req.user.id]);
+    return trashThing('purchase', purchase.id, req.user.id);
   });
-  res.json({ success: true });
+  res.json({ success: true, trash_batch: batch });
 }));
 
 // Toggle a unit's opened/sealed status. Reopening reconciles missing product

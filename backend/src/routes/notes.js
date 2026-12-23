@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../db');
+const { trashThing } = require('../utils/thingTrash');
 const { route } = require('../utils/route');
 
 const router = express.Router();
@@ -56,14 +57,9 @@ router.put('/notes/:id', route('Failed to update note', async (req, res) => {
 
 // Delete note.
 router.delete('/notes/:id', route('Failed to delete note', async (req, res) => {
-  const result = await db.run(
-    `DELETE FROM notes WHERE id = ? AND user_id = ?`,
-    [req.params.id, req.user.id]
-  );
-  if (result.changes === 0) {
-    return res.status(404).json({ error: 'Note not found' });
-  }
-  res.json({ success: true });
+  const batch = await trashThing('note', req.params.id, req.user.id);
+  if (!batch) return res.status(404).json({ error: 'Note not found' });
+  res.json({ success: true, trash_batch: batch });
 }));
 
 module.exports = router;

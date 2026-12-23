@@ -43,7 +43,7 @@ export default function LookSection({ user, onUpdateUser, showToast }) {
     setLook(change);
     saveUiPrefs(user, storedPrefs(['look']))
       .then(ui_prefs => { if (ui_prefs) onUpdateUser({ ...userRef.current, ui_prefs }); })
-      .catch(err => showToast(apiErrorText(t, err.body, 'prefs.errSave')));
+      .catch(err => showToast(apiErrorText(t, err.body, 'prefs.errSave'), { error: true }));
   };
 
   const plain = (

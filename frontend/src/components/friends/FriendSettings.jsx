@@ -3,6 +3,7 @@ import GAME_TABLE from '../../../../shared/games.json' with { type: 'json' };
 import { isDeviceMode } from '../../apiBase';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
+import { ask } from '../../utils/ask';
 import { useT } from '../../utils/i18n';
 import { gameOptions } from '../../utils/games';
 import { currencySymbol, getCurrency } from '../../utils/formatPrice';
@@ -105,7 +106,7 @@ function Clear({ act }) {
   const button = (key, path) => (
     <button
       type="button" className="btn btn-secondary"
-      onClick={() => window.confirm(t(`friends.clear.confirm${key}`)) && act(() => sendJson(path, 'DELETE'), `friends.clear.done${key}`)}
+      onClick={async () => await ask({ title: t(`friends.clear.ask${key}`), text: t(`friends.clear.ask${key}Text`), yes: t('friends.clear.yes') }) && act(() => sendJson(path, 'DELETE'), `friends.clear.done${key}`)}
     >
       {t(`friends.clear.${key}`)}
     </button>
@@ -133,7 +134,7 @@ function Address({ address, showToast }) {
     try {
       setFound((await sendJson('/api/friends/check-address', 'POST')).data);
     } catch (err) {
-      showToast(apiErrorText(t, err.body, 'friends.errAction'));
+      showToast(apiErrorText(t, err.body, 'friends.errAction'), { error: true });
     }
     setChecking(false);
   };
@@ -164,6 +165,9 @@ export default function FriendSettings({ data, onSave, act, showToast }) {
   const { profile, address, mode, holding } = data;
   const [name, setName] = useState(profile.name);
   const alone = isDeviceMode();
+  const turnOff = async () => {
+    if (await onSave({ enabled: false })) showToast(t('friends.turnedOff'), { onAction: () => onSave({ enabled: true }) });
+  };
 
   return (
     <div className="friend-panel">
@@ -191,7 +195,7 @@ export default function FriendSettings({ data, onSave, act, showToast }) {
 
       <Clear act={act} />
       <section>
-        <button type="button" className="btn btn-danger" onClick={() => window.confirm(t('friends.confirmTurnOff')) && onSave({ enabled: false })}>{t('friends.turnOff')}</button>
+        <button type="button" className="btn btn-danger" onClick={turnOff}>{t('friends.turnOff')}</button>
       </section>
     </div>
   );

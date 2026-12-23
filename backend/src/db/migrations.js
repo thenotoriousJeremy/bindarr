@@ -1145,7 +1145,7 @@ async function createIndexesAndTrash() {
   await run(`DROP INDEX IF EXISTS idx_collection_tags_tag_id`);
   await run(`DROP INDEX IF EXISTS idx_audit_logs_user_date`);
 
-  await create('collection_trash', 'idx_collection_trash_user_batch', 'idx_collection_trash_deleted');
+  await create('collection_trash', 'idx_collection_trash_user_batch', 'idx_collection_trash_deleted', 'trash_items', 'idx_trash_items_user');
 }
 
 // Copy flags, value by condition, tags, history, saved views and sales (1.11).

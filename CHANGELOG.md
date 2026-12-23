@@ -36,6 +36,8 @@ release also carries fuller notes on its
 - **Every text is translated** in the ten languages besides English, which used to cover less than half of the app. A machine wrote the missing ones, so expect some odd wording: each is on a list until somebody who speaks the language has read it, and correcting one takes it off. `npm run check:locales` says how complete each language is, `npm run locales:fill` adds what is missing. See [Translating](docs/TRANSLATING.md).
 - **New binders keep each card in its pocket.** A new card takes the next empty pocket and nothing already filed moves, so your real binder stays in step. "Sort automatically" is a choice when you create a binder, and later in Container Settings. Binders you already have stay as they are.
 - **A look for every game.** The app changes with the game you're in: Pokémon, Magic, Lorcana, Riftbound, Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited and Gundam each have their own type, shapes, colors and way of mounting a card. **Settings → Look** can give a game another look, keep it all plain (light, dark or like your device, with a touch of the game's color), or use one look for everything, LCARS included. It follows your account (`look` in `ui_prefs`). If you had chosen a theme, you keep it: Light and Dark become the plain looks, the others one look for all.
+- **Nearly everything can be undone, so Bindarr hardly asks "are you sure?" any more.** Delete a deck, a list, a note, a tag, a saved view, a container, a page, a sealed purchase, a person you trade with or binder artwork, and it's done at once, with **Undo** beside it. It then waits in the trash for 30 days with everything that was in it, and comes back whole: a deck with its cards, a container with its pages and each card in its slot. Re-sorting a container can be undone as well. What can't be undone still asks: emptying the trash, putting a backup back, deleting an account, new share links and keys.
+- **A link to a deck or a list you deleted says so**, and puts it back if it's still in the trash.
 - **Text size and less movement**, in Settings, for this device.
 - **Settings starts with Look, Games and Prices, and every section has a link and its own address**, such as `/settings#backup`.
 - **Decks says what it is for when it is empty**, with buttons to create or import a deck.
@@ -46,6 +48,8 @@ release also carries fuller notes on its
 - **Settings for whoever runs the server:** `FRIENDS=local` keeps friends to the accounts on it, `FRIENDS=off` removes the tab, and `FRIENDS_PORT` opens a port that answers friends' servers and nothing else. Posts that members report are listed under People and server.
 
 ### Changed
+- **Messages stay long enough to use**: 12 seconds with an Undo, and what went wrong until you close it. They wait while you point at them.
+- **Delete on a stack of copies takes the whole stack**, in the list of cards, and Undo brings all of it back. **−** takes one.
 - **A card's history also lists trades and gifts, cards from imported precons, and an add that was undone.** These were missing from it.
 - **There is one kind of list.** Wishlist, buylist, missing and custom are no longer told apart when you make one; the lists you have stay as they are.
 - **Pages have shorter names**: Dashboard is Home, Collection is Cards, Browse is Sets, Deck Builder is Decks, and Trades & Gifts, which was under Add/Remove Cards, is Trades. Links to the old addresses still work.
@@ -94,6 +98,7 @@ release also carries fuller notes on its
 - **The public demo opens on the sample collection** instead of the setup wizard, and its Lists and Admin tabs no longer crash.
 
 ### For developers
+- Every delete answers `trash_batch`, for `POST /api/collection/trash/:batch/restore`. `GET /api/collection/trash` lists what isn't a copy under `items`. `POST /api/locations/:id/shrink` cuts a container's last pages in one go, in place of `shrink-preview`; `POST /api/locations/:id/resort/undo` takes a re-sort back.
 - Every request handler ends the same way (`utils/route.js`), the eight price updaters share their steps (`utils/priceSweeps.js`), and database setup, the card update, bulk edits, Storage and Settings are split into named parts.
 - Lint refuses a bare `fetch` in new frontend code; load through `utils/request.js`.
 - One copy of each shared table: the `.js` twins beside the `.json` files are gone, and so is Recharts. Three unused maintenance scripts and `PUT /compartments/:id/filters` are removed.

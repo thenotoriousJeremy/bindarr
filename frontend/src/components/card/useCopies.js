@@ -74,7 +74,7 @@ export function useCopies(card, { onChanged, onClose, showToast }) {
       return true;
     } catch (err) {
       console.error(err);
-      showToast(err.body ? apiErrorText(t, err.body, failure) : t('common.errBackend'));
+      showToast(err.body ? apiErrorText(t, err.body, failure) : t('common.errBackend'), { error: true });
       return false;
     } finally {
       setBusy(false);
