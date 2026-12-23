@@ -213,6 +213,8 @@ async function main() {
   assert.deepStrictEqual(names((await ask('rare candy')).cards.rows), ['Rare Candy 191']);
   r = await ask('151');
   assert.deepStrictEqual([r.sets.map(s => [s.name, s.have, s.total]), r.cards.total], [[['151', 1, 207]], 6]);
+  assert.deepStrictEqual(names((await ask('obf 125')).cards.rows), ['Charizard ex 125'], 'the code printed in the corner of the card');
+  assert.strictEqual((await ask('obf')).sets[0].code, 'obf');
   r = await ask('#151');
   assert.deepStrictEqual([r.sets, names(r.cards.rows)], [[], ['Mew ex 151', 'Pidgeot 151']]);
   r = await ask('charzard');

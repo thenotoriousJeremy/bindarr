@@ -5,11 +5,87 @@
 // import and Storage's box import (backend utils/csvMappers.js parseManaboxText),
 // and the deck builder's Import dialog (frontend utils/deckText.js); written by the
 // deck builder's Export. The grammar of one card line ("4 Lightning Bolt (2X2) 117
-// *F*") is each side's own line parser (csvMappers.parseDecklistLine,
-// deckText.parseDeckLine), handed in.
+// *F*") is readCardLine below; each side hands readDecklist its own wrapper of it,
+// which names the fields its own way (csvMappers.parseDecklistLine,
+// deckText.parseDeckLine).
 //
 // A plain ES module with no imports: the backend require()s it (Node 22.12+), the
 // browser and device mode's bundle import it.
+
+// --- One card line -------------------------------------------------------------
+
+// A collector number as exporters write it: whatever follows the set code up to
+// the next space, as long as it has a digit. "263", "12a", "CON-31" (The List),
+// "339★" and "118†" (Scryfall's own variant marks, part of the number).
+const NUMBER = String.raw`[^\s*()[\]]*\d[^\s*()[\]]*`;
+const XMAGE = new RegExp(String.raw`\[([A-Za-z0-9]{2,6}):(${NUMBER})\]`);
+// Lazy name, end-anchored: the LAST "(SET) NUM" is the printing, so a name with
+// parentheses of its own ("B.F.M. (Big Furry Monster)") survives. A bare "foil"
+// only counts after a printing: Foil is also a card.
+const PAREN = new RegExp(String.raw`^(.*?)\s*\(([A-Za-z0-9]{2,6})\)(?:\s+#?(${NUMBER}))?(?:\s+(foil|etched))?$`, 'i');
+// Pokémon TCG Live's "name SETCODE number", without parentheses: "Pikachu ex SVI 63",
+// "Mewtwo PR-SM 77", "Pikachu LOR TG05", and the "SV03.5 6" Bindarr used to write.
+// Capitals only, and anchored on both ends, so it never eats a name that ends in an
+// uppercase word ("Pikachu V", "Mewtwo GX").
+const BARE = /^(.+?)\s+((?=\S*[A-Z])[A-Z0-9]{2,5}(?:\.\d[A-Z]{0,2}|-[A-Z]{2,4})?)\s+([A-Z]{0,3}\d+[a-zA-Z]?)$/;
+// The same program writes a basic Energy's type as its symbol: "Basic {R} Energy".
+const ENERGIES = { G: 'Grass', R: 'Fire', W: 'Water', L: 'Lightning', P: 'Psychic', F: 'Fighting', D: 'Darkness', M: 'Metal', Y: 'Fairy' };
+
+// One line of a decklist: { quantity, name, set, number, foil, etched }, the last four
+// only where the line says so, or null for a line that is no card.
+//
+// The forms exporters write, all of which used to leave their tokens stuck to the
+// name ("Master Transmuter CON-31" matches no card):
+//   2 Lightning Bolt (2X2) 117          MTG Arena, Moxfield, ManaBox, Archidekt
+//   1 Sol Ring (C21) 263 *F*            with a foil (*F*) or etched (*E*) marker
+//   1 Master Transmuter (PLST) CON-31   The List: a set-prefixed collector number
+//   1 Blaze (POR) 118†                  Scryfall's own variant marks (†, ★)
+//   4 [M10:146] Lightning Bolt          XMage, before or after the name
+//   4 Pikachu ex SVI 63                 Pokémon TCG Live
+//   * 4 Pikachu SUM 40                  Pokémon TCG Online, or any bulleted list
+export function readCardLine(line) {
+  // The longest card name is under 150 characters. Bounding the line bounds the
+  // backtracking of the patterns above on a pasted wall of text.
+  if (String(line ?? '').length > 500) return null;
+  const match = String(line ?? '').trim().match(/^(?:[*•·–-]\s+)?(\d+)x?\s+(.+)$/i);
+  if (!match) return null;
+  let rest = match[2];
+  let set;
+  let number;
+
+  // *F* (foil) and *E* (etched) markers, and any other *TAG*. Etched is a foil
+  // finish (decks ask only "foil?"), and its own for a collection.
+  let etched = /\*(?:E|etched)\*/i.test(rest);
+  let foil = etched || /\*(?:F|foil)\*/i.test(rest);
+  rest = rest.replace(/\*[^*\s]*\*/g, ' ');
+
+  const xmage = rest.match(XMAGE);
+  if (xmage) {
+    [, set, number] = xmage;
+    rest = rest.replace(xmage[0], ' ');
+  }
+  // Archidekt's [Category] and ^Label^ tags name nothing about the card.
+  rest = rest.replace(/\[[^\]]*\]|\^[^^]*\^/g, ' ').replace(/\s+/g, ' ').trim();
+
+  if (!set) {
+    const paren = rest.match(PAREN);
+    const bare = !paren && rest.match(BARE);
+    if (paren) {
+      [, rest, set, number] = paren;
+      foil = foil || !!paren[4];
+      etched = etched || /^etched$/i.test(paren[4] || '');
+    } else if (bare) {
+      [, rest, set, number] = bare;
+    }
+  }
+  // "#63", or a bare trailing number, where the line named no other: Energy Removal 2
+  // keeps its own.
+  if (!number) rest = rest.replace(/\s*#\d+[a-zA-Z]?$/, '').replace(/\s+\d+[a-zA-Z]?$/, '');
+  const name = rest.replace(/\{([GRWLPFDMY])\}(?= Energy\b)/gi, (_, type) => ENERGIES[type.toUpperCase()]).trim();
+  return name ? { quantity: parseInt(match[1], 10), name, set, number, foil, etched } : null;
+}
+
+// --- The parts of a deck ----------------------------------------------------------
 
 // The headings that name a part of a deck, as they read once their decoration is
 // off: "//SIDEBOARD", "// Sideboard", "[SIDEBOARD]", "SIDEBOARD:", "Sideboard (15)"
@@ -141,13 +217,16 @@ export const SIDEBOARD_HEADING = 'Sideboard';
 
 const copies = (cards) => cards.reduce((n, c) => n + (Number(c.quantity) || 0), 0);
 
-// One card's line. The set code is the stored set id uppercased: Pokémon TCG Live
-// and MTG Arena use their own abbreviations, which are not always ours, so a
-// foreign tool may want the code fixed by hand; Bindarr reads its own lines back
-// by name when the printing does not match.
+// One card's line. The set code is the stored set id uppercased: MTG Arena uses its
+// own abbreviations, which are not always ours, so a foreign tool may want the code
+// fixed by hand; Bindarr reads its own lines back by name when the printing does not
+// match. For Pokémon TCG Live it is the code printed on the card where that is known
+// (`ptcgo_code`: OBF, and LOR for its Trainer Gallery's "LOR:TG"), with the number as
+// that program writes it, without the zeros in front.
 function cardLine(c, format) {
-  const set = String(c.set_id || c.set_code || '').toUpperCase();
-  const num = c.number || '';
+  const live = format === 'ptcgl' && c.ptcgo_code;
+  const set = String(live ? c.ptcgo_code.split(':')[0] : c.set_id || c.set_code || '').toUpperCase();
+  const num = live ? String(c.number || '').replace(/^0+(?=\d)/, '') : c.number || '';
   if (format === 'mtga') return `${c.quantity} ${c.name}${set ? ` (${set})` : ''}${num ? ` ${num}` : ''}`;
   if (format === 'ptcgl') return `${c.quantity} ${c.name}${set ? ` ${set}` : ''}${num ? ` ${num}` : ''}`;
   return `${c.quantity} ${c.name}`;

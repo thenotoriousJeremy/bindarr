@@ -236,7 +236,9 @@ export function parseLine(text, ctx, { filters = false, setNumbers = true } = {}
     if (!sure && num && (/[#/]/.test(raw) || (digits && (!setNumbers || out.chips.some(c => c.k === 'set'))))) return null;
     const exact = longest(i, 8, p => some(setsExactly(p)) && (sure || !taken(p)) && setsExactly(p));
     if (exact || digits) return exact;
-    const coded = setsCoded(w);
+    // "lor tg05": the letters of the number say which part of the set, "LOR:TG".
+    const part = tk[i + 1]?.num ? /^[a-z]+/.exec(tk[i + 1].t) : null;
+    const coded = (part && some(setsCoded(w + part[0]))) || setsCoded(w);
     if (coded.length && (sure || filters || !ctx.isWord(w))) return [1, coded];
     if (!sure && (w.length < 4 || num || (!filters && ctx.isWord(w)))) return null;
     const begun = longest(i, 6, p => (p.length > (sure ? 1 : 3) ? some(called(ctx.sets, p)) : null));
@@ -410,11 +412,13 @@ export function parseLine(text, ctx, { filters = false, setNumbers = true } = {}
   };
   if (!filters && !out.exact && out.words.length && out.words.length <= 6) {
     const [set] = setsExactly(out.words.join(' '));
+    // MEW 4, as printed on a card of 151, is also a Mew with the number 4.
+    const numbered = out.chips.some(c => c.k === 'no') && !out.chips.some(c => c.k === 'set');
     if (set) offer('set', set.name, `set:${quote(set.name.toLowerCase())}`, out.wordAt);
     out.words.forEach((w, i) => {
       const at = [out.wordAt[i]];
       if (out.wordAt.filter(s => s === at[0]).length > 1) return;
-      const [one] = set ? [] : setsExactly(w);
+      const [one] = set ? [] : [...setsExactly(w), ...(numbered ? setsCoded(w) : [])];
       if (ctx.kinds.has(w)) offer('kind', ctx.kinds.get(w).label, `type:${w}`, at);
       else if (one) offer('set', one.name, `set:${w}`, at);
       else if (finishOf(w)) offer('fin', finishOf(w), `finish:${w}`, at);

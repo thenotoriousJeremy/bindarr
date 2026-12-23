@@ -20,6 +20,7 @@ const tcgdexApi = require('../src/tcgdexApi');
 const scryfallApi = require('../src/scryfallApi');
 const lorcastApi = require('../src/lorcastApi');
 const importRouter = require('../src/routes/importExport');
+const { byCode } = require('../src/utils/setCodes');
 
 axios.defaults.adapter = async (config) => { throw new Error(`Unexpected network request: ${config.url}`); };
 
@@ -70,13 +71,15 @@ lorcastApi.client.defaults.adapter = async (config) => {
 };
 
 const handler = importRouter.stack.find(layer => layer.route?.path === '/import').route.stack.at(-1).handle;
-async function importCsv(data) {
+const importCsv = (data) => importList({ format: 'csv', data });
+const importText = (data, game) => importList({ format: 'manabox', data, game });
+async function importList(body) {
   const res = {
     statusCode: 200,
     status(code) { this.statusCode = code; return this; },
     json(body) { this.body = body; return this; },
   };
-  await handler({ body: { format: 'csv', data }, user: { id: 1, tcg_api_key: '' } }, res);
+  await handler({ body, user: { id: 1, tcg_api_key: '' } }, res);
   return res;
 }
 
@@ -146,6 +149,23 @@ async function main() {
      WHERE c.game IN ('mtg', 'lorcana') ORDER BY c.card_id`);
   assert.deepStrictEqual(art.map(r => r.card_id), ['lorcana-crd_ariel', `mtg-${BREAKER}`]);
   for (const r of art) assert.ok(r.image_url.startsWith('https://'), `${r.card_id} carries its art`);
+
+  // A list copied out of Pokémon TCG Live names a set by the code printed on its cards,
+  // and writes the number without its zeros.
+  const live = await importText(['Pokémon: 2', '2 Sprigatito SVI 1', '', 'Total Cards: 2'].join('\n'), 'pokemon');
+  assert.strictEqual(live.statusCode, 200, JSON.stringify(live.body));
+  assert.deepStrictEqual([live.body.count, live.body.unresolved], [2, []]);
+  assert.strictEqual((await db.get(`SELECT card_id FROM collection ORDER BY id DESC LIMIT 1`)).card_id, 'tcgdex-en-sv01-001');
+
+  // The set a code means: its own before the one Pokémon TCG Online had for it, the part
+  // of a set its number says, and nothing where two sets share it.
+  const sets = ['ex7', 'base5', 'pl2', 'swsh11', 'swsh11tg', '30th', '30th-c', 'sv03.5'].map(id => ({ id, ptcgo_code: '' }));
+  const coded = byCode([...sets, { id: 'x1', ptcgo_code: 'NEW' }]);
+  const id = (...args) => (coded(...args) || {}).id;
+  assert.deepStrictEqual([id('MEW'), id('mew'), id('new'), id('RO')], ['sv03.5', 'sv03.5', 'x1', 'base5']);
+  assert.deepStrictEqual([id('TR'), id('RR')], ['ex7', 'pl2']);
+  assert.deepStrictEqual([id('LOR', '5'), id('LOR', 'TG05'), id('LOR-TG', '5')], ['swsh11', 'swsh11tg', 'swsh11tg']);
+  assert.deepStrictEqual([id('30C'), id('XYZ'), id('')], [undefined, undefined, undefined]);
 }
 
 main()

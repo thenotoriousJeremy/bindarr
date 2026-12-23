@@ -18,6 +18,7 @@ const pokemonProvider = require('./pokemonProvider');
 const languages = require('./languages');
 const csv = require('./csvMappers');
 const { matcher, normName } = require('./setCatalogueMatch');
+const { byCode } = require('./setCodes');
 const { clampImportQuantity } = require('./requestBounds');
 const { copyValue, valuationOf } = require('./priceHelpers');
 const { recordEvents, newBatchId } = require('./collectionHistory');
@@ -262,7 +263,7 @@ async function resolveOne(item, user, setsFor) {
   // The file's set column, as the provider that will be asked numbers it: a
   // pokemontcg.io export says sv1 where TCGdex says sv01, and many apps write the
   // set NAME there instead of any code.
-  const setRow = (await setsFor(api, lang))(set, item.set_name || set);
+  const setRow = (await setsFor(api, lang))(set, item.set_name || set, number);
   if (!setRow) return { reason: 'set_not_found' };
   const { cards } = await api.searchCards({ set: setRow.id, number, lang, apiKey: user.tcg_api_key, limit: 250 });
   return pick(cards, item.name);
@@ -293,13 +294,16 @@ async function resolveByName(item, game, user, setsFor) {
 
 // Each Pokémon provider's own set list, once per language per import, so the id
 // handed back is one its search understands. pokemontcg.io has no listing; it
-// fills `sets` instead.
+// fills `sets` instead. A set is named by its id, its name, or the code printed on
+// its cards, which is all a list from Pokémon TCG Live says.
 function setMatchers() {
   const byLang = new Map();
   return async (api, lang) => {
     if (!byLang.has(lang)) {
-      const sets = await api.listSets(lang).catch(() => db.all(`SELECT id, name FROM sets WHERE game = 'pokemon'`));
-      byLang.set(lang, matcher(sets));
+      const sets = await api.listSets(lang).catch(() => db.all(`SELECT id, name, ptcgo_code FROM sets WHERE game = 'pokemon'`));
+      const named = matcher(sets);
+      const coded = byCode(sets);
+      byLang.set(lang, (set, name, number) => named(set, name) || coded(set, number));
     }
     return byLang.get(lang);
   };

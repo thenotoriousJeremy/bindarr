@@ -18,6 +18,7 @@ const { cacheNormalizedCards } = require('./utils/cardCache');
 const languages = require('./utils/languages');
 const { pruneStaleSets } = require('./utils/setCatalogue');
 const { sameNumber } = require('./utils/setCatalogueMatch');
+const { codesOf } = require('./utils/setCodes');
 const { createProviderClient } = require('./utils/providerClient');
 
 const API_BASE_URL = 'https://api.tcgdex.net/v2';
@@ -470,7 +471,7 @@ async function listSets(lang, { fresh = false } = {}) {
     printed_total: (s.cardCount && s.cardCount.official) || 0,
     total: (s.cardCount && s.cardCount.total) || 0,
     release_date: '',
-    ptcgo_code: '',
+    ptcgo_code: codesOf(s.id)[0] || '',
     symbol_url: '',
     logo_url: '',
     game: 'pokemon',
@@ -538,6 +539,17 @@ async function listSeries(lang) {
   return bySet;
 }
 
+// Give every set without a printed code the one utils/setCodes knows for it.
+async function writeCodes() {
+  const rows = await db.all(`SELECT id FROM sets WHERE game = 'pokemon' AND COALESCE(ptcgo_code, '') = ''`);
+  const codes = Object.fromEntries(rows.map(r => [r.id, codesOf(r.id)[0]]).filter(([, code]) => code));
+  if (!Object.keys(codes).length) return;
+  await db.run(
+    `UPDATE sets SET ptcgo_code = (SELECT value FROM json_each(?) WHERE key = sets.id)
+      WHERE game = 'pokemon' AND id IN (SELECT key FROM json_each(?))`, [JSON.stringify(codes), JSON.stringify(codes)]
+  );
+}
+
 // Fill the `sets` table from TCGdex, for installs where TCGdex is the configured
 // Pokémon provider.
 //
@@ -559,8 +571,11 @@ async function listSeries(lang) {
 // empty date and then refetch all ~220, dropping failures — so one TCGdex hiccup
 // left sets undated for a week, and chronological binders sorted them first.
 // A refresh is now one request plus one per set that is missing its details.
+// The printed codes (utils/setCodes) are written at every start: a set dated before
+// they were known is not asked about again.
 async function fetchAndCacheSets(force = false) {
   try {
+    await writeCodes();
     const existing = await db.get(`SELECT COUNT(*) n FROM sets WHERE game = 'pokemon'`);
     // Rows numbered by the OTHER provider must not count as "already populated",
     // so the caller forces a re-sync when the setting changes.
@@ -580,6 +595,7 @@ async function fetchAndCacheSets(force = false) {
         [s.id, s.name, s.printed_total || 0, s.total || 0]
       );
     }
+    await writeCodes();
     console.log(`Cached ${sets.length} Pokemon sets from TCGdex.`);
     await pruneStaleSets(sets.map(s => s.id), 'TCGdex');
 
@@ -594,7 +610,9 @@ async function fetchAndCacheSets(force = false) {
     await mapLimited(toDate, async (s) => {
       const { data } = await tcgdex.get(`/en/sets/${encodeURIComponent(s.id)}`);
       await db.run(
-        `UPDATE sets SET release_date = ?, series = ?, symbol_url = ?, logo_url = ? WHERE id = ? AND game = 'pokemon'`,
+        `UPDATE sets SET release_date = ?, series = ?, symbol_url = ?, logo_url = ?,
+                ptcgo_code = CASE WHEN COALESCE(ptcgo_code, '') = '' THEN ? ELSE ptcgo_code END
+          WHERE id = ? AND game = 'pokemon'`,
         // Slashes, not TCGdex's hyphens: compartmentSort orders by this column as a
         // STRING (`ORDER BY release_date ASC`), and pokemontcg.io wrote YYYY/MM/DD.
         // Mixing the two formats sorts '-' before '/' and puts 2026 ahead of 2023 —
@@ -602,7 +620,7 @@ async function fetchAndCacheSets(force = false) {
         // that holds rows from both providers.
         [String(data.releaseDate || '').replace(/-/g, '/'),
           (series.get(s.id) || {}).name || (data.serie && data.serie.name) || '',
-          data.symbol || '', data.logo || '', s.id]
+          data.symbol || '', data.logo || '', (data.abbreviation && data.abbreviation.official) || data.tcgOnline || '', s.id]
       );
       dated++;
       return true;

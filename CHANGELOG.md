@@ -47,6 +47,7 @@ release also carries fuller notes on its
 ### Fixed
 - **The page behind a dialog is blurred again**, and so are panels. Builds left the blur out; only the development server showed it.
 - **Scryfall's display words no longer break a Magic search.** With `order:cmc`, `unique:art`, `prefer:oldest` or another of them in it, Scryfall refused the whole search.
+- **Pokémon cards are found by the set code printed on them.** `obf 125` in the search box found nothing, and neither did a deck list copied from Pokémon TCG Live, because those codes were never stored. A deck exported for that program names its sets by them now too.
 - **A slab's number finds the right printing.** The lookup only knew cards you had looked up before, so a label could offer the wrong one alone. It asks the card source now, puts the printing the label's year and set point to first, and knows Japanese, Korean and Chinese labels.
 - **An ex, an illustration rare or a secret rare goes in as Holofoil** when you don't say which finish. Those not in the price list yet went in as Normal, and so did cards only Cardmarket has a price for.
 - **A stack whose copies can't be read says so** in the card's popup, which showed a spinner that never ended.

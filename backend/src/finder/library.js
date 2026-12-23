@@ -13,6 +13,7 @@
 const db = require('../db');
 const games = require('../utils/games');
 const { join, start } = require('../utils/backgroundWork');
+const { codesOf } = require('../utils/setCodes');
 const { isUnspaced, fold, numberKey, createNameIndex } = require('../../../shared/cardFind.mjs');
 
 const SLICE = 20000;                 // card_cache rows read per statement
@@ -161,10 +162,10 @@ async function readSets(lib) {
   const setOf = new Map();
   for (const r of rows) {
     const id = bareSet(r.id);
-    const code = String(r.ptcgo_code || '').toLowerCase();
+    const codes = [r.ptcgo_code, ...(lib.game === 'pokemon' ? codesOf(r.id) : [])].map(c => String(c || '').toLowerCase());
     const set = {
       id, dbId: r.id, name: r.name, key: fold(r.name), ids: [id],
-      codes: [...new Set([code, id, code.replace(/[^a-z0-9]/g, '')])].filter(Boolean),
+      codes: [...new Set([...codes, id, ...codes.map(c => c.replace(/[^a-z0-9]/g, ''))])].filter(Boolean),
       series: r.series || '', printed: r.printed_total || 0, total: r.total || r.printed_total || 0,
       date: /^\d{4}/.test(r.release_date || '') ? r.release_date.replace(/\//g, '-') : '',
       symbol: r.symbol_url || '', logo: r.logo_url || '',

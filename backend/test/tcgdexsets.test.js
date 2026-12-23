@@ -22,7 +22,7 @@ let failDetailsFor = new Set();
 const LIST = [
   { id: 'sv01', name: 'Scarlet & Violet', cardCount: { official: 198, total: 258 } },
   { id: 'sv02', name: 'Paldea Evolved', cardCount: { official: 193, total: 279 } },
-  { id: 'me03', name: 'Brand New Set', cardCount: { official: 100, total: 120 } },
+  { id: 'me99', name: 'Brand New Set', cardCount: { official: 100, total: 120 } },
 ];
 axios.defaults.adapter = async (config) => {
   const url = `${String(config.baseURL || '').replace(/\/+$/, '')}${config.url}`;
@@ -33,7 +33,7 @@ axios.defaults.adapter = async (config) => {
   const m = url.match(/\/en\/sets\/([^/]+)$/);
   if (m) {
     if (failDetailsFor.has(m[1])) throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
-    return reply({ id: m[1], releaseDate: '2026-11-14', serie: { name: 'Mega Evolution' }, logo: 'l', symbol: 's' });
+    return reply({ id: m[1], releaseDate: '2026-11-14', serie: { name: 'Mega Evolution' }, logo: 'l', symbol: 's', abbreviation: { official: 'NEW' } });
   }
   throw new Error(`unexpected ${url}`);
 };
@@ -59,25 +59,37 @@ async function main() {
 
     // 1. A refresh fetches details for the new set only, and blanks nothing.
     await tcgdexApi.fetchAndCacheSets(true);
-    assert.deepStrictEqual(detailRequests(), ['me03'], 'details only for the set that has none');
+    assert.deepStrictEqual(detailRequests(), ['me99'], 'details only for the set that has none');
     assert.strictEqual((await set('sv01')).release_date, '2023/03/31', 'a dated set keeps its date');
     assert.strictEqual((await set('sv01')).series, 'Scarlet & Violet', 'and its series');
     assert.strictEqual((await set('sv01')).name, 'Scarlet & Violet', 'the list still refreshes the name');
     assert.strictEqual((await set('sv01')).total, 258, 'and the card count');
-    assert.strictEqual((await set('me03')).release_date, '2026/11/14', 'the new set is dated');
+    assert.strictEqual((await set('me99')).release_date, '2026/11/14', 'the new set is dated');
+    // The code printed on the cards: a set released since the table was made brings its
+    // own, and one dated before the codes were known is given it without being asked about.
+    assert.strictEqual((await set('me99')).ptcgo_code, 'NEW');
+    assert.strictEqual((await set('sv01')).ptcgo_code, 'SVI');
+    await db.run(`UPDATE sets SET ptcgo_code = '' WHERE id = 'sv02'`);
+    await db.run(`UPDATE sets SET ptcgo_code = 'MINE' WHERE id = 'sv01'`);
+    requests.length = 0;
+    await tcgdexApi.fetchAndCacheSets();
+    assert.deepStrictEqual(requests, [], 'an ordinary start asks for nothing');
+    assert.strictEqual((await set('sv02')).ptcgo_code, 'PAL', 'and still writes the codes it knows');
+    assert.strictEqual((await set('sv01')).ptcgo_code, 'MINE', 'a code already there stays');
+    assert.deepStrictEqual((await tcgdexApi.listSets('en')).map(s => s.ptcgo_code), ['SVI', 'PAL', '']);
 
     // 2. A failed detail fetch leaves that set undated, and the next refresh retries it.
-    await db.run(`DELETE FROM sets WHERE id = 'me03'`);
+    await db.run(`DELETE FROM sets WHERE id = 'me99'`);
     requests.length = 0;
-    failDetailsFor = new Set(['me03']);
+    failDetailsFor = new Set(['me99']);
     await tcgdexApi.fetchAndCacheSets(true);
-    assert.strictEqual((await set('me03')).release_date, '', 'no date yet');
+    assert.strictEqual((await set('me99')).release_date, '', 'no date yet');
     assert.strictEqual((await set('sv02')).release_date, '2023/06/09', 'a hiccup never blanks a dated set');
     failDetailsFor = new Set();
     requests.length = 0;
     await tcgdexApi.fetchAndCacheSets(true);
-    assert.deepStrictEqual(detailRequests(), ['me03'], 'the undated set is asked again');
-    assert.strictEqual((await set('me03')).release_date, '2026/11/14');
+    assert.deepStrictEqual(detailRequests(), ['me99'], 'the undated set is asked again');
+    assert.strictEqual((await set('me99')).release_date, '2026/11/14');
 
     // 3. Nothing missing: the refresh is the one list request.
     requests.length = 0;

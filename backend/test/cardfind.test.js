@@ -40,6 +40,7 @@ const POKEMON = world([
     set('Surging Sparks', ['SSP', 'sv08'], ['sv08']), set('Prismatic Evolutions', ['PRE', 'sv08.5'], ['sv08.5']), set('Evolving Skies', ['EVS', 'swsh7'], ['swsh7']),
     set('Obsidian Flames', ['OBF', 'sv03'], ['sv03']), set('Fossil', ['FO', 'base3'], ['base3']), set('Team Rocket', ['TR', 'base5'], ['base5']),
     set('Sword & Shield', ['SSH', 'swsh1'], ['swsh1']), set('FireRed & LeafGreen', ['RG', 'ex6'], ['ex6']),
+    set('Lost Origin', ['LOR', 'swsh11'], ['swsh11']), set('Lost Origin Trainer Gallery', ['LOR:TG', 'LORTG', 'swsh11tg'], ['swsh11tg']),
   ],
   kindNames: ['Fire', 'Water', 'Psychic', 'Dragon', 'Colorless'],
   finishes: ['Normal', 'Holofoil', 'Reverse Holofoil', '1st Edition', 'Promo'],
@@ -127,6 +128,15 @@ reads(POKEMON, [
   ['swsh7-215', '[no swsh7-215 or 215 in swsh7]'],
   ['porygon2', 'porygon2'],
   ['pikachu surging', '[set Surging Sparks] pikachu'],
+  // What is printed in the corner of a card.
+  ['obf 125', '[set Obsidian Flames] [no 125]'],
+  ['charizard ex OBF 125', '[set Obsidian Flames] [no 125] charizard ex'],
+  ['obf', '[set Obsidian Flames]'],
+  ['ssp 57/191', '[set Surging Sparks] [no 57 of 191]'],
+  ['mew 4', '[no 4] mew'],
+  ['lor 5', '[set Lost Origin] [no 5]'],
+  ['lor tg05', '[set Lost Origin Trainer Gallery] [no tg5]'],
+  ['pikachu lor tg05/tg30', '[set Lost Origin Trainer Gallery] [no tg5] pikachu'],
   ['surging sparks', '[set Surging Sparks]'],
   ['sword & shield', '[set Sword & Shield]'],
   ['eevee pre', '[set Prismatic Evolutions] eevee'],
@@ -243,6 +253,8 @@ assert.deepStrictEqual(also(POKEMON, 'team rocket'), ['set: set:"team rocket"'])
 assert.deepStrictEqual(also(POKEMON, 'fossil holo'), ['set: set:fossil holo']);
 assert.deepStrictEqual(also(POKEMON, 'fire over $20'), ['kind: type:fire over $20']);
 assert.deepStrictEqual(also(POKEMON, 'mew 151'), ['no: mew #151']);
+assert.deepStrictEqual(also(POKEMON, 'mew 4'), ['set: set:mew 4'], 'MEW 4 is what a card of 151 says');
+assert.deepStrictEqual(also(POKEMON, 'mew'), []);
 assert.deepStrictEqual(also(MAGIC, 'bolt foil'), ['fin: bolt finish:foil']);
 const CANDY = world([['Rare Candy', 9]], { sets: [], kindNames: [], finishes: [], rarities: ['Rare'] });
 assert.deepStrictEqual(also(CANDY, 'rare'), ['rar: rarity:rare']);

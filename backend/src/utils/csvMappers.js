@@ -4,7 +4,7 @@
 // writes it; routes/importExport.js is the HTTP side.
 const languages = require('./languages');
 const games = require('./games');
-const { readDecklist } = require('../../../shared/decklist.mjs');
+const { readCardLine, readDecklist } = require('../../../shared/decklist.mjs');
 
 const CONDITION_MAP = {
   'near mint': 'Near Mint', 'nm': 'Near Mint', 'near_mint': 'Near Mint',
@@ -600,74 +600,13 @@ function parseCsvImport(text, { preset: presetId = null, mapping = null, game = 
 // default Wishlist, never as copies (utils/importPipeline.js).
 const isWishlistRow = (item) => !!item && squash(item.list_type) === 'wishlist';
 
-// One decklist line -> { quantity, name, set_code, collector_number, foil }, plus
-// `etched: true` for an etched copy, or null for a line that is not a card (a
-// heading, a comment, a blank).
-//
-// The printing forms exporters write, all of which used to leave their tokens
-// stuck to the name ("Master Transmuter CON-31" matches no card):
-//   2 Lightning Bolt (2X2) 117          MTG Arena, Moxfield, ManaBox, Archidekt
-//   1 Sol Ring (C21) 263 *F*            with a foil (*F*) or etched (*E*) marker
-//   1 Master Transmuter (PLST) CON-31   The List: a set-prefixed collector number
-//   1 Blaze (POR) 118†                  Scryfall's own variant marks (†, ★)
-//   4 [M10:146] Lightning Bolt          XMage, before or after the name
-//   4 Pikachu ex SVI 63                 Pokémon TCG Live
-// The front-end twin is frontend/src/utils/deckText.js parseDeckLine.
-//
-// A collector number is whatever follows the set code up to the next space, as
-// long as it has a digit: "263", "12a", "CON-31", "339★". The † and ★ stay on
-// it, because they are Scryfall's: POR 118† is a different printing from POR 118.
-const NUMBER = String.raw`[^\s*()[\]]*\d[^\s*()[\]]*`;
-const XMAGE = new RegExp(String.raw`\[([A-Za-z0-9]{2,6}):(${NUMBER})\]`);
-// Lazy name, end-anchored: the LAST "(SET) NUM" is the printing, so a name with
-// parentheses of its own ("B.F.M. (Big Furry Monster) (UGL) 28") survives. A bare
-// "foil" or "etched" only counts after a printing: Foil is also a card (Prophecy).
-const PAREN = new RegExp(String.raw`^(.*?)\s*\(([A-Za-z0-9]{2,6})\)(?:\s+#?(${NUMBER}))?(?:\s+(foil|etched))?$`, 'i');
-// Anchored on both ends so it never eats a name that ends in an uppercase word
-// ("Pikachu V", "Mewtwo GX").
-const PTCGL = /^(.+?)\s+([A-Z]{2,4})\s+(\d+[a-zA-Z]?)$/;
-
+// One line of a decklist (shared/decklist.mjs readCardLine), in the fields an import
+// item has.
 function parseDecklistLine(line) {
-  // The longest card name is under 150 characters. Bounding the line bounds the
-  // backtracking of the patterns above on a pasted wall of text.
-  if (String(line ?? '').length > 500) return null;
-  const match = String(line ?? '').match(/^\s*(\d+)x?\s+(.+?)\s*$/i);
-  if (!match) return null;
-  let rest = match[2];
-  let set_code;
-  let collector_number;
-
-  // Etched is a foil finish (decks ask only "foil?"), and its own for a collection.
-  let etched = /\*(?:E|etched)\*/i.test(rest);
-  let foil = etched || /\*(?:F|foil)\*/i.test(rest);
-  rest = rest.replace(/\*[^*\s]*\*/g, ' ');
-
-  const xmage = rest.match(XMAGE);
-  if (xmage) {
-    [, set_code, collector_number] = xmage;
-    rest = rest.replace(xmage[0], ' ');
-  }
-  // Archidekt's [Category] and ^Label^ tags name nothing about the card.
-  rest = rest.replace(/\[[^\]]*\]|\^[^^]*\^/g, ' ').replace(/\s+/g, ' ').trim();
-
-  if (!set_code) {
-    const paren = rest.match(PAREN);
-    const ptcgl = !paren && rest.match(PTCGL);
-    if (paren) {
-      [, rest, set_code, collector_number] = paren;
-      foil = foil || !!paren[4];
-      etched = etched || /^etched$/i.test(paren[4] || '');
-    } else if (ptcgl) {
-      [, rest, set_code, collector_number] = ptcgl;
-    }
-  }
-
-  const name = rest
-    .replace(/\s*#\d+[a-zA-Z]?$/, '')       // "#63"
-    .replace(/\s+\d+[a-zA-Z]?$/, '')        // a bare trailing collector number
-    .trim();
-  if (!name) return null;
-  return { quantity: parseInt(match[1], 10), name, set_code, collector_number, foil, ...(etched ? { etched } : {}) };
+  const card = readCardLine(line);
+  if (!card) return null;
+  const { quantity, name, set, number, foil, etched } = card;
+  return { quantity, name, set_code: set, collector_number: number, foil, ...(etched ? { etched } : {}) };
 }
 
 // A decklist's card lines, each with the part of the deck it is in: `board`

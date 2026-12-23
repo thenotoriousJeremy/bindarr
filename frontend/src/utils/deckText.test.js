@@ -27,6 +27,15 @@ assert.deepStrictEqual(parseDeckLine('1 Mewtwo GX'), { qty: 1, name: 'Mewtwo GX'
 assert.deepStrictEqual(parseDeckLine('3 Pikachu V'), { qty: 3, name: 'Pikachu V' }, 'trailing V kept');
 assert.strictEqual(parseDeckLine('not a card line'), null);
 
+// Pokémon TCG Live and TCG Online, as they write a list (and Bindarr used to: SV03.5).
+for (const [line, name, set, number] of [
+  ['4 Charmander MEW 4', 'Charmander', 'MEW', '4'], ['1 Pikachu LOR TG05', 'Pikachu', 'LOR', 'TG05'], ['* 2 Tapu Koko PR-SM 31', 'Tapu Koko', 'PR-SM', '31'],
+  ['8 Basic {R} Energy SVE 2', 'Basic Fire Energy', 'SVE', '2'], ['1 Charizard ex SV03.5 6', 'Charizard ex', 'SV03.5', '6'],
+  ['1 Energy Removal 2 RS 80', 'Energy Removal 2', 'RS', '80'], ['4 Lightning Bolt M10 146', 'Lightning Bolt', 'M10', '146'],
+]) assert.deepStrictEqual(parseDeckLine(line), { qty: Number(/\d+/.exec(line)[0]), name, set, number }, line);
+assert.deepStrictEqual(parseDeckLine('2 Pikachu V 5'), { qty: 2, name: 'Pikachu V' }, 'one letter is no set');
+assert.deepStrictEqual(parseDeckLine('- 2 Sol Ring'), { qty: 2, name: 'Sol Ring' }, 'a bulleted list');
+
 // Markers and set-prefixed numbers are parsed out of the name, never left on it:
 // "Master Transmuter CON-31" and "Sol Ring 263 *F*" match no card.
 assert.deepStrictEqual(parseDeckLine('1 Master Transmuter (PLST) CON-31'),
@@ -134,6 +143,12 @@ const pokemonDeck = [
   { id: 'boss', quantity: 1, name: "Boss's Orders", set_id: 'pal', number: '172', supertype: 'Trainer', board: 'side' },
 ];
 assert.deepStrictEqual(read(buildDeckExport(pokemonDeck, 'ptcgl')), written(pokemonDeck, 'ptcgl'), 'ptcgl reads back as the same deck');
+// The code printed on the card, not TCGdex's id for the set, and the number without its zeros.
+const live = buildDeckExport([
+  { quantity: 4, name: 'Charmander', set_id: 'sv03.5', ptcgo_code: 'MEW', number: '004', supertype: 'Pokémon' },
+  { quantity: 1, name: 'Pikachu', set_id: 'swsh11tg', ptcgo_code: 'LOR:TG', number: 'TG05', supertype: 'Pokémon' },
+], 'ptcgl');
+assert.ok(live.includes('4 Charmander MEW 4\n1 Pikachu LOR TG05\n'), live);
 
 // Every way a list marks its sideboard, and a list with none.
 for (const [form, text] of [

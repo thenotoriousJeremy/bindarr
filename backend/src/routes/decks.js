@@ -247,6 +247,7 @@ router.get('/:id', route('Failed to retrieve deck details', async (req, res) => 
       cc.rarity,
       cc.set_id,
       cc.set_name,
+      (SELECT ptcgo_code FROM sets WHERE id = cc.set_id AND cc.game = 'pokemon') AS ptcgo_code,
       cc.number,
       cc.image_url,
       cc.price_trend,
