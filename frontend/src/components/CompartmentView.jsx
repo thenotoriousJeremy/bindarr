@@ -393,10 +393,16 @@ export default function CompartmentView({
   // --- Box map link ---
   // The coverflow's items are only known once the box branch below has built
   // them, so that branch leaves them here for these effects, which run after it.
+  // Both set state on the next frame, never from inside the commit: an update
+  // made there is still pending when a held arrow key or a fast wheel brings the
+  // next step, React counts each of those as a nested update, and past 50 it
+  // throws (error #185) and takes the page down.
   const renderedCardsRef = useRef([]);
   const activeSlotRef = useRef(null);
   const appliedSeekRef = useRef(null);
   const reportedSlotRef = useRef(null);
+  const reportFrameRef = useRef(0);
+  const seekFrameRef = useRef(0);
   useEffect(() => {
     if (!seekTo || seekTo.nonce === appliedSeekRef.current) return;
     if (!compartment || seekTo.compartmentId !== compartment.id) return;
@@ -407,15 +413,26 @@ export default function CompartmentView({
     // so the nearest thing to it is the last card.
     if (idx === -1) idx = items.length - 1;
     if (seekTo.divider) while (idx > 0 && items[idx - 1].__divider) idx--;
-    if (idx >= 0) setCoverflowActiveIndex(idx);
+    if (idx < 0) return;
+    cancelAnimationFrame(seekFrameRef.current);
+    seekFrameRef.current = requestAnimationFrame(() => setCoverflowActiveIndex(idx));
   }, [seekTo, compartment]);
   useEffect(() => {
     if (!onActiveSlotChange || !compartment || isBinderType(locationType)) return;
     const report = `${compartment.id}:${activeSlotRef.current}`;
     if (reportedSlotRef.current === report) return;
     reportedSlotRef.current = report;
-    onActiveSlotChange(compartment.id, activeSlotRef.current);
+    const id = compartment.id;
+    const slot = activeSlotRef.current;
+    cancelAnimationFrame(reportFrameRef.current);
+    reportFrameRef.current = requestAnimationFrame(() => onActiveSlotChange(id, slot));
   });
+  useEffect(() => () => {
+    cancelAnimationFrame(reportFrameRef.current);
+    cancelAnimationFrame(seekFrameRef.current);
+    reportedSlotRef.current = null;
+    appliedSeekRef.current = null;
+  }, []);
 
   if (!compartment) return null;
 
