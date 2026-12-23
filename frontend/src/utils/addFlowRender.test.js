@@ -40,6 +40,26 @@ test("Magic's steppers are its own finishes, by Magic's names", async () => {
   assert.doesNotMatch(html, /Reverse Holofoil/);
 });
 
+test('a slab before it goes in: what the label says, and what only the owner knows', async () => {
+  const { default: SlabCard } = await load('/src/components/add/SlabCard.jsx');
+  const props = { card: PIKACHU, grader: 'PSA', number: '900', boxes: [{ id: 3, name: 'Slab box' }], box: null, onBox: noop, onAdd: noop, onWrong: noop };
+  const cert = { grader: 'PSA', grade: 8, grade_label: 'NM-MT 8', year: '2023', brand: 'POKEMON', subject: 'PIKACHU-REV.FOIL', card_number: '25', population: 2, population_higher: 0 };
+  const told = render(SlabCard, { ...props, cert });
+  assert.match(told, /PSA 8, Near Mint-Mint/);
+  assert.match(told, /this grade 2 times, and never a higher one/);
+  assert.match(told, /<option value="Reverse Holofoil" selected="">/, 'the finish of the label');
+  assert.match(told, /\$1\.25/, 'and its price, ungraded');
+  assert.doesNotMatch(told, />Grade</, 'the label has said it');
+  assert.match(told, /<option value="3">Slab box</);
+  const byHand = render(SlabCard, { ...props, grader: 'BGS', cert: null });
+  assert.match(byHand, />Grade</);
+  assert.match(byHand, /<select[^>]*required=""[^>]*><option value="" disabled="" selected="">Pick a grade</, 'not left out by mistake');
+  const held = render(SlabCard, { ...props, cert, held: true });
+  assert.doesNotMatch(held, /Add it|<select/, 'one that is there already is only shown');
+  const first = render(SlabCard, { ...props, cert: { ...cert, variety: '1ST EDITION' } });
+  assert.doesNotMatch(first, /ungraded/, "no price of its finish is known, and another finish's would mislead");
+});
+
 test('the add form asks for copies per finish, not one quantity and one finish', async () => {
   const { default: AddCardDialog } = await load('/src/components/AddCardDialog.jsx');
   const html = render(AddCardDialog, { card: PIKACHU, start: { printing: 'Reverse Holofoil' }, onClose: noop, showToast: noop });

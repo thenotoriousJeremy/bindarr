@@ -19,6 +19,8 @@
 //      from the cache rather than by re-fetching every cert the user ever entered.
 const db = require('./db');
 const { createProviderClient } = require('./utils/providerClient');
+const { nameOnLabel } = require('./utils/slabLabel');
+const { Refusal } = require('./utils/route');
 
 const API_BASE_URL = 'https://api.psacard.com/publicapi';
 
@@ -101,37 +103,16 @@ function normalizeCert(payload, certNumber) {
   };
 }
 
-// PSA's card name, turned into something the card search can actually match.
-//
-// PSA writes labels in its own shorthand: 'CHARIZARD-HOLO', 'PIKACHU VMAX (SECRET)',
-// 'BLASTOISE-HOLO 1ST EDITION'. The hyphen joins the name to a finish, the suffix
-// words describe the printing, and none of it appears in a card's actual name — so
-// searching the label verbatim finds nothing. Take the leading name only and let
-// the caller's search do the rest.
-const LABEL_NOISE = /\b(HOLO|REVERSE|FOIL|1ST\s*EDITION|SHADOWLESS|SECRET|FULL\s*ART|ALT\s*ART|PROMO|RAINBOW|GOLD)\b/gi;
-function searchableName(subject) {
-  return String(subject || '')
-    .split('-')[0]
-    .replace(/\([^)]*\)/g, ' ')
-    .replace(LABEL_NOISE, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 // Look up a cert. Cache first, then the network — and the cache hit is the whole
 // point, so a cert already seen resolves without a token.
 //
-// Throws with a `status` the route passes straight through, because the three
-// failure modes need different words: no token configured is the user's setup, a
-// rejected token (PSA's 401, passed on as 403) is a bad token, and a 404 means PSA
-// has no such cert (a typo, or a slab from another grader).
+// Throws a Refusal, because the failure modes need different words: no token
+// configured is the user's setup, a rejected token (PSA's 401, passed on as 403) is a
+// bad token, and a 404 means PSA has no such cert (a typo, or a slab from another
+// grader).
 async function lookupCert(certInput, token = '') {
   const cert_number = normalizeCertNumber(certInput);
-  if (!cert_number) {
-    const e = new Error('A PSA certification number is required');
-    e.status = 400;
-    throw e;
-  }
+  if (!cert_number) throw new Refusal(400, 'A PSA certification number is required');
 
   const cached = await db.get(`SELECT payload FROM psa_cert WHERE cert_number = ?`, [cert_number]);
   if (cached) {
@@ -144,12 +125,9 @@ async function lookupCert(certInput, token = '') {
     }
   }
 
-  if (!token) {
-    const e = new Error('No PSA API token configured. Add one in Settings to look up certification numbers.');
-    e.status = 400;
-    throw e;
-  }
+  if (!token) throw new Refusal(400, 'No PSA API token configured. Add one in Settings to look up certification numbers.', 'psa_no_key');
 
+  const unknown = () => new Refusal(404, `PSA has no record of certification number ${cert_number}.`, 'psa_unknown', { number: cert_number });
   let data;
   try {
     const res = await psa.get(`/cert/GetByCertNumber/${cert_number}`, {
@@ -159,26 +137,12 @@ async function lookupCert(certInput, token = '') {
     data = res.data;
   } catch (err) {
     const status = err.response?.status;
-    if (status === 401 || status === 403) {
-      const e = new Error('PSA rejected the API token. Check it in Settings.');
-      // 403, not PSA's 401: a 401 from Bindarr means the caller's own session is
-      // gone, and the app signs out on it. This is a token in Settings.
-      e.status = 403;
-      throw e;
-    }
-    if (status === 404) {
-      const e = new Error(`PSA has no record of certification number ${cert_number}.`);
-      e.status = 404;
-      throw e;
-    }
-    if (status === 429) {
-      const e = new Error('PSA rate limit reached. Try again later.');
-      e.status = 429;
-      throw e;
-    }
-    const e = new Error(`PSA lookup failed: ${err.message}`);
-    e.status = 502;
-    throw e;
+    // 403, not PSA's 401: a 401 from Bindarr means the caller's own session is
+    // gone, and the app signs out on it. This is a token in Settings.
+    if (status === 401 || status === 403) throw new Refusal(403, 'PSA rejected the API token. Check it in Settings.', 'psa_key_refused');
+    if (status === 404) throw unknown();
+    if (status === 429) throw new Refusal(429, 'PSA rate limit reached. Try again later.', 'psa_limit');
+    throw new Refusal(502, `PSA lookup failed: ${err.message}`, 'psa_no_answer');
   }
 
   const normalized = normalizeCert(data, cert_number);
@@ -186,11 +150,7 @@ async function lookupCert(certInput, token = '') {
   // 200 with an empty body for some unknown numbers rather than 404. Storing that
   // would cache a permanent "no such card" for a number the user may have simply
   // mistyped, so refuse it instead.
-  if (!normalized.grade_label && !normalized.subject) {
-    const e = new Error(`PSA returned no details for certification number ${cert_number}.`);
-    e.status = 404;
-    throw e;
-  }
+  if (!normalized.grade_label && !normalized.subject) throw unknown();
 
   await db.run(
     `INSERT OR REPLACE INTO psa_cert (cert_number, payload) VALUES (?, ?)`,
@@ -199,4 +159,4 @@ async function lookupCert(certInput, token = '') {
   return { ...normalized, cached: false };
 }
 
-module.exports = { lookupCert, normalizeCertNumber, parseGrade, searchableName, normalizeCert, client };
+module.exports = { lookupCert, normalizeCertNumber, parseGrade, searchableName: nameOnLabel, normalizeCert, client };

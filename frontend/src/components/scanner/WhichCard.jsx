@@ -1,16 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, Check, Search, X } from 'lucide-react';
+import { Camera, Search, X } from 'lucide-react';
 import Modal from '../Modal';
-import LangFallbackNote from './LangFallbackNote';
-import { RowBody } from '../finder/FinderRow';
+import WhichList from './WhichList';
 import { findCards, namedCards, whichTitle } from './scanMatch';
-import { cardRow } from '../../utils/finder';
-import { displayName } from '../../utils/languages';
+import { displayName, getLanguagesForGame } from '../../utils/languages';
 import { failureText } from '../../utils/apiError';
 import { formatCount } from '../../utils/translate';
 import { LatestRequest, isAbortError } from '../../utils/request';
-import { usePhone } from '../../utils/useMediaQuery';
 import { useT } from '../../utils/i18n';
 
 // "Which card is it?": the photo, the cards closest to it, and a field that finds any other
@@ -18,25 +15,29 @@ import { useT } from '../../utils/i18n';
 // looked up already, `rest` are further candidates of the scan, looked up as this opens, and
 // `photo` is null where nothing was photographed. With `typing` it opens in the field.
 //
+// The scanner knows the language of its cards and has a camera to go back to. Opened by a
+// page that has neither (`camera` false), the language is picked here.
+//
 // onPick(card) is the answer; onNone, where the question can be left out, that it is none.
-export default function WhichCard({ what, typing = false, onPick, onNone, onClose }) {
+export default function WhichCard({ what, typing = false, camera = true, onPick, onNone, onClose }) {
   const { t } = useT();
-  const phone = usePhone();
   const titleId = useId();
-  const { game, lang, photo, rest } = what;
+  const { game, photo, rest } = what;
+  const [lang, setLang] = useState(what.lang);
+  const languages = camera ? [] : getLanguagesForGame(game);
 
   const [closest, setClosest] = useState(what.cards);
   const [looking, setLooking] = useState(rest.length > 0);
   useEffect(() => {
     if (!rest.length) return undefined;
     let gone = false;
-    namedCards(rest, { game, lang }).catch(() => []).then(more => {
+    namedCards(rest, { game, lang: what.lang }).catch(() => []).then(more => {
       if (gone) return;
       setClosest(cards => [...cards, ...more.filter(card => !cards.some(c => c.id === card.id))]);
       setLooking(false);
     });
     return () => { gone = true; };
-  }, [rest, game, lang]);
+  }, [rest, game, what.lang]);
 
   // What was looked for: { title, cards } or { error }, or null before.
   const [line, setLine] = useState('');
@@ -57,24 +58,14 @@ export default function WhichCard({ what, typing = false, onPick, onNone, onClos
     }
     setAsking(false);
   };
-  const look = (e) => { e.preventDefault(); if (line.trim()) ask({ q: line.trim() }, t('finder.group.cards')); };
+  const lookFor = (more) => { if (line.trim()) ask({ q: line.trim(), ...more }, t('finder.group.cards')); };
+  const look = (e) => { e.preventDefault(); lookFor(); };
+  const changeLang = (e) => { setLang(e.target.value); lookFor({ lang: e.target.value }); };
   const clear = () => { requests.current.cancel(); setAsking(false); setLine(''); setFound(null); };
 
   // Asked for by the English name where the card has one: what its printings share.
   const [first] = closest;
-  const list = (cards) => (
-    <ul className="which-list">
-      {cards.map(card => (
-        <li key={card.id} className="finder-row">
-          <RowBody row={cardRow({ card })} words={[]} game={game} chips={[]} phone={phone} />
-          <button type="button" className="count-add" onClick={() => onPick(card)} aria-label={t('scan.itsThisCard', { name: displayName(card), from: `${card.set_name} #${card.number}` })}>
-            <Check size={16} aria-hidden="true" /> <span>{t('scan.itsThis')}</span>
-          </button>
-          <LangFallbackNote card={card} />
-        </li>
-      ))}
-    </ul>
-  );
+  const list = (cards) => <WhichList cards={cards} game={game} onPick={onPick} />;
 
   return createPortal(
     <Modal onClose={onClose} labelledBy={titleId} overlayClassName="modal-overlay modal-overlay--sheet" className="which-card">
@@ -84,11 +75,19 @@ export default function WhichCard({ what, typing = false, onPick, onNone, onClos
       </div>
       <form className="finder-box" onSubmit={look} role="search">
         <Search size={18} className="finder-glass" aria-hidden="true" />
-        <input className="finder-input" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} autoFocus={typing} value={line} onChange={(e) => setLine(e.target.value)} placeholder={t('scan.typeHint')} aria-label={t('scan.typeHint')} />
+        <input className="finder-input" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} data-autofocus={typing || undefined} value={line} onChange={(e) => setLine(e.target.value)} placeholder={t('scan.typeHint')} aria-label={t('scan.typeHint')} />
         {asking && <span className="spinner finder-spinner" />}
         {line && <button type="button" className="finder-tool" onClick={clear} aria-label={t('finder.clear')}><X size={18} aria-hidden="true" /></button>}
-        <button type="button" className="finder-tool" onClick={onClose} aria-label={t('scan.backToCamera')} title={t('scan.backToCamera')}><Camera size={18} aria-hidden="true" /></button>
+        {camera && <button type="button" className="finder-tool" onClick={onClose} aria-label={t('scan.backToCamera')} title={t('scan.backToCamera')}><Camera size={18} aria-hidden="true" /></button>}
       </form>
+      {languages.length > 1 && (
+        <label className="which-lang">
+          <span>{t('card.language')}</span>
+          <select className="select-control" value={lang} onChange={changeLang}>
+            {languages.map(l => <option key={l.code} value={l.code}>{l.name}</option>)}
+          </select>
+        </label>
+      )}
 
       <div className="which-body">
         {found && (

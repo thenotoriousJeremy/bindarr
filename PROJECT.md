@@ -1038,6 +1038,14 @@ Coverage is a function of the sweep's scope, not of the cache: `tcgcsvApi`'s dai
 sweep runs over sets the user owns cards from (`scope: 'owned'`, one request per
 set), so a browsed-but-unowned set reads 0.00 until a card from it is added.
 
+What a slab holds is a question of its own. `psaApi.js` asks PSA for a certificate
+number, with the owner's key, and keeps the answer in `psa_cert` for good.
+`utils/slabLabel.js` reads the label (the card's name, its language) and puts the
+cards the source has for it in order, by name, set and the label's year.
+`GET /collection/cert/:certNumber` names a `best` one only where a single card
+clearly fits: a label says which card it is, not which printing, so nothing is
+added before the owner has seen it.
+
 `market_value` is written from two places and read as one number: the owner types
 it (`PUT /collection/:id`, source `manual`) or fetches it
 (`POST /collection/:id/market-value/fetch`, source `pokemonpricetracker` or
@@ -1227,7 +1235,7 @@ place go through `utils/mixedGames.js`.
 |-----------|------|
 | `Login` | Auth screen (login/register) |
 | `Dashboard` | Collection value, net-worth trends, distributions, milestones |
-| `AddCards` | The older Search & Add page and graded slabs, and where a list or a ready-made deck is opened |
+| `AddCards` | The older Search & Add page, and where a list or a ready-made deck is opened |
 | `add/ScanPage` | "Scan with the camera" (`/scan`). Keeps the session (`add/useScanSession`, its rules in `utils/scanSession.js`): the cards that went in, the questions still open and the box they go to |
 | `CameraScanner` | The scanner on that page: camera (`scanner/useCameraStream`), in-browser corner detection + dewarp and POST `/api/scan-match` (`scanner/useScanPipeline`), what a match means (`scanner/scanDecision`), the picker (`scanner/WhichCard`) and the Camera panel. Stays mounted, camera on, when the game changes |
 | `GameMenu` | The game the app is in, as the name at the top of every page, with the menu that switches it; `GamesDialog` picks which are shown |
@@ -1237,6 +1245,7 @@ place go through `utils/mixedGames.js`.
 | `FindPage` | Everything a search found (`/find`): filters, three views, `+`/`−` on every card |
 | `AddMenu` | "+ Add" in the header: every way to add cards |
 | `add/NumberRun` | "Type a run of numbers" (`/numbers/pokemon/sv03.5`): the numbers typed against one set (`utils/numberRun.js`), sent one at a time (`add/useNumberRun.js`), and the list of what went in (`add/AddedList`, kept by `add/useAdding.js` here and on the scanner) |
+| `add/SlabPage` | "A graded slab" (`/slab`): what PSA says of a certificate number (`GET /api/collection/cert/:certNumber`) or a card found by hand, shown as the slab it is (`add/SlabCard`) before it goes in. `add/LabelScanner` reads the code on a label, where the browser can |
 | `SetPicker` | The field that finds a set by name or code, the ones collected first. On the Sets page and the one above |
 | `AccountMenu` | The round button in the header: the tabs not on the bar, settings, the server for its admin, help |
 | `HeaderMenu` | What those two and `GameMenu` are made of: a menu under its button, a sheet on a phone |

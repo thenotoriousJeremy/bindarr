@@ -76,6 +76,12 @@ const KEYS = {
   view_name_taken: 'apiError.viewNameTaken',
   too_many_views: 'apiError.tooManyViews',
   invalid_condition_factors: 'apiError.invalidConditionFactors',
+  // What a slab's number is of (routes/collection/search.js asks PSA).
+  psa_no_key: 'apiError.psaNoKey',
+  psa_key_refused: 'apiError.psaKeyRefused',
+  psa_unknown: 'apiError.psaUnknown',
+  psa_limit: 'apiError.psaLimit',
+  psa_no_answer: 'apiError.psaNoAnswer',
   // The PWA answers a write made offline itself (utils/offline.js).
   offline: 'offline.writeBlocked',
 };

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { X, Maximize2 } from 'lucide-react';
 import Modal from './Modal';
 import Price from './Price';
@@ -16,8 +16,8 @@ import { celebrate } from '../utils/celebrate';
 import { resolveCardPrice } from '../utils/resolveCardPrice';
 import { addedUndo, undoToast } from '../utils/undo';
 import { apiErrorText } from '../utils/apiError';
-import { fetchPrinting } from '../utils/fetchPrinting';
-import { LatestRequest, isAbortError, sendJson } from '../utils/request';
+import { sendJson } from '../utils/request';
+import { usePrinting } from '../utils/usePrinting';
 import { loadStoredUser } from '../utils/storedUser';
 import { useT } from '../utils/i18n';
 
@@ -33,16 +33,17 @@ export default function AddCardDialog({ card, start = {}, box = null, onWrong, o
   const titleId = useId();
   const { game } = card;
   const startFor = (one) => (typeof start === 'function' ? start(one) : start);
-  // The card as shown: picking another language swaps in that language's printing.
-  const [shown, setShown] = useState(card);
   // One copy of one finish; the steppers add the others.
   const oneCopy = (one) => initialFinishCounts(game, startFor(one).printing || usualFinish(one, game));
   const [counts, setCounts] = useState(() => oneCopy(card));
   const countsTouched = useRef(false);
   const [condition, setCondition] = useState(startFor(card).condition || 'Near Mint');
   // Unless it is said otherwise the copy is recorded in the language of the printing,
-  // rather than in English to be put right by hand.
-  const [language, setLanguage] = useState(startFor(card).language || card.language || 'English');
+  // rather than in English to be put right by hand. A card that only a list knew comes with
+  // its prices, which say which finish it has; the list could only guess.
+  const { shown, language, changeLanguage } = usePrinting(card, startFor(card).language, (localized, before) => {
+    if (before.incomplete && !countsTouched.current) setCounts(oneCopy(localized));
+  });
   // Blank means "not said": the server then records what the copy is worth that day
   // as its price paid (the owner's default), where a 0 would say it was free.
   const [paid, setPaid] = useState('');
@@ -54,31 +55,7 @@ export default function AddCardDialog({ card, start = {}, box = null, onWrong, o
   const [adding, setAdding] = useState(false);
   const paidPlaceholder = loadStoredUser()?.default_price_paid === false ? '0.00' : t('addFlow.paidDefault');
 
-  // Picking German and then Japanese quickly must end on the Japanese printing.
-  const printingReq = useRef(null);
-  if (!printingReq.current) printingReq.current = new LatestRequest();
-  const changeLanguage = async (next) => {
-    setLanguage(next);
-    const req = printingReq.current.begin();
-    let localized = { ...shown, language: next };
-    try {
-      localized = await fetchPrinting(shown, next, { signal: req.signal });
-    } catch (e) {
-      if (isAbortError(e)) return;
-      console.warn('Could not switch to localized printing:', e);
-    }
-    if (!req.isLatest()) return;
-    setShown(localized);
-    // Its prices say which finish it comes in, which a card from a list could only guess.
-    if (shown.incomplete && !countsTouched.current) setCounts(oneCopy(localized));
-  };
   const changeCounts = (next) => { countsTouched.current = true; setCounts(next); };
-  useEffect(() => {
-    const requests = printingReq.current;
-    if (card.incomplete) changeLanguage(language);
-    return () => requests.cancel();
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- as it opens
-  }, []);
 
   // The price shown is the first finish being added.
   const finish = leadFinish(counts, game, usualFinish(shown, game));

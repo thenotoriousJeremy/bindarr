@@ -512,3 +512,266 @@ button.added-card {
     display: inline;
   }
 }
+
+/* ---------------------------------------------------------------- a graded slab */
+
+.slab-page .add-columns {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+}
+
+.slab-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.slab-ask .add-switch {
+  flex-wrap: wrap;
+}
+
+.slab-ask .add-hint {
+  margin: 0;
+}
+
+.slab-number {
+  position: relative;
+}
+
+.slab-number svg {
+  position: absolute;
+  top: 50%;
+  left: 0.9rem;
+  color: var(--text-secondary);
+  transform: translateY(-50%);
+}
+
+.slab-number .input-control {
+  padding-left: 2.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.slab-panel > .add-hint:first-child,
+.slab-problem {
+  margin-top: 0;
+}
+
+.slab-problem {
+  margin-bottom: 0;
+  color: var(--accent-red);
+}
+
+.slab-page .add-hint .finder-link:first-child {
+  padding-left: 0;
+}
+
+.slab-look {
+  display: grid;
+  grid-template-columns: minmax(150px, 235px) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+
+/* The case. Its label is paper and stays white in a dark theme. */
+.slab {
+  --slab-paper: #fbfaf7;
+  --slab-ink: #17181c;
+  padding: 10px;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.slab-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 10px;
+  padding: 7px 10px;
+  border-radius: 5px;
+  background: var(--slab-paper);
+  color: var(--slab-ink);
+  line-height: 1.25;
+}
+
+.slab-label > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.slab-label > span:last-child {
+  text-align: center;
+}
+
+.slab-label b,
+.slab-label small,
+.slab-label strong {
+  display: block;
+}
+
+.slab-label b {
+  font-size: 0.85rem;
+}
+
+.slab-label small {
+  font-size: 0.7rem;
+}
+
+.slab-label strong {
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+.slab > img {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+
+.slab-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.slab-form .add-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.slab-form h3 {
+  font-size: 1.4rem;
+  overflow-wrap: anywhere;
+}
+
+.slab-form p,
+.slab-says {
+  margin: 0;
+}
+
+.slab-form .finder-link,
+.slab-form .finder-note {
+  padding-left: 0;
+}
+
+.slab-from,
+.slab-says {
+  color: var(--text-secondary);
+}
+
+.slab-says {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.slab-form .btn-primary {
+  align-self: flex-start;
+}
+
+.slab-held {
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.slab-panel > .which-list {
+  margin-top: 0.75rem;
+}
+
+/* What a slab is worth is asked for on its line. */
+.added-list > li:has(.added-beside) {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+
+/* As wide as a label, whatever way the camera is held. */
+.label-scanner video {
+  width: 100%;
+  max-height: 60vh;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+}
+
+.which-lang {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 0.35rem;
+  color: var(--text-secondary);
+}
+
+.which-lang .select-control {
+  width: auto;
+  min-width: 0;
+}
+
+@media (max-width: 1000px) {
+  .slab-page .add-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Its second panel is the answer to the first. */
+  .slab-page .add-columns > :last-child:not(:first-child) {
+    order: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .slab-look {
+    grid-template-columns: 118px minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .slab-form {
+    display: contents;
+  }
+
+  .slab-form > div:first-child {
+    align-self: start;
+  }
+
+  .slab-form > :not(:first-child) {
+    grid-column: 1 / -1;
+  }
+
+  .slab-form .btn-primary {
+    justify-self: stretch;
+  }
+
+  .slab {
+    padding: 6px;
+    border-radius: 10px;
+  }
+
+  .slab-label {
+    margin-bottom: 6px;
+    padding: 4px 6px;
+  }
+
+  .slab-label b {
+    font-size: 0.7rem;
+  }
+
+  .slab-label small {
+    font-size: 0.6rem;
+  }
+
+  .slab-label strong {
+    font-size: 1.1rem;
+  }
+
+  .added-list > li:has(.added-beside) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .added-beside {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .added-beside:empty {
+    display: none;
+  }
+}

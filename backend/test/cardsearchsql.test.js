@@ -124,6 +124,8 @@ function testNormalizeSearchParams() {
   assert.deepStrictEqual(normalizeSearchParams({ name: 'Kangaskhan' }), { name: 'Kangaskhan', number: '', set: '' });
   assert.deepStrictEqual(normalizeSearchParams({ q: 'Kangaskhan 5/64' }), { name: 'Kangaskhan', number: '5', set: '' });
   assert.deepStrictEqual(normalizeSearchParams({ q: '5/64' }), { name: '', number: '5', set: '' });
+  assert.deepStrictEqual(normalizeSearchParams({ q: 'Umbreon ex' }), { name: 'Umbreon ex', number: '', set: '' });
+  assert.deepStrictEqual(normalizeSearchParams({ q: 'Umbreon ex', set: 'sv8pt5' }), { name: '', number: '', set: 'sv8pt5' });
   assert.deepStrictEqual(normalizeSearchParams({ name: 'Charizard VMAX SV107/SV122' }), { name: 'Charizard VMAX', number: 'SV107', set: '' });
   assert.deepStrictEqual(normalizeSearchParams({ set: 'base2', number: '5/64' }), { name: '', number: '5', set: 'base2' });
 }

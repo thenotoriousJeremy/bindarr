@@ -56,6 +56,7 @@ const SetCompletion = lazyWithReload(() => import('./components/SetCompletion'))
 const FindPage = lazyWithReload(() => import('./components/FindPage'));
 const ScanPage = lazyWithReload(() => import('./components/add/ScanPage'));
 const NumberRun = lazyWithReload(() => import('./components/add/NumberRun'));
+const SlabPage = lazyWithReload(() => import('./components/add/SlabPage'));
 const TransferManager = lazyWithReload(() => import('./components/transfers/TransferManager'));
 const Help = lazyWithReload(() => import('./components/help/Help'));
 
@@ -306,7 +307,7 @@ function App() {
   const finderRef = useRef(null);
   const addBy = useStableCallback(way => {
     if (way === 'find') { finderRef.current?.focus(); return; }
-    if (way === 'sealed' || way === 'scan') { goTab(way); return; }
+    if (way === 'sealed' || way === 'scan' || way === 'slab') { goTab(way); return; }
     if (way === 'rapid') {
       // From a set's page, a run of that set's numbers.
       const set = activeTab === 'sets' && getTabParam('sets');
@@ -855,6 +856,8 @@ function App() {
         return <ScanPage active={active} offline={offline && !deviceMode} onChanged={triggerRefresh} onLeave={scanNav.leave} onDone={scanNav.done} showToast={showToast} onShowCopy={cardNav.showCopy} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'numbers':
         return <NumberRun active={active} offline={offline && !deviceMode} onChanged={triggerRefresh} onOpenSet={openSet} showToast={showToast} onShowCopy={cardNav.showCopy} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
+      case 'slab':
+        return <SlabPage active={active} offline={offline && !deviceMode} onChanged={triggerRefresh} showToast={showToast} onShowCopy={cardNav.showCopy} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'settings':
         return <Settings active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={handleUpdateUser} showToast={showToast} onLeaveDevice={handleLeaveDevice} onDataChanged={handleDataChanged} />;
       case 'admin':

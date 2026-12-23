@@ -33,6 +33,13 @@ export function valueFetchKind({ grader, savedGrader, game, tcgplayerProductId, 
   return 'sold';
 }
 
+// Whether a slab's value can be fetched with nothing more to set up: it has a grade, there
+// are prices for slabs of its game, and the key of the owner's service is saved.
+export function canPriceSlab({ grader, grade, game } = {}, user = null) {
+  const { keyField } = GRADED_PRICE_PROVIDERS[readGradedPriceProvider(user?.graded_price_provider)];
+  return isSlab(grader) && grade != null && hasFeature(game, 'gradedPrices') && !!user?.[`has_${keyField}`];
+}
+
 // A fetched value's source as people know it: the service's name and site for
 // the id a fetch stores in market_value_source, or null for any other word (an
 // imported file keeps whatever it said).

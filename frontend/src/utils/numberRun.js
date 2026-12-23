@@ -3,6 +3,7 @@
 // went in. Pure: the page does the asking, this only reads.
 import { numberKey, compareNumbers } from '../../../shared/cardFind.mjs';
 import { parseRapidEntry, SUFFIX_NAMES } from './rapidEntry.js';
+import { isSlab } from './slab.js';
 
 // ---------------------------------------------------------------- the line
 
@@ -100,12 +101,13 @@ export function readNumber(index, word, game) {
 // ---------------------------------------------------------------- what went in
 
 // One line of the list: a card in one finish, condition and language.
-export const rowKey = (card, copy) => [card.id, copy.printing, copy.condition, copy.language].join('|');
+// Each slab is a line of its own, for it is one with a number and not one of several alike.
+export const rowKey = (card, copy, ids = []) => [card.id, copy.printing, copy.condition, copy.language, ...(isSlab(copy) ? [copy.grader, ids[0]] : [])].join('|');
 
 // `rows` with the copies `ids` more of a card, its line now the first. `typed` is how it
 // was asked for.
 export function withCopies(rows, { typed, card, copy, ids }) {
-  const key = rowKey(card, copy);
+  const key = rowKey(card, copy, ids);
   const before = rows.find(r => r.key === key);
   const row = { key, typed: typed ?? before?.typed, card, copy, ids: [...(before?.ids || []), ...ids] };
   return [row, ...rows.filter(r => r.key !== key)];
@@ -125,8 +127,8 @@ export function withChanged(rows, key, found) {
     if (row.key !== key) return [row];
     const lines = new Map();
     for (const c of found) {
-      const copy = { printing: c.printing, condition: c.condition, language: c.language };
-      const its = rowKey(row.card, copy);
+      const copy = { printing: c.printing, condition: c.condition, language: c.language, ...(isSlab(c) ? { grader: c.grader, grade: c.grade, cert_number: c.cert_number } : {}) };
+      const its = rowKey(row.card, copy, [c.entry_id]);
       if (!lines.has(its)) lines.set(its, { ...row, key: its, copy, ids: [] });
       lines.get(its).ids.push(c.entry_id);
     }

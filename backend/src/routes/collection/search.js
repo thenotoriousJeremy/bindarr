@@ -10,6 +10,9 @@ const cardApi = require('../../utils/cardApi');
 const { briefFields } = require('../../utils/cardBrief');
 const scryfallSyntax = require('../../utils/scryfallSyntax');
 const games = require('../../utils/games');
+const { byLabel, languageOnLabel } = require('../../utils/slabLabel');
+const { pokemonIn } = require('../../utils/pokemonHelper');
+const { route } = require('../../utils/route');
 const { searchLimiter } = require('../../middleware/auth');
 const { toEmbedding } = require('../../scanCandidates');
 const { attachOwnedQty } = require('./shared');
@@ -24,19 +27,19 @@ const { attachOwnedQty } = require('./shared');
 function normalizeSearchParams({ name = '', number = '', set = '', q = '' }) {
   let cleanName = String(name || '').trim();
   let cleanNumber = String(number || '').trim();
-  let cleanSet = String(set || '').trim();
-  const rawQuery = String(q || '').trim();
+  const cleanSet = String(set || '').trim();
+  // A line typed for everything is a name, but for the number it may hold.
+  if (!cleanName && !cleanNumber && !cleanSet) cleanName = String(q || '').trim();
 
-  const input = (!cleanName && !cleanNumber && !cleanSet && rawQuery) ? rawQuery : cleanName;
-
+  const input = cleanName;
   if (input && !cleanNumber) {
     const pureFrac = input.match(/^#?([A-Z0-9★\-]+)\s*\/\s*[A-Z0-9★\-]+$/i);
     if (pureFrac) {
       cleanNumber = pureFrac[1];
-      if (input === cleanName) cleanName = '';
+      cleanName = '';
     } else if (/^#?\d+$/i.test(input) || /^#[A-Z0-9★\-]+$/i.test(input)) {
       cleanNumber = input.replace(/^#/, '');
-      if (input === cleanName) cleanName = '';
+      cleanName = '';
     } else {
       const fracMatch = input.match(/^(.+?)\s+#?([A-Z0-9★\-]+)\s*\/\s*[A-Z0-9★\-]+$/i);
       if (fracMatch) {
@@ -171,50 +174,81 @@ async function searchCards(req, res) {
 
 // 1a2. Identify a graded slab from the cert number printed on its label.
 //
-// Returns the cert AND a list of candidate cards — it does not pick one. PSA
-// labels a card as 'CHARIZARD-HOLO' with year 1999 and brand 'POKEMON GAME',
+// Returns the cert AND the cards it may be of, the likeliest first — it adds none.
+// PSA labels a card as 'CHARIZARD-HOLO' with year 1999 and brand 'POKEMON GAME',
 // which names a card without identifying a printing: that name+number exists in
-// Base Set, Base Set 2 and a dozen reprints, and PSA's label does not distinguish
-// them. Auto-picking would file the wrong printing silently and confidently, so
-// the user picks and the client then adds through POST /collection as usual with
-// grader/grade/cert_number filled in.
+// Base Set, Base Set 2 and a dozen reprints. `best` is the one the label's year and
+// brand point to (utils/slabLabel.js), or null; the client shows it to be confirmed,
+// and then adds through POST /collection as usual with grader/grade/cert_number
+// filled in. `language` is the card's, where the label names one; `held` is the copy
+// with this number if the user has it already; and `unanswered` says that the cards
+// could not be asked for: there may be some.
 //
 // GET, and cheap on a repeat: psaApi caches every cert permanently, so re-checking
 // a number costs no quota and works with no token configured.
 // Path is spelled in full because this router mounts at /api, not at /api/collection
 // — every route here carries its own complete path (see '/search' above).
-async function lookupCert(req, res) {
+const lookupCert = route('Certification lookup failed', async (req, res) => {
+  const cert = await psaApi.lookupCert(req.params.certNumber, req.user.psa_api_token || '');
+  // Which game to search is read off PSA's own brand/category text. Unknown means
+  // unknown — PSA grades sports cards and tickets too, and guessing 'pokemon' for
+  // a 1986 Fleer basketball card would return nonsense candidates rather than an
+  // honest empty list.
+  const game = games.gameOfPsaBrand(`${cert.brand || ''} ${cert.category || ''}`);
+  const lang = game && languageOnLabel(cert.brand);
+  const language = lang && languages.isLanguageSupported(game, lang) ? languages.toName(lang) : null;
+  let found = { cards: [], best: null };
+  let unanswered = false;
   try {
-    const cert = await psaApi.lookupCert(req.params.certNumber, req.user.psa_api_token || '');
-    // Which game to search is read off PSA's own brand/category text. Unknown means
-    // unknown — PSA grades sports cards and tickets too, and guessing 'pokemon' for
-    // a 1986 Fleer basketball card would return nonsense candidates rather than an
-    // honest empty list.
-    const game = games.gameOfPsaBrand(`${cert.brand || ''} ${cert.category || ''}`);
-    let candidates = [];
-    if (game) {
-      const name = psaApi.searchableName(cert.subject);
-      if (name) {
-        // Number included when PSA gave one: it is the single strongest
-        // discriminator between printings of the same name, and the search treats
-        // it as optional so a label without one still returns something.
-        const number = cert.card_number || '';
-        const api = await cardApi.apiForGame(game, null);
-        ({ cards: candidates } = await api.searchCards({
-          name, number, userId: req.user.id, apiKey: req.user.tcg_api_key,
-          allPrints: true, limit: 24,
-        }));
-        await attachOwnedQty(candidates, req.user.id);
-      }
-    }
-    res.json({ cert, game, candidates });
+    found = await cardsOnLabel(cert, game, language, req.user);
   } catch (error) {
-    // psaApi puts a caller-visible status on everything it throws; anything without
-    // one is a genuine bug here rather than a bad cert number.
-    const status = error.status || 500;
-    if (status >= 500) console.error('cert lookup failed:', error.message);
-    res.status(status).json({ error: status >= 500 ? 'Certification lookup failed' : error.message });
+    // What PSA said still stands, and the card can be found by hand.
+    console.error('cert lookup, cards:', error.message);
+    unanswered = true;
   }
+  const held = await db.get(`SELECT id FROM collection WHERE user_id = ? AND grader = ? AND cert_number = ?`,
+    [req.user.id, cert.grader, cert.cert_number]);
+  res.json({ cert, game, language, candidates: found.cards, best: found.best, held: held ? held.id : null, unanswered });
+});
+
+// The most cards to choose from that are sent.
+const MOST_CANDIDATES = 24;
+// Pokémon cards in these languages come in sets of their own: the English card with the
+// same name and number is another one.
+const OWN_SETS = ['ja', 'ko', 'zh-tw', 'zh-cn'];
+
+// The cards a cert's label may name: by its name, and by its number where it has one,
+// the single strongest discriminator between printings of the same name.
+async function cardsOnLabel(cert, game, language, user) {
+  const name = game && psaApi.searchableName(cert.subject);
+  if (!name) return { cards: [], best: null };
+  const number = cert.card_number || '';
+  const own = game === 'pokemon' && language && OWN_SETS.includes(languages.toCode(language)) ? languages.toCode(language) : null;
+  const api = await cardApi.apiForGame(game, own);
+  // The source itself and not what is cached of it: the cached Charizard with this number
+  // need not be the only one. A number is matched after the asking, so it takes them all.
+  const search = async (words) => (words ? (await api.searchCards({
+    name: words, number, userId: user.id, apiKey: user.tcg_api_key, allPrints: true,
+    scope: 'internet', limit: number ? 250 : 60, ...(own ? { lang: own } : {}),
+  })).cards || [] : []);
+  // A label is in English whatever the card is in, so there the Pokémon's own name is
+  // looked for. 'MEWTWO GX' is called Mewtwo-GX: its first word and its number find it.
+  let cards = await search(own ? pokemonIn(name, own) : name);
+  const [first] = name.split(/[\s-]/);
+  if (!own && !cards.length && number && first.length > 2 && first !== name) cards = await search(first);
+  if (!cards.length) return { cards, best: null };
+
+  const ids = [...new Set(cards.map(card => card.set_id).filter(Boolean))];
+  const rows = await db.all(`SELECT id, release_date, ptcgo_code FROM sets WHERE game = ? AND id IN (SELECT value FROM json_each(?))`,
+    [game, JSON.stringify([...ids, ...ids.map(id => `${game}-${id}`)])]);
+  const sets = new Map(rows.map(row => [games.bareSetId(row.id), { date: row.release_date || '', code: row.ptcgo_code || '' }]));
+  const told = byLabel(cert, cards.map(card => {
+    const whole = { ...card, game: card.game || game };
+    return { ...whole, ...briefFields(whole) };
+  }), sets);
+  told.cards = told.cards.slice(0, MOST_CANDIDATES);
+  await attachOwnedQty(told.cards, user.id);
+  return told;
 }
 
 // 2b. Localize card to a specific language printing

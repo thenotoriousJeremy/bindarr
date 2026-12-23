@@ -1,7 +1,7 @@
 import { memo, useState, useLayoutEffect, Suspense } from 'react';
-import { Camera, Search, Award, Upload, PackageOpen } from 'lucide-react';
+import { Upload, PackageOpen } from 'lucide-react';
 import CardSearch from './CardSearch';
-import SlabLookup from './SlabLookup';
+import DemoNotice from './add/DemoNotice';
 import { useT } from '../utils/i18n';
 import { lazyWithReload } from '../utils/lazyWithReload';
 import { offersPrecons } from '../utils/games';
@@ -53,11 +53,9 @@ function ImportShortcuts({ dialog, setDialog, showToast, onDataChanged }) {
   );
 }
 
-// Another game starts the search and the slab lookup afresh.
+// Another game starts the search afresh.
 function AddCards({ onAddSuccess, onDataChanged, showToast, setActiveTab, addLaunch, onAddLaunchHandled }) {
-  const { t } = useT();
   const game = useCurrentGame();
-  const [mode, setMode] = useState('search');
   const [dialog, setDialog] = useState(null);
   // How often typing numbers was asked for from the header, in this game.
   const [rapid, setRapid] = useState(0);
@@ -69,57 +67,20 @@ function AddCards({ onAddSuccess, onDataChanged, showToast, setActiveTab, addLau
   useLayoutEffect(() => {
     if (!addLaunch) return;
     const { way } = addLaunch;
-    if (way === 'slab') setMode(way);
-    if (way === 'rapid') { setMode('search'); setRapid(n => n + 1); }
+    if (way === 'rapid') setRapid(n => n + 1);
     if (way === 'import' || way === 'precon') setDialog(way);
     onAddLaunchHandled();
   }, [addLaunch, onAddLaunchHandled]);
 
   // Demo build has no backend: live card search can't work, so show a notice
   // instead of a broken UI.
-  if (import.meta.env.VITE_DEMO) {
-    return (
-      <div className="glass-panel" style={{ maxWidth: '520px', margin: '2rem auto', padding: '2rem', textAlign: 'center' }}>
-        <Camera size={40} style={{ color: 'var(--accent-yellow)', marginBottom: '1rem' }} />
-        <h2 style={{ fontSize: '1.2rem', color: 'var(--text-strong)', marginBottom: '0.75rem' }}>{t('demo.unavailableTitle')}</h2>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.5 }}>
-          {t('demo.unavailableBody')}
-        </p>
-      </div>
-    );
-  }
+  if (import.meta.env.VITE_DEMO) return <DemoNotice />;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <div className="sub-nav-tabs" role="group" aria-label={t('addCards.methodsLabel')} style={{ width: '100%', maxWidth: '400px', margin: '0 auto' }}>
-        <button
-          type="button"
-          aria-pressed={mode === 'search'}
-          className={`sub-nav-tab ${mode === 'search' ? 'active' : ''}`}
-          onClick={() => setMode('search')}
-        >
-          <Search size={18} />
-          <span>{t('addCards.search')}</span>
-        </button>
-        {/* A slab is a way of its own: searching by name cannot tell you the
-            grade. The number on the label does both. */}
-        <button
-          type="button"
-          aria-pressed={mode === 'slab'}
-          className={`sub-nav-tab ${mode === 'slab' ? 'active' : ''}`}
-          onClick={() => setMode('slab')}
-        >
-          <Award size={18} />
-          <span>{t('addCards.slab')}</span>
-        </button>
-      </div>
-
       <ImportShortcuts key={`list:${game}`} dialog={dialog} setDialog={setDialog} showToast={showToast} onDataChanged={onDataChanged || onAddSuccess} />
 
-      <div>
-        {mode === 'search' && <CardSearch key={game} startRapid={rapid} onAddSuccess={onAddSuccess} onDataChanged={onDataChanged} showToast={showToast} setActiveTab={setActiveTab} />}
-        {mode === 'slab' && <SlabLookup key={game} onAddSuccess={onAddSuccess} showToast={showToast} />}
-      </div>
+      <CardSearch key={game} startRapid={rapid} onAddSuccess={onAddSuccess} onDataChanged={onDataChanged} showToast={showToast} setActiveTab={setActiveTab} />
     </div>
   );
 }

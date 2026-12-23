@@ -112,6 +112,20 @@ test('a line whose copies were changed is read again', () => {
   assert.deepEqual(withChanged(rows, rows[1].key, []).map(r => r.typed), ['151'], 'all of them deleted');
 });
 
+test('every slab is a line of its own, and stays one when its copy is changed', () => {
+  const PSA = { ...NM, grader: 'PSA', grade: 9, cert_number: '100' };
+  let rows = withCopies([], { card: mew, copy: PSA, ids: [1] });
+  rows = withCopies(rows, { card: mew, copy: { ...PSA, cert_number: '200' }, ids: [2] });
+  rows = withCopies(rows, { card: mew, copy: NM, ids: [3] });
+  assert.deepEqual(rows.map(r => r.ids), [[3], [2], [1]], 'the same card in the same grade, twice');
+  const now = { entry_id: 1, printing: 'Normal', condition: 'Near Mint', language: 'English', grader: 'PSA', grade: 10, cert_number: '101' };
+  const after = withChanged(rows, rows[2].key, [now]);
+  assert.deepEqual(after.map(r => r.ids), [[3], [2], [1]]);
+  assert.deepEqual([after[2].copy.grade, after[2].copy.cert_number, after[2].key], [10, '101', rows[2].key]);
+  const cracked = withChanged(rows, rows[2].key, [{ ...now, grader: 'Raw', grade: null, cert_number: null }]);
+  assert.deepEqual(cracked.map(r => r.ids).flat().sort(), [1, 2, 3], 'taken out of its case it goes with the others');
+});
+
 test('what the run is worth, and the gaps it filled', () => {
   const rows = [...withCopies([], { typed: '151', card: mew, copy: NM, ids: [3] }), ...withCopies([], { typed: '133', card: eevee, copy: NM, ids: [1, 2] })];
   const values = new Map([[1, { amount: 0.5, currency: 'USD' }], [3, { amount: 4, currency: 'EUR' }]]);
