@@ -78,7 +78,7 @@ function postOf(post, index, collection, now) {
 
 const overview = (now) => ({
   mode: 'on', address: 'https://demo.example',
-  profile: { enabled: true, name: 'demo', listed: true, games: null, share_trades: true, ask_over: 100, ask_currency: 'USD', carries: false, opens: ['trade'] },
+  profile: { enabled: true, name: 'demo', listed: true, open_here: true, games: null, share_trades: true, ask_over: 100, ask_currency: 'USD', carries: false, opens: ['trade'] },
   friends: PEOPLE.map(({ id, name, here = false, address = null, carries = false, last }) => ({
     id, name, own_name: name, nickname: null, status: 'friends', here, muted: false, since: now - 60 * DAY,
     ...(here ? {} : { address, carries, problem: null, last: now - last, by_mail: null }),

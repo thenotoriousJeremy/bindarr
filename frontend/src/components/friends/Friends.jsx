@@ -189,7 +189,7 @@ function Friends({ active = true, user, onUpdate, showToast }) {
       )}
       {!visited && view === 'people' && (
         <FriendList
-          data={data} active={active} refetch={refetch} act={act} onBlock={block} onVisit={visit} onTrade={trade} onAdd={() => setAdding(true)}
+          data={data} active={active} refetch={refetch} act={act} onBlock={block} onVisit={visit} onTrade={trade} onAdd={() => setAdding(true)} onAdded={added} showToast={showToast}
           onCalled={(friend) => setLooking({ id: friend.id, asked: false, last: friend.last || 0, step: 0 })}
         />
       )}

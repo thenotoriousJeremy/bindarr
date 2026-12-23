@@ -27,18 +27,18 @@ async function hasRoom(userId) {
 // A new link. One left from before with the same person starts over: whatever was read,
 // muted or nicknamed then belongs to a friendship that ended.
 async function makeLink({
-  userId, publicKey, localUserId = null, status, name, address = null, secret = null, carries = 0, clock = 0, now = Date.now(),
+  userId, publicKey, localUserId = null, status, name, address = null, secret = null, carries = 0, clock = 0, fresh = false, now = Date.now(),
 }) {
   await db.run(
-    `INSERT INTO friend_links (user_id, public_key, local_user_id, status, name, address, secret, carries, clock, news_from, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO friend_links (user_id, public_key, local_user_id, status, name, address, secret, carries, clock, fresh, news_from, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(user_id, public_key) DO UPDATE SET
        local_user_id = excluded.local_user_id, status = excluded.status, name = excluded.name, address = excluded.address,
-       secret = excluded.secret, carries = excluded.carries, clock = excluded.clock,
+       secret = excluded.secret, carries = excluded.carries, clock = excluded.clock, fresh = excluded.fresh,
        news_from = excluded.news_from, created_at = excluded.created_at,
        nickname = NULL, muted = 0, log_id = NULL, seq = 0, acked = 0, direct_at = NULL, mail_at = NULL,
        mailed_seq = 0, mailed_ack = 0, mailed_at = NULL`,
-    [userId, publicKey, localUserId, status, name, address, secret, carries ? 1 : 0, clock, now, now]
+    [userId, publicKey, localUserId, status, name, address, secret, carries ? 1 : 0, clock, fresh ? 1 : 0, now, now]
   );
   const link = await linkTo(userId, publicKey);
   contact.forget(link.id);

@@ -17,6 +17,9 @@ const STATEMENTS = [
   //   event_cursor  the last collection_events row the composer has read
   //   ask_over      hold a card worth more than this for approval; 0 asks about
   //                 every card, NULL about none
+  //   open_here     members of this server become friends by adding this account, with no
+  //                 yes needed. On for whoever turns Friends on and is told so there; off for
+  //                 an account that had it on before there was a choice
   //   games         JSON list of the games to post; NULL is every game
   //   carries       holds friends' sealed posts for each other (friends/mail.js)
   //   opens         JSON list of what friends may look at (friends/shelf.js OPENS); NULL is
@@ -32,6 +35,7 @@ const STATEMENTS = [
     seq INTEGER NOT NULL DEFAULT 0,
     event_cursor INTEGER NOT NULL DEFAULT 0,
     listed INTEGER NOT NULL DEFAULT 1,
+    open_here INTEGER NOT NULL DEFAULT 0,
     games TEXT,
     share_trades INTEGER NOT NULL DEFAULT 1,
     ask_over REAL,
@@ -56,6 +60,7 @@ const STATEMENTS = [
   //   clock          the newest message of theirs acted on, so a replayed older one
   //                  cannot put an old name or address back
   //   mailed_*       what the last sealed post left with a mutual friend covered
+  //   fresh          they added this account without asking, and it has not been noted yet
   //   news_from      their posts from before this are there to read, but are not news:
   //                  when they became friends, or when all of it had to be read again
   `CREATE TABLE IF NOT EXISTS friend_links (
@@ -69,6 +74,7 @@ const STATEMENTS = [
     address TEXT,
     secret TEXT,
     muted INTEGER NOT NULL DEFAULT 0,
+    fresh INTEGER NOT NULL DEFAULT 0,
     log_id TEXT,
     seq INTEGER NOT NULL DEFAULT 0,
     acked INTEGER NOT NULL DEFAULT 0,
@@ -253,6 +259,11 @@ const STATEMENTS = [
 // loading while its migrations module is.
 async function ensureFriendTables() {
   for (const sql of STATEMENTS) await db.run(sql);
+  // Columns from after the tables were first made.
+  for (const [table, column] of [['friend_profiles', 'open_here'], ['friend_links', 'fresh']]) {
+    const has = (await db.all(`PRAGMA table_info(${table})`)).some(c => c.name === column);
+    if (!has) await db.run(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
+  }
 }
 
 module.exports = { ensureFriendTables };

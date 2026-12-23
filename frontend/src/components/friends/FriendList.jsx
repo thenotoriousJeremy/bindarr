@@ -7,6 +7,7 @@ import { fillParts } from '../../utils/translate';
 import { isOffline } from '../../utils/offline';
 import { contactOf } from '../../utils/friendsView';
 import ActionMenu from './ActionMenu';
+import PeopleHere from './PeopleHere';
 import { Ago, Avatar } from './parts';
 
 const hostOf = (address) => { try { return new URL(address).host; } catch { return address; } };
@@ -59,7 +60,7 @@ function Group({ title, friends, onOpen, children }) {
 // Everybody: who asks to be a friend, friends, who has not answered yet, and who is blocked.
 // Read again every half minute while it is open, since how each was last reached changes
 // without there being any news.
-export default function FriendList({ data, active, refetch, act, onBlock, onVisit, onTrade, onAdd, onCalled }) {
+export default function FriendList({ data, active, refetch, act, onBlock, onVisit, onTrade, onAdd, onAdded, onCalled, showToast }) {
   const { t } = useT();
   useEffect(() => {
     if (!active) return undefined;
@@ -105,12 +106,21 @@ export default function FriendList({ data, active, refetch, act, onBlock, onVisi
           </>
         )}
       </Group>
-      <Group title={t('friends.view.people')} friends={by('friends')} onOpen={(friend) => onVisit({ friend: friend.id })}>
+      <Group title={t('friends.addedYou')} friends={by('friends').filter(friend => friend.fresh)} onOpen={(friend) => onVisit({ friend: friend.id })}>
+        {friend => (
+          <>
+            {button(t('friends.keep'), () => edit(friend, { fresh: false }), 'primary')}
+            <ActionMenu label={t('friends.friendMenu', { name: friend.name })} items={menu(friend)} />
+          </>
+        )}
+      </Group>
+      <Group title={t('friends.view.people')} friends={by('friends').filter(friend => !friend.fresh)} onOpen={(friend) => onVisit({ friend: friend.id })}>
         {friend => <ActionMenu label={t('friends.friendMenu', { name: friend.name })} items={menu(friend)} />}
       </Group>
       <Group title={t('friends.asked')} friends={by('asked')}>
         {friend => button(t('common.cancel'), () => drop(friend))}
       </Group>
+      <PeopleHere friends={data.friends} onAdded={onAdded} showToast={showToast} />
       {data.invites > 0 && (
         <p className="friend-hint">
           {t('friends.openCodes', { count: data.invites })} <button type="button" className="friend-link" onClick={() => act(() => sendJson('/api/friends/invites', 'DELETE'), 'friends.codesCancelled')}>{t('friends.cancelCodes')}</button>

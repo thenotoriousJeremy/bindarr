@@ -100,3 +100,16 @@ test('storage that cannot be used is no reason to fail', async () => {
   await broken.check();
   assert.equal(broken.get().mode, 'off');
 });
+
+test('an account with Friends on is remembered, for where the app opens', async () => {
+  const storage = memory();
+  const { store } = build([answer(ON), answer({ mode: 'on', on: false }), answer(ON)], storage);
+  assert.equal(store.wasOn(), false);
+  await store.check();
+  assert.equal(build([], storage).store.wasOn(), true, 'at the next start');
+  await store.check();
+  assert.equal(store.wasOn(), false, 'turned off');
+  await store.check();
+  store.reset();
+  assert.equal(store.wasOn(), false, 'the next account starts without it');
+});

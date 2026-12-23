@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { EyeOff, Heart, Newspaper, Waypoints } from 'lucide-react';
+import { EyeOff, Heart, Newspaper, UserPlus, Waypoints } from 'lucide-react';
 import { isDeviceMode } from '../../apiBase';
 import { useT } from '../../utils/i18n';
 
@@ -8,7 +8,7 @@ import { useT } from '../../utils/i18n';
 //
 // An account that had it on (or came with a backup) sees the same page, with how many
 // friends are waiting.
-const POINTS = [['posts', Newspaper], ['wishlist', Heart], ['private', EyeOff], ['direct', Waypoints]];
+const POINTS = [['posts', Newspaper], ['wishlist', Heart], ['private', EyeOff], ['direct', Waypoints], ['here', UserPlus]];
 
 export default function FriendsIntro({ data, user, withCode, onTurnOn }) {
   const { t } = useT();
@@ -30,7 +30,7 @@ export default function FriendsIntro({ data, user, withCode, onTurnOn }) {
         {data.known > 0 && <p className="friend-notice">{t('friends.introKnown', { count: data.known })}</p>}
         {withCode && <p className="friend-notice">{t('friends.introCode')}</p>}
         <ul className="friend-points">
-          {POINTS.map(([key, Icon]) => (
+          {POINTS.filter(([key]) => key !== 'here' || (!isDeviceMode() && data.profile?.open_here !== false)).map(([key, Icon]) => (
             <li key={key}>
               <Icon size={18} aria-hidden="true" />
               <span>{t(key === 'direct' && data.mode === 'local' ? 'friends.intro.local' : `friends.intro.${key}`)}</span>

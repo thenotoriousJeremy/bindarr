@@ -3584,5 +3584,11 @@
   "putAway.inOrder": "d73f48ed:302bfe88",
   "putAway.reviewHint": "2eb3dd77:98cbefa1",
   "putAway.allText": "086d167e:5f1d1d79",
-  "putAway.allYes": "6484b65a:10858f57"
+  "putAway.allYes": "6484b65a:10858f57",
+  "friends.intro.here": "cb4dccd7:e5e18852",
+  "friends.addedYou": "80302140:3033e606",
+  "friends.keep": "17b7e72d:565339bc",
+  "friends.nobodyHere": "2f148b06:8b0d6c6c",
+  "friends.openHere": "402c222e:53516621",
+  "friends.openHereHint": "aa077619:1754bb4b"
 }

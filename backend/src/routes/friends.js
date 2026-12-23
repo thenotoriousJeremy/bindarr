@@ -65,7 +65,7 @@ router.use((req, res, next) => {
 });
 
 const settingsOf = (profile) => ({
-  enabled: !!profile.enabled, name: profile.name, listed: !!profile.listed, games: profiles.gamesOf(profile),
+  enabled: !!profile.enabled, name: profile.name, listed: !!profile.listed, open_here: !!profile.open_here, games: profiles.gamesOf(profile),
   share_trades: !!profile.share_trades, ask_over: profile.ask_over, ask_currency: profile.ask_currency, carries: !!profile.carries,
   opens: shelf.opensOf(profile),
 });
@@ -108,7 +108,7 @@ function checkedSettings(body) {
     changes.name = cleanName(body.name);
     if (!changes.name) throw new Refused('Choose a name your friends will know you by.', 400, 'friend_name_needed');
   }
-  for (const key of ['listed', 'share_trades', 'carries']) if (body[key] !== undefined) changes[key] = flag(body[key]);
+  for (const key of ['listed', 'open_here', 'share_trades', 'carries']) if (body[key] !== undefined) changes[key] = flag(body[key]);
   if (body.games !== undefined) {
     if (body.games !== null && (!Array.isArray(body.games) || !body.games.every(isGame))) throw new Refused('That is not a list of games.');
     changes.games = body.games && JSON.stringify([...new Set(body.games)]);
@@ -188,8 +188,8 @@ router.post('/people/:id/call', friendCallLimiter, route(async (req) => {
 }));
 
 router.put('/people/:id', route(async (req) => {
-  const { nickname, muted } = req.body || {};
-  return people.shown(await people.edit(req.user.id, idOf(req.params.id), { nickname, muted }));
+  const { nickname, muted, fresh } = req.body || {};
+  return people.shown(await people.edit(req.user.id, idOf(req.params.id), { nickname, muted, fresh }));
 }));
 
 router.delete('/people/:id', route((req) => people.remove(req.user.id, idOf(req.params.id))));

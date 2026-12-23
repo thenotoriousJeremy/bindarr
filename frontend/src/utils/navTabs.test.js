@@ -20,6 +20,12 @@ test('a tab turned off is in the account menu instead', () => {
   assert.deepEqual(hiddenTabs(hiding('dashboard', 'collection', 'chess')), [], 'Home and Cards stay, a name of a newer version is nothing');
 });
 
+test('with Friends on it comes first, on a phone too', () => {
+  assert.deepEqual(splitTabs({}, { friends: true }).bar.slice(0, 3), ['friends', 'dashboard', 'collection']);
+  assert.deepEqual(splitTabs({}, { friends: true, phone: true }).bar, ['friends', 'dashboard', 'collection', 'sets', 'deckbuilder']);
+  assert.deepEqual(splitTabs(hiding('friends'), { friends: true }).rest, ['friends'], 'unless it is turned off');
+});
+
 test('a phone has five on its bar and the rest in the account menu', () => {
   const phone = (user) => splitTabs(user, { phone: true });
   assert.deepEqual(phone({}), { bar: ['dashboard', 'collection', 'sets', 'deckbuilder', 'storage'], rest: ['sealed', 'trades', 'friends', 'notes'] });

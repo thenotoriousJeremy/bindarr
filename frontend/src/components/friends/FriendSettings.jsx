@@ -184,6 +184,7 @@ export default function FriendSettings({ data, onSave, act, showToast }) {
       <SettingsSwitch label={t('friends.shareTrades')} hint={t('friends.shareTradesHint')} checked={profile.share_trades} onChange={(share_trades) => onSave({ share_trades })} />
       <AskOver profile={profile} onSave={onSave} />
       {!alone && <SettingsSwitch label={t('friends.listed')} hint={t('friends.listedHint')} checked={profile.listed} onChange={(listed) => onSave({ listed })} />}
+      {!alone && profile.listed && <SettingsSwitch label={t('friends.openHere')} hint={t('friends.openHereHint')} checked={profile.open_here} onChange={(open_here) => onSave({ open_here })} />}
 
       {mode === 'on' && <Address address={address} showToast={showToast} />}
       {mode === 'on' && address && (

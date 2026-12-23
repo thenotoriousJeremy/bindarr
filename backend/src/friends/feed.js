@@ -230,7 +230,7 @@ async function summary(userId) {
   const { on, ...counts } = await db.get(
     `SELECT (SELECT enabled FROM friend_profiles WHERE user_id = ?) AS "on",
             (SELECT COUNT(*) FROM friend_inbox WHERE user_id = ? AND seen = 0 AND hidden = 0) AS unread,
-            (SELECT COUNT(*) FROM friend_links WHERE user_id = ? AND status = 'asking') AS requests,
+            (SELECT COUNT(*) FROM friend_links WHERE user_id = ? AND (status = 'asking' OR (status = 'friends' AND fresh = 1))) AS requests,
             (SELECT COUNT(*) FROM friend_posts WHERE user_id = ? AND state IN ('open', 'held') AND state = 'held') AS held,
             (SELECT COUNT(*) FROM friend_reactions WHERE news_for = ? AND reaction IS NOT NULL) AS reactions,
             (SELECT COUNT(*) FROM friend_trades WHERE user_id = ? AND news = 1) AS trades`,

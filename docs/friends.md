@@ -2,7 +2,7 @@
 
 See what your friends add to their collections, and let them see what you add. Your Bindarr and theirs talk to each other directly. There is no central service in between, and nobody needs an account anywhere else.
 
-It's off until you turn it on in the **Friends** tab.
+It's off until you turn it on in the **Friends** tab. From then on Bindarr opens on the feed, and the tab comes first. Turn the tab off in Settings, under **Tabs**, and it opens on Home again.
 
 - [Adding a friend](#adding-a-friend)
 - [What gets posted](#what-gets-posted)
@@ -18,7 +18,14 @@ It's off until you turn it on in the **Friends** tab.
 
 ## Adding a friend
 
-**On the same server**, press **Add a friend** and pick them from the list. They have to accept. The list has everybody with Friends on who left **Let people on this server find me** on.
+**On the same server**, everybody with Friends on is listed under **On this server**, in your **Friends** list and under **Add a friend**. Press **Add** and you're friends straight away. They're told who added them, and can remove or block that person.
+
+Under **Friends → Settings** you choose this for yourself:
+
+- **People on this server can add me without asking.** It's on when you turn Friends on. Turn it off and they have to ask, and you accept or decline. If you had Friends on before this setting existed, it starts off.
+- **Let people on this server find me.** Turn it off and you're not in the list at all.
+
+Nobody can add somebody who hasn't turned on Friends.
 
 **With a Bindarr of their own**, one of you makes a friend code under **Add a friend** and sends it to the other, as a link or by letting them scan the QR code. The other pastes it under **Add a friend** in their own Bindarr; the whole message it came in is fine. A code works for one person, for 7 days.
 

@@ -45,10 +45,11 @@ const hereOnly = () => new Refused('Friends on other servers are turned off here
 
 // --- Two accounts on this server ------------------------------------------------
 
-async function befriend(a, b) {
+// `a` did this. `fresh`: `b` was not asked, and is told.
+async function befriend(a, b, { fresh = false } = {}) {
   const link = await db.withTransaction(async () => {
     const mine = await makeLink({ userId: a.user_id, publicKey: b.public_key, localUserId: b.user_id, status: 'friends', name: b.name });
-    const theirs = await makeLink({ userId: b.user_id, publicKey: a.public_key, localUserId: a.user_id, status: 'friends', name: a.name });
+    const theirs = await makeLink({ userId: b.user_id, publicKey: a.public_key, localUserId: a.user_id, status: 'friends', name: a.name, fresh });
     await backfill(mine);
     await backfill(theirs);
     return mine;
@@ -56,6 +57,8 @@ async function befriend(a, b) {
   return link;
 }
 
+// Friends at once with somebody who lets members of this server add them (open_here), and
+// a request to anybody else. One who blocked this account, or has no room, looks like the latter.
 async function ask(userId, otherId) {
   const profile = await profileOn(userId);
   const other = await db.get(`SELECT * FROM friend_profiles WHERE user_id = ? AND enabled = 1 AND listed = 1`, [otherId]);
@@ -67,6 +70,7 @@ async function ask(userId, otherId) {
     if (mine && mine.status === 'friends') return mine;
     if (!(await hasRoom(userId))) throw full();
     if (mine && mine.status === 'asking') return befriend(profile, other);
+    if (other.open_here && theirs?.status !== 'blocked' && await hasRoom(other.user_id)) return befriend(profile, other, { fresh: true });
     if (!theirs || theirs.status !== 'blocked') {
       await makeLink({ userId: other.user_id, publicKey: profile.public_key, localUserId: userId, status: 'asking', name: profile.name });
     }
@@ -222,11 +226,12 @@ async function block(userId, id) {
 
 // --- The rest -------------------------------------------------------------------
 
-async function edit(userId, id, { nickname, muted }) {
+async function edit(userId, id, { nickname, muted, fresh }) {
   const link = await ownLink(userId, id);
   if (!link || link.status === 'leaving') throw gone();
   await db.withTransaction(async () => {
     if (nickname !== undefined) await db.run(`UPDATE friend_links SET nickname = ? WHERE id = ?`, [cleanName(nickname) || null, link.id]);
+    if (fresh === false) await db.run(`UPDATE friend_links SET fresh = 0 WHERE id = ?`, [link.id]);
     if (muted !== undefined) {
       await db.run(`UPDATE friend_links SET muted = ? WHERE id = ?`, [muted ? 1 : 0, link.id]);
       await db.run(
@@ -242,9 +247,9 @@ async function edit(userId, id, { nickname, muted }) {
 }
 
 // Members of this server who can be asked: Friends on, not hidden from this list, and
-// not already a friend, asked or blocked.
+// not already a friend, asked or blocked. `open`: adding them needs no yes.
 const directory = (userId) => db.all(
-  `SELECT p.user_id AS id, p.name FROM friend_profiles p
+  `SELECT p.user_id AS id, p.name, p.open_here AS open FROM friend_profiles p
     WHERE p.enabled = 1 AND p.listed = 1 AND p.user_id <> ?
       AND NOT EXISTS (SELECT 1 FROM friend_links l WHERE l.user_id = ? AND l.public_key = p.public_key)
     ORDER BY p.name COLLATE NOCASE LIMIT 200`,
@@ -257,7 +262,7 @@ function shown(link) {
   const local = !!link.local_user_id;
   return {
     id: link.id, status: link.status, name: link.nickname || link.name, own_name: link.name, nickname: link.nickname,
-    here: local, muted: !!link.muted, since: link.created_at,
+    here: local, muted: !!link.muted, fresh: link.status === 'friends' && !!link.fresh, since: link.created_at,
     // How they are reached. `last` is to the hour, except since this server started.
     ...(local ? {} : {
       address: link.address, carries: !!link.carries, problem,

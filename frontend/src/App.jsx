@@ -31,12 +31,13 @@ import { lazyWithReload } from './utils/lazyWithReload';
 import { isDataWrite, noteWrite, takeUnseenWrites } from './utils/unseenWrites';
 import { startWaiting, waiting } from './utils/waiting';
 import { useNameDictionaries } from './utils/useNameDictionaries';
-import { splitTabs, tabOf } from './utils/navTabs';
+import { hiddenTabs, splitTabs, tabOf } from './utils/navTabs';
 import { NAV_TAB_META } from './utils/navTabMeta';
 import { usePhone } from './utils/useMediaQuery';
 import { useShortcuts } from './utils/useShortcuts';
 import { wishlist } from './utils/wishlist';
 import { useFriendsWatch } from './utils/useFriendsStatus';
+import { startTab, useStartPage } from './utils/useStartPage';
 import { oidcErrorKey } from './utils/oidcErrors';
 
 // View components are code-split so heavy deps (recharts in the chart views)
@@ -214,7 +215,7 @@ function App() {
   const [user, setUser] = useState(() => loadStoredUser());
 
   // Follows the URL (utils/router.js); a reload lands back on the same tab.
-  const [activeTab, setActiveTab] = useState(initialTab);
+  const [activeTab, setActiveTab] = useState(() => (token && user ? startTab(user) : initialTab()));
   // First-run setup (components/SetupWizard.jsx): null while closed, otherwise the
   // step it opens at. App holds the one instance, whether it opened itself at login
   // or Admin's "Run Setup Wizard" asked for it (runSetup below).
@@ -369,7 +370,8 @@ function App() {
   // rest. And the keys that do the same (utils/useShortcuts.js).
   // Whether this server has Friends, and the number on its tab (utils/friendsStatus.js).
   const friends = useFriendsWatch(!shareToken && token && user ? user.username : null, activeTab === 'friends');
-  const { bar, rest } = splitTabs(user, { phone: usePhone(), shows: friends.shows });
+  const { bar, rest } = splitTabs(user, { phone: usePhone(), shows: friends.shows, friends: friends.on });
+  useStartPage(!shareToken && !!token && !!user, friends.on && !hiddenTabs(user).includes('friends'));
   const tabsShown = bar.join();
   const addMenuRef = useRef(null);
   useShortcuts({

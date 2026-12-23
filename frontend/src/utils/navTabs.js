@@ -21,10 +21,11 @@ export function hiddenTabs(user) {
 }
 
 // { bar, rest }: the tabs on the bar, and the ones the account menu has. `shows` leaves out
-// one the server does not have at all (utils/friendsStatus.js).
-export function splitTabs(user, { phone = false, shows = () => true } = {}) {
+// one the server does not have at all (utils/friendsStatus.js). With Friends on it comes
+// first, since the app opens on it (utils/useStartPage.js).
+export function splitTabs(user, { phone = false, shows = () => true, friends = false } = {}) {
   const hidden = hiddenTabs(user);
-  const there = TABS.filter(shows);
+  const there = (friends ? ['friends', ...TABS.filter(tab => tab !== 'friends')] : TABS).filter(shows);
   const shown = there.filter(tab => !hidden.includes(tab));
   const bar = phone ? shown.slice(0, PHONE_BAR) : shown;
   return { bar, rest: there.filter(tab => !bar.includes(tab)) };

@@ -7,6 +7,8 @@ release also carries fuller notes on its
 ## [Unreleased]
 
 ### Added
+- **Bindarr opens on the friends feed**, once you've turned Friends on, and its tab comes first. Home is the next one. Turn the Friends tab off in Settings and it opens on Home as before.
+- **Add people on your server straight away.** Everybody on it with Friends on is listed on the Friends page, and **Add** makes you friends without waiting for an answer. They're told, and can turn this off in the Friends settings to be asked first.
 - **One game at a time.** The name at the top of every page is the game you are in, and pressing it switches: your cards, sets, storage, decks, lists, sealed products, trades, Home, the scanner, imports and the search box go with it, so nothing asks for a game any more. **All games** in the same menu looks across them, with one search for every game, and **Choose games** picks the ones you collect. Something of another game that you open switches to that game, with a way back, and a list, binder or box with cards of several games says so and can show them all. Each browser tab can be in a game of its own.
 - **Your games side by side.** In All games, Home lists each one with its cards, what they are worth, the change, and how many are not put away (`GET /api/stats/games`).
 - **The scanner says when a card is of another game.** Hold a Magic card up while you are in Pokémon and it says so, with a button that goes on in Magic. The camera stays on (`/api/scan-match` takes `others` and answers `looksLike`).
