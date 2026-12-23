@@ -162,7 +162,7 @@ and a failure is recorded and retried after an hour.
 | `tcgcsv-sync` | 1 hour | `tcgcsvApi.syncIfUpdated`, whose own gate reads `last-updated.txt` at most daily. A 403 cooldown is not an error. Off with `BINDARR_DISABLE_TCGCSV_SYNC=1`. |
 | `price-sweeps` | 1 hour | `utils/priceSweeps.runPriceSweeps`: one ordered list, sequential, TCGCSV last, single-flight, failures isolated. Each provider's `shouldSweepPrices` gate decides whether it is actually due. |
 | `session-purge` | 1 day | Deletes expired sessions. |
-| `friends-purge` | 1 day | Friends' posts past 90 days, unused friend codes, mail held too long (`friends/feed.js`). |
+| `friends-purge` | 1 day | Friends' posts past 90 days, trades cleared from the list that long ago, unused friend codes, mail held too long (`friends/feed.js`). |
 | `backup` | `BACKUP_INTERVAL_HOURS` | First period counted from the newest existing backup, or from first boot on a new database. |
 
 Friends keeps two short timers of its own, for posting a finished sitting

@@ -169,6 +169,8 @@ async function testTradesAndSharedContainersMove() {
   await alpha.trading.offer(ann.id, to, { give: [], want: [named(shock)], note: 'Second' });
   await call(alpha, ann.id, ben.name);
   assert.strictEqual((await beta.trading.list(ben.id)).trades.length, 2);
+  const longAgo = Date.now() - 400 * 24 * 60 * 60 * 1000;   // however old
+  await alpha.db.run(`UPDATE friend_trades SET at = ?, changed_at = ? WHERE user_id = ? AND note = 'First'`, [longAgo, longAgo, ann.id]);
 
   const moved = { it: gamma, id: await user(gamma, 'moved-too'), name: ann.name };
   await restore(moved, await save(ann));

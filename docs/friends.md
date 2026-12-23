@@ -70,7 +70,7 @@ Posts are encrypted on the way. Once delivered they are in your friend's databas
 
 ## Clearing it, and keeping it
 
-Posts and trades are deleted by themselves after 90 days. Under **Friends → Settings → Clear history**, **Delete all my posts** takes everything you posted off your friends' feeds the next time you are in contact, and **Empty my feed** removes what friends posted from yours. **Clear finished trades** is at the end of the list of trades. None of it changes your collection.
+Posts are deleted by themselves after 90 days. Trades stay until you clear them, or until one of you removes the other. Under **Friends → Settings → Clear history**, **Delete all my posts** takes everything you posted off your friends' feeds the next time you are in contact, and **Empty my feed** removes what friends posted from yours. **Clear finished trades** is at the end of the list of trades. None of it changes your collection.
 
 A [full backup](backups.md#account-backups) holds your friends, your settings, your own posts and your trades. What friends posted isn't in it; their Bindarrs send it again.
 
@@ -141,7 +141,7 @@ The code is in [`backend/src/friends/`](../backend/src/friends), and each file s
 | Friends | 500 per account |
 | Open friend codes | 20 per account, 7 days each |
 | Cards in a post | 250 different ones; the rest are only counted |
-| Trades | 40 different cards and 100 copies a side, 20 unanswered per friend, kept 90 days |
+| Trades | 40 different cards and 100 copies a side, 20 unanswered and 1,000 in all from each friend, kept until cleared |
 | Looking at a collection | 120 cards a page |
 | Posts | kept 90 days, at most 500 per friend |
 | Held for others | 200 messages or 10 MB per account, 30 days, only for friends in contact in the last 7 days |

@@ -24,6 +24,7 @@ const LINES_MAX = 40;            // different cards on one side of a trade
 const COPIES_MAX = 100;          // and copies of all of them (utils/transferAssets.js)
 const SIDE_BYTES = 24 * 1024;
 const OPEN_MAX = 20;             // unanswered requests from one friend
+const FROM_ONE_MAX = 1000;       // and all of theirs: they are kept for good, so there is an end to them
 
 // One side of a trade, from somebody's JSON.
 function cleanSide(raw) {
@@ -44,9 +45,11 @@ async function begin(profile, link, item, now) {
   if (!['open', 'accepted'].includes(item.state)) return false;
   const [give, want] = [cleanSide(item.want), cleanSide(item.give)];
   const at = Math.min(Math.trunc(numberIn(item.at)) || 0, now);
-  if (!(give.length || want.length) || at < now - KEEP_MS) return false;
-  const { n } = await db.get(`SELECT COUNT(*) AS n FROM friend_trades WHERE link_id = ? AND mine = 0 AND state = 'open'`, [link.id]);
-  if (n >= OPEN_MAX) return false;
+  if (!(give.length || want.length) || at <= 0) return false;
+  // Swapped long ago and unknown here: cleared from the list (friends/feed.js purge).
+  if (item.done === true && at < now - KEEP_MS) return false;
+  const { n, open } = await db.get(`SELECT COUNT(*) AS n, SUM(state = 'open') AS open FROM friend_trades WHERE link_id = ? AND mine = 0`, [link.id]);
+  if (n >= FROM_ONE_MAX || open >= OPEN_MAX) return false;
   const news = !link.muted && item.state === 'open' && at >= link.news_from - 1000;
   await db.run(
     `INSERT INTO friend_trades (user_id, link_id, trade_id, mine, state, their_done, news, at, changed_at, note, give, want)

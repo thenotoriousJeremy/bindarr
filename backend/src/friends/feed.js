@@ -240,13 +240,14 @@ async function summary(userId) {
 }
 
 // What is past its time, on every account: posts here and received, codes nobody used,
-// held mail nobody came for, and friends removed so long ago that they have been told
+// held mail nobody came for, trades cleared from the list that both sides are done with (the
+// others are kept for good), and friends removed so long ago that they have been told
 // or never will be. Once a day (server.js and embedded/index.js).
 async function purge(now = Date.now()) {
   const mail = require('./mail');
   await db.withTransaction(async () => {
     await db.run(`DELETE FROM friend_posts WHERE at < ? AND state <> 'open'`, [now - KEEP_MS]);
-    await db.run(`DELETE FROM friend_trades WHERE changed_at < ?`, [now - KEEP_MS]);
+    await db.run(`DELETE FROM friend_trades WHERE changed_at < ? AND hidden = 1 AND (state IN ('declined', 'cancelled') OR (done = 1 AND their_done = 1))`, [now - KEEP_MS]);
     await db.run(`DELETE FROM friend_invites WHERE expires_at < ?`, [now]);
     await db.run(`DELETE FROM friend_mail WHERE at < ?`, [now - mail.KEEP_MS]);
     await db.run(`DELETE FROM friend_links WHERE status = 'leaving' AND created_at < ?`, [now - mail.KEEP_MS]);

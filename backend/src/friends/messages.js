@@ -73,8 +73,8 @@ async function changesSince(profile, link, since, budget = ITEMS_MAX) {
     [link.id, since, MAX_REACTIONS + 1]
   );
   const deals = await db.all(
-    `SELECT * FROM friend_trades WHERE link_id = ? AND seq > ? AND changed_at > ? ORDER BY seq LIMIT ?`,
-    [link.id, since, Date.now() - KEEP_MS, MAX_TRADES + 1]
+    `SELECT * FROM friend_trades WHERE link_id = ? AND seq > ? ORDER BY seq LIMIT ?`,
+    [link.id, since, MAX_TRADES + 1]
   );
   // A list that was cut short ends the message where it ends: what follows it in the
   // other one has to wait, or the reader would be told it has read past it.

@@ -22,7 +22,7 @@ const { cleanSide } = require('./trades');
 const { isGame } = require('../utils/games');
 
 const MAX_POSTS = 500;
-const MAX_TRADES = 1000;
+const MAX_TRADES = 20000;
 
 async function dump(userId, now = Date.now()) {
   const profile = await profileOf(userId);
@@ -39,8 +39,8 @@ async function dump(userId, now = Date.now()) {
     [userId, now - KEEP_MS]
   );
   const trades = await db.all(
-    `SELECT t.*, l.public_key FROM friend_trades t JOIN friend_links l ON l.id = t.link_id WHERE t.user_id = ? AND t.changed_at > ? ORDER BY t.id`,
-    [userId, now - KEEP_MS]
+    `SELECT t.*, l.public_key FROM friend_trades t JOIN friend_links l ON l.id = t.link_id WHERE t.user_id = ? ORDER BY t.id`,
+    [userId]
   );
   return {
     profile: {
@@ -111,7 +111,7 @@ async function restorePosts(userId, posts, now) {
 // where they stand; a friend who has gone further says so when they answer.
 async function restoreTrades(userId, trades, seq, now) {
   const links = new Map((await db.all(`SELECT id, public_key FROM friend_links WHERE user_id = ? AND status = 'friends'`, [userId])).map(l => [l.public_key, l.id]));
-  const when = (raw) => (Number(raw) > now - KEEP_MS && Number(raw) <= now ? Math.trunc(Number(raw)) : null);
+  const when = (raw) => (Number(raw) >= 1 && Number(raw) <= now ? Math.trunc(Number(raw)) : null);
   let last = seq;
   for (const t of (Array.isArray(trades) ? trades : []).slice(-MAX_TRADES)) {
     if (!t || !isPostId(t.id) || !links.has(t.friend) || !['open', 'accepted', 'declined', 'cancelled'].includes(t.state) || !when(t.changed_at)) continue;

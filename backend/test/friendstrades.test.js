@@ -189,17 +189,47 @@ async function testOldAndFinishedOnes() {
   assert.ok((await trades(ann)).every(t => t.state === 'open' || (t.state === 'accepted' && !t.done)), 'and nothing that is over');
   await alpha.trading.cancel(ann.id, waits.id);
 
-  // One from before what is kept is not taken in from another server.
-  const before = (await trades(ben)).length;
+  // One from long ago still arrives, however late, and stays.
+  const YEAR = 365 * 24 * 60 * 60 * 1000;
   const old = await offer(ann, 'Ben', { give: [named(bolt)], note: 'Long ago' });
-  await alpha.db.run(`UPDATE friend_trades SET at = ? WHERE id = ?`, [Date.now() - 91 * 24 * 60 * 60 * 1000, old.id]);
+  await alpha.db.run(`UPDATE friend_trades SET at = ?, changed_at = ? WHERE id = ?`, [Date.now() - YEAR, Date.now() - YEAR, old.id]);
   await call(beta, ben.id, 'Ann');
-  assert.strictEqual((await trades(ben)).length, before);
+  assert.strictEqual((await latest(ben)).note, 'Long ago');
   const today = await offer(ann, 'Ben', { give: [named(bolt)], note: 'Today' });
   await call(beta, ben.id, 'Ann');
   assert.strictEqual((await latest(ben)).note, 'Today');
   for (const { id } of [old, today]) await alpha.trading.cancel(ann.id, id);
   await call(beta, ben.id, 'Ann');
+  const kept = [(await trades(ann)).length, (await trades(ben)).length];
+  for (const it of [alpha, beta]) await it.feed.purge(Date.now() + 10 * YEAR);
+  assert.deepStrictEqual([(await trades(ann)).length, (await trades(ben)).length], kept, 'ten years on, still there');
+
+  // Cleared ones go, except where the other side still has its half to record.
+  const half = await offer(ann, 'Cat', { give: [named(bolt)], note: 'Half done' });
+  await alpha.trading.answer(cat.id, (await latest(cat)).id, true);
+  await alpha.trading.complete(member(ann), half.id, false);
+  await alpha.trading.clear(ann.id);
+  await alpha.feed.purge(Date.now() + YEAR);
+  const rows = await alpha.db.all(`SELECT note, hidden FROM friend_trades WHERE user_id = ? AND hidden = 1`, [ann.id]);
+  assert.deepStrictEqual(rows, [{ note: 'Half done', hidden: 1 }]);
+  await alpha.trading.complete(member(cat), (await latest(cat)).id, false);
+  await alpha.trading.clear(ann.id);
+  await alpha.trading.clear(cat.id);
+
+  // More than a page of finished ones: what is still open is never pushed out.
+  const { link_id: link } = await alpha.db.get(`SELECT link_id FROM friend_trades WHERE id = ?`, [half.id]);
+  const waiting = await offer(ann, 'Cat', { give: [named(bolt)], note: 'Waiting' });
+  await alpha.db.run(`UPDATE friend_trades SET changed_at = 5 WHERE id = ?`, [waiting.id]);
+  const others = (await trades(ann)).length;
+  for (let i = 0; i < 60; i++) {
+    await alpha.db.run(`INSERT INTO friend_trades (user_id, link_id, trade_id, mine, state, at, changed_at, give, want) VALUES (?, ?, ?, 1, 'declined', 1, ?, '[]', '[]')`, [ann.id, link, `filler${i}`, 1000 + i]);
+  }
+  const first = await alpha.trading.list(ann.id);
+  assert.deepStrictEqual([first.trades.length, first.more, first.trades.some(t => t.note === 'Waiting')], [others + 50, true, true]);
+  const all = await alpha.trading.list(ann.id, '100');
+  assert.deepStrictEqual([all.trades.length, all.more], [others + 60, false]);
+  await alpha.db.run(`DELETE FROM friend_trades WHERE trade_id LIKE 'filler%'`);
+  await alpha.trading.cancel(ann.id, waiting.id);
 }
 
 // Every question about trades and shared containers finds its rows by an index.

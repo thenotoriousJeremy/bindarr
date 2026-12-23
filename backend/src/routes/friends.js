@@ -256,7 +256,7 @@ router.delete('/draft', route(async (req) => { await composer.discardSitting(req
 
 // --- Trades ---------------------------------------------------------------------
 
-router.get('/trades', route((req) => trading.list(req.user.id)));
+router.get('/trades', route((req) => trading.list(req.user.id, req.query.finished)));
 router.post('/trades', route(async (req) => {
   const { friend, give, want, note, instead_of: insteadOf } = req.body || {};
   await trading.offer(req.user.id, idOf(friend), { give, want, note, insteadOf: insteadOf ? idOf(insteadOf) : null });

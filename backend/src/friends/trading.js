@@ -14,14 +14,14 @@
 const db = require('../db');
 const { recordDeal } = require('../routes/externalTransfers');
 const { deckHoldings } = require('../utils/transferAssets');
-const { cardOfCopy, cleanNote, keyOf, qtyOf } = require('./cards');
+const { cardOfCopy, cleanNote, keyOf, qtyOf, count } = require('./cards');
 const { randomId } = require('./keys');
 const { changed, linkTo, ownLink } = require('./links');
 const { Refused, profileOn } = require('./people');
 const { nextSeq, profileOf } = require('./profile');
 const { COPIES_MAX, LINES_MAX, OPEN_MAX, apply, cleanSide, itemOf } = require('./trades');
 
-const LIST_MAX = 200;
+const PAGE = 50;                 // finished ones; what still waits for somebody is all shown
 const GRADED = /^(PSA|BGS|CGC|SGC|TAG)(?: (.+))?$/;
 
 const gone = () => new Refused('That trade is no longer there.', 404, 'friend_trade_gone');
@@ -184,13 +184,17 @@ const shown = (row, friend) => ({
 // Whether a trade is over for this account.
 const OVER = `(state IN ('declined', 'cancelled') OR done = 1)`;
 
-async function list(userId) {
-  const rows = await db.all(
+// `finished`: how many of those to show. `more` says that there are others.
+async function list(userId, finished = PAGE) {
+  const some = Math.max(count(finished, 0, 1e6), PAGE);
+  const read = (where, ...params) => db.all(
     `SELECT t.*, l.name, l.nickname FROM friend_trades t JOIN friend_links l ON l.id = t.link_id
-      WHERE t.user_id = ? AND t.hidden = 0 ORDER BY t.changed_at DESC LIMIT ${LIST_MAX}`,
-    [userId]
+      WHERE t.user_id = ? AND t.hidden = 0 AND ${where}`, [userId, ...params]
   );
-  return { trades: rows.map(row => shown(row, row)) };
+  const standing = await read(`NOT ${OVER} ORDER BY t.changed_at DESC`);
+  const over = await read(`${OVER} ORDER BY t.changed_at DESC LIMIT ?`, some + 1);
+  const rows = [...standing, ...over.slice(0, some)].sort((a, b) => b.changed_at - a.changed_at);
+  return { trades: rows.map(row => shown(row, row)), more: over.length > some };
 }
 
 const markSeen = (userId, upTo) => db.run(`UPDATE friend_trades SET news = 0 WHERE user_id = ? AND news = 1 AND changed_at <= ?`, [userId, upTo]);

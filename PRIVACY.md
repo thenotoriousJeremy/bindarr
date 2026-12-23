@@ -112,6 +112,9 @@ developer or any central service.
   somebody else runs. Bindarr deletes it there after 90 days, and sooner if you
   take it back or remove the friend. That happens the next time the two are in
   contact, and you rely on their server to do it.
+- **Trades** are kept on both sides until each of you clears them, or one of you
+  removes the other. Cleared ones are deleted 90 days after they last changed,
+  once neither side has anything left to do.
 
 ### In your browser
 

@@ -147,7 +147,8 @@ function SwapDialog({ trade, onDone, onClose, showToast }) {
 export default function Trades({ active, act, onBlock, onVisit, onCounter, onUpdate, showToast }) {
   const { t } = useT();
   const { news } = useFriendsStatus();
-  const { data, error, refetch } = useApi('/api/friends/trades', undefined, { enabled: active, deps: [news] });
+  const [finished, setFinished] = useState(0);   // how many finished ones to ask for, once more are wanted
+  const { data, error, refetch } = useApi(`/api/friends/trades${finished ? `?finished=${finished}` : ''}`, undefined, { enabled: active, deps: [news] });
   const [answering, setAnswering] = useState(null);
   const [swapping, setSwapping] = useState(null);
   const trades = data?.trades;
@@ -183,6 +184,7 @@ export default function Trades({ active, act, onBlock, onVisit, onCounter, onUpd
         <section key={key} className="friend-trades">
           <h3 className="friend-group">{t(`friends.trade.group.${key}`)}</h3>
           {list.map(trade => <Trade key={trade.id} trade={trade} act={does} onAnswer={setAnswering} onSwap={setSwapping} onBlock={onBlock} onVisit={onVisit} />)}
+          {key === 'over' && data.more && <button type="button" className="btn btn-secondary friend-older" onClick={() => setFinished(list.length + 50)}>{t('transfer.loadMore')}</button>}
           {key === 'over' && <button type="button" className="btn btn-secondary friend-older" onClick={clear}>{t('friends.trade.clear')}</button>}
         </section>
       ))}
