@@ -262,7 +262,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
   const body = { fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.55, margin: 0 };
   const input = {
     width: '100%', padding: '0.45rem 0.6rem', fontSize: '0.78rem',
-    background: 'rgba(255,255,255,0.06)', border: '1px solid var(--border-glass)',
+    background: 'var(--surface-1)', border: '1px solid var(--border-glass)',
     borderRadius: 'var(--radius-sm)', color: 'var(--text-strong)',
   };
   const row = {
@@ -270,7 +270,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
     padding: '0.5rem 0.7rem', borderRadius: 'var(--radius-sm)',
     border: '1px solid var(--border-glass)', background: 'var(--surface-1)',
   };
-  const link = { color: 'var(--accent-red)', textDecoration: 'underline' };
+  const link = { color: 'var(--accent-blue)', textDecoration: 'underline' };
   const A = ({ href, children }) => (
     <a href={href} target="_blank" rel="noreferrer noopener" style={link}>{children}</a>
   );
@@ -302,7 +302,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
     return (
       <div style={{ marginTop: '0.4rem' }}>
         <div style={{ height: 6, borderRadius: 3, background: 'var(--surface-3)', overflow: 'hidden' }}>
-          <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent-red)', transition: 'width 0.3s' }} />
+          <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent-blue)', transition: 'width 0.3s' }} />
         </div>
         <div style={{ ...body, fontSize: '0.72rem', marginTop: '0.25rem' }}>
           {t(dl.phase === 'done' ? 'setup.scan.installing' : 'setup.scan.downloading', {
@@ -317,13 +317,13 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
   // bar just vanishes and the row still reads "Not installed" with no reason why.
   const failed = engine?.last?.phase === 'error' ? engine.last : null;
   const Failure = ({ what }) => (failed?.what === what ? (
-    <p style={{ fontSize: '0.72rem', color: '#f87171', margin: '0.35rem 0 0' }}>
+    <p style={{ fontSize: '0.72rem', color: 'var(--accent-red)', margin: '0.35rem 0 0' }}>
       {t('setup.scan.failed', { message: failed.message })}
     </p>
   ) : null);
 
   const Status = ({ present }) => (
-    <span style={{ fontSize: '0.74rem', color: present ? 'var(--type-grass)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
+    <span style={{ fontSize: '0.74rem', color: present ? 'var(--accent-green)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
       {present ? <><Check size={13} /> {t('setup.scan.installed')}</> : t('setup.scan.notInstalled')}
     </span>
   );
@@ -436,7 +436,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
               has to be built locally; say so rather than leaving it absent. */}
           {engine && GAMES.filter(g => shownGames.includes(g.value) && g.features?.scan
             && !(engine?.catalogs || []).some(c => c.game === g.value)).map(g => (
-            <div key={g.value} style={{ ...row, opacity: 0.9, background: 'rgba(255,255,255,0.03)' }}>
+            <div key={g.value} style={{ ...row, opacity: 0.9, background: 'var(--surface-1)' }}>
               <div style={{ minWidth: 0 }}>
                 <span style={{ fontSize: '0.76rem', color: 'var(--text-strong)' }}>
                   {gameLabel(g.value)}
@@ -608,7 +608,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
             {STEPS.map((s, i) => (
               <div key={s} title={t(`setup.step.${s}`)} style={{
                 width: i === step ? 20 : 8, height: 8, borderRadius: 4,
-                background: i === step ? 'var(--accent-red)' : i < step ? 'var(--type-grass)' : 'var(--surface-3)',
+                background: i === step ? 'var(--accent-blue)' : i < step ? 'var(--accent-green)' : 'var(--surface-3)',
                 transition: 'width 0.15s',
               }} />
             ))}

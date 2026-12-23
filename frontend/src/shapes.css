@@ -1,0 +1,457 @@
+/* How the looks draw the app: the header, the tabs, panels, buttons and fields, and what a
+   card is mounted on, from the values in looks.css. Loaded last, over the page styles.
+   At the end is what only one look does. */
+
+/* ---------------------------------------------------------------- whose ink */
+
+/* What is written on a panel, in the search box or on a mounted card takes the ink of
+   what it lies on, not the page's. Whatever is drawn on --bg-secondary belongs here. */
+:is(
+  .glass-panel, .modal-dialog, .header-menu, .menu-popup, .finder-panel, .add-sheet, .card-panel--beside,
+  .add-card-dialog, .cards-dialog, .copy-form, .table-columns, .chart-tip, .set-picker-list, .card-face-menu, .kebab-dropdown,
+  .sub-nav-tabs, .page-header, .scan-sheet, .scan-tray, .which-card, .camera-panel, .tcg-card-inner, .settings-nav-toggle,
+  .friend-post, .friend-dialog, .friend-panel, .friend-row, .pick-box, .recharts-default-tooltip, .find-tile,
+  [style*="--bg-secondary"], [style*="--bg-glass"]
+) {
+  --text-primary: var(--panel-ink);
+  --text-strong: var(--panel-ink);
+  --text-secondary: var(--panel-ink-2);
+  --text-muted: var(--panel-ink-2);
+  --accent-red: var(--panel-accent-red);
+  --accent-blue: var(--panel-accent-blue);
+  --accent-yellow: var(--panel-accent-yellow);
+  --accent-green: var(--panel-accent-green);
+  --text-on-accent: var(--panel-text-on-accent);
+  --on-blue: var(--panel-on-blue);
+  --on-green: var(--panel-on-green);
+  --focus-ring: var(--panel-accent-blue);
+  --surface-1: var(--panel-surface-1);
+  --surface-2: var(--panel-surface-2);
+  --surface-3: var(--panel-surface-3);
+  --border-glass: var(--panel-edge);
+  color: var(--text-primary);
+}
+
+.btn-secondary { color: var(--btn2-ink); }
+
+.app-header {
+  --text-primary: var(--head-ink);
+  --text-strong: var(--head-ink);
+  --text-secondary: var(--head-ink);
+  --border-glass-hover: var(--head-ink);
+  --focus-ring: var(--head-ink);
+}
+
+.find-tile {
+  --text-primary: var(--tile-ink);
+  --text-secondary: var(--tile-ink-2);
+}
+
+/* ---------------------------------------------------------------- the top */
+
+.app-header {
+  border-bottom: var(--head-line);
+  background: var(--head-bg);
+  box-shadow: var(--head-shadow);
+  color: var(--head-ink);
+}
+
+.logo-text {
+  color: var(--head-ink);
+}
+
+.app-header--main .account-button {
+  background: none;
+}
+
+.finder-box {
+  --text-primary: var(--field-ink);
+  --text-secondary: var(--field-hint);
+  --border-glass-hover: var(--field-hint);
+  --focus-ring: var(--field-ink);
+  background: var(--field-fill);
+  border: var(--field-line);
+  border-radius: var(--field-radius);
+  box-shadow: var(--field-shadow);
+}
+
+/* The small ones beside a list's name. */
+.find-sort select,
+.finder-printings-head select {
+  border: var(--chip-line);
+  border-radius: var(--field-radius);
+  background: var(--field-fill);
+  color: var(--field-ink);
+}
+
+.nav-tab {
+  color: var(--nav-ink);
+  font-family: var(--tab-font);
+  font-weight: var(--tab-weight);
+  text-transform: var(--tab-case);
+}
+
+@media (min-width: 769px) {
+  .app-container {
+    padding-top: 0;
+  }
+
+  .app-header {
+    margin: 0 -2rem 1.5rem;
+    padding: 0.75rem 2rem;
+  }
+
+  .app-header--main {
+    margin-bottom: 0;
+  }
+
+  .nav-tabs {
+    align-self: stretch;
+    gap: 0;
+    max-width: none;
+    margin: 0 -2rem 1.5rem;
+    padding: 0 2rem;
+    border-bottom: var(--nav-line);
+    background: var(--nav-bg);
+  }
+
+  .nav-tab {
+    height: var(--tab-height);
+    padding: 0 var(--tab-pad);
+    border: 0;
+    border-right: var(--tab-edge);
+    border-radius: var(--tab-radius);
+    font-size: var(--tab-size);
+  }
+
+  .nav-tab.active {
+    background: var(--tab-on-bg);
+    box-shadow: var(--tab-on-glow);
+    color: var(--tab-on-ink);
+    clip-path: var(--tab-clip);
+  }
+
+  @media (hover: hover) {
+    .nav-tab:not(.active):hover {
+      background: none;
+      color: var(--nav-ink);
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 0.35em;
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .app-header {
+    padding-bottom: 0.6rem !important;
+    margin-bottom: 0.75rem !important;
+  }
+
+  .nav-tabs {
+    border-top: var(--nav-line);
+    border-bottom: 0;
+    background: var(--nav-bg);
+  }
+
+  .nav-tab,
+  .nav-tab.active {
+    color: var(--nav-ink);
+    font-size: 0.78rem;
+  }
+
+  .nav-tab-icon {
+    border-radius: var(--btn-radius);
+  }
+
+  .nav-tab.active .nav-tab-icon {
+    background: var(--tab-on-bg);
+    box-shadow: none;
+    color: var(--tab-on-ink);
+  }
+}
+
+/* ---------------------------------------------------------------- pressed */
+
+.finder-chip,
+.find-pick {
+  border: var(--chip-line);
+  border-radius: var(--chip-radius);
+  background: var(--chip-fill);
+  box-shadow: var(--chip-shadow);
+  color: var(--chip-ink);
+}
+
+.finder-chip[aria-pressed="true"],
+.finder-tool[aria-pressed="true"] {
+  border: var(--chip-on-line);
+  background: var(--chip-on-fill);
+  box-shadow: var(--chip-on-shadow);
+  color: var(--chip-on-ink);
+}
+
+/* How many, or what kind, beside the chip's own word. */
+.finder-chip > span {
+  color: inherit;
+}
+
+@media (hover: hover) {
+  .finder-chip:hover {
+    background: var(--chip-fill);
+    filter: brightness(1.06);
+  }
+
+  .finder-chip[aria-pressed="true"]:hover {
+    background: var(--chip-on-fill);
+  }
+}
+
+.cards-entry {
+  border-radius: var(--side-radius);
+}
+
+.cards-entry[aria-current] {
+  border-color: transparent;
+  background: var(--side-on-bg);
+  box-shadow: none;
+  color: var(--side-on-ink);
+}
+
+.cards-entry[aria-current] :is(svg, .cards-entry-n) {
+  color: inherit;
+}
+
+/* ---------------------------------------------------------------- a card's mount */
+
+.find-tile {
+  padding: var(--tile-pad);
+  border: var(--tile-line);
+  border-radius: var(--tile-radius);
+  background: var(--tile-fill);
+  box-shadow: var(--tile-shadow);
+}
+
+.find-results--pictures,
+.card-grid {
+  gap: 1.35rem 1.25rem;
+}
+
+.find-tile > b,
+.find-tile-open > b {
+  font-family: var(--tile-font, inherit);
+  font-weight: var(--tile-weight, 700);
+  text-transform: var(--tile-case, none);
+}
+
+.find-tile:is(.is-picked, .is-open) {
+  border-color: var(--tile-edge, var(--focus-ring));
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+  box-shadow: var(--tile-shadow);
+}
+
+.copy-tile-n {
+  border-color: transparent;
+  border-radius: var(--badge-radius, 999px);
+  background: var(--badge-bg);
+  color: var(--badge-ink);
+}
+
+@media (max-width: 768px) {
+  .set-tile {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    --text-primary: inherit;
+  }
+
+  .find-results--pictures,
+  .card-grid {
+    gap: 1rem;
+  }
+}
+
+/* ---------------------------------------------------------------- one look's own */
+
+@media (min-width: 769px) {
+  :root[data-theme="pokemon"] .nav-tabs { padding-block: 7px; }
+}
+
+:root[data-theme="pokemon"] .copy-tile-n { border: 2.5px solid #1b2233; }
+:root[data-theme="pokemon"] .account-button { border-width: 2.5px; }
+
+:root[data-theme="mtg"] {
+  --tile-font: var(--font-head);
+  --badge-radius: 2px;
+}
+
+:root[data-theme="mtg"] .find-tile img { box-shadow: 0 1px 4px rgba(60, 40, 10, 0.4); }
+/* The price at the end of a dotted line. */
+:root[data-theme="mtg"] .find-tile-line { align-items: baseline; }
+
+:root[data-theme="mtg"] .find-tile-line::before {
+  content: '';
+  flex: 1 1 6px;
+  order: 1;
+  border-bottom: 2px dotted #a98f60;
+  transform: translateY(-3px);
+}
+
+:root[data-theme="mtg"] .find-tile-line > b { order: 2; }
+
+:root[data-theme="lorcana"] {
+  --tile-font: var(--font-head);
+  --tile-weight: 400;
+}
+
+:root[data-theme="lorcana"] .find-tile > b,
+:root[data-theme="lorcana"] .find-tile-open > b { color: #f0d596; }
+:root[data-theme="lorcana"] :is(.find-tile, .find-tile-open) { text-align: center; }
+:root[data-theme="lorcana"] .find-tile-line { justify-content: center; }
+
+:root[data-theme="lorcana"] .copy-tile-n {
+  top: -15px;
+  right: 50%;
+  border: 3px solid #1b1440;
+  transform: translateX(50%);
+}
+
+:root[data-theme="riftbound"] {
+  --tile-font: var(--font-head);
+  --tile-case: uppercase;
+}
+
+/* Set into a panel, which has the color they have on the page. */
+:root[data-theme="riftbound"] :is(.glass-panel, .modal-dialog, .add-sheet, .card-panel--beside, .copy-form, .header-menu, .finder-panel) {
+  --field-fill: linear-gradient(135deg, transparent 11px, #0b343a 11.5px) top left / 51% 100% no-repeat, linear-gradient(-45deg, transparent 11px, #0b343a 11.5px) bottom right / 51% 100% no-repeat;
+  --btn2-fill: linear-gradient(135deg, transparent 9px, #0b343a 9.5px) top left / 51% 100% no-repeat, linear-gradient(-45deg, transparent 9px, #0b343a 9.5px) bottom right / 51% 100% no-repeat;
+  --chip-fill: linear-gradient(135deg, transparent 7px, #0b343a 7.5px) top left / 51% 100% no-repeat, linear-gradient(-45deg, transparent 7px, #0b343a 7.5px) bottom right / 51% 100% no-repeat;
+}
+
+:root[data-theme="riftbound"] .find-tile-line > b { color: #ffb547; }
+:root[data-theme="riftbound"] .copy-tile-n {
+  top: 0;
+  right: 0;
+  border: 0;
+  border-radius: 0;
+  clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%);
+}
+
+:root[data-theme="yugioh"] {
+  --tile-font: var(--font-head);
+  --badge-radius: 0;
+}
+
+:root[data-theme="yugioh"] .find-tile img { box-shadow: 0 0 0 2px rgba(84, 54, 12, 0.55); }
+:root[data-theme="yugioh"] .copy-tile-n { top: 4px; right: 4px; border: 2px solid #c79a3b; }
+
+:root[data-theme="onepiece"] {
+  --tile-font: var(--font-head);
+  --tile-weight: 400;
+  --tile-case: uppercase;
+}
+
+:root[data-theme="onepiece"] :is(.find-tile, .find-tile-open) { text-align: center; }
+:root[data-theme="onepiece"] .find-tile img { border: 2px solid #3b2411; }
+:root[data-theme="onepiece"] .find-tile-line { margin-top: 0.2rem; padding-top: 0.2rem; border-top: 2px solid #3b2411; }
+:root[data-theme="onepiece"] .copy-tile-n { border: 2px solid #3b2411; }
+
+:root[data-theme="digimon"] { --badge-radius: 0; }
+
+:root[data-theme="fab"] {
+  --tile-font: var(--font-head);
+  --tile-weight: 400;
+  --tile-case: uppercase;
+  --badge-radius: 0;
+}
+
+:root[data-theme="fab"] .find-tile :is(.copy-tile-picture, .find-tile-open > img) { border-radius: 0; }
+:root[data-theme="fab"] .copy-tile > :not(.copy-tile-picture, .copy-tile-n, .pick-box),
+:root[data-theme="fab"] .find-tile-open > :not(img),
+:root[data-theme="fab"] .find-tile-act { margin-inline: 11px; width: auto; }
+:root[data-theme="fab"] .find-tile-line > b { padding: 0 7px; background: #fbf1e3; color: #0f0909; }
+:root[data-theme="fab"] .copy-tile-n { top: 0; right: 0; border: 0; font-family: var(--font-head); font-size: 1.15rem; font-weight: 400; }
+
+:root[data-theme="swu"] { --badge-radius: 0; --tile-weight: 400; }
+:root[data-theme="swu"] .find-tile-line,
+:root[data-theme="swu"] .copy-tile-set { font-family: 'B612 Mono', 'Courier New', monospace; }
+:root[data-theme="swu"] .find-tile-line > b { color: #ffc247; }
+
+:root[data-theme="gundam"] { --badge-radius: 50%; }
+/* The strip across the top, as on the box. */
+:root[data-theme="gundam"] .app-header {
+  background: linear-gradient(90deg, #1b4fb3 0 58%, #c92a2a 58% 76%, #f2c018 76% 84%, #131c26 84%) top / 100% 7px no-repeat, #fff;
+}
+
+:root[data-theme="gundam"] .find-tile-line { margin-top: 0.25rem; padding-top: 0.3rem; border-top: 1.5px solid #131c26; font-family: 'IBM Plex Mono', 'Courier New', monospace; }
+:root[data-theme="gundam"] .copy-tile-n { top: -12px; right: -10px; border: 1.5px solid #131c26; }
+
+/* The rail of colored bars down the side, and a name on a bar of its own. */
+:root[data-theme="lcars"] { --tile-case: uppercase; }
+
+:root[data-theme="lcars"] .find-tile > b,
+:root[data-theme="lcars"] .find-tile-open > b {
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  background: var(--rail);
+  color: #000;
+}
+
+:root[data-theme="lcars"] :is(.nav-tab, .find-tile, .virtual-cell) { --rail: #cc99cc; }
+:root[data-theme="lcars"] :is(.nav-tab, .find-tile):nth-child(4n + 2) { --rail: #ffcc66; }
+:root[data-theme="lcars"] :is(.nav-tab, .find-tile):nth-child(4n + 3) { --rail: #9999ff; }
+:root[data-theme="lcars"] :is(.nav-tab, .find-tile):nth-child(4n) { --rail: #ff9966; }
+
+:root[data-theme="lcars"] .nav-tab { background: var(--rail); color: #000; }
+:root[data-theme="lcars"] .nav-tab.active { background: #fff; }
+:root[data-theme="lcars"] .nav-tabs { gap: 5px; background: #000; }
+:root[data-theme="lcars"] :is(h1, h2, h3) { color: #ff9900; }
+
+@media (max-width: 768px) {
+  :root[data-theme="lcars"] .nav-tab { font-size: 0.72rem; }
+  :root[data-theme="lcars"] .nav-tab:first-child { border-radius: 999px 0 0 999px; }
+  :root[data-theme="lcars"] .nav-tab:last-child { border-radius: 0 999px 999px 0; }
+  :root[data-theme="lcars"] .nav-tab.active .nav-tab-icon { background: none; color: #000; }
+  /* The plain looks underline the open tab, which a phone's bar has no room for. */
+  :root:is([data-theme="light"], [data-theme="dark"], [data-theme="lorcana"]) .nav-tab.active .nav-tab-icon {
+    background: var(--side-on-bg);
+    color: var(--side-on-ink);
+  }
+}
+
+@media (min-width: 1024px) {
+  :root[data-theme="lcars"] .app-container { padding-left: 212px; }
+  :root[data-theme="lcars"] .app-header--main { margin-left: 0; padding-left: 0; }
+
+  :root[data-theme="lcars"] .nav-tabs {
+    position: fixed;
+    inset: 14px auto 14px 14px;
+    z-index: 901;
+    flex-direction: column;
+    width: 168px;
+    margin: 0;
+    padding: 118px 0 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 72px 0 0 72px;
+    background: linear-gradient(#ff9900 113px, #000 113px);
+  }
+
+  /* The rest of the rail, under the last tab. */
+  :root[data-theme="lcars"] .nav-tabs::after {
+    content: '';
+    flex: 1;
+    background: #9999ff;
+  }
+
+  :root[data-theme="lcars"] .nav-tab {
+    flex: 0 1 52px;
+    align-items: flex-end;
+    justify-content: flex-end;
+    height: auto;
+    min-height: 34px;
+    padding: 0 0.85rem 0.35rem;
+  }
+}

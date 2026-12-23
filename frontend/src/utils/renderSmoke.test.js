@@ -150,7 +150,7 @@ test('the name at the top is the game, and the app\'s own when there is only one
   assert.match(await inGame('mtg', [], header), /<button[^>]*class="game-button"[^>]*aria-label="Game: Magic\. Change game"[^>]*aria-haspopup="menu"/);
   assert.match(await inGame('', [], header), /aria-label="Game: All games\. Change game"/);
   const one = await inGame('pokemon', ['mtg', 'lorcana', 'riftbound'], header);
-  assert.match(one, /class="logo-text">Bind<span>arr<\/span>/);
+  assert.match(one, /class="logo-text">Bindarr/);
   assert.doesNotMatch(one, /game-button/);
 });
 

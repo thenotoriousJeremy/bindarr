@@ -105,13 +105,6 @@ function SharedCollection({ shareToken }) {
   const [activeCard, setActiveCard] = useState(null);
 
   useEffect(() => {
-    const urlTheme = new URLSearchParams(window.location.search).get('theme');
-    if (urlTheme) {
-      document.documentElement.setAttribute('data-theme', urlTheme);
-    }
-  }, []);
-
-  useEffect(() => {
     const fetchSharedData = async () => {
       try {
         setLoading(true);
@@ -204,7 +197,7 @@ function SharedCollection({ shareToken }) {
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{error}</p>
           <a href="/" style={{
             display: 'inline-block', marginTop: '1.5rem', padding: '0.5rem 1.5rem',
-            backgroundColor: 'var(--accent-red)', color: 'var(--text-strong)',
+            backgroundColor: 'var(--accent-blue)', color: 'var(--on-blue)',
             textDecoration: 'none', fontWeight: 700, borderRadius: 'var(--radius-sm)', boxShadow: 'var(--shadow-accent)'
           }}>
             {t('shared.goToBindarr')}
@@ -256,10 +249,10 @@ function SharedCollection({ shareToken }) {
   return (
     <div className="app-container" style={{ paddingBottom: '3rem' }}>
       {/* Header */}
-      <header className="app-header" style={{ marginBottom: '1.5rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border-glass)' }}>
+      <header className="app-header">
         <div className="logo-section">
           <div className="logo-icon"><Logo /></div>
-          <h1 className="logo-text">Bind<span>arr</span></h1>
+          <h1 className="logo-text">Bindarr</h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
           <Sparkles size={14} style={{ color: 'var(--accent-yellow)' }} />
@@ -477,7 +470,7 @@ function SharedCollection({ shareToken }) {
                 </div>
                 {shareLocations && activeCard.location && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', marginTop: '0.25rem' }}>
-                    <MapPin size={13} style={{ color: 'var(--accent-red)' }} />
+                    <MapPin size={13} style={{ color: 'var(--accent-blue)' }} />
                     <span style={{ color: 'var(--text-muted)' }}>{t('inspector.locationLabel')}</span> <span style={{ color: 'var(--text-strong)' }}>{activeCard.location}</span>
                   </div>
                 )}

@@ -59,6 +59,16 @@ async function main() {
 
   assert.strictEqual(await me(alice), null, 'never chosen');
 
+  // The look: a whole choice, of looks there are.
+  const look = { mode: 'game', plain: 'device', one: 'lcars', games: { mtg: 'dark' } };
+  assert.strictEqual((await save(alice, { look })).status, 200);
+  assert.deepStrictEqual((await me(alice)).look, look);
+  for (const bad of ['dark', { mode: 'x' }, { ...look, one: 'nope' }, { ...look, plain: 'grey' }, { ...look, games: { mtg: 'nope' } }, { ...look, games: { chess: 'dark' } }]) {
+    assert.strictEqual((await save(alice, { look: bad })).status, 400, JSON.stringify(bad));
+  }
+  await save(alice, null);
+  assert.strictEqual(await me(alice), null, 'reset');
+
   // Merged per key: saving one setting keeps the others.
   let r = await save(alice, { hidden_games: ['mtg', 'mtg'], shown_games: ['onepiece', 'riftbound'], default_game: 'onepiece' });
   assert.strictEqual(r.status, 200, JSON.stringify(r.json));

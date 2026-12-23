@@ -13,7 +13,7 @@ export function SharedSetBars({ data }) {
     <BarChart
       items={data.map(set => ({ name: set.name, label: set.name, value: set.value }))}
       label={t('dash.value')}
-      color="var(--accent-red)"
+      color="var(--accent-blue)"
       format={(v) => `$${formatPrice(v)}`}
       horizontal
     />

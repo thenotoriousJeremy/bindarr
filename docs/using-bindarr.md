@@ -199,7 +199,9 @@ A trade can hold cards of several games: the pickers show those of the game you'
 
 ## Settings
 
-**Preferences** (language, tabs, theme, currency, card types) come first. The list of sections beside the page, or the **Sections** button on a phone, jumps to the rest, and each has its own address, for example `/settings#backup`.
+**Look** comes first. Every game has a look of its own, and Bindarr changes to it with the game you're in: **Match the game**. Any game can have another game's look, or a plain one. **Keep it plain** is light, dark or like your device, with a touch of the game's color, and **One look for all** is one of the thirteen, whichever game you're in. All games is always plain, unless you chose one look for all. The look follows your account. The size of the text, **Less movement** and the language are below it, and belong to the device.
+
+**Games** and **Prices** (the currency, and how cards are valued) come next. The list of sections beside the page, or the **Sections** button on a phone, jumps to the rest, and each has its own address, for example `/settings#backup`.
 
 ## Friends
 

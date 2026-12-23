@@ -59,7 +59,7 @@
 .pick-box.on {
   border-color: var(--focus-ring);
   background: var(--focus-ring);
-  color: #fff;
+  color: var(--on-blue);
 }
 
 .set-tile .pick-box {
@@ -82,9 +82,9 @@
   transform: translateX(-50%);
   border: 1px solid var(--border-glass-hover);
   border-radius: 14px;
-  background: #1c2233;
+  background: var(--text-primary);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-  color: #fff;
+  color: var(--bg-primary);
   font-size: 0.92rem;
   white-space: nowrap;
 }
@@ -110,6 +110,7 @@
 
 .pick-bar > button.is-solid {
   background: var(--accent-red);
+  color: var(--text-on-accent);
 }
 
 .pick-bar > button:disabled {
@@ -118,14 +119,14 @@
 }
 
 .pick-bar > button:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid currentColor;
   outline-offset: -2px;
 }
 
 @media (hover: hover) {
   .pick-bar > button:not(:disabled, .is-solid):hover,
   .pick-bar > button[aria-expanded="true"] {
-    background: rgba(255, 255, 255, 0.14);
+    background: rgba(128, 128, 128, 0.35);
   }
 }
 
@@ -253,7 +254,7 @@
   border: 2px solid var(--bg-primary);
   border-radius: 999px;
   background: var(--accent-blue);
-  color: #fff;
+  color: var(--on-blue);
   font-size: 0.82rem;
   font-weight: 800;
   text-align: center;

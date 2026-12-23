@@ -1,30 +1,9 @@
+/* What no look changes. The colors, the type and the shapes are looks.css and shapes.css,
+   whose names (--bg-*, --text-*, --accent-*, --surface-*, --radius-*) every other file uses. */
 :root {
-  --font-main: 'Outfit', system-ui, -apple-system, sans-serif;
-  
-  /* Theme Colors: Sleek Dark Cyberpunk Pokédex */
-  --bg-primary: #0a0f1d;
-  --bg-secondary: #131b2e;
-  --bg-glass: rgba(20, 28, 47, 0.65);
-  --border-glass: rgba(255, 255, 255, 0.07);
-  --border-glass-hover: rgba(255, 255, 255, 0.15);
-  /* Several views (the sealed-product ones among them) ask for this name; it is
-     the same quiet divider, so it follows each theme's --border-glass. */
+  /* The same quiet divider under another name. */
   --border-subtle: var(--border-glass);
-
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #78869a;
-  
-  --accent-red: #ff4747;
-  --accent-red-glow: rgba(255, 71, 71, 0.4);
-  --accent-blue: #3b82f6;
-  --accent-blue-glow: rgba(59, 130, 246, 0.4);
-  --accent-yellow: #eab308;
-  --accent-yellow-glow: rgba(234, 179, 8, 0.4);
-  /* Success / "goes here": drop targets, ✓ badges, pull-from-here borders. The
-     light theme inherits this one, as it does the other accents. */
-  --accent-green: #22c55e;
-  --accent-green-glow: rgba(34, 197, 94, 0.4);
+  --focus-ring: var(--accent-blue);
 
   /* Pokémon Type Colors for Visual Coding */
   --type-grass: #4ade80;
@@ -41,42 +20,13 @@
   /* The rare tier on the box map's rarity lane: the rare badge's silver. */
   --strip-rare: #e2e8f0;
 
-  /* Semantic surface/foreground tokens. These back the values components used
-     to hardcode (#fff text, white overlay fills, dark input bg) so themes can
-     re-map them. Dark theme keeps the original literals, so dark is unchanged. */
-  --text-strong: #fff;                    /* strongest foreground on panels */
-  --text-on-accent: #fff;                 /* text/icons on saturated buttons */
-  --focus-ring: var(--accent-blue);       /* keyboard focus outline, every theme */
-  --surface-1: rgba(255, 255, 255, 0.03); /* faint fill */
-  --surface-2: rgba(255, 255, 255, 0.05); /* hover fill */
-  --surface-3: rgba(255, 255, 255, 0.08); /* raised chip */
-  --input-bg: rgba(15, 23, 42, 0.6);
-  --input-bg-focus: rgba(15, 23, 42, 0.85);
-  --bg-gradient:
-    radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.15) 0px, transparent 50%),
-    radial-gradient(at 100% 100%, rgba(239, 68, 68, 0.1) 0px, transparent 50%),
-    radial-gradient(at 50% 50%, rgba(20, 28, 47, 0.95) 0px, var(--bg-primary) 100%);
-
-  --logo-cover: #ff4747;
-  --logo-spine: #c92f2f;
-  --logo-page-left: #ffd0d0;
-  --logo-page-right: #ffffff;
-  --logo-ring-stroke: #111111;
-  --logo-ring-inner: #ffffff;
-
-  /* Shadows and Transitions */
-  --shadow-glow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-  --shadow-accent: 0 0 15px var(--accent-red-glow);
-  --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  --radius-sm: 8px;
-  --radius-md: 16px;
-  --radius-lg: 24px;
-
-  /* The open tab, in the menu and wherever else there are tabs. */
-  --tab-on-bg: var(--bg-secondary);
-  --tab-on-ink: var(--text-primary);
-  --tab-on-edge: var(--border-glass-hover);
-  --tab-on-glow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  /* Round what just happened, or where a card goes. */
+  --accent-red-glow: rgba(239, 68, 68, 0.4);
+  --accent-blue-glow: rgba(59, 130, 246, 0.4);
+  --accent-yellow-glow: rgba(234, 179, 8, 0.45);
+  --accent-green-glow: rgba(34, 197, 94, 0.4);
+  --shadow-accent: none;
+  --transition-smooth: all 0.2s ease;
 
   /* Dialogs (.modal-overlay): above the pinned phone tab bar (1000) and the
      sticky header (900), below the toast (2000). A dialog opened from another
@@ -85,724 +35,6 @@
   --overlay-backdrop: rgba(0, 0, 0, 0.7);
 
   --overlay-backdrop-camera: rgba(0, 0, 0, 0.85);
-
-  /* Settings' on/off switches (.switch-slider): the track while off, and the
-     knob. On, the track is --type-grass. */
-  --switch-track-off: #334155;
-  --switch-knob: #fff;
-}
-
-/* ------------------------------------------------------------------ THEMES */
-/* Themes only re-map the tokens above; layout/structure is shared. Set via
-   document.documentElement.dataset.theme (see index.html init + Settings). */
-
-/* Light */
-:root[data-theme="light"] {
-  --bg-primary: #eef2f7;
-  --bg-secondary: #ffffff;
-  --bg-glass: rgba(255, 255, 255, 0.75);
-  --border-glass: rgba(15, 23, 42, 0.1);
-  --border-glass-hover: rgba(15, 23, 42, 0.22);
-
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #5f6e84;
-  --text-strong: #0f172a;
-  --text-on-accent: #ffffff;
-  /* The rare badge's silver all but vanishes on white. */
-  --strip-rare: #64748b;
-
-  --logo-cover: #ef4444;
-  --logo-spine: #dc2626;
-  --logo-page-left: #fee2e2;
-  --logo-page-right: #ffffff;
-  --logo-ring-stroke: #1e293b;
-  --logo-ring-inner: #ffffff;
-
-  --surface-1: rgba(15, 23, 42, 0.03);
-  --surface-2: rgba(15, 23, 42, 0.06);
-  --surface-3: rgba(15, 23, 42, 0.09);
-  --input-bg: rgba(15, 23, 42, 0.04);
-  --input-bg-focus: rgba(15, 23, 42, 0.07);
-
-  --shadow-glow: 0 8px 32px 0 rgba(15, 23, 42, 0.12);
-  --bg-gradient:
-    radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.1) 0px, transparent 50%),
-    radial-gradient(at 100% 100%, rgba(239, 68, 68, 0.07) 0px, transparent 50%),
-    radial-gradient(at 50% 50%, #ffffff 0px, var(--bg-primary) 100%);
-}
-
-/* Pokémon (Pokédex) — classic red handheld vibe with electric yellow and cyan sensor accents */
-:root[data-theme="pokemon"] {
-  --font-main: 'Chakra Petch', system-ui, sans-serif;
-
-  --bg-primary: #0f070b;
-  --bg-secondary: #1a0c13;
-  --bg-glass: rgba(26, 12, 19, 0.82);
-  --border-glass: rgba(239, 68, 68, 0.28);
-  --border-glass-hover: #ef4444;
-
-  --text-primary: #fdf2f4;
-  --text-secondary: #c99ea8;
-  --text-muted: #96747e;
-  --text-strong: #ffffff;
-  --text-on-accent: #ffffff;
-
-  --accent-red: #ef4444;
-  --accent-red-glow: rgba(239, 68, 68, 0.5);
-  --accent-blue: #38bdf8;
-  --accent-blue-glow: rgba(56, 189, 248, 0.5);
-  --accent-yellow: #facc15;
-  --accent-yellow-glow: rgba(250, 204, 21, 0.5);
-  --accent-green: #4ade80;
-  --accent-green-glow: rgba(74, 222, 128, 0.5);
-
-  --logo-cover: #ef4444;
-  --logo-spine: #b91c1c;
-  --logo-page-left: #fee2e2;
-  --logo-page-right: #ffffff;
-  --logo-ring-stroke: #18181b;
-  --logo-ring-inner: #38bdf8;
-
-  --surface-1: rgba(239, 68, 68, 0.05);
-  --surface-2: rgba(239, 68, 68, 0.09);
-  --surface-3: rgba(239, 68, 68, 0.15);
-  --input-bg: rgba(15, 7, 11, 0.75);
-  --input-bg-focus: rgba(26, 12, 19, 0.95);
-
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 22px;
-
-  --shadow-glow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
-  --bg-gradient:
-    radial-gradient(circle at 10% 10%, rgba(239, 68, 68, 0.2) 0px, transparent 45%),
-    radial-gradient(circle at 90% 90%, rgba(56, 189, 248, 0.15) 0px, transparent 45%),
-    radial-gradient(circle at 50% 50%, rgba(26, 12, 19, 0.95) 0px, var(--bg-primary) 100%);
-}
-
-:root[data-theme="pokemon"] .logo-icon svg,
-:root[data-theme="pokemon"] .logo-icon img {
-  filter: drop-shadow(0 0 12px rgba(239, 68, 68, 0.6));
-}
-
-:root[data-theme="pokemon"] .logo-text {
-  font-family: 'Righteous', 'Chakra Petch', cursive, sans-serif;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  background: linear-gradient(135deg, #fee2e2 35%, #ef4444 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-:root[data-theme="pokemon"] .logo-text span {
-  color: #38bdf8;
-  -webkit-text-fill-color: #38bdf8;
-  text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
-}
-
-:root[data-theme="pokemon"] h1,
-:root[data-theme="pokemon"] h2,
-:root[data-theme="pokemon"] h3,
-:root[data-theme="pokemon"] h4 {
-  font-family: 'Righteous', 'Chakra Petch', var(--font-main);
-  letter-spacing: 0.04em;
-  text-shadow: 0 0 12px rgba(239, 68, 68, 0.35);
-}
-
-:root[data-theme="pokemon"] .chart-title::before {
-  background: linear-gradient(180deg, #ef4444 0%, #38bdf8 100%);
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
-}
-
-:root[data-theme="pokemon"] select,
-:root[data-theme="pokemon"] .select-control {
-  -webkit-appearance: none;
-  appearance: none;
-  -moz-appearance: none;
-  font-family: var(--font-main);
-  font-weight: 600;
-  color: var(--text-primary);
-  background-color: var(--bg-secondary);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%2338bdf8' d='M0 0l6 8 6-8z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  padding-right: 2.2rem !important;
-  border: 1.5px solid var(--border-glass);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 0 8px rgba(239, 68, 68, 0.15);
-  transition: all 0.2s ease;
-}
-
-:root[data-theme="pokemon"] select:focus,
-:root[data-theme="pokemon"] .select-control:focus {
-  border-color: #38bdf8;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
-  background-color: var(--bg-primary);
-}
-
-:root[data-theme="pokemon"] .input-control:focus {
-  border-color: #38bdf8;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
-}
-
-:root[data-theme="pokemon"] select option,
-:root[data-theme="pokemon"] .select-control option {
-  background-color: #1a0c13;
-  color: #fdf2f4;
-  font-family: var(--font-main);
-  padding: 0.5rem;
-}
-
-:root[data-theme="pokemon"] .btn-primary {
-  background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.3);
-  font-family: 'Chakra Petch', sans-serif;
-  letter-spacing: 0.03em;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-:root[data-theme="pokemon"] .btn-primary:hover {
-  background: linear-gradient(135deg, #f87171 0%, #dc2626 100%);
-  box-shadow: 0 6px 22px rgba(239, 68, 68, 0.6), 0 0 12px rgba(250, 204, 21, 0.35);
-  border-color: #facc15;
-}
-
-:root[data-theme="pokemon"] .kebab-dropdown {
-  background-color: #160a10;
-  border: 1.5px solid var(--accent-red);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 0 16px rgba(239, 68, 68, 0.35);
-}
-
-:root[data-theme="pokemon"] .kebab-item {
-  font-family: var(--font-main);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-:root[data-theme="pokemon"] .kebab-item:hover {
-  background: rgba(239, 68, 68, 0.2);
-  color: #ffffff;
-}
-
-:root[data-theme="pokemon"] .glass-panel,
-:root[data-theme="pokemon"] .metric-card {
-  border: 1px solid rgba(239, 68, 68, 0.28);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(239, 68, 68, 0.08);
-}
-
-:root[data-theme="pokemon"] {
-  --tab-on-bg: linear-gradient(135deg, #1d0e14 0%, #2b121c 100%);
-  --tab-on-ink: #ffffff;
-  --tab-on-edge: var(--accent-red);
-  --tab-on-glow: 0 0 12px rgba(239, 68, 68, 0.35);
-}
-
-:root[data-theme="pokemon"] .tcg-card:hover .tcg-card-inner {
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6), 0 0 18px rgba(239, 68, 68, 0.45);
-  border-color: #ef4444;
-}
-
-:root[data-theme="pokemon"] ::-webkit-scrollbar-track { background: #0f070b; }
-:root[data-theme="pokemon"] ::-webkit-scrollbar-thumb { background: #b91c1c; border-color: #0f070b; }
-:root[data-theme="pokemon"] ::-webkit-scrollbar-thumb:hover { background: #ef4444; }
-
-/* Magic: The Gathering (MTG) — Planeswalker & Arcane Mana obsidian/slate with mythic gold & mana glows */
-:root[data-theme="mtg"] {
-  --font-main: 'Crimson Pro', 'Outfit', Georgia, serif;
-
-  --bg-primary: #0a0b10;
-  --bg-secondary: #121520;
-  --bg-glass: rgba(18, 21, 32, 0.82);
-  --border-glass: rgba(217, 119, 6, 0.3);
-  --border-glass-hover: #f59e0b;
-
-  --text-primary: #f8fafc;
-  --text-secondary: #9cb0c9;
-  --text-muted: #738295;
-  --text-strong: #fef3c7;
-  --text-on-accent: #ffffff;
-
-  --accent-red: #ea580c;
-  --accent-red-glow: rgba(234, 88, 12, 0.5);
-  --accent-blue: #0284c7;
-  --accent-blue-glow: rgba(2, 132, 199, 0.5);
-  --accent-yellow: #f59e0b;
-  --accent-yellow-glow: rgba(245, 158, 11, 0.5);
-  --accent-green: #16a34a;
-  --accent-green-glow: rgba(22, 163, 74, 0.5);
-
-  --logo-cover: #d97706;
-  --logo-spine: #92400e;
-  --logo-page-left: #fef3c7;
-  --logo-page-right: #ffffff;
-  --logo-ring-stroke: #18181b;
-  --logo-ring-inner: #f59e0b;
-
-  --surface-1: rgba(245, 158, 11, 0.05);
-  --surface-2: rgba(245, 158, 11, 0.09);
-  --surface-3: rgba(245, 158, 11, 0.16);
-  --input-bg: rgba(10, 11, 16, 0.75);
-  --input-bg-focus: rgba(18, 21, 32, 0.95);
-
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-
-  --shadow-glow: 0 8px 32px 0 rgba(0, 0, 0, 0.6);
-  --bg-gradient:
-    radial-gradient(circle at 15% 15%, rgba(147, 51, 234, 0.15) 0px, transparent 50%),
-    radial-gradient(circle at 85% 85%, rgba(217, 119, 6, 0.18) 0px, transparent 50%),
-    radial-gradient(circle at 50% 50%, rgba(18, 21, 32, 0.95) 0px, var(--bg-primary) 100%);
-}
-
-:root[data-theme="mtg"] .logo-icon svg,
-:root[data-theme="mtg"] .logo-icon img {
-  filter: drop-shadow(0 0 12px rgba(245, 158, 11, 0.6));
-}
-
-:root[data-theme="mtg"] .logo-text {
-  font-family: 'Cinzel Decorative', 'Cinzel', serif;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  background: linear-gradient(135deg, #fef3c7 35%, #f59e0b 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-:root[data-theme="mtg"] .logo-text span {
-  color: #f59e0b;
-  -webkit-text-fill-color: #f59e0b;
-  text-shadow: 0 0 12px rgba(245, 158, 11, 0.5);
-}
-
-:root[data-theme="mtg"] h1,
-:root[data-theme="mtg"] h2,
-:root[data-theme="mtg"] h3,
-:root[data-theme="mtg"] h4 {
-  font-family: 'Cinzel Decorative', 'Cinzel', serif;
-  letter-spacing: 0.05em;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: #fef3c7;
-  text-shadow: 0 0 15px rgba(245, 158, 11, 0.4);
-}
-
-:root[data-theme="mtg"] .chart-title::before {
-  background: linear-gradient(180deg, #f59e0b 0%, #ea580c 100%);
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
-}
-
-:root[data-theme="mtg"] select,
-:root[data-theme="mtg"] .select-control {
-  -webkit-appearance: none;
-  appearance: none;
-  -moz-appearance: none;
-  font-family: var(--font-main);
-  font-weight: 600;
-  font-size: 1.05rem;
-  color: var(--text-primary);
-  background-color: var(--bg-secondary);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23f59e0b' d='M0 0l6 8 6-8z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  padding-right: 2.2rem !important;
-  border: 1.5px solid var(--border-glass);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 0 8px rgba(217, 119, 6, 0.15);
-  transition: all 0.2s ease;
-}
-
-:root[data-theme="mtg"] select:focus,
-:root[data-theme="mtg"] .select-control:focus {
-  border-color: #f59e0b;
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
-  background-color: var(--bg-primary);
-}
-
-:root[data-theme="mtg"] .input-control:focus {
-  border-color: #f59e0b;
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.4);
-}
-
-:root[data-theme="mtg"] select option,
-:root[data-theme="mtg"] .select-control option {
-  background-color: #121520;
-  color: #fef3c7;
-  font-family: var(--font-main);
-  padding: 0.5rem;
-}
-
-:root[data-theme="mtg"] .btn-primary {
-  background: linear-gradient(135deg, #ea580c 0%, #d97706 50%, #b45309 100%);
-  border: 1px solid #f59e0b;
-  box-shadow: 0 4px 16px rgba(217, 119, 6, 0.4), inset 0 1px 1px rgba(254, 243, 199, 0.4);
-  font-family: 'Cinzel', serif;
-  letter-spacing: 0.06em;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: #ffffff;
-}
-
-:root[data-theme="mtg"] .btn-primary:hover {
-  background: linear-gradient(135deg, #f97316 0%, #f59e0b 50%, #d97706 100%);
-  box-shadow: 0 6px 24px rgba(245, 158, 11, 0.6), 0 0 14px rgba(234, 88, 12, 0.4);
-  border-color: #fef3c7;
-}
-
-:root[data-theme="mtg"] .kebab-dropdown {
-  background-color: #121520;
-  border: 1.5px solid #d97706;
-  border-radius: var(--radius-sm);
-  box-shadow: 0 0 18px rgba(217, 119, 6, 0.35);
-}
-
-:root[data-theme="mtg"] .kebab-item {
-  font-family: var(--font-main);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-:root[data-theme="mtg"] .kebab-item:hover {
-  background: rgba(217, 119, 6, 0.2);
-  color: #fef3c7;
-}
-
-:root[data-theme="mtg"] .glass-panel,
-:root[data-theme="mtg"] .metric-card {
-  border: 1px solid rgba(217, 119, 6, 0.3);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(245, 158, 11, 0.1);
-  border-radius: var(--radius-md);
-}
-
-:root[data-theme="mtg"] {
-  --tab-on-bg: linear-gradient(135deg, #161926 0%, #231b2e 100%);
-  --tab-on-ink: #fef3c7;
-  --tab-on-edge: #f59e0b;
-  --tab-on-glow: 0 0 14px rgba(245, 158, 11, 0.35);
-}
-
-:root[data-theme="mtg"] .tcg-card:hover .tcg-card-inner {
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7), 0 0 20px rgba(245, 158, 11, 0.45);
-  border-color: #f59e0b;
-}
-
-:root[data-theme="mtg"] ::-webkit-scrollbar-track { background: #0a0b10; }
-:root[data-theme="mtg"] ::-webkit-scrollbar-thumb { background: #92400e; border-color: #0a0b10; }
-:root[data-theme="mtg"] ::-webkit-scrollbar-thumb:hover { background: #f59e0b; }
-
-/* Disney Lorcana — Inkwell & Glimmer midnight royal indigo with glowing amber lore & amethyst ink */
-:root[data-theme="lorcana"] {
-  --font-main: 'Philosopher', 'Outfit', Georgia, serif;
-
-  --bg-primary: #070514;
-  --bg-secondary: #110d24;
-  --bg-glass: rgba(17, 13, 36, 0.82);
-  --border-glass: rgba(168, 85, 247, 0.28);
-  --border-glass-hover: #fbbf24;
-
-  --text-primary: #f5f3ff;
-  --text-secondary: #c4b5fd;
-  --text-muted: #8574a7;
-  --text-strong: #faf5ff;
-  --text-on-accent: #ffffff;
-
-  --accent-red: #ec4899;
-  --accent-red-glow: rgba(236, 72, 153, 0.5);
-  --accent-blue: #06b6d4;
-  --accent-blue-glow: rgba(6, 182, 212, 0.5);
-  --accent-yellow: #fbbf24;
-  --accent-yellow-glow: rgba(251, 191, 36, 0.5);
-  /* Emerald, one of Lorcana's six inks. */
-  --accent-green: #10b981;
-  --accent-green-glow: rgba(16, 185, 129, 0.5);
-
-  --logo-cover: #7c3aed;
-  --logo-spine: #5b21b6;
-  --logo-page-left: #ede9fe;
-  --logo-page-right: #ffffff;
-  --logo-ring-stroke: #120f24;
-  --logo-ring-inner: #fbbf24;
-
-  --surface-1: rgba(168, 85, 247, 0.05);
-  --surface-2: rgba(168, 85, 247, 0.09);
-  --surface-3: rgba(168, 85, 247, 0.16);
-  --input-bg: rgba(7, 5, 20, 0.75);
-  --input-bg-focus: rgba(17, 13, 36, 0.95);
-
-  --radius-sm: 10px;
-  --radius-md: 18px;
-  --radius-lg: 28px;
-
-  --shadow-glow: 0 8px 32px 0 rgba(0, 0, 0, 0.6);
-  --bg-gradient:
-    radial-gradient(circle at 10% 10%, rgba(124, 58, 237, 0.22) 0px, transparent 50%),
-    radial-gradient(circle at 90% 90%, rgba(251, 191, 36, 0.16) 0px, transparent 50%),
-    radial-gradient(circle at 50% 50%, rgba(17, 13, 36, 0.95) 0px, var(--bg-primary) 100%);
-}
-
-:root[data-theme="lorcana"] .logo-icon svg,
-:root[data-theme="lorcana"] .logo-icon img {
-  filter: drop-shadow(0 0 12px rgba(168, 85, 247, 0.6));
-}
-
-:root[data-theme="lorcana"] .logo-text {
-  font-family: 'Cinzel Decorative', 'Philosopher', serif;
-  letter-spacing: 0.03em;
-  background: linear-gradient(135deg, #ede9fe 35%, #a855f7 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-:root[data-theme="lorcana"] .logo-text span {
-  color: #fbbf24;
-  -webkit-text-fill-color: #fbbf24;
-  text-shadow: 0 0 12px rgba(251, 191, 36, 0.5);
-}
-
-:root[data-theme="lorcana"] h1,
-:root[data-theme="lorcana"] h2,
-:root[data-theme="lorcana"] h3,
-:root[data-theme="lorcana"] h4 {
-  font-family: 'Philosopher', 'Cinzel Decorative', serif;
-  letter-spacing: 0.02em;
-  font-weight: 700;
-  color: #faf5ff;
-  text-shadow: 0 0 16px rgba(168, 85, 247, 0.5), 0 0 30px rgba(251, 191, 36, 0.25);
-}
-
-:root[data-theme="lorcana"] .chart-title::before {
-  background: linear-gradient(180deg, #fbbf24 0%, #7c3aed 100%);
-  box-shadow: 0 0 8px rgba(251, 191, 36, 0.4);
-}
-
-:root[data-theme="lorcana"] select,
-:root[data-theme="lorcana"] .select-control {
-  -webkit-appearance: none;
-  appearance: none;
-  -moz-appearance: none;
-  font-family: var(--font-main);
-  font-weight: 600;
-  font-size: 1.05rem;
-  color: var(--text-primary);
-  background-color: var(--bg-secondary);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23fbbf24' d='M0 0l6 8 6-8z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  padding-right: 2.2rem !important;
-  border: 1.5px solid var(--border-glass);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 0 8px rgba(168, 85, 247, 0.15);
-  transition: all 0.2s ease;
-}
-
-:root[data-theme="lorcana"] select:focus,
-:root[data-theme="lorcana"] .select-control:focus {
-  border-color: #fbbf24;
-  box-shadow: 0 0 14px rgba(251, 191, 36, 0.4), 0 0 8px rgba(168, 85, 247, 0.3);
-  background-color: var(--bg-primary);
-}
-
-:root[data-theme="lorcana"] .input-control:focus {
-  border-color: #a855f7;
-  box-shadow: 0 0 12px rgba(168, 85, 247, 0.4);
-}
-
-:root[data-theme="lorcana"] select option,
-:root[data-theme="lorcana"] .select-control option {
-  background-color: #110d24;
-  color: #faf5ff;
-  font-family: var(--font-main);
-  padding: 0.5rem;
-}
-
-:root[data-theme="lorcana"] .btn-primary {
-  background: linear-gradient(135deg, #7c3aed 0%, #9333ea 50%, #d97706 100%);
-  border: 1px solid rgba(251, 191, 36, 0.5);
-  box-shadow: 0 4px 18px rgba(124, 58, 237, 0.45), 0 0 12px rgba(251, 191, 36, 0.2);
-  font-family: 'Philosopher', 'Cinzel', serif;
-  letter-spacing: 0.04em;
-  font-weight: 700;
-  border-radius: var(--radius-md);
-  color: #ffffff;
-}
-
-:root[data-theme="lorcana"] .btn-primary:hover {
-  background: linear-gradient(135deg, #8b5cf6 0%, #a855f7 50%, #f59e0b 100%);
-  box-shadow: 0 6px 26px rgba(168, 85, 247, 0.6), 0 0 16px rgba(251, 191, 36, 0.4);
-  border-color: #fbbf24;
-}
-
-:root[data-theme="lorcana"] .kebab-dropdown {
-  background-color: #110d24;
-  border: 1.5px solid #a855f7;
-  border-radius: var(--radius-md);
-  box-shadow: 0 0 20px rgba(168, 85, 247, 0.35), 0 0 10px rgba(251, 191, 36, 0.2);
-}
-
-:root[data-theme="lorcana"] .kebab-item {
-  font-family: var(--font-main);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-:root[data-theme="lorcana"] .kebab-item:hover {
-  background: rgba(168, 85, 247, 0.2);
-  color: #faf5ff;
-}
-
-:root[data-theme="lorcana"] .glass-panel,
-:root[data-theme="lorcana"] .metric-card {
-  border: 1px solid rgba(168, 85, 247, 0.25);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(251, 191, 36, 0.08);
-  border-radius: var(--radius-md);
-}
-
-:root[data-theme="lorcana"] {
-  --tab-on-bg: linear-gradient(135deg, #1a1236 0%, #2d184d 100%);
-  --tab-on-ink: #faf5ff;
-  --tab-on-edge: #a855f7;
-  --tab-on-glow: 0 0 16px rgba(168, 85, 247, 0.4), 0 0 8px rgba(251, 191, 36, 0.2);
-}
-
-:root[data-theme="lorcana"] .tcg-card:hover .tcg-card-inner {
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7), 0 0 20px rgba(168, 85, 247, 0.5), 0 0 10px rgba(251, 191, 36, 0.3);
-  border-color: #fbbf24;
-}
-
-:root[data-theme="lorcana"] ::-webkit-scrollbar-track { background: #070514; }
-:root[data-theme="lorcana"] ::-webkit-scrollbar-thumb { background: #5b21b6; border-color: #070514; }
-:root[data-theme="lorcana"] ::-webkit-scrollbar-thumb:hover { background: #a855f7; }
-
-/* LCARS (Star Trek) — palette + font reskin on the current layout. Amber text
-   on black, colored accents, condensed uppercase headings, pill radii. */
-:root[data-theme="lcars"] {
-  --font-main: 'Antonio', 'Outfit', system-ui, sans-serif;
-
-  --bg-primary: #000000;
-  --bg-secondary: #0d0d0d;
-  --bg-glass: rgba(18, 18, 18, 0.72);
-  --border-glass: rgba(255, 153, 0, 0.35);
-  --border-glass-hover: #ff9900;
-
-  --text-primary: #ff9900;
-  --text-secondary: #cc99cc;
-  --text-muted: #9999cc;
-  --text-strong: #ffcc99;
-  --text-on-accent: #000000;
-
-  --accent-red: #cc6666;
-  --accent-red-glow: rgba(204, 102, 102, 0.4);
-  --accent-blue: #9999ff;
-  --accent-blue-glow: rgba(153, 153, 255, 0.4);
-  --accent-yellow: #ffcc00;
-  --accent-yellow-glow: rgba(255, 204, 0, 0.4);
-  --accent-green: #66cc66;
-  --accent-green-glow: rgba(102, 204, 102, 0.4);
-
-  --logo-cover: #ff9900;
-  --logo-spine: #cc6633;
-  --logo-page-left: #ffcc99;
-  --logo-page-right: #ffcc99;
-  --logo-ring-stroke: #000000;
-  --logo-ring-inner: #ffcc00;
-
-  --surface-1: rgba(255, 153, 0, 0.06);
-  --surface-2: rgba(255, 153, 0, 0.1);
-  --surface-3: rgba(255, 153, 0, 0.16);
-  --input-bg: rgba(255, 153, 0, 0.06);
-  --input-bg-focus: rgba(255, 153, 0, 0.12);
-
-  --shadow-glow: 0 8px 32px 0 rgba(0, 0, 0, 0.6);
-  --radius-sm: 4px;
-  --radius-md: 10px;
-  --radius-lg: 999px;
-  --bg-gradient: none;
-}
-
-:root[data-theme="lcars"] .logo-icon svg,
-:root[data-theme="lcars"] .logo-icon img {
-  filter: drop-shadow(0 0 10px rgba(255, 153, 0, 0.6));
-}
-
-:root[data-theme="lcars"] .logo-text {
-  background: linear-gradient(135deg, #ffcc99 40%, #ff9900 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-:root[data-theme="lcars"] .logo-text span {
-  color: #ff9900;
-  -webkit-text-fill-color: #ff9900;
-}
-
-:root[data-theme="lcars"] h1,
-:root[data-theme="lcars"] h2,
-:root[data-theme="lcars"] h3 {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-:root[data-theme="lcars"] select,
-:root[data-theme="lcars"] .select-control {
-  -webkit-appearance: none;
-  appearance: none;
-  -moz-appearance: none;
-  font-family: var(--font-main);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-primary);
-  background-color: var(--bg-secondary);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23ff9900' d='M0 0l6 8 6-8z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  padding-right: 2.2rem !important;
-  border: 1.5px solid var(--border-glass);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 0 8px rgba(255, 153, 0, 0.15);
-  transition: all 0.2s ease;
-}
-
-:root[data-theme="lcars"] select:focus,
-:root[data-theme="lcars"] .select-control:focus {
-  border-color: var(--border-glass-hover);
-  box-shadow: 0 0 12px rgba(255, 153, 0, 0.4);
-  background-color: var(--bg-primary);
-}
-
-:root[data-theme="lcars"] select option,
-:root[data-theme="lcars"] .select-control option {
-  background-color: #0d0d0d;
-  color: #ff9900;
-  font-family: var(--font-main);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 0.5rem;
-}
-
-:root[data-theme="lcars"] .kebab-dropdown {
-  background-color: #0d0d0d;
-  border: 1.5px solid var(--border-glass-hover);
-  border-radius: var(--radius-md);
-  box-shadow: 0 0 16px rgba(255, 153, 0, 0.35);
-}
-
-:root[data-theme="lcars"] .kebab-item {
-  font-family: var(--font-main);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-primary);
-}
-
-:root[data-theme="lcars"] .kebab-item:hover {
-  background: rgba(255, 153, 0, 0.2);
-  color: var(--text-strong);
 }
 
 * {
@@ -815,14 +47,20 @@
 /* The header stays in sight (.app-header--main): what is scrolled into view stops
    below it. App.jsx keeps --header-h. */
 html {
+  font-size: calc(100% * var(--look-size, 1) * var(--text-size, 1));
   scroll-padding-top: calc(var(--header-h, 0px) + 0.5rem);
 }
 
 body {
   background-color: var(--bg-primary);
   background-image: var(--bg-gradient);
+  background-position: var(--ground-at, 0 0);
+  background-size: var(--ground-size, auto);
+  background-repeat: var(--ground-repeat, repeat);
+  background-attachment: fixed;
   color: var(--text-primary);
   font-family: var(--font-main);
+  font-weight: var(--text-weight);
   min-height: 100vh;
   overflow-x: hidden;
   overscroll-behavior: none;
@@ -848,8 +86,10 @@ body {
 
 /* Typography & Layout Utilities */
 h1, h2, h3, h4, h5 {
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-family: var(--font-head);
+  font-weight: var(--head-weight);
+  letter-spacing: var(--head-space);
+  text-transform: var(--head-case);
 }
 
 button, input, select, textarea {
@@ -990,18 +230,11 @@ button, input, select, textarea {
 
 /* Glassmorphic Panel Component */
 .glass-panel {
-  background: var(--bg-glass);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  backdrop-filter: blur(16px) saturate(180%);
-  border: 1px solid var(--border-glass);
+  background: var(--panel-fill);
+  border: var(--panel-line);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-glow);
+  box-shadow: var(--panel-shadow);
   padding: 1.5rem;
-  transition: var(--transition-smooth);
-}
-
-.glass-panel:hover {
-  border-color: var(--border-glass-hover);
 }
 
 /* Glow Cards based on Pokemon Types */
@@ -1063,34 +296,18 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: logo-float 3s ease-in-out infinite;
 }
 
 .logo-icon svg,
 .logo-icon img {
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 0 8px var(--accent-red-glow));
-}
-
-@keyframes logo-float {
-  0%, 100% { transform: translateY(0) rotate(-3deg); }
-  50% { transform: translateY(-3px) rotate(3deg); }
 }
 
 .logo-text {
   font-size: 1.8rem;
-  font-weight: 800;
-  background: linear-gradient(135deg, var(--text-strong) 40%, var(--accent-red) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
   display: flex;
   align-items: center;
-}
-
-.logo-text span {
-  color: var(--accent-red);
-  font-weight: 900;
 }
 
 /* Premium Buttons */
@@ -1100,57 +317,44 @@ button, input, select, textarea {
   justify-content: center;
   gap: 0.5rem;
   padding: 0.75rem 1.25rem;
-  font-weight: 600;
+  font-family: var(--btn-font);
+  font-weight: var(--btn-weight);
   font-size: 0.95rem;
-  border-radius: var(--radius-sm);
+  text-transform: var(--btn-case);
+  border-radius: var(--btn-radius);
   border: 1px solid transparent;
   cursor: pointer;
-  transition: var(--transition-smooth);
-  outline: none;
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--accent-red) 0%, #d32f2f 100%);
-  color: var(--text-on-accent);
-  box-shadow: 0 4px 15px rgba(255, 71, 71, 0.3);
-}
-
-.btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(255, 71, 71, 0.5);
-  background: linear-gradient(135deg, #ff5757 0%, var(--accent-red) 100%);
+  background: var(--btn-fill);
+  border: var(--btn-line);
+  box-shadow: var(--btn-shadow);
+  color: var(--btn-ink);
 }
 
 .btn-secondary {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-glass);
-  color: var(--text-primary);
+  background: var(--btn2-fill);
+  border: var(--btn2-line);
+  box-shadow: var(--btn2-shadow);
+  color: var(--btn2-ink);
 }
 
-.btn-secondary:hover {
-  background: var(--surface-2);
-  border-color: var(--border-glass-hover);
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
 }
 
 .btn-danger {
-  background: rgba(239, 68, 68, 0.15);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  color: #f87171;
+  background: none;
+  border: 1px solid var(--accent-red);
+  color: var(--accent-red);
 }
 
-.btn-danger:hover {
-  background: rgba(239, 68, 68, 0.3);
-  transform: translateY(-2px);
-}
-
-/* A button that cannot be pressed must not look like one that can: a flat chip in
-   the theme's own surface and muted text, no glow, no lift, and a not-allowed
-   cursor. Every variant and theme alike, so the selectors match the themed
-   .btn-primary rules above in weight (:root[data-theme] ...) and, coming later,
-   win over them and over each :hover too. */
-.btn:disabled,
-:root[data-theme] .btn:disabled {
+/* A button that cannot be pressed must not look like one that can: a flat chip in quiet
+   text, and a cursor that says so. */
+.btn:disabled {
   background: var(--surface-3);
   border-color: var(--border-glass);
   color: var(--text-muted);
@@ -1183,14 +387,22 @@ button, input, select, textarea {
 }
 
 .input-control, .select-control {
-  background: var(--input-bg);
-  border: 1px solid var(--border-glass);
-  border-radius: var(--radius-sm);
+  background: var(--field-fill);
+  border: var(--field-line);
+  border-radius: var(--field-radius);
+  box-shadow: var(--field-shadow);
   padding: 0.75rem 1rem;
   font-size: 0.95rem;
-  color: var(--text-primary);
-  outline: none;
-  transition: var(--transition-smooth);
+  color: var(--field-ink);
+}
+
+textarea.input-control {
+  border-radius: var(--area-radius);
+}
+
+.input-control::placeholder {
+  color: var(--field-hint);
+  opacity: 1;
 }
 
 /* Hide number input spinners */
@@ -1203,15 +415,9 @@ button, input, select, textarea {
   -moz-appearance: textfield;
 }
 
-.input-control:focus, .select-control:focus {
-  border-color: var(--accent-red);
-  box-shadow: 0 0 10px rgba(255, 71, 71, 0.15);
-  background: var(--input-bg-focus);
-}
-
-.select-control option {
+:is(select, .select-control) option {
   background: var(--bg-secondary);
-  color: var(--text-primary);
+  color: var(--panel-ink);
 }
 
 /* Figures on tiles: the share page, People and server */
@@ -1261,7 +467,7 @@ button, input, select, textarea {
 
 /* Each card carries a semantic accent color via --card-accent */
 .metric-card {
-  --card-accent: var(--accent-red);
+  --card-accent: var(--accent-blue);
 }
 
 .metric-card:hover {
@@ -1365,7 +571,7 @@ button, input, select, textarea {
   bottom: 0.1em;
   width: 4px;
   border-radius: 2px;
-  background: linear-gradient(180deg, var(--accent-red) 0%, var(--accent-yellow) 100%);
+  background: var(--accent-blue);
 }
 
 /* Card Grid Styles */
@@ -1504,14 +710,15 @@ button, input, select, textarea {
   border: 2px solid #fff;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.6);
-  color: var(--text-strong);
+  color: #fff;
   font-size: 0.8rem;
   font-weight: 900;
   pointer-events: none;
 }
 
 .sealed-purchase-card-selection-mark.is-selected {
-  background: var(--accent-red);
+  background: var(--accent-blue);
+  color: var(--on-blue);
 }
 
 .sealed-purchase-card-tile .sealed-purchase-card-image {
@@ -1659,8 +866,8 @@ button, input, select, textarea {
   position: absolute;
   top: -5px;
   right: -5px;
-  background: var(--accent-red);
-  color: white;
+  background: var(--accent-blue);
+  color: var(--on-blue);
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -1751,7 +958,7 @@ button, input, select, textarea {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  border-left-color: var(--accent-red);
+  border-left-color: var(--accent-blue);
   animation: spin 1s linear infinite;
   margin: 1rem auto;
 }
@@ -1799,11 +1006,12 @@ button, input, select, textarea {
   width: max-content;
   max-width: min(calc(100vw - 2rem), 40rem);
   transform: translateX(-50%);
-  background: rgba(16, 185, 129, 0.95);
-  color: white;
+  background: var(--badge-bg);
+  color: var(--badge-ink);
   padding: 0.75rem 1.5rem;
-  border-radius: 50px;
-  box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--btn-radius);
+  box-shadow: var(--shadow-glow);
   font-weight: 600;
   z-index: 2000;
   pointer-events: none;
@@ -2028,7 +1236,7 @@ button, input, select, textarea {
 
 /* First pocket of each set run — marks where sets change. */
 .binder-pocket.set-start {
-  border-left: 3px solid var(--accent-red);
+  border-left: 3px solid var(--accent-blue);
 }
 
 .set-divider-label {
@@ -2190,7 +1398,7 @@ button, input, select, textarea {
 }
 
 .slot-move-targetable:hover {
-  border-color: var(--accent-red) !important;
+  border-color: var(--accent-blue) !important;
   background: rgba(255, 71, 71, 0.12) !important;
 }
 
@@ -2202,8 +1410,25 @@ button, input, select, textarea {
 .view-transition {
   animation: viewFadeIn 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
+
+/* The size of the text, and less movement, as chosen in Settings (utils/look.js). */
+:root[data-text="small"] { --text-size: 0.9; }
+:root[data-text="large"] { --text-size: 1.15; }
+
+:root[data-still] *:not(.spinner),
+:root[data-still] *::before,
+:root[data-still] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .view-transition { animation: none; }
+  *:not(.spinner),
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* Tabs opened earlier stay mounted but hidden (App.jsx). content-visibility
@@ -2422,7 +1647,7 @@ button, input, select, textarea {
 
 .box-coverflow-nav:hover {
   background: rgba(255, 71, 71, 0.85);
-  border-color: var(--accent-red);
+  border-color: var(--accent-blue);
   transform: translateY(-50%) scale(1.1);
 }
 
@@ -2657,7 +1882,7 @@ button, input, select, textarea {
 }
 
 .container-overview-tile.selected {
-  border: 2px solid var(--accent-red);
+  border: 2px solid var(--accent-blue);
   background: rgba(255, 71, 71, 0.12);
 }
 
@@ -2851,10 +2076,9 @@ button, input, select, textarea {
 }
 
 .tab-count-badge.has-unsorted {
-  background: var(--accent-red);
-  color: var(--text-on-accent);
-  border-color: rgba(255, 71, 71, 0.6);
-  box-shadow: 0 0 10px var(--accent-red-glow);
+  background: var(--accent-blue);
+  color: var(--on-blue);
+  border-color: transparent;
 }
 
 .sub-nav-tab.active .tab-count-badge:not(.has-unsorted) {
@@ -3147,7 +2371,8 @@ button, input, select, textarea {
   font-weight: 900;
 }
 .select-check.on {
-  background: var(--accent-red);
+  background: var(--accent-blue);
+  color: var(--on-blue);
 }
 
 /* The collection and sealed lists' top bar: search, then its controls. On a phone

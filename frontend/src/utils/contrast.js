@@ -1,5 +1,5 @@
 // WCAG 2.x contrast ratio between two colours, for keeping the theme tokens
-// in index.css readable (contrast.test.js checks every [data-theme] block).
+// in looks.css readable (contrast.test.js checks every [data-theme] block).
 
 // '#rgb' / '#rrggbb' -> [r, g, b] in 0..255, or null for anything else.
 export function parseHex(color) {
@@ -24,17 +24,15 @@ export function contrastRatio(fg, bg) {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-// The custom properties declared directly in each theme block of a stylesheet:
-// { default: {...:root}, light: {...}, pokemon: {...}, ... }. Only plain
-// `:root {` and `:root[data-theme="x"] {` blocks count -- not the per-theme
-// component rules that merely start with that selector.
+// The custom properties declared directly in each look's block of looks.css:
+// { light: {...}, pokemon: {...}, ... }, by the `[data-look="x"] {` a block ends its
+// selectors with.
 export function themeTokens(css) {
   const themes = {};
-  const block = /:root(?:\[data-theme="([\w-]+)"\])?\s*\{([^}]*)\}/g;
+  const block = /\n\[data-look="([\w-]+)"\]\s*\{([^}]*)\}/g;
   let m;
   while ((m = block.exec(css))) {
-    const name = m[1] || 'default';
-    const vars = themes[name] || (themes[name] = {});
+    const vars = themes[m[1]] || (themes[m[1]] = {});
     for (const [, key, value] of m[2].matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)) vars[key] = value.trim();
   }
   return themes;

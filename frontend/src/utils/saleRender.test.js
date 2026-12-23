@@ -96,10 +96,10 @@ test('the valuation settings show each share as percent off Near Mint', async ()
   assert.match(inputLabelled(own, 'Damaged: percent off Near Mint'), /disabled=""/, 'the shares wait while condition is off');
 });
 
-test('Settings carries Valuation, after Preferences', async () => {
+test('Settings has the currency and Valuation together', async () => {
   const { default: Settings } = await load('/src/components/Settings.jsx');
   const html = render(Settings, { user: USER, onUpdateUser: noop, showToast: noop, onLeaveDevice: noop, onDataChanged: noop });
   const valuation = html.indexOf('>Valuation</h3>');
-  const preferences = html.indexOf('>Preferences</h3>');
-  assert.ok(preferences > 0 && valuation > preferences, 'Preferences, then Valuation');
+  const prices = html.indexOf('>Prices</h3>');
+  assert.ok(prices > 0 && valuation > prices, 'Prices, then Valuation');
 });

@@ -563,7 +563,8 @@ function App() {
     window.addEventListener('resize', check);
     // Web fonts change label widths after first paint.
     document.fonts?.ready.then(check).catch(() => {});
-    return () => window.removeEventListener('resize', check);
+    document.fonts?.addEventListener?.('loadingdone', check); // another look's
+    return () => { window.removeEventListener('resize', check); document.fonts?.removeEventListener?.('loadingdone', check); };
   }, [token, user, activeTab, tabsShown, t]);
 
   // The header stays in sight, so anything else that sticks to the top, or is

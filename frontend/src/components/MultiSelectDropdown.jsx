@@ -78,7 +78,7 @@ export default function MultiSelectDropdown({ label, options, value, onChange, a
                 type="checkbox"
                 checked={value.includes(opt.value)}
                 onChange={() => toggle(opt.value)}
-                style={{ width: '14px', height: '14px', flexShrink: 0, cursor: 'pointer', accentColor: 'var(--accent-red)' }}
+                style={{ width: '14px', height: '14px', flexShrink: 0, cursor: 'pointer', accentColor: 'var(--accent-blue)' }}
               />
               {opt.label}
             </label>

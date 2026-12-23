@@ -65,7 +65,7 @@ function NoteItem({ note, onEdit, onCommit, onTogglePin, onDelete }) {
         onChange={e => editBody(e.target.value)}
         onBlur={() => onCommit(note.id, 'body', body, note.body || '')}
         rows={5}
-        style={{ resize: 'vertical', background: 'rgba(0,0,0,0.15)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-sm)', color: 'var(--text-strong)', padding: '0.5rem', fontSize: '0.9rem', fontFamily: 'inherit' }}
+        style={{ resize: 'vertical', background: 'var(--surface-2)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-sm)', color: 'var(--text-strong)', padding: '0.5rem', fontSize: '0.9rem', fontFamily: 'inherit' }}
       />
     </div>
   );

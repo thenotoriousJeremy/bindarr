@@ -58,7 +58,7 @@ export default function GameMenu({ user, onUpdateUser, showToast }) {
   const name = game ? gameLabel(game, true) : t('game.all');
   return (
     <>
-      {shown.length < 2 ? <>Bind<span>arr</span></> : (
+      {shown.length < 2 ? 'Bindarr' : (
         <HeaderMenu
           title={t('game.menu')}
           dim

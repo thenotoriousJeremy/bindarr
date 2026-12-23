@@ -1,30 +1,23 @@
 // Native shell setup (Capacitor). On Android the WebView renders edge-to-edge
 // under the status bar and does NOT populate env(safe-area-inset-top), so the
 // app collided with the status icons. Reserve space for the bar (overlay:false)
-// and tint it to match the active theme. No-op on web; iOS uses the CSS
+// and give it the header's color in the look that is on (looks.css). No-op on web; iOS uses the CSS
 // safe-area insets and ignores the Android-only calls (errors swallowed).
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import { contrastRatio } from './utils/contrast.js';
 
-const BG = {
-  dark: '#0a0f1d',
-  light: '#eef2f7',
-  pokemon: '#12070a',
-  mtg: '#0e1017',
-  lorcana: '#0a0918',
-  lcars: '#000000',
-};
 
 function applyStatusBar() {
-  const theme = document.documentElement.getAttribute('data-theme') || 'dark';
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--head-bg').trim() || '#000000';
   StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
-  StatusBar.setStyle({ style: theme === 'light' ? Style.Light : Style.Dark }).catch(() => {});
-  StatusBar.setBackgroundColor({ color: BG[theme] || BG.dark }).catch(() => {});
+  StatusBar.setStyle({ style: contrastRatio('#ffffff', color) < 3 ? Style.Light : Style.Dark }).catch(() => {});
+  StatusBar.setBackgroundColor({ color }).catch(() => {});
 }
 
 if (Capacitor.isNativePlatform()) {
   applyStatusBar();
-  // Re-tint when Settings toggles data-theme on <html>.
+  // Again with every change of look (utils/look.js).
   new MutationObserver(applyStatusBar).observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['data-theme'],

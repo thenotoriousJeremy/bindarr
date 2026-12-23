@@ -199,7 +199,7 @@ const CheckoutWizardModal = ({ locationsData, mode = 'checkout', onClose, onCanc
               </div>
             </div>
             {pull.take > 1 && (
-              <span className="badge" style={{ flexShrink: 0, background: 'rgba(255,255,255,0.08)', color: 'var(--text-secondary)', fontSize: '0.8rem', padding: '0.2rem 0.5rem' }}>
+              <span className="badge" style={{ flexShrink: 0, background: 'var(--surface-2)', color: 'var(--text-secondary)', fontSize: '0.8rem', padding: '0.2rem 0.5rem' }}>
                 ×{pull.take}
               </span>
             )}
@@ -217,7 +217,7 @@ const CheckoutWizardModal = ({ locationsData, mode = 'checkout', onClose, onCanc
     const undoneIds = page.pulls.filter(p => !done.has(p.entry_id)).map(p => p.entry_id);
     const doneIds = page.pulls.filter(p => done.has(p.entry_id)).map(p => p.entry_id);
     return (
-      <div style={{ background: 'rgba(0,0,0,0.25)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-md)', padding: '0.85rem', marginBottom: '0.6rem', overflow: 'hidden' }}>
+      <div style={{ background: 'var(--surface-2)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-md)', padding: '0.85rem', marginBottom: '0.6rem', overflow: 'hidden' }}>
         <CompartmentView
           compartment={grid.compartment}
           cards={grid.cards}
@@ -262,7 +262,7 @@ const CheckoutWizardModal = ({ locationsData, mode = 'checkout', onClose, onCanc
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{t(`wizard.${kind}.progress`, { done: doneCount, total: totalPulls })}</span>
                 <SelectAll ids={allEntryIds} label={t(allComplete ? 'wizard.clearAll' : 'wizard.selectAll')} />
               </div>
-              <div style={{ width: '100%', height: '6px', background: 'rgba(255,255,255,0.1)', borderRadius: '3px', overflow: 'hidden' }}>
+              <div style={{ width: '100%', height: '6px', background: 'var(--surface-2)', borderRadius: '3px', overflow: 'hidden' }}>
                 <div style={{ width: `${pct}%`, height: '100%', background: allComplete ? 'var(--accent-green)' : 'var(--accent-blue)', transition: 'width 0.3s ease' }} />
               </div>
             </div>

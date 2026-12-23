@@ -119,13 +119,13 @@ function DeviceScanSetup({ gate = false, children = null, showToast }) {
           {t('deviceScan.downloading', { file: busyName, percent: percent == null ? '…' : `${percent}%` })}
           {percent != null && (
             <div style={{ height: '4px', background: 'var(--border-glass)', borderRadius: '2px', marginTop: '0.35rem' }}>
-              <div style={{ width: `${percent}%`, height: '100%', background: 'var(--accent-red)', borderRadius: '2px' }} />
+              <div style={{ width: `${percent}%`, height: '100%', background: 'var(--accent-blue)', borderRadius: '2px' }} />
             </div>
           )}
         </div>
       )}
       {state.error && !busyName && state.supported !== false && (
-        <div style={{ fontSize: '0.8rem', color: '#f87171' }}>{t('deviceScan.errDownload', { error: state.error })}</div>
+        <div style={{ fontSize: '0.8rem', color: 'var(--accent-red)' }}>{t('deviceScan.errDownload', { error: state.error })}</div>
       )}
       {pokemonReady && productMap && (productMap.progress || !productMap.rows) && (
         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>{t('deviceScan.productMap')}</div>

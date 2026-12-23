@@ -16,6 +16,7 @@ import { useFx } from '../utils/useFx';
 import { usePhone } from '../utils/useMediaQuery';
 import { newsWaiting } from '../utils/whatsNew';
 import { useT } from '../utils/i18n';
+import { shownLook } from '../utils/look';
 
 const SEALED = purchasesUrl(false);
 const loadSealed = async ({ signal }) => purchasesFrom((await fetchJson(SEALED, { signal })).data);
@@ -61,7 +62,7 @@ export function AccountEntries({ user, tabs, page, deviceMode, admin, on, entry,
   const groups = [
     tabs.map(tab => ({ key: tab, label: t(NAV_TAB_META[tab][0]), Icon: NAV_TAB_META[tab][1], note: beside[tab], go: () => on.page(tab) })),
     [
-      settings('preferences', t('account.look'), Palette, t(`theme.${localStorage.getItem('theme') || 'dark'}`)),
+      settings('look', t('account.look'), Palette, t(`look.name.${shownLook()}`)),
       !deviceMode && settings('sharing', t('account.sharing'), Share2, t(user.share_enabled ? 'game.on' : 'game.off')),
       settings('backup', t('account.backup'), HardDrive),
       { key: 'settings', label: t('account.settings'), Icon: Settings, go: () => on.page('settings') },

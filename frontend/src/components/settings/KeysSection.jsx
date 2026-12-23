@@ -82,7 +82,7 @@ export default function KeysSection({ user, onUpdateUser, showToast, deviceMode,
   return (
     <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderBottom: '1px solid var(--border-glass)', paddingBottom: '0.75rem' }}>
-        <KeyRound size={20} style={{ color: 'var(--accent-red)' }} />
+        <KeyRound size={20} style={{ color: 'var(--accent-blue)' }} />
         <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem' }}>{t('settings.keysTitle')}</h3>
       </div>
 

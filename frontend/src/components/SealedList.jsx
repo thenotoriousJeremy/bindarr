@@ -231,7 +231,7 @@ function LinkedCardsPanel({ unitId, expectedCards, refreshKey, showToast, onChan
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
       {shownExpectedCards > 0 && (
-        <div style={{ fontSize: '0.75rem', color: shownLinkedCount >= shownExpectedCards ? 'var(--type-grass)' : 'var(--text-secondary)' }}>
+        <div style={{ fontSize: '0.75rem', color: shownLinkedCount >= shownExpectedCards ? 'var(--accent-green)' : 'var(--text-secondary)' }}>
           {t('sealed.cardProgress', { linked: shownLinkedCount, expected: shownExpectedCards })}
         </div>
       )}
@@ -463,7 +463,7 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
             <div key={u.id} style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', padding: '0.4rem 0', borderBottom: i < units.length - 1 ? '1px solid var(--border-subtle)' : undefined }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', flexWrap: 'wrap' }}>
                 <span style={{ color: 'var(--text-secondary)', width: '4.5rem' }}>{t('sealed.unitLabel', { n: u.unit_number || i + 1 })}</span>
-                <span style={{ color: u.opened_at ? 'var(--type-fire)' : 'var(--type-grass)', flex: '1 1 5rem' }}>
+                <span style={{ color: u.opened_at ? 'var(--accent-red)' : 'var(--accent-green)', flex: '1 1 5rem' }}>
                   {u.opened_at ? t('sealed.opened') : t('sealed.sealed')}
                 </span>
                 {u.claimed_by_username && (
@@ -472,7 +472,7 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
                   </span>
                 )}
                 {u.expected_cards > 0 && (
-                  <span style={{ color: u.linked_cards >= u.expected_cards ? 'var(--type-grass)' : 'var(--text-secondary)' }}>
+                  <span style={{ color: u.linked_cards >= u.expected_cards ? 'var(--accent-green)' : 'var(--text-secondary)' }}>
                     {t('sealed.cardProgress', { linked: u.linked_cards || 0, expected: u.expected_cards })}
                   </span>
                 )}
@@ -881,7 +881,7 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
             <SlidersHorizontal size={15} />
             {t('collection.filters')}
             {activeFilterCount > 0 && (
-              <span style={{ background: 'var(--accent-red)', color: 'var(--text-strong)', fontSize: '0.65rem', fontWeight: 900, borderRadius: '999px', padding: '1px 7px', minWidth: '18px', textAlign: 'center' }}>
+              <span style={{ background: 'var(--accent-blue)', color: 'var(--on-blue)', fontSize: '0.65rem', fontWeight: 900, borderRadius: '999px', padding: '1px 7px', minWidth: '18px', textAlign: 'center' }}>
                 {activeFilterCount}
               </span>
             )}

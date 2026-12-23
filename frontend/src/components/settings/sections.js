@@ -1,19 +1,20 @@
 // Which sections Settings has and in what order (the links beside the page are
-// drawn from the same list). Preferences first, then by how often a section is
-// needed; the rare set-up ones last.
+// drawn from the same list). How it looks and what it shows first, then by how often a
+// section is needed; the rare set-up ones last.
 //
 // Device mode (no server) has nobody to share with, no password and no
 // notifications, and holds the card data settings a server keeps under Admin.
-const SERVER = ['preferences', 'sharing', 'backup', 'valuation', 'notifications', 'password', 'keys'];
-const DEVICE = ['preferences', 'backup', 'scanning', 'valuation', 'device', 'data', 'keys'];
+const SERVER = ['look', 'games', 'prices', 'sharing', 'backup', 'notifications', 'password', 'keys'];
+const DEVICE = ['look', 'games', 'prices', 'backup', 'scanning', 'device', 'data', 'keys'];
 
 export const sectionIds = (deviceMode) => (deviceMode ? DEVICE : SERVER);
 
 export const SECTION_TITLES = {
-  preferences: 'prefs.title',
+  look: 'account.look',
+  games: 'settings.games',
+  prices: 'panel.prices',
   sharing: 'settings.sharingTitle',
   backup: 'settings.backupTitle',
-  valuation: 'valuation.title',
   notifications: 'notify.title',
   password: 'settings.securityTitle',
   keys: 'settings.keysTitle',
@@ -22,9 +23,13 @@ export const SECTION_TITLES = {
   data: 'settings.dataSourcesTitle',
 };
 
+// What two of them were called before 2.0, for an address kept from then.
+const BEFORE = { preferences: 'look', valuation: 'prices' };
+
 // '#backup' -> 'backup', or null for a hash that names no section here.
 export const sectionFromHash = (hash, ids) => {
-  const id = String(hash || '').replace(/^#/, '');
+  const named = String(hash || '').replace(/^#/, '');
+  const id = BEFORE[named] || named;
   return ids.includes(id) ? id : null;
 };
 

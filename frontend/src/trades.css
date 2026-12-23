@@ -26,11 +26,9 @@
 
 .trades-lists .finder-chip {
   min-height: 36px;
-  border-radius: 18px;
 }
 
 .trades-lists .finder-chip span {
-  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 

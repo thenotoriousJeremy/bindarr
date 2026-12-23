@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ShieldAlert, Share2, Clipboard, RefreshCw, Check } from 'lucide-react';
 import { useT } from '../../utils/i18n';
+import { linkLook, useShownLook } from '../../utils/look';
 import { failureText } from '../../utils/apiError';
 import { tradesEnabledFor } from '../../utils/tradeAccess';
 import { fetchJson, sendJson } from '../../utils/request';
@@ -9,7 +10,7 @@ import SettingsSwitch from './SettingsSwitch';
 
 // The public share links and who else may see or trade with this account.
 // Server mode only.
-export default function SharingSection({ active, statsTrigger, user, onUpdateUser, showToast, origin, theme }) {
+export default function SharingSection({ active, statsTrigger, user, onUpdateUser, showToast, origin }) {
   const { t } = useT();
   const [shareEnabled, setShareEnabled] = useState(user?.share_enabled === 1);
   const [shareLocations, setShareLocations] = useState(user?.share_locations === 1);
@@ -101,9 +102,10 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
     }
   };
 
-  const activeTheme = theme || localStorage.getItem('theme') || 'dark';
-  const themeQuery = activeTheme !== 'dark' ? `&theme=${encodeURIComponent(activeTheme)}` : '';
-  const shareUrl = `${origin}/share/${user?.share_token}${activeTheme !== 'dark' ? `?theme=${encodeURIComponent(activeTheme)}` : ''}`;
+  const look = useShownLook();
+  const linked = linkLook();
+  const themeQuery = linked ? `&theme=${linked}` : '';
+  const shareUrl = `${origin}/share/${user?.share_token}${linked ? `?theme=${linked}` : ''}`;
   const tradeUrl = `${origin}/share/${user?.share_token}?list=trade${themeQuery}`;
   const wishlistUrl = `${origin}/share/${user?.share_token}?list=wishlist${themeQuery}`;
 
@@ -124,7 +126,7 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
   return (
     <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderBottom: '1px solid var(--border-glass)', paddingBottom: '0.75rem' }}>
-        <Share2 size={20} style={{ color: 'var(--accent-red)' }} />
+        <Share2 size={20} style={{ color: 'var(--accent-blue)' }} />
         <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem' }}>{t('settings.sharingTitle')}</h3>
       </div>
 
@@ -147,10 +149,10 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
                 className="input-control" 
                 value={shareUrl} 
                 readOnly 
-                style={{ flex: 1, minWidth: 0, backgroundColor: 'rgba(0,0,0,0.2)', color: 'var(--text-secondary)', cursor: 'default' }}
+                style={{ flex: 1, minWidth: 0, backgroundColor: 'var(--surface-2)', color: 'var(--text-secondary)', cursor: 'default' }}
               />
               <button className="btn btn-secondary" onClick={() => copyToClipboard(shareUrl, 'collection')} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
-                {copiedType === 'collection' ? <Check size={14} style={{ color: 'var(--type-grass)' }} /> : <Clipboard size={14} />}
+                {copiedType === 'collection' ? <Check size={14} style={{ color: 'var(--accent-green)' }} /> : <Clipboard size={14} />}
                 <span>{t('settings.copy')}</span>
               </button>
             </div>
@@ -164,10 +166,10 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
                 className="input-control" 
                 value={tradeUrl} 
                 readOnly 
-                style={{ flex: 1, minWidth: 0, backgroundColor: 'rgba(0,0,0,0.2)', color: 'var(--text-secondary)', cursor: 'default' }}
+                style={{ flex: 1, minWidth: 0, backgroundColor: 'var(--surface-2)', color: 'var(--text-secondary)', cursor: 'default' }}
               />
               <button className="btn btn-secondary" onClick={() => copyToClipboard(tradeUrl, 'trade')} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
-                {copiedType === 'trade' ? <Check size={14} style={{ color: 'var(--type-grass)' }} /> : <Clipboard size={14} />}
+                {copiedType === 'trade' ? <Check size={14} style={{ color: 'var(--accent-green)' }} /> : <Clipboard size={14} />}
                 <span>{t('settings.copy')}</span>
               </button>
             </div>
@@ -181,10 +183,10 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
                 className="input-control" 
                 value={wishlistUrl} 
                 readOnly 
-                style={{ flex: 1, minWidth: 0, backgroundColor: 'rgba(0,0,0,0.2)', color: 'var(--text-secondary)', cursor: 'default' }}
+                style={{ flex: 1, minWidth: 0, backgroundColor: 'var(--surface-2)', color: 'var(--text-secondary)', cursor: 'default' }}
               />
               <button className="btn btn-secondary" onClick={() => copyToClipboard(wishlistUrl, 'wishlist')} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
-                {copiedType === 'wishlist' ? <Check size={14} style={{ color: 'var(--type-grass)' }} /> : <Clipboard size={14} />}
+                {copiedType === 'wishlist' ? <Check size={14} style={{ color: 'var(--accent-green)' }} /> : <Clipboard size={14} />}
                 <span>{t('settings.copy')}</span>
               </button>
             </div>
@@ -195,7 +197,7 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
                 <code> elements: that keeps the sentence one translatable unit
                 and stops a translator from accidentally localising a URL. */}
             💡 <strong>{t('settings.tipLabel')}</strong> {t('settings.themeTip', {
-              theme: activeTheme,
+              theme: t(`look.name.${look}`),
               lcars: '?theme=lcars',
               light: '?theme=light',
               dark: '?theme=dark',
@@ -227,7 +229,7 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
                       onClick={() => copyToClipboard(`${origin}/share/${user?.share_token}?container=${loc.id}${themeQuery}`, `container-${loc.id}`, 'container')}
                       style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}
                     >
-                      {copiedType === `container-${loc.id}` ? <Check size={14} style={{ color: 'var(--type-grass)' }} /> : <Clipboard size={14} />}
+                      {copiedType === `container-${loc.id}` ? <Check size={14} style={{ color: 'var(--accent-green)' }} /> : <Clipboard size={14} />}
                       <span>{t('settings.copy')}</span>
                     </button>
                   </div>

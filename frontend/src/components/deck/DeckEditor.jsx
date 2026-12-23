@@ -339,7 +339,7 @@ export default function DeckEditor({
           <div>
             <h2 style={{ fontSize: '1.25rem', color: 'var(--text-strong)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               {activeDeck.name}
-              <span style={{ fontSize: '0.8rem', color: totalDeckCardsCount === targetDeckCardsCount ? 'var(--type-grass)' : 'var(--accent-yellow)', fontWeight: 600 }}>
+              <span style={{ fontSize: '0.8rem', color: totalDeckCardsCount === targetDeckCardsCount ? 'var(--accent-green)' : 'var(--accent-yellow)', fontWeight: 600 }}>
                 ({t('deck.cardsOfTarget', { total: totalDeckCardsCount, count: targetDeckCardsCount })}
                 {sideboardCount > 0 && ` ${t('deck.plusSideboard', { count: sideboardCount })}`})
               </span>
@@ -518,7 +518,7 @@ export default function DeckEditor({
               {searching ? (
                 <div className="spinner" style={{ margin: '1rem auto' }}></div>
               ) : searchResults.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '1rem', maxHeight: '240px', overflowY: 'auto', background: 'rgba(0,0,0,0.15)', padding: '0.5rem', borderRadius: 'var(--radius-sm)' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '1rem', maxHeight: '240px', overflowY: 'auto', background: 'var(--surface-2)', padding: '0.5rem', borderRadius: 'var(--radius-sm)' }}>
                   {searchResults.map(card => {
                       // Both boards' copies: the copies owned go to the two together.
                       const qtyInDeck = copiesInDeck(card.id);
@@ -528,7 +528,7 @@ export default function DeckEditor({
                       const disabledAdd = savingCard || isAtMaxOwned || isAtRuleMax;
 
                       return (
-                        <div key={card.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.35rem 0.5rem', background: 'rgba(255,255,255,0.02)', borderRadius: '4px', border: '1px solid var(--border-glass)', gap: '0.5rem' }}>
+                        <div key={card.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.35rem 0.5rem', background: 'var(--surface-1)', borderRadius: '4px', border: '1px solid var(--border-glass)', gap: '0.5rem' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', minWidth: 0, flex: 1 }} role="button" tabIndex={0} onClick={() => setPreviewCard(card)} onKeyDown={onActivateKey(() => setPreviewCard(card))}>
                             <CardImage card={card} loading="lazy" style={{ width: '24px', height: '33px', objectFit: 'cover', borderRadius: '2px', flexShrink: 0 }} />
                             <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1, overflow: 'hidden' }}>
@@ -554,7 +554,7 @@ export default function DeckEditor({
             {/* Deck Cards Header & Display Mode Toggle */}
             <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <h3 style={{ fontSize: '1rem', color: 'var(--text-strong)', borderLeft: '3px solid var(--accent-red)', paddingLeft: '0.5rem', margin: 0 }}>
+                <h3 style={{ fontSize: '1rem', color: 'var(--text-strong)', borderLeft: '3px solid var(--accent-blue)', paddingLeft: '0.5rem', margin: 0 }}>
                   {showSideboard
                     ? t('deck.mainDeckHeading', { total: totalDeckCardsCount, target: targetDeckCardsCount })
                     : t('deck.deckCardsHeading', { total: totalDeckCardsCount, target: targetDeckCardsCount })}

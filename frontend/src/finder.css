@@ -899,9 +899,9 @@
 }
 
 .find-pick.is-on {
-  border-color: var(--accent-red);
-  background: var(--accent-red);
-  color: #fff;
+  border-color: var(--accent-blue);
+  background: var(--accent-blue);
+  color: var(--on-blue);
 }
 
 .wish-heart-plain {

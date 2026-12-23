@@ -53,7 +53,7 @@ export default function SetTree({
   });
 
   return (
-    <div style={{ maxHeight, overflowY: 'auto', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-sm)', background: 'rgba(0,0,0,0.25)' }}>
+    <div style={{ maxHeight, overflowY: 'auto', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-sm)', background: 'var(--surface-2)' }}>
       {visible.length === 0 ? (
         <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: 0, padding: '0.6rem' }}>
           {emptyLabel || t('scan.noSetMatches')}
@@ -87,20 +87,20 @@ export default function SetTree({
                   // unticked. Says so instead of reading as "the whole box".
                   ref={(el) => { if (el) el.indeterminate = on && kids.length > 0 && kidsOn < kids.length; }}
                   onChange={() => onToggleFamily(s)}
-                  style={{ accentColor: 'var(--type-grass)', flexShrink: 0 }}
+                  style={{ accentColor: 'var(--accent-green)', flexShrink: 0 }}
                 />
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
                 <code style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', flexShrink: 0 }}>{code}</code>
               </label>
               {kids.length > 0 && (
-                <span style={{ fontSize: '0.62rem', color: on && kidsOn ? 'var(--type-grass)' : 'var(--text-muted)', flexShrink: 0 }}>
+                <span style={{ fontSize: '0.62rem', color: on && kidsOn ? 'var(--accent-green)' : 'var(--text-muted)', flexShrink: 0 }}>
                   {on ? `${kidsOn}/${kids.length}` : `+${kids.length}`}
                 </span>
               )}
               {/* What the scanner actually holds for this family. A set with nothing
                   embedded cannot be scanned no matter how confidently it is listed. */}
               {showCounts && (
-                <span style={{ fontSize: '0.62rem', flexShrink: 0, color: familyEmbedded(s) ? 'var(--type-grass)' : 'var(--accent-yellow)' }}>
+                <span style={{ fontSize: '0.62rem', flexShrink: 0, color: familyEmbedded(s) ? 'var(--accent-green)' : 'var(--accent-yellow)' }}>
                   {familyEmbedded(s)
                     ? t('scan.setIndexedCount', { count: familyEmbedded(s) })
                     : t('scan.setNotBuilt')}
@@ -113,7 +113,7 @@ export default function SetTree({
                   type="checkbox"
                   checked={has(c.code)}
                   onChange={() => onToggleCode(c.code)}
-                  style={{ accentColor: 'var(--type-grass)', flexShrink: 0 }}
+                  style={{ accentColor: 'var(--accent-green)', flexShrink: 0 }}
                 />
                 <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
                 <code style={{ fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase', flexShrink: 0 }}>{c.code}</code>

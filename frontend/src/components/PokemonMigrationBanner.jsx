@@ -17,7 +17,7 @@ const PANEL = { borderLeft: '3px solid var(--accent-yellow)', display: 'flex', f
 const HINT = { color: 'var(--text-secondary)', fontSize: '0.8rem', margin: 0, lineHeight: 1.45 };
 const ROW = { display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' };
 const BTN = { display: 'flex', alignItems: 'center', gap: '0.4rem', height: '34px' };
-const STAT = { background: 'rgba(0, 0, 0, 0.18)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-sm)', padding: '0.5rem 0.75rem', minWidth: '9rem' };
+const STAT = { background: 'var(--surface-2)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-sm)', padding: '0.5rem 0.75rem', minWidth: '9rem' };
 
 const providerName = (t, p) => t(`migration.provider.${p}`);
 

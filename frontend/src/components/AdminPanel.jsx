@@ -332,8 +332,8 @@ function AdminPanel({ showToast, onRunSetup }) {
             🧪 {t('admin.generateTestCards')}
           </button>
           
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(255,255,255,0.02)', padding: '0.5rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)', height: '34px' }}>
-            <Users size={16} style={{ color: 'var(--accent-red)' }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--surface-1)', padding: '0.5rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)', height: '34px' }}>
+            <Users size={16} style={{ color: 'var(--accent-blue)' }} />
             <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{t('admin.totalTrainers', { count: users.length })}</span>
           </div>
         </div>
@@ -346,7 +346,7 @@ function AdminPanel({ showToast, onRunSetup }) {
         {/* Registration Panel */}
         <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem', borderBottom: '1px solid var(--border-glass)', paddingBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <UserPlus size={18} style={{ color: 'var(--accent-red)' }} />
+            <UserPlus size={18} style={{ color: 'var(--accent-blue)' }} />
             {t('admin.registerTitle')}
           </h3>
           <form onSubmit={handleAddUser} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -406,7 +406,7 @@ function AdminPanel({ showToast, onRunSetup }) {
         <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
             <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <HardDriveDownload size={18} style={{ color: 'var(--accent-red)' }} />
+              <HardDriveDownload size={18} style={{ color: 'var(--accent-blue)' }} />
               {t('admin.backupTitle')}
             </h3>
             <button
@@ -539,7 +539,7 @@ function AdminPanel({ showToast, onRunSetup }) {
                             onClick={() => handleToggleRole(user)}
                             disabled={user.username === 'admin'}
                           >
-                            {user.role === 'admin' ? <ToggleRight size={14} style={{ color: 'var(--accent-red)' }} /> : <ToggleLeft size={14} />}
+                            {user.role === 'admin' ? <ToggleRight size={14} style={{ color: 'var(--accent-blue)' }} /> : <ToggleLeft size={14} />}
                           </button>
                           <button 
                             className="btn btn-secondary btn-icon-only"
