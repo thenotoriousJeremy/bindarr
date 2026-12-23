@@ -3,6 +3,7 @@ import BoxMap from '../BoxMap';
 import PageMenu from './PageMenu';
 import PageState from './PageState';
 import { displayName } from '../../utils/languages';
+import { askText } from '../../utils/ask';
 import { useT } from '../../utils/i18n';
 
 // A box's row layout: the row picker and the row's menu,
@@ -56,8 +57,8 @@ export default function BoxViewPanel({
             kind="row"
             compartment={activeComp}
             containerLocked={!!selectedLoc.locked}
-            onRename={() => {
-              const newLabel = window.prompt(t('loc.promptRename', { name: activeComp.display_label }), activeComp.label || '');
+            onRename={async () => {
+              const newLabel = await askText({ title: t('loc.promptRename', { name: activeComp.display_label }), label: t('loc.renameLabel'), value: activeComp.label || '', optional: true, yes: t('common.save') });
               if (newLabel !== null) handleRenameCompartment(activeComp.id, newLabel);
             }}
             onEditRules={openCompartmentRules}

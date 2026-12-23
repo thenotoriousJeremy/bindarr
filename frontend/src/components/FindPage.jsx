@@ -1,6 +1,8 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUpDown, Check, LayoutGrid, List, ListFilter, MousePointerClick, Table2, X } from 'lucide-react';
+import { ArrowUpDown, Bookmark, Check, ChevronDown, LayoutGrid, List, ListFilter, MousePointerClick, Table2, X } from 'lucide-react';
 import CardImage from './CardImage';
+import SaveView from './cards/SaveView';
+import ViewMenu from './cards/ViewMenu';
 import GameChips from './GameChips';
 import Modal from './Modal';
 import Price from './Price';
@@ -20,6 +22,7 @@ import { findParam, parseFindParam } from '../utils/routes';
 import { setTabParam, useTabParam } from '../utils/router';
 import { cardKeys } from '../utils/cardKeys';
 import { useCurrentGame, useLastGame } from '../utils/currentGame';
+import { useApi } from '../utils/useApi';
 import { useAdoptGame } from '../utils/useAdoptGame';
 import { gameLabel, isGameEnabled } from '../utils/games';
 import { conditionShort, printingShort } from '../utils/cardOptions';
@@ -283,6 +286,11 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
     if (changed) askAgain();
   }, [shown, wishes, where, askAgain]);
 
+  // This search, kept as a view: it is then beside the cards (cards/CardsSide.jsx).
+  const views = useApi('/api/views', null, { enabled: active && !offline && !!q, deps: [shown] });
+  const asked = { game, q, scope, sort };
+  const kept = views.data?.views?.find(v => v.config.find && findParam(v.config.find) === findParam(asked));
+
   const ownCards = useOwnCards(offline);
   const ask = ({ offset = 0, deep = false }, signal) => {
     if (!offline) return askServer(resultsUrl({ game, q, scope, sort, lang: 'en', currency: getCurrency(), limit: PAGE, offset, deep }), signal);
@@ -405,6 +413,15 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
         )}
         <Notes answer={answer} error={first.error} offline={offline} game={game} on={on} />
         {answer && <LookingFor answer={answer} game={game} on={on} />}
+        {!offline && views.data && !picked && (
+          <div className="cards-asked">
+            {kept ? (
+              <ViewMenu own={kept} buttonClassName="finder-link" showToast={showToast} onSaved={() => views.refetch()} onGone={() => views.refetch()} onBack={() => views.refetch()}>
+                <Bookmark size={16} fill="currentColor" aria-hidden="true" /> {kept.name} <ChevronDown size={14} aria-hidden="true" />
+              </ViewMenu>
+            ) : <SaveView key={question} view={{ find: asked }} suggest={q} said="views.savedFind" onSaved={() => views.refetch()} showToast={showToast} />}
+          </div>
+        )}
         {!offline && where === 'all' && answer?.chips.length === 0 && <DeckMatches game={game} words={q} />}
         {picked && (
           <PickedBar

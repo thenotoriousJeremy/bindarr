@@ -8,12 +8,12 @@ const no = () => answer(false);
 
 function Question({ question }) {
   const { t } = useT();
-  const [typed, setTyped] = useState('');
-  const { title, text, name } = question;
-  const ready = !name || typed.trim().toLowerCase() === name.trim().toLowerCase();
+  const { title, text, name, field } = question;
+  const [typed, setTyped] = useState(field?.value || '');
+  const ready = field ? field.optional || !!typed.trim() : !name || typed.trim().toLowerCase() === name.trim().toLowerCase();
   return (
     <Modal onClose={no} labelledBy="ask-title" describedBy={text ? 'ask-text' : undefined} overlayClassName="modal-overlay modal-overlay--ask" className="glass-panel ask">
-      <form onSubmit={(e) => { e.preventDefault(); if (ready) answer(true); }}>
+      <form onSubmit={(e) => { e.preventDefault(); if (ready) answer(field ? typed.trim() : true); }}>
         <h2 id="ask-title">{title}</h2>
         {text && <p id="ask-text">{text}</p>}
         {name && (
@@ -22,8 +22,14 @@ function Question({ question }) {
             <input className="input-control" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} data-autofocus />
           </label>
         )}
+        {field && (
+          <label className="form-group">
+            {field.label}
+            <input className="input-control" value={typed} onChange={(e) => setTyped(e.target.value)} onFocus={(e) => e.target.select()} maxLength={field.max} autoComplete="off" data-autofocus />
+          </label>
+        )}
         <div className="ask-foot">
-          <button type="button" className="btn btn-secondary" onClick={no} data-autofocus={name ? undefined : true}>{question.no || t('common.cancel')}</button>
+          <button type="button" className="btn btn-secondary" onClick={no} data-autofocus={name || field ? undefined : true}>{question.no || t('common.cancel')}</button>
           <button type="submit" className={`btn ${question.safe ? 'btn-primary' : 'btn-danger'}`} disabled={!ready}>{question.yes}</button>
         </div>
       </form>

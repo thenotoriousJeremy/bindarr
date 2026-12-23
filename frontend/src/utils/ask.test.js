@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { answer, ask, getQuestion, subscribeQuestion } from './ask.js';
+import { answer, ask, askText, getQuestion, subscribeQuestion } from './ask.js';
 
 test('a question is open until it is answered', async () => {
   let told = 0;
@@ -23,4 +23,17 @@ test('a second question answers the first with no', async () => {
   assert.equal(getQuestion().title, 'Two?');
   answer(false);
   assert.equal(await second, false);
+});
+
+test('a line of text is what was typed, or null', async () => {
+  const typed = askText({ title: 'Rename', label: 'Name', value: 'Old', yes: 'Save' });
+  assert.deepEqual(getQuestion().field, { label: 'Name', value: 'Old', max: undefined, optional: undefined });
+  answer('New');
+  assert.equal(await typed, 'New');
+  const emptied = askText({ title: 'Rename', label: 'Name', optional: true });
+  answer('');
+  assert.equal(await emptied, '', 'empty is an answer too');
+  const left = askText({ title: 'Rename', label: 'Name' });
+  answer(false);
+  assert.equal(await left, null);
 });

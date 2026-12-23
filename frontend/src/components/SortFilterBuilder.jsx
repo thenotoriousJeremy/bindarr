@@ -38,9 +38,12 @@ function SortableItem({ id, children }) {
 // — cheapest-first, A-Z and common-first are all "ascending".
 const SORT_KEYS = ['favorite', 'name', 'price', 'set', 'number', 'printing', 'type', 'color', 'cmc', 'rarity', 'language', 'added_at', 'entry_id'];
 
+// A rule made through the API has no id, and one is needed to change just that rule.
+const withIds = (list) => (Array.isArray(list) ? list.map((rule, i) => (rule.id ? rule : { ...rule, id: `rule-${i}` })) : []);
+
 export function SortBuilder({ value, onChange }) {
   const { t } = useT();
-  const items = Array.isArray(value) ? value : [];
+  const items = withIds(value);
   
   // activationConstraint: touch needs a short press so a tap/scroll on the handle
   // isn't misread as a drag; distance covers mouse. Without it (plus touch-action:
@@ -197,7 +200,7 @@ const KNOWN_OPTIONS = {
 
 export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {} }) {
   const { t } = useT();
-  const rules = Array.isArray(value) ? value : [];
+  const rules = withIds(value);
 
   const addRule = () => {
     onChange([...rules, { id: Date.now().toString(), action: 'exclude', field: 'types', operator: 'equals', value: '' }]);

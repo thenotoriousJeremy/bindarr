@@ -1,6 +1,5 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Pencil, PackageOpen, Trash2, X, MoreHorizontal } from 'lucide-react';
-import MenuButton from '../MenuButton';
+import { PackageOpen, X } from 'lucide-react';
 import Modal from '../Modal';
 import TagManager from '../TagManager';
 import CardsHead from './CardsHead';
@@ -11,20 +10,20 @@ import ListPage, { WishlistStartHint } from './ListPage';
 import NewList from './NewList';
 import SaveView from './SaveView';
 import TrashList from './TrashList';
+import ViewMenu from './ViewMenu';
 import { copiesIn, describeCopies, filterCopies, inScope, parseScope, readView, showsCopies, stackOptionsOf, viewToSave } from '../../utils/cardsView';
 import { useCardsView } from '../../utils/useCardsView';
 import { loadCollectionPages } from '../../utils/collectionPages';
-import { setTabParam, useTabParam } from '../../utils/router';
+import { navigate, setTabParam, useTabParam } from '../../utils/router';
+import { routePath } from '../../utils/routes';
 import { useCurrentGame, useIsShown } from '../../utils/currentGame';
 import { LEGACY_GAME } from '../../utils/games';
 import { shownSummary } from '../../utils/listText';
-import { sendJson } from '../../utils/request';
-import { failureText } from '../../utils/apiError';
 import { useApi } from '../../utils/useApi';
 import { useMediaQuery } from '../../utils/useMediaQuery';
 import { useShownTrigger } from '../../utils/useShownTrigger';
 import { useStableCallback } from '../../utils/useStableCallback';
-import { trashCount, trashUndo, undoToast } from '../../utils/undo';
+import { trashCount } from '../../utils/undo';
 import { useTags } from '../../utils/useTags';
 import { useT } from '../../utils/i18n';
 
@@ -51,29 +50,6 @@ function useCounts(rows, whole, { tags, views, tagById, placeNames }) {
       tags: new Map(tags.map(tag => [tag.id, of('tag', tag.id)])), views: new Map(byView),
     };
   }, [later, tags, views, tagById, placeNames]);
-}
-
-// Rename a saved view, or delete it.
-function ViewMenu({ own, onSaved, onGone, onBack, showToast }) {
-  const { t } = useT();
-  const run = async (fn) => { try { await fn(); } catch (err) { showToast(failureText(t, err, 'views.errSave'), { error: true }); } };
-  const rename = () => {
-    const name = window.prompt(t('views.namePlaceholder'), own.name)?.trim();
-    if (name && name !== own.name) run(async () => { await sendJson(`/api/views/${own.id}`, 'PUT', { name }); onSaved(own.id); });
-  };
-  const remove = () => {
-    run(async () => {
-      const { data } = await sendJson(`/api/views/${own.id}`, 'DELETE');
-      showToast(t('toast.deleted', { name: own.name }), undoToast(trashUndo(data), { showToast, t, onDone: () => onBack(own.id) }));
-      onGone();
-    });
-  };
-  return (
-    <MenuButton label={t('views.menu')} buttonClassName="finder-tool" groups={[{ items: [
-      { key: 'rename', label: t('views.rename'), Icon: Pencil, onSelect: rename },
-      { key: 'delete', label: t('views.remove'), Icon: Trash2, onSelect: remove, danger: true },
-    ] }]}><MoreHorizontal size={18} aria-hidden="true" /></MenuButton>
-  );
 }
 
 // Cards: everything someone has, wants or has deleted, one page with what there is on its
@@ -117,7 +93,9 @@ function CardsPage({ active = true, ask = null, onAsked, statsTrigger, onUpdate,
   const { tags, byId: tagById, loaded: tagsRead, create: createTag, reload: reloadTags } = useTags({ deps: [stamp] });
   const { data: viewsData, refetch: loadViews } = useApi('/api/views', null, { deps: [stamp] });
   const saved = viewsData && (Array.isArray(viewsData.views) ? viewsData.views : NONE);
-  const views = saved || NONE;
+  // What a search finds, kept as a view, opens the page of that search.
+  const views = useMemo(() => (saved || NONE).filter(v => !v.config.find), [saved]);
+  const searches = useMemo(() => (saved || NONE).filter(v => v.config.find && isShown(v.config.find.game)), [saved, isShown]);
   const { data: listsData, refetch: loadLists } = useApi('/api/lists', null, { enabled: active, deps: [stamp] });
   const lists = useMemo(() => (Array.isArray(listsData) ? listsData : NONE).filter(l => !l.game || isShown(l.game)).map(l => ({ ...l, summary: shownSummary(l, isShown) })), [listsData, isShown]);
   const wishlist = lists.find(l => l.is_default);
@@ -142,10 +120,16 @@ function CardsPage({ active = true, ask = null, onAsked, statsTrigger, onUpdate,
   const { view, set, clear, changed } = useCardsView(scope, saved, ask);
   // Taken once: a page drawn anew, after the game was switched, does not ask it again.
   useEffect(() => { if (ask) onAsked(); }, [ask, onAsked]);
-  const own = kind === 'view' ? saved?.find(v => v.id === id) : null;
+  const opened = kind === 'view' ? saved?.find(v => v.id === id) : null;
+  const own = opened?.config.find ? null : opened;
+  useEffect(() => {
+    if (!active || !opened?.config.find) return;
+    go(null, { replace: true }); // or this tab would lead back there each time
+    navigate(routePath('find', opened.config.find), { replace: true });
+  }, [active, opened, go]);
   const tag = kind === 'tag' ? tagById.get(id) : null;
   // One deleted since: here, on another device, or by an old link.
-  const gone = (kind === 'view' && !!saved && !own) || (kind === 'tag' && tagsRead && !tag);
+  const gone = (kind === 'view' && !!saved && !opened) || (kind === 'tag' && tagsRead && !tag);
   useEffect(() => { if (active && gone) go(null, { replace: true }); }, [active, gone, go]);
 
   // The wishlist has an address of its own, whichever way it was opened.
@@ -158,8 +142,8 @@ function CardsPage({ active = true, ask = null, onAsked, statsTrigger, onUpdate,
   const onPick = wide ? undefined : () => setSheet(true);
   const side = (
     <CardsSide
-      at={isWishlist ? 'wishlist' : at} counts={counts} lists={lists.filter(l => !l.is_default)} tags={tags} views={views}
-      onOpen={(to) => { setSheet(false); go(to); }} onNewList={() => { setSheet(false); setDialog('list'); }} onTags={() => { setSheet(false); setDialog('tags'); }}
+      at={isWishlist ? 'wishlist' : at} counts={counts} lists={lists.filter(l => !l.is_default)} tags={tags} views={views} searches={searches}
+      onOpen={(to) => { setSheet(false); go(to); }} onSearch={(find) => { setSheet(false); navigate(routePath('find', find)); }} onNewList={() => { setSheet(false); setDialog('list'); }} onTags={() => { setSheet(false); setDialog('tags'); }}
     />
   );
 

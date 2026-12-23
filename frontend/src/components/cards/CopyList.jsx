@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpDown, LayoutGrid, List, ListFilter, MousePointerClick, Table2, X } from 'lucide-react';
+import { ArrowUpDown, LayoutGrid, List, ListFilter, MousePointerClick, Table2 } from 'lucide-react';
 import VirtualGrid from '../VirtualGrid';
 import CardPanel from '../card/CardPanel';
 import { SelectHead } from '../SelectionBar';
 import CollectionTable from '../CollectionTable';
-import Modal from '../Modal';
 import CardsHead from './CardsHead';
 import CopyBar from './CopyBar';
-import CopyFilters from './CopyFilters';
+import FilterList, { FilterChips } from './FilterList';
 import { CollectionRow, CollectionTile } from './CopyTile';
 import { SORT_KEYS, copiesIn, describeCopies, filterCopies, filtersOn, inScope, sortCopies, stackOptionsOf } from '../../utils/cardsView';
 import { cardKeys, focusCard } from '../../utils/cardKeys';
 import { spareCopyIds, stackCollectionRows } from '../../utils/stackTiles';
+import { chipsOf, listFilters } from '../../utils/cardFilters';
 import { readColumns, sortRows } from '../../utils/collectionTable';
 import { compileCollectionFilter } from '../../utils/scryfallSyntax';
 import { placeOfCopy, placeText, stackPlaceNote } from '../../utils/finder';
@@ -85,6 +85,7 @@ export default function CopyList({
     ? `${t('fx.convertedTotal', { currency: total.currency, date: total.date })} · ${t('fx.subtotals', { list: total.subtotals.map(x => priceText(x.amount, x.currency)).join(' · ') })}`
     : undefined;
   const on = filtersOn(view);
+  const chips = useMemo(() => (on > 0 ? chipsOf(t, listFilters(t, { view, rows: here, places, tags, game }), view) : []), [on, t, view, here, places, tags, game]);
   const count = copiesIn(rows);
 
   // ---------------------------------------------------------------- choosing several
@@ -309,17 +310,17 @@ export default function CopyList({
     </button>
   );
   const filter = (
-    <button type="button" className="finder-chip" aria-pressed={on > 0 || (filtering && !phone)} aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>
+    <button type="button" className="finder-chip" aria-pressed={on > 0 || (filtering && !phone)} aria-expanded={filtering} data-filters="" onClick={() => setFiltering(!filtering)}>
       <ListFilter size={16} aria-hidden="true" /> {t('cards.filter')}{on > 0 && <b>{formatCount(on)}</b>}
     </button>
   );
   const asks = (on > 0 || changed) && (
     <div className="cards-asked">
-      {on > 0 && <button type="button" className="finder-link" onClick={clear}>{t('collection.clearFilters')}</button>}
+      <FilterChips chips={chips} set={set} />
       {save}
+      {chips.length > 1 && <button type="button" className="finder-link" onClick={clear}>{t('collection.clearFilters')}</button>}
     </div>
   );
-  const filters = <CopyFilters view={view} set={set} rows={all} places={places} tags={tags} game={game} syntax={syntax} />;
   const about = !loading && here.length > 0 && (
     <span title={converted}>
       {on > 0
@@ -348,28 +349,14 @@ export default function CopyList({
       )}
 
       {phone && kind === 'unsorted' && extra && <div className="cards-below">{extra}</div>}
-      {!filtering && asks}
+      {filtering && (
+        <FilterList
+          view={view} set={set} clear={clear} rows={here} places={places} tags={tags} game={game} syntax={syntax} on={on} count={count} phone={phone} about={about}
+          tools={<div className="find-tools">{look}{!selectMode && choose}</div>} onClose={() => setFiltering(false)}
+        />
+      )}
+      {asks}
       {syntax?.error && !filtering && <p role="alert" className="cards-bad">{t('cards.badSearch')}</p>}
-      {filtering && !phone && (
-        <section className="glass-panel cards-filter-panel" aria-label={t('cards.filter')}>
-          {filters}
-          {asks}
-        </section>
-      )}
-      {filtering && phone && (
-        <Modal onClose={() => setFiltering(false)} label={t('cards.filter')} overlayClassName="modal-overlay modal-overlay--sheet" className="add-sheet find-sheet">
-          <div className="add-sheet-head">
-            <h2>{t('cards.filter')}</h2>
-            <button type="button" className="finder-tool" onClick={() => setFiltering(false)} aria-label={t('common.close')}><X size={20} aria-hidden="true" /></button>
-          </div>
-          <div className="find-sheet-body">
-            <div className="find-tools">{look}{!selectMode && choose}</div>
-            {filters}
-            {asks}
-          </div>
-          <button type="button" className="btn btn-primary" onClick={() => setFiltering(false)}>{t('cards.showN', { count })}</button>
-        </Modal>
-      )}
 
       {selectMode && (
         <CopyBar picks={picks} rows={all} places={places} game={game} stamp={stamp} showToast={showToast} onChanged={() => { refresh(); reloadTags(); }} />

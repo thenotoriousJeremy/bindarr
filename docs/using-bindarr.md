@@ -60,7 +60,7 @@ The box shows how it read the line, and a press on a part takes it out. A word t
 
 **+** adds one copy: Near Mint, in the finish the card comes in, or as the line says (`gengar lp reverse`). **Change** in the message that follows opens the copy to edit it. **−** takes one out. Pressing a card opens it.
 
-**See all** opens the results page, with filters by set, rarity and price, three views, and a link of its own to keep. **Wanted** there looks through your wishlist.
+**See all** opens the results page, with filters by set, rarity and price, three views, and a link of its own to keep. **Save as a view** puts the search beside your cards, on all your devices. **Wanted** there looks through your wishlist.
 
 The first search in a game fetches the names of all its cards, which takes a few seconds; the box searches what is already there meanwhile. Without a connection it searches your own cards.
 
@@ -112,11 +112,11 @@ Under them are its prices and what your copies gained, every printing with how m
 
 **Tags.** The **+** beside **Tags** at the side of Cards makes a tag, and is where tags are renamed, recoloured and deleted. Pressing a tag shows its cards. Tag cards from an opened card or with **Edit**. A tag can be shared: with sharing on (Settings), it gets a public link listing just those cards.
 
-**Views.** Gallery, list or **table**. In the table you press a cell to change it: finish, condition, container, quantity, price paid, notes. Press a heading to sort. **Columns** chooses what it shows, and **Export these** saves the cards you are looking at. Prices in it are for one copy. Cards remembers its filters, sort and view. With a filter on, **Save** gives it a name and a place at the side; saved views sync between your devices.
+**Views.** Gallery, list or **table**. In the table you press a cell to change it: finish, condition, container, quantity, price paid, notes. Press a heading to sort. **Columns** chooses what it shows, and **Export these** saves the cards you are looking at. Prices in it are for one copy. Cards remembers its filters, sort and view. With a filter on, **Save as a view** gives it a name and a place at the side; saved views sync between your devices.
 
 **Keys.** On a page of cards the arrows go from card to card, Enter opens one and Space selects it. In your own cards `+` and `−` add or take away a copy, and Delete moves the card to the trash. `?` lists every key.
 
-**Finding cards.** Filters include tags, flags, price paid, gain, date added, in a deck or in none, and at least N copies. Sorts include condition, price paid and gain. The search box also takes search terms, in every game:
+**Finding cards.** **Filter** opens one list with everything your cards can be narrowed down by. Type in it: `foil`, `over $20`, the name of a set, a tag or a binder, and Enter takes the first answer. Or open a filter in the list to see its values, with how many of your cards have each. What is on shows as chips above the cards, and pressing a chip takes it off. Sorts include condition, price paid and gain. The same box also takes search terms, in every game:
 
 | Term | Finds |
 | --- | --- |

@@ -22,6 +22,11 @@ export function ask(question) {
   });
 }
 
+// The same dialog, for a line of text: a promise of what was typed, or null.
+// { title, text?, label, value?, max?, yes, optional? }: `optional` lets it be left empty.
+export const askText = ({ label, value = '', max, optional, ...question }) =>
+  ask({ ...question, safe: true, field: { label, value, max, optional } }).then(typed => (typeof typed === 'string' ? typed : null));
+
 export function answer(yes) {
   if (!current) return;
   const { resolve } = current;

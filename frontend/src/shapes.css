@@ -182,7 +182,7 @@
   color: var(--chip-ink);
 }
 
-.finder-chip[aria-pressed="true"],
+.finder-chip:is([aria-pressed="true"], .filter-chip),
 .finder-tool[aria-pressed="true"] {
   border: var(--chip-on-line);
   background: var(--chip-on-fill);
@@ -201,7 +201,7 @@
     filter: brightness(1.06);
   }
 
-  .finder-chip[aria-pressed="true"]:hover {
+  .finder-chip:is([aria-pressed="true"], .filter-chip):hover {
     background: var(--chip-on-fill);
   }
 }

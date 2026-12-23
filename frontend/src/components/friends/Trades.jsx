@@ -3,7 +3,7 @@ import { Ban, Flag } from 'lucide-react';
 import { useApi } from '../../utils/useApi';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
-import { ask } from '../../utils/ask';
+import { ask, askText } from '../../utils/ask';
 import { useT } from '../../utils/i18n';
 import { friendsStatus } from '../../utils/friendsStatus';
 import { useFriendsStatus } from '../../utils/useFriendsStatus';
@@ -44,8 +44,8 @@ function Trade({ trade, onAnswer, onSwap, act, onBlock, onVisit }) {
   const { name } = trade;
   const cancel = async () => await ask({ title: t('friends.trade.askCancel', { name }), text: t('friends.trade.askCancelText'), yes: t('friends.trade.askCancelYes'), no: t('friends.trade.askCancelNo') })
     && act(() => sendJson(`/api/friends/trades/${trade.id}/cancel`, 'POST'), 'friends.trade.nowCancelled');
-  const report = () => {
-    const reason = window.prompt(t('friends.trade.reportPrompt'));
+  const report = async () => {
+    const reason = await askText({ title: t('friends.trade.reportPrompt'), label: t('friends.trade.reportLabel'), optional: true, yes: t('friends.trade.reportSend') });
     if (reason !== null) act(() => sendJson(`/api/friends/trades/${trade.id}/report`, 'POST', { reason }), 'friends.trade.reported');
   };
   return (

@@ -226,7 +226,7 @@
   color: var(--accent-red);
 }
 
-.finder-chip[aria-pressed="true"] {
+.finder-chip:is([aria-pressed="true"], .filter-chip) {
   background: var(--surface-3);
   border-color: var(--focus-ring);
   box-shadow: inset 0 0 0 1px var(--focus-ring);

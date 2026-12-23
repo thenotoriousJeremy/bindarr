@@ -184,50 +184,262 @@
 
 /* ---------------------------------------------------------------- narrowing down */
 
-.cards-filter-panel {
-  margin-bottom: 1.25rem;
-  padding: 1rem 1.25rem;
+.filter-chip svg {
+  flex-shrink: 0;
 }
 
-.cards-filter-panel .cards-asked,
-.find-sheet .cards-asked {
-  margin: 1rem 0 0;
+.filter-at {
+  position: relative;
+  z-index: 50;
 }
 
-.find-sheet .cards-filters {
-  margin-top: 1rem;
-}
-
-.cards-filters {
+/* Over the cards, from under the button that opens it. The head has two rows where
+   there is less room. */
+.filter-panel {
+  position: absolute;
+  top: -0.35rem;
+  right: 0;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  width: min(100%, 620px);
+  max-height: max(360px, calc(100vh - var(--header-h, 120px) - 8.75rem));
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg-secondary);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
 }
 
-.cards-filters > div > .input-control {
+@media (max-width: 1100px) {
+  .filter-panel {
+    max-height: max(360px, calc(100vh - var(--header-h, 120px) - 11rem));
+  }
+}
+
+.filter-find {
+  padding: 0.9rem 1rem;
+}
+
+.filter-panel .filter-find {
+  border-bottom: 1px solid var(--border-glass);
+}
+
+.filter-find label {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: var(--text-strong);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.filter-find > div {
+  position: relative;
+}
+
+.filter-find svg {
+  position: absolute;
+  top: 50%;
+  left: 0.85rem;
+  color: var(--text-secondary);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.filter-find .input-control {
   width: 100%;
+  min-height: 42px;
+  padding-left: 2.6rem;
 }
 
-.cards-filter-grid {
+.filter-panes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 0.8rem 0.75rem;
+  flex: 1;
+  grid-template-columns: minmax(200px, 5fr) 7fr;
+  min-height: 0;
 }
 
-.cards-filter-grid .add-field .select-control,
-.cards-filter-grid .add-field .input-control {
-  min-height: 40px;
+.filter-panes > * {
+  min-height: 0;
+  overflow-y: auto;
 }
 
-.cards-ticks {
+.filter-panes .filter-names {
+  padding: 0.6rem;
+  border-right: 1px solid var(--border-glass);
+}
+
+.filter-names h3 {
+  margin: 0.6rem 0.6rem 0.25rem;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.filter-names section:first-child h3 {
+  margin-top: 0.1rem;
+}
+
+.filter-names ul,
+.filter-hits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filter-name,
+.filter-hit {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.2rem 1.5rem;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 32px;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.92rem;
+  text-align: left;
+  cursor: pointer;
 }
 
-.cards-ticks + .cards-ticks {
-  padding-top: 0.75rem;
+.filter-name > span,
+.filter-hit > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.filter-name > b {
+  max-width: 55%;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-name > small,
+.filter-hit small {
+  color: var(--text-secondary);
+}
+
+.filter-name svg,
+.filter-hit svg {
+  flex-shrink: 0;
+}
+
+.filter-hit small {
+  display: block;
+  font-size: 0.8rem;
+}
+
+.filter-name[aria-current],
+.filter-hit.is-first {
+  background: var(--surface-3);
+  border-color: var(--border-glass-hover);
+  color: var(--text-strong);
+}
+
+.filter-name[aria-current] {
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .filter-name:hover,
+  .filter-hit:hover {
+    background: var(--surface-2);
+  }
+}
+
+.filter-panel .filter-hits {
+  flex: 1;
+  min-height: 0;
+  padding: 0.6rem;
+  overflow-y: auto;
+}
+
+.filter-values {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.1rem;
+  padding: 0.9rem 1.1rem;
+}
+
+.filter-values h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.1rem;
+}
+
+.filter-values .finder-link {
+  align-self: flex-start;
+}
+
+.filter-values > .add-field {
+  max-width: 12rem;
+  margin-top: 0.5rem;
+}
+
+.filter-values > .input-control {
+  width: 100%;
+  margin-bottom: 0.6rem;
+}
+
+.filter-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.filter-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
   border-top: 1px solid var(--border-glass);
+}
+
+.filter-sheet .add-sheet-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.filter-sheet .add-sheet-head p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.filter-sheet .filter-find {
+  padding: 0.75rem 0;
+}
+
+.filter-sheet .finder-chips {
+  padding: 0;
+}
+
+.filter-sheet .filter-name,
+.filter-sheet .filter-hit {
+  min-height: 48px;
+  border: 0;
+  border-bottom: 1px solid var(--border-glass);
+  border-radius: 0;
+}
+
+.filter-sheet .filter-names h3 {
+  margin-left: 0;
+}
+
+.filter-sheet .filter-name,
+.filter-sheet .filter-values {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.filter-sheet .find-choice {
+  min-height: 44px;
 }
 
 /* ---------------------------------------------------------------- nothing to show */
@@ -672,10 +884,6 @@
     min-height: 46px;
     border-radius: 23px;
     font-size: 1rem;
-  }
-
-  .cards-filter-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .cards-empty > div {
