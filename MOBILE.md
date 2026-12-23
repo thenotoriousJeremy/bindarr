@@ -259,7 +259,7 @@ as the Docker image) and on manual `workflow_dispatch`. It builds:
   secrets are present; the job self-skips if not).
 
 On a **`v*` tag** it also uploads to the stores: Android `.aab` -> Google Play
-**internal** track, iOS `.ipa` -> **TestFlight**. Both packages are additionally
+**internal** and **closed testing** (`alpha`) tracks, iOS `.ipa` -> **TestFlight**. Both packages are additionally
 attached to the GitHub Release.
 
 On a manual **`workflow_dispatch`** it only builds and uploads workflow artifacts

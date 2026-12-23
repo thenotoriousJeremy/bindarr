@@ -2,7 +2,7 @@ name: Build Mobile Apps
 
 # workflow_dispatch -> build only: uploads packages as workflow artifacts (test).
 # push a v* tag  -> release: runs the test suite first, then also uploads the
-# Android .aab to Google Play (internal track) and the iOS .ipa to TestFlight, and
+# Android .aab to Google Play (internal and closed testing) and the iOS .ipa to TestFlight, and
 # attaches both to the GitHub Release. Store-upload steps are gated on the tag
 # event, so dispatch never touches a store.
 #
@@ -113,14 +113,16 @@ jobs:
           name: android-aab
           path: ${{ env.AAB }}
 
-      - name: Upload to Google Play (internal track)
+      - name: Upload to Google Play (internal and closed testing)
         if: github.ref_type == 'tag' && env.AAB != ''
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.bindarr.app
           releaseFiles: ${{ env.AAB }}
-          track: internal
+          # alpha is the Play API name for the default closed testing track, the one
+          # external testers join. An open test would be beta.
+          tracks: internal,alpha
 
       # Handed to the release job, which is the only one that can write.
       - name: Rename APK for release
