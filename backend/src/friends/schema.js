@@ -17,6 +17,9 @@ const STATEMENTS = [
   //   event_cursor  the last collection_events row the composer has read
   //   ask_over      hold a card worth more than this for approval; 0 asks about
   //                 every card, NULL about none
+  //   open_here     members of this server become friends by adding this account, with no
+  //                 yes needed. On for whoever turns Friends on and is told so there; off for
+  //                 an account that had it on before there was a choice
   //   games         JSON list of the games to post; NULL is every game
   //   carries       holds friends' sealed posts for each other (friends/mail.js)
   //   opens         JSON list of what friends may look at (friends/shelf.js OPENS); NULL is
@@ -32,6 +35,7 @@ const STATEMENTS = [
     seq INTEGER NOT NULL DEFAULT 0,
     event_cursor INTEGER NOT NULL DEFAULT 0,
     listed INTEGER NOT NULL DEFAULT 1,
+    open_here INTEGER NOT NULL DEFAULT 0,
     games TEXT,
     share_trades INTEGER NOT NULL DEFAULT 1,
     ask_over REAL,
@@ -50,12 +54,14 @@ const STATEMENTS = [
   //                  friends
   //                  blocked  they are told nothing, and look unknown to us
   //                  leaving  I removed them; kept until their server has been told
+  //                  following  no friend: public posts this account reads (friends/follow.js)
   //   secret         the one-time secret from their friend code, until they answer
   //   log_id, seq    how far this account has read the friend's changes
   //   acked          how far the friend has read ours
   //   clock          the newest message of theirs acted on, so a replayed older one
   //                  cannot put an old name or address back
   //   mailed_*       what the last sealed post left with a mutual friend covered
+  //   fresh          they added this account without asking, and it has not been noted yet
   //   news_from      their posts from before this are there to read, but are not news:
   //                  when they became friends, or when all of it had to be read again
   `CREATE TABLE IF NOT EXISTS friend_links (
@@ -63,12 +69,13 @@ const STATEMENTS = [
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     public_key TEXT NOT NULL,
     local_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-    status TEXT NOT NULL CHECK (status IN ('asked', 'asking', 'friends', 'blocked', 'leaving')),
+    status TEXT NOT NULL CHECK (status IN ('asked', 'asking', 'friends', 'blocked', 'leaving', 'following')),
     name TEXT NOT NULL,
     nickname TEXT,
     address TEXT,
     secret TEXT,
     muted INTEGER NOT NULL DEFAULT 0,
+    fresh INTEGER NOT NULL DEFAULT 0,
     log_id TEXT,
     seq INTEGER NOT NULL DEFAULT 0,
     acked INTEGER NOT NULL DEFAULT 0,
@@ -249,10 +256,37 @@ const STATEMENTS = [
   )`,
 ];
 
+// A table made before 'following' was a status refuses it. SQLite cannot change a CHECK, and
+// making the table anew would mean the same for everything that refers to it. Its text can
+// be changed where it is kept, which SQLite's documentation allows for a constraint that
+// every row there already meets (lang_altertable.html, section 7).
+async function allowFollowing() {
+  const { sql } = await db.get(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'friend_links'`);
+  if (sql.includes("'following'")) return;
+  await db.withTransaction(async () => {
+    await db.run('PRAGMA writable_schema = ON');
+    try {
+      await db.run(
+        `UPDATE sqlite_master SET sql = replace(sql, '''leaving'')', '''leaving'', ''following'')') WHERE type = 'table' AND name = 'friend_links'`
+      );
+      const { schema_version: version } = await db.get('PRAGMA schema_version');
+      await db.run(`PRAGMA schema_version = ${version + 1}`);
+    } finally {
+      await db.run('PRAGMA writable_schema = RESET');   // and read it again
+    }
+  });
+}
+
 // Called by initDb. Through db/connection rather than db.js, which is still
 // loading while its migrations module is.
 async function ensureFriendTables() {
   for (const sql of STATEMENTS) await db.run(sql);
+  // Columns from after the tables were first made.
+  for (const [table, column] of [['friend_profiles', 'open_here'], ['friend_links', 'fresh']]) {
+    const has = (await db.all(`PRAGMA table_info(${table})`)).some(c => c.name === column);
+    if (!has) await db.run(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
+  }
+  await allowFollowing();
 }
 
 module.exports = { ensureFriendTables };

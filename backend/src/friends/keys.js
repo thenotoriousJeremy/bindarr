@@ -15,6 +15,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { Unzlib, zlibSync } = require('fflate');
 const nacl = require('tweetnacl');
 
 // From our own crypto module on both: a phone's stand-in for it is WebCrypto.
@@ -101,7 +102,7 @@ const isKey = (text) => decode(text, nacl.box.publicKeyLength) !== null;
 // A public key of low order gives an all-zero secret whatever the other side's key
 // is, which means anyone at all could seal messages as that "friend". tweetnacl
 // does not check, so this does.
-const CACHE_MAX = 500;
+const CACHE_MAX = 4096;   // more than one account's friends (friends/links.js), and 32 bytes each
 const sharedKeys = new Map();
 
 function sharedKey({ publicKey, secretKey }, theirKey) {
@@ -122,11 +123,50 @@ function sharedKey({ publicKey, secretKey }, theirKey) {
   return shared;
 }
 
+// What is sealed is the message as JSON, deflated when it is big enough to gain from it.
+// Before sealing, because nothing shrinks afterwards: a post of fifty cards says the same
+// set, rarity and picture address fifty times. fflate, like tweetnacl, is the same code on
+// servers and phones. JSON begins with "{" and a deflated message never does, so a reader
+// can tell the two apart.
+const PACK_FROM = 1024;
+const UNPACKED_MAX = 2 * 1024 * 1024;
+const PIECE = 16 * 1024;
+
+function pack(message) {
+  const bytes = utf8.encode(JSON.stringify(message));
+  if (bytes.length < PACK_FROM) return bytes;
+  const packed = zlibSync(bytes);
+  return packed.length < bytes.length ? packed : bytes;
+}
+
+// The JSON again, or null. A few hundred kilobytes can unpack to a thousand times as much,
+// so it is done a piece at a time and given up as soon as it is more than any message is.
+function unpack(bytes) {
+  if (bytes[0] === 0x7b) return bytes;
+  const parts = [];
+  let size = 0;
+  let whole = false;
+  const stream = new Unzlib((part, final) => { parts.push(part); size += part.length; whole = final; });
+  try {
+    for (let at = 0; at < bytes.length; at += PIECE) {
+      stream.push(bytes.subarray(at, at + PIECE), at + PIECE >= bytes.length);
+      if (size > UNPACKED_MAX) return null;
+    }
+  } catch {
+    return null;
+  }
+  if (!whole) return null;
+  const out = new Uint8Array(size);
+  let end = 0;
+  for (const part of parts) { out.set(part, end); end += part.length; }
+  return out;
+}
+
 // { n, c }: `message` (anything JSON can hold), readable only by the other holder
 // of `shared`.
 function seal(shared, message) {
   const nonce = nacl.randomBytes(nacl.box.nonceLength);
-  return { n: encode(nonce), c: encode(nacl.box.after(utf8.encode(JSON.stringify(message)), nonce, shared)) };
+  return { n: encode(nonce), c: encode(nacl.box.after(pack(message), nonce, shared)) };
 }
 
 // The object sealed in { n, c }, or null for anything that was not: another key,
@@ -135,7 +175,8 @@ function open(shared, n, c) {
   const nonce = decode(n, nacl.box.nonceLength);
   const sealed = decode(c);
   if (!nonce || !sealed) return null;
-  const bytes = nacl.box.open.after(sealed, nonce, shared);
+  const opened = nacl.box.open.after(sealed, nonce, shared);
+  const bytes = opened && unpack(opened);
   if (!bytes) return null;
   try {
     const message = JSON.parse(fromUtf8.decode(bytes));

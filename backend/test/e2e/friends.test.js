@@ -8,6 +8,7 @@
 // Runs offline (harness.js): every card is seeded, and nothing leaves the machine.
 const assert = require('assert');
 const fs = require('fs');
+const http = require('http');
 const path = require('path');
 const harness = require('./harness');
 const { freePort } = require('../freePort');
@@ -52,7 +53,14 @@ async function until(what, check, ms = 15000) {
 async function main() {
   const made = await prepareServers();
   const port = await freePort();
-  const near = { FRIENDS_ALLOW_PRIVATE: 'true', PUBLIC_BASE_URL: undefined, FRIENDS: undefined };
+  // What "Follow Jeremy" reads, from this machine instead of GitHub.
+  const file = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ v: 1, posts: [{ id: 'bindarr-post-1', at: Date.now() - 6e4, kind: 'added', count: 1, distinct: 1, cards: [{ id: 'x', name: 'Opt', game: 'mtg' }] }] }));
+  });
+  await new Promise(resolve => file.listen(0, '127.0.0.1', resolve));
+  stops.push(() => new Promise(resolve => { file.close(resolve); file.closeAllConnections(); }));
+  const near = { FRIENDS_FOLLOW_URL: `http://127.0.0.1:${file.address().port}/jeremy.json`, FRIENDS_ALLOW_PRIVATE: 'true', PUBLIC_BASE_URL: undefined, FRIENDS: undefined };
   const [serverA, firstB] = await Promise.all([
     harness.startServer(made.a, { env: { ...near, FRIENDS_PORT: String(port), FRIENDS_PUBLIC_URL: `http://localhost:${port}` } }),
     harness.startServer(made.b, { env: { ...near, FRIENDS_PORT: undefined, FRIENDS_PUBLIC_URL: undefined } }),
@@ -95,7 +103,8 @@ async function main() {
   const feedOf = async (who) => (await who('GET', '/friends/feed')).posts.map(post => `${post.name || 'me'}: ${post.cards.map(card => card.name).join(', ')}`);
 
   // --- Off until turned on, and not for anybody else -------------------------------
-  assert.deepStrictEqual(await alice('GET', '/friends'), { mode: 'on', address: `http://localhost:${port}`, profile: null, known: 0 });
+  assert.deepStrictEqual(await alice('GET', '/friends'), { mode: 'on', address: `http://localhost:${port}`, profile: null, known: 0, follow: { name: 'Jeremy', following: null, last: null, problem: false } });
+  assert.strictEqual((await alice('POST', '/friends/follow', undefined, 409)).code, 'friends_off');
   assert.strictEqual((await alice('GET', '/friends/feed', undefined, 409)).code, 'friends_off');
   assert.deepStrictEqual(await alice('GET', '/friends/summary'), { mode: 'on', on: false });
   assert.strictEqual((await serverA.request('GET', '/api/friends')).status, 401);
@@ -105,6 +114,16 @@ async function main() {
   await bob('PUT', '/friends/profile', { enabled: true, name: 'Bob' });
   await pia('PUT', '/friends/profile', { enabled: true, name: 'Pia' });
   assert.strictEqual((await pia('GET', '/friends')).address, null, 'a phone cannot be called');
+
+  // --- Following, which is one way -----------------------------------------------------
+  await alice('POST', '/friends/follow');
+  await until('the followed posts', async () => (await feedOf(alice)).join() === 'Jeremy: Opt');
+  assert.ok((await alice('GET', '/friends')).follow.following);
+  assert.deepStrictEqual((await alice('GET', '/friends')).friends, []);
+  const [opt] = (await alice('GET', '/friends/feed')).posts;
+  assert.strictEqual((await serverA.request('PUT', `/api/friends/posts/${opt.id}/reaction`, { as: made.alice, body: { reaction: 'heart' } })).status, 404);
+  await alice('DELETE', '/friends/follow');
+  assert.deepStrictEqual(await feedOf(alice), []);
 
   // --- The port that is only for friends --------------------------------------------
   const at = (where, init) => fetch(`http://localhost:${port}${where}`, init);

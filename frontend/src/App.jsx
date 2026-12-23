@@ -17,8 +17,9 @@ import { forgetRecent } from './utils/finder';
 import { useT } from './utils/i18n';
 import { useStableCallback, useStableHandlers } from './utils/useStableCallback';
 import { clearApiCache } from './utils/useApi';
-import { isAbortError } from './utils/request';
+import { fetchJson, isAbortError } from './utils/request';
 import { isNative, isDeviceMode, setDeviceMode, getServerUrl } from './apiBase';
+import { addOwnedGames } from './utils/games';
 import { applyUiPrefs, saveUiPrefs, storedPrefs } from './utils/uiPrefs';
 import { getCurrency } from './utils/formatPrice';
 import { offersTradeShortcuts } from './utils/tradeAccess';
@@ -31,12 +32,13 @@ import { lazyWithReload } from './utils/lazyWithReload';
 import { isDataWrite, noteWrite, takeUnseenWrites } from './utils/unseenWrites';
 import { startWaiting, waiting } from './utils/waiting';
 import { useNameDictionaries } from './utils/useNameDictionaries';
-import { splitTabs, tabOf } from './utils/navTabs';
+import { hiddenTabs, splitTabs, tabOf } from './utils/navTabs';
 import { NAV_TAB_META } from './utils/navTabMeta';
 import { usePhone } from './utils/useMediaQuery';
 import { useShortcuts } from './utils/useShortcuts';
 import { wishlist } from './utils/wishlist';
 import { useFriendsWatch } from './utils/useFriendsStatus';
+import { startTab, useStartPage } from './utils/useStartPage';
 import { oidcErrorKey } from './utils/oidcErrors';
 
 // View components are code-split so heavy deps (recharts in the chart views)
@@ -214,7 +216,7 @@ function App() {
   const [user, setUser] = useState(() => loadStoredUser());
 
   // Follows the URL (utils/router.js); a reload lands back on the same tab.
-  const [activeTab, setActiveTab] = useState(initialTab);
+  const [activeTab, setActiveTab] = useState(() => (token && user ? startTab(user) : initialTab()));
   // First-run setup (components/SetupWizard.jsx): null while closed, otherwise the
   // step it opens at. App holds the one instance, whether it opened itself at login
   // or Admin's "Run Setup Wizard" asked for it (runSetup below).
@@ -369,7 +371,8 @@ function App() {
   // rest. And the keys that do the same (utils/useShortcuts.js).
   // Whether this server has Friends, and the number on its tab (utils/friendsStatus.js).
   const friends = useFriendsWatch(!shareToken && token && user ? user.username : null, activeTab === 'friends');
-  const { bar, rest } = splitTabs(user, { phone: usePhone(), shows: friends.shows });
+  const { bar, rest } = splitTabs(user, { phone: usePhone(), shows: friends.shows, friends: friends.on });
+  useStartPage(!shareToken && !!token && !!user, friends.on && !hiddenTabs(user).includes('friends'));
   const tabsShown = bar.join();
   const addMenuRef = useRef(null);
   useShortcuts({
@@ -704,6 +707,16 @@ function App() {
       .catch(() => { /* offline or server down: the stored copy stands */ });
     return () => { cancelled = true; };
   }, [token, applyAccountPrefs]);
+
+  // Cards were added or changed: a game that is new to the collection is shown.
+  useEffect(() => {
+    if (!token || !statsTrigger) return undefined;
+    const stop = new AbortController();
+    fetchJson('/api/auth/me', { signal: stop.signal })
+      .then(({ data }) => { if (!stop.signal.aborted) addOwnedGames(data?.user?.owned_games); })
+      .catch(() => { /* offline, or changed again meanwhile: the next answer says */ });
+    return () => stop.abort();
+  }, [token, statsTrigger]);
 
   // Pointer-reactive foil: one delegated listener drives --px/--py (0-100%) on
   // whichever card the pointer is over, so the holo/reverse-holo rainbow tracks

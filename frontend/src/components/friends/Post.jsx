@@ -1,12 +1,11 @@
 import { memo } from 'react';
-import { ArrowLeftRight, BellOff, EyeOff, Flag, Heart, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, BellOff, EyeOff, Flag, Heart, Trash2, UserMinus } from 'lucide-react';
 import { useT } from '../../utils/i18n';
 import { cardDetails, showable, wantsText } from '../../utils/friendsView';
 import ActionMenu from './ActionMenu';
+import ReactionButton from './ReactionButton';
+import { REACTIONS } from './reactions';
 import { Ago, Avatar, Picture, Sentence } from './parts';
-
-// The reactions a post can have, one per person (backend/src/friends/messages.js).
-const REACTIONS = [['heart', '❤️'], ['fire', '🔥'], ['wow', '😮'], ['clap', '👏'], ['cry', '😢']];
 
 // The best few cards of a post. On a narrow screen friends.css hides the last two, so the
 // line under them says how many there are in all rather than how many more.
@@ -29,25 +28,6 @@ export function PostCards({ post, onOpen }) {
     <button type="button" className="friend-cards-box" onClick={() => onOpen(post)} aria-label={t('friends.seeAll', { count: post.distinct })}>
       {inside}
     </button>
-  );
-}
-
-function Reactions({ post, onReact }) {
-  const { t } = useT();
-  return (
-    <div className="friend-reactions" role="group" aria-label={t('friends.react')}>
-      {REACTIONS.map(([reaction, emoji]) => {
-        const on = post.reaction === reaction;
-        return (
-          <button
-            key={reaction} type="button" aria-pressed={on} title={t(`friends.reaction.${reaction}`)} aria-label={t(`friends.reaction.${reaction}`)}
-            onClick={() => onReact(post, on ? null : reaction)}
-          >
-            {emoji}
-          </button>
-        );
-      })}
-    </div>
   );
 }
 
@@ -76,9 +56,10 @@ function Post({ post, self, on }) {
       <header className="friend-post-head">
         <Avatar name={name} />
         <div>
-          <div><Sentence post={post} onName={post.mine || !on.visit ? undefined : () => on.visit(post)} /></div>
+          <div><Sentence post={post} onName={post.mine || post.followed || !on.visit ? undefined : () => on.visit(post)} /></div>
           <div className="friend-post-when">
             <Ago at={post.at} />
+            {post.followed && <span>{t('friends.follow.on')}</span>}
             {post.unread && <span className="friend-post-new">{t('friends.new')}</span>}
           </div>
         </div>
@@ -86,6 +67,9 @@ function Post({ post, self, on }) {
           label={t('friends.postMenu')}
           items={post.mine ? [
             { key: 'delete', label: t('friends.deletePost'), Icon: Trash2, danger: true, run: () => on.remove(post) },
+          ] : post.followed ? [
+            { key: 'hide', label: t('friends.hidePost'), Icon: EyeOff, run: () => on.hide(post) },
+            { key: 'unfollow', label: t('friends.follow.stop'), Icon: UserMinus, run: () => on.unfollow(post) },
           ] : [
             { key: 'trade', label: t('friends.trade.ask'), Icon: ArrowLeftRight, run: () => on.trade(post) },
             { key: 'hide', label: t('friends.hidePost'), Icon: EyeOff, run: () => on.hide(post) },
@@ -102,7 +86,7 @@ function Post({ post, self, on }) {
           <span>{t('friends.onWishlist', { cards: wantsText(t, post.wants, locale) })}</span>
         </p>
       )}
-      {!post.mine && <Reactions post={post} onReact={on.react} />}
+      {!post.mine && !post.followed && <ReactionButton post={post} onReact={on.react} />}
       {post.reactions.length > 0 && <Reacted reactions={post.reactions} />}
     </article>
   );

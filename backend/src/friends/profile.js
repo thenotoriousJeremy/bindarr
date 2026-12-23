@@ -91,8 +91,8 @@ async function turnOn(userId, name) {
     if (changed.changes) return;
     const pair = keys.newKeys();
     await db.run(
-      `INSERT INTO friend_profiles (user_id, name, public_key, secret_key, log_id, event_cursor, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO friend_profiles (user_id, name, public_key, secret_key, log_id, event_cursor, open_here, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
       [userId, name, pair.publicKey, pair.secretKey, newLogId(), cursor, Date.now()]
     );
   });

@@ -33,7 +33,7 @@ Home says what your cards are worth and what prices did to that over 30 days, a 
 
 **More numbers** (`/stats`) has what you paid, what those cards gained, what selling made, and your cards by set, type and rarity. Press a bar to see its cards. A card with no price paid is left out of the gain; **Fill them in** lists those.
 
-**Choose games** picks the games you collect. The others are hidden everywhere, and their cards, decks and lists are kept. With only one game on there is nothing to switch, and the name at the top is Bindarr.
+Until you choose, Bindarr shows the games you have cards of, or the best known ones while you have none. **Choose games** picks the games you collect. The others are hidden everywhere, and their cards, decks and lists are kept. With only one game on there is nothing to switch, and the name at the top is Bindarr.
 
 Opening something of another game, such as a set from a link, switches to that game and says so, with a button that goes back. A list or a box can hold cards of several games: it shows those of the game you are in, says how many others there are, and **Everything** shows them all.
 
@@ -242,7 +242,7 @@ A trade can hold cards of several games: the pickers show those of the game you'
 
 ## Friends
 
-The **Friends** tab shows what your friends add to their collections, and shows them what you add. It's off until you turn it on. Friends can be on this server, on a Bindarr of their own, or on a phone. See [Friends](friends.md).
+The **Feed** tab shows what your friends add to their collections, and shows them what you add. It's off until you turn it on, and then Bindarr opens on it. People on the same server can add each other straight away. Friends can be on this server, on a Bindarr of their own, or on a phone. See [Friends](friends.md).
 
 ## API access
 

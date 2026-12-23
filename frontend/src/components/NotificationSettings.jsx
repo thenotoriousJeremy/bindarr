@@ -5,13 +5,15 @@ import { useT } from '../utils/i18n';
 import { fetchJson, sendJson, ApiError } from '../utils/request';
 
 // Settings → Notifications: where this user's notifications go (Discord, ntfy, a
-// webhook, an Apprise server) and how big a price move has to be to mention.
+// webhook, an Apprise server), what each is sent, and how big a price move has to be to mention.
 //
 // Its own component, and its own fetches, so the Settings shell only places it.
 // The server never sends a channel's URL or token back (they are write-only
 // secrets), so a saved channel shows its host and "token set" rather than the
 // values; replacing one means deleting the channel and adding it again.
 const TYPES = ['discord', 'ntfy', 'webhook', 'apprise'];
+// What a channel can be sent, each switched on its own (events_<group>).
+const GROUPS = [['events_price', 'notify.eventsPrice'], ['events_wishlist', 'notify.eventsWishlist'], ['events_friends', 'notify.eventsFriends'], ['events_admin', 'notify.eventsAdmin']];
 const EMPTY = { type: 'discord', name: '', url: '', topic: '', token: '' };
 
 const hint = { fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.35rem', lineHeight: 1.45 };
@@ -147,19 +149,19 @@ function NotificationSettings({ isAdmin, showToast }) {
                   <input type="checkbox" checked={ch.enabled} onChange={e => updateChannel(ch.id, { enabled: e.target.checked })} />
                   {t('notify.enabled')}
                 </label>
-                <label style={row}>
-                  <input type="checkbox" checked={ch.events_price} onChange={e => updateChannel(ch.id, { events_price: e.target.checked })} />
-                  {t('notify.eventsPrice')}
-                </label>
-                {isAdmin && (
-                  <label style={row}>
-                    <input type="checkbox" checked={ch.events_admin} onChange={e => updateChannel(ch.id, { events_admin: e.target.checked })} />
-                    {t('notify.eventsAdmin')}
-                  </label>
-                )}
               </div>
+              <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', gap: '0.5rem 1rem', flexWrap: 'wrap' }}>
+                <legend style={{ ...hint, padding: 0, marginBottom: '0.35rem' }}>{t('notify.sendHere')}</legend>
+                {GROUPS.filter(([group]) => group !== 'events_admin' || isAdmin).map(([group, label]) => (
+                  <label key={group} style={row}>
+                    <input type="checkbox" checked={ch[group]} disabled={!ch.enabled} onChange={e => updateChannel(ch.id, { [group]: e.target.checked })} />
+                    {t(label)}
+                  </label>
+                ))}
+              </fieldset>
             </div>
           ))}
+          <div style={hint}>{t('notify.groupsHint', { upTo: t('lists.colMost') })}</div>
         </div>
       )}
 

@@ -15,6 +15,7 @@ const keys = require('./keys');
 const { cleanAddress, ownAddress } = require('./address');
 const { KEEP_MS, cleanName, cleanNote, isPostId, postOfFriend } = require('./cards');
 const { deliverTo } = require('./delivery');
+const { KEY: FOLLOW_KEY, restoreFollow } = require('./follow');
 const { MAX_FRIENDS } = require('./links');
 const { gamesOf, isLogId, lastEventId, newLogId, profileOf } = require('./profile');
 const { opensOf } = require('./shelf');
@@ -31,7 +32,7 @@ async function dump(userId, now = Date.now()) {
   // one of them has not answered means nothing there.
   const address = await ownAddress();
   const links = await db.all(
-    `SELECT * FROM friend_links WHERE user_id = ? AND (status IN ('friends', 'blocked') OR (status = 'asked' AND local_user_id IS NULL)) ORDER BY id`,
+    `SELECT * FROM friend_links WHERE user_id = ? AND (status IN ('friends', 'blocked', 'following') OR (status = 'asked' AND local_user_id IS NULL)) ORDER BY id`,
     [userId]
   );
   const posts = await db.all(
@@ -45,7 +46,7 @@ async function dump(userId, now = Date.now()) {
   return {
     profile: {
       public_key: profile.public_key, secret_key: profile.secret_key, log_id: profile.log_id, name: profile.name,
-      listed: profile.listed, games: gamesOf(profile), share_trades: profile.share_trades,
+      listed: profile.listed, open_here: profile.open_here, games: gamesOf(profile), share_trades: profile.share_trades,
       ask_over: profile.ask_over, ask_currency: profile.ask_currency, carries: profile.carries, opens: opensOf(profile),
     },
     links: links.map(link => ({
@@ -70,6 +71,7 @@ const amount = (value) => {
 async function restoreLinks(userId, links, ownKey, now) {
   let friends = 0;
   for (const link of (Array.isArray(links) ? links : []).slice(0, MAX_FRIENDS * 2)) {
+    if (link && link.status === 'following' && link.public_key === FOLLOW_KEY) await restoreFollow(userId, now);
     if (!link || !keys.isKey(link.public_key) || link.public_key === ownKey) continue;
     if (!['asked', 'friends', 'blocked'].includes(link.status)) continue;
     const since = Number(link.created_at);
@@ -149,7 +151,7 @@ async function restore(userId, saved, now = Date.now()) {
   if (own && own.public_key === profile.public_key) return {};
   if (await db.get(`SELECT 1 FROM friend_profiles WHERE public_key = ?`, [profile.public_key])) return {};
   if (own) {
-    if (await db.get(`SELECT 1 FROM friend_links WHERE user_id = ? AND status <> 'leaving'`, [userId])) return { friends_kept: true };
+    if (await db.get(`SELECT 1 FROM friend_links WHERE user_id = ? AND status NOT IN ('leaving', 'following')`, [userId])) return { friends_kept: true };
     await db.run(`DELETE FROM friend_posts WHERE user_id = ?`, [userId]);
     await db.run(`DELETE FROM friend_links WHERE user_id = ?`, [userId]);
     await db.run(`DELETE FROM friend_invites WHERE user_id = ?`, [userId]);
@@ -157,11 +159,11 @@ async function restore(userId, saved, now = Date.now()) {
   }
   const games = Array.isArray(profile.games) ? JSON.stringify(profile.games.filter(isGame)) : null;
   await db.run(
-    `INSERT INTO friend_profiles (user_id, enabled, name, public_key, secret_key, log_id, event_cursor, listed, games, share_trades,
+    `INSERT INTO friend_profiles (user_id, enabled, name, public_key, secret_key, log_id, event_cursor, listed, open_here, games, share_trades,
                                   ask_over, ask_currency, carries, opens, created_at)
-     VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [userId, cleanName(profile.name) || '?', profile.public_key, profile.secret_key, newLogId(isLogId(profile.log_id) ? profile.log_id : null),
-      await lastEventId(), flag(profile.listed), games, flag(profile.share_trades), amount(profile.ask_over),
+      await lastEventId(), flag(profile.listed), flag(profile.open_here), games, flag(profile.share_trades), amount(profile.ask_over),
       /^[A-Z]{3}$/.test(String(profile.ask_currency)) ? profile.ask_currency : 'USD', flag(profile.carries),
       JSON.stringify(opensOf({ opens: JSON.stringify(Array.isArray(profile.opens) ? profile.opens : []) })), now]
   );

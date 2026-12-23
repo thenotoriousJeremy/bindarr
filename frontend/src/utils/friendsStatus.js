@@ -8,6 +8,7 @@
 // visits, or the tab would appear and vanish again at every start.
 
 const OFF_KEY = 'bindarr_friends_off';
+const ON_KEY = 'bindarr_friends_on';   // this account has it on, so the app opens there
 const NOTHING = { mode: null, on: false, unread: 0, requests: 0, held: 0, reactions: 0, trades: 0, count: 0, news: 0 };
 const COUNTS = ['unread', 'requests', 'held', 'reactions', 'trades'];
 
@@ -21,6 +22,10 @@ export function createFriendsStatus({
   const knownOff = () => { try { return storage().getItem(OFF_KEY) === '1'; } catch { return false; } };
   const remember = (off) => {
     try { if (off) storage().setItem(OFF_KEY, '1'); else storage().removeItem(OFF_KEY); } catch { /* storage blocked */ }
+  };
+  const wasOn = () => { try { return storage().getItem(ON_KEY) === '1'; } catch { return false; } };
+  const rememberOn = (on) => {
+    try { if (on) storage().setItem(ON_KEY, '1'); else storage().removeItem(ON_KEY); } catch { /* storage blocked */ }
   };
   const unknown = () => ({ ...NOTHING, mode: knownOff() ? 'off' : null });
 
@@ -39,6 +44,7 @@ export function createFriendsStatus({
   function apply(summary) {
     answeredAt = now();
     if (summary.mode !== state.mode) remember(summary.mode === 'off');
+    if (!!summary.on !== wasOn()) rememberOn(!!summary.on);
     const counts = Object.fromEntries(COUNTS.map(key => [key, (summary.on && Number(summary[key])) || 0]));
     replace({
       mode: summary.mode, on: !!summary.on, ...counts,
@@ -78,11 +84,12 @@ export function createFriendsStatus({
     latest++;
     pending = null;
     answeredAt = 0;
+    rememberOn(false);
     replace(unknown());
   }
 
   return {
-    check, set, reset,
+    check, set, reset, wasOn,
     get: () => state,
     subscribe(fn) {
       listeners.add(fn);

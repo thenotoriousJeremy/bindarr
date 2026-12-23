@@ -255,10 +255,11 @@ const shareLimiter = rateLimit({
 // Friends' servers calling in (routes/friendExchange.js). No account either, so per
 // address: a friend calls every few minutes and asks a handful of times at most when
 // there is a lot to catch up on. Everybody behind one address, or behind a proxy this
-// server was not told about (TRUST_PROXY), shares it, so there is room for that.
+// server was not told about (TRUST_PROXY), shares it: a thousand friends (friends/links.js)
+// are some 200 a minute, and more after a restart.
 const friendExchangeLimiter = rateLimit({
   windowMs: 60 * 1000,
-  limit: 240,
+  limit: 900,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many requests. Please try again in a minute.' }

@@ -16,6 +16,7 @@ const db = require('../db');
 const { withTransaction } = require('../db');
 const T = require('../utils/transferAssets');
 const { recordEvents } = require('../utils/collectionHistory');
+const notices = require('../utils/socialNotices');
 
 const router = express.Router();
 router.use('/transfers/history', T.refuseApiKeys);
@@ -301,6 +302,7 @@ router.post('/transfers/history', T.tradeRoute('Failed to record the trade', asy
       });
     }
     await validateHistoricalMapping(req.user.id, items, 'creator_collection_id', { asOwner: true });
+    await notices.memberRecord(trade.lastID, 'recorded');
     return trade.lastID;
   });
   res.status(201).json({ trade: await tradeById(tradeId, req.user.id) });
@@ -353,6 +355,7 @@ router.put('/transfers/history/:id/confirm', T.tradeRoute('Failed to confirm the
       [id]
     );
     if (updated.changes !== 1) throw T.notPending('This record is no longer awaiting confirmation');
+    await notices.memberRecord(id, 'confirmed');
   });
   res.json({ trade: await tradeById(id, req.user.id) });
 }));
@@ -366,6 +369,7 @@ router.put('/transfers/history/:id/reject', T.tradeRoute('Failed to decline the 
       [id]
     );
     if (updated.changes !== 1) throw T.notPending('This record is no longer awaiting confirmation');
+    await notices.memberRecord(id, 'disputed');
   });
   res.json({ message: 'Historical trade rejected' });
 }));

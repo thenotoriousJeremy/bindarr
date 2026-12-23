@@ -18,8 +18,6 @@ async function friends() {
   await turnOn(it, ann, a);
   await turnOn(it, ben, b);
   await it.people.ask(ann, ben);
-  const [request] = await it.people.listFor(ben);
-  await it.people.accept(ben, request.id);
   return { ann, ben, annName: a, benName: b };
 }
 const post = (userId, options = {}) => it.composer.compose(userId, { finish: true, ...options });
@@ -38,6 +36,8 @@ async function testFriendRequests() {
   assert.deepStrictEqual((await it.people.directory(ann)).map(p => p.name), ['Ben'], 'only who wants to be listed');
   await assert.rejects(it.people.ask(ann, cat), /does not have Friends on/, 'an unlisted member looks like one without it');
 
+  await it.profile.save(ben, { open_here: 0 });
+  assert.deepStrictEqual((await it.people.directory(ann)).map(p => p.open), [0]);
   await it.people.ask(ann, ben);
   assert.strictEqual((await link(ann, 'Ben')).status, 'asked');
   assert.strictEqual((await link(ben, 'Ann')).status, 'asking');
@@ -48,6 +48,26 @@ async function testFriendRequests() {
   await it.people.ask(ben, ann);
   assert.strictEqual((await link(ann, 'Ben')).status, 'friends');
   assert.strictEqual((await link(ben, 'Ann')).status, 'friends');
+}
+
+// Whoever lets this server's members add them is a friend at once, and is told by whom.
+async function testAddedWithoutAsking() {
+  const [dee, eve] = [await user(it, 'dee'), await user(it, 'eve')];
+  await turnOn(it, dee, 'Dee');
+  await turnOn(it, eve, 'Eve');
+  assert.strictEqual((await it.people.directory(dee)).find(p => p.name === 'Eve').open, 1, 'on for whoever turns Friends on');
+  assert.strictEqual((await it.people.ask(dee, eve)).status, 'friends');
+  const [mine, theirs] = [await link(dee, 'Eve'), await link(eve, 'Dee')];
+  assert.deepStrictEqual([mine.status, mine.fresh, theirs.status, theirs.fresh], ['friends', false, 'friends', true]);
+  assert.strictEqual((await it.feed.summary(dee)).requests, 0);
+  assert.strictEqual((await it.feed.summary(eve)).requests, 1, 'it counts as waiting until it is noted');
+  await it.people.edit(eve, theirs.id, { fresh: false });
+  assert.strictEqual((await it.feed.summary(eve)).requests, 0);
+
+  // One who blocked them looks like somebody who has not answered.
+  await it.people.block(eve, theirs.id);
+  assert.strictEqual((await it.people.ask(dee, eve)).status, 'asked');
+  assert.strictEqual((await link(eve, 'Dee')).status, 'blocked');
 }
 
 async function testASittingIsOnePost() {
@@ -591,7 +611,7 @@ async function testNobodyElsePaysForIt() {
 (async () => {
   it = await net.server('one');
   await net.run('friends', [
-    testFriendRequests, testASittingIsOnePost, testAPostSaysNothingPrivate, testWhatIsNeverPosted, testNothingFromBeforeTurningItOn,
+    testFriendRequests, testAddedWithoutAsking, testASittingIsOnePost, testAPostSaysNothingPrivate, testWhatIsNeverPosted, testNothingFromBeforeTurningItOn,
     testAPostFollowsItsCopies, testAnUndoneAddTakesThePostBack, testAskingBeforeADearCard, testTheLimitIsInItsOwnCurrency,
     testDraftsAndDeleting, testWishlistMatches, testReactions, testNewReactionsAreNews, testMuteHideReportBlockRemove, testOneAccountCannotTouchAnothers,
     testDeletingAnAccountTakesItsFriendsDataWithIt, testPagesAndPurge, testQueriesUseTheirIndexes, testNobodyElsePaysForIt,

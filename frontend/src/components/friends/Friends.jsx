@@ -137,6 +137,11 @@ function Friends({ active = true, user, onUpdate, showToast }) {
     else if (friend.address) setLooking({ id: friend.id, asked: true, last: 0, step: 0 });
     refetch();
   };
+  // From the feed itself, where their posts are what there is to see next.
+  const addedHere = (friend) => {
+    added(friend);
+    if (friend.status === 'friends') setView('feed');
+  };
   const friendOf = (id) => data.friends.find(friend => friend.id === id && friend.status === 'friends');
   const visited = visiting && friendOf(visiting.friend);
   const visit = (where) => { if (friendOf(where.friend)) setVisiting(where); };
@@ -144,7 +149,7 @@ function Friends({ active = true, user, onUpdate, showToast }) {
   // Their request the other way round, to change and send back.
   const counter = ({ id, friend, name, want, give }) => setTrading({ friend: { id: friend, name }, want, give, insteadOf: id });
   const show = (key) => { setView(key); setVisiting(null); };
-  const feed = { data, act, onBlock: block, onAdd: () => setAdding(true), onVisit: visit, onTrade: trade };
+  const feed = { data, act, onBlock: block, onAdded: addedHere, onVisit: visit, onTrade: trade };
   // How much is waiting in a view that is not open.
   const waiting = { feed: view === 'feed' ? 0 : unread + held + reactions, trades: view === 'trades' ? 0 : trades, people: requests, settings: 0 };
 
@@ -189,7 +194,7 @@ function Friends({ active = true, user, onUpdate, showToast }) {
       )}
       {!visited && view === 'people' && (
         <FriendList
-          data={data} active={active} refetch={refetch} act={act} onBlock={block} onVisit={visit} onTrade={trade} onAdd={() => setAdding(true)}
+          data={data} active={active} refetch={refetch} act={act} onBlock={block} onVisit={visit} onTrade={trade} onAdd={() => setAdding(true)} onAdded={added} showToast={showToast}
           onCalled={(friend) => setLooking({ id: friend.id, asked: false, last: friend.last || 0, step: 0 })}
         />
       )}

@@ -7,6 +7,7 @@ const composer = require('./composer');
 const contact = require('./contact');
 const { answer } = require('./exchange');
 const { purge } = require('./feed');
+const follow = require('./follow');
 const { loadSharing } = require('./profile');
 const shelf = require('./shelf');
 const sync = require('./sync');
@@ -21,12 +22,14 @@ async function start({ onPhone = false } = {}) {
   watch.listen(composer.noticed);
   await composer.start(sync.wake);
   if (mode() === 'on') await sync.start();
+  if (follow.available()) follow.start();
 }
 
 function stop() {
   watch.listen(null);
   composer.stop();
   sync.stop();
+  follow.stop();
   contact.clear();
   shelf.clear();
 }

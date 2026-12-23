@@ -4,7 +4,10 @@
 // In order. The server keeps the one the wizard is on by name
 // (app_settings.setup_step), not by index, so a release that adds or reorders a
 // step still reopens an unfinished wizard at the same one.
-export const SETUP_STEPS = ['language', 'cards', 'scanning', 'keys', 'storage', 'tour'];
+export const SETUP_STEPS = ['language', 'cards', 'scanning', 'keys', 'storage', 'friends', 'tour'];
+
+// The steps this install has: none about friends where its operator turned them off.
+export const stepsFor = (friendsMode) => SETUP_STEPS.filter(step => step !== 'friends' || friendsMode !== 'off');
 
 // Where the wizard opens, from GET /api/settings: null once it is finished or
 // skipped, otherwise the step it was closed on. A name this build does not have

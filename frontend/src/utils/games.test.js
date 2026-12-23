@@ -14,7 +14,7 @@ globalThis.localStorage = {
 
 const {
   enabledGames, isGameEnabled, showGamePicker, gameOptions,
-  setGameEnabled, defaultGame, gameLabel, takesGame,
+  setGameEnabled, setOwnedGames, addOwnedGames, defaultGame, gameLabel, takesGame,
 } = await import('./games.js');
 
 // --- Default: the four original games; the newer five start switched off -------
@@ -76,6 +76,43 @@ assert.deepStrictEqual(enabledGames(), ['pokemon', 'mtg', 'lorcana', 'riftbound'
 store.set('hidden_games', JSON.stringify(['mtg']));
 store.delete('shown_games');
 assert.deepStrictEqual(enabledGames(), ['pokemon', 'lorcana', 'riftbound'], 'old choices kept, new games off');
+
+// --- Nothing chosen: the games there are cards of --------------------------------
+store.clear();
+setOwnedGames([]);
+assert.deepStrictEqual(enabledGames(), ['pokemon', 'mtg', 'lorcana', 'riftbound'], 'no cards yet: the defaults');
+setOwnedGames(['fab', 'mtg', 'gibberish']);
+assert.deepStrictEqual(enabledGames(), ['mtg', 'fab'], 'also one the registry starts off');
+store.set('shown_games', JSON.stringify(['lorcana']));
+store.set('hidden_games', JSON.stringify(['fab']));
+assert.deepStrictEqual(enabledGames(), ['mtg', 'lorcana'], 'a choice wins, whatever the cards say');
+store.clear();
+setOwnedGames(['mtg']);
+store.set('hidden_games', JSON.stringify(['mtg']));
+assert.deepStrictEqual(enabledGames(), ['pokemon', 'lorcana', 'riftbound'], 'the only game with cards is off: not brought back');
+
+// Changing the list keeps what was on, cards or not.
+store.clear();
+setOwnedGames([]);
+setGameEnabled('riftbound', false);
+setOwnedGames(['pokemon']);
+assert.deepStrictEqual(enabledGames(), ['pokemon', 'mtg', 'lorcana']);
+
+// While the app is open games are only added.
+store.clear();
+setOwnedGames([]);
+addOwnedGames(['pokemon']);
+assert.deepStrictEqual(enabledGames(), ['pokemon', 'mtg', 'lorcana', 'riftbound'], 'the first card takes no game away');
+addOwnedGames(['pokemon', 'fab']);
+assert.ok(isGameEnabled('fab') && isGameEnabled('mtg'));
+setOwnedGames(['pokemon']);
+store.set('hidden_games', JSON.stringify(['swu']));
+addOwnedGames(['pokemon', 'swu']);
+assert.deepStrictEqual(enabledGames(), ['pokemon'], 'one switched off stays off');
+
+// As the tests below expect it.
+store.clear();
+store.set('hidden_games', JSON.stringify(['mtg']));
 
 assert.strictEqual(gameLabel('mtg'), 'Magic: The Gathering');
 assert.strictEqual(gameLabel('mtg', true), 'Magic');

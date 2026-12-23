@@ -1,13 +1,12 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { Copy, Share2, UserPlus, X } from 'lucide-react';
 import { isDeviceMode, isNative } from '../../apiBase';
-import { useApi } from '../../utils/useApi';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
 import { useT } from '../../utils/i18n';
 import { codeFrom, dateText } from '../../utils/friendsView';
 import Modal from '../Modal';
-import { Avatar } from './parts';
+import PeopleHere from './PeopleHere';
 
 // A code as a QR picture, for somebody in the same room. Drawn as one shape, and the
 // drawing code is only fetched when there is something to draw.
@@ -90,7 +89,6 @@ export default function AddFriendDialog({ data, code, onAdded, onClose, onMade, 
   const [busy, setBusy] = useState(false);
   const alone = isDeviceMode();
   const codes = data.mode === 'on';
-  const { data: people } = useApi('/api/friends/directory', undefined, { enabled: !alone });
   const from = codeFrom(given);
 
   const add = async (who) => {
@@ -110,20 +108,7 @@ export default function AddFriendDialog({ data, code, onAdded, onClose, onMade, 
         <button type="button" className="btn btn-secondary btn-icon-only" onClick={onClose} aria-label={t('common.close')}><X size={16} /></button>
       </header>
 
-      {people?.length > 0 && (
-        <section>
-          <h4>{t('friends.onThisServer')}</h4>
-          <ul className="friend-rows">
-            {people.map(person => (
-              <li key={person.id} className="friend-row">
-                <Avatar name={person.name} />
-                <div className="friend-row-who friend-row-name">{person.name}</div>
-                <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => add({ user_id: person.id })}>{t('friends.ask')}</button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <PeopleHere friends={data.friends} onAdded={onAdded} showToast={showToast} />
 
       {codes ? (
         <>
@@ -145,7 +130,7 @@ export default function AddFriendDialog({ data, code, onAdded, onClose, onMade, 
           <GiveCode address={data.address} onMade={onMade} showToast={showToast} />
         </>
       ) : (
-        <p className="friend-hint">{t(people?.length ? 'friends.hereOnly' : 'friends.hereOnlyNobody')}</p>
+        <p className="friend-hint">{t('friends.hereOnly')}</p>
       )}
     </Modal>
   );

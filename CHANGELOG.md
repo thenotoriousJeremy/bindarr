@@ -7,6 +7,12 @@ release also carries fuller notes on its
 ## [Unreleased]
 
 ### Added
+- **Bindarr opens on the feed**, once you've turned Friends on, and its tab comes first. Home is the next one. Turn the Feed tab off in Settings and it opens on Home as before.
+- **Follow Jeremy**, who makes Bindarr, and see the cards Jeremy posts in your feed. It goes one way: Jeremy doesn't see yours. Off until you press it, and `FRIENDS_FOLLOW_URL=off` removes the button from a server.
+- **A feed that starts with something to do.** Without friends yet, it lists the people on your server and offers Follow. Posts by one person on the same day are folded into one, older posts load as you scroll, and one button holds the five reactions.
+- **Friends in the setup wizard**: turn it on, choose your name, and follow or add somebody. It can be skipped.
+- **Up to 1,024 friends**, and posts are compressed before they're encrypted.
+- **Add people on your server straight away.** Everybody on it with Friends on is listed on the Feed page, and **Add** makes you friends without waiting for an answer. They're told, and can turn this off in the Friends settings to be asked first.
 - **One game at a time.** The name at the top of every page is the game you are in, and pressing it switches: your cards, sets, storage, decks, lists, sealed products, trades, Home, the scanner, imports and the search box go with it, so nothing asks for a game any more. **All games** in the same menu looks across them, with one search for every game, and **Choose games** picks the ones you collect. Something of another game that you open switches to that game, with a way back, and a list, binder or box with cards of several games says so and can show them all. Each browser tab can be in a game of its own.
 - **Your games side by side.** In All games, Home lists each one with its cards, what they are worth, the change, and how many are not put away (`GET /api/stats/games`).
 - **The scanner says when a card is of another game.** Hold a Magic card up while you are in Pokémon and it says so, with a button that goes on in Magic. The camera stays on (`/api/scan-match` takes `others` and answers `looksLike`).
@@ -58,6 +64,7 @@ release also carries fuller notes on its
 - **A deck on one page.** Find a card on the left and **Put in**, the deck in the middle, and on the right what it costs to play and whether it is ready. **Draw a hand**, **Copy as text**, a copy of the deck, and a cover card to pick.
 - **Taking a deck out is a list by place**, which nothing changes until you have it all, and the same list puts it back.
 - **A pasted list says how much of it you have** before the deck is made, what is missing and about what it costs.
+- **Notifications about more than prices.** Get a message when a card you want is down to the most you'd pay (**Up to**, on any list), when a friend posts a card on your wishlist, when somebody offers you a trade or wants to be friends, and when they answer yours. Each channel picks what it is sent under **Settings → Notifications**: price moves, wishlist, friends and trades. A channel you already have gets the new ones if it was getting price moves.
 
 ### Changed
 - **Messages stay long enough to use**: 12 seconds with an Undo, and what went wrong until you close it. They wait while you point at them.
@@ -68,6 +75,7 @@ release also carries fuller notes on its
 - **The scanner's settings are one panel.** Camera, zoom, brightness, sets and language are in it, Scan Detail is Quick or Careful, and what tunes the detection is folded away. A scan counts against a limit of its own, so a long session no longer runs into the one for searches.
 - **The search box and + Add stay in sight** while you scroll, and the tabs have a row of their own under them.
 - **Bindarr opens in the game you used last**, on all your devices, instead of a default game from Settings.
+- **Only the games you have cards of are shown**, until you choose. With no cards yet it is the four best known ones, as before. A game shows up by itself when its first card comes in, and **Choose games** turns any of them on or off.
 - **A new binder or box is for the game you are in**, unless you let other games in. The ones you have stay as they are.
 - **The games shown, the game used last and the currency follow your account** ([#220](https://github.com/thenotoriousJeremy/bindarr/issues/220)). They were kept in the browser, so another device, or a browser that clears its storage, started from the defaults again. The first sign-in after the update saves what that browser has.
 - **Members are told who can add a card's picture** ([#218](https://github.com/thenotoriousJeremy/bindarr/issues/218)). A card with no picture says an admin can add one, where the button used to be missing without a word.

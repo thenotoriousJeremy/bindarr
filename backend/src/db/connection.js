@@ -303,6 +303,13 @@ async function withSavepoint(parent, fn) {
   }
 }
 
+// Start work that has nothing to do with the transaction it is started from, such as
+// sending what the transaction queued. Its statements wait for the COMMIT like
+// anybody else's, so it sees only what was committed.
+function outsideTransaction(fn) {
+  return txScope.exit(fn);
+}
+
 module.exports = {
   dbConnection,
   dbPath,
@@ -312,6 +319,7 @@ module.exports = {
   get,
   all,
   withTransaction,
+  outsideTransaction,
   runExclusive,
   resolveDbPath,
   DB_FILENAME,

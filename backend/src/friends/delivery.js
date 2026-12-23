@@ -6,6 +6,7 @@
 'use strict';
 
 const db = require('../db');
+const notices = require('../utils/socialNotices');
 const { KEEP_MS } = require('./cards');
 const wants = require('./wants');
 
@@ -14,13 +15,16 @@ const MUTED = 2;
 // One reader's row. News goes on top of the feed whatever its date: a phone that was off
 // for a week sends its posts when it is next opened, and by their date they would land
 // where nobody is looking. Written again when the post changes, which leaves it where it
-// is, seen or hidden as it was.
+// is, seen or hidden as it was. News with a wanted card in it is told, once: a post that
+// had one already, or that its reader took off the feed, is not told again.
 async function deliverTo({ userId, post, linkId, at, muted = false, seen = false, wanted = null }) {
+  const before = wanted && await db.get(`SELECT wants, hidden FROM friend_inbox WHERE post = ? AND user_id = ?`, [post, userId]);
   await db.run(
     `INSERT INTO friend_inbox (user_id, post, link_id, at, seen, hidden, wants) VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(post, user_id) DO UPDATE SET wants = excluded.wants, link_id = excluded.link_id`,
     [userId, post, linkId, seen ? at : Date.now(), seen ? 1 : 0, muted ? MUTED : 0, wanted]
   );
+  if (wanted && linkId && !seen && !muted && !(before && (before.wants || before.hidden))) await notices.wantedPost(userId, linkId, wanted);
 }
 
 // The author's friends on this server, as those friends' own links to the author: only

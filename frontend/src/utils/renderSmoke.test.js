@@ -87,7 +87,7 @@ test('a tab turned off is in the account menu instead of the bar, and nothing ge
   try {
     const { default: App } = await load('/src/App.jsx');
     const html = render(App);
-    assert.deepEqual(namesOf(html, /class="nav-tab[ "][^>]*aria-label="([^"]+)"/g), ['Home', 'Cards', 'Sets', 'Decks', 'Storage', 'Trades', 'Friends']);
+    assert.deepEqual(namesOf(html, /class="nav-tab[ "][^>]*aria-label="([^"]+)"/g), ['Home', 'Cards', 'Sets', 'Decks', 'Storage', 'Trades', 'Feed']);
     assert.match(html.split('class="nav-tabs"')[0], /<button[^>]*class="account-button"[^>]*aria-label="Your account, settings and more"[^>]*aria-haspopup="menu"/);
   } finally {
     signOut();
@@ -337,8 +337,12 @@ test('Friends draws posts: small pictures, Wishlist matches, and who reacted to 
   assert.match(mine, /You added 5 cards/);
   assert.match(mine, /Robin, Sam/);
   assert.match(mine, /cards\.scryfall\.io\/small\//);
-  assert.doesNotMatch(mine, /aria-pressed/, 'nobody reacts to their own post');
-  assert.match(one, /aria-pressed="true"[^>]*Love it/);
+  assert.doesNotMatch(mine, /friend-react"/, 'nobody reacts to their own post');
+  assert.match(many, /class="friend-react"[^>]*aria-label="React"/, 'one button, with the choices behind it');
+  assert.match(one, /class="friend-react is-given"[^>]*aria-label="React: Love it"/);
+  const followed = render(Post, { post: { ...posts[0], followed: true, name: 'Jeremy' }, self: 'demo', on: { open: noop, visit: noop, trade: noop } });
+  assert.match(followed, /Following/);
+  assert.doesNotMatch(followed, /friend-react|friend-name/, 'nothing goes back to somebody who is only followed');
   assert.doesNotMatch(one, /\/small\//, 'a single card is shown larger');
 });
 
@@ -372,6 +376,13 @@ test('Friends asks before posting what is over the limit, and says when the rest
   assert.match(html, /<option value="1">Robin<\/option>/);
   const alone = render(Feed, { ...FRIENDS_ON, data: { ...data, friends: [] }, who: 'mine', onWho: noop });
   assert.doesNotMatch(alone, /friend-filters/, 'nobody to choose between yet');
+  assert.match(alone, /Fill your feed/);
+  assert.match(alone, /Jeremy, who makes Bindarr/);
+  assert.match(alone, /Jeremy won(&#x27;|')t see yours/, 'said before the button is pressed');
+  const following = render(Feed, { ...FRIENDS_ON, data: { ...data, friends: [], follow: { name: 'Jeremy', following: 7 } }, who: '', onWho: noop });
+  assert.match(following, /<option value="7">Jeremy<\/option>/);
+  assert.doesNotMatch(following, /who makes Bindarr/, 'nothing to offer any more');
+  assert.doesNotMatch(render(Feed, { ...FRIENDS_ON, data: { ...data, friends: [], follow: null }, who: '', onWho: noop }), /Jeremy/, 'turned off on this server');
 });
 
 test('Friends lists who asks, who cannot be reached and who is blocked', async () => {

@@ -35,5 +35,5 @@ export function useFriendsWatch(account, open) {
     };
   }, [account, on, open]);
 
-  return { shows: (tab) => showsTab(mode, tab) };
+  return { on, shows: (tab) => showsTab(mode, tab) };
 }

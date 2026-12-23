@@ -500,6 +500,21 @@ module.exports = {
       PRIMARY KEY (user_id, card_id)
     )
   `,
+  // The cards a user was told are down to the most they'd pay (card_list_items.price_max),
+  // and at what price. `above` is 1 once the price has gone back over it, so the next
+  // drop is news again. By card, not by list item: a list restored from the trash or a
+  // backup has new items and says nothing new.
+  notification_target_state: `
+    CREATE TABLE IF NOT EXISTS notification_target_state (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      card_id TEXT NOT NULL,
+      price REAL NOT NULL,
+      currency TEXT,
+      above INTEGER NOT NULL DEFAULT 0,
+      notified_at DATETIME NOT NULL,
+      PRIMARY KEY (user_id, card_id)
+    )
+  `,
   // Every delivery, one row per message per channel. Doubles as the outbound
   // queue — status 'pending' rows survive a restart and are retried — and as the
   // dedupe record for admin events (dedupe_key).

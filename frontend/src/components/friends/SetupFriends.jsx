@@ -1,0 +1,65 @@
+import { useId, useState } from 'react';
+import { Check, UserPlus } from 'lucide-react';
+import { sendJson } from '../../utils/request';
+import { apiErrorText } from '../../utils/apiError';
+import { friendsStatus } from '../../utils/friendsStatus';
+import { useT } from '../../utils/i18n';
+import AddFriendDialog from './AddFriendDialog';
+import FollowCard from './FollowCard';
+import './friends.css';
+
+// The first-run wizard's step about friends (SetupWizard.jsx): turn it on, under which name,
+// and then somebody to follow or add. Nothing is on until its button is pressed, and going
+// on without pressing it leaves it off. The same choices are on the Feed page, for the
+// members of a server, who never see the wizard.
+const POINTS = ['posts', 'private', 'here'];
+
+export default function SetupFriends({ data, user, onChanged, showToast }) {
+  const { t } = useT();
+  const field = useId();
+  const [name, setName] = useState(user?.username || '');
+  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+  if (!data) return <div className="spinner" aria-label={t('common.loading')} />;
+
+  if (!data.profile?.enabled) {
+    const turnOn = async (e) => {
+      e.preventDefault();
+      setBusy(true);
+      try {
+        await sendJson('/api/friends/profile', 'PUT', { enabled: true, name });
+        await onChanged();
+        friendsStatus.check();
+      } catch (err) {
+        showToast?.(apiErrorText(t, err.body, 'friends.errAction'), { error: true });
+      } finally {
+        setBusy(false);
+      }
+    };
+    return (
+      <form className="setup-friends" onSubmit={turnOn}>
+        <ul>{POINTS.map(key => <li key={key}>{t(`friends.intro.${key}`)}</li>)}</ul>
+        <div className="form-group">
+          <label htmlFor={field}>{t('friends.name')}</label>
+          <input id={field} className="input-control" value={name} maxLength={40} required autoComplete="off" onChange={(e) => setName(e.target.value)} />
+          <span className="friend-hint">{t('friends.nameHint')}</span>
+        </div>
+        <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !name.trim()}>{t('friends.turnOn')}</button>
+        <p className="friend-hint">{t('setup.friends.later')}</p>
+      </form>
+    );
+  }
+
+  const added = () => { setAdding(false); onChanged(); };
+  return (
+    <>
+      <div className="setup-friends">
+        <p className="friend-following"><Check size={15} aria-hidden="true" /> {t('setup.friends.on', { name: data.profile.name })}</p>
+        <FollowCard follow={data.follow} onChanged={onChanged} showToast={showToast} />
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAdding(true)}><UserPlus size={14} aria-hidden="true" /> {t('friends.add')}</button>
+        {data.mode === 'on' && <p className="friend-hint">{data.address ? t('setup.friends.reachable', { address: data.address }) : t('setup.friends.unreachable')}</p>}
+      </div>
+      {adding && <AddFriendDialog data={data} code={null} onAdded={added} onClose={() => setAdding(false)} onMade={onChanged} showToast={showToast} />}
+    </>
+  );
+}

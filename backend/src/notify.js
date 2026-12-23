@@ -1,6 +1,7 @@
-// Notifications: price moves for every user, background-job failures for admins.
+// Notifications: prices, wanted cards, trades and friends for every user, and
+// background-job failures for admins.
 //
-// The whole surface the rest of the backend sees is one call:
+// Background jobs report what happened with one call:
 //
 //     require('./notify').emit({ type: 'backup_failed', error: err.message });
 //
@@ -11,11 +12,18 @@
 //
 // Events:
 //   price_sweep_done      { summary? } a round of price sweeps finished (the
-//                         utils/priceSweeps summary); look for price moves
+//                         utils/priceSweeps summary); look for price moves, and
+//                         for wanted cards down to their owner's price
 //   price_sweep_failed    { source, error }     admins only
 //   pokemontcg_closed     {}                    admins only
 //   backup_failed         { error }             admins only
 //   catalog_build_failed  { game, lang, error } admins only
+//
+// What one person does to another (a trade, a friend request) is said with tell(),
+// from inside the transaction that does it (utils/socialNotices.js).
+//
+// Each channel picks its groups: events_price, events_wishlist, events_friends and,
+// for admins, events_admin (GROUPS).
 //
 // Delivery goes through notification_log, which is the queue as well as the
 // record: a message is inserted 'pending', the worker POSTs it, and a failure is
@@ -25,6 +33,12 @@ const https = require('https');
 const db = require('./db');
 const { checkUrl, guardedLookup } = require('./utils/notifyGuard');
 const payloads = require('./utils/notifyPayloads');
+const { latestRates } = require('./fxRates');
+const { convert } = require('./utils/fx');
+const { evaluatedItems } = require('./utils/listItems');
+
+// What a channel can be sent, each a column events_<group> of notification_channels.
+const GROUPS = ['price', 'wishlist', 'friends', 'admin'];
 
 const MAX_ATTEMPTS = 5;
 const BACKOFF_BASE_MS = 30 * 1000;           // 30s, 2m, 8m, 32m, then the cap
@@ -41,6 +55,8 @@ const ADMIN_EVENTS = ['price_sweep_failed', 'backup_failed', 'catalog_build_fail
 
 const DEFAULT_PREFS = { price_enabled: 1, price_pct: 15, price_abs: 5, min_price: 1, include_wishlist: 1 };
 
+// As CURRENT_TIMESTAMP writes it.
+const sqlTime = (ms) => new Date(ms).toISOString().replace('T', ' ').slice(0, 19);
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
 
 // --- HTTP --------------------------------------------------------------------
@@ -324,37 +340,149 @@ async function checkUserPrices(userId, channels, now = Date.now()) {
   return moves;
 }
 
+// --- wanted cards down to their owner's price ------------------------------------
+
+// The limits one user has set (card_list_items.price_max, on any list), for cards they
+// still lack: one per card, the most they'd pay on any list, in that card's currency.
+async function limitsOf(userId) {
+  const lists = await db.all(`SELECT id FROM card_lists WHERE user_id = ?`, [userId]);
+  const items = (await evaluatedItems(userId, lists.map(l => l.id), { limited: true }))
+    .filter(i => i.missing > 0 && i.unit_price != null);
+  const limits = new Map();
+  if (!items.length) return limits;
+  const fx = await latestRates();
+  for (const item of items) {
+    const limit = convert(item.price_max, item.price_max_currency, item.price_currency, fx);
+    if (limit == null) continue;   // no exchange rate: nothing honest to compare
+    const other = limits.get(item.card_id);
+    if (!other || limit > other.limit) limits.set(item.card_id, { ...item, limit, fx });
+  }
+  return limits;
+}
+
+// Which of a user's wanted cards came down to their price since they were last told.
+// Said once: a card that stays down is not mentioned again until it has gone back up,
+// or until the limit was lowered below the price they were told. One that hovers
+// around the limit is mentioned at most once per PRICE_COOLDOWN_MS.
+async function checkUserTargets(userId, channels, now = Date.now()) {
+  const limits = await limitsOf(userId);
+  const told = new Map((await db.all(`SELECT * FROM notification_target_state WHERE user_id = ?`, [userId])).map(r => [r.card_id, r]));
+  const hits = [];
+  const above = [];
+  for (const [cardId, item] of limits) {
+    const before = told.get(cardId);
+    if (item.unit_price > item.limit) {
+      if (before && !before.above) above.push(cardId);
+      continue;
+    }
+    if (before) {
+      const saidAt = convert(before.price, before.currency, item.price_currency, item.fx);
+      const lowered = !before.above && saidAt != null && saidAt > item.limit;
+      if (!lowered && (!before.above || now - new Date(before.notified_at).getTime() < PRICE_COOLDOWN_MS)) continue;
+    }
+    hits.push({
+      card_id: cardId, name: item.card.printed_name || item.card.name, set_name: item.card.set_name, game: item.card.game,
+      price: item.unit_price, currency: item.price_currency, price_max: item.price_max, price_max_currency: item.price_max_currency || 'USD',
+    });
+  }
+  // No longer wanted, or no limit any more: wanting it again later starts over.
+  const over = [...told.keys()].filter(cardId => !limits.has(cardId));
+  if (!hits.length && !above.length && !over.length) return hits;
+  // Together with the message, as with price moves.
+  await db.withTransaction(async () => {
+    for (const cardId of over) await db.run(`DELETE FROM notification_target_state WHERE user_id = ? AND card_id = ?`, [userId, cardId]);
+    for (const cardId of above) await db.run(`UPDATE notification_target_state SET above = 1 WHERE user_id = ? AND card_id = ?`, [userId, cardId]);
+    for (const h of hits) {
+      await db.run(
+        `INSERT INTO notification_target_state (user_id, card_id, price, currency, above, notified_at) VALUES (?, ?, ?, ?, 0, ?)
+         ON CONFLICT(user_id, card_id) DO UPDATE SET price = excluded.price, currency = excluded.currency, above = 0, notified_at = excluded.notified_at`,
+        [userId, h.card_id, h.price, h.currency, new Date(now).toISOString()]
+      );
+    }
+    if (hits.length) {
+      const message = payloads.targetsMessage(hits);
+      for (const ch of channels) await enqueue(userId, ch.id, message, 'wishlist_target');
+    }
+  });
+  return hits;
+}
+
+// Run `check` for every user with a channel that wants `group`. How many had news.
+async function checkListeners(group, check) {
+  const channels = await db.all(
+    `SELECT id, user_id FROM notification_channels WHERE enabled = 1 AND events_${group} = 1 ORDER BY user_id, id`
+  );
+  const byUser = new Map();
+  for (const ch of channels) {
+    if (!byUser.has(ch.user_id)) byUser.set(ch.user_id, []);
+    byUser.get(ch.user_id).push(ch);
+  }
+  let queued = 0;
+  for (const [userId, chans] of byUser) {
+    try {
+      if ((await check(userId, chans)).length) queued++;
+    } catch (err) {
+      console.error(`notify: ${group} check for user ${userId} failed:`, err.message);
+    }
+  }
+  return queued;
+}
+
 let pricing = null;
 let priceAgain = false;
 
-// Look for price moves for every user with a channel listening for them. Run after
-// each round of sweeps; single-flight like the queue.
+// Look for price moves, and for wanted cards down to their price, for every user with
+// a channel listening for them. Run after each round of sweeps; single-flight like the queue.
 function checkPriceMoves() {
   if (pricing) { priceAgain = true; return pricing; }
   pricing = (async () => {
     do {
       priceAgain = false;
-      const channels = await db.all(
-        `SELECT id, user_id FROM notification_channels WHERE enabled = 1 AND events_price = 1 ORDER BY user_id, id`
-      );
-      const byUser = new Map();
-      for (const ch of channels) {
-        if (!byUser.has(ch.user_id)) byUser.set(ch.user_id, []);
-        byUser.get(ch.user_id).push(ch);
-      }
-      let queued = 0;
-      for (const [userId, chans] of byUser) {
-        try {
-          if ((await checkUserPrices(userId, chans)).length) queued++;
-        } catch (err) {
-          console.error(`notify: price check for user ${userId} failed:`, err.message);
-        }
-      }
-      if (queued) kick();
+      const moved = await checkListeners('price', checkUserPrices);
+      const down = await checkListeners('wishlist', checkUserTargets);
+      if (moved + down) kick();
     } while (priceAgain && !stopped);
   })().catch(err => console.error('notify: price check failed:', err.message))
     .finally(() => { pricing = null; });
   return pricing;
+}
+
+// --- what somebody did -----------------------------------------------------------
+
+// Tell one user about something another person did, on their channels that want `group`.
+// `make` builds the message, and is only called when a channel wants it.
+//
+// Awaited inside the transaction that does the thing: the message is queued with it, so
+// one that is rolled back says nothing. It never throws, because nobody's trade may
+// fail over a notification.
+//
+// `key` names who did what. No more than `most` messages with it go to a channel within
+// `withinMs`: offering and taking back all day must not ring somebody's phone all day.
+async function tell(userId, group, make, { key, most = 10, withinMs = 60 * 60 * 1000 }) {
+  try {
+    if (!userId) return 0;
+    const channels = await db.all(
+      `SELECT id FROM notification_channels WHERE user_id = ? AND enabled = 1 AND events_${group} = 1`, [userId]
+    );
+    if (!channels.length) return 0;
+    const message = await make();
+    if (!message) return 0;
+    let queued = 0;
+    for (const ch of channels) {
+      const { n } = await db.get(
+        `SELECT COUNT(*) AS n FROM notification_log WHERE user_id = ? AND dedupe_key = ? AND channel_id = ? AND created_at >= ?`,
+        [userId, key, ch.id, sqlTime(Date.now() - withinMs)]
+      );
+      if (n >= most) continue;
+      await enqueue(userId, ch.id, message, key);
+      queued++;
+    }
+    if (queued) db.outsideTransaction(kick);
+    return queued;
+  } catch (err) {
+    console.error(`notify: ${key} failed:`, err.message);
+    return 0;
+  }
 }
 
 // --- admin events --------------------------------------------------------------
@@ -378,7 +506,7 @@ async function queueAdminEvent(event) {
     `SELECT ch.id, ch.user_id FROM notification_channels ch JOIN users u ON u.id = ch.user_id
       WHERE ch.enabled = 1 AND ch.events_admin = 1 AND u.role = 'admin'`
   );
-  const since = new Date(Date.now() - ADMIN_DEDUPE_MS).toISOString().replace('T', ' ').slice(0, 19);
+  const since = sqlTime(Date.now() - ADMIN_DEDUPE_MS);
   let queued = 0;
   const seen = new Map();
   for (const ch of channels) {
@@ -461,7 +589,7 @@ async function flush() {
 }
 
 module.exports = {
-  emit, start, stop, flush, sendTest, send, post, isMove, checkPriceMoves, checkUserPrices, notifyAdmins, kick,
-  DEFAULT_PREFS, MAX_ATTEMPTS, PRICE_COOLDOWN_MS, ADMIN_DEDUPE_MS,
+  emit, tell, start, stop, flush, sendTest, send, post, isMove, checkPriceMoves, checkUserPrices, checkUserTargets, notifyAdmins, kick,
+  GROUPS, DEFAULT_PREFS, MAX_ATTEMPTS, PRICE_COOLDOWN_MS, ADMIN_DEDUPE_MS,
   _blockedUntil: blockedUntil,
 };

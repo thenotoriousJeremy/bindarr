@@ -97,7 +97,7 @@ async function writeTo(profile, owing) {
     const length = sealed.c.length + 400;
     if (length > MAIL_MAX || size + length > PART_MAX) continue;
     size += length;
-    if (written.size > 500) written.delete(written.keys().next().value);
+    if (written.size > 2048) written.delete(written.keys().next().value);
     written.set(message.id, { link: link.id, seq: changes ? changes.through : 0, ack: link.seq });
     out.push({ id: message.id, sealed });
   }
