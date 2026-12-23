@@ -1,5 +1,6 @@
 import { CircleHelp, HardDrive, Keyboard, LogOut, Palette, Settings, Share2, Smartphone, Users } from 'lucide-react';
 import HeaderMenu from './HeaderMenu';
+import { FriendsCount } from './friends/FriendsIcon';
 import { getServerUrl } from '../apiBase';
 import { useIsShown } from '../utils/currentGame';
 import { daysAgo } from '../utils/daysAgo';
@@ -97,7 +98,8 @@ export default function AccountMenu({ user, tabs, page, deviceMode, admin, on })
       dim
       className="account-menu"
       button={{ className: 'account-button', 'aria-label': label, title: label }}
-      face={() => face}
+      // What waits under Friends shows here while that tab is in the menu.
+      face={() => (tabs.includes('friends') ? <FriendsCount>{face}</FriendsCount> : face)}
     >
       {(entry, close) => (
         <>

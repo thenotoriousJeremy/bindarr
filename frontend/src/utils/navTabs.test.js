@@ -5,7 +5,7 @@ import { OPTIONAL_TABS, TABS, hiddenTabs, splitTabs, tabOf, toggleTab } from './
 const hiding = (...tabs) => ({ ui_prefs: { hidden_tabs: tabs } });
 
 test('every page is a tab until it is turned off, Home and Cards first', () => {
-  const order = ['dashboard', 'collection', 'sets', 'deckbuilder', 'storage', 'sealed', 'trades', 'notes'];
+  const order = ['dashboard', 'collection', 'sets', 'deckbuilder', 'storage', 'sealed', 'trades', 'friends', 'notes'];
   assert.deepEqual(TABS, order);
   for (const user of [undefined, null, {}, { ui_prefs: null, nav_tabs: null }, hiding()]) {
     assert.deepEqual(splitTabs(user), { bar: order, rest: [] }, JSON.stringify(user));
@@ -14,7 +14,7 @@ test('every page is a tab until it is turned off, Home and Cards first', () => {
 
 test('a tab turned off is in the account menu instead', () => {
   assert.deepEqual(splitTabs(hiding('notes', 'sealed')), {
-    bar: ['dashboard', 'collection', 'sets', 'deckbuilder', 'storage', 'trades'], rest: ['sealed', 'notes'],
+    bar: ['dashboard', 'collection', 'sets', 'deckbuilder', 'storage', 'trades', 'friends'], rest: ['sealed', 'notes'],
   });
   assert.deepEqual(splitTabs(hiding(...OPTIONAL_TABS)).bar, ['dashboard', 'collection']);
   assert.deepEqual(hiddenTabs(hiding('dashboard', 'collection', 'chess')), [], 'Home and Cards stay, a name of a newer version is nothing');
@@ -22,9 +22,13 @@ test('a tab turned off is in the account menu instead', () => {
 
 test('a phone has five on its bar and the rest in the account menu', () => {
   const phone = (user) => splitTabs(user, { phone: true });
-  assert.deepEqual(phone({}), { bar: ['dashboard', 'collection', 'sets', 'deckbuilder', 'storage'], rest: ['sealed', 'trades', 'notes'] });
+  assert.deepEqual(phone({}), { bar: ['dashboard', 'collection', 'sets', 'deckbuilder', 'storage'], rest: ['sealed', 'trades', 'friends', 'notes'] });
+  // A server without Friends has no such tab, in either place.
+  const shows = (tab) => tab !== 'friends';
+  assert.deepEqual(splitTabs({}, { phone: true, shows }).rest, ['sealed', 'trades', 'notes']);
+  assert.ok(!splitTabs({}, { shows }).bar.includes('friends'));
   // One turned off makes room for the next.
-  assert.deepEqual(phone(hiding('deckbuilder')), { bar: ['dashboard', 'collection', 'sets', 'storage', 'sealed'], rest: ['deckbuilder', 'trades', 'notes'] });
+  assert.deepEqual(phone(hiding('deckbuilder')), { bar: ['dashboard', 'collection', 'sets', 'storage', 'sealed'], rest: ['deckbuilder', 'trades', 'friends', 'notes'] });
 });
 
 test('what was chosen in the old menu holds until something is chosen in this one', () => {

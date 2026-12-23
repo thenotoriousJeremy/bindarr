@@ -3,7 +3,7 @@
 // (ui_prefs.hidden_tabs, utils/uiPrefs.js); this one stays for phone apps older
 // than their server, and as what an account's first new menu is made from (the
 // SPA's utils/navTabs.js).
-const OPTIONAL_NAV_TABS = ['add-cards', 'sets', 'storage', 'deckbuilder', 'lists', 'notes', 'sealed'];
+const OPTIONAL_NAV_TABS = ['add-cards', 'sets', 'storage', 'deckbuilder', 'lists', 'notes', 'sealed', 'friends'];
 
 // What to store for a PUT body's nav_tabs. null (or '') resets to the default
 // set; an array keeps the known tabs once each, in the canonical order, so an

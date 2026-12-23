@@ -13,6 +13,7 @@
 // describes (see recordEvents).
 const crypto = require('crypto');
 const db = require('../db');
+const { noticed } = require('../friends/watch');
 
 const CHUNK = 200;
 const newBatchId = () => crypto.randomUUID();
@@ -51,6 +52,7 @@ async function recordEvents(userId, events, { batchId = null } = {}) {
         ])
       );
     }
+    noticed(userId, rows);   // the friends feed posts from this history
   } catch (error) {
     console.error('Could not record collection history:', error.message);
   }
@@ -115,6 +117,7 @@ async function undoBatch(userId, batchId) {
       if (event.event === 'added' && changes.created) {
         await db.run(`DELETE FROM collection WHERE id = ? AND user_id = ?`, [row.id, userId]);
         if (row.compartment_id) touched.add(row.compartment_id);
+        undoEvents.push({ entry_id: row.id, card_id: row.card_id, event: 'undone', changes: { created: [true, null] } });
         restored++;
         continue;
       }

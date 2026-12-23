@@ -25,7 +25,12 @@ export async function restoreBackup(backup, fileName, { t, showToast, done }) {
     const { data } = await sendJson('/api/backup/restore', 'POST', { backup: backupForUpload(backup, loadStoredUser()?.role) });
     const restored = t('settings.restoreOk', { cards: data.cards, locations: data.locations, decks: data.decks });
     // An older backup's wishlist rows are wanted cards: they went on the Wishlist.
-    showToast(data.wishlisted > 0 ? `${restored} ${t('settings.restoreWishlisted', { count: data.wishlisted })}` : restored);
+    showToast([
+      restored,
+      data.wishlisted > 0 && t('settings.restoreWishlisted', { count: data.wishlisted }),
+      data.friends > 0 && t('friends.restored', { count: data.friends }),
+      data.friends_kept && t('friends.restoreKept'),
+    ].filter(Boolean).join(' '));
     done();
   } catch (err) {
     console.error(err);

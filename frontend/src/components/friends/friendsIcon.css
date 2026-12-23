@@ -1,0 +1,23 @@
+/* The number on the Friends tab (FriendsIcon.jsx). Its own file: the tab bar is in the main
+   bundle, and friends.css comes with the page. */
+.friends-count {
+  position: relative;
+  display: inline-flex;
+}
+
+.friends-count-number {
+  position: absolute;
+  top: -6px;
+  left: 60%;
+  min-width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent-red);
+  color: var(--text-on-accent);
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+}

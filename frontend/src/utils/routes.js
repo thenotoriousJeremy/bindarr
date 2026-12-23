@@ -16,6 +16,7 @@ export const TAB_PATHS = {
   notes: 'notes',
   sealed: 'sealed',
   trades: 'trades',
+  friends: 'friends',
   settings: 'settings',
   admin: 'admin',
   // The search box's results. Not on the bar: "See all" in the box opens it.

@@ -24,6 +24,7 @@ const { resolveCardPrice, recordPrice, copyValue, valuationOf } = require('../ut
 const { convert, pickUnit } = require('../utils/fx');
 const fxRates = require('../fxRates');
 const { trashEntries } = require('../utils/collectionTrash');
+const { recordEvents } = require('../utils/collectionHistory');
 const { saleSummary, backInCollectionSql, cents, money } = require('../utils/sales');
 const { resolveCardForAdd } = require('./collection/add');
 const { AddCardError, CONDITIONS, PRINTINGS } = require('./collection/shared');
@@ -248,8 +249,10 @@ async function splitOff(entryId, quantity, userId) {
 
 // `rawGiven` is the request's given_items as sent, for a sale's prices on them;
 // `buyerName`, a sale's buyer typed for that sale alone, when no contact is named.
+// `contactName` instead of contactId: that contact, made if there is none. `also` runs last
+// in the same transaction, with the new entries of the received cards in order.
 async function saveExternalTransaction(user, {
-  contactId, buyerName, type, message, givenItems, receivedItems, rawGiven, saleTotal,
+  contactId, contactName = null, buyerName, type, message, givenItems, receivedItems, rawGiven, saleTotal, also = null,
 }) {
   if (!DEAL_TYPES.includes(type)) throw T.invalid(`transaction_type must be one of: ${DEAL_TYPES.join(', ')}`);
   if (type === 'trade' && (!givenItems.length || !receivedItems.length)) {
@@ -271,7 +274,14 @@ async function saveExternalTransaction(user, {
 
   return withTransaction(async () => {
     let contact = { id: null, name: buyerName || '' };
-    if (contactId != null) {
+    if (contactName) {
+      await db.run(
+        `INSERT INTO external_contacts (user_id, name) SELECT ?, ?
+          WHERE NOT EXISTS (SELECT 1 FROM external_contacts WHERE user_id = ? AND name = ? COLLATE NOCASE)`,
+        [user.id, contactName, user.id, contactName]
+      );
+      contact = await db.get(`SELECT id, name FROM external_contacts WHERE user_id = ? AND name = ? COLLATE NOCASE`, [user.id, contactName]);
+    } else if (contactId != null) {
       contact = await db.get(`SELECT id, name FROM external_contacts WHERE id = ? AND user_id = ?`, [contactId, user.id]);
       if (!contact) throw T.notFound('Contact not found');
     }
@@ -345,8 +355,8 @@ async function saveExternalTransaction(user, {
     }
 
     // Given cards go to the trash, one batch for the deal, restorable for 30 days
-    // (utils/collectionTrash); their history says sold for a sale. A sealed unit has
-    // no trash: it leaves its purchase.
+    // (utils/collectionTrash); their history says sold for a sale and traded for the
+    // rest. A sealed unit has no trash: it leaves its purchase.
     const leaving = [];
     for (const asset of given) {
       if (asset.item_type === 'card') {
@@ -357,13 +367,14 @@ async function saveExternalTransaction(user, {
       }
     }
     const { batchId } = leaving.length
-      ? await trashEntries(leaving, user.id, type === 'sale' ? { event: 'sold' } : {})
+      ? await trashEntries(leaving, user.id, { event: type === 'sale' ? 'sold' : 'traded' })
       : { batchId: null };
 
     // Received copies arrive unsorted, each traced to its line of the deal. Where a
     // sealed product came from is the deal itself (GET /sealed/purchases reads it),
     // not English written into its store and notes.
     const prices = new Map();
+    const arrived = [];
     for (let index = 0; index < received.length; index++) {
       const item = received[index];
       const receivedCost = costs[index];
@@ -398,6 +409,8 @@ async function saveExternalTransaction(user, {
           `UPDATE collection SET acquired_via_external_item_id = ? WHERE id = ? AND user_id = ?`,
           [line.lastID, copy.lastID, user.id]
         );
+        await recordEvents(user.id, [{ entry_id: copy.lastID, card_id: cardId, event: 'received' }]);
+        arrived.push(copy.lastID);
         prices.set(cardId, card.price_trend);
       } else {
         const snapshot = {
@@ -429,10 +442,18 @@ async function saveExternalTransaction(user, {
       }
     }
     for (const [cardId, price] of prices) await recordPrice(cardId, price);
+    if (also) await also(arrived);
 
     return { transactionId, warnings, trashBatch: batchId };
   });
 }
+
+// The same for a trade a friend agreed to (friends/trading.js), with items as a request
+// would name them. A gift when only one side has any.
+const recordDeal = (user, { contactName, message, given, received, also }) => saveExternalTransaction(user, {
+  contactName, message, type: given.length && received.length ? 'trade' : 'gift',
+  givenItems: T.parseItems(given, 'given_items'), receivedItems: parseReceivedItems(received), rawGiven: [], saleTotal: null, also,
+});
 
 const TRANSACTION_SELECT = `
   SELECT id, contact_name_snapshot AS contact_name, transaction_type, message, sale_total, created_at, completed_at
@@ -560,3 +581,4 @@ router.post('/transfers/external', T.tradeRoute('Failed to record the outside de
 }));
 
 module.exports = router;
+module.exports.recordDeal = recordDeal;

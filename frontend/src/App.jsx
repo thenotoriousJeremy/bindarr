@@ -33,6 +33,7 @@ import { NAV_TAB_META } from './utils/navTabMeta';
 import { usePhone } from './utils/useMediaQuery';
 import { useShortcuts } from './utils/useShortcuts';
 import { wishlist } from './utils/wishlist';
+import { useFriendsWatch } from './utils/useFriendsStatus';
 import { oidcErrorKey } from './utils/oidcErrors';
 
 // View components are code-split so heavy deps (recharts in the chart views)
@@ -58,11 +59,12 @@ const ImportPage = lazyWithReload(() => import('./components/add/ImportPage'));
 const PreconPage = lazyWithReload(() => import('./components/add/PreconPage'));
 const TransferManager = lazyWithReload(() => import('./components/transfers/TransferManager'));
 const Help = lazyWithReload(() => import('./components/help/Help'));
+const Friends = lazyWithReload(() => import('./components/friends/Friends'));
 
 // The tabs that stay as they are when the game changes: they are about no one game, or see
 // to it themselves (what was scanned so far; the trade being put together). The others
 // start afresh.
-const ANY_GAME_TABS = new Set(['scan', 'import', 'trades', 'notes', 'settings', 'admin']);
+const ANY_GAME_TABS = new Set(['scan', 'import', 'trades', 'friends', 'notes', 'settings', 'admin']);
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -316,9 +318,18 @@ function App() {
     done: () => navigate(routePath('collection')),
   });
 
+  // Detect public share route on load
+  const [shareToken] = useState(() => {
+    const path = window.location.pathname;
+    const match = path.match(/^\/share\/([a-zA-Z0-9_-]+)$/);
+    return match ? match[1] : null;
+  });
+
   // The menu: a phone's bar has fewer tabs (utils/navTabs.js), and the account menu the
   // rest. And the keys that do the same (utils/useShortcuts.js).
-  const { bar, rest } = splitTabs(user, { phone: usePhone() });
+  // Whether this server has Friends, and the number on its tab (utils/friendsStatus.js).
+  const friends = useFriendsWatch(!shareToken && token && user ? user.username : null, activeTab === 'friends');
+  const { bar, rest } = splitTabs(user, { phone: usePhone(), shows: friends.shows });
   const tabsShown = bar.join();
   const addMenuRef = useRef(null);
   useShortcuts({
@@ -353,12 +364,6 @@ function App() {
     setTransferHistoryFocus(current => current?.requestId === requestId ? null : current);
   });
 
-  // Detect public share route on load
-  const [shareToken] = useState(() => {
-    const path = window.location.pathname;
-    const match = path.match(/^\/share\/([a-zA-Z0-9_-]+)$/);
-    return match ? match[1] : null;
-  });
   const [sharedContainerId] = useState(() => {
     const id = new URLSearchParams(window.location.search).get('container');
     return /^\d+$/.test(id || '') ? id : null;
@@ -743,6 +748,7 @@ function App() {
     triggerRefresh();
   }, [triggerRefresh]);
 
+
   // Render shared collection view if URL matches /share/:token. ?container=<id>
   // narrows it to one binder or box, drawn as that container rather than a list.
   if (shareToken) {
@@ -839,6 +845,8 @@ function App() {
         return <ImportPage active={active} offline={offline && !deviceMode} onChanged={handleDataChanged} showToast={showToast} />;
       case 'precons':
         return <PreconPage active={active} offline={offline && !deviceMode} onChanged={handleDataChanged} showToast={showToast} />;
+      case 'friends':
+        return <Friends active={active} user={user} onUpdate={triggerRefresh} showToast={showToast} />;
       case 'settings':
         return <Settings active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={handleUpdateUser} showToast={showToast} onLeaveDevice={handleLeaveDevice} onDataChanged={handleDataChanged} />;
       case 'admin':

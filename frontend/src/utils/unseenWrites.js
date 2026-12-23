@@ -13,7 +13,8 @@ import { isWriteMethod } from './offline.js';
 // Writes that change nothing another tab shows: signing in or out, a scan
 // match, a placement suggestion, an export, a test notification, reading copies by
 // their ids. And /api/import, most of whose calls only look at a list: its page says when
-// one went in.
+// one went in. And everything about friends, which only the Friends page shows (recording a
+// trade moves copies, and it calls onUpdate).
 const READ_ONLY_WRITES = [
   /^\/api\/auth\//,
   /^\/api\/scan-match(\/|$)/,
@@ -22,6 +23,7 @@ const READ_ONLY_WRITES = [
   /^\/api\/export(\/|$)/,
   /^\/api\/import$/,
   /^\/api\/notifications\/channels\/[^/]+\/test$/,
+  /^\/api\/friends(\/|$)/,
 ];
 
 // Whether an answered request changed data another tab may be showing.

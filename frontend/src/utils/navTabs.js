@@ -20,12 +20,14 @@ export function hiddenTabs(user) {
   return [];
 }
 
-// { bar, rest }: the tabs on the bar, and the ones the account menu has.
-export function splitTabs(user, { phone = false } = {}) {
+// { bar, rest }: the tabs on the bar, and the ones the account menu has. `shows` leaves out
+// one the server does not have at all (utils/friendsStatus.js).
+export function splitTabs(user, { phone = false, shows = () => true } = {}) {
   const hidden = hiddenTabs(user);
-  const shown = TABS.filter(tab => !hidden.includes(tab));
+  const there = TABS.filter(shows);
+  const shown = there.filter(tab => !hidden.includes(tab));
   const bar = phone ? shown.slice(0, PHONE_BAR) : shown;
-  return { bar, rest: TABS.filter(tab => !bar.includes(tab)) };
+  return { bar, rest: there.filter(tab => !bar.includes(tab)) };
 }
 
 // What is turned off once `tab` is turned off, or on again.

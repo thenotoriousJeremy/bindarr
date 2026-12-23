@@ -2,6 +2,7 @@
 // request from captured JSON fixtures so the static GitHub Pages build is a
 // read-only tour of the real UI. Only bundled when VITE_DEMO is set (see
 // main.jsx guard) so production/mobile builds carry none of this.
+import { friendsAnswer } from './friends.js';
 
 import { demoFind } from './find.js';
 import { demoStats } from './stats.js';
@@ -45,6 +46,10 @@ window.fetch = (input, opts = {}) => {
 
   const query = new URLSearchParams(url.split('?')[1]);
 
+  if (path.startsWith('/api/friends')) {
+    const { body, status } = friendsAnswer(method, path + (url.includes('?') ? url.slice(url.indexOf('?')) : ''), routes['/api/collection']);
+    return Promise.resolve(json(body, status));
+  }
   if (method === 'GET' && path === '/api/set-completion') return Promise.resolve(json({ error: 'The demo knows the cards of its collection only, not whole sets.' }, 404));
   if (method === 'GET' && (path.startsWith('/api/stats') || path === '/api/set-completion/started')) return Promise.resolve(json(demoStats(path, query, sample) || {}));
   if (method === 'GET' && routes[path]) return Promise.resolve(json(routes[path]));

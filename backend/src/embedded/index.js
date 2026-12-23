@@ -118,6 +118,7 @@ const { authenticateToken } = require('../middleware/auth');
 const { hashSessionToken } = require('../utils/authHelpers');
 const { syncSets, checkSets, sweepPrices } = require('../utils/syncJobs');
 const { mountOnDevice } = require('../routes/mounts');
+const friends = require('../friends');
 const { dispatch } = require('./dispatch');
 const cvScan = require('../cvScan');
 
@@ -323,6 +324,15 @@ function dailyTrashPurge() {
   });
 }
 
+// Friends' posts past their 90 days, as server.js's daily friends-purge job.
+function dailyFriendsPurge() {
+  return background('friends purge', async () => {
+    if (!(await due('friends_purged_at', DAY))) return;
+    await friends.purge();
+    await deviceState('friends_purged_at', Date.now());
+  });
+}
+
 // Exchange rates, as the server's fx-rates job: hourly asks, at most one ECB fetch
 // a day (fxRates.refreshIfDue keeps that clock in the database). Its write is a
 // transaction, so it runs as a background unit, with the lock let go for the
@@ -403,6 +413,7 @@ async function warmUp() {
   await step('set check', dailySetCheck);
   await step('TCGCSV sync', weeklyTcgcsv);
   await step('trash purge', dailyTrashPurge);
+  await step('friends purge', dailyFriendsPurge);
 }
 
 // The background jobs' timers, so stop() can clear every one of them, and the
@@ -431,6 +442,9 @@ function after(ms, fn) {
 function startBackground() {
   if (backgroundOn) return;
   backgroundOn = true;
+  // Friends' servers are called from here while the app is open; none of them can call
+  // a phone. Each call and each post is a background unit (utils/backgroundWork.start).
+  tracked(() => step('friends', () => background('friends', () => friends.start({ onPhone: true }))));
   tracked(warmUp);
   // Prices on the server's cadence: soon after launch, then hourly while the app
   // stays open. Each provider decides for itself whether it is due.
@@ -445,6 +459,7 @@ function startBackground() {
     await dailySetCheck();
     await weeklyTcgcsv();
     await dailyTrashPurge();
+    await dailyFriendsPurge();
   }));
 }
 
@@ -457,6 +472,7 @@ function stop() {
     clearInterval(t);
   }
   timers.clear();
+  friends.stop();
   backgroundOn = false;
   return Promise.allSettled([...running]).then(() => {});
 }

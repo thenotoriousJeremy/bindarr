@@ -34,6 +34,9 @@ const API_MOUNTS = [
   { path: '/api/card-art', router: 'cardArt', public: true, device: 501 },
   // ECB reference rates: public data, and a shared collection converts with them.
   { path: '/api/fx', router: () => require('./fx'), public: true, device: 'mount' },
+  // Friends' servers calling in: sealed messages that prove who sent them, from people
+  // without an account here. Nothing can call a phone; it does the calling.
+  { path: '/api/friend-exchange', router: 'friendExchange', public: true, device: 501 },
 
   // --- behind the authentication gate ---
   // Ahead of the collection router (see the top of this file).
@@ -72,6 +75,7 @@ const API_MOUNTS = [
   { path: '/api/tags', router: () => require('./tags'), device: 'mount' },
   { path: '/api/views', router: () => require('./views'), device: 'mount' },
   { path: '/api/precons', router: () => require('./precons'), device: 'mount' },
+  { path: '/api/friends', router: () => require('./friends'), device: 'mount' },
   // Price alerts go out through webhooks and mail relays a server reaches.
   { path: '/api/notifications', router: 'notifications', device: 501 },
 ];

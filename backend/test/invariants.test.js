@@ -45,6 +45,7 @@ const PUBLIC_API_MOUNTS = {
   '/api/admin': 'starts with its own authenticateToken + requireAdmin',
   '/api/card-art': 'public reads; its writes sit behind authenticateToken + requireAdmin',
   '/api/fx': 'public ECB reference rates so shared collections can convert prices (#144)',
+  '/api/friend-exchange': 'sealed messages between friends\' servers; only one an account here can open, from a key it knows, does anything',
 };
 const PUBLIC_API_ROUTES = ['/api/health'];
 // /api/auth routes reachable with no session. Everything else on that router must

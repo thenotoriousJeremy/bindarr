@@ -20,6 +20,7 @@ const { withTransaction } = require('../db');
 const { splitPrice } = require('../utils/splitPrice');
 const { OWNED_UNIT_WHERE, getOwnedUnit } = require('../utils/sealedOwnership');
 const T = require('../utils/transferAssets');
+const { recordEvents } = require('../utils/collectionHistory');
 
 const router = express.Router();
 router.use('/transfers', T.refuseApiKeys);
@@ -292,6 +293,7 @@ async function acceptTransfer(transferId, userId) {
       } else {
         await db.run(`UPDATE collection SET quantity = quantity - ? WHERE id = ? AND user_id = ?`, [count, group.id, group.ownerId]);
       }
+      await recordEvents(group.ownerId, [{ entry_id: group.id, card_id: group.asset.row.card_id, event: 'traded' }]);
     }
 
     // The received copies land unsorted. They take the copy (printing, condition,
@@ -300,7 +302,7 @@ async function acceptTransfer(transferId, userId) {
     for (const item of items) {
       if (item.item_type !== 'card') continue;
       const source = groupOf(item).asset.row;
-      await db.run(
+      const { lastID } = await db.run(
         `INSERT INTO collection
            (card_id, user_id, quantity, condition, printing, language, purchase_price,
             location_id, compartment_id, position, favorite, is_trade, list_type, game,
@@ -313,6 +315,7 @@ async function acceptTransfer(transferId, userId) {
           source.cert_number, source.market_value, source.market_value_source,
           source.market_value_at, item.id]
       );
+      await recordEvents(item.to_user_id, [{ entry_id: lastID, card_id: source.card_id, event: 'received' }]);
     }
 
     // A sealed unit moves into a purchase of the recipient's own. Where it came from

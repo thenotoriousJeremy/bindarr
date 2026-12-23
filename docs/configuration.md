@@ -6,6 +6,7 @@ Every setting is an optional environment variable. Set them in your compose file
 - [Accounts and sign-in](#accounts-and-sign-in)
 - [Single sign-on (OIDC)](#single-sign-on-oidc)
 - [Card data and scanning](#card-data-and-scanning)
+- [Friends](#friends)
 - [Backups, notifications and metrics](#backups-notifications-and-metrics)
 
 ## Server
@@ -77,6 +78,17 @@ Node reads it once at startup, so it must be in the container's environment, not
 | `CATALOG_AUTO_UPDATE` | on | `0` stops adding newly released cards to your catalogs. |
 | `CATALOG_RELEASE_URL` | this repo's `scan-catalogs` release | Where Bindarr's catalogs download from. `off` turns the downloads off. |
 | `CATALOG_EMBED_WORKERS` | cores − 1, at most 4 | Threads used when you build a catalog yourself. |
+
+## Friends
+
+[Friends](friends.md) explains what these are for, and which of them you need.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `FRIENDS` | `on` | `local` lets members be friends with each other only: no friend codes, and nothing goes in or out. `off` removes Friends. With `on`, each member still has to turn it on for themselves. |
+| `FRIENDS_PORT` | | A separate port that answers friends' servers and nothing else, to open to the internet instead of the whole app. HTTPS with your own certificate (`SSL_CERT_PATH`), plain HTTP otherwise. |
+| `FRIENDS_PUBLIC_URL` | `PUBLIC_BASE_URL` | The address friends' servers call, when it isn't the one your members use. Needed with `FRIENDS_PORT`. |
+| `FRIENDS_ALLOW_PRIVATE` | | `true` lets this server call friends at private addresses, for friends who share a LAN, a VPN or a Tailscale network. Without it, a friend's address can't be used to reach into your network. |
 
 ## Backups, notifications and metrics
 

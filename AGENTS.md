@@ -19,6 +19,7 @@ Bindarr is a self-hosted, multi-user collection manager for Pokémon, Magic: The
 - `backend/src/` — Express service, database, provider clients, scan/catalog/backup logic.
 - `backend/src/routes/` — feature routers; mount/access order is defined in `backend/src/server.js`.
 - `backend/src/embedded/` — device mode: the composition root the mobile app runs instead of `server.js` (no server; on-device SQLite), and the stand-ins for Node modules a phone lacks (`aliases.js`). See MOBILE.md.
+- `backend/src/friends/` — the friends feed: posts, and the exchange with friends' Bindarrs on other servers and phones. Runs on the phone too. See docs/friends.md.
 - `backend/src/middleware/` — authentication, authorization, and rate limits.
 - `backend/src/utils/` — shared policy/domain helpers. Reuse these instead of duplicating provider, language, price, placement, or TLS logic.
 - `backend/test/` — standalone unit assertions; `backend/test/e2e/` boots real server processes with temporary SQLite state.

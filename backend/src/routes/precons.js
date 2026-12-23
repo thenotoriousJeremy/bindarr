@@ -308,7 +308,8 @@ router.post('/import', importLimiter, route('Precon import failed', async (req, 
         events.push({
           entry_id: lastID, card_id: copies[i].card_id, event: 'added',
           changes: {
-            created: [null, true], printing: [null, copies[i].printing], condition: [null, 'Near Mint'], purchase_price: [null, copies[i].paid],
+            // `source` as for any import (utils/importPipeline.js): not posted to friends.
+            created: [null, true], source: [null, 'import'], printing: [null, copies[i].printing], condition: [null, 'Near Mint'], purchase_price: [null, copies[i].paid],
             ...(place ? { made_place: [null, place.id] } : {}),
           },
         });

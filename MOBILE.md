@@ -132,6 +132,14 @@ the UI makes is answered in-process.
 - There is one account and no login. The phone's owner is the `admin` user, with a
   session that never expires.
 
+**Friends** works without a server too. A phone can't be called, so it calls: every
+few minutes while the app is open, through the same native HTTP layer, to each
+friend's server, and one call brings the news both ways
+([docs/friends.md](docs/friends.md)). That server's address has to start with
+`https`, as the app refuses plain `http` (above); the friends list says so when it
+doesn't. Two phones need a friend they both have, on a
+server, who holds posts for them.
+
 What needs a server answers 501 "not on this device" in device mode, and is hidden
 or explained in the UI: **share links**, **other accounts and SSO**, **server
 backups and scan catalogs** (Admin), **contributed card art** and **uploaded binder
@@ -189,9 +197,9 @@ matched to something else.
 
 Settings → Collection Backup & Data → **Export full backup** saves the whole account
 (storage and each copy's place in it, decks, lists, notes, sealed product and the
-recipes it follows, deals recorded with people outside Bindarr, and the card data and price
-history behind them) through the share sheet. **Put a backup back** restores
-it, replacing what the account has. The same file restores on a
+recipes it follows, deals recorded with people outside Bindarr, friends and the key they
+know the account by, and the card data and price history behind them) through the share sheet.
+**Put a backup back** restores it, replacing what the account has. The same file restores on a
 server, which is how a collection moves off the phone (`routes/backup.js`). The
 CSV/JSON exports remain for spreadsheets and other apps. Files for the share sheet
 are written to the app's cache in slices (`src/utils/saveFile.js`) and deleted

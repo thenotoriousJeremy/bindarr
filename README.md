@@ -35,6 +35,7 @@ Pokémon, Magic: The Gathering, Disney Lorcana, Riftbound, Yu-Gi-Oh!, One Piece,
 - **Lists**: a wishlist and as many lists as you like, with the most you'd pay beside the price now and what the rest would cost.
 - **Sealed product**: track boxes and packs unit by unit, and link opened cards to them.
 - **Trades and gifts** between accounts on the same server.
+- **Friends**: see what your friends add, look around in their collections and ask for trades, on your server or on theirs, with no service in between.
 - **Cards in 11 languages**, and the app in 11 languages.
 - **Multi-user**, with OpenID Connect single sign-on and public share links.
 - **Imports and exports**: ManaBox, Moxfield, Archidekt, TCGplayer and Dragon Shield imports; CSV, JSON, full account backups, and a read-only API.
@@ -79,6 +80,7 @@ Other ways to run it (prebuilt server binary, mobile apps, building from source)
 | [Scanning](docs/scanning.md) | Models, catalogs, accuracy |
 | [Card data and prices](docs/card-data.md) | Where cards and prices come from, graded values, the TCGCSV mirror |
 | [Using Bindarr](docs/using-bindarr.md) | Imports, decks, binders, sealed product, the API |
+| [Friends](docs/friends.md) | Adding friends, what gets posted, shared containers, trades, friends on other servers |
 | [Backups](docs/backups.md) | Automatic backups, restoring, resetting a password |
 | [MOBILE.md](MOBILE.md) | The mobile apps and running without a server |
 | [PROJECT.md](PROJECT.md) | Architecture and code layout |

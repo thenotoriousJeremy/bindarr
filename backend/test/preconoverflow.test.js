@@ -89,6 +89,12 @@ async function main() {
   const filed = await db.all(`SELECT location_id FROM collection WHERE card_id IN (?, ?)`, [`mtg-${uuid(4)}`, `mtg-${uuid(5)}`]);
   assert.ok(filed.every(r => r.location_id === box), 'and the copies are filed under the box');
   console.log('PASS: a precon overflow is renumbered by the order of the container it landed in');
+
+  const history = await db.all(`SELECT card_id, event, changes FROM collection_events WHERE user_id = ? ORDER BY id`, [userId]);
+  assert.deepStrictEqual(history.map(h => [h.card_id, h.event, JSON.parse(h.changes).source]), [
+    [`mtg-${uuid(4)}`, 'added', [null, 'import']], [`mtg-${uuid(5)}`, 'added', [null, 'import']],
+  ]);
+  console.log('PASS: its copies are in the history, as an import, which the friends feed never posts');
 }
 
 main()

@@ -10,6 +10,7 @@
 - [Binders and boxes](#binders-and-boxes)
 - [Sealed product](#sealed-product)
 - [Trades and gifts](#trades-and-gifts)
+- [Friends](#friends)
 - [API access](#api-access)
 
 ## Getting around
@@ -188,6 +189,10 @@ A trade can hold cards of several games: the pickers show those of the game you'
 ## Settings
 
 **Preferences** (language, tabs, theme, currency, card types) come first. The list of sections beside the page, or the **Sections** button on a phone, jumps to the rest, and each has its own address, for example `/settings#backup`.
+
+## Friends
+
+The **Friends** tab shows what your friends add to their collections, and shows them what you add. It's off until you turn it on. Friends can be on this server, on a Bindarr of their own, or on a phone. See [Friends](friends.md).
 
 ## API access
 
