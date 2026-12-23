@@ -86,7 +86,7 @@ Data lives in `app/backend/database/` and the scan models in `app/backend/data/m
 
 ## Mobile apps
 
-The Android APK is attached to each release (allow installing from unknown sources). It is for phones and tablets with ARM processors, so it does not install on an emulator or an Intel/AMD Chromebook. The iOS app is on TestFlight.
+On Android, [join the test on Google Play](https://play.google.com/apps/testing/com.bindarr.app) and install the app from there, or use the APK attached to each [release](https://github.com/thenotoriousJeremy/bindarr/releases/latest) (allow installing from unknown sources). The APK is for phones and tablets with ARM processors, so it does not install on an emulator or an Intel/AMD Chromebook. The iOS app has no public TestFlight yet.
 
 At sign-in, choose:
 
@@ -99,7 +99,7 @@ If your server's certificate comes from a private CA, install that CA on the pho
 - **Android:** Settings → Security → Encryption & credentials → Install a certificate → CA certificate.
 - **iOS:** install the profile, then turn on full trust for it under Settings → General → About → Certificate Trust Settings.
 
-Riftbound is hidden in the store builds of the app: Riot's fan policy doesn't allow its cards in App Store or Google Play apps.
+Riftbound is hidden in the mobile apps, the APK included: Riot's fan policy doesn't allow its cards in App Store or Google Play apps.
 
 ## From source
 
