@@ -73,6 +73,13 @@ To scan cards, download the scan models and a catalog for each game under **Peop
 
 Other ways to run it (prebuilt server binary, mobile apps, building from source) are in [docs/install.md](docs/install.md).
 
+## Mobile apps
+
+- **Android**: [join the test on Google Play](https://play.google.com/apps/testing/com.bindarr.app), or install the APK from the [latest release](https://github.com/thenotoriousJeremy/bindarr/releases/latest).
+- **iOS**: there is no public TestFlight yet.
+
+The apps leave out Riftbound, which is only in the web version. [More about the apps](docs/install.md#mobile-apps).
+
 ## Documentation
 
 | Page | Covers |
