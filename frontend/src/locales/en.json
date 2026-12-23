@@ -372,7 +372,6 @@
   "login.deviceStart": "Use Bindarr on this device",
   "login.deviceSwitchLater": "You can connect to a server later from Settings.",
   "login.demoStart": "Try the demo",
-  "login.demoAbout": "Look around with sample cards. No account or server needed, and it's all deleted when you leave.",
   "demo.ready": "This is a demo. Change anything you like.",
   "demo.bar": "Demo with sample cards",
   "demo.leave": "Leave demo",

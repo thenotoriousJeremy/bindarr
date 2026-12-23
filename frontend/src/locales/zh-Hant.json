@@ -1805,7 +1805,6 @@
   "login.deviceStart": "在本裝置上使用 Bindarr",
   "login.deviceSwitchLater": "之後可以在「設定」中連線到伺服器。",
   "login.demoStart": "試用示範",
-  "login.demoAbout": "用範例卡牌隨意看看。不需要帳號或伺服器，離開後全部刪除。",
   "demo.ready": "這是示範，可以隨意更改。",
   "demo.bar": "範例卡牌示範",
   "demo.leave": "離開示範",

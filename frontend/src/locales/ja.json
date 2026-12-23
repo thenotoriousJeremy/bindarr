@@ -1805,7 +1805,6 @@
   "login.deviceStart": "この端末で Bindarr を使う",
   "login.deviceSwitchLater": "あとから設定でサーバーに接続できます。",
   "login.demoStart": "デモを試す",
-  "login.demoAbout": "サンプルのカードで見て回れます。アカウントもサーバーも不要で、終了するとすべて削除されます。",
   "demo.ready": "これはデモです。自由に変更してください。",
   "demo.bar": "サンプルカードのデモ",
   "demo.leave": "デモを終了",

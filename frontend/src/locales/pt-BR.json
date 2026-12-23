@@ -2075,7 +2075,6 @@
   "login.deviceStart": "Usar o Bindarr neste dispositivo",
   "login.deviceSwitchLater": "Você pode conectar a um servidor depois, nas Configurações.",
   "login.demoStart": "Experimentar a demonstração",
-  "login.demoAbout": "Dê uma olhada com cartas de exemplo. Sem conta nem servidor, e tudo é apagado quando você sai.",
   "demo.ready": "Esta é uma demonstração. Mude o que quiser.",
   "demo.bar": "Demonstração com cartas de exemplo",
   "demo.leave": "Sair da demonstração",

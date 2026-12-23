@@ -825,9 +825,9 @@ textarea.input-control {
 }
 
 .demo-bar { border-color: var(--border-glass); }
-.login-demo { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border-glass); text-align: center; }
-.login-demo .btn { width: 100%; min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
-.login-demo p { margin: 0.5rem 0 0; font-size: 0.8rem; line-height: 1.45; color: var(--text-secondary); }
+.login-demo { margin: 1rem 0 0; text-align: center; }
+.login-demo button { padding: 0.5rem 0.75rem; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 0.8rem; text-decoration: underline; cursor: pointer; }
+.login-demo button:hover { color: var(--text-strong); }
 
 /* What is waiting to be sent. */
 .waiting-sheet { display: flex; flex-direction: column; gap: 0.9rem; width: min(30rem, 100%); padding: 1.25rem; }

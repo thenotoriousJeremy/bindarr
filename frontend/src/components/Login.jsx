@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, Suspense } from 'react';
-import { User, Lock, ArrowRight, Eye, EyeOff, Server, Shield, Smartphone, KeyRound, Play } from 'lucide-react';
+import { User, Lock, ArrowRight, Eye, EyeOff, Server, Shield, Smartphone, KeyRound } from 'lucide-react';
 import { isNative, canRunOnDevice, getServerUrl, setServerUrl, setDeviceMode } from '../apiBase';
 import { useT } from '../utils/i18n';
 import { apiErrorText } from '../utils/apiError';
@@ -629,13 +629,9 @@ function Login({ onLoginSuccess }) {
         )}
 
         {canRunOnDevice && (
-          <div className="login-demo">
-            <button type="button" className="btn btn-secondary" onClick={() => openDevice({ demo: true })} disabled={loading}>
-              <Play size={16} aria-hidden="true" />
-              <span>{t('login.demoStart')}</span>
-            </button>
-            <p>{t('login.demoAbout')}</p>
-          </div>
+          <p className="login-demo">
+            <button type="button" onClick={() => openDevice({ demo: true })} disabled={loading}>{t('login.demoStart')}</button>
+          </p>
         )}
       </div>
     </div>

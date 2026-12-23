@@ -24,7 +24,7 @@ Bindarr keeps track of a trading card collection. No account is needed to review
 
 HOW TO OPEN IT
 1. Open the app. The sign-in screen appears.
-2. Press "Try the demo" at the bottom of that screen.
+2. Press the small "Try the demo" link at the bottom of that screen.
 3. The full app opens with sample cards, decks, binders and two sample friends. It is not a video or a read-only tour: everything can be changed. An internet connection is needed for card pictures, search and prices.
 
 WHAT TO TRY
@@ -54,7 +54,7 @@ Hello,
 
 Thank you for the review. We have added a demonstration mode to the app, in version 2.0.
 
-On the sign-in screen, press "Try the demo". It opens the full app with sample content. No user name or password is needed. The steps, and what to try, are in the Beta App Review Information notes.
+On the sign-in screen, press the "Try the demo" link at the bottom. It opens the full app with sample content. No user name or password is needed. The steps, and what to try, are in the Beta App Review Information notes.
 
 The sign-in on that screen is for people who host their own Bindarr server. We do not run a service or hold any accounts, which is why there are no credentials to give you.
 
@@ -68,5 +68,5 @@ functionality is restricted**, add one instruction named `Demo`, leave the user 
 password empty, tick that no other information is needed if asked, and paste:
 
 ```text
-No account is needed. On the sign-in screen press "Try the demo" at the bottom. The full app opens with sample content, and everything can be changed. "Leave demo" goes back. Signing in to "My server" is only for people who host their own Bindarr server.
+No account is needed. On the sign-in screen press the "Try the demo" link at the bottom. The full app opens with sample content, and everything can be changed. "Leave demo" goes back. Signing in to "My server" is only for people who host their own Bindarr server.
 ```

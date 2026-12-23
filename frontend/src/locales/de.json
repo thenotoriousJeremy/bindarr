@@ -1940,7 +1940,6 @@
   "login.deviceStart": "Bindarr auf diesem Gerät nutzen",
   "login.deviceSwitchLater": "Du kannst dich später in den Einstellungen mit einem Server verbinden.",
   "login.demoStart": "Demo ausprobieren",
-  "login.demoAbout": "Schau dich mit Beispielkarten um. Ohne Konto und ohne Server; beim Verlassen wird alles gelöscht.",
   "demo.ready": "Das ist eine Demo. Ändere, was du willst.",
   "demo.bar": "Demo mit Beispielkarten",
   "demo.leave": "Demo verlassen",
