@@ -13,6 +13,7 @@ const {
 } = require('../utils/sealedOwnership');
 const { attachSealedProvenance } = require('../utils/transferAssets');
 const { route, Refusal } = require('../utils/route');
+const { resolveCardPrice, copyValue, valuationOf } = require('../utils/priceHelpers');
 
 const router = express.Router();
 
@@ -312,6 +313,42 @@ function purchaseUnitVisibility(userId, showClaimedByOthers) {
   };
 }
 
+// The copies pulled from one unit, each with what it is worth to its owner today
+// (copyValue), in the currency it is quoted in.
+async function linkedCards(unitId, user) {
+  const rows = await db.all(
+    `SELECT c.id AS entry_id, c.card_id, c.quantity, c.condition, c.printing, c.language, c.purchase_price,
+            c.grader, c.grade, c.market_value, c.proxy,
+            cc.game, cc.name, cc.printed_name, cc.set_name, cc.number, cc.image_url,
+            cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil,
+            cc.price_1st_edition, cc.price_etched, cc.price_currency
+       FROM collection c JOIN card_cache cc ON cc.id = c.card_id
+      WHERE c.sealed_unit_id = ? AND c.user_id = ?
+      ORDER BY c.added_at DESC, c.id DESC`,
+    [unitId, user.id]
+  );
+  const valuation = valuationOf(user);
+  return rows.map(row => ({
+    entry_id: row.entry_id, card_id: row.card_id, quantity: row.quantity, condition: row.condition,
+    printing: row.printing, language: row.language, grader: row.grader, grade: row.grade, proxy: row.proxy,
+    purchase_price: row.purchase_price, game: row.game, name: row.name, printed_name: row.printed_name,
+    set_name: row.set_name, number: row.number, image_url: row.image_url,
+    value: copyValue(row, valuation),
+    market_price: resolveCardPrice({ ...row, market_value: null }),
+    price_currency: row.price_currency || 'USD',
+  }));
+}
+
+// What those copies come to, one sum per currency (the app converts them).
+function valuesByCurrency(cards) {
+  const sums = new Map();
+  for (const card of cards) {
+    const amount = card.value * Math.max(1, Number(card.quantity) || 1);
+    if (amount > 0) sums.set(card.price_currency, (sums.get(card.price_currency) || 0) + amount);
+  }
+  return [...sums].map(([currency, amount]) => ({ currency, amount: Math.round(amount * 100) / 100 }));
+}
+
 // Search the TCGplayer/TCGCSV sealed-product catalog for the "pick from catalog"
 // UI. Sealed rows are the ones tcgplayerCatalog.js writes with number IS NULL;
 // carded rows are excluded here on purpose.
@@ -427,7 +464,7 @@ router.get('/sealed/purchases/:id', route('Failed to fetch sealed purchase', asy
   );
   if (!purchase) return res.status(404).json({ error: 'Purchase not found' });
   const units = await db.all(
-    `SELECT u.id, u.opened_at, u.created_at, u.claimed_by_user_id,
+    `SELECT u.id, u.opened_at, u.created_at, u.claimed_by_user_id, u.is_trade,
             claimant.username AS claimed_by_username,
             (SELECT COUNT(*) FROM sealed_units earlier_unit
               WHERE earlier_unit.purchase_id = p.id AND earlier_unit.id <= u.id) AS unit_number,
@@ -454,6 +491,7 @@ router.get('/sealed/purchases/:id', route('Failed to fetch sealed purchase', asy
       : Boolean(unit.claimed_by_me);
     unit.can_view_cards = Boolean(unit.claimed_by_me
       || (unit.claimed_by_user_id == null && purchase.is_owner));
+    unit.card_value = unit.can_view_cards ? valuesByCurrency(await linkedCards(unit.id, req.user)) : [];
   }
   res.json({ purchase, units });
 }));
@@ -903,14 +941,7 @@ router.put('/sealed/purchases/:id/open-all', route('Failed to open all sealed un
 router.get('/sealed/units/:id/cards', route('Failed to fetch linked cards', async (req, res) => {
   const unit = await getOwnedUnit(req.user.id, req.params.id);
   if (!unit) return res.status(404).json({ error: 'Unit not found' });
-  const cards = await db.all(
-    `SELECT c.id AS entry_id, c.quantity, c.condition, c.printing, c.purchase_price,
-            cc.name, cc.set_name, cc.image_url
-       FROM collection c JOIN card_cache cc ON cc.id = c.card_id
-      WHERE c.sealed_unit_id = ? AND c.user_id = ?
-      ORDER BY c.added_at DESC`,
-    [unit.id, req.user.id]
-  );
+  const cards = await linkedCards(unit.id, req.user);
   const progress = await unitCardProgress(req.user.id, unit.id);
   res.json({ cards, progress });
 }));
