@@ -74,6 +74,7 @@ release also carries fuller notes on its
 - **The Dashboard's charts are lighter**, and can be read by touch, with the arrow keys and by screen readers.
 
 ### Fixed
+- **Going through a box quickly no longer breaks the page.** Holding an arrow key, or scrolling fast, in a box or its map could end in an error (React #185) instead of the next card.
 - **Lists are read more kindly.** A Magic card with two names is found without its set (`1 Fire // Ice`), so are the lines One Piece and Gundam deck builders write (`4xOP01-025`), and TCGplayer's own `4 Lightning Bolt [M10] 146` keeps its set. A foil column marked with an x or a yes counts as foil. When Scryfall can't be reached, a list says so, where it said there was no such card.
 - **The page behind a dialog is blurred again**, and so are panels. Builds left the blur out; only the development server showed it.
 - **Scryfall's display words no longer break a Magic search.** With `order:cmc`, `unique:art`, `prefer:oldest` or another of them in it, Scryfall refused the whole search.
