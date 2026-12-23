@@ -6,6 +6,7 @@ import PrintingPicker from './PrintingPicker';
 import { useT } from '../utils/i18n';
 import { CONDITIONS, GRADERS, GRADES, conditionLabel, printingLabel } from '../utils/cardOptions';
 import { apiErrorText } from '../utils/apiError';
+import { takesGame } from '../utils/games';
 import { undoToast, historyUndo } from '../utils/undo';
 import { localInputValue } from '../utils/addedAt';
 import { EMPTY_FORM, changesFromForm, formProblem, previewEdit, selectionOptions, singleCardOf } from '../utils/bulkEdit';
@@ -115,7 +116,7 @@ export default function BulkEditDialog({ rows, locations = [], tags = [], onCrea
           <select id="be-location" className="select-control" value={form.location} onChange={(e) => set({ location: e.target.value })} style={small}>
             <option value="leave">{t('bulkEdit.leave')}</option>
             <option value="unsorted">{t('bulk.unassignedPile')}</option>
-            {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+            {locations.filter(l => takesGame(l, oneGame)).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
         </Row>
         <Row label={t('card.purchasePrice')} htmlFor="be-paid">

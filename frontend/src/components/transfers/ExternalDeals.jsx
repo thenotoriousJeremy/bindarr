@@ -2,10 +2,11 @@ import { useRef, useState } from 'react';
 import { Plus, Search, Trash2 } from 'lucide-react';
 import { apiErrorText } from '../../utils/apiError';
 import { useT } from '../../utils/i18n';
-import { GAMES } from '../../utils/games';
+import { useOneGame } from '../../utils/currentGame';
 import { LatestRequest, fetchJson, isAbortError } from '../../utils/request';
 import { signedAmount } from '../../utils/sale';
 import { costText, timestampText } from '../../utils/transferView';
+import GameChips from '../GameChips';
 import SealedCatalogPicker from '../SealedCatalogPicker';
 import LoadMore from './LoadMore';
 
@@ -21,10 +22,9 @@ function itemName(item, t) {
 // catalog. `onItemsChange` takes an updater, like a state setter.
 export function ExternalReceivedItems({ items, onItemsChange, disabled = false }) {
   const { t } = useT();
+  const [game, pickGame] = useOneGame();
   const [cardQuery, setCardQuery] = useState('');
-  const [cardGame, setCardGame] = useState('pokemon');
   const [cardResults, setCardResults] = useState([]);
-  const [sealedGame, setSealedGame] = useState('pokemon');
   const [sealedProduct, setSealedProduct] = useState(null);
   const [sealedQuantity, setSealedQuantity] = useState(1);
   const [originName, setOriginName] = useState('');
@@ -40,7 +40,7 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
     setSearching(true);
     setError('');
     try {
-      const params = new URLSearchParams({ name: cardQuery.trim(), game: cardGame, scope: 'internet', limit: '20' });
+      const params = new URLSearchParams({ name: cardQuery.trim(), game, scope: 'internet', limit: '20' });
       const { data } = await fetchJson(`/api/search?${params}`, { signal: req.signal });
       if (req.isLatest()) setCardResults(Array.isArray(data) ? data.slice(0, 20) : []);
     } catch (err) {
@@ -54,7 +54,7 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
     const item = {
       type: 'card',
       card_id: card.id,
-      game: card.game || cardGame,
+      game: card.game || game,
       name: card.printed_name || card.name,
       set_name: card.set_name,
       number: card.number,
@@ -79,7 +79,7 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
       product_name: sealedProduct.name,
       set_name: sealedProduct.group_name || null,
       sealed_type: sealedProduct.sealed_type || null,
-      game: sealedGame,
+      game: sealedProduct.game,
       image_url: sealedProduct.image_url || null,
       quantity: Math.max(1, Number(sealedQuantity) || 1),
       origin_product_name: originName.trim() || null,
@@ -99,10 +99,8 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-        <select className="select-control" value={cardGame} onChange={event => setCardGame(event.target.value)} aria-label={t('transfer.external.game')}>
-          {GAMES.map(game => <option key={game.value} value={game.value}>{game.short}</option>)}
-        </select>
+      {pickGame && <GameChips value={game} onChange={(value) => { pickGame(value); searchReq.current.cancel(); setCardResults([]); setSearching(false); }} />}
+      <div style={{ display: 'flex', gap: '0.4rem' }}>
         <input
           className="input-control"
           value={cardQuery}
@@ -137,7 +135,7 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
         </div>
       )}
       <div className="glass-panel" style={{ padding: '0.65rem' }}>
-        <SealedCatalogPicker game={sealedGame} onGameChange={setSealedGame} onPick={setSealedProduct} confirmManual />
+        <SealedCatalogPicker game={game} onPick={product => setSealedProduct({ ...product, game })} confirmManual />
         {sealedProduct && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.5rem', marginTop: '0.5rem' }}>
             <label>{t('transfer.quantity')}<input className="input-control" type="number" min="1" max="100" value={sealedQuantity} onChange={event => setSealedQuantity(event.target.value)} /></label>

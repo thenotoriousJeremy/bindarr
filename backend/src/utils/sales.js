@@ -33,9 +33,9 @@ const backInCollectionSql = (line, owner) => `(${line}.direction = 'given' AND $
                  WHERE back.id = ${line}.source_collection_id AND back.user_id = ${owner}))`;
 
 // Everything one member has sold and not taken back: { sold, proceeds, cost, gain,
-// unknownCost }. `game` narrows it to copies of one game, by what each line
+// unknownCost }. `games` narrows it to copies of those games, by what each line
 // recorded about its copy. Amounts are rounded to the cent.
-async function realizedGains(userId, { game = null } = {}) {
+async function realizedGains(userId, games = []) {
   const row = await db.get(
     `SELECT COALESCE(SUM(i.quantity), 0) AS sold,
             COALESCE(SUM(i.sale_price * i.quantity), 0) AS proceeds,
@@ -45,8 +45,8 @@ async function realizedGains(userId, { game = null } = {}) {
        JOIN external_transactions t ON t.id = i.transaction_id
       WHERE t.user_id = ? AND t.transaction_type = 'sale' AND i.direction = 'given'
         AND NOT ${backInCollectionSql('i', 't.user_id')}
-        ${game ? `AND json_extract(i.item_snapshot, '$.game') = ?` : ''}`,
-    game ? [userId, game] : [userId]
+        ${games.length ? `AND json_extract(i.item_snapshot, '$.game') IN (${games.map(() => '?').join(', ')})` : ''}`,
+    [userId, ...games]
   );
   const proceeds = cents(row.proceeds);
   const cost = cents(row.cost);

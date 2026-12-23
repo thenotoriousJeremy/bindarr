@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, lazy, Suspense, memo } from 'react';
 import { useT } from '../utils/i18n';
-import { enabledGames } from '../utils/games';
+import { useShownGames } from '../utils/currentGame';
 import { fetchJson } from '../utils/request';
 import { isDeviceMode } from '../apiBase';
 import InstanceSettings from './InstanceSettings';
@@ -36,9 +36,9 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
   const [publicBaseUrl, setPublicBaseUrl] = useState('');
   // Picked in Preferences, carried by the share links.
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'dark');
-  // Picked in Preferences. Other sections read the enabled games while drawing,
-  // so a change has to redraw the page.
-  const [shownGames, setShownGames] = useState(() => enabledGames());
+  // Picked in Preferences. Other sections read them while drawing, so a change has to
+  // redraw the page.
+  useShownGames();
 
   useEffect(() => {
     fetchJson('/api/settings')
@@ -58,7 +58,7 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
   const sections = {
     preferences: (
       <PreferencesSection user={user} onUpdateUser={onUpdateUser} showToast={showToast} deviceMode={deviceMode}
-        theme={theme} setTheme={setTheme} shownGames={shownGames} setShownGames={setShownGames} />
+        theme={theme} setTheme={setTheme} />
     ),
     sharing: <SharingSection active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={onUpdateUser} showToast={showToast} origin={origin} theme={theme} />,
     backup: <BackupSection user={user} showToast={showToast} onDataChanged={onDataChanged} />,

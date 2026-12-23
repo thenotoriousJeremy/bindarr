@@ -15,7 +15,7 @@ import ScryfallSyntaxHelp from './ScryfallSyntaxHelp';
 import { useMultiSelect } from '../utils/useMultiSelect';
 import { undoToast, historyUndo } from '../utils/undo';
 import { duplicateRowFilter, stackCollectionRows, stackCounts, stackKeyOf, stackExtras, spareCopyIds } from '../utils/stackTiles';
-import { LEGACY_GAME, playsetFor } from '../utils/games';
+import { LEGACY_GAME, playsetFor, takesGame } from '../utils/games';
 import { currentGame, useCurrentGame, useShownGames } from '../utils/currentGame';
 import { useT } from '../utils/i18n';
 import { onActivateKey } from '../utils/a11y';
@@ -453,6 +453,7 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
   // how many copies its stack holds (over the whole collection), its tags' names
   // and its container's name.
   const locationNames = useMemo(() => new Map(locations.map(l => [l.id, l.name])), [locations]);
+  const locationsHere = locations.filter(l => takesGame(l, game));
   const collection = useMemo(() => {
     const counts = stackCounts(collectionRaw, stackOptions);
     return collectionRaw.map(item => ({
@@ -983,7 +984,7 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.75rem' }}>
               <Field label={t('collection.fLocation')}>
                 <MultiSelectDropdown label={t('collection.fLocation')} allLabel={t('collection.allLocations')} value={locationFilter} onChange={setLocationFilter}
-                  options={[{ value: 'unassigned', label: t('bulk.unassignedPile') }, ...locations.map(loc => ({ value: loc.id, label: loc.name }))]} />
+                  options={[{ value: 'unassigned', label: t('bulk.unassignedPile') }, ...locationsHere.map(loc => ({ value: loc.id, label: loc.name }))]} />
               </Field>
 
               <Field label={t('tags.title')}>
@@ -1168,7 +1169,7 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
           <select className="select-control" value={bulkMoveTarget} onChange={(e) => setBulkMoveTarget(e.target.value)} style={barSelect}>
             <option value="">{t('bulk.moveToContainer')}</option>
             <option value="unassign">{t('bulk.unassignedPile')}</option>
-            {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+            {locationsHere.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
           <button className="btn btn-primary" style={barButton} disabled={!bulkMoveTarget || !selectedIds.size} onClick={() => runBulk('move', bulkMoveTarget === 'unassign' ? null : bulkMoveTarget)}>{t('bulk.applyMove')}</button>
           <BarDivider />

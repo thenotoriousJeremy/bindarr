@@ -17,7 +17,7 @@ export const saySwitched = (t, { game, before, what, back }) => showToast(t(`gam
 // A page showing something of one game puts the app in that game, so the search box and
 // the other pages go with it. When that changes the game, a message says so and offers
 // the way back. `game` is null until it is known; `what` picks the message: 'deck',
-// 'set', 'list', 'trade', 'search' or 'card'.
+// 'set', 'list', 'box', 'trade', 'search' or 'card'.
 export function useAdoptGame(active, game, what) {
   const { t } = useT();
   const say = useRef(null);

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeftRight, Coins, Gift, RefreshCw } from 'lucide-react';
 import { apiErrorText } from '../../utils/apiError';
+import { useCurrentGame } from '../../utils/currentGame';
 import { currencySymbol } from '../../utils/formatPrice';
 import { useT } from '../../utils/i18n';
 import { fetchJson } from '../../utils/request';
@@ -40,6 +41,7 @@ export default function TransferComposer({
   locateCard,
 }) {
   const { t } = useT();
+  const game = useCurrentGame();
   const { state } = composer;
   const [offerFilters, setOfferFilters] = useState(DEFAULT_PICKER_FILTERS);
   const [requestFilters, setRequestFilters] = useState(DEFAULT_PICKER_FILTERS);
@@ -252,7 +254,7 @@ export default function TransferComposer({
         {showsReceived && (
           <section>
             <h4 style={{ color: 'var(--text-strong)', margin: '0 0 0.25rem' }}>{t('transfer.external.received')}</h4>
-            <ExternalReceivedItems items={state.received} onItemsChange={composer.setReceived} disabled={saving || loading} />
+            <ExternalReceivedItems key={game} items={state.received} onItemsChange={composer.setReceived} disabled={saving || loading} />
           </section>
         )}
       </div>

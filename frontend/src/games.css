@@ -216,6 +216,171 @@
   padding: 0.35rem 1rem;
 }
 
+/* ---------------------------------------------------------------- storage */
+
+/* Whether a container takes the cards of one game or of any (storage/ContainerGame.jsx). */
+.container-game {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.25rem 0.5rem;
+}
+
+.container-game input {
+  width: 16px;
+  height: 16px;
+  margin: 0.1rem 0 0;
+}
+
+.container-game label {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.container-game label span {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+}
+
+.container-game .game-chips {
+  grid-column: 2;
+}
+
+/* In place of a container, when there is none for this game. */
+.storage-none {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.storage-none p {
+  margin: 0;
+}
+
+/* ---------------------------------------------------------------- the games side by side */
+
+/* On the Dashboard in All games (components/GamesTable.jsx). */
+.games-panel {
+  margin-bottom: 1.5rem;
+  padding: 0.5rem 0;
+  overflow: hidden;
+}
+
+.glass-panel + .games-panel {
+  margin-top: 1.5rem;
+}
+
+.games-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.games-table th,
+.games-table td {
+  padding: 0.7rem 1.25rem;
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.games-table :is(th, td):first-child,
+.games-table :is(th, td):nth-child(2) {
+  text-align: left;
+}
+
+.games-table :is(th, td):nth-child(2) {
+  width: 32%;
+}
+
+.games-table thead th {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.games-table tbody tr {
+  border-top: 1px solid var(--border-glass);
+  cursor: pointer;
+}
+
+.games-table td b {
+  color: var(--text-strong);
+}
+
+.games-table small {
+  display: none;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+@media (hover: hover) {
+  .games-table tbody tr:hover {
+    background: var(--surface-2);
+  }
+}
+
+.games-name {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-strong);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.game-tile {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  background: var(--game-bg);
+  box-shadow: 0 0 0 1px var(--border-glass);
+  color: var(--game-ink);
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.games-bar {
+  display: block;
+  height: 14px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent-blue);
+}
+
+.games-up { color: var(--accent-green); }
+.games-down { color: var(--accent-red); }
+
+@media (max-width: 768px) {
+  .games-table .games-wide {
+    display: none;
+  }
+
+  .games-table small {
+    display: block;
+  }
+
+  .games-table th,
+  .games-table td {
+    padding: 0.7rem 0.9rem;
+  }
+}
+
 /* ---------------------------------------------------------------- the games to show */
 
 .games-dialog {
@@ -234,16 +399,20 @@
 
 .game-choices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
   gap: 0.6rem;
 }
 
 .game-choices .game-row {
+  gap: 0.5rem;
   min-height: 56px;
+  padding-inline: 0.85rem;
 }
 
 .game-choices .game-row-name {
   font-size: 1.05rem;
+  line-height: 1.15;
+  white-space: normal;
 }
 
 @media (max-width: 768px) {

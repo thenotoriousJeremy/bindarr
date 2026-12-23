@@ -93,9 +93,7 @@ export function enabledGames() {
 
 export const isGameEnabled = (game) => enabledGames().includes(String(game || '').toLowerCase());
 
-// True while more than one game is shown. Every game picker checks this: with a
-// single game the picker is just a button that does nothing, which is exactly the
-// clutter the setting exists to remove.
+// True while more than one game is shown: with a single one there is nothing to choose.
 export const showGamePicker = () => enabledGames().length > 1;
 
 // GAMES entries for the enabled games, for rendering a picker.
@@ -130,9 +128,8 @@ export function defaultGame() {
   return isGameEnabled(stored) ? stored : enabledGames()[0];
 }
 
-// Same, for the filters that also offer "All games": '' (all) stays '' while both
-// games are shown, and collapses to the only game when one is hidden.
-export const defaultGameFilter = () => (showGamePicker() ? '' : enabledGames()[0]);
+// Whether a container in storage takes cards of a game: most take any, some only one.
+export const takesGame = (container, game) => !game || !container.game || container.game === 'any' || container.game === game;
 
 export const gameLabel = (game, short = false) => {
   const entry = GAMES.find(g => g.value === game);

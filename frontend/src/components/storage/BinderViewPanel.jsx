@@ -73,7 +73,7 @@ export function BinderPageNav({ compartments, activePageIndex, setActivePageInde
 }
 
 export default function BinderViewPanel({
-  compartments, cardsByCompartment, cardsInActiveLocation, selectedLoc, locations, setsList,
+  compartments, cardsByCompartment, cardsInActiveLocation, selectedLoc, locations, setsList, fade,
   isMobile, activePageIndex, handleTouchStart, handleTouchEnd,
   handleAddCompartment, handleReorderCompartment, handleMoveCompartmentToBinder, handleRenameCompartment,
   handleSetCapacity, handleRemoveCompartment, handleToggleCompartmentLock, openCompartmentRules,
@@ -87,6 +87,7 @@ export default function BinderViewPanel({
   const pageProps = (c, i) => ({
     compartment: c,
     cards: cardsByCompartment.get(c.id) || [],
+    fade,
     allowStacking: !!selectedLoc.allow_stacking,
     pageColumns: selectedLoc.page_columns,
     sortOrder: selectedLoc.sort_order,

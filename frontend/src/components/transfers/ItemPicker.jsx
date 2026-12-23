@@ -4,10 +4,12 @@ import { getFoilOverlayClass, getPrintingBadgeLabel, getPrintingBadgeStyle } fro
 import { conditionLabel, printingLabel } from '../../utils/cardOptions';
 import { getCardRarityBorder, getRarityBadgeLabel, getRarityBadgeStyle } from '../../utils/cardRarity';
 import { sortCardsByOrder } from '../../utils/cardSort';
-import { GAMES } from '../../utils/games';
+import { LEGACY_GAME } from '../../utils/games';
+import { useMixedGames } from '../../utils/mixedGames';
 import { useT } from '../../utils/i18n';
 import { cardLocationLabel, gradeText, itemCollator, itemKey, itemLabel, matchesItemFilters } from '../../utils/transferView';
 import CardImage from '../CardImage';
+import MixedBar from '../MixedBar';
 import TransferField from './TransferField';
 import VirtualRows from './VirtualRows';
 
@@ -35,6 +37,8 @@ function sortItems(items, sort, t, setsList) {
 
 // A new list each render would make the sort below run on every key press.
 const NO_SETS = [];
+
+const gameOf = (item) => String(item.game || LEGACY_GAME).toLowerCase();
 
 const ellipsis = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 const detailLine = { color: 'var(--text-secondary)', fontSize: '0.8rem', ...ellipsis };
@@ -163,7 +167,9 @@ export default function ItemPicker({
   // order. The list follows the box a render later, so typing never waits on it.
   const sorted = useMemo(() => sortItems(items, filters.sort, t, setsList), [items, filters.sort, t, setsList]);
   const applied = useDeferredValue(filters);
-  const filteredItems = useMemo(() => sorted.filter(item => matchesItemFilters(item, applied)), [sorted, applied]);
+  // Those of the game the app is in, and on asking of the others too.
+  const { shown, bar } = useMixedGames(sorted, gameOf);
+  const filteredItems = useMemo(() => shown.filter(item => matchesItemFilters(item, applied)), [shown, applied]);
   const selectedItems = useMemo(() => items.filter(item => selected[itemKey(item)]), [items, selected]);
   const updateFilter = (key, value) => onFiltersChange(current => ({ ...current, [key]: value }));
 
@@ -172,6 +178,7 @@ export default function ItemPicker({
       {selectedItems.length > 0 && (
         <SelectedStrip items={selectedItems} selected={selected} isRequest={isRequest} onPick={onPick} onShowDetails={onShowDetails} />
       )}
+      {bar && <MixedBar {...bar} sentence="transfer.mixed" />}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.65rem' }}>
         <TransferField id={`${idPrefix}-search`} label={t('transfer.searchItems')}>
           <input
@@ -182,12 +189,6 @@ export default function ItemPicker({
             placeholder={t('transfer.searchItems')}
             onChange={event => updateFilter('query', event.target.value)}
           />
-        </TransferField>
-        <TransferField id={`${idPrefix}-game`} label={t('transfer.filterGame')}>
-          <select id={`${idPrefix}-game`} className="select-control" value={filters.game} onChange={event => updateFilter('game', event.target.value)}>
-            <option value="">{t('transfer.allGames')}</option>
-            {GAMES.map(game => <option key={game.value} value={game.value}>{game.label}</option>)}
-          </select>
         </TransferField>
         <TransferField id={`${idPrefix}-type`} label={t('transfer.filterType')}>
           <select id={`${idPrefix}-type`} className="select-control" value={filters.type} onChange={event => updateFilter('type', event.target.value)}>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LEGACY_GAME } from '../../utils/games';
 import { counterSelections } from '../../utils/transferSelection';
 import { itemKey } from '../../utils/transferView';
 
@@ -12,6 +13,8 @@ import { itemKey } from '../../utils/transferView';
 //   requested      the member's items, same shape
 //   received       what a contact gave you, for a recorded deal
 //   countering     the incoming offer being countered, or null
+//   game           the one game of what it was started from, or null: opening it
+//                  puts the app in that game
 //   buyerName      a sale's buyer typed for it, when no contact is chosen
 //   salePricing    'total' (saleTotal, split by value) or 'each' (salePrices,
 //                  the text typed for each offered item, by its key)
@@ -24,6 +27,7 @@ const EMPTY = Object.freeze({
   received: [],
   message: '',
   countering: null,
+  game: null,
   addingContact: false,
   newContactName: '',
   notice: '',
@@ -32,6 +36,12 @@ const EMPTY = Object.freeze({
   saleTotal: '',
   salePrices: {},
 });
+
+// The game an offer is about, when all of it is of one.
+const gameOfOffer = (transfer) => {
+  const games = new Set((transfer.items || []).map(item => item.item_snapshot?.game || LEGACY_GAME));
+  return games.size === 1 ? [...games][0] : null;
+};
 
 const selection = (item, quantity = 1) => ({ type: item.type, id: item.id, quantity: item.type === 'card' ? quantity : 1 });
 
@@ -57,7 +67,7 @@ export function useComposer() {
     patch,
     reset: () => setState(EMPTY),
     // A card's or sealed unit's "Propose trade": a trade offering that one copy.
-    startOffer: (type, id) => setState({ ...EMPTY, type: 'trade', offered: { [itemKey({ type, id })]: { type, id, quantity: 1 } } }),
+    startOffer: (type, id, game) => setState({ ...EMPTY, type: 'trade', game: game || LEGACY_GAME, offered: { [itemKey({ type, id })]: { type, id, quantity: 1 } } }),
     // An incoming offer answered with one of your own: what they asked of you
     // and still own is offered back, what they offered is asked for.
     startCounter: (transfer, ownItemsByKey) => {
@@ -67,6 +77,7 @@ export function useComposer() {
         recipient: `user:${transfer.proposer_id}`,
         type: 'trade',
         countering: transfer,
+        game: gameOfOffer(transfer),
         offered: selections.offered,
         requested: selections.requested,
       });

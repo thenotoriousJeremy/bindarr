@@ -1,10 +1,15 @@
 import { memo, useState, Suspense } from 'react';
 import { DndContext, DragOverlay, pointerWithin } from '@dnd-kit/core';
-import { X, Lock } from 'lucide-react';
+import { X, Lock, Plus } from 'lucide-react';
 import CardInspectorModal from './CardInspectorModal';
+import MixedBar from './MixedBar';
 import { useMultiSelect } from '../utils/useMultiSelect';
 import { isBinderType as computeIsBinder } from '../utils/cardOptions';
 import { displayName } from '../utils/languages';
+import { useCurrentGame } from '../utils/currentGame';
+import { gameLabel, takesGame, LEGACY_GAME } from '../utils/games';
+import { useMixedGames } from '../utils/mixedGames';
+import { useAdoptGame } from '../utils/useAdoptGame';
 import ContainerOverview from './ContainerOverview';
 import CreateContainerModal from './CreateContainerModal';
 import { lazyWithReload } from '../utils/lazyWithReload';
@@ -29,6 +34,9 @@ import useContainerSettings from './storage/useContainerSettings';
 
 // Only opened from a binder's page bar, so it is its own chunk, not Storage's.
 const BinderArtworkEditor = lazyWithReload(() => import('./BinderArtworkEditor'));
+
+const gameOf = (card) => card.game || LEGACY_GAME;
+const copiesOf = (card) => card.quantity || 1;
 
 function LocationManager({ active = true, statsTrigger, onUpdate, showToast, selectedLocationId, setSelectedLocationId, focusEntryId, onProposeTrade, onViewTrade }) {
   const { t } = useT();
@@ -127,11 +135,19 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
   };
 
   const {
-    cardsByCompartment, cardsInActiveLocation, filterFieldOptions, artworkAvailable, artworkOpen,
+    cardsByCompartment, cardsInActiveLocation, setsShown, filterFieldOptions, artworkAvailable, artworkOpen,
     setArtworkOpen, binderArt, artByPage,
   } = useContainerContents({
     allCards, activeLocationId, selectedLoc, isBinderType, compartments, setsList,
   });
+
+  // A container can hold cards of several games. Here a card keeps its place whatever
+  // is shown, so one of another game is not left out but faded.
+  const game = useCurrentGame();
+  const onlyGame = selectedLoc?.game && selectedLoc.game !== 'any' ? selectedLoc.game : null;
+  const mixed = useMixedGames(cardsInActiveLocation, gameOf, { only: onlyGame, size: copiesOf });
+  const fade = (card) => (!mixed.isOther(card) ? 1 : mixed.bar?.everything ? 0.55 : 0.12);
+  const locationsHere = locations.filter(l => takesGame(l, game));
 
   const {
     capacityUpdatePending, setCapacityUpdatePending, rulesComp, setRulesComp, compRuleDraft,
@@ -155,7 +171,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
     showRulesModal, setShowRulesModal, sortDraft, setSortDraft, filterDraft, setFilterDraft,
     nameDraft, setNameDraft, capacityDraft, setCapacityDraft, countDraft, setCountDraft,
     stackingDraft, setStackingDraft, columnsDraft, setColumnsDraft, fixedDraft, setFixedDraft,
-    openContainerSettings, saveContainerSettings,
+    gameDraft, setGameDraft, openContainerSettings, saveContainerSettings,
   } = useContainerSettings({
     selectedLoc, isBinderType, compartments, showToast, fetchCompartments, fetchLocations,
     handleUpdateLocationFields, startResort,
@@ -166,10 +182,13 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
     locations, compartments, allCards, cardsReadRef, mobilePane, setMobilePane,
     setActivePageIndex, setActiveCompartmentId, setBinderActiveEntryId, unsortedCardsRef, unsortedGridRef,
   });
+  // After the routing: the way back it offers is the one the URL has by then.
+  const located = focusEntryId ? allCards.find(c => c.entry_id === focusEntryId) : null;
+  useAdoptGame(active, onlyGame || (located ? gameOf(located) : null), onlyGame ? 'box' : 'card');
 
   // What the binder and the box layout both take.
   const panelProps = {
-    compartments, cardsByCompartment, selectedLoc, setsList,
+    compartments, cardsByCompartment, selectedLoc, setsList, fade,
     handleAddCompartment, handleRenameCompartment, handleSetCapacity, handleRemoveCompartment,
     handleToggleCompartmentLock, openCompartmentRules,
     setInspectorCard: openInspector, handleDeleteCard, handleMoveCard,
@@ -204,7 +223,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
         <CreateContainerModal
           onClose={() => setShowCreate(false)}
           onCreate={handleCreateLocation}
-          setsList={setsList}
+          setsList={setsShown}
           filterFieldOptions={filterFieldOptions}
         />
       )}
@@ -216,7 +235,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
           isBinderType={isBinderType}
           compRuleDraft={compRuleDraft}
           setCompRuleDraft={setCompRuleDraft}
-          setsList={setsList}
+          setsList={setsShown}
           filterFieldOptions={filterFieldOptions}
           saveCompartmentRules={saveCompartmentRules}
         />
@@ -233,8 +252,9 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
       {showRulesModal && selectedLoc && (
         <ContainerSettingsModal
           selectedLoc={selectedLoc}
+          cards={cardsInActiveLocation}
           isBinderType={isBinderType}
-          setsList={setsList}
+          setsList={setsShown}
           filterFieldOptions={filterFieldOptions}
           nameDraft={nameDraft}
           setNameDraft={setNameDraft}
@@ -252,6 +272,8 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
           setSortDraft={setSortDraft}
           filterDraft={filterDraft}
           setFilterDraft={setFilterDraft}
+          gameDraft={gameDraft}
+          setGameDraft={setGameDraft}
           setShowRulesModal={setShowRulesModal}
           saveContainerSettings={saveContainerSettings}
         />
@@ -282,6 +304,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
           compartments={compartments}
           cardsByCompartment={cardsByCompartment}
           cardsInActiveLocation={cardsInActiveLocation}
+          shownCards={mixed.shown}
           isBinderType={isBinderType}
           isCustom={isCustom}
           filingMode={filingMode}
@@ -306,7 +329,12 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
           onBulkEdited={() => { storage.exitSelectMode(); refreshAll(); notifyChanged(); }}
         />
 
-        {!selectedLoc ? (
+        {!selectedLoc && !locationsHere.length ? (
+          <div className="storage-none">
+            <p>{game && locations.length ? t('loc.noneForGame', { game: gameLabel(game, true) }) : t('loc.none')}</p>
+            <button type="button" className="btn btn-primary" onClick={() => setShowCreate(true)}><Plus size={16} /> {t('loc.createContainer')}</button>
+          </div>
+        ) : !selectedLoc ? (
           <p style={{ color: 'var(--text-secondary)' }}>{t('loc.selectPrompt')}</p>
         ) : (
           <>
@@ -346,6 +374,8 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
               </div>
             )}
 
+            {mixed.bar && <MixedBar {...mixed.bar} />}
+
             {viewMode === 'layout' && isBinderType && compartments.length > 0 && (
               <BinderPageNav
                 compartments={compartments}
@@ -364,6 +394,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
                 location={selectedLoc}
                 compartments={compartments}
                 cardsByCompartment={cardsByCompartment}
+                fade={fade}
                 setsList={setsList}
                 cardScale={containerCardScale}
                 selectedIds={storage.selectMode ? storage.selectedIds : null}
@@ -376,7 +407,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
                 <BinderViewPanel
                   {...panelProps}
                   cardsInActiveLocation={cardsInActiveLocation}
-                  locations={locations}
+                  locations={locationsHere}
                   isMobile={isMobile}
                   activePageIndex={activePageIndex}
                   handleTouchStart={handleTouchStart}
@@ -421,7 +452,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
         ) : (
           <UnsortedQueue
             {...unsorted}
-            locations={locations}
+            locations={locationsHere}
             activeLocationId={activeLocationId}
             focusEntryId={focusEntryId}
             showToast={showToast}

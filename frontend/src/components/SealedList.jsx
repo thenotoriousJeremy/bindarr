@@ -2,7 +2,8 @@ import { memo, useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, Package, ChevronDown, ChevronUp, Unlock, Lock, Trash2, X, Pencil, RefreshCw, Link2, Share2, Search, SlidersHorizontal, LayoutGrid, List, MousePointerClick, ArrowLeftRight } from 'lucide-react';
 import { useT } from '../utils/i18n';
-import { gameLabel, gameOptions } from '../utils/games';
+import { LEGACY_GAME, gameLabel } from '../utils/games';
+import { useCurrentGame, useIsShown } from '../utils/currentGame';
 import { priceText } from '../utils/formatPrice';
 import { useFx } from '../utils/useFx';
 import { marketValueCurrency, unopenedValue } from '../utils/sealedValue';
@@ -686,7 +687,6 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
   const [viewMode, setViewMode] = useState('gallery');
   const [showFilters, setShowFilters] = useState(false);
   const [search, setSearch] = useState('');
-  const [gameFilter, setGameFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [expansionFilter, setExpansionFilter] = useState([]);
@@ -706,7 +706,12 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
     async ({ signal }) => purchasesFrom((await fetchJson(listUrl, { signal })).data),
     { deps: [shownTrigger] }
   );
-  const purchases = useMemo(() => purchasesQuery.data || [], [purchasesQuery.data]);
+  const game = useCurrentGame();
+  const isShown = useIsShown();
+  const purchases = useMemo(
+    () => (purchasesQuery.data || []).filter(purchase => isShown(purchase.game || LEGACY_GAME)),
+    [purchasesQuery.data, isShown]
+  );
   // Nothing yet and no error: the first load (useApi starts it in an effect).
   const loading = purchasesQuery.data === undefined && !purchasesQuery.error;
   const load = purchasesQuery.refetch;
@@ -758,7 +763,6 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
       purchase.acquired_transfer_partner, purchase.acquired_external_contact,
     ].filter(Boolean).join(' ').toLocaleLowerCase();
     if (query && !searchable.includes(query)) return false;
-    if (gameFilter && purchase.game !== gameFilter) return false;
     if (typeFilter && purchase.sealed_type !== typeFilter) return false;
     if (statusFilter === 'sealed' && !(purchase.sealed_count > 0)) return false;
     if (statusFilter === 'opened' && !(purchase.opened_count > 0)) return false;
@@ -771,12 +775,11 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
   );
   const allFilteredOwnedSelected = filteredOwnedPurchases.length > 0
     && filteredOwnedPurchases.every(purchase => selectedPurchaseIds.has(purchase.id));
-  const activeFilterCount = (gameFilter ? 1 : 0) + (typeFilter ? 1 : 0) + (statusFilter ? 1 : 0)
+  const activeFilterCount = (typeFilter ? 1 : 0) + (statusFilter ? 1 : 0)
     + (expansionFilter.length ? 1 : 0) + (showClaimedByOthers ? 1 : 0);
-  const hasFilters = !!(search || gameFilter || typeFilter || statusFilter || expansionFilter.length || showClaimedByOthers);
+  const hasFilters = !!(search || typeFilter || statusFilter || expansionFilter.length || showClaimedByOthers);
   const clearFilters = () => {
     setSearch('');
-    setGameFilter('');
     setTypeFilter('');
     setStatusFilter('');
     setExpansionFilter([]);
@@ -895,12 +898,6 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
         {showFilters && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-glass)' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.75rem' }}>
-              <SealedFilterField label={t('sealed.filterGame')}>
-                <select className="select-control" value={gameFilter} onChange={event => setGameFilter(event.target.value)}>
-                  <option value="">{t('sealed.allGames')}</option>
-                  {gameOptions().map(game => <option key={game.value} value={game.value}>{game.label}</option>)}
-                </select>
-              </SealedFilterField>
               <SealedFilterField label={t('sealed.filterType')}>
                 <select className="select-control" value={typeFilter} onChange={event => setTypeFilter(event.target.value)}>
                   <option value="">{t('sealed.allTypes')}</option>
@@ -992,7 +989,7 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
         <div style={{ color: 'var(--text-secondary)' }}>{t('common.loading')}</div>
       ) : purchases.length === 0 ? (
         <div className="glass-panel" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-          {t('sealed.empty')}
+          {game && purchasesQuery.data?.length ? t('sealed.emptyGame', { game: gameLabel(game, true) }) : t('sealed.empty')}
         </div>
       ) : filteredPurchases.length === 0 ? (
         <div className="glass-panel" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>

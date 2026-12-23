@@ -258,7 +258,7 @@ export default function SealedTemplateEditor({ productId, productName, game, sho
       )}
 
       {showProductPicker && (
-        <SealedCatalogPicker game={game} onGameChange={() => {}} onPick={addProduct} confirmManual />
+        <SealedCatalogPicker game={game} onPick={addProduct} confirmManual />
       )}
 
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>

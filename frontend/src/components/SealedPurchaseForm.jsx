@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { useT } from '../utils/i18n';
+import { localInputValue } from '../utils/addedAt';
 import { useFx } from '../utils/useFx';
 import { currencySymbol } from '../utils/formatPrice';
 import { failureText } from '../utils/apiError';
 import { sendJson } from '../utils/request';
+import { useOneGame } from '../utils/currentGame';
+import GameChips from './GameChips';
 import SealedCatalogPicker from './SealedCatalogPicker';
 import SealedTemplateEditor from './SealedTemplateEditor';
 
@@ -13,13 +16,14 @@ import SealedTemplateEditor from './SealedTemplateEditor';
 export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToast }) {
   const { t } = useT();
   const editing = !!initial?.id;
-  const [game, setGame] = useState(initial?.game || 'pokemon');
+  const [newGame, pickGame] = useOneGame();
+  const game = initial?.game || newGame;
   const [product, setProduct] = useState(initial ? {
     product_id: initial.product_id, name: initial.product_name,
     group_name: initial.set_name, sealed_type: initial.sealed_type, image_url: initial.image_url,
   } : null);
   const [store, setStore] = useState(initial?.store || '');
-  const [purchaseDate, setPurchaseDate] = useState(initial?.purchase_date || new Date().toISOString().slice(0, 10));
+  const [purchaseDate, setPurchaseDate] = useState(initial?.purchase_date || localInputValue(new Date()).slice(0, 10));
   const [quantity, setQuantity] = useState(initial?.quantity || 1);
   const [unitPrice, setUnitPrice] = useState(initial?.unit_price ?? '');
   const [marketValue, setMarketValue] = useState(initial?.market_value ?? '');
@@ -73,9 +77,11 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
 
   return (
     <div className="glass-panel" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-      {!editing && (
-        <SealedCatalogPicker game={game} onGameChange={setGame} onPick={setProduct} />
+      {/* A product found is of the game it was found in; a name typed in is of any. */}
+      {!editing && pickGame && (
+        <GameChips value={game} onChange={(value) => { pickGame(value); setProduct(chosen => (chosen?.product_id ? null : chosen)); }} />
       )}
+      {!editing && <SealedCatalogPicker game={game} onPick={setProduct} />}
       {editing && <div style={{ fontWeight: 600, color: 'var(--text-strong)' }}>{initial.product_name}</div>}
       {!editing && product && (
         <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>

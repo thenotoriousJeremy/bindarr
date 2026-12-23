@@ -4,16 +4,13 @@ import {
   ArrowLeft, ArrowRight, Camera, Database, Swords, LayoutDashboard, Settings as SettingsIcon,
   Languages, Library, ListChecks, Package,
 } from 'lucide-react';
-import { GAMES, enabledGames, setGameEnabled, defaultGame, gameLabel } from '../utils/games';
-import { saveUiPrefs, storedPrefs } from '../utils/uiPrefs';
-import { apiErrorText } from '../utils/apiError';
+import { GAMES, gameLabel } from '../utils/games';
+import { useShownGames } from '../utils/currentGame';
 import { containerTypeKey } from '../utils/cardOptions';
 import { LOCALES, localeName, useT } from '../utils/i18n';
 import { SETUP_STEPS as STEPS, resumeStep, pokemonTcgKeyApplies, keysToSave } from '../utils/setupWizard';
+import GameChoices from './GameChoices';
 import Modal from './Modal';
-
-// The games the registry starts switched off (shared/games.json defaultEnabled).
-const OFF_BY_DEFAULT = GAMES.filter(g => g.defaultEnabled === false);
 
 // First-run setup.
 //
@@ -74,19 +71,8 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
   const [engine, setEngine] = useState(null);
   const [catalogs, setCatalogs] = useState([]);
 
-  // Step 1: which cards this collector keeps
-  const [shownGames, setShownGames] = useState(() => enabledGames());
-  const [defaultGameValue, setDefaultGameValue] = useState(() => defaultGame());
-
-  // The newest stored user, for a save that answers after another change.
-  const userRef = useRef(user);
-  useEffect(() => { userRef.current = user; }, [user]);
-  // Games chosen here follow the account (utils/uiPrefs).
-  const saveToAccount = (...keys) => {
-    saveUiPrefs(user, storedPrefs(keys))
-      .then(ui_prefs => { if (ui_prefs) onUpdateUser?.({ ...userRef.current, ui_prefs }); })
-      .catch(err => showToast?.(apiErrorText(t, err.body, 'prefs.errSave')));
-  };
+  // Step 1: which games this collector keeps cards of
+  const shownGames = useShownGames();
 
   // Step 3: optional provider keys. Write-only, as in Settings: the server says
   // whether each is saved (user.has_*), never what it is, so these hold only what
@@ -362,57 +348,10 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
     <>
       <Heading
         icon={<Layers size={18} />}
-        title={t('setup.cards.title')}
-        sub={t('setup.cards.sub')}
+        title={t('setup.games.title')}
+        sub={t('setup.games.sub')}
       />
-      {/* The registry starts some games off; say which, and that switching one on
-          is all it takes (its card list is fetched the first time it is used). */}
-      {OFF_BY_DEFAULT.length > 0 && (
-        <p style={{ ...body, fontSize: '0.78rem', margin: 0 }}>
-          {t('setup.cards.offByDefault', { games: OFF_BY_DEFAULT.map(g => g.label).join(', ') })}
-        </p>
-      )}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-        {GAMES.map(({ value, label: cardName }) => {
-          const on = shownGames.includes(value);
-          const isLast = on && shownGames.length === 1;
-          return (
-            <label key={value} style={{
-              display: 'flex', alignItems: 'center', gap: '0.6rem', margin: 0,
-              background: 'var(--surface-1)', padding: '0.6rem 0.8rem',
-              borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)',
-              cursor: isLast ? 'not-allowed' : 'pointer', opacity: isLast ? 0.7 : 1,
-            }}>
-              <input
-                type="checkbox" checked={on} disabled={isLast}
-                onChange={(e) => {
-                  if (!setGameEnabled(value, e.target.checked)) return;
-                  setShownGames(enabledGames());
-                  setDefaultGameValue(defaultGame());
-                  saveToAccount('hidden_games', 'shown_games');
-                }}
-                style={{ width: 16, height: 16, accentColor: 'var(--accent-red)' }}
-              />
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-strong)', fontWeight: 600 }}>{cardName}</span>
-            </label>
-          );
-        })}
-      </div>
-      <div>
-        <div style={{ ...label, marginBottom: '0.3rem' }}>{t('setup.cards.openOn')}</div>
-        <select
-          className="select-control" style={input} value={defaultGameValue}
-          disabled={shownGames.length === 1}
-          onChange={(e) => { setDefaultGameValue(e.target.value); localStorage.setItem('default_game', e.target.value); saveToAccount('default_game'); }}
-        >
-          {GAMES.filter(g => shownGames.includes(g.value)).map(g => (
-            <option key={g.value} value={g.value}>{g.label}</option>
-          ))}
-        </select>
-        <p style={{ ...body, fontSize: '0.74rem', marginTop: '0.35rem' }}>
-          {t('setup.cards.openOnHint')}
-        </p>
-      </div>
+      <GameChoices user={user} onUpdateUser={onUpdateUser} showToast={showToast} />
     </>
   );
 

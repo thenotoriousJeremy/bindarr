@@ -7,8 +7,8 @@ import { displayName } from '../utils/languages';
 import CheckoutWizardModal from './CheckoutWizardModal';
 import { syntaxErrorText } from '../utils/scryfallSyntax';
 import { useTabParam, setTabParam } from '../utils/router';
+import { useAdoptGame } from '../utils/useAdoptGame';
 import Modal from './Modal';
-import { defaultGame, showGamePicker } from '../utils/games';
 import CardImage from './CardImage';
 import { useT } from '../utils/i18n';
 import { rulesFor, copyLimit, isOutsideDeck, isSideboard } from '../utils/deckRules';
@@ -55,15 +55,11 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
-  const [deckSearchGame, setDeckSearchGame] = useState(() => defaultGame()); // 'pokemon' | 'mtg'
   // Which board the card search adds to: 'main' or 'side' (the sideboard).
   const [addBoard, setAddBoard] = useState('main');
 
   // Deck Selection Menu Controls
   const [deckSearchTerm, setDeckSearchTerm] = useState('');
-  // 'all' | 'pokemon' | 'mtg'. With one game hidden, 'all' would show its decks
-  // anyway, so open scoped to the visible game instead.
-  const [deckGameFilter, setDeckGameFilter] = useState(() => (showGamePicker() ? 'all' : defaultGame()));
   const [deckStatusFilter, setDeckStatusFilter] = useState('all'); // 'all' | 'ready' | 'in_progress' | 'in_play'
   const [deckSortBy, setDeckSortBy] = useState('created_desc'); // 'created_desc' | 'created_asc' | 'name_asc' | 'cards_desc'
   const [deckSelectionViewMode, setDeckSelectionViewMode] = useState('table'); // 'grid' | 'table'
@@ -143,8 +139,11 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       return;
     }
     if (viewMode === 'detail' && activeDeck && String(activeDeck.id) === deckParam) return;
-    // Another deck opens adding to its main deck.
+    // Another deck opens adding to its main deck, and with nothing searched for: what
+    // was found for the last one can be of another game.
     setAddBoard('main');
+    setSearchQuery('');
+    setSearchResults([]);
     loadDeckDetails(Number(deckParam)).then(ok => {
       if (!ok) setTabParam('deckbuilder', null, { replace: true });
     });
@@ -196,8 +195,6 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       // Also get checkout status from deck list
       const deckMeta = decks.find(d => d.id === deckId);
       setActiveDeck({ ...data, checked_out: deckMeta?.checked_out || 0, checked_out_at: deckMeta?.checked_out_at || null });
-      // Default the card search to this deck's game.
-      setDeckSearchGame(data.game || 'pokemon');
       setViewMode('detail');
       return true;
     } catch (err) {
@@ -321,13 +318,13 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     try {
       setSearching(true);
       if (forceBrowse || !searchQuery.trim()) {
-        const { data } = await fetchJson(ownedCardsUrl(deckSearchGame));
+        const { data } = await fetchJson(ownedCardsUrl(deckGame));
         setSearchResults(groupOwnedCards(data));
       } else {
         // The name maps are fetched on first use; a Japanese query waits for them.
-        if (deckSearchGame !== 'mtg' && hasJapaneseText(searchQuery)) await loadNameDictionaries().catch(() => {});
-        const finalQuery = deckSearchGame === 'mtg' ? searchQuery : (translateJapaneseName(searchQuery) || searchQuery);
-        const { data } = await fetchJson(`/api/search?name=${encodeURIComponent(finalQuery)}&scope=collection&game=${deckSearchGame}`);
+        if (deckGame !== 'mtg' && hasJapaneseText(searchQuery)) await loadNameDictionaries().catch(() => {});
+        const finalQuery = deckGame === 'mtg' ? searchQuery : (translateJapaneseName(searchQuery) || searchQuery);
+        const { data } = await fetchJson(`/api/search?name=${encodeURIComponent(finalQuery)}&scope=collection&game=${deckGame}`);
         setSearchResults(data);
       }
     } catch (err) {
@@ -473,6 +470,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
 
   // The game the active deck is built for (legacy decks default to Pokémon).
   const deckGame = activeDeck?.game || 'pokemon';
+  useAdoptGame(active, viewMode === 'detail' && activeDeck ? deckGame : null, 'deck');
   // The rules its format holds it to — the same table the server enforces. What
   // the deck currently breaks is worked out in Deck Health.
   const deckRules = rulesFor(deckGame, activeDeck?.format);
@@ -499,8 +497,6 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
           checkingOut={checkingOut}
           deckSearchTerm={deckSearchTerm}
           setDeckSearchTerm={setDeckSearchTerm}
-          deckGameFilter={deckGameFilter}
-          setDeckGameFilter={setDeckGameFilter}
           deckStatusFilter={deckStatusFilter}
           setDeckStatusFilter={setDeckStatusFilter}
           deckSortBy={deckSortBy}
@@ -534,8 +530,6 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
           handleCheckout={handleCheckout}
           handleReturn={handleReturn}
           startSimulator={startSimulator}
-          deckSearchGame={deckSearchGame}
-          setDeckSearchGame={setDeckSearchGame}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
           searching={searching}

@@ -3,7 +3,6 @@ import { displayName } from '../../utils/languages';
 import ScryfallSyntaxHelp from '../ScryfallSyntaxHelp';
 import Modal from '../Modal';
 import { onActivateKey } from '../../utils/a11y';
-import { gameOptions, showGamePicker } from '../../utils/games';
 import CardImage from '../CardImage';
 import DeckListActions from '../DeckListActions';
 import { useT } from '../../utils/i18n';
@@ -25,7 +24,7 @@ export default function DeckEditor({
   deckDraft, setDeckDraft, handleSaveDeckProperties,
   openDeck, setShowExportModal, setShowImportModal, loadDeckDetails, onCollectionChanged,
   checkingOut, handleCheckout, handleReturn, startSimulator,
-  deckSearchGame, setDeckSearchGame, searchQuery, setSearchQuery, searching, searchResults, handleSearchCards,
+  searchQuery, setSearchQuery, searching, searchResults, handleSearchCards,
   savingCard, atCopyLimit, copyLimitText, handleAddCardToDeck, handleUpdateCardQty, handleToggleCommander,
   addBoard = 'main', setAddBoard = () => {}, handleMoveCard = () => {},
   cardDisplayMode, setCardDisplayMode, deckCardSortBy, setDeckCardSortBy, deckCardLocations, setPreviewCard,
@@ -472,24 +471,7 @@ export default function DeckEditor({
             
             {/* Search & Quick Add to Deck */}
             <div className="glass-panel">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <h3 style={{ fontSize: '0.95rem', color: 'var(--text-strong)', margin: 0 }}>{t('deck.addCardsTitle')}</h3>
-                {showGamePicker() && (
-                  <div className="sub-nav-tabs" style={{ margin: 0 }}>
-                    {gameOptions().map(({ value, short }) => (
-                      <button
-                        key={value}
-                        type="button"
-                        className={`sub-nav-tab ${deckSearchGame === value ? 'active' : ''}`}
-                        style={{ padding: '0.3rem 0.7rem', fontSize: '0.75rem' }}
-                        onClick={() => setDeckSearchGame(value)}
-                      >
-                        {short}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <h3 style={{ fontSize: '0.95rem', color: 'var(--text-strong)', margin: '0 0 0.75rem' }}>{t('deck.addCardsTitle')}</h3>
               <form onSubmit={handleSearchCards} className="deck-card-search">
                 <input
                   type="text"
@@ -508,7 +490,7 @@ export default function DeckEditor({
                   {t('deck.browseCollection')}
                 </button>
               </form>
-              {deckSearchGame === 'mtg' && (
+              {deckGame === 'mtg' && (
                 <div style={{ marginTop: '0.5rem' }}><ScryfallSyntaxHelp context="deck" /></div>
               )}
               {/* Which board "+" adds to, where the format keeps a sideboard. */}

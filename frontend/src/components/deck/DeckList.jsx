@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Plus, Trash2, X, Search, LogOut, PackageCheck, LayoutGrid, List, Filter, Layers, Zap, Swords, Gamepad2, SlidersHorizontal, ArrowRight, Upload } from 'lucide-react';
 import { onActivateKey } from '../../utils/a11y';
-import { gameOptions, showGamePicker, gameInfo, LEGACY_GAME } from '../../utils/games';
+import { gameLabel, LEGACY_GAME } from '../../utils/games';
+import { useCurrentGame, useIsShown } from '../../utils/currentGame';
 import { useT } from '../../utils/i18n';
 import { deckCategoryLabel } from './deckHelpers';
 import EmptyState from '../EmptyState';
@@ -22,16 +23,15 @@ function useNarrow() {
   return narrow;
 }
 
-// A deck's game as its badge names it: the registry's short name, so a Lorcana or
-// Riftbound deck is not labelled Pokémon.
-const gameShort = (game) => gameInfo(game)?.short || game;
+const gameOf = (deck) => deck.game || LEGACY_GAME;
 
-// The deck overview: every deck, filtered, sorted and shown as cards or a table.
+// The deck overview: the decks of the game the app is in, filtered, sorted and shown as
+// cards or a table. In All games those of every game shown, each with its game's name.
 // The filter state lives in DeckBuilder so it survives opening a deck and coming
 // back; opening, checkout/return and delete are DeckBuilder's handlers too.
 export default function DeckList({
-  decks, loading, loadFailed = false, onRetry, onImportDeck, checkingOut,
-  deckSearchTerm, setDeckSearchTerm, deckGameFilter, setDeckGameFilter,
+  decks: allDecks, loading, loadFailed = false, onRetry, onImportDeck, checkingOut,
+  deckSearchTerm, setDeckSearchTerm,
   deckStatusFilter, setDeckStatusFilter, deckSortBy, setDeckSortBy,
   deckSelectionViewMode, setDeckSelectionViewMode,
   setShowCreateModal, openDeck, handleCheckout, handleReturn, handleDeleteDeck,
@@ -40,9 +40,9 @@ export default function DeckList({
   const narrow = useNarrow();
   const showCards = narrow || deckSelectionViewMode === 'grid';
 
-  // --- SELECTION MENU METRICS & FILTERING ---
-  const totalDecksCount = decks.length;
-  const decksOfGame = (game) => decks.filter(d => (d.game || LEGACY_GAME) === game).length;
+  const game = useCurrentGame();
+  const isShown = useIsShown();
+  const decks = allDecks.filter(deck => isShown(gameOf(deck)));
 
   const filteredDecks = decks.filter(deck => {
     const q = deckSearchTerm.trim().toLowerCase();
@@ -50,15 +50,12 @@ export default function DeckList({
       deck.name.toLowerCase().includes(q) ||
       (deck.description && deck.description.toLowerCase().includes(q));
 
-    const deckGameVal = deck.game || 'pokemon';
-    const matchesGame = deckGameFilter === 'all' || deckGameVal === deckGameFilter;
-
     let matchesStatus = true;
     if (deckStatusFilter === 'ready') matchesStatus = deck.total_cards === (deck.target_size || 60);
     else if (deckStatusFilter === 'in_progress') matchesStatus = (deck.total_cards || 0) < (deck.target_size || 60);
     else if (deckStatusFilter === 'in_play') matchesStatus = !!deck.checked_out;
 
-    return matchesSearch && matchesGame && matchesStatus;
+    return matchesSearch && matchesStatus;
   }).sort((a, b) => {
     if (deckSortBy === 'name_asc') return a.name.localeCompare(b.name);
     if (deckSortBy === 'cards_desc') return (b.total_cards || 0) - (a.total_cards || 0);
@@ -74,7 +71,7 @@ export default function DeckList({
         <button type="button" className="btn btn-primary" onClick={onRetry}>{t('dash.retry')}</button>
       </EmptyState>
     ) : (
-      <EmptyState icon={Layers} title={t('deck.emptyTitle')} body={t('deck.emptyBody')}>
+      <EmptyState icon={Layers} title={allDecks.length && game ? t('deck.emptyTitleGame', { game: gameLabel(game, true) }) : t('deck.emptyTitle')} body={t('deck.emptyBody')}>
         <button type="button" className="btn btn-primary" onClick={() => setShowCreateModal(true)}>
           <Plus size={16} /> {t('deck.createDeck')}
         </button>
@@ -138,27 +135,6 @@ export default function DeckList({
               </button>
             )}
           </div>
-
-          {/* Game Tabs — only the games Settings is showing. */}
-          {showGamePicker() && (
-          <div className="sub-nav-tabs" style={{ margin: 0, padding: '3px', borderRadius: 'var(--radius-sm)' }}>
-            {[
-              ['all', t('deck.allDecks'), totalDecksCount],
-              ...gameOptions().map(g => [g.value, g.short, decksOfGame(g.value)]),
-            ].map(([val, label, count]) => (
-              <button
-                key={val}
-                type="button"
-                className={`sub-nav-tab ${deckGameFilter === val ? 'active' : ''}`}
-                onClick={() => setDeckGameFilter(val)}
-                style={{ padding: '0.35rem 0.75rem', fontSize: '0.75rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}
-              >
-                <span>{label}</span>
-                <span className="tab-count-badge">{count}</span>
-              </button>
-            ))}
-          </div>
-          )}
 
         </div>
 
@@ -234,12 +210,12 @@ export default function DeckList({
         <div className="glass-panel" style={{ textAlign: 'center', padding: '3.5rem 1.5rem', color: 'var(--text-secondary)' }}>
           <Layers size={36} style={{ color: 'var(--text-muted)', marginBottom: '0.75rem', opacity: 0.5 }} />
           <h3 style={{ color: 'var(--text-strong)', fontSize: '1.05rem', marginBottom: '0.25rem' }}>{t('deck.noMatches')}</h3>
-          <p style={{ fontSize: '0.85rem' }}>{t('deck.noMatchesHint')}</p>
+          <p style={{ fontSize: '0.85rem' }}>{t('deck.noMatchesTry')}</p>
           <button
             type="button"
             className="btn btn-secondary"
             style={{ marginTop: '1rem', minHeight: '44px' }}
-            onClick={() => { setDeckSearchTerm(''); setDeckGameFilter('all'); setDeckStatusFilter('all'); }}
+            onClick={() => { setDeckSearchTerm(''); setDeckStatusFilter('all'); }}
           >
             {t('deck.clearFilters')}
           </button>
@@ -248,8 +224,7 @@ export default function DeckList({
         /* --- GRID VIEW --- */
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: '1.25rem' }}>
           {filteredDecks.map(deck => {
-            const deckGameVal = deck.game || 'pokemon';
-            const isMtg = deckGameVal === 'mtg';
+            const isMtg = gameOf(deck) === 'mtg';
             const targetSize = deck.target_size || 60;
             const totalCards = deck.total_cards || 0;
             const isComplete = totalCards >= targetSize;
@@ -332,7 +307,7 @@ export default function DeckList({
                         <h3 style={{ color: 'var(--text-strong)', fontSize: '1.15rem', fontWeight: 800, margin: 0, letterSpacing: '-0.01em', overflowWrap: 'anywhere' }}>
                           {deck.name}
                         </h3>
-                        <span style={{
+                        {!game && <span style={{
                           fontSize: '0.75rem',
                           fontWeight: 800,
                           textTransform: 'uppercase',
@@ -347,8 +322,8 @@ export default function DeckList({
                           gap: '3px'
                         }}>
                           {isMtg ? <Swords size={10} /> : <Zap size={10} />}
-                          {gameShort(deckGameVal)}
-                        </span>
+                          {gameLabel(gameOf(deck), true)}
+                        </span>}
 
                         {deck.format && (
                           <span style={{
@@ -484,7 +459,7 @@ export default function DeckList({
           <table className="collection-table deck-list-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border-glass)', background: 'var(--surface-1)', color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                <th style={{ padding: '0.75rem 1rem' }}>{t('deck.colGameFormat')}</th>
+                <th style={{ padding: '0.75rem 1rem' }}>{t(game ? 'deck.format' : 'deck.colGameFormat')}</th>
                 <th style={{ padding: '0.75rem 1rem' }}>{t('deck.colNameDesc')}</th>
                 <th style={{ padding: '0.75rem 1rem' }}>{t('deck.colCapacity')}</th>
                 <th style={{ padding: '0.75rem 1rem' }}>{t('admin.colStatus')}</th>
@@ -494,8 +469,7 @@ export default function DeckList({
             </thead>
             <tbody>
               {filteredDecks.map(deck => {
-                const deckGameVal = deck.game || 'pokemon';
-                const isMtg = deckGameVal === 'mtg';
+                const isMtg = gameOf(deck) === 'mtg';
                 const targetSize = deck.target_size || 60;
                 const totalCards = deck.total_cards || 0;
                 const isComplete = totalCards >= targetSize;
@@ -511,10 +485,10 @@ export default function DeckList({
                     onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                   >
                     <td style={{ padding: '0.75rem 1rem' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
+                      <div style={game ? { display: 'flex', gap: '6px', alignItems: 'center' } : { display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                           <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: accentColor, display: 'inline-block' }} />
-                          <span style={{
+                          {!game && <span style={{
                             fontSize: '0.75rem',
                             fontWeight: 800,
                             padding: '0.15rem 0.45rem',
@@ -527,8 +501,8 @@ export default function DeckList({
                             gap: '3px'
                           }}>
                             {isMtg ? <Swords size={10} /> : <Zap size={10} />}
-                            {gameShort(deckGameVal)}
-                          </span>
+                            {gameLabel(gameOf(deck), true)}
+                          </span>}
                         </div>
                         {deck.format && (
                           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>

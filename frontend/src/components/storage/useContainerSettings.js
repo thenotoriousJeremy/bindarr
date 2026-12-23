@@ -20,6 +20,7 @@ export default function useContainerSettings({
   const [columnsDraft, setColumnsDraft] = useState('');
   // Fixed slots by collector number: null = off, else rows of { set_id, start_slot, max_number }.
   const [fixedDraft, setFixedDraft] = useState(null);
+  const [gameDraft, setGameDraft] = useState('any');
 
   // Seed the Container Settings drafts from the open container (kebab menu).
   const openContainerSettings = () => {
@@ -51,6 +52,7 @@ export default function useContainerSettings({
     setFilterDraft(fDraft);
 
     setNameDraft(selectedLoc.name || '');
+    setGameDraft(selectedLoc.game || 'any');
     setStackingDraft(!!selectedLoc.allow_stacking);
     setColumnsDraft(selectedLoc.page_columns ? String(selectedLoc.page_columns) : '');
     let fixed = null;
@@ -90,6 +92,7 @@ export default function useContainerSettings({
     if (isBinderType) fields.page_columns = columnsDraft === '' ? null : parseInt(columnsDraft, 10);
     const trimmedName = (nameDraft || '').trim();
     if (trimmedName && trimmedName !== selectedLoc.name) fields.name = trimmedName;
+    if (gameDraft !== (selectedLoc.game || 'any')) fields.game = gameDraft;
 
     // Fewer pages/rows sends whatever the cut ones hold to Unsorted: say how many
     // before anything is saved, so backing out leaves the container untouched.
@@ -146,6 +149,6 @@ export default function useContainerSettings({
   showRulesModal, setShowRulesModal, sortDraft, setSortDraft, filterDraft, setFilterDraft,
   nameDraft, setNameDraft, capacityDraft, setCapacityDraft, countDraft, setCountDraft,
   stackingDraft, setStackingDraft, columnsDraft, setColumnsDraft, fixedDraft, setFixedDraft,
-  openContainerSettings, saveContainerSettings,
+  gameDraft, setGameDraft, openContainerSettings, saveContainerSettings,
   };
 }

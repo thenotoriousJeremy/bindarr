@@ -1,15 +1,19 @@
 import { useEffect, useRef } from 'react';
+import { useCurrentGame } from '../../utils/currentGame';
+import { takesGame } from '../../utils/games';
 import { fetchJson } from '../../utils/request';
 import { useTabParam, setTabParam } from '../../utils/router';
 
 // Which container is open: asked for by another tab, named in the URL, holding a
-// card to locate, or simply the first.
+// card to locate, or simply the first one that takes the app's game.
 export default function useContainerRouting({
   activeLocationId, setActiveLocationId, selectedLocationId, setSelectedLocationId, focusEntryId,
   locations, compartments, allCards, cardsReadRef, mobilePane, setMobilePane, setActivePageIndex,
   setActiveCompartmentId, setBinderActiveEntryId, unsortedCardsRef, unsortedGridRef,
 }) {
   const focusNavRef = useRef(null); // focusEntryId already navigated to (run-once guard)
+  const game = useCurrentGame();
+  const first = locations.find(l => takesGame(l, game))?.id ?? null;
 
   useEffect(() => {
     if (selectedLocationId) {
@@ -27,7 +31,8 @@ export default function useContainerRouting({
 
   // The open container is mirrored in the URL (/storage/:id) so a reload or a
   // link reopens it. Switching containers replaces the entry rather than
-  // stacking one per container: Back leaves Storage.
+  // stacking one per container: Back leaves Storage. But one for another game takes the
+  // app there (useAdoptGame in LocationManager), and Back returns to the one before.
   const routeLocationId = useTabParam('storage');
   const routedLocationRef = useRef(null);
   useEffect(() => {
@@ -39,7 +44,8 @@ export default function useContainerRouting({
   }, [routeLocationId]);
   useEffect(() => {
     if (activeLocationId == null || String(activeLocationId) === routeLocationId) return;
-    setTabParam('storage', activeLocationId, { replace: true });
+    const next = locations.find(l => l.id === activeLocationId);
+    setTabParam('storage', activeLocationId, { replace: !next || takesGame(next, game) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeLocationId]);
   // A link to a container that is gone (or not yours) falls back to the first.
@@ -48,7 +54,7 @@ export default function useContainerRouting({
   useEffect(() => {
     if (activeLocationId != null && activeLocationId === routedLocationRef.current
       && locations.length > 0 && !locations.some(l => l.id === activeLocationId)) {
-      setActiveLocationId(locations[0].id);
+      setActiveLocationId(first);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setters and refs from the other hooks are stable
   }, [locations, activeLocationId]);
@@ -133,9 +139,9 @@ export default function useContainerRouting({
   useEffect(() => {
     // If the storage tab is opened without a specific container URL (selectedLocationId is falsy),
     // and there are locations available, auto-select the first one.
-    if (!selectedLocationId && !activeLocationId && !focusEntryId && mobilePane !== 'unsorted' && locations.length > 0) {
-      setActiveLocationId(locations[0].id);
+    if (!selectedLocationId && !activeLocationId && !focusEntryId && mobilePane !== 'unsorted' && first !== null) {
+      setActiveLocationId(first);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setters and refs from the other hooks are stable
-  }, [locations, selectedLocationId, activeLocationId, focusEntryId, mobilePane]);
+  }, [first, selectedLocationId, activeLocationId, focusEntryId, mobilePane]);
 }

@@ -3,14 +3,17 @@ import { Plus, Minus, Trash2, MoreVertical, Settings, RefreshCw, Lock, LayoutGri
 import { useT } from '../../utils/i18n';
 import MenuButton from '../MenuButton';
 import { containerTypeKey } from '../../utils/cardOptions';
+import { useCurrentGame } from '../../utils/currentGame';
+import { gameLabel, takesGame } from '../../utils/games';
 import StorageBulkEdit from './StorageBulkEdit';
 
 // The Storage header: which container is open (and creating/importing one),
 // the view switches, Select / Arrange, and the container's kebab menu. Below it,
 // the bulk bar for cards selected inside the open container. All state that
-// outlives the header stays in LocationManager and comes in as props.
+// outlives the header stays in LocationManager and comes in as props. `shownCards` are
+// those of the container's cards that are in sight, the ones Select all takes.
 export default function ContainerList({
-  locations, activeLocationId, setActiveLocationId, selectedLoc, compartments, cardsByCompartment, cardsInActiveLocation,
+  locations, activeLocationId, setActiveLocationId, selectedLoc, compartments, cardsByCompartment, cardsInActiveLocation, shownCards,
   isBinderType, isCustom, filingMode, moveMode, setMoveMode, setPickedEntryId,
   containerViewMode, setContainerViewMode, viewMode, containerCardScale, setContainerCardScale, storage,
   setShowCreate, handleContainerImportFile, handleToggleContainerLock, handleAddCompartment, handleRemoveCompartment,
@@ -23,6 +26,10 @@ export default function ContainerList({
     const key = containerTypeKey(type);
     return key ? t(`container.type.${key}`) : type;
   };
+  // Containers only for another game come last, and picking one goes to that game.
+  const game = useCurrentGame();
+  const elsewhere = locations.filter(l => !takesGame(l, game));
+  const option = (loc, about) => <option key={loc.id} value={loc.id}>{loc.locked ? '🔒 ' : ''}{loc.name} ({about})</option>;
 
   return (
     <>
@@ -36,7 +43,10 @@ export default function ContainerList({
             style={{ fontSize: '1rem', fontWeight: 'bold', padding: '0.3rem', width: 'auto', minWidth: '150px' }}
           >
             <option value="" disabled>{t('loc.selectContainer')}</option>
-            {locations.map(loc => <option key={loc.id} value={loc.id}>{loc.locked ? '🔒 ' : ''}{loc.name} ({typeName(loc.type)})</option>)}
+            {locations.filter(l => takesGame(l, game)).map(loc => option(loc, typeName(loc.type)))}
+            {elsewhere.length > 0 && (
+              <optgroup label={t('loc.otherGames')}>{elsewhere.map(loc => option(loc, gameLabel(loc.game, true)))}</optgroup>
+            )}
           </select>
           <button type="button" className="btn btn-secondary btn-icon-only" onClick={() => setShowCreate(s => !s)} style={{ width: '28px', height: '28px', padding: 0 }} title={t('loc.createContainer')} aria-label={t('loc.createContainer')}>
             <Plus size={14} />
@@ -156,7 +166,7 @@ export default function ContainerList({
       {storage.selectMode && (
         <div className="glass-panel" style={{ padding: '0.6rem 0.8rem', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', background: 'rgba(255,71,71,0.08)' }}>
           <span style={{ fontWeight: 800, color: 'var(--text-strong)', fontSize: '0.8rem' }}>{t('bulk.selected', { count: storage.selectedIds.size })}</span>
-          <button className="btn btn-secondary" style={{ fontSize: '0.68rem', padding: '0.25rem 0.5rem' }} onClick={() => storage.setSelectedIds(new Set(cardsInActiveLocation.map(c => c.entry_id)))}>{t('bulk.selectAll', { count: cardsInActiveLocation.length })}</button>
+          <button className="btn btn-secondary" style={{ fontSize: '0.68rem', padding: '0.25rem 0.5rem' }} onClick={() => storage.setSelectedIds(new Set(shownCards.map(c => c.entry_id)))}>{t('bulk.selectAll', { count: shownCards.length })}</button>
           <button className="btn btn-secondary" style={{ fontSize: '0.68rem', padding: '0.25rem 0.5rem' }} onClick={() => storage.setSelectedIds(new Set())}>{t('bulk.clear')}</button>
           <div style={{ width: '1px', height: '20px', background: 'var(--border-glass)' }} />
           <button

@@ -81,13 +81,12 @@ test('a counter can ask back for what the other member offered, merged with thei
   assert.deepEqual(requestOptions(undefined), []);
 });
 
-test('picker filters: type, game, location and the text query', () => {
+test('picker filters: type, location and the text query', () => {
   const card = { type: 'card', id: 1, name: 'Charizard', set_name: 'Base', number: '4', game: 'pokemon', location_id: null };
   const sealed = { type: 'sealed', id: 2, product_name: 'Booster Box', game: 'mtg' };
-  const all = { query: '', game: '', type: 'all', location: '' };
+  const all = { query: '', type: 'all', location: '' };
   assert.equal(matchesItemFilters(card, all), true);
   assert.equal(matchesItemFilters(card, { ...all, type: 'sealed' }), false);
-  assert.equal(matchesItemFilters(sealed, { ...all, game: 'pokemon' }), false);
   assert.equal(matchesItemFilters(card, { ...all, location: 'unsorted' }), true);
   assert.equal(matchesItemFilters(sealed, { ...all, location: 'unsorted' }), false, 'sealed products have no location');
   assert.equal(matchesItemFilters(card, { ...all, query: ' base 4 ' }), true);

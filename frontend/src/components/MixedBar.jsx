@@ -4,8 +4,9 @@ import { useT } from '../utils/i18n';
 
 // Above cards that are kept together but are of several games (a list, a box): how many
 // are of the game the app is in, how many of others, and the switch that shows those too.
-// `counts` is how many there are of each game (utils/mixedGames.js).
-export default function MixedBar({ game, counts, everything, onChange }) {
+// `counts` is how many there are of each game (utils/mixedGames.js), and `sentence` the
+// text for the app's own, where they are not all cards.
+export default function MixedBar({ game, counts, everything, onChange, sentence = 'game.mixed' }) {
   const { t } = useT();
   const others = Object.entries(counts).filter(([other, n]) => other !== game && n > 0);
   if (!others.length) return null;
@@ -14,7 +15,7 @@ export default function MixedBar({ game, counts, everything, onChange }) {
   return (
     <div className="mixed-bar">
       <p>
-        {t('game.mixed', { count: counts[game] || 0, game: name })}{' '}
+        {t(sentence, { count: counts[game] || 0, game: name })}{' '}
         {fillParts(t('game.mixedToo', { count, list: others.map(([other, n]) => t('game.mixedOf', { n, game: gameLabel(other, true) })).join(', ') }), {
           others: <b key="others">{t('game.mixedOthers', { count })}</b>,
         })}

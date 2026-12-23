@@ -1,4 +1,4 @@
-import { memo, useState, useEffect, useLayoutEffect, lazy, Suspense } from 'react';
+import { Fragment, memo, useState, useEffect, useLayoutEffect, lazy, Suspense } from 'react';
 import { Camera, Search, Award, Plus, ArrowLeftRight, Upload, PackageOpen } from 'lucide-react';
 import CameraScanner from './CameraScanner';
 import CardSearch from './CardSearch';
@@ -63,7 +63,8 @@ function ImportShortcuts({ dialog, setDialog, showToast, onDataChanged }) {
 // chosen mode and search survive, but the scanner is unmounted so the camera
 // (and its detection loop) never runs behind a hidden tab. Trades & Gifts (the
 // second section) is on a phone in device mode too, for deals recorded with
-// people outside Bindarr; trading with members needs a server.
+// people outside Bindarr; trading with members needs a server. Another game starts the
+// first section afresh; the second keeps the trade being put together.
 function AddCards({
   active = true,
   statsTrigger,
@@ -86,13 +87,17 @@ function AddCards({
   // first, so the tab offers that download until there is something to match
   // against, and the view opens on search.
   const deviceMode = isDeviceMode();
+  const game = useCurrentGame();
   const [mode, setMode] = useState(deviceMode && initialMode === 'scan' ? 'search' : initialMode);
   const [section, setSection] = useState(() => (
     transferLaunch || transferHistoryFocus ? 'transfers' : 'add'
   ));
 
   const [dialog, setDialog] = useState(null);
+  // How often typing numbers was asked for from the header, in this game.
   const [rapid, setRapid] = useState(0);
+  const [rapidGame, setRapidGame] = useState(game);
+  if (rapidGame !== game) { setRapidGame(game); setRapid(0); }
 
   useEffect(() => {
     if (transferLaunch || transferHistoryFocus) setSection('transfers');
@@ -148,7 +153,7 @@ function AddCards({
       </div>
 
       {section === 'add' ? (
-        <>
+        <Fragment key={game}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', gap: '1rem', position: 'relative' }}>
             <div className="sub-nav-tabs" role="group" aria-label={t('addCards.methodsLabel')} style={{ width: '100%', maxWidth: '400px', margin: 0 }}>
               <button
@@ -199,7 +204,7 @@ function AddCards({
             {mode === 'search' && <CardSearch startRapid={rapid} onAddSuccess={onAddSuccess} onDataChanged={onDataChanged} showToast={showToast} setActiveTab={setActiveTab} />}
             {mode === 'slab' && <SlabLookup onAddSuccess={onAddSuccess} showToast={showToast} />}
           </div>
-        </>
+        </Fragment>
       ) : (
         <Suspense fallback={null}>
           <TransferManager

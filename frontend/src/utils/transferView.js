@@ -79,7 +79,7 @@ export function cardLocationLabel(item, t) {
 }
 
 // The pickers' filters before anything is chosen.
-export const DEFAULT_PICKER_FILTERS = Object.freeze({ query: '', game: '', type: 'all', location: '', sort: 'name-asc' });
+export const DEFAULT_PICKER_FILTERS = Object.freeze({ query: '', type: 'all', location: '', sort: 'name-asc' });
 
 // The location filter's choices: each place one of your cards is kept.
 export function locationOptions(cards, t) {
@@ -190,7 +190,6 @@ function searchText(item) {
 
 export function matchesItemFilters(item, filters) {
   if (filters.type !== 'all' && item.type !== filters.type) return false;
-  if (filters.game && String(item.game || '').toLowerCase() !== filters.game) return false;
   if (filters.location && (item.type !== 'card' || locationFilterKey(item) !== filters.location)) return false;
   const query = String(filters.query || '').trim().toLowerCase();
   return !query || searchText(item).includes(query);

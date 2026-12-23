@@ -1,5 +1,7 @@
 import { useState, useMemo } from 'react';
 import { sortCardsByOrder } from '../../utils/cardSort';
+import { useIsShown } from '../../utils/currentGame';
+import { LEGACY_GAME } from '../../utils/games';
 import { useBinderArt } from '../../utils/useBinderArt';
 import { isDeviceMode } from '../../apiBase';
 import { artPocketsByPage } from '../../utils/binderArtGeometry';
@@ -35,9 +37,12 @@ export default function useContainerContents({ allCards, activeLocationId, selec
   // Distinct values per filterable field from the cards Storage holds (the open
   // container's and Unsorted's, the ones a rule is being written for), so the
   // FilterBuilder value box suggests real options (e.g. subtypes like "Basic")
-  // instead of only a hardcoded list.
+  // instead of only a hardcoded list. Of the app's game, like the sets it can name.
+  const isShown = useIsShown();
+  const setsShown = useMemo(() => setsList.filter(s => isShown(s.game || LEGACY_GAME)), [setsList, isShown]);
   const filterFieldOptions = useMemo(() => {
-    const uniq = (fn) => Array.from(new Set(allCards.flatMap(fn).filter(v => v !== null && v !== undefined && v !== ''))).sort();
+    const cards = allCards.filter(c => isShown(c.game || LEGACY_GAME));
+    const uniq = (fn) => Array.from(new Set(cards.flatMap(fn).filter(v => v !== null && v !== undefined && v !== ''))).sort();
     return {
       name: uniq(c => [c.name]),
       supertype: uniq(c => [c.supertype]),
@@ -50,7 +55,7 @@ export default function useContainerContents({ allCards, activeLocationId, selec
       rarity: uniq(c => [c.rarity]),
       printing: uniq(c => [c.printing]),
     };
-  }, [allCards]);
+  }, [allCards, isShown]);
 
   // Binder artwork (issue #104): decoration over empty pockets, never a card.
   // Server-only: the embedded phone backend has no sharp and no image store.
@@ -69,7 +74,7 @@ export default function useContainerContents({ allCards, activeLocationId, selec
   }, [binderArt.layers, binderArt.srcs, compartments, selectedLoc?.page_columns]);
 
   return {
-  cardsByCompartment, cardsInActiveLocation, filterFieldOptions, artworkAvailable, artworkOpen,
+  cardsByCompartment, cardsInActiveLocation, setsShown, filterFieldOptions, artworkAvailable, artworkOpen,
   setArtworkOpen, binderArt, artByPage,
   };
 }

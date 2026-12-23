@@ -14,14 +14,13 @@ globalThis.localStorage = {
 
 const {
   enabledGames, isGameEnabled, showGamePicker, gameOptions,
-  setGameEnabled, defaultGame, defaultGameFilter, gameLabel,
+  setGameEnabled, defaultGame, gameLabel, takesGame,
 } = await import('./games.js');
 
 // --- Default: the four original games; the newer five start switched off -------
 assert.deepStrictEqual(enabledGames(), ['pokemon', 'mtg', 'lorcana', 'riftbound']);
 assert.ok(showGamePicker(), 'several games means the picker is worth showing');
 assert.strictEqual(gameOptions().length, 4);
-assert.strictEqual(defaultGameFilter(), '', "'all games' is meaningful with multiple shown");
 assert.ok(!isGameEnabled('yugioh'), 'a game the registry starts off is off until someone switches it on');
 
 // Switching one on shows it, in registry order, and switching it off again hides it.
@@ -43,7 +42,6 @@ assert.strictEqual(setGameEnabled('lorcana', false), true);
 assert.deepStrictEqual(enabledGames(), ['pokemon']);
 assert.ok(!showGamePicker(), 'one game means every picker hides');
 assert.deepStrictEqual(gameOptions().map(g => g.value), ['pokemon']);
-assert.strictEqual(defaultGameFilter(), 'pokemon', 'filters collapse to the only visible game');
 
 // A hidden game cannot remain what views open on, even if it is still the stored
 // Settings default — otherwise the collection opens filtered to invisible cards.
@@ -84,6 +82,11 @@ assert.strictEqual(gameLabel('mtg', true), 'Magic');
 assert.strictEqual(gameLabel('lorcana'), 'Disney Lorcana');
 assert.strictEqual(gameLabel('lorcana', true), 'Lorcana');
 assert.strictEqual(gameLabel('riftbound'), 'Riftbound');
+
+// A container takes the cards of any game, or only of one.
+assert.ok(takesGame({ game: 'any' }, 'mtg') && takesGame({}, 'mtg') && takesGame({ game: 'mtg' }, 'mtg'));
+assert.ok(!takesGame({ game: 'pokemon' }, 'mtg'));
+assert.ok(takesGame({ game: 'pokemon' }, ''), 'asked for no game in particular');
 
 // The registry answers what a card is from its id when the row has no game.
 const { gameOfCard, gameInfo } = await import('./games.js');

@@ -3,6 +3,7 @@ import { X, Search, ArrowLeft, PackageOpen } from 'lucide-react';
 import Modal from './Modal';
 import { useT } from '../utils/i18n';
 import { failureText } from '../utils/apiError';
+import { takesGame } from '../utils/games';
 import { fetchJson, sendJson } from '../utils/request';
 import './deck/DeckEditor.css';
 
@@ -60,7 +61,7 @@ export default function PreconImportModal({ onClose, showToast, onImported, init
   useEffect(() => {
     let cancelled = false;
     fetchJson('/api/locations')
-      .then(({ data }) => { if (!cancelled) setLocations((Array.isArray(data) ? data : []).filter(l => !l.game || l.game === 'any' || l.game === 'mtg')); })
+      .then(({ data }) => { if (!cancelled) setLocations((Array.isArray(data) ? data : []).filter(l => takesGame(l, 'mtg'))); })
       .catch(() => {});
     return () => { cancelled = true; };
   }, []);

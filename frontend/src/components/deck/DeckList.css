@@ -3,10 +3,6 @@
   min-width: 28px;
 }
 
-.deck-list .tab-count-badge {
-  font-size: 0.75rem;
-}
-
 .deck-card-footer {
   border-top: 1px solid var(--border-glass);
   padding-top: 0.75rem;
@@ -38,22 +34,9 @@
 }
 
 @media (max-width: 768px) {
-  .deck-list .sub-nav-tab,
   .deck-list .select-control,
   .deck-list .input-control {
     min-height: 40px;
-  }
-
-  /* Five games do not fit one row of a phone: the labels ran into each other. */
-  .deck-list .sub-nav-tabs {
-    flex-wrap: wrap;
-    width: 100%;
-  }
-
-  .deck-list .sub-nav-tab {
-    flex: 1 0 auto;
-    padding-inline: 0.5rem;
-    white-space: nowrap;
   }
 
   .deck-card-actions {

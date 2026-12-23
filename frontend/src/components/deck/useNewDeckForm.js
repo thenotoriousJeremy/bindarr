@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { defaultGame } from '../../utils/games';
+import { useOneGame } from '../../utils/currentGame';
 import { newDeckDefaults } from './deckHelpers';
 
 // The new-deck form's state. DeckBuilder holds it (rather than the create dialog)
@@ -8,38 +8,35 @@ export function useNewDeckForm() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newDeckName, setNewDeckName] = useState('');
   const [newDeckDesc, setNewDeckDesc] = useState('');
-  const [newDeckGame, setNewDeckGame] = useState(() => defaultGame()); // 'pokemon' | 'mtg'
-  const [newDeckFormat, setNewDeckFormat] = useState(() => newDeckDefaults(defaultGame()).format);
   const [newDeckCategory, setNewDeckCategory] = useState('Competitive');
   const [newDeckAccentColor, setNewDeckAccentColor] = useState('#eab308');
-  const [newDeckTargetSize, setNewDeckTargetSize] = useState(() => newDeckDefaults(defaultGame()).targetSize);
-  const [newDeckAnyPrinting, setNewDeckAnyPrinting] = useState(() => newDeckDefaults(defaultGame()).anyPrinting);
   const [newDeckImportText, setNewDeckImportText] = useState('');
   const [newDeckImportFormat, setNewDeckImportFormat] = useState('plain');
   const [showImportDecklistArea, setShowImportDecklistArea] = useState(false);
 
-  // A new deck's format, size and any-printing setting all follow the game picked.
-  const pickNewDeckGame = (game) => {
-    const defaults = newDeckDefaults(game);
-    setNewDeckGame(game);
-    setNewDeckFormat(defaults.format);
-    setNewDeckTargetSize(defaults.targetSize);
-    setNewDeckAnyPrinting(defaults.anyPrinting);
-  };
+  // The app's game. In All games the dialog asks (pickNewDeckGame, null otherwise).
+  const [newDeckGame, pickNewDeckGame] = useOneGame();
+  // A new deck's format, size and any-printing setting are the game's until chosen
+  // here, and what was chosen for one game is not another's.
+  const [chosen, setChosen] = useState({});
+  const mine = (settings) => (settings.game === newDeckGame ? settings : { game: newDeckGame });
+  const choose = (setting) => (value) => setChosen(settings => ({ ...mine(settings), [setting]: value }));
+  const { format, targetSize, anyPrinting } = { ...newDeckDefaults(newDeckGame), ...mine(chosen) };
 
   return {
     showCreateModal, setShowCreateModal,
     newDeckName, setNewDeckName,
     newDeckDesc, setNewDeckDesc,
-    newDeckGame,
-    newDeckFormat, setNewDeckFormat,
+    newDeckGame, pickNewDeckGame,
+    newDeckFormat: format, setNewDeckFormat: choose('format'),
     newDeckCategory, setNewDeckCategory,
     newDeckAccentColor, setNewDeckAccentColor,
-    newDeckTargetSize, setNewDeckTargetSize,
-    newDeckAnyPrinting, setNewDeckAnyPrinting,
+    newDeckTargetSize: targetSize, setNewDeckTargetSize: choose('targetSize'),
+    newDeckAnyPrinting: anyPrinting, setNewDeckAnyPrinting: choose('anyPrinting'),
+    resetNewDeckSettings: () => setChosen({}),
     newDeckImportText, setNewDeckImportText,
-    newDeckImportFormat, setNewDeckImportFormat,
+    // ManaBox is an app for Magic alone.
+    newDeckImportFormat: newDeckGame === 'mtg' ? newDeckImportFormat : 'plain', setNewDeckImportFormat,
     showImportDecklistArea, setShowImportDecklistArea,
-    pickNewDeckGame,
   };
 }

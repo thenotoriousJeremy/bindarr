@@ -5,7 +5,7 @@
 // Every browser tab is in a game of its own, and a reload stays in it. A new visit
 // starts in the game used last, which follows the account (`default_game`, see
 // utils/uiPrefs.js), or in All games if this browser was left in that.
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { defaultGame, enabledGames, isGameEnabled, showGamePicker, subscribeGames } from './games.js';
 
 const TAB_KEY = 'current_game';
@@ -123,4 +123,12 @@ const shownKey = () => enabledGames().join();
 export function useShownGames() {
   const key = useSyncExternalStore(subscribeGames, shownKey, shownKey);
   return useMemo(() => key.split(','), [key]);
+}
+
+// Whether a page shows things of a game now: those of the app's game, or in All games
+// those of every game switched on.
+export function useIsShown() {
+  const current = useCurrentGame();
+  const games = useShownGames();
+  return useCallback((game) => (current ? game === current : games.includes(game)), [current, games]);
 }

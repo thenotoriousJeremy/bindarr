@@ -2,10 +2,11 @@ import { useRef, useState } from 'react';
 import { Check, Plus, Search, Trash2, X } from 'lucide-react';
 import { apiErrorText } from '../../utils/apiError';
 import { conditionLabel } from '../../utils/cardOptions';
-import { GAMES } from '../../utils/games';
+import { useOneGame } from '../../utils/currentGame';
 import { useT } from '../../utils/i18n';
 import { LatestRequest, fetchJson, isAbortError } from '../../utils/request';
 import { calendarDateText, otherParty, sameUser } from '../../utils/transferView';
+import GameChips from '../GameChips';
 import Modal from '../Modal';
 
 function cardName(card) {
@@ -36,7 +37,7 @@ function CopyOptions({ copies, disabledFor, t }) {
 function CardItemEditor({ cards, items, onChange, direction, disabled }) {
   const { t } = useT();
   const [query, setQuery] = useState('');
-  const [game, setGame] = useState('pokemon');
+  const [game, pickGame] = useOneGame();
   const [remoteCards, setRemoteCards] = useState([]);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
@@ -104,10 +105,8 @@ function CardItemEditor({ cards, items, onChange, direction, disabled }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+      {pickGame && <GameChips value={game} onChange={(value) => { pickGame(value); setRemoteCards([]); }} />}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-        <select className="select-control" value={game} onChange={(event) => { setGame(event.target.value); setRemoteCards([]); }} aria-label={t('transfer.external.game')} disabled={disabled}>
-          {GAMES.map(option => <option key={option.value} value={option.value}>{option.short}</option>)}
-        </select>
         <input
           className="input-control"
           value={query}

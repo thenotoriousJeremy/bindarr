@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ListChecks, PackagePlus, X } from 'lucide-react';
 import Modal from './Modal';
+import { takesGame } from '../utils/games';
 import { useT } from '../utils/i18n';
 
 // Two deck-level actions that live beside the deck builder rather than in it:
@@ -86,7 +87,7 @@ export default function DeckListActions({ deck, showToast, onCollectionChanged }
               {t('inspector.storageContainer')}
               <select className="select-control" value={locationId} onChange={(e) => setLocationId(e.target.value)}>
                 <option value="">{t('bulk.unassignedPile')}</option>
-                {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+                {locations.filter(l => takesGame(l, deck.game)).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
             </label>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>

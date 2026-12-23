@@ -3,9 +3,11 @@ import { X, BookOpen, Box, Package, Award, LayoutGrid, Layers, Archive, HelpCirc
 import { SortBuilder, FilterBuilder } from './SortFilterBuilder';
 import PageColumnsSelect from './PageColumnsSelect';
 import SortChoice from './storage/SortChoice';
+import ContainerGame from './storage/ContainerGame';
 import { isBinderType, containerTypeKey } from '../utils/cardOptions';
 import Modal from './Modal';
-import { gameOptions, showGamePicker } from '../utils/games';
+import { showGamePicker } from '../utils/games';
+import { currentGame } from '../utils/currentGame';
 import { useT } from '../utils/i18n';
 
 // Container types and their default layout. Counts kept modest; the user adjusts
@@ -38,7 +40,8 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
   const [step, setStep] = useState(0);
   const [type, setType] = useState('Binder');
   const [name, setName] = useState('');
-  const [game, setGame] = useState('any');
+  // Made in one game, it is for that game's cards.
+  const [game, setGame] = useState(() => (showGamePicker() && currentGame()) || 'any');
   const [count, setCount] = useState(TYPE_META[0].plan.count);
   const [capacity, setCapacity] = useState(TYPE_META[0].plan.capacity);
   // Binder page width: '' = automatic from the capacity.
@@ -126,17 +129,6 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
               <label style={{ fontSize: '0.72rem' }}>{t('container.name')}</label>
               <input className="input-control" autoFocus placeholder={t('container.namePlaceholder', { type: typeLabel(TYPE_META.find(m => m.type === type) || TYPE_META[0]) })} value={name} onChange={(e) => setName(e.target.value)} />
             </div>
-            {/* With one game shown, "any game" and "that game only" file
-                identically — the choice is noise. */}
-            {showGamePicker() && (
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label style={{ fontSize: '0.72rem' }}>{t('container.acceptedGame')}</label>
-                <select className="select-control" value={game} onChange={(e) => setGame(e.target.value)}>
-                  <option value="any">{t('container.anyGame')}</option>
-                  {gameOptions().map(g => <option key={g.value} value={g.value}>{t('container.gameOnly', { game: g.short })}</option>)}
-                </select>
-              </div>
-            )}
             <div style={{ display: 'flex', gap: '0.9rem', flexWrap: 'wrap' }}>
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label style={{ fontSize: '0.72rem' }}>{t(`container.${kind}.label`)}</label>
@@ -160,6 +152,7 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
                 total: (parseInt(count, 10) || 0) * (parseInt(capacity, 10) || 0),
               })}
             </p>
+            <ContainerGame value={game} onChange={setGame} />
           </div>
         )}
 

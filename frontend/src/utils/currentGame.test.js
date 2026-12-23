@@ -123,18 +123,17 @@ test('the menu closes what is open of the other game, and makes a search again',
   switchGame('');
   assert.equal(currentPath(), '/find?game=lorcana&q=elsa&in=mine', 'All games leaves it');
 
-  // A box can hold cards of any game.
-  navigate('/storage/5');
-  switchGame('pokemon');
-  assert.equal(currentPath(), '/storage/5');
-
-  // So can a list, unless it was made for one.
-  navigate('/lists');
-  navigate('/lists/1');
-  switchGame('mtg');
-  assert.equal(currentPath(), '/lists/1');
-  setShownGame('mtg');
-  switchGame('lorcana');
-  assert.equal(currentPath(), '/lists');
-  setShownGame(null);
+  // A list or a box can hold cards of any game, unless it was made for one.
+  for (const page of ['/storage', '/lists']) {
+    navigate(page);
+    navigate(`${page}/5`);
+    switchGame('mtg');
+    assert.equal(currentPath(), `${page}/5`);
+    setShownGame('mtg');
+    switchGame('');
+    assert.equal(currentPath(), `${page}/5`, 'All games leaves it');
+    switchGame('pokemon');
+    assert.equal(currentPath(), page);
+    setShownGame(null);
+  }
 });

@@ -228,9 +228,13 @@ export default function CompartmentView({
   // Binder artwork (binders only): Map of 0-based pocket index to
   // { src, style } for the pockets that show a picture. A card filed in such a
   // pocket still shows as the card; only an empty pocket shows the artwork.
-  artPockets = null
+  artPockets = null,
+  // How much of a card shows, 0 to 1: one of another game than the app's is faint, and
+  // comes forward while it is the one picked.
+  fade = null
 }) {
   const { t } = useT();
+  const opacityOf = (card, picked) => (fade ? Math.max(fade(card), picked ? 0.55 : 0) : 1);
   const isBinder = isBinderType(locationType);
   const isSelected = (entryId) => !!(selectedIds && selectedIds.has(entryId));
   const highlightSet = new Set(highlightEntryIds);
@@ -541,6 +545,7 @@ export default function CompartmentView({
                     ...(card.entry_id === currentActiveId ? { border: '2.5px solid var(--accent-yellow)', boxShadow: '0 0 10px rgba(250,204,21,0.5)' } : {}),
                     ...(isSelected(card.entry_id) ? selectedOutline : {}),
                     ...(placementMode && pickedEntryId === card.entry_id ? selectedOutline : {}),
+                    opacity: opacityOf(card, card.entry_id === currentActiveId || isSelected(card.entry_id) || pickedEntryId === card.entry_id),
                     ...(isGrey(card.entry_id) ? { opacity: 0.3, filter: 'grayscale(1) brightness(0.5)' } : {})
                   }}
                   {...pressHandlers(card.entry_id)}
@@ -858,7 +863,7 @@ export default function CompartmentView({
                   <div
                     key={card.entry_id}
                     className={`box-coverflow-card ${offset === 0 ? 'active' : ''}`}
-                    style={{ transform, zIndex, opacity, filter, ...highlightStyle, ...getCardRarityBorder(card.rarity), ...(isSelected(card.entry_id) ? selectedOutline : {}), ...(placementMode && pickedEntryId === card.entry_id ? selectedOutline : {}), ...(isGrey(card.entry_id) ? { opacity: opacity * 0.3, filter: 'grayscale(1) brightness(0.5)' } : {}) }}
+                    style={{ transform, zIndex, opacity: opacity * opacityOf(card, offset === 0), filter, ...highlightStyle, ...getCardRarityBorder(card.rarity), ...(isSelected(card.entry_id) ? selectedOutline : {}), ...(placementMode && pickedEntryId === card.entry_id ? selectedOutline : {}), ...(isGrey(card.entry_id) ? { opacity: opacity * 0.3, filter: 'grayscale(1) brightness(0.5)' } : {}) }}
                     {...pressHandlers(card.entry_id)}
                     onClick={() => {
                       if (draggedRef.current) { draggedRef.current = false; return; }

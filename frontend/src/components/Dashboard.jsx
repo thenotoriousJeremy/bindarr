@@ -5,7 +5,8 @@ import { priceText, currencySymbol } from '../utils/formatPrice';
 import { readTimeline, changeSince, shortDay } from '../utils/valueTimeline';
 import { useFx } from '../utils/useFx';
 import { getPrintingBadgeLabel, getPrintingBadgeStyle } from '../utils/cardPrinting';
-import { defaultGameFilter, gameOptions, showGamePicker, gameLabel } from '../utils/games';
+import { gameLabel } from '../utils/games';
+import { useCurrentGame, useShownGames } from '../utils/currentGame';
 import { useT } from '../utils/i18n';
 import { onActivateKey } from '../utils/a11y';
 import { lazyNamed, lazyWithReload } from '../utils/lazyWithReload';
@@ -21,6 +22,7 @@ import { useApi } from '../utils/useApi';
 import { useShownTrigger } from '../utils/useShownTrigger';
 import { CHART_PALETTE, typeChartColor } from '../utils/dashboardColors';
 import CardImage from './CardImage';
+import GamesTable from './GamesTable';
 import { PokemonMigrationNotice } from './PokemonMigrationBanner';
 import RiotNotice from './RiotNotice';
 import Price from './Price';
@@ -42,10 +44,11 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
   // every stats request and a change in Settings refetches them.
   const { currency: displayCurrency, show } = useFx();
   const [timePeriod, setTimePeriod] = useState('30d');
-  // '' | 'pokemon' | 'mtg'. Collapses to the only visible game when the other is
-  // hidden in Settings, so the totals never include cards the user cannot see.
-  const [gameFilter, setGameFilter] = useState(() => defaultGameFilter());
-  
+  // '' is All games: every game that is switched on, so the totals never include cards
+  // the user cannot see.
+  const game = useCurrentGame();
+  const shownGames = useShownGames();
+  const ofGame = game ? `game=${game}` : `games=${shownGames.join()}`;
 
   // Clickable Card Inspector State
   const [inspectorCard, setInspectorCard] = useState(null);
@@ -57,7 +60,7 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
   // While another tab is shown the changes only pile up (useShownTrigger), and
   // one refetch catches up when the Dashboard is shown again.
   const shownTrigger = useShownTrigger(statsTrigger, active);
-  const statsQuery = useApi(`/api/stats?currency=${displayCurrency}${gameFilter ? `&game=${gameFilter}` : ''}`, null, { deps: [shownTrigger] });
+  const statsQuery = useApi(`/api/stats?currency=${displayCurrency}&${ofGame}`, null, { deps: [shownTrigger] });
   const stats = statsQuery.data || null;
   const loading = statsQuery.loading && !stats;
   // No status: the request never reached the server (offline, or the browser's own
@@ -67,7 +70,7 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
   const fetchStats = statsQuery.refetch;
 
   const historyQuery = useApi(
-    `/api/stats/history?detail=1&period=${timePeriod}&currency=${displayCurrency}${gameFilter ? `&game=${gameFilter}` : ''}`,
+    `/api/stats/history?detail=1&period=${timePeriod}&currency=${displayCurrency}&${ofGame}`,
     null,
     { enabled: !!(stats && stats.summary.totalCards > 0), deps: [shownTrigger] }
   );
@@ -76,30 +79,19 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
   const timeline = readTimeline(historyQuery.data);
   const loadingHistory = historyQuery.loading && !historyQuery.data;
 
-  const renderGameTabs = () => {
-    // One game shown: "All" and that game are the same list, so there is nothing
-    // to switch between.
-    if (!showGamePicker()) return null;
-    return (
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1rem' }}>
-        <div className="sub-nav-tabs" style={{ margin: 0 }}>
-          {[['', t('dash.allGames')], ...gameOptions().map(g => [g.value, g.short])].map(([val, label]) => (
-            <button
-              key={val || 'all'}
-              type="button"
-              className={`sub-nav-tab ${gameFilter === val ? 'active' : ''}`}
-              style={{ padding: '0.35rem 0.85rem', fontSize: '0.75rem' }}
-              onClick={() => setGameFilter(val)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  };
+  // The games beside each other: in All games, and where the app's game has no cards,
+  // for the ones that do.
+  const nothingHere = !!stats && stats.summary.totalCards === 0;
+  const gamesQuery = useApi(
+    `/api/stats/games?currency=${displayCurrency}&games=${shownGames.join()}`,
+    null,
+    { enabled: !!stats && (!game || nothingHere), deps: [shownTrigger] }
+  );
+  const byGame = gamesQuery.data?.games || [];
+  const gamesTable = byGame.length > 0 && <GamesTable games={byGame} currency={gamesQuery.data.currency} />;
 
-  if (loading) {
+  // An empty game waits for the others' numbers: they decide what is said about it.
+  if (loading || (nothingHere && gamesQuery.loading && !gamesQuery.data)) {
     return <div className="spinner"></div>;
   }
 
@@ -112,12 +104,12 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
     );
   }
 
-  if (!stats || stats.summary.totalCards === 0) {
-    const isFiltered = Boolean(gameFilter);
-    const gameName = isFiltered ? gameLabel(gameFilter, true) : '';
+  if (!stats || nothingHere) {
+    // Said of the one game only when there are cards of another.
+    const isFiltered = byGame.length > 0;
+    const gameName = isFiltered ? gameLabel(game, true) : '';
     return (
-      <div>
-        {renderGameTabs()}
+      <div className="dashboard">
         <div className="glass-panel" style={{ textAlign: 'center', padding: '3rem 1.5rem', color: 'var(--text-secondary)' }}>
           <TrendingUp size={48} style={{ color: 'var(--accent-red)', marginBottom: '1.5rem', opacity: 0.8 }} />
           <h2 style={{ color: 'var(--text-strong)', marginBottom: '0.5rem' }}>
@@ -132,6 +124,7 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
             </div>
           </div>
         </div>
+        {gamesTable}
       </div>
     );
   }
@@ -163,10 +156,11 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
   // Gifts): a card of its own beside the unrealized gain, once anything is sold.
   const realized = summary.realized;
   const showRealized = !!realized && realized.sold > 0;
+  // In All games a card says which one it is of.
+  const ofWhichGame = (card) => !game && <b>{gameLabel(card.game, true)} • </b>;
 
   return (
     <div className="dashboard">
-      {renderGameTabs()}
       <PokemonMigrationNotice onNavigate={onNavigate} />
 
       {/* Metrics Summary Grid */}
@@ -254,6 +248,8 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
         </div>
       </div>
 
+      {!game && gamesTable}
+
       {/* Net Worth History Timeline Chart */}
       <div className="glass-panel" style={{ marginBottom: '1.5rem', padding: '1.5rem 1.75rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
@@ -298,8 +294,8 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1.5rem' }}>
             {/* Type Distribution Donut Chart */}
             <div className="glass-panel">
-              <h3 className="chart-title">{t(gameFilter === 'mtg' ? 'dash.colorDistribution' : gameFilter === 'riftbound' ? 'dash.domainDistribution' : 'dash.typeDistribution')}</h3>
-              {gameFilter === 'riftbound' && <RiotNotice style={{ margin: '0 0 0.5rem' }} />}
+              <h3 className="chart-title">{t(game === 'mtg' ? 'dash.colorDistribution' : game === 'riftbound' ? 'dash.domainDistribution' : 'dash.typeDistribution')}</h3>
+              {game === 'riftbound' && <RiotNotice style={{ margin: '0 0 0.5rem' }} />}
               <div className="chart-container" style={{ height: '220px' }}>
                 {typeChartData.length === 0 ? (
                   <div className="chart-empty">{t('dash.noTypeData')}</div>
@@ -360,7 +356,7 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
                       {getCardDisplayName(card.name, card.language, card.printed_name)}
                     </div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <span style={ellipsis}>{card.set_name} • {card.rarity}</span>
+                      <span style={ellipsis}>{ofWhichGame(card)}{card.set_name} • {card.rarity}</span>
                       {card.printing && card.printing !== 'Normal' && (
                         <span style={{ fontSize: '0.75rem', fontWeight: 800, padding: '1px 4px', borderRadius: '3px', flexShrink: 0, ...getPrintingBadgeStyle(card.printing) }}>
                           {getPrintingBadgeLabel(card.printing, t)}
@@ -400,7 +396,7 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
                         {getCardDisplayName(card.name, card.language, card.printed_name)}
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                        <span style={ellipsis}>{card.set_name} • #{card.number}</span>
+                        <span style={ellipsis}>{ofWhichGame(card)}{card.set_name} • #{card.number}</span>
                         {card.printing && card.printing !== 'Normal' && (
                           <span style={{ fontSize: '0.75rem', fontWeight: 800, padding: '1px 4px', borderRadius: '3px', flexShrink: 0, ...getPrintingBadgeStyle(card.printing) }}>
                             {getPrintingBadgeLabel(card.printing, t)}
@@ -424,8 +420,8 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
               <h3 className="chart-title">{t('dash.setProgress')}</h3>
               <div className="set-progress-grid" style={{ marginTop: '1rem' }}>
                 {setProgress.map((set, idx) => (
-                  // Opens the set's full card list, missing cards included. The game
-                  // goes along when one is picked; the Sets tab works it out otherwise.
+                  // Opens the set's full card list, missing cards included. In All
+                  // games the Sets tab works out which game it is of.
                   <div
                     key={idx}
                     className="set-progress-item dashboard-card-clickable"
@@ -433,8 +429,8 @@ function Dashboard({ active = true, statsTrigger, onNavigate, onOpenSet, setSele
                     tabIndex={0}
                     title={t('dash.openSet')}
                     style={{ cursor: 'pointer' }}
-                    onClick={() => onOpenSet && onOpenSet({ setId: set.setId, game: gameFilter || null })}
-                    onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && onOpenSet) { e.preventDefault(); onOpenSet({ setId: set.setId, game: gameFilter || null }); } }}
+                    onClick={() => onOpenSet && onOpenSet({ setId: set.setId, game: game || null })}
+                    onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && onOpenSet) { e.preventDefault(); onOpenSet({ setId: set.setId, game: game || null }); } }}
                   >
                     <div className="set-progress-header">
                       <span style={{ color: 'var(--text-strong)' }}>{set.setName}</span>

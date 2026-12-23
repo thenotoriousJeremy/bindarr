@@ -14,9 +14,14 @@ const languages = require('../utils/languages');
 const games = require('../utils/games');
 const { route } = require('../utils/route');
 
-// A ?game= the registry does not know matched no rows and read as an empty
-// collection; say it is wrong instead.
-const badGame = (game) => !!game && !games.isGame(game);
+// The games an answer is about: ?game= is one, ?games=a,b several (the ones the
+// reader has switched on), neither is every game. One the registry does not know
+// matched no rows and read as an empty collection: null, to say it is wrong instead.
+function gamesAsked(query) {
+  const asked = [...new Set(String(query.game || query.games || '').split(',').filter(Boolean))];
+  return asked.every(game => games.isGame(game)) ? asked : null;
+}
+const ofGames = (asked) => (asked.length ? ` AND cc.game IN (${asked.map(() => '?').join(', ')})` : '');
 
 const router = express.Router();
 
@@ -176,11 +181,10 @@ async function setCompletionProgress(rows) {
 
 // 7. Get Collection Statistics & Analytics
 router.get('/stats', route('Failed to compute statistics', async (req, res) => {
-  // Optional per-game view (e.g. only Pokémon or only MTG). Absent = all games.
-  const { game } = req.query;
-  if (badGame(game)) return res.status(400).json({ error: 'Invalid game' });
-  const gameFilter = game ? ` AND cc.game = ?` : '';
-  const statsParams = game ? [req.user.id, game] : [req.user.id];
+  const asked = gamesAsked(req.query);
+  if (!asked) return res.status(400).json({ error: 'Invalid game' });
+  const gameFilter = ofGames(asked);
+  const statsParams = [req.user.id, ...asked];
 
   // Every copy the user owns: the collection list, never the wishlist.
   const query = `
@@ -369,7 +373,7 @@ router.get('/stats', route('Failed to compute statistics', async (req, res) => {
   // the gain already made, beside the one above still on paper (utils/sales).
   // Sale prices are typed like purchase prices, so the amounts follow roi's rule;
   // how many copies were sold is a count, and always reported.
-  const sales = await realizedGains(req.user.id, { game: game || null });
+  const sales = await realizedGains(req.user.id, asked);
   const inTarget = unit === money.target;
   const realized = {
     sold: sales.sold,
@@ -449,10 +453,9 @@ const TIMELINE_POINTS = {
 // it was. With ?detail=1 it is { points, change, recordedSince } for the
 // Dashboard (utils/valueHistory.js valueTimeline).
 router.get('/stats/history', route('Failed to compute timeline history', async (req, res) => {
-  const { period = '30d', game } = req.query;
-  if (badGame(game)) return res.status(400).json({ error: 'Invalid game' });
-  const gameFilter = game ? ` AND cc.game = ?` : '';
-  const params = game ? [req.user.id, game] : [req.user.id];
+  const { period = '30d' } = req.query;
+  const asked = gamesAsked(req.query);
+  if (!asked) return res.status(400).json({ error: 'Invalid game' });
 
   // Every copy the user owns (not the wishlist), as /stats counts them.
   const query = `
@@ -461,9 +464,9 @@ router.get('/stats/history', route('Failed to compute timeline history', async (
            cc.price_currency
     FROM collection c
     JOIN card_cache cc ON c.card_id = cc.id
-    WHERE c.user_id = ? AND ${OWNED_SQL}${gameFilter}
+    WHERE c.user_id = ? AND ${OWNED_SQL}${ofGames(asked)}
   `;
-  const items = await db.all(query, params);
+  const items = await db.all(query, [req.user.id, ...asked]);
   // Same unit as /stats reports for the same rows, so the chart and the total
   // above it agree. Each item's history is in its card's current currency (the
   // filter below), so one conversion per point covers it.
@@ -558,18 +561,16 @@ router.get('/stats/history', route('Failed to compute timeline history', async (
 // Pair it with an API key (Settings -> API access): that credential is read-only
 // and does not expire, so an external tracker keeps working without a login.
 router.get('/stats/networth', route('Failed to compute net worth', async (req, res) => {
-  const { game } = req.query;
-  if (badGame(game)) return res.status(400).json({ error: 'Invalid game' });
-  const gameFilter = game ? ` AND cc.game = ?` : '';
-  const params = game ? [req.user.id, game] : [req.user.id];
+  const asked = gamesAsked(req.query);
+  if (!asked) return res.status(400).json({ error: 'Invalid game' });
 
   const rows = await db.all(`
     SELECT c.quantity, c.purchase_price, c.printing, c.market_value, c.condition, c.grader, c.proxy, cc.game, cc.price_currency,
            cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched
     FROM collection c
     JOIN card_cache cc ON c.card_id = cc.id
-    WHERE c.user_id = ? AND ${OWNED_SQL}${gameFilter}
-  `, params);
+    WHERE c.user_id = ? AND ${OWNED_SQL}${ofGames(asked)}
+  `, [req.user.id, ...asked]);
 
   const money = await reportingUnit(rows, req.query.currency);
   const { unit, toUnit } = money;
@@ -596,7 +597,7 @@ router.get('/stats/networth', route('Failed to compute net worth', async (req, r
   const gain = unit === money.target ? totalValue - totalSpent : null;
   // The realized side, under the same rule as `gain`: what the copies sold and not
   // taken back fetched (proceeds), less what they cost (utils/sales).
-  const sales = await realizedGains(req.user.id, { game: game || null });
+  const sales = await realizedGains(req.user.id, asked);
   res.json({
     // In `currency`: ?currency= (default USD) when the ECB rates cover every
     // currency present, else the one currency the collection is quoted in, else
@@ -625,6 +626,51 @@ router.get('/stats/networth', route('Failed to compute net worth', async (req, r
     currencies: [...money.currencies].sort(),
     asOf: new Date().toISOString(),
   });
+}));
+
+// 7d. The games beside each other, for the Dashboard while the app is in All games: how
+// many cards the collection has of each, what they are worth, how far prices moved that
+// in the last 30 days (null with no price recorded yet) and how many copies have no
+// place in storage. Most valuable first. Only games there are cards of.
+router.get('/stats/games', route('Failed to compare the games', async (req, res) => {
+  const asked = gamesAsked(req.query);
+  if (!asked) return res.status(400).json({ error: 'Invalid game' });
+
+  const rows = await db.all(`
+    SELECT c.quantity, c.added_at, c.printing, c.market_value, c.condition, c.grader, c.proxy, c.location_id,
+           cc.id as card_id, cc.game, cc.price_currency,
+           cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched
+    FROM collection c
+    JOIN card_cache cc ON c.card_id = cc.id
+    WHERE c.user_id = ? AND ${OWNED_SQL}${ofGames(asked)}
+  `, [req.user.id, ...asked]);
+
+  // One currency for all of them, or the values could not stand beside each other.
+  const { unit, toUnit, converted, fxDate } = await reportingUnit(rows, req.query.currency);
+  const valuation = valuationOf(req.user);
+  const now = Date.now();
+  const times = [now - 30 * 24 * 60 * 60 * 1000, now];
+  const history = await recordedPrices([...new Set(rows.map(row => row.card_id))], times);
+
+  const byGame = new Map();
+  for (const row of rows) {
+    const game = row.game || games.LEGACY_GAME;
+    if (!byGame.has(game)) byGame.set(game, []);
+    byGame.get(game).push(row);
+  }
+  const compared = [...byGame].map(([game, items]) => {
+    const { points, change, recordedSince } = valueTimeline({ items, history, times, valuation, toUnit, unit });
+    const copies = (list) => list.reduce((n, item) => n + (item.quantity || 1), 0);
+    return {
+      game,
+      cards: copies(items),
+      value: points[1].value,
+      change: recordedSince && change ? change.price : null,
+      unsorted: copies(items.filter(item => item.location_id == null)),
+    };
+  });
+  compared.sort((a, b) => (b.value || 0) - (a.value || 0) || b.cards - a.cards);
+  res.json({ games: compared, currency: unit, converted, fxDate });
 }));
 
 // Two windows, because two is all anyone can actually fill:

@@ -114,7 +114,7 @@ export default function ListDetail({ listId, active = true, statsTrigger, showTo
 
   // A list of one game puts the app in it; one of any game shows its cards of the app's.
   useAdoptGame(active, detail?.game || null, 'list');
-  const { shown, isOther, bar } = useMixedGames(detail?.items || NONE, gameOfItem, { one: detail?.game });
+  const { shown, isOther, bar } = useMixedGames(detail?.items || NONE, gameOfItem, { only: detail?.game });
 
   const loadDetail = async () => {
     const req = detailReq.current.begin();

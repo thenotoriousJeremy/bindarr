@@ -33,6 +33,7 @@ import { valuationOf, copyValueFrom, conditionFactor } from '../../../shared/cop
 import RiotNotice from './RiotNotice';
 import { isLandscape } from '../utils/riftbound';
 import { apiErrorText } from '../utils/apiError';
+import { gameOfCard, takesGame } from '../utils/games';
 import { LatestRequest, isAbortError } from '../utils/request';
 import { bulkResultText } from '../utils/bulkResult';
 import { localizedPreview, savedPrintingFields } from '../utils/inspectorCard';
@@ -1057,7 +1058,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
                 <select className="select-control" value={locationId} onChange={(e) => setLocationId(e.target.value)}>
                   {mixed.includes('location_id') && <option value={KEEP}>{t('stack.keepContainers')}</option>}
                   <option value="">{t('bulk.unassignedPile')}</option>
-                  {locations.map((loc) => (
+                  {locations.filter(loc => takesGame(loc, gameOfCard(card)) || String(loc.id) === String(locationId)).map((loc) => (
                     <option key={loc.id} value={loc.id}>{loc.name} ({loc.type})</option>
                   ))}
                 </select>

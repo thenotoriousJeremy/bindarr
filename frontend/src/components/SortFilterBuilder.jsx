@@ -233,6 +233,8 @@ export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {
           // prefixes the id ("mtg-mh3"): a rule on the prefixed one never matched.
           if (rule.field === 'set_id') options = setsList.map(s => (s.game === 'mtg' ? String(s.id).replace(/^mtg-/, '') : s.id));
         }
+        // What a rule already says is always one of them, such as a set of another game.
+        if (rule.value && options.length > 0 && !options.some(o => String(o) === String(rule.value))) options = [rule.value, ...options];
         
         return (
           <div key={rule.id} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap', background: 'rgba(0,0,0,0.1)', padding: '0.4rem', borderRadius: '4px', border: '1px solid var(--border-glass)' }}>

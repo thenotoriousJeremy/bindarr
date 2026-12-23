@@ -157,7 +157,7 @@ test('the item picker draws its items, filters and deck warning', async () => {
     idPrefix: 'transfer-offer',
     items: [card(1, { checked_out_qty: 1 }), card(2, { location_id: 4, location_name: 'Blue binder' }), { type: 'sealed', id: 9, product_name: 'Booster Bundle', is_trade: 0 }],
     selected: { 'card:1': { type: 'card', id: 1, quantity: 1 } },
-    filters: { query: '', game: '', type: 'all', location: '', sort: 'name-asc' },
+    filters: { query: '', type: 'all', location: '', sort: 'name-asc' },
     onPick: noop, onQuantity: noop, onFiltersChange: noop, onShowDetails: noop, onToggleSealedTrade: noop,
     locationOptions: [{ key: '4', label: 'Blue binder' }], emptyText: 'Nothing',
   });
@@ -172,7 +172,7 @@ test('the item picker draws its items, filters and deck warning', async () => {
   const marked = render(ItemPicker, {
     idPrefix: 'transfer-request', isRequest: true,
     items: [card(5, { grader: 'PSA', grade: 9, quantity: 1 })],
-    selected: {}, filters: { query: '', game: '', type: 'all', location: '', sort: 'name-asc' },
+    selected: {}, filters: { query: '', type: 'all', location: '', sort: 'name-asc' },
     onPick: noop, onQuantity: noop, onFiltersChange: noop, onShowDetails: noop, emptyText: 'Nothing',
   });
   assert.match(marked, /PSA 9/);
@@ -320,7 +320,7 @@ test('a picker over thousands of copies draws a screenful and says how many ther
   const html = render(ItemPicker, {
     idPrefix: 'offer', items, selected: { 'card:4999': { type: 'card', id: 4999, quantity: 1 } },
     onPick: noop, onQuantity: noop, onFiltersChange: noop, onShowDetails: noop,
-    filters: { query: '', game: '', type: 'all', location: '', sort: 'name-asc' },
+    filters: { query: '', type: 'all', location: '', sort: 'name-asc' },
   });
   const tiles = html.match(/<article /g).length;
   assert.ok(tiles > 0 && tiles < 20, `${tiles} tiles drawn`);

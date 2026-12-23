@@ -54,8 +54,9 @@ const SealedList = lazyWithReload(() => import('./components/SealedList'));
 const SetCompletion = lazyWithReload(() => import('./components/SetCompletion'));
 const FindPage = lazyWithReload(() => import('./components/FindPage'));
 
-// The tabs that are about no one game. The others start afresh when the game changes.
-const ANY_GAME_TABS = new Set(['notes', 'settings', 'admin']);
+// The tabs that stay as they are when the game changes: they are about no one game, or see
+// to it themselves (AddCards). The others start afresh.
+const ANY_GAME_TABS = new Set(['add-cards', 'notes', 'settings', 'admin']);
 
 // The header's Settings, Admin and log-out buttons share one look.
 const HEADER_BUTTON_STYLE = { padding: '0.4rem 0.5rem', borderRadius: 'var(--radius-sm)' };

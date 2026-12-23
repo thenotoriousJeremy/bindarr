@@ -2,7 +2,9 @@ import { Plus, X } from 'lucide-react';
 import { SortBuilder, FilterBuilder } from '../SortFilterBuilder';
 import PageColumnsSelect from '../PageColumnsSelect';
 import SortChoice from './SortChoice';
+import ContainerGame from './ContainerGame';
 import Modal from '../Modal';
+import { LEGACY_GAME } from '../../utils/games';
 import { useT } from '../../utils/i18n';
 import { fillParts } from '../../utils/translate';
 
@@ -46,14 +48,17 @@ export function CapacitySyncModal({ capacityUpdatePending, setCapacityUpdatePend
   );
 }
 
+// `cards` are the container's own, for how many a change of its game would send away.
 export default function ContainerSettingsModal({
-  selectedLoc, isBinderType, setsList, filterFieldOptions,
+  selectedLoc, cards, isBinderType, setsList, filterFieldOptions,
   nameDraft, setNameDraft, countDraft, setCountDraft, capacityDraft, setCapacityDraft,
   columnsDraft, setColumnsDraft, stackingDraft, setStackingDraft, fixedDraft, setFixedDraft,
-  sortDraft, setSortDraft, filterDraft, setFilterDraft,
+  sortDraft, setSortDraft, filterDraft, setFilterDraft, gameDraft, setGameDraft,
   setShowRulesModal, saveContainerSettings,
 }) {
   const { t } = useT();
+  const leaving = gameDraft === 'any' ? 0
+    : cards.reduce((n, c) => n + ((c.game || LEGACY_GAME) === gameDraft ? 0 : c.quantity || 1), 0);
   return (
     <Modal onClose={() => setShowRulesModal(false)} label={t('loc.containerSettings')} closeOnBackdrop={false}
       className="glass-panel" style={{ width: '400px', maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto', overscrollBehavior: 'contain', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem', background: 'var(--bg-secondary)' }}>
@@ -160,10 +165,10 @@ export default function ContainerSettingsModal({
                         {t('loc.fixedSlotsSet')}
                         <select className="select-control" value={row.set_id} onChange={(e) => update({ set_id: e.target.value })} style={{ fontSize: '0.75rem', padding: '0.3rem' }}>
                           <option value="">—</option>
-                          {/* A saved set the catalogue no longer lists still shows, rather than reading as unset. */}
+                          {/* A saved set that is not listed (another game's, or gone from the catalogue) still shows, rather than reading as unset. */}
                           {row.set_id && !setsList.some(s => s.id === row.set_id) && <option value={row.set_id}>{row.set_id}</option>}
                           {setsList
-                            .filter(s => !selectedLoc.game || selectedLoc.game === 'any' || s.game === selectedLoc.game || s.id === row.set_id)
+                            .filter(s => gameDraft === 'any' || s.game === gameDraft || s.id === row.set_id)
                             .map(s => <option key={s.id} value={s.id}>{s.name} ({s.ptcgo_code || s.id})</option>)}
                         </select>
                       </label>
@@ -215,6 +220,7 @@ export default function ContainerSettingsModal({
           </>
         )}
         <FilterBuilder value={filterDraft} onChange={setFilterDraft} setsList={setsList} fieldOptions={filterFieldOptions} />
+        <ContainerGame value={gameDraft} onChange={setGameDraft} leaving={leaving} />
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem' }}>
           <button className="btn btn-secondary" onClick={() => setShowRulesModal(false)}>{t('common.cancel')}</button>

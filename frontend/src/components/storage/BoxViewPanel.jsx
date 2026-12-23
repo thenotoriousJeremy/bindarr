@@ -8,7 +8,7 @@ import { useT } from '../../utils/i18n';
 // A box's row layout: the row picker and the row's menu,
 // the open row's coverflow, and the box map kept in step with it.
 export default function BoxViewPanel({
-  compartments, cardsByCompartment, selectedLoc, setsList,
+  compartments, cardsByCompartment, selectedLoc, setsList, fade,
   activeCompartmentId, setActiveCompartmentId, boxSeek, boxCursor, setBoxCursor, seekBox,
   handleAddCompartment, handleRenameCompartment,
   handleToggleCompartmentLock, openCompartmentRules,
@@ -69,6 +69,7 @@ export default function BoxViewPanel({
       <CompartmentView 
         compartment={activeComp}
         cards={cardsByCompartment.get(activeComp.id) || []}
+        fade={fade}
         locationType={selectedLoc.type}
         sortOrder={selectedLoc.sort_order}
         setsList={setsList}

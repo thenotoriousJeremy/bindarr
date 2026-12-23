@@ -1,19 +1,18 @@
 import { useState, useEffect, useRef } from 'react';
-import { SlidersHorizontal, Layers, Languages } from 'lucide-react';
-import { GAMES, enabledGames, setGameEnabled, gameOptions, defaultGame } from '../../utils/games';
+import { SlidersHorizontal, Languages } from 'lucide-react';
 import { CURRENCIES, getCurrency, setCurrency } from '../../utils/formatPrice';
 import { saveUiPrefs, storedPrefs } from '../../utils/uiPrefs';
 import { LOCALES, localeName, useT } from '../../utils/i18n';
 import { apiErrorText } from '../../utils/apiError';
 import { REPO_URL } from '../../utils/repo';
+import GameChoices from '../GameChoices';
 import NavTabsSettings from '../NavTabsSettings';
 
-// Language, nav bar, theme, currency and games, one block each below. theme and
-// shownGames belong to Settings, because other sections are drawn from them too.
-export default function PreferencesSection({ user, onUpdateUser, showToast, deviceMode, theme, setTheme, shownGames, setShownGames }) {
+// Language, nav bar, theme, currency and games, one block each below. theme belongs to
+// Settings, because the share links carry it too.
+export default function PreferencesSection({ user, onUpdateUser, showToast, deviceMode, theme, setTheme }) {
   const { locale, setLocale, t } = useT();
   const [currency, setCurrencyState] = useState(() => getCurrency());
-  const [defaultGameValue, setDefaultGameValue] = useState(() => defaultGame());
   // The newest stored user, for a save that answers after another change.
   const userRef = useRef(user);
   useEffect(() => { userRef.current = user; }, [user]);
@@ -134,75 +133,12 @@ export default function PreferencesSection({ user, onUpdateUser, showToast, devi
         </div>
       </div>
 
-      {/* Games shown. Hiding a game removes its tabs, filters and cards from
-          the UI; only offered while more than one game exists to hide. */}
+      {/* The games. Which of them the app opens in is not asked: the one used last. */}
       <div className="form-group" style={{ marginBottom: 0 }}>
-        <label>{t('prefs.gamesShown')}</label>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          {GAMES.map(({ value, label }) => {
-            const on = shownGames.includes(value);
-            const isLast = on && shownGames.length === 1;
-            return (
-              <label
-                key={value}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '0.6rem', margin: 0,
-                  background: 'rgba(255,255,255,0.01)', padding: '0.6rem 0.8rem',
-                  borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)',
-                  cursor: isLast ? 'not-allowed' : 'pointer', opacity: isLast ? 0.7 : 1,
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={on}
-                  disabled={isLast}
-                  onChange={(e) => {
-                    if (!setGameEnabled(value, e.target.checked)) {
-                      showToast(t('prefs.lastGameKept'));
-                      return;
-                    }
-                    const next = enabledGames();
-                    setShownGames(next);
-                    // A hidden game can't stay the default the other views open on.
-                    setDefaultGameValue(defaultGame());
-                    showToast(t(e.target.checked ? 'prefs.gameShown' : 'prefs.gameHidden', { game: label }));
-                    saveToAccount('hidden_games', 'shown_games');
-                  }}
-                  style={{ width: '16px', height: '16px', accentColor: 'var(--accent-red)' }}
-                />
-                <Layers size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-                <span style={{ fontSize: '0.9rem', color: 'var(--text-strong)', fontWeight: 600 }}>{label}</span>
-              </label>
-            );
-          })}
-        </div>
+        <label>{t('game.which')}</label>
+        <GameChoices user={user} onUpdateUser={onUpdateUser} showToast={showToast} />
         <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.4rem' }}>
-          {t('prefs.gamesShownHint')}
-        </div>
-      </div>
-
-      {/* Default game */}
-      <div className="form-group" style={{ marginBottom: 0 }}>
-        <label htmlFor="settings-default-game">{t('prefs.defaultGame')}</label>
-        <select
-          id="settings-default-game"
-          className="select-control"
-          value={defaultGameValue}
-          disabled={shownGames.length === 1}
-          onChange={(e) => {
-            const val = e.target.value;
-            setDefaultGameValue(val);
-            localStorage.setItem('default_game', val);
-            // Game names are brands, so they come from GAMES rather than the
-            // locale file — nobody translates "Magic: The Gathering".
-            showToast(t('prefs.defaultGameSet', { game: GAMES.find(g => g.value === val)?.label || val }));
-            saveToAccount('default_game');
-          }}
-        >
-          {gameOptions().map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
-        </select>
-        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.4rem' }}>
-          {t(shownGames.length === 1 ? 'prefs.defaultGameHintSingle' : 'prefs.defaultGameHint')}
+          {t('game.whichKept')}
         </div>
       </div>
     </div>

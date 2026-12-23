@@ -8,6 +8,7 @@ import {
   composerSaleRequest, locationOptions as listLocations, ownOfferItems, parseRecipient, pendingTransfers, sameUser,
 } from '../../utils/transferView';
 import { undoToast } from '../../utils/undo';
+import { useAdoptGame } from '../../utils/useAdoptGame';
 import { useStableCallback } from '../../utils/useStableCallback';
 import HistoricalTradeModal from './HistoricalTradeModal';
 import ItemDetailsModal from './ItemDetailsModal';
@@ -60,6 +61,7 @@ export default function TransferManager({
   const [detailItem, setDetailItem] = useState(null);
   const [pastTradeModal, setPastTradeModal] = useState(null);
   const [historyTarget, setHistoryTarget] = useState(null);
+  useAdoptGame(active && shownPage === 'new', composer.state.game, 'trade');
 
   const ownItems = useMemo(() => ownOfferItems(data.cards, data.sealed), [data.cards, data.sealed]);
   const ownItemsByKey = useMemo(() => new Map(ownItems.map(item => [`${item.type}:${item.id}`, item])), [ownItems]);
@@ -228,7 +230,7 @@ export default function TransferManager({
     }
     if (handledOffer.current !== request.requestId) return;
     if (item) {
-      composer.startOffer(type, type === 'sealed' ? item.id : item.entry_id);
+      composer.startOffer(type, type === 'sealed' ? item.id : item.entry_id, item.game);
       setError('');
       setActivePage('new');
     } else {
