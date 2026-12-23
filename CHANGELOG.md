@@ -6,15 +6,20 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+### Added
+- **A profile picture.** Add one on your profile or in the feed's settings, and friends see it next to your name, on other servers and phones too.
+- **A page for everybody on the feed.** Press any name or picture: a friend's, Jeremy's or your own, which has your posts.
+- **A switch that turns the feed off**, in Settings under Look. Nothing is posted or received, the tab goes, and Bindarr opens on Home. Your friends and posts are kept.
+
+### Changed
+- **Follow Jeremy is offered once**, in the setup wizard or on the feed while you have no friends, and not again.
+
 ## [2.0.0] - 2026-12-23
 
 ### Added
 - **A demo in the phone app.** **Try the demo** on the sign-in screen opens the whole app with sample cards, binders, decks and two sample friends, with no account or server. It's kept apart from a collection on the phone and deleted when you leave.
 - **Bindarr opens on the feed**, once you've turned Friends on, and its tab comes first. Home is the next one. Turn the Feed tab off in Settings and it opens on Home as before.
-- **A profile picture.** Add one on your profile or in the feed's settings, and friends see it next to your name, on other servers and phones too.
-- **A page for everybody on the feed.** Press any name or picture: a friend's, Jeremy's or your own, which has your posts.
-- **A switch that turns the feed off**, in Settings under Look. Nothing is posted or received, the tab goes, and Bindarr opens on Home. Your friends and posts are kept.
-- **Follow Jeremy**, who makes Bindarr, and see the cards Jeremy posts in your feed. It goes one way: Jeremy doesn't see yours. It's offered once, is off until you press it, and `FRIENDS_FOLLOW_URL=off` removes the button from a server.
+- **Follow Jeremy**, who makes Bindarr, and see the cards Jeremy posts in your feed. It goes one way: Jeremy doesn't see yours. Off until you press it, and `FRIENDS_FOLLOW_URL=off` removes the button from a server.
 - **A feed that starts with something to do.** Without friends yet, it lists the people on your server and offers Follow. Posts by one person on the same day are folded into one, older posts load as you scroll, and one button holds the five reactions.
 - **Friends in the setup wizard**: turn it on, choose your name, and follow or add somebody. It can be skipped.
 - **Up to 1,024 friends**, and posts are compressed before they're encrypted.
