@@ -1,90 +1,52 @@
-import { ChevronLeft, ChevronRight, Image as ImageIcon } from 'lucide-react';
+import { ArrowLeft, ArrowRight, MapPin } from 'lucide-react';
 import CompartmentView, { FocusedCardInfo } from '../CompartmentView';
 import { binderSpread } from '../../utils/cardOptions';
-import { displayName } from '../../utils/languages';
 import { useT } from '../../utils/i18n';
 import './BinderPageNav.css';
 
-// A binder's page layout: the page navigator above it (with the artwork
-// button), and the open page or spread with the focused card's details below.
-// Page index, handlers and drag state all belong to LocationManager.
+// A binder's page layout: the pages to turn to above it, and the open page or spread with
+// the focused card's details below. Page index, handlers and drag state all belong to
+// LocationManager. `single` shows one page at a time, a phone always does.
 
-export function BinderPageNav({ compartments, activePageIndex, setActivePageIndex, isMobile, selectedLoc, handleAddCompartment, artworkAvailable, setArtworkOpen }) {
+export function BinderPageNav({ compartments, activePageIndex, setActivePageIndex, single, located }) {
   const { t } = useT();
+  const total = compartments.length;
+  const index = Math.min(activePageIndex, total - 1);
+  // What is turned to at once: a page, or the two that face each other (page 1 has none).
+  const stops = [];
+  for (let i = 0; i < total; i += single || i === 0 ? 1 : 2) stops.push(i);
+  const at = Math.max(0, stops.findLastIndex(i => i <= index));
+  const text = (i) => {
+    const pages = [i, ...(!single && i > 0 && i + 1 < total ? [i + 1] : [])];
+    const names = pages.map(n => compartments[n].label).filter(Boolean).join(', ');
+    const place = t(pages.length > 1 ? 'places.turnPages' : 'places.turnPage', { a: i + 1, b: i + 2, total });
+    return names ? `${place}: ${names}` : place;
+  };
   return (
     <div className="binder-page-nav">
-      <button
-        type="button"
-        className="btn btn-secondary"
-        disabled={activePageIndex <= 0}
-        onClick={() => setActivePageIndex(prev => {
-          if (isMobile) return Math.max(0, prev - 1);
-          const { spread } = binderSpread(prev);
-          return spread <= 1 ? 0 : (spread - 1) * 2 - 1;
-        })}
-        aria-label={t('loc.prev')}
-      >
-        {isMobile ? <ChevronLeft size={18} aria-hidden="true" /> : t('loc.prev')}
-      </button>
-      <select
-        className="select-control"
-        value={activePageIndex}
-        onChange={(e) => {
-          if (e.target.value === '__add_new__') {
-            handleAddCompartment();
-          } else {
-            setActivePageIndex(parseInt(e.target.value, 10));
-          }
-        }}
-      >
-        {compartments.map((c, idx) => (
-          <option key={c.id} value={idx}>
-            {c.display_label || t('loc.pageName', { number: idx + 1 })} ({idx + 1}/{compartments.length})
-          </option>
-        ))}
-        <option value="__add_new__" disabled={!!selectedLoc.locked}>+ {t('loc.addPage')}</option>
+      <button type="button" className="btn btn-secondary btn-icon-only" disabled={at <= 0} onClick={() => setActivePageIndex(stops[at - 1])} aria-label={t('places.pageBack')}><ArrowLeft size={18} aria-hidden="true" /></button>
+      <select className="select-control" value={stops[at]} onChange={(e) => setActivePageIndex(Number(e.target.value))} aria-label={t('places.turnTo')}>
+        {stops.map(i => <option key={compartments[i].id} value={i}>{text(i)}</option>)}
       </select>
-      <button
-        type="button"
-        className="btn btn-secondary"
-        disabled={isMobile
-          ? activePageIndex >= compartments.length - 1
-          : binderSpread(activePageIndex).spread * 2 + 1 >= compartments.length}
-        onClick={() => setActivePageIndex(prev => {
-          // Next spread's left page — the opening spread has none, so
-          // stepping off page 1 lands on page 2.
-          const next = isMobile ? prev + 1 : binderSpread(prev).spread * 2 + 1;
-          return next < compartments.length ? next : prev;
-        })}
-        aria-label={t('loc.next')}
-      >
-        {isMobile ? <ChevronRight size={18} aria-hidden="true" /> : t('loc.next')}
-      </button>
-      {artworkAvailable && <button
-        type="button"
-        className="btn btn-secondary"
-        onClick={() => setArtworkOpen(true)}
-        title={t('binderArt.title')}
-      >
-        <ImageIcon size={14} /> {t('binderArt.open')}
-      </button>}
+      <button type="button" className="btn btn-secondary btn-icon-only" disabled={at >= stops.length - 1} onClick={() => setActivePageIndex(stops[at + 1])} aria-label={t('places.pageOn')}><ArrowRight size={18} aria-hidden="true" /></button>
+      {located && <p className="binder-located"><MapPin size={18} aria-hidden="true" /> {located}</p>}
     </div>
   );
 }
 
 export default function BinderViewPanel({
   compartments, cardsByCompartment, cardsInActiveLocation, selectedLoc, locations, setsList, fade,
-  isMobile, activePageIndex, handleTouchStart, handleTouchEnd,
+  single, activePageIndex, handleTouchStart, handleTouchEnd,
   handleAddCompartment, handleReorderCompartment, handleMoveCompartmentToBinder, handleRenameCompartment,
   handleSetCapacity, handleRemoveCompartment, handleToggleCompartmentLock, openCompartmentRules,
   openCard, handleDeleteCard, handleMoveCard,
-  currentRecSpot, recCard, focusEntryId, storage,
+  focusEntryId, storage, keptPockets, onKeptCard,
   moveMode, pickedEntryId, handlePickCard, handlePlaceSlot, dndEnabled,
   binderActiveEntryId, setBinderActiveEntryId, artByPage,
 }) {
   const { t } = useT();
   if (compartments.length === 0) return null;
-  const pageProps = (c, i) => ({
+  const pageProps = (c) => ({
     compartment: c,
     cards: cardsByCompartment.get(c.id) || [],
     fade,
@@ -92,7 +54,7 @@ export default function BinderViewPanel({
     pageColumns: selectedLoc.page_columns,
     sortOrder: selectedLoc.sort_order,
     setsList,
-    canRemove: i === compartments.length - 1 && compartments.length > 1 && (cardsByCompartment.get(c.id) || []).length === 0,
+    canRemove: compartments.length > 1,
     moveTargets: compartments,
     moveTargetLocations: locations.filter(loc => loc.id !== selectedLoc.id && loc.type === 'Binder' && !loc.locked),
     reorderTargets: compartments.filter(page => page.id !== c.id),
@@ -109,13 +71,8 @@ export default function BinderViewPanel({
     onCardClick: openCard,
     onDeleteCard: handleDeleteCard,
     onMoveCard: handleMoveCard,
-    recommendedSpot: currentRecSpot && currentRecSpot.compartment_id === c.id ? {
-      index: Math.floor(currentRecSpot.position / 1000) - 1,
-      image_url: recCard?.image_url,
-      name: recCard ? displayName(recCard) : undefined,
-      set_name: recCard?.set_name,
-      card: recCard
-    } : null,
+    keptPockets: keptPockets.get(c.id) || null,
+    onKeptCard,
     focusEntryId,
     selectMode: storage.selectMode,
     selectedIds: storage.selectedIds,
@@ -134,19 +91,19 @@ export default function BinderViewPanel({
   });
 
   let binderPages;
-  if (isMobile) {
+  if (single) {
     const targetIdx = Math.min(activePageIndex, compartments.length - 1);
     const activePage = compartments[targetIdx];
     if (!activePage) return null;
     binderPages = (
       <div
-        className="binder-page-container"
+        className="binder-page-container is-single"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         style={{ touchAction: 'pan-y' }}
       >
-        <div className="binder-page-left" style={{ width: '100%' }}>
-          <CompartmentView {...pageProps(activePage, targetIdx)} locationType={selectedLoc.type} />
+        <div className="glass-panel binder-page-left">
+          <CompartmentView {...pageProps(activePage)} locationType={selectedLoc.type} />
         </div>
       </div>
     );
@@ -155,17 +112,15 @@ export default function BinderViewPanel({
     const left = leftIdx >= 0 ? compartments[leftIdx] : null;
     const right = compartments[rightIdx];
 
-    // The missing half of an opening or closing spread still holds
-    // its side of the binder, so the page that is there stays on
-    // its own side of the spine instead of sliding across it.
+    // The missing half of an opening or closing spread keeps its side, so the page that
+    // is there stays on its own.
     binderPages = (
       <div className="binder-page-container">
-        <div className="binder-page-left">
-          {left && <CompartmentView {...pageProps(left, leftIdx)} locationType={selectedLoc.type} />}
+        <div className={left ? 'glass-panel binder-page-left' : 'binder-no-page'}>
+          {left && <CompartmentView {...pageProps(left)} locationType={selectedLoc.type} />}
         </div>
-        <div className="binder-spine" />
-        <div className="binder-page-right">
-          {right && <CompartmentView {...pageProps(right, rightIdx)} locationType={selectedLoc.type} />}
+        <div className={right ? 'glass-panel binder-page-right' : 'binder-no-page'}>
+          {right && <CompartmentView {...pageProps(right)} locationType={selectedLoc.type} />}
         </div>
       </div>
     );

@@ -198,7 +198,8 @@ const KNOWN_OPTIONS = {
   color_identity: ['W', 'U', 'B', 'R', 'G', 'Colorless']
 };
 
-export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {} }) {
+// `bare` leaves out its own heading, for a form that has one.
+export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {}, bare = false }) {
   const { t } = useT();
   const rules = withIds(value);
 
@@ -215,11 +216,11 @@ export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', borderTop: '1px solid var(--border-glass)', paddingTop: '1rem' }}>
-      <label style={{ fontSize: '0.75rem', fontWeight: 'bold' }}>{t('filter.title')}</label>
-      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{t('filter.hint')}</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', ...(bare ? {} : { borderTop: '1px solid var(--border-glass)', paddingTop: '1rem' }) }}>
+      {!bare && <label style={{ fontSize: '0.75rem', fontWeight: 'bold' }}>{t('filter.title')}</label>}
+      {!bare && <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{t('filter.hint')}</span>}
 
-      {rules.length === 0 && (
+      {!bare && rules.length === 0 && (
         <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontStyle: 'italic', padding: '0.5rem 0' }}>
           {t('filter.noRules')}
         </div>

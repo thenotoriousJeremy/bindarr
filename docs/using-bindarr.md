@@ -180,34 +180,45 @@ Nothing goes in until you have seen what was found: how many cards, how many cam
 
 ## Decks
 
-**Decks → Create Deck** starts an empty deck, or **Quick Import Decklist** reads a pasted list or a ManaBox export. Decks are built from cards you own and checked against the format's rules: size, copy limits, Commander colour identity, and each game's own rules. A Magic list can keep tokens, which don't count toward the deck.
+**Decks** shows each deck with three of its cards, its value and where it stands, from what you own: **Ready to play** (with where it is kept, if it is all in one place), how many cards it is short (**Want them** puts them on your wishlist), **Not finished**, or **Out since** a date, with **It's back**. **Find or sort** searches them and filters by that status.
 
-**Sideboards.** Magic, Yu-Gi-Oh! (its Side Deck), Star Wars: Unlimited and Riftbound decks have a **Sideboard** under the main list, with its own count ("60 + 15"). The arrow beside a card moves one copy between the deck and the sideboard, and **Add to: Main deck | Sideboard** picks where a new card goes. The sideboard never counts toward the deck's size or its charts, but copy limits count both together. Deck Health warns when a sideboard is over its format's limit: 15 in Magic constructed, 15 in Yu-Gi-Oh!, 10 in Star Wars: Unlimited Premier and Riftbound Constructed. A Commander or Brawl deck's sideboard holds only its companion. Casual formats have no limit, and games without sideboards don't offer one.
+**New deck** asks for a name, the rules and the size, and starts from nothing, a pasted list or a ready-made deck. **Paste a list** reads a plain list or a ManaBox export and says, before the deck is made, how many of its cards you have, which are missing and about what they cost, and can put those on your wishlist.
+
+In a deck, **Find a card** looks through your own cards (turn **Only mine** off to search every card) and **Put in** adds to the board that is open. Decks are checked against the format's rules: size, copy limits, Commander colour identity, and each game's own rules; **Is it ready?** lists what is wrong. A Magic list can keep tokens, which don't count toward the deck. The deck's menu has its name, rules and size, its cover card and label, **Any printing counts**, where its cards are, pasting a list into it, adding the whole deck to your collection, copying it and deleting it.
+
+**Sideboards.** Magic, Yu-Gi-Oh! (its Side Deck), Star Wars: Unlimited and Riftbound decks have a **Sideboard** under the main list, with its own count ("60 + 15"). A card's menu moves one copy between the deck and the sideboard, and new cards go to whichever of the two is open. The sideboard never counts toward the deck's size or its charts, but copy limits count both together. **Is it ready?** warns when a sideboard is over its format's limit: 15 in Magic constructed, 15 in Yu-Gi-Oh!, 10 in Star Wars: Unlimited Premier and Riftbound Constructed. A Commander or Brawl deck's sideboard holds only its companion. Casual formats have no limit, and games without sideboards don't offer one.
 
 Imported lists keep their sideboard. Bindarr reads `Sideboard`, `//SIDEBOARD`, `[SIDEBOARD]`, `SIDEBOARD:` and `Sideboard (15)` headings, MTGO's `SB: 2 Card` lines, Archidekt's `[Sideboard]` tags, and MTG Arena's `Deck`, `Commander` and `Companion` headings. A blank line alone doesn't start a sideboard, and a Maybeboard is left out of the deck. Exports write the sideboard as its own section after a blank line, the way MTG Arena, Moxfield and MTGO read it back.
 
-**Check Out for Play** reserves a deck's cards, its sideboard's included. A copy that another checked-out deck holds is flagged with that deck's name. The missing list and **Add to collection** count the sideboard too.
+**Take it out** lists a deck's cards, its sideboard's included, by the binder or box they are in; tick them off and press **I have it all** to hold those copies for the deck. **It's back** gives the same list to put them away. A copy that another deck holds is flagged with that deck's name. The missing cards and **Add to collection** count the sideboard too.
 
 ## Binders and boxes
 
-Create containers in **Storage**: binders by page and pocket (up to 12 pockets per page), boxes by row and divider. A new binder keeps each card in its pocket; a new box sorts by name.
+**Storage** shows every binder and box: how full it is, what it is worth and how it is kept. Press one to open it. **New binder or box** makes another: what it is, its name and size, how it stays sorted and what goes in it, on one form. A new binder keeps each card in its pocket.
 
-- **One game or several:** a new container takes only cards of the game you're in. **Let other games in**, when you create it or later in **Container Settings**, opens it to all of them; cards of the other games are faint in it then, and each keeps its place.
-- **Pockets or sorting:** a binder either keeps each card in its pocket or sorts automatically. Keeping pockets (what new binders do): a new card takes the next empty pocket, and nothing already filed moves. Sorting: cards stay in the order you choose, so a new card can move others to another pocket. Choose when you create the binder, or later in **Container Settings**; binders made before this choice stay as they were.
-- **Arrange by hand:** in a binder that keeps pockets, drag cards from Unsorted into pockets, between pockets (an occupied pocket swaps), or back to Unsorted. On a phone, turn on **Arrange** and tap the card, then the pocket.
-- **File cards:** one button on the Unsorted list files into the open container. It says how many cards and where, then either shows you where each card goes, one at a time, or files them all at once, and remembers which you chose.
+- **Put them away:** cards in no container are counted at the top. **Put them away** goes through them one at a time and shows the page and pocket, or the row and the cards on either side. Press **It's in** once the card is there, **Skip**, or **Put it somewhere else**. **Put all away at once** files the rest without asking, and can be undone. **Look through them** lists them instead.
+- **A binder** opens two pages at a time, or one: **Binder menu** has that, all cards at once, its settings, artwork and lock. In a binder that keeps a pocket for each number of a set, an empty pocket says which card it waits for.
+- **A box** shows every row as a strip, colored by type, with its sets marked. Press a set, or drag along a row, and its cards are below, side by side. **Box menu** has **Flip through**, to go through them as you would in the box.
+
+- **One game or several:** a new container takes only cards of the game you're in. **Let other games in**, when you create it or later in **Settings**, in its menu, opens it to all of them; cards of the other games are faint in it then, and each keeps its place.
+- **Pockets or sorting:** a binder either keeps each card in its pocket or sorts automatically. Keeping pockets (what new binders do): a new card takes the next empty pocket, and nothing already filed moves. Sorting: cards stay in the order you choose, so a new card can move others to another pocket. Choose when you create the binder, or later in **Settings**, in its menu; binders made before this choice stay as they were.
+- **Arrange by hand:** in a binder that keeps pockets, press **Arrange**, then drag cards that aren't put away into pockets, between pockets (an occupied pocket swaps), or back out. On a phone, tap the card, then the pocket.
+- **Into this one:** **Not put away**, on an open container, lists those cards beside it. **Put them away** there files the ones that fit into this container, one at a time or all at once, and remembers which you chose.
 - **Pages and rows:** the menu button on a binder page or box row holds what you can do to it: add pages beside it, rename it, choose which cards go in it, change its size, lock it, move or remove it. A small lock marks a locked page.
-- **Import a box from ManaBox:** the upload button beside **Create Container** turns a ManaBox `.txt` export into a box, filing the cards you already have in Unsorted.
+- **Import a box from ManaBox:** **Import from ManaBox** turns a ManaBox `.txt` export into a box, filing the cards you have that aren't put away.
 - **Binder artwork:** open a page and choose **Artwork** to lay your own picture across its pockets. **Print** produces the inserts at real size, with cut marks. Print at 100% with *Fit to page* off, and check the 50 mm test line.
 
 Deleted cards stay in the **Trash**, at the side of Cards, for 30 days, and restoring one puts it back in its old pocket.
 
 ## Sealed product
 
-**Sealed** tracks purchases unit by unit, so opening one box doesn't mark its twin as opened.
+**Sealed** tracks purchases unit by unit, so opening one box doesn't mark its twin as opened. The list shows each purchase with what is still sealed, what you paid, what one is worth now and the difference. **Filter** searches and narrows it, and switches between the table and pictures; **Select** (or a long press) shares several at once. A purchase has a page of its own.
 
-- **Recipes** list a product's guaranteed contents. They're shared across the server, and only their creator or an admin can edit them. Opening a unit adds its recipe's cards to your collection, linked to that unit.
-- **Sharing:** a purchase can be made available to every account. The first person to open a unit claims it and gets its contents.
+- **Open one:** a product with a list of contents adds its cards. Anything else opens the scanner, and the cards you add there are recorded as out of that box, with its price shared over them. **Stop**, or leaving the scanner, ends that. **Link cards** does the same for cards you already have, by value or evenly.
+- **Sell one** records a sale of a sealed unit under **Trades**.
+- **What's in one** lists the cards always in a product and the products inside it. The list is shared across the server, and only its creator or an admin can edit it.
+- **Came out of** says a purchase was inside an opened unit of another, whose price is then shared with it.
+- **Sharing:** with **Anyone here can open one**, the first person to open a unit claims it and gets its contents.
 - **Value:** market value is tracked separately from what you paid, and only unopened units count toward it. Catalog-linked products can refresh their value from TCGplayer data.
 - **Currency:** what you paid and a value you typed are shown in your chosen currency (**Settings**) as they are, never converted. A value refreshed from TCGplayer is in US dollars and is converted at the day's rate; without a rate it stays in dollars, and the total lists the two amounts instead of adding them.
 

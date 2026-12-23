@@ -91,10 +91,10 @@ test('the view toggle names each view, marks the current one and follows the the
 // useApi reports `loading` only once its effect has started, so a view that
 // read it would paint "nothing here yet" first.
 test('the Sealed tab paints Loading, not its empty state, before its first answer', async () => {
-  const { default: SealedList } = await vite.ssrLoadModule('/src/components/SealedList.jsx');
-  const html = renderToString(h(SealedList, { showToast: noop, active: true, statsTrigger: 0 }));
+  const { default: SealedPage } = await vite.ssrLoadModule('/src/components/sealed/SealedPage.jsx');
+  const html = renderToString(h(SealedPage, { showToast: noop, active: true, statsTrigger: 0 }));
   assert.match(html, />Loading</);
-  assert.doesNotMatch(html, /No sealed products yet/);
+  assert.doesNotMatch(html, /Nothing sealed/);
 });
 
 test('the table prices one copy, and each cell and card can be reached by key', async () => {

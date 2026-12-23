@@ -16,7 +16,7 @@ export async function load(url, context, next) {
 }`;
 register('data:text/javascript,' + encodeURIComponent(jsonAsModule), import.meta.url);
 
-const { stripColorKey, stripRarityKey, stripRuns, stripGradient, stripTabs } = await import('./boxStrip.js');
+const { stripColorKey, stripRarityKey, stripRuns, stripGradient, stripTabs, rowSections, shelfTiles } = await import('./boxStrip.js');
 
 const mtg = (color_identity, rarity = 'common') => ({ game: 'mtg', supertype: 'MTG', color_identity, rarity, name: 'Card' });
 
@@ -86,4 +86,19 @@ test('tabs sit at the dividers, top level labelled and deeper ones as ticks', ()
 
 test('a custom-order row has no tabs', () => {
   assert.deepEqual(stripTabs([mtg(['W']), mtg(['U'])], 'custom'), []);
+});
+
+test('a row is shown one divider at a time, whole when nothing divides it', () => {
+  const cards = [{ set_name: 'Base' }, { set_name: 'Base' }, { set_name: 'Jungle' }];
+  assert.deepEqual(rowSections(cards, '[{"by":"set","dir":"asc","divider":true}]'), [
+    { start: 0, end: 2, label: 'Base', count: 2 }, { start: 2, end: 3, label: 'Jungle', count: 1 },
+  ]);
+  assert.deepEqual(rowSections(cards, 'custom'), [{ start: 0, end: 3, label: null, count: 3 }]);
+  assert.deepEqual(rowSections([], 'custom'), []);
+});
+
+test('the same card several times over is one tile, unless something stands between', () => {
+  const a = { card_id: 'a', printing: 'Normal' };
+  const tiles = shelfTiles([a, { ...a }, null, { ...a }, { ...a, printing: 'Holofoil' }]);
+  assert.deepEqual(tiles.map(t => [t.slot, t.cards.length]), [[0, 2], [3, 1], [4, 1]]);
 });

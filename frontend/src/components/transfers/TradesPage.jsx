@@ -250,7 +250,7 @@ function TradesPage({
     }
     if (handledOffer.current !== request.requestId) return;
     if (item) {
-      composer.startOffer(type, type === 'sealed' ? item.id : item.entry_id, item.game);
+      composer.startOffer(type, type === 'sealed' ? item.id : item.entry_id, item.game, request.sale ? 'sale' : 'trade');
       setError('');
       setTabParam('trades', 'new');
     } else {

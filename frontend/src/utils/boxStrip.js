@@ -79,3 +79,29 @@ export function stripTabs(slots, sortOrder, setsList = []) {
   });
   return tabs;
 }
+
+// A row's cards as what its tabs name: one section per tab, or the whole row where
+// nothing divides it. [{ start, end, label, count }], `label` null for an unnamed one.
+export function rowSections(cards, sortOrder, setsList = []) {
+  if (!cards.length) return [];
+  const tabs = stripTabs(cards, sortOrder, setsList).filter(tab => tab.depth === 0);
+  const sections = tabs.map(({ index, end, label, count }) => ({ start: index, end, label, count }));
+  const from = tabs.length ? tabs[0].index : cards.length;
+  if (from > 0) sections.unshift({ start: 0, end: from, label: null, count: cards.slice(0, from).filter(Boolean).length });
+  return sections;
+}
+
+// Cards beside each other that are the same card in the same finish and state, as one
+// tile: [{ card, slot, cards }], `slot` the first one's 0-based place in the row.
+export function shelfTiles(cards, start = 0, end = cards.length) {
+  const tiles = [];
+  for (let slot = start; slot < end; slot++) {
+    const card = cards[slot];
+    if (!card) continue;
+    const same = [card.card_id ?? card.id, card.printing, card.language, card.condition, card.grader].join('|');
+    const last = tiles[tiles.length - 1];
+    if (last && last.same === same && last.slot + last.cards.length === slot) last.cards.push(card);
+    else tiles.push({ card, slot, cards: [card], same });
+  }
+  return tiles;
+}

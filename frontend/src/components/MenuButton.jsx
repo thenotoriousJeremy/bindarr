@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Check } from 'lucide-react';
 import { menuKeyTarget } from '../utils/menuKeys';
 import './MenuButton.css';
 
@@ -15,7 +16,9 @@ import './MenuButton.css';
 // panel with a backdrop-filter would clip a popup drawn inside it. It opens
 // downward unless there is more room above.
 //
-// `groups` is [{ label?, items: [{ key, label, Icon, onSelect, disabled, title, danger }] }].
+// `groups` is [{ label?, items: [{ key, label, hint, Icon, onSelect, disabled, title, danger, checked }] }].
+// `hint` is a second line that says what the action does; `checked` makes it one of
+// several choices, the one in use marked.
 export default function MenuButton({
   label, title = label, groups, note, buttonClassName, disabled, children,
   menuClassName = 'kebab-dropdown', itemClassName = 'kebab-item', iconSize = 14,
@@ -26,7 +29,7 @@ export default function MenuButton({
   const fromEnd = useRef(false);
   const menuId = `${useId()}-menu`;
 
-  const entries = () => [...(menuRef.current?.querySelectorAll('[role="menuitem"]:not(:disabled)') || [])];
+  const entries = () => [...(menuRef.current?.querySelectorAll('[role^="menuitem"]:not(:disabled)') || [])];
 
   const openMenu = (last = false) => {
     fromEnd.current = last;
@@ -120,11 +123,12 @@ export default function MenuButton({
           {groups.map((group, g) => (
             <div key={group.label || g} role="group" aria-label={group.label} className="menu-group">
               {group.label && <div className="menu-group-title" aria-hidden="true">{group.label}</div>}
-              {group.items.map(({ key, label: itemLabel, Icon, onSelect, disabled, title: itemTitle, danger }) => (
+              {group.items.map(({ key, label: itemLabel, hint, checked, Icon, onSelect, disabled, title: itemTitle, danger }) => (
                 <button
                   key={key}
                   type="button"
-                  role="menuitem"
+                  role={checked === undefined ? 'menuitem' : 'menuitemradio'}
+                  aria-checked={checked}
                   tabIndex={-1}
                   className={`${itemClassName}${danger ? ' menu-item-danger' : ''}`}
                   disabled={disabled}
@@ -132,7 +136,8 @@ export default function MenuButton({
                   onClick={() => { close(true); onSelect(); }}
                 >
                   {Icon && <Icon size={iconSize} aria-hidden="true" />}
-                  <span>{itemLabel}</span>
+                  <span>{itemLabel}{hint && <small>{hint}</small>}</span>
+                  {checked && <Check size={iconSize} aria-hidden="true" />}
                 </button>
               ))}
             </div>

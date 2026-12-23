@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useDroppable, useDraggable } from '@dnd-kit/core';
+import { Plus } from 'lucide-react';
 import { getPrintingBadgeStyle, getPrintingBadgeLabel, getFoilOverlayClass } from '../utils/cardPrinting';
 import { getCardRarityBorder, getRarityBadgeLabel, getRarityBadgeStyle } from '../utils/cardRarity';
 import { priceText } from '../utils/formatPrice';
@@ -18,7 +19,7 @@ import { useT } from '../utils/i18n';
 const infoChipStyle = { fontSize: '0.6rem', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', background: 'var(--surface-2)', color: 'var(--text-secondary)', whiteSpace: 'nowrap' };
 
 // A binder pocket that accepts a dragged card. Two components, not one with a
-// conditional hook: CompartmentView also renders inside CheckoutWizardModal,
+// conditional hook: CompartmentView also renders inside deck/DeckOut,
 // which has no DndContext above it, so the hook must not mount there at all.
 function ActiveDroppable({ dropId, dropData, style, children, ...divProps }) {
   const { setNodeRef, isOver } = useDroppable({ id: dropId, data: dropData });
@@ -74,6 +75,14 @@ function DroppablePocket({ enabled, dropId, dropData, dragId, dragCard, children
   return <ActiveDroppable dropId={dropId} dropData={dropData} {...divProps}>{children}</ActiveDroppable>;
 }
 
+// An empty pocket kept for one card: its number and name, and a way to it.
+function KeptPocket({ number, card, onOpen }) {
+  const says = <>{card && <Plus size={16} aria-hidden="true" />}<b>#{String(number).padStart(3, '0')}</b>{card && <span>{displayName(card)}</span>}</>;
+  return card && onOpen
+    ? <button type="button" className="pocket-kept" onClick={() => onOpen(card)}>{says}</button>
+    : <span className="pocket-kept">{says}</span>;
+}
+
 function PrintingBadge({ printing }) {
   const { t } = useT();
   if (!printing || printing === 'Normal') return null;
@@ -98,7 +107,6 @@ export function FocusedCardInfo({ card, slotNumber, moveSelect = null }) {
   if (!card) return null;
   const isEmpty = !!card.__empty;
   const isDivider = !!card.__divider;
-  const isGhost = !!card.__ghost;
 
   return (
     <div className="focused-card-info-panel" style={{ marginTop: '0.5rem', height: '96px', overflow: 'hidden' }}>
@@ -106,16 +114,16 @@ export function FocusedCardInfo({ card, slotNumber, moveSelect = null }) {
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
           <div style={{ minWidth: 0 }}>
             <strong style={{ fontSize: '0.85rem' }}>
-              #{slotNumber || 1} | {isEmpty ? t('compartment.emptySlot') : isDivider ? (card.label || t('compartment.divider')) : isGhost ? t('compartment.recommendedSpot') : displayName(card)}
+              #{slotNumber || 1} | {isEmpty ? t('compartment.emptySlot') : isDivider ? (card.label || t('compartment.divider')) : displayName(card)}
             </strong>
             <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
-              {isEmpty ? t('compartment.emptySlotHint') : isDivider ? t('compartment.dividerHint') : isGhost ? t('compartment.ghostHint') : `${card.set_name || ''} ${card.number ? `• #${card.number}` : ''}`}
+              {isEmpty ? t('compartment.emptySlotHint') : isDivider ? t('compartment.dividerHint') : `${card.set_name || ''} ${card.number ? `• #${card.number}` : ''}`}
             </div>
           </div>
           {moveSelect}
         </div>
 
-        {!isEmpty && !isDivider && !isGhost && (
+        {!isEmpty && !isDivider && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
             {card.rarity && (
               <span style={{ fontSize: '0.6rem', fontWeight: 800, padding: '2px 6px', borderRadius: '4px', textTransform: 'uppercase', letterSpacing: '0.03em', ...getRarityBadgeStyle(card.rarity) }}>
@@ -186,7 +194,6 @@ export default function CompartmentView({
   onMoveCard = null,
   moveTargets = [],
   canRemove = false,
-  recommendedSpot = null,
   focusEntryId = null,
 
   // Multi-select (optional; enabled when onCardLongPress is provided)
@@ -229,6 +236,10 @@ export default function CompartmentView({
   // { src, style } for the pockets that show a picture. A card filed in such a
   // pocket still shows as the card; only an empty pocket shows the artwork.
   artPockets = null,
+  // The cards a binder's empty pockets are kept for (utils/keptPockets): Map of 0-based
+  // pocket to { number, card }, and what pressing one does (onKeptCard(card)).
+  keptPockets = null,
+  onKeptCard = null,
   // How much of a card shows, 0 to 1: one of another game than the app's is faint, and
   // comes forward while it is the one picked.
   fade = null
@@ -260,22 +271,9 @@ export default function CompartmentView({
   };
   const selectedOutline = { outline: '3px solid var(--accent-blue)', outlineOffset: '1px' };
 
-  const recIdx = recommendedSpot ? recommendedSpot.index : -1;
-  const cardsWithGhost = [...cards];
-  if (recIdx >= 0) {
-    while (cardsWithGhost.length < recIdx) cardsWithGhost.push(null);
-    cardsWithGhost.splice(recIdx, 0, {
-      __ghost: true,
-      ...(recommendedSpot.card || {}),
-      image_url: recommendedSpot.image_url,
-      name: recommendedSpot.name,
-      set_name: recommendedSpot.set_name
-    });
-  }
-
   // --- Box Coverflow State ---
-  const slotCountBox = Math.max(compartment?.capacity || 1, cardsWithGhost.length);
-  const filledCardsBox = Array.from({ length: slotCountBox }, (_, i) => cardsWithGhost[i] || null);
+  const slotCountBox = Math.max(compartment?.capacity || 1, cards.length);
+  const filledCardsBox = Array.from({ length: slotCountBox }, (_, i) => cards[i] || null);
   
   const initialActiveIndex = highlightPositions.length > 0 
     ? Math.max(0, highlightPositions[0] - 1) 
@@ -438,32 +436,8 @@ export default function CompartmentView({
 
   if (isBinder) {
     const cols = resolvePageColumns(compartment.capacity, pageColumns);
-    // Don't let the recommendation grow the page past capacity — that rendered a
-    // phantom extra pocket (a 10th slot on a full 9-card page). Filing into a full
-    // page shifts the others; the displaced last card moves to the next page.
     const pockets = layoutPockets(cards, compartment.capacity, allowStacking);
 
-    if (recommendedSpot && recommendedSpot.index >= 0) {
-      const recIdx = Math.min(recommendedSpot.index, pockets.length - 1);
-      const ghostObj = {
-        __ghost: true,
-        // Spread the card first so the ghost preview can resolve contributed art
-        // and the right game's card back, same as the grid ghost above.
-        ...(recommendedSpot.card || {}),
-        image_url: recommendedSpot.image_url,
-        name: recommendedSpot.name,
-        set_name: recommendedSpot.set_name
-      };
-      if (!pockets[recIdx]) {
-        pockets[recIdx] = ghostObj;
-      } else {
-        // Occupied: insert and shift the rest down, but keep the page at its slot
-        // count — the card pushed off the end belongs to the next page.
-        const cap = pockets.length;
-        pockets.splice(recIdx, 0, ghostObj);
-        if (pockets.length > cap) pockets.length = cap;
-      }
-    }
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', height: '100%' }}>
@@ -494,7 +468,7 @@ export default function CompartmentView({
               </span>
             )}
 
-            <PageState compartment={compartment} containerLocked={containerLocked} />
+            <PageState compartment={{ ...compartment, empty: pockets.filter(p => !p).length }} containerLocked={containerLocked} />
             <PageMenu
               compartment={compartment}
               containerLocked={containerLocked}
@@ -517,32 +491,17 @@ export default function CompartmentView({
         
         <div className="binder-pocket-grid" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
           {(() => {
-            let lastNonGhostCats = [];
+            let lastCats = [];
             return pockets.map((card, i) => {
               const pos = i + 1;
-              const cats = card && card.__ghost ? [] : getSortCategories(card, sortOrder, setsList);
-              const newDividers = changedCategories(cats, lastNonGhostCats);
-              if (cats.length > 0) lastNonGhostCats = cats;
+              const cats = getSortCategories(card, sortOrder, setsList);
+              const newDividers = changedCategories(cats, lastCats);
+              if (cats.length > 0) lastCats = cats;
 
               const categoryStart = newDividers.length > 0;
               const isHighlighted = highlightPositions.includes(pos);
-              const isTarget = isHighlighted || (card && !card.__ghost && highlightSet.has(card.entry_id));
+              const isTarget = isHighlighted || (card && highlightSet.has(card.entry_id));
 
-              if (card && card.__ghost) {
-                return (
-                  <div key={`ghost-${i}`} id="recommended-spot" className={`binder-pocket recommended-ghost ${categoryStart ? 'set-start' : ''}`}>
-                    <CardImage card={card} loading="lazy" decoding="async" style={{ opacity: 0.85 }} />
-                    <div className="rec-ghost-label">Slot {pos}</div>
-                    {newDividers.length > 0 && (
-                      <div style={{ position: 'absolute', top: 0, left: 0, transform: 'translateY(-100%)', display: 'flex', flexDirection: 'column', gap: '2px', paddingBottom: '2px', zIndex: 20 }}>
-                        {newDividers.map((div, dIdx) => (
-                          <div key={dIdx} className="set-divider-label" title={div.label} style={{ position: 'relative', top: 'auto', left: 'auto', backgroundColor: div.color }}>{div.label}</div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              }
               return card ? (
                 <DroppablePocket
                   enabled={dropEnabled}
@@ -627,7 +586,8 @@ export default function CompartmentView({
                 >
                   {artPockets?.get(i)
                     ? <BinderArtPiece src={artPockets.get(i).src} style={artPockets.get(i).style} />
-                    : <span className="slot-number">{pos}</span>}
+                    : keptPockets?.get(i) && !placementMode ? <KeptPocket {...keptPockets.get(i)} onOpen={onKeptCard} />
+                      : <span className="slot-number">{pos}</span>}
                   {isTarget && (
                     <div style={{ color: 'var(--accent-green)', fontWeight: 'bold', fontSize: '0.8rem', marginTop: '0.5rem' }}>{t('compartment.pull')}</div>
                   )}
@@ -684,24 +644,18 @@ export default function CompartmentView({
     for (let i = 0; i <= renderLimit; i++) {
       const card = filledCardsBox[i];
       if (card) {
-        if (card.__ghost) {
-          // Ghost cards don't have full metadata (price, type, etc.) and aren't 
-          // permanently in the compartment, so they shouldn't trigger dividers.
-          renderedCards.push({ ...card, __slotNumber: slotCounter });
-        } else {
-          const cats = getSortCategories(card, sortOrder, setsList);
-          const newDividers = changedCategories(cats, currentCats);
-          newDividers.forEach(div => {
-            renderedCards.push({
-              __divider: true,
-              entry_id: `div-${card.entry_id || i}-${div.field}-${div.label}`,
-              label: div.label,
-              color: div.color
-            });
+        const cats = getSortCategories(card, sortOrder, setsList);
+        const newDividers = changedCategories(cats, currentCats);
+        newDividers.forEach(div => {
+          renderedCards.push({
+            __divider: true,
+            entry_id: `div-${card.entry_id || i}-${div.field}-${div.label}`,
+            label: div.label,
+            color: div.color
           });
-          if (newDividers.length > 0) currentCats = cats;
-          renderedCards.push({ ...card, __slotNumber: slotCounter });
-        }
+        });
+        if (newDividers.length > 0) currentCats = cats;
+        renderedCards.push({ ...card, __slotNumber: slotCounter });
       } else {
         renderedCards.push({
           __empty: true,
@@ -725,11 +679,11 @@ export default function CompartmentView({
         }
       }
     } else if (targetActiveIndex !== null && targetActiveIndex !== undefined) {
-      // Map slot index (or recommended ghost) to renderedCards index
-      const targetIdx = renderedCards.findIndex(c => c.__ghost || (c.__slotNumber === targetActiveIndex + 1 && !c.__divider));
+      // Map slot index to renderedCards index
+      const targetIdx = renderedCards.findIndex(c => c.__slotNumber === targetActiveIndex + 1 && !c.__divider);
       if (targetIdx !== -1) {
         actualActiveIndex = targetIdx;
-        const spotKey = `${compartment.id}-${targetActiveIndex}-${recommendedSpot?.index ?? ''}`;
+        const spotKey = `${compartment.id}-${targetActiveIndex}`;
         if (lastTargetActiveRef.current !== spotKey) {
           lastTargetActiveRef.current = spotKey;
           setTimeout(() => setCoverflowActiveIndex(targetIdx), 0);
@@ -815,7 +769,7 @@ export default function CompartmentView({
                 }
                 
                 const pos = card.__slotNumber;
-                const isTarget = highlightPositions.includes(pos) || (!card.__divider && !card.__empty && !card.__ghost && highlightSet.has(card.entry_id));
+                const isTarget = highlightPositions.includes(pos) || (!card.__divider && !card.__empty && highlightSet.has(card.entry_id));
                 
                 const highlightStyle = isTarget ? { 
                   border: '2px solid var(--accent-green)', 
@@ -857,21 +811,6 @@ export default function CompartmentView({
                       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: '0.5rem', color: 'var(--text-strong)' }}>
                         <div style={{ fontSize: '1.2rem', fontWeight: 'bold', textAlign: 'center', padding: '0 1rem' }}>{card.label}</div>
                       </div>
-                    </div>
-                  );
-                }
-
-                if (card.__ghost) {
-                  return (
-                    <div
-                      key="ghost"
-                      id="recommended-spot"
-                      className={`box-coverflow-card recommended-ghost ${offset === 0 ? 'active' : ''}`}
-                      style={{ transform, zIndex, opacity: opacity * 0.85, filter }}
-                      onClick={() => setCoverflowActiveIndex(i)}
-                    >
-                      {absOffset <= IMG_WINDOW && <CardImage card={card} decoding="async" />}
-                      <div className="rec-ghost-label">Slot {pos}</div>
                     </div>
                   );
                 }
@@ -939,7 +878,7 @@ export default function CompartmentView({
             const activeCard = renderedCards[activeCardIndex];
             if (!activeCard) return null;
 
-            const moveSelect = sortOrder === 'custom' && moveTargets.length > 1 && onMoveCard && !activeCard.__ghost && !activeCard.__divider && !activeCard.__empty ? (
+            const moveSelect = sortOrder === 'custom' && moveTargets.length > 1 && onMoveCard && !activeCard.__divider && !activeCard.__empty ? (
               <select
                 className="select-control"
                 value=""

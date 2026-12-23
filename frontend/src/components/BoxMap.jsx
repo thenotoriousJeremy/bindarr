@@ -1,39 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Lock } from 'lucide-react';
 import { cardColor } from '../utils/cardColors';
 import { RARITY_STRIP_COLORS, stripColorKey, stripGradient, stripRarityKey, stripRuns, stripTabs } from '../utils/boxStrip';
 import { displayName } from '../utils/languages';
+import { useElementWidth } from '../utils/useElementWidth';
 import { useT } from '../utils/i18n';
 
 // The whole of a box on one screen: every row as a strip of card colours with
-// the rarities under it and a tab at each divider, under the coverflow of the
-// row that is open. Tapping or dragging a strip opens that row at that card; the
-// open row's strip carries a bracket over what the coverflow is showing.
+// the rarities under it and a tab at each divider, over the cards of the row that is
+// open. Tapping or dragging a strip opens that row at that card; the open row's strip
+// carries a bracket over what is shown below.
 
 const EMPTY = [];
-// Empty slots are hatched under the colour lane, so free space shows at a glance.
+// Empty slots between cards are hatched under the colour lane; what is free at the end is dashed.
 const HATCH = 'repeating-linear-gradient(135deg, var(--border-glass-hover) 0 1px, transparent 1px 4px)';
 // The coverflow shows this many cards clearly either side of the centred one;
 // the bracket spans the same stretch of the strip.
 const VIEW_SPAN = 4;
 // Roughly how wide a tab is at its font size, capped where the label ellipsizes.
 // Used to decide which tabs have room for a label; the rest are ticks.
-const tabWidth = (label) => Math.min(String(label).length * 6 + 12, 120);
+const tabWidth = (label) => Math.min(String(label).length * 8 + 16, 200);
 
-function useElementWidth(ref) {
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    setWidth(el.clientWidth);
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ref]);
-  return width;
-}
-
-function RowStrip({ compartment, cards, sortOrder, setsList, active, activeSlot, recommendedIndex, onSeek }) {
+function RowStrip({ compartment, cards, sortOrder, setsList, active, activeSlot, view, menu, onSeek }) {
   const { t } = useT();
   const sliderRef = useRef(null);
   const width = useElementWidth(sliderRef);
@@ -42,12 +30,12 @@ function RowStrip({ compartment, cards, sortOrder, setsList, active, activeSlot,
   const lastFilled = cards.length - 1;
   const slots = useMemo(() => Array.from({ length: total }, (_, i) => cards[i] || null), [cards, total]);
   const laneBackground = useMemo(
-    () => stripGradient(stripRuns(slots, stripColorKey), total, key => (key ? cardColor(key) : null)),
-    [slots, total]
+    () => stripGradient(stripRuns(cards, stripColorKey), cards.length, key => (key ? cardColor(key) : null)),
+    [cards]
   );
   const rarityBackground = useMemo(
-    () => stripGradient(stripRuns(slots, stripRarityKey), total, key => RARITY_STRIP_COLORS[key] || null),
-    [slots, total]
+    () => stripGradient(stripRuns(cards, stripRarityKey), cards.length, key => RARITY_STRIP_COLORS[key] || null),
+    [cards]
   );
   const tabs = useMemo(() => stripTabs(slots, sortOrder, setsList), [slots, sortOrder, setsList]);
   // Top-level tabs get a label where there is room for one, left to right; the
@@ -116,15 +104,15 @@ function RowStrip({ compartment, cards, sortOrder, setsList, active, activeSlot,
     ? t('loc.boxMapSlot', { slot: current + 1, name: displayName(currentCard) })
     : t('loc.boxMapEmptySlot', { slot: current + 1 });
   const pct = (n) => `${n / total * 100}%`;
-  const viewFrom = Math.max(0, current - VIEW_SPAN);
-  const viewTo = Math.min(total, current + VIEW_SPAN + 1);
+  const [viewFrom, viewTo] = view || [Math.max(0, current - VIEW_SPAN), Math.min(total, current + VIEW_SPAN + 1)];
+  const isOpen = (tab) => active && current >= tab.index && current < tab.end;
 
   return (
     <div className="box-map-row">
       <div className={`box-map-head ${active ? 'active' : ''}`}>
-        <span className="box-map-label">{compartment.display_label}</span>
-        {!!compartment.locked && <Lock size={10} aria-hidden="true" />}
-        <span className="box-map-count">{compartment.count ?? cards.length} / {compartment.capacity}</span>
+        <b className="box-map-label">{compartment.display_label} {!!compartment.locked && <Lock size={12} role="img" aria-label={t('page.rowIsLocked')} />}</b>
+        <span className="box-map-count">{cards.length ? t('page.fill', { count: cards.filter(Boolean).length, capacity: compartment.capacity }) : t('places.empty')}</span>
+        {menu}
       </div>
       <div className="box-map-strip">
         {labelled.map(tab => (
@@ -132,7 +120,8 @@ function RowStrip({ compartment, cards, sortOrder, setsList, active, activeSlot,
             key={`tab-${tab.index}`}
             type="button"
             className="box-map-tab"
-            style={{ left: tab.left, background: tab.color }}
+            aria-pressed={isOpen(tab)}
+            style={{ left: tab.left }}
             title={t('loc.boxMapTab', { label: tab.label, start: tab.index + 1, end: tab.end, count: tab.count })}
             onClick={() => onSeek(compartment.id, tab.index, { divider: true })}
           >
@@ -173,13 +162,11 @@ function RowStrip({ compartment, cards, sortOrder, setsList, active, activeSlot,
           onPointerCancel={() => { dragging.current = false; }}
           onKeyDown={onKeyDown}
         >
-          <div className="box-map-lane" style={{ background: `${laneBackground}, ${HATCH}` }} />
-          <div className="box-map-rarity" style={{ background: rarityBackground }} />
+          {cards.length > 0 && <div className="box-map-lane" style={{ width: pct(cards.length), background: `${laneBackground}, ${HATCH}` }} />}
+          {cards.length < total && <div className="box-map-free" style={{ left: pct(cards.length) }} />}
+          {cards.length > 0 && <div className="box-map-rarity" style={{ width: pct(cards.length), background: rarityBackground }} />}
           {active && activeSlot != null && (
             <div className="box-map-window" style={{ left: pct(viewFrom), width: `max(6px, ${pct(viewTo - viewFrom)})` }} />
-          )}
-          {recommendedIndex != null && recommendedIndex >= 0 && (
-            <div className="box-map-rec" style={{ left: pct(Math.min(recommendedIndex, total - 1) + 0.5) }} />
           )}
         </div>
       </div>
@@ -193,17 +180,19 @@ export default function BoxMap({
   sortOrder,
   setsList = [],
   activeCompartmentId,
-  // 0-based slot the open row's coverflow is centred on, or null before it says.
+  // 0-based slot the open row is at, or null before it says.
   activeSlot = null,
-  // { compartmentId, index } of the filing walkthrough's recommended slot.
-  recommended = null,
+  // [from, to) of the slots shown below, or null for those around activeSlot.
+  view = null,
+  // The menu of a row: menuOf(compartment).
+  menuOf = null,
   // onSeek(compartmentId, slot, { divider }) opens a row at a slot.
   onSeek,
 }) {
   const { t } = useT();
   if (!compartments || compartments.length === 0) return null;
   return (
-    <div className="box-map" role="group" aria-label={t('loc.boxMap')}>
+    <div className="glass-panel box-map" role="group" aria-label={t('loc.boxMap')}>
       {compartments.map(c => (
         <RowStrip
           key={c.id}
@@ -213,7 +202,8 @@ export default function BoxMap({
           setsList={setsList}
           active={c.id === activeCompartmentId}
           activeSlot={c.id === activeCompartmentId ? activeSlot : null}
-          recommendedIndex={recommended && recommended.compartmentId === c.id ? recommended.index : null}
+          view={c.id === activeCompartmentId ? view : null}
+          menu={menuOf?.(c)}
           onSeek={onSeek}
         />
       ))}

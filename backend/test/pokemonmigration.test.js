@@ -111,7 +111,7 @@ async function seed() {
   await copy(1, 'tcgdex-en-sv01-001', { notes: 'added after the switch' });
   for (const id of ['sv1-1', 'sv2-11', 'pgo-11']) await copy(2, id, { price: 0.5 });
 
-  const deck = (await db.run(`INSERT INTO decks (user_id, name, game) VALUES (1, 'Mixed', 'pokemon')`)).lastID;
+  const deck = (await db.run(`INSERT INTO decks (user_id, name, game, cover_card_id) VALUES (1, 'Mixed', 'pokemon', 'sv1-1')`)).lastID;
   // base1-58 is in a deck only and was never cached. Pineco is in the sideboard
   // under both ids as well (#200): each board merges on its own.
   for (const [id, q, board = 'main'] of [['sv1-1', 2], ['tcgdex-en-sv01-001', 1], ['sv3pt5-25', 1], ['base1-58', 3], ['sv2-11', 1],
@@ -159,6 +159,7 @@ async function snapshot() {
   return {
     collection: await q(`SELECT * FROM collection ORDER BY id`),
     deck_cards: await q(`SELECT * FROM deck_cards ORDER BY deck_id, card_id, board`),
+    decks: await q(`SELECT id, cover_card_id FROM decks ORDER BY id`),
     price_history: await q(`SELECT * FROM price_history ORDER BY card_id, recorded_at`),
     tcgplayer_product: await q(`SELECT * FROM tcgplayer_product ORDER BY card_id`),
     card_cache: await q(`SELECT * FROM card_cache ORDER BY id`),
@@ -169,7 +170,7 @@ async function snapshot() {
     art: fs.readdirSync(cardArt.USER_DIR).sort(),
   };
 }
-const USER_DATA = ['collection', 'deck_cards', 'price_history', 'tcgplayer_product', 'locations', 'compartments', 'sealed_contents', 'provider', 'art'];
+const USER_DATA = ['collection', 'decks', 'deck_cards', 'price_history', 'tcgplayer_product', 'locations', 'compartments', 'sealed_contents', 'provider', 'art'];
 const userData = (s) => Object.fromEntries(USER_DATA.map(k => [k, s[k]]));
 
 // Background follow-up first, then the product-map build a provider switch starts.
@@ -294,6 +295,7 @@ async function main() {
     'tcgdex-en-sv01-001 main': 3, 'tcgdex-en-sv03.5-025 main': 1, 'tcgdex-en-base1-58 main': 3, 'sv2-11 main': 1,
     'tcgdex-en-sv01-001 side': 3, 'tcgdex-en-sv03.5-025 side': 1,
   });
+  assert.strictEqual(after.decks[0].cover_card_id, 'tcgdex-en-sv01-001', 'the cover card moves with its card');
   assert.deepStrictEqual(deckRows(2), { 'tcgdex-en-swsh10.5-011 main': 1 });
 
   // History follows the card; the one point that collided keeps the target's.

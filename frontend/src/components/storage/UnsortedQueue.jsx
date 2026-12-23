@@ -62,16 +62,16 @@ function UnsortedDropZone({ enabled, children }) {
   );
 }
 
-// The Unsorted queue: cards with no container, with search/sort, multi-select
-// filing, the File cards button, and (custom-order binders) drag into a
-// pocket. Rendered inside LocationManager's DndContext; the queue's state is
+// The cards in no container, with search/sort, multi-select, the button that puts
+// them away (into the open container, or each where it belongs), and (custom-order
+// binders) drag into a pocket. On a page of its own or beside a container. Rendered inside LocationManager's DndContext; the queue's state is
 // LocationManager's, since filing and locating a card read it too.
 export default function UnsortedQueue({
   unsortedCards, locations, activeLocationId, focusEntryId, unsortedGridRef,
   unsortedSearch, setUnsortedSearch, unsortedSort, setUnsortedSort, unsortedViewMode, setUnsortedViewMode,
   unsortedPile, unsortedSelectMode, setUnsortedSelectMode, exitUnsortedSelectMode, unsortedSelectedIds, setUnsortedSelectedIds,
   unsortedPicks, unsortedPressHandlers,
-  activateUnsortedCard, startFilingMode, handleApplyAll, moveMode, pickedEntryId, dndEnabled,
+  activateUnsortedCard, onPutAway, startFilingMode, handleApplyAll, moveMode, pickedEntryId, dndEnabled,
   onBulkEdited, showToast,
 }) {
   const { t } = useT();
@@ -81,7 +81,7 @@ export default function UnsortedQueue({
   return (
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <strong style={{ fontSize: '0.85rem' }}>{t('loc.unsortedCount', { count: unsortedCards.length })}</strong>
+        {activeLocationId ? <strong>{t('places.pile', { n: unsortedCards.length })}</strong> : <span />}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
           <button
             type="button"
@@ -146,12 +146,9 @@ export default function UnsortedQueue({
         <button
           type="button"
           className="btn btn-primary"
-          onClick={() => setFileDialog(true)}
-          disabled={!activeLocationId}
-          title={activeLocationId ? undefined : t('loc.selectContainerFirst')}
-          style={{ fontSize: '0.85rem', padding: '0.5rem', width: '100%', minHeight: '44px' }}
+          onClick={() => (target ? setFileDialog(true) : onPutAway(unsortedCards))}
         >
-          {t('loc.fileCards')}
+          {t('cards.putAway')}
         </button>
       )}
       {fileDialog && target && (

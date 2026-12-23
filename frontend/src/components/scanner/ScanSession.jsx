@@ -21,6 +21,12 @@ export function ScanList({ session, boxes, offline, onChoose, onOpen, onDone, on
         </span>
         {onClose && <button type="button" className="finder-tool" onClick={onClose} aria-label={t('common.close')}><X size={20} aria-hidden="true" /></button>}
       </div>
+      {session.unit && (
+        <p className="scan-from">
+          {t('sealed.scanningFrom', { name: session.unit.name })}
+          <button type="button" className="finder-link" onClick={session.leaveUnit}>{t('sealed.scanningStop')}</button>
+        </p>
+      )}
       <div className="scan-rows">
         {questions.map(q => <ScanQuestion key={q.id} question={q} onChoose={onChoose} onAnswer={session.answer} disabled={offline} />)}
         {rows.length > 0 && <AddedList rows={rows} values={values} onLess={session.addLess} onMore={session.addMore} onOpen={onOpen} disabled={offline} />}

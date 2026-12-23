@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { X } from 'lucide-react';
 import { useT } from '../utils/i18n';
 import { localInputValue } from '../utils/addedAt';
 import { useFx } from '../utils/useFx';
@@ -8,7 +9,7 @@ import { sendJson } from '../utils/request';
 import { useOneGame } from '../utils/currentGame';
 import GameChips from './GameChips';
 import SealedCatalogPicker from './SealedCatalogPicker';
-import SealedTemplateEditor from './SealedTemplateEditor';
+import Contents from './sealed/Contents';
 
 // Add/edit a sealed product purchase: pick (or type) the product, then store,
 // date, quantity and unit price. Creating N quantity creates N individually
@@ -45,10 +46,12 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
   const save = async () => {
     if (!editing && !product?.name) { showToast?.(t('sealed.errNoProduct'), { error: true }); return; }
     setBusy(true);
+    // Left blank, what was paid is not known, which is not the same as nothing.
+    const priceTyped = unitPrice === '' ? null : parseFloat(unitPrice);
     try {
       const body = editing
         ? {
-          store, purchase_date: purchaseDate, unit_price: parseFloat(unitPrice) || 0, quantity: parseInt(quantity, 10) || 1, notes,
+          store, purchase_date: purchaseDate, unit_price: priceTyped, quantity: parseInt(quantity, 10) || 1, notes,
           market_value: marketValue === '' ? null : parseFloat(marketValue),
           contents_note: contentsNote,
           available_to_all: availableToAll,
@@ -56,7 +59,7 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
         : {
           product_id: product.product_id || null, product_name: product.name, set_name: product.group_name,
           sealed_type: product.sealed_type, image_url: product.image_url, game,
-          store, purchase_date: purchaseDate, unit_price: parseFloat(unitPrice) || 0,
+          store, purchase_date: purchaseDate, unit_price: priceTyped,
           quantity: parseInt(quantity, 10) || 1, notes,
           market_value: marketValue === '' ? null : parseFloat(marketValue),
           contents_note: contentsNote,
@@ -76,27 +79,22 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
   };
 
   return (
-    <div className="glass-panel" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+    <div className="sealed-form">
+      <div className="add-sheet-head">
+        <h2>{editing ? initial.product_name : t('sealed.addProduct')}</h2>
+        <button type="button" className="finder-tool" onClick={onCancel} aria-label={t('common.close')}><X size={20} aria-hidden="true" /></button>
+      </div>
       {/* A product found is of the game it was found in; a name typed in is of any. */}
       {!editing && pickGame && (
         <GameChips feature="prices" value={game} onChange={(value) => { pickGame(value); setProduct(chosen => (chosen?.product_id ? null : chosen)); }} />
       )}
       {!editing && <SealedCatalogPicker game={game} onPick={setProduct} />}
-      {editing && <div style={{ fontWeight: 600, color: 'var(--text-strong)' }}>{initial.product_name}</div>}
       {!editing && product && (
-        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-          {t('sealed.selected')}: <strong style={{ color: 'var(--text-strong)' }}>{product.name}</strong>
-        </div>
+        <p className="home-note">{t('sealed.selected')}: <strong>{product.name}</strong></p>
       )}
-      {(editing ? initial.product_name : product?.name) && (
-        <SealedTemplateEditor
-          productId={editing ? initial.product_id : product?.product_id}
-          productName={editing ? initial.product_name : product?.name}
-          game={game}
-          showToast={showToast}
-        />
-      )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.75rem' }}>
+      {/* One already bought has its list of contents on its own page. */}
+      {!editing && product?.name && <Contents productId={product.product_id} productName={product.name} game={game} showToast={showToast} />}
+      <div className="sealed-fields">
         <div className="form-group">
           <label>{t('sealed.store')}</label>
           <input className="input-control" value={store} onChange={(e) => setStore(e.target.value)} placeholder={t('sealed.storePlaceholder')} />
@@ -145,7 +143,7 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
           </span>
         </span>
       </label>
-      <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+      <div className="sealed-form-foot">
         <button type="button" className="btn btn-secondary" onClick={onCancel}>{t('common.cancel')}</button>
         <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>
           {t(editing ? 'common.save' : 'sealed.addPurchase')}

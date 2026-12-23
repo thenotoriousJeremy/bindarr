@@ -827,12 +827,13 @@
 
 @media (max-width: 768px) {
   .cards-head {
-    flex-wrap: nowrap;
     margin-bottom: 0.75rem;
   }
 
+  /* Room for the title, or the buttons go below it: they are longer in some languages. */
   .cards-title {
     display: block;
+    flex: 1 1 7.25rem;
   }
 
   .cards-title h2 {
@@ -844,7 +845,7 @@
   }
 
   .cards-tools {
-    flex-shrink: 0;
+    max-width: 100%;
   }
 
   .cards-below {

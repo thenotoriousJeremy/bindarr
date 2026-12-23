@@ -101,7 +101,8 @@ const listingCache = new Map();
 // --- what references a pokemontcg.io id ---------------------------------------
 
 // Every column that stores a card id, found from the schema rather than listed
-// here: anything named card_id, plus any column with a foreign key to card_cache.
+// here: anything named card_id (or cover_card_id, a deck's), plus any column with a
+// foreign key to card_cache.
 // A table added later (sealed links, say) is then re-keyed too instead of being
 // left pointing at ids that no longer exist.
 async function cardIdColumns() {
@@ -112,7 +113,7 @@ async function cardIdColumns() {
     const cols = await db.all(`PRAGMA table_info(${ident(name)})`);
     const fks = new Set((await db.all(`PRAGMA foreign_key_list(${ident(name)})`)).filter(f => f.table === 'card_cache').map(f => f.from));
     for (const c of cols) {
-      if (c.name === 'card_id' || fks.has(c.name)) out.push({ table: name, column: c.name, key: `${name}.${c.name}` });
+      if (c.name === 'card_id' || c.name === 'cover_card_id' || fks.has(c.name)) out.push({ table: name, column: c.name, key: `${name}.${c.name}` });
     }
   }
   return out;

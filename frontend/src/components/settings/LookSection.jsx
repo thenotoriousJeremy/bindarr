@@ -65,7 +65,7 @@ export default function LookSection({ user, onUpdateUser, showToast }) {
             </span>
             <span className="look-mode-name">
               <input type="radio" name={`${id}-mode`} checked={choice.mode === mode} onChange={() => choose({ mode })} />
-              <span><b>{t(`look.${mode}`)}</b><small>{t(`look.${mode}Hint`, { count: LOOKS.length })}</small></span>
+              <span><b>{t(mode === 'one' ? 'look.forAll' : `look.${mode}`)}</b><small>{t(`look.${mode}Hint`, { count: LOOKS.length })}</small></span>
             </span>
           </label>
         ))}
@@ -100,7 +100,7 @@ export default function LookSection({ user, onUpdateUser, showToast }) {
           </div>
         )}
         {choice.mode === 'one' && (
-          <div className="look-all" role="radiogroup" aria-label={t('look.one')}>
+          <div className="look-all" role="radiogroup" aria-label={t('look.forAll')}>
             {LOOKS.map(look => (
               <label key={look}>
                 <LookPicture look={look} />

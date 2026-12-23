@@ -35,8 +35,8 @@ test('a TCGplayer value that cannot be converted stays in dollars', async () => 
   assert.match(await form('tcgcsv', 'USD'), /value="12"/);
 });
 
-test('the price splitter asks for the total in the chosen currency', async () => {
-  const out = await html('/src/components/PackPriceSplitter.jsx', { entryIds: [1], showToast() {} }, 'GBP');
+test('sharing a price over the cards asks for it in the chosen currency', async () => {
+  const out = await html('/src/components/sealed/ShareMethod.jsx', { entryIds: [1], unit: { id: 1 }, price: 4, showToast() {} }, 'GBP');
   assert.match(out, /£/);
   assert.doesNotMatch(out, /\$/);
 });

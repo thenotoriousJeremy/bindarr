@@ -39,6 +39,7 @@ test('sub-views round-trip with their id', () => {
   }
   assert.equal(routePath('storage', 3), '/storage/3');
   assert.deepEqual(parseRoute('/storage/3'), { tab: 'storage', param: '3' });
+  assert.deepEqual(parseRoute('/storage/loose'), { tab: 'storage', param: 'loose' });
   assert.equal(routePath('deckbuilder', null), '/decks');
   // A tab without sub-views ignores a param rather than inventing a path.
   assert.equal(routePath('notes', 5), '/notes');

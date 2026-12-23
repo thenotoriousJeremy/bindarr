@@ -28,6 +28,7 @@ const CARD_ID_COLUMNS = {
   collection_trash: ['card_id'],
   collection_events: ['card_id'],
   deck_cards: ['card_id'],
+  decks: ['cover_card_id'],
   deck_allocations: ['card_id'],
   card_list_items: ['card_id'],
   sealed_template_components: ['card_id'],

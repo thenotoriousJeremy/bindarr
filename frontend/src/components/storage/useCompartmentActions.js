@@ -86,7 +86,8 @@ export default function useCompartmentActions({
       showToast(t('loc.compartmentRemoved'), undoToast(trashUndo(data), {
         showToast, t, onDone: async () => { await Promise.all([fetchCompartments(activeLocationId), refreshAll()]); notifyChanged(); }
       }));
-      await Promise.all([fetchCompartments(activeLocationId), fetchLocations()]);
+      await Promise.all([fetchCompartments(activeLocationId), refreshAll()]);
+      notifyChanged();
     } catch (err) { showToast(failureText(t, err, 'loc.errRemoveCompartment'), { error: true }); }
   };
 

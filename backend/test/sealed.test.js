@@ -195,6 +195,17 @@ async function main() {
   assert.strictEqual(res.status, 200, 'the claimant can view cards linked to their unit');
   res = await fetch(`${base}/api/sealed/units/${sharedUnits[0].id}/cards`, { headers: asUser(alice) });
   assert.strictEqual(res.status, 404, 'the original purchaser cannot view another user\'s claimed unit');
+
+  // What a unit's cards are worth today, for the product page: to the person who has them.
+  await db.run(`UPDATE card_cache SET price_trend = 2.5 WHERE id = 'shared-promo'`);
+  const pulledCards = (await fetch(`${base}/api/sealed/units/${sharedUnits[0].id}/cards`, { headers: asUser(bob) }).then(r => r.json())).cards;
+  assert.deepStrictEqual(pulledCards.map(c => [c.card_id, c.game, c.value, c.price_currency]), [['shared-promo', 'pokemon', 2.5, 'USD']]);
+  const bobWorth = (await fetch(`${base}/api/sealed/purchases/${sharedPurchase.id}`, { headers: asUser(bob) }).then(r => r.json())).units;
+  assert.deepStrictEqual(bobWorth[0].card_value, [{ currency: 'USD', amount: 2.5 }]);
+  assert.strictEqual(bobWorth[0].is_trade, 0, 'a unit says whether it is marked for trade');
+  const aliceWorth = (await fetch(`${base}/api/sealed/purchases/${sharedPurchase.id}?show_claimed_by_others=1`, { headers: asUser(alice) }).then(r => r.json())).units;
+  assert.deepStrictEqual(aliceWorth.find(u => u.id === sharedUnits[0].id).card_value, [],
+    'the buyer is not told what another user pulled');
   res = await fetch(`${base}/api/collection`, {
     method: 'POST', headers: asUser(alice),
     body: JSON.stringify({ card_id: 'shared-promo', sealed_unit_id: sharedUnits[0].id }),

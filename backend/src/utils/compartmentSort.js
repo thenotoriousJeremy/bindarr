@@ -850,11 +850,14 @@ class FilingPlan {
   // send a card back and forth until the stack overflows. With `overflow: false` a
   // full container has no room, whatever the others have.
   async recommend(card, { overflow = true } = {}) {
-    if (!overflow) {
-      const rec = this.primary.decide(card);
-      return rec === OVERFLOW ? null : rec;
-    }
+    if (!overflow) return this.within(this.primary, card);
     return this.recommendIn(this.primary, card, new Set([this.primary.location.id]));
+  }
+
+  // Where `card` goes in one loaded container, or null when it cannot take it.
+  within(container, card) {
+    const rec = container.decide(card);
+    return rec === OVERFLOW ? null : rec;
   }
 
   async recommendIn(container, card, visited) {

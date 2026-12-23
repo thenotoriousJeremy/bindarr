@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAdding } from './useAdding';
 import { copyOf } from '../scanner/scanMatch';
 import { START, answered, failedAdd, lookedUp, sureScan, swapped, unsureScan } from '../../utils/scanSession';
@@ -10,6 +10,7 @@ import { celebrateScan } from '../../utils/celebrate';
 import { displayName } from '../../utils/languages';
 import { sendJson } from '../../utils/request';
 import { useStableCallback } from '../../utils/useStableCallback';
+import { setOpeningUnit, unlinkedCopies, useOpeningUnit } from '../../utils/openingUnit';
 import { useT } from '../../utils/i18n';
 
 // What the scanner has put in since it was last finished with (`rows`, from useAdding.js),
@@ -41,6 +42,30 @@ export function useScanSession({ active, boxes, onChanged, showToast }) {
     say({ kind: 'ask', id: now.current.questions[0].id });
   });
   const adding = useAdding({ onChanged, onFailed });
+
+  // Scanning out of an opened box or pack (the Sealed pages, utils/openingUnit.js): what
+  // goes in from then on is recorded as out of it, which shares its price over them.
+  const unit = useOpeningUnit();
+  const from = useRef({ id: null, seen: new Set() });
+  if (from.current.id !== (unit?.id ?? null)) {
+    from.current = { id: unit?.id ?? null, seen: new Set(adding.now.current.flatMap(row => row.ids)) };
+  }
+  const unlinked = () => unlinkedCopies(adding.now.current, unit, from.current.seen);
+  const link = async () => {
+    const ids = unlinked();
+    if (!ids.length) return;
+    ids.forEach(id => from.current.seen.add(id));
+    await sendJson('/api/collection/bulk', 'POST', { entry_ids: ids, action: 'set_sealed_unit', value: unit.id });
+  };
+  // Going elsewhere is being done with the box: what is scanned later is not out of it.
+  const left = useRef({ active, unit: null });
+  useEffect(() => {
+    if (left.current.active && !active) left.current.unit = unit;
+    left.current.active = active;
+    if (adding.waiting) return;
+    if (unlinked().length) adding.send({}, link, 'sealed.errLink');
+    if (left.current.unit && left.current.unit === unit) setOpeningUnit(null);
+  }, [active, unit, adding.rows, adding.waiting]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // What is to be said about where a copy went, if the box did not take it.
   const troubleOf = (data, into) => (into && data.rule_rejected ? t('run.notTaken', { place: into.name })
@@ -113,10 +138,17 @@ export function useScanSession({ active, boxes, onChanged, showToast }) {
   };
 
   // Done with these cards, once all of them are sent. What still needs a look stays.
-  const finish = () => { hush(); adding.send({}, async () => adding.change(() => []), 'scan.errMove'); };
+  const finish = () => {
+    hush();
+    adding.send({}, async () => {
+      await link();
+      setOpeningUnit(null);
+      adding.change(() => []);
+    }, unit ? 'sealed.errLink' : 'scan.errMove');
+  };
 
   return {
     rows: adding.rows, values: adding.values, waiting: adding.waiting, addMore: adding.addMore, addLess: adding.addLess, reread: adding.reread,
-    questions: state.questions, note, box, chooseBox, found, unsure, failed, hush, typed, answer, instead, took, untook, finish,
+    questions: state.questions, note, unit, leaveUnit: () => setOpeningUnit(null), box, chooseBox, found, unsure, failed, hush, typed, answer, instead, took, untook, finish,
   };
 }
