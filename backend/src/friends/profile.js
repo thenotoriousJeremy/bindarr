@@ -26,7 +26,7 @@ const profileOf = (userId) => db.get(`SELECT * FROM friend_profiles WHERE user_i
 // newer: "<when it began>.<random>". `after` is an earlier log of the same account,
 // which the new one has to come after even on a machine whose clock is behind.
 const epochOf = (logId) => {
-  const at = parseInt(String(logId || '').split('.')[0], 36);
+  const at = typeof logId === 'string' ? parseInt(logId.split('.')[0], 36) : NaN;
   return Number.isFinite(at) ? at : 0;
 };
 const newLogId = (after = null) => `${Math.max(Date.now(), epochOf(after) + 1).toString(36)}.${keys.randomId(6)}`;

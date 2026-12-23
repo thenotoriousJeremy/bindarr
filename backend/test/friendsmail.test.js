@@ -106,6 +106,31 @@ async function testQuietWhenNothingIsNew() {
   assert.deepStrictEqual(await writes(), after);
 }
 
+// Reading what was held goes wrong: the friend who held it is heard all the same, it does not
+// stay there to go wrong again, and what it said comes with the next one.
+async function testALetterThatCannotBeReadIsInNobodysWay() {
+  const all = await three();
+  const { amy, meg, cal } = all;
+  await round(all);
+  await post(amy, 'Shock');
+  await visit(amy, meg);
+  assert.strictEqual(await held(meg), 1);
+  const [{ matcherFor }, { error }] = [right.wants, console];
+  const logged = [];
+  right.wants.matcherFor = async () => { throw new Error('cannot be read'); };
+  console.error = (...said) => logged.push(said.join(' '));
+  try {
+    await visit(cal, meg);
+  } finally {
+    right.wants.matcherFor = matcherFor;
+    console.error = error;
+  }
+  assert.deepStrictEqual([logged.length, await held(meg), await feed(cal)], [1, 0, []]);
+  await post(amy, 'Elf');
+  await round(all);
+  assert.deepStrictEqual((await feed(cal)).sort(), ['Elf', 'Shock'].map(name => `${amy.name} added 1: ${name}`));
+}
+
 // A few days' posts wait together, and a newer message takes the place of the last.
 async function testOneSlotForEachPair() {
   const all = await three();
@@ -214,7 +239,7 @@ async function testNotForFriendsWhoCanBeReached() {
   left = await server('left', { address: null });
   right = await server('right', { address: null });
   await net.run('friendsmail', [
-    testPostsGoThroughAMutualFriend, testAFriendCodeUsedThroughAMutualFriend, testQuietWhenNothingIsNew, testOneSlotForEachPair,
+    testPostsGoThroughAMutualFriend, testAFriendCodeUsedThroughAMutualFriend, testQuietWhenNothingIsNew, testOneSlotForEachPair, testALetterThatCannotBeReadIsInNobodysWay,
     testHoldingIsTheMiddleFriendsChoice, testOnlyForPeopleSheKnows, testGoodbyesAndForgottenMail, testNotForFriendsWhoCanBeReached,
   ]);
 })();

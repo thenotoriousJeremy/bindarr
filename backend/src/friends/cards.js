@@ -40,6 +40,11 @@ function cleanText(raw, max) {
 }
 const cleanName = (raw) => cleanText(raw, MAX_NAME);
 
+// A number, and the id of a post, in somebody else's JSON. An object is neither, and may not
+// even be asked: turning {"toString": 1} into a number or a text is an error.
+const numberIn = (raw) => (typeof raw === 'object' ? NaN : Number(raw));
+const isPostId = (raw) => typeof raw === 'string' && POST_ID.test(raw);
+
 const HOSTS = new Set(IMAGE_HOSTS);
 function cleanImage(raw) {
   if (typeof raw !== 'string' || raw.length > 500) return null;
@@ -56,7 +61,7 @@ function cleanImage(raw) {
 function card({ id, game, name, printed, set, setId, number, rarity, image, printing, language, grade, qty }) {
   const out = { id: cleanText(id, 120), name: cleanText(name, 160) };
   if (!out.id || !out.name) return null;
-  if (isGame(game)) out.game = game;
+  if (typeof game === 'string' && isGame(game)) out.game = game;
   const printedName = cleanText(printed, 160);
   if (printedName && printedName !== out.name) out.printed = printedName;
   const text = { set: cleanText(set, 120), set_id: cleanText(setId, 60), number: cleanText(number, 24), rarity: cleanText(rarity, 60) };
@@ -68,7 +73,7 @@ function card({ id, game, name, printed, set, setId, number, rarity, image, prin
   if (spoken && spoken !== 'English') out.language = spoken;
   const slab = cleanText(grade, 24);
   if (slab) out.grade = slab;
-  const copies = Math.trunc(Number(qty));
+  const copies = Math.trunc(numberIn(qty));
   if (copies > 1) out.qty = Math.min(copies, 9999);
   return out;
 }
@@ -108,7 +113,7 @@ function content(kind, cards, count = cards.reduce((n, c) => n + qtyOf(c), 0), d
 }
 
 const count = (raw, least, most) => {
-  const n = Math.trunc(Number(raw));
+  const n = Math.trunc(numberIn(raw));
   return Number.isFinite(n) ? Math.min(Math.max(n, least), most) : least;
 };
 
@@ -116,8 +121,8 @@ const count = (raw, least, most) => {
 // posts are kept. A date in the future is read as now: it would otherwise sit on top
 // of the feed for as long as its sender liked.
 function postOfFriend(item, now = Date.now()) {
-  if (!item || !POST_ID.test(String(item.id || ''))) return null;
-  const at = Math.min(Math.trunc(Number(item.at)), now);
+  if (!item || !isPostId(item.id)) return null;
+  const at = Math.min(Math.trunc(numberIn(item.at)), now);
   if (!Number.isFinite(at) || at < now - KEEP_MS) return null;
   const cards = (Array.isArray(item.cards) ? item.cards.slice(0, MAX_CARDS) : []).map(cardOfFriend).filter(Boolean);
   if (!cards.length) return null;
@@ -129,6 +134,6 @@ function postOfFriend(item, now = Date.now()) {
 }
 
 module.exports = {
-  KEEP_MS, HEAD_CARDS, MAX_CARDS, MAX_NAME, POST_ID,
-  cleanText, cleanName, cleanImage, cardOfCopy, cardOfFriend, qtyOf, keyOf, content, postOfFriend,
+  KEEP_MS, HEAD_CARDS, MAX_CARDS, MAX_NAME,
+  cleanText, cleanName, cleanImage, numberIn, isPostId, cardOfCopy, cardOfFriend, qtyOf, keyOf, content, postOfFriend,
 };

@@ -32,7 +32,7 @@ function mode() {
 // An address as it is stored and shown: http(s), no credentials, query or
 // fragment, no trailing slash. Null for anything else, and for none.
 function cleanAddress(raw) {
-  const given = String(raw || '').trim();
+  const given = typeof raw === 'string' ? raw.trim() : '';
   if (!given || given.length > MAX_ADDRESS) return null;
   let url;
   try { url = new URL(given); } catch { return null; }

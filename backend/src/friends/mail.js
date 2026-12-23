@@ -184,13 +184,17 @@ async function letGo(link, ids) {
 // --- Picking it up ------------------------------------------------------------
 
 // Everything that came is acknowledged, whether or not it could be read: a message that
-// makes no sense now will not make any next time.
+// makes no sense now will not make any next time. Nor may one stand between this account and
+// the friend who only held it, so an error in it goes no further than the log. What it said
+// comes again, since its sender never hears that it was read.
 async function take(profile, given) {
   const got = [];
   for (const item of listOf(given)) {
     if (!item || !isId(item.id)) continue;
     const envelope = envelopes.clean(item.sealed);
-    if (envelope && envelope.to === profile.public_key) await receive(profile, envelope, { direct: false });
+    if (envelope && envelope.to === profile.public_key) {
+      await receive(profile, envelope, { direct: false }).catch(error => console.error('friends: reading held mail failed:', error));
+    }
     got.push(item.id);
   }
   return got;

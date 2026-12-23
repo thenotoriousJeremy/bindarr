@@ -25,7 +25,7 @@
 'use strict';
 
 const db = require('../db');
-const { KEEP_MS, POST_ID, cleanName, postOfFriend } = require('./cards');
+const { KEEP_MS, cleanName, isPostId, numberIn, postOfFriend } = require('./cards');
 const { cleanAddress } = require('./address');
 const { deliverTo } = require('./delivery');
 const { randomId } = require('./keys');
@@ -47,7 +47,7 @@ const CLOCK_SKEW_MS = 10 * 60 * 1000;
 const REACTIONS = ['heart', 'fire', 'wow', 'clap', 'cry'];
 
 const whole = (raw) => {
-  const n = Math.trunc(Number(raw));
+  const n = Math.trunc(numberIn(raw));
   return Number.isSafeInteger(n) && n > 0 ? n : 0;
 };
 
@@ -137,9 +137,9 @@ async function applyItems(profile, link, items, now) {
         wanted: wants.stored(match, post.cards),
       });
       posts++;
-    } else if (item.k === 'gone' && POST_ID.test(String(item.id || ''))) {
+    } else if (item.k === 'gone' && isPostId(item.id)) {
       await db.run(`DELETE FROM friend_posts WHERE link_id = ? AND post_id = ?`, [link.id, item.id]);
-    } else if (item.k === 'react' && POST_ID.test(String(item.id || '')) && (item.r === null || REACTIONS.includes(item.r))) {
+    } else if (item.k === 'react' && isPostId(item.id) && (item.r === null || REACTIONS.includes(item.r))) {
       const news = !link.muted && whole(item.at) >= link.news_from - 1000;   // what a post goes by, above
       await db.run(
         `INSERT INTO friend_reactions (post, who, link_id, reaction, at, news_for)

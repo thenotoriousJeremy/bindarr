@@ -207,6 +207,45 @@ async function testChangesFollow() {
   assert.strictEqual((await beta.people.listFor(ben.id))[0].name, 'Renamed');
 }
 
+// JSON can hold something that is neither a number nor a text, and that fails when it is
+// asked to be one. Wherever a friend's software puts it, only that is passed over.
+async function testAnOddValueIsPassedOverAnywhere() {
+  const [ann, eve] = [await person(alpha, 'ann'), await person(beta, 'eve')];
+  await connect(ann, eve);
+  await post(ann, 'Shock');
+  const mine = (await alpha.db.get(`SELECT post_id FROM friend_posts WHERE user_id = ? AND link_id IS NULL`, [ann.id])).post_id;
+  const eves = await beta.profile.profileOf(eve.id);
+  const link = await linkOf(eve, ann);
+  const odd = { toString: 1, valueOf: 1 };
+  const say = async (extra) => {
+    const message = { ...(await beta.messages.build(eves, link)), since: 0, through: 1, ...extra };
+    assert.ok(await alpha.friends.answerCall(beta.envelope.seal(eves, link, message)), JSON.stringify(extra).slice(0, 200));
+  };
+  const each = (thing, fields) => fields.map(field => ({ ...thing, [field]: odd }));
+
+  for (const message of each({}, ['id', 're', 'at', 'name', 'address', 'carries', 'log', 'since', 'through', 'more', 'have', 'items', 'secret', 'mail'])) await say(message);
+  for (const have of each({ log: eves.log_id, seq: 1 }, ['log', 'seq'])) await say({ have });
+  for (const part of ['ask', 'can', 'put', 'kept', 'give', 'got']) {
+    for (const list of [odd, [odd], [{ id: odd, sealed: odd }], [{ id: 'a'.repeat(22), sealed: odd }]]) await say({ mail: { [part]: list } });
+  }
+
+  const good = { id: 'card', name: 'Fine', game: 'mtg' };
+  let n = 0;
+  const posted = (extra) => ({ k: 'post', id: `post-number-${++n}`, at: Date.now(), kind: 'added', count: 1, distinct: 1, cards: [good], ...extra });
+  const cards = each(good, ['id', 'name', 'game', 'printed', 'set', 'set_id', 'number', 'rarity', 'image', 'printing', 'language', 'grade', 'qty', 'anything']);
+  await say({ items: [
+    ...['k', 'id', 'at', 'kind', 'count', 'distinct', 'cards'].map(field => posted({ [field]: odd })),
+    ...cards.map(card => posted({ cards: [good, card] })),
+    posted({ cards: [{ ...good, game: ['mtg'] }] }),
+    ...each({ k: 'react', id: mine, r: 'fire', at: Date.now() }, ['k', 'id', 'r']),
+    { k: 'gone', id: odd }, odd, [odd],
+  ] });
+  const stored = (await alpha.db.all(`SELECT cards FROM friend_posts WHERE user_id = ? AND link_id IS NOT NULL`, [ann.id])).map(row => JSON.parse(row.cards));
+  assert.strictEqual(stored.length, 3 + cards.length + 1, 'every post but those that name none, or not when, or no card');
+  assert.ok(stored.flat().every(card => Object.values(card).every(value => typeof value === 'string')), 'and nothing odd is kept');
+  assert.strictEqual((await alpha.feed.summary(ann.id)).reactions, 0);
+}
+
 // Everything a friend's server sends is somebody else's software talking.
 async function testWhatArrivesIsChecked() {
   const [ann, eve] = [await person(alpha, 'ann'), await person(beta, 'eve')];
@@ -253,7 +292,7 @@ async function testWhatArrivesIsChecked() {
   };
   assert.strictEqual(await arrives(7, { ...reaction, at: Date.now() - DAY }), 0);
   assert.strictEqual(await arrives(8, reaction), 0);
-  assert.strictEqual(await arrives(9, { ...reaction, at: 'yesterday' }), 0);
+  assert.strictEqual(await arrives(9, { ...reaction, at: { toString: 'x' } }), 0);
   assert.strictEqual(await arrives(10, { ...reaction, at: Date.now() + 400 * DAY }), 1);
   await alpha.people.edit(ann.id, (await linkOf(ann, eve)).id, { muted: true });
   assert.strictEqual(await arrives(11, { ...reaction, at: Date.now() }), 0);
@@ -523,7 +562,7 @@ async function testHowOftenAnybodyIsCalled() {
   phone = await server('phone', { address: null });
   await net.run('friendsexchange', [
     testKeys, testACodeMakesTwoFriends, testACodeLetsInOnePersonEvenAtOnce, testCodesSurviveTheirTravels, testOneCallBringsBothUpToDate, testOneReachableSideIsEnough,
-    testWhatComesLateIsOnTop, testChangesFollow, testWhatArrivesIsChecked, testStrangersLearnNothing, testRemovingAndBlocking, testAnOldGoodbyeEndsNothingNew, testALongAbsence,
+    testWhatComesLateIsOnTop, testChangesFollow, testWhatArrivesIsChecked, testAnOddValueIsPassedOverAnywhere, testStrangersLearnNothing, testRemovingAndBlocking, testAnOldGoodbyeEndsNothingNew, testALongAbsence,
     testALostAnswerIsAskedForAgain, testADatabasePutBackFromAnOlderCopy, testANewCodeRepairsAFriendship, testPrivateAddresses,
     testHowOftenAnybodyIsCalled,
   ]);
