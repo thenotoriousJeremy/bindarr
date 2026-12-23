@@ -302,14 +302,6 @@ test('the search panel in All games: a section for each game, a name\'s printing
   assert.match(plain(await drawPanel(across('zzzz', [NOTHING]), { game: '' })), /No card in any of your games matches “zzzz”/);
 });
 
-test('a stack whose copies cannot be read says so instead of loading for ever', async () => {
-  const { default: StackCopies } = await load('/src/components/StackCopies.jsx');
-  const draw = (copies) => render(StackCopies, { copies, count: 3, game: 'pokemon', busy: false, onAdjust: noop, onEditGroup: noop, onSplit: noop, onSell: noop });
-  assert.match(draw(null), /class="spinner"/);
-  assert.doesNotMatch(draw([]), /class="spinner"/);
-  assert.match(draw([]), /role="status"/);
-});
-
 // The Friends page (components/friends/), drawn from the demo's made-up friends: what the
 // demo answers has to be what the page can draw.
 const FRIENDS_ON = { active: true, act: noop, onBlock: noop, onAdd: noop, onVisit: noop, onTrade: noop, showToast: noop };

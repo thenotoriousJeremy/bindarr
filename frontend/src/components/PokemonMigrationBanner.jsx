@@ -25,7 +25,7 @@ const providerName = (t, p) => t(`migration.provider.${p}`);
 // time it would be 28 February west of Greenwich.
 const closingDay = (status, locale) => new Date(`${status.sunset}T00:00:00Z`).toLocaleDateString(locale, { dateStyle: 'long', timeZone: 'UTC' });
 
-// Same check CardArtEditor uses: advisory only, the endpoints enforce admin.
+// Same check useCardArt uses: advisory only, the endpoints enforce admin.
 function isAdmin() {
   try {
     return JSON.parse(localStorage.getItem('bindarr_user') || 'null')?.role === 'admin';

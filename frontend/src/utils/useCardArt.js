@@ -1,13 +1,15 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { ImagePlus, Upload, Trash2, Share2 } from 'lucide-react';
-import { artUrl, noteArtChanged, useCardArtIndex } from '../utils/cardArt';
-import { issueUrl } from '../utils/repo';
-import { useT } from '../utils/i18n';
+import { artUrl, noteArtChanged, useCardArtIndex } from './cardArt.js';
+import { issueUrl } from './repo';
+import { useT } from './i18n';
 import { isDeviceMode } from '../apiBase';
-import { saveFile } from '../utils/saveFile';
+import { sendJson } from './request';
+import { saveFile } from './saveFile';
 
-// The controls under the inspector's card image for supplying art the upstream
-// APIs do not have, and for passing that art back so everyone else gets it too.
+// What the card panel's picture menu offers for supplying art the upstream APIs do
+// not have, and for passing that art back so everyone else gets it too: entries for
+// MenuButton, and a note where only an admin could add one.
 //
 // Two separate acts, deliberately. Uploading fixes the gap on THIS instance
 // immediately and offline. Contributing is a second, explicit press that hands
@@ -16,12 +18,10 @@ import { saveFile } from '../utils/saveFile';
 
 const MAX_BYTES = 8 * 1024 * 1024; // matches backend/src/cardArt.js
 
-const btn = { fontSize: '0.7rem', padding: '0.3rem 0.6rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' };
-
 // Uploading and removing art is admin-only on the backend (the art is shown to
 // every user on the instance), so members never get a button that can only 403.
 // Read from the session App.jsx persists rather than threading `user` through
-// every CardInspectorModal call site; App rewrites it on login and profile edits.
+// every place that opens a card; App rewrites it on login and profile edits.
 function isAdmin() {
   try {
     return JSON.parse(localStorage.getItem('bindarr_user') || 'null')?.role === 'admin';
@@ -30,36 +30,33 @@ function isAdmin() {
   }
 }
 
-export default function CardArtEditor({ card, hasProviderArt, showToast, onChanged }) {
+export function useCardArt(card, { showToast, onChanged }) {
   const { t } = useT();
   const index = useCardArtIndex();
-  const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
 
-  const cardId = card?.card_id || card?.id;
+  const cardId = card.card_id || card.id;
+  const hasProviderArt = !!card.image_url;
   // Uploaded art is decoded and stored by the server (sharp + disk), neither of
   // which device mode has.
-  if (!cardId || isDeviceMode()) return null;
+  if (!cardId || isDeviceMode()) return { items: [] };
 
   const hasCustom = index.has(cardId);
   const canEdit = isAdmin();
   // Contributing only downloads the public art and opens an issue, so members
   // keep it. With nothing to contribute and no edit rights, a card with no
   // picture says who can add one: silence reads as a removed feature.
-  if (!canEdit && !hasCustom) {
-    if (hasProviderArt) return null;
-    return (
-      <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textAlign: 'center', marginTop: '0.6rem' }}>
-        {t('art.adminOnly')}
-      </p>
-    );
-  }
+  if (!canEdit && !hasCustom) return { items: [], note: hasProviderArt ? undefined : t('art.adminOnly') };
 
-  const pick = () => fileRef.current?.click();
+  const pick = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = () => onFile(input.files?.[0]);
+    input.click();
+  };
 
-  const onFile = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = ''; // so re-picking the same file fires change again
+  const onFile = async (file) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) return showToast?.(t('art.notAnImage'));
     if (file.size > MAX_BYTES) return showToast?.(t('art.tooLarge'));
@@ -72,17 +69,12 @@ export default function CardArtEditor({ card, hasProviderArt, showToast, onChang
         r.onerror = () => reject(new Error('read failed'));
         r.readAsDataURL(file);
       });
-      const res = await fetch(`/api/card-art/${encodeURIComponent(cardId)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: dataUrl }),
-      });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'upload failed');
+      await sendJson(`/api/card-art/${encodeURIComponent(cardId)}`, 'POST', { image: dataUrl });
       noteArtChanged(cardId, true);
       onChanged?.();
       showToast?.(t('art.saved'));
     } catch (err) {
-      showToast?.(t('art.saveFailed', { error: err.message }));
+      showToast?.(t('art.saveFailed', { error: err.body?.error || err.message }));
     } finally {
       setBusy(false);
     }
@@ -91,16 +83,14 @@ export default function CardArtEditor({ card, hasProviderArt, showToast, onChang
   const onRemove = async () => {
     setBusy(true);
     try {
-      const res = await fetch(`/api/card-art/${encodeURIComponent(cardId)}`, { method: 'DELETE' });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'delete failed');
+      const { data } = await sendJson(`/api/card-art/${encodeURIComponent(cardId)}`, 'DELETE');
       // The card may still have art after this: deleting only drops this
       // instance's copy, and art contributed upstream lives in the image.
-      noteArtChanged(cardId, !!data.hasBundled);
+      noteArtChanged(cardId, !!data?.hasBundled);
       onChanged?.();
       showToast?.(t('art.removed'));
     } catch (err) {
-      showToast?.(t('art.removeFailed', { error: err.message }));
+      showToast?.(t('art.removeFailed', { error: err.body?.error || err.message }));
     } finally {
       setBusy(false);
     }
@@ -111,6 +101,7 @@ export default function CardArtEditor({ card, hasProviderArt, showToast, onChang
   const onContribute = async () => {
     setBusy(true);
     try {
+      // eslint-disable-next-line no-restricted-syntax -- the answer is a picture
       const blob = await fetch(artUrl(cardId)).then(r => {
         if (!r.ok) throw new Error('art not found');
         return r.blob();
@@ -144,36 +135,11 @@ export default function CardArtEditor({ card, hasProviderArt, showToast, onChang
     }
   };
 
-  return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', justifyContent: 'center', marginTop: '0.6rem' }}>
-      {canEdit && (
-        <>
-          <input ref={fileRef} type="file" accept="image/*" onChange={onFile} style={{ display: 'none' }} />
-
-          <button className="btn btn-secondary" style={btn} onClick={pick} disabled={busy}>
-            {hasCustom || hasProviderArt ? <Upload size={13} /> : <ImagePlus size={13} />}
-            {/* "Add" when the slot is showing a card back, "Replace" when there is
-                already art to look at — the same button, but the two cases read very
-                differently to somebody staring at a blank back. */}
-            {hasCustom || hasProviderArt ? t('art.replace') : t('art.add')}
-          </button>
-        </>
-      )}
-
-      {hasCustom && (
-        <>
-          <button className="btn btn-secondary" style={btn} onClick={onContribute} disabled={busy}>
-            <Share2 size={13} />
-            {t('art.contribute')}
-          </button>
-          {canEdit && (
-            <button className="btn btn-secondary" style={{ ...btn, color: 'var(--accent-red)' }} onClick={onRemove} disabled={busy}>
-              <Trash2 size={13} />
-              {t('art.remove')}
-            </button>
-          )}
-        </>
-      )}
-    </div>
-  );
+  return {
+    items: [
+      canEdit && { key: 'art', label: t(hasCustom || hasProviderArt ? 'art.replace' : 'art.add'), Icon: hasCustom || hasProviderArt ? Upload : ImagePlus, onSelect: pick, disabled: busy },
+      hasCustom && { key: 'share', label: t('art.contribute'), Icon: Share2, onSelect: onContribute, disabled: busy },
+      hasCustom && canEdit && { key: 'unart', label: t('art.remove'), Icon: Trash2, onSelect: onRemove, disabled: busy, danger: true },
+    ].filter(Boolean),
+  };
 }

@@ -77,7 +77,7 @@ export default function BinderViewPanel({
   isMobile, activePageIndex, handleTouchStart, handleTouchEnd,
   handleAddCompartment, handleReorderCompartment, handleMoveCompartmentToBinder, handleRenameCompartment,
   handleSetCapacity, handleRemoveCompartment, handleToggleCompartmentLock, openCompartmentRules,
-  setInspectorCard, handleDeleteCard, handleMoveCard,
+  openCard, handleDeleteCard, handleMoveCard,
   currentRecSpot, recCard, focusEntryId, storage,
   moveMode, pickedEntryId, handlePickCard, handlePlaceSlot, dndEnabled,
   binderActiveEntryId, setBinderActiveEntryId, artByPage,
@@ -106,7 +106,7 @@ export default function BinderViewPanel({
     onRemove: () => handleRemoveCompartment(c.id),
     onToggleLock: () => handleToggleCompartmentLock(c.id, !c.locked),
     containerLocked: !!selectedLoc.locked,
-    onCardClick: setInspectorCard,
+    onCardClick: openCard,
     onDeleteCard: handleDeleteCard,
     onMoveCard: handleMoveCard,
     recommendedSpot: currentRecSpot && currentRecSpot.compartment_id === c.id ? {

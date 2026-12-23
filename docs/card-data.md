@@ -84,7 +84,7 @@ Owned and decked cards are re-priced automatically once their price is over thre
 - [PokemonPriceTracker](https://www.pokemonpricetracker.com/api) (the default): **Fetch graded price** on a slab gives recent eBay sales at its grade.
 - [PokeInvest](https://www.pokeinvest.io/data-api): **Fetch graded price** gives the median of a slab's recent sales at its grader and grade (PSA, BGS, CGC, SGC, TAG, half grades included). On an ungraded copy, **Fetch sold price** gives the median for its condition; a Near Mint copy with too few sales of its own takes the median of every ungraded sale, and a Damaged one has no price. It needs the card's TCGplayer product id.
 
-Either looks up one card per press, on your own key, so it stays inside the free tier (PokeInvest's is 1,000 calls a month); nothing runs in the background. Prices are converted to the card's currency, and the card's popup names the service a value came from.
+Either looks up one card per press, on your own key, so it stays inside the free tier (PokeInvest's is 1,000 calls a month); nothing runs in the background. Prices are converted to the card's currency, and the opened card names the service a value came from.
 
 ## The TCGCSV mirror
 

@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import CardInspectorModal from '../CardInspectorModal';
+import CardPanel from '../card/CardPanel';
 import AddCardDialog from '../AddCardDialog';
 import { stackCollectionRows } from '../../utils/stackTiles';
 import { isAbortError, sendJson } from '../../utils/request';
 import { useT } from '../../utils/i18n';
 
-// A found card, opened: the pop-up for copies the user has, the add form for a card
-// they have none of. `what` is { entries, edit } (the copies' ids; `edit` starts on
-// their fields), { rows } (the copies themselves, offline), { card, start } (see
-// AddCardDialog) or null. `onShowCopy` shows where a copy is kept.
+// A found card, opened. `what` is { entries, edit } (the ids of the copies the user has;
+// `edit` starts on their fields), { rows } (the copies themselves, offline), { card, start }
+// (one they have none of, and what its copy would be: see AddCardDialog), with `add` to go
+// straight to adding it, or null. `onShowCopy` shows where a copy is kept.
 export default function OpenedCard({ what, onClose, onChanged, showToast, onShowCopy, onProposeTrade, onViewTrade }) {
   const { t } = useT();
   const [copies, setCopies] = useState(null);
@@ -21,7 +21,7 @@ export default function OpenedCard({ what, onClose, onChanged, showToast, onShow
     const controller = new AbortController();
     sendJson('/api/collection/lookup', 'POST', { entry_ids: entries }, { signal: controller.signal })
       .then(({ data }) => {
-        if (data.length) { setCopies(stackCollectionRows(data)[0]); return; }
+        if (data.length) { setCopies({ ...stackCollectionRows(data)[0], copies: data }); return; }
         // Deleted meanwhile, on another device.
         showToast(t('apiError.entryNotFound'));
         onClose();
@@ -37,19 +37,21 @@ export default function OpenedCard({ what, onClose, onChanged, showToast, onShow
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once per card opened
   }, [entries, rows]);
 
-  if (what?.card) {
+  if (what?.card && what.add) {
     return createPortal(
       <AddCardDialog card={what.card} start={what.start} onClose={onClose} onAdded={onChanged} onUndone={onChanged} showToast={showToast} />,
       document.body
     );
   }
-  if (!copies) return null;
+  const card = what?.card || (what && copies);
+  if (!card) return null;
   return createPortal(
-    <CardInspectorModal
-      card={copies}
-      startInEdit={!!what?.edit}
+    <CardPanel
+      card={card}
+      start={what.start}
+      edit={!!what.edit}
       onClose={onClose}
-      onUpdate={onChanged}
+      onChanged={onChanged}
       showToast={showToast}
       onViewStorage={onShowCopy}
       onProposeTrade={onProposeTrade}

@@ -7,7 +7,7 @@
 // the first time this build loads it, and nothing secret is written again even if
 // some response were to carry it.
 //
-// Other code reads this copy too (CardArtEditor checks `role`), so the scrub
+// Other code reads this copy too (useCardArt checks `role`), so the scrub
 // removes only the secret fields and leaves the rest as the server sent it.
 const STORAGE_KEY = 'bindarr_user';
 const SECRET_FIELDS = ['tcg_api_key', 'psa_api_token', 'graded_price_api_key', 'pokeinvest_api_key', 'api_key'];

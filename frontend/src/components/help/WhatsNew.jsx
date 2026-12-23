@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ArrowLeftRight, Gamepad2, House, Layers, Search, Users } from 'lucide-react';
+import { ArrowLeftRight, Gamepad2, House, Layers, PanelRight, Search, Users } from 'lucide-react';
 import { navigate } from '../../utils/router';
 import { routePath } from '../../utils/routes';
 import { showsTab } from '../../utils/friendsStatus';
@@ -8,7 +8,7 @@ import { newsSeen } from '../../utils/whatsNew';
 import { useT } from '../../utils/i18n';
 
 const NEW = [
-  ['game', Gamepad2], ['search', Search], ['home', House, routePath('dashboard')], ['cards', Layers, routePath('collection')],
+  ['game', Gamepad2], ['search', Search], ['home', House, routePath('dashboard')], ['cards', Layers, routePath('collection')], ['card', PanelRight],
   ['trades', ArrowLeftRight, routePath('trades')], ['friends', Users, routePath('friends')],
 ];
 // What had another name or another place, and where it is now.

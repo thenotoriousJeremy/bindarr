@@ -1674,69 +1674,7 @@ button, input, select, textarea {
   box-shadow: 0 2px 5px rgba(0,0,0,0.3);
 }
 
-/* Shared card detail popup. Base = desktop two-column; mobile compacts padding,
-   gaps and the image so it fits a phone popup without a wall of whitespace. */
-.card-inspector {
-  max-width: 800px;
-  width: 100%;
-  max-height: 90vh;
-  overflow-y: auto;
-  overflow-x: hidden;
-  box-sizing: border-box;
-  padding: 2.25rem;
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 2.25rem;
-  position: relative;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
-}
-
 @media (max-width: 768px) {
-  /* Stacked on mobile: card image on top (the focus), details below full-width.
-     Roomier than the old side-by-side squeeze; the dialog scrolls if tall. */
-  .card-inspector {
-    padding: 1.25rem 1rem !important;
-    gap: 1rem !important;
-    max-height: 90vh !important;
-    flex-direction: column !important;
-    flex-wrap: nowrap !important;
-    align-items: stretch !important;
-    max-width: min(96vw, 540px) !important;
-    width: 96vw !important;
-    box-sizing: border-box !important;
-    overflow-x: hidden !important;
-    border-radius: var(--radius-md) !important;
-  }
-  .card-inspector .ci-image-col {
-    flex: 0 0 auto !important;
-    width: 100% !important;
-    align-items: center !important;
-    gap: 0.6rem !important;
-  }
-  .card-inspector .ci-image-wrap {
-    max-width: 180px !important;
-    width: 55% !important;
-  }
-  /* In edit mode on mobile, keep the image preview compact so the form gets top billing */
-  .card-inspector.mode-edit .ci-image-wrap {
-    max-width: 110px !important;
-    width: 32% !important;
-  }
-  .card-inspector.mode-edit .ci-image-col {
-    gap: 0.3rem !important;
-  }
-  .card-inspector .ci-info-col {
-    flex: 1 1 auto !important;
-    min-width: 0 !important; /* let the column shrink instead of overflowing */
-    width: 100% !important;
-    gap: 0.85rem !important;
-  }
-  .card-inspector .ci-info-col h3 {
-    font-size: 1.3rem !important;
-    line-height: 1.2 !important;
-  }
   .card-entry-fields-row-3 {
     grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)) !important;
     gap: 0.5rem !important;

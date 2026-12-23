@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ArrowUpDown, LayoutGrid, List, ListFilter, MousePointerClick, Table2, X } from 'lucide-react';
 import VirtualGrid from '../VirtualGrid';
-import CardInspectorModal from '../CardInspectorModal';
+import CardPanel from '../card/CardPanel';
 import BulkEditDialog from '../BulkEditDialog';
 import SellCopiesDialog from '../SellCopiesDialog';
 import CollectionTable from '../CollectionTable';
@@ -21,11 +21,12 @@ import { priceText } from '../../utils/formatPrice';
 import { formatCount } from '../../utils/translate';
 import { totalPrices } from '../../utils/convertPrice';
 import { useFx } from '../../utils/useFx';
-import { usePhone } from '../../utils/useMediaQuery';
+import { useMediaQuery, usePhone } from '../../utils/useMediaQuery';
 import { useMultiSelect } from '../../utils/useMultiSelect';
 import { useStableCallback } from '../../utils/useStableCallback';
 import { historyUndo, undoToast } from '../../utils/undo';
-import { LatestRequest, isAbortError, sendJson, fetchJson } from '../../utils/request';
+import { isOffline } from '../../utils/offline';
+import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
 import { useT } from '../../utils/i18n';
 
@@ -41,7 +42,8 @@ export default function CopyList({
   const { t } = useT();
   const phone = usePhone();
   const { refreshing, refetch, mutate, optimistic } = source;
-  const [inspected, setInspected] = useState(null); // the full row of the card that is open
+  const beside = useMediaQuery('(min-width: 820px)');
+  const [opened, setOpened] = useState(null); // the tile whose panel is open
   const [filtering, setFiltering] = useState(false);
   const [dialog, setDialog] = useState(null); // 'edit' or 'sell': the copies chosen
   const refresh = () => { onUpdate(); refetch(); };
@@ -134,22 +136,27 @@ export default function CopyList({
     }
   };
 
-  // The rows are slim; the popup edits every field (notes, certificate, price paid), so it
-  // opens on the full one, fetched by id. Opened on the slim one it would save blanks over
-  // them. A stack keeps its own quantity, ids and summary.
-  const asked = useRef(null);
-  if (!asked.current) asked.current = new LatestRequest();
-  useEffect(() => () => asked.current.cancel(), []);
-  const open = async (item) => {
-    const req = asked.current.begin();
-    try {
-      const { data: full } = await fetchJson(`/api/collection/${item.entry_id}`, { signal: req.signal });
-      if (req.isLatest()) setInspected({ ...item, ...full, quantity: item.quantity, ...(item.member_ids ? { member_ids: item.member_ids, stack: item.stack } : {}) });
-    } catch (err) {
-      if (isAbortError(err) || !req.isLatest()) return;
-      console.error(err);
-      showToast(t('collection.errOpenCard'));
-    }
+  // The panel reads the copies in full; without a connection it has these.
+  const open = (item) => setOpened(isOffline() ? { ...item, copies: idsOf(item).map(x => rowById.get(x)).filter(Boolean) } : item);
+  // Before and after it, in the order they are in here. Changed so that it is in another
+  // stack now, or not on this page any more, the first of its copies says where it was.
+  const openAt = opened ? tiles.findIndex(item => idsOf(item).some(x => idsOf(opened).includes(x))) : -1;
+  const openId = openAt < 0 ? null : tiles[openAt].entry_id;
+  const gridRef = useRef(null);
+  const close = () => {
+    const tile = document.querySelector('.cards-page .is-open');
+    setOpened(null);
+    if (beside) (tile?.matches('[tabindex]') ? tile : tile?.querySelector('[tabindex="0"]'))?.focus({ preventScroll: true });
+  };
+  const turn = (by) => {
+    const to = openAt + by;
+    if (openAt < 0 || !tiles[to]) return;
+    open(tiles[to]);
+    // Beside the page its tile should be on screen too.
+    if (beside) requestAnimationFrame(() => {
+      const box = document.querySelector('.cards-page .is-open')?.getBoundingClientRect();
+      if (!box || box.top < 120 || box.bottom > window.innerHeight) gridRef.current?.scrollToIndex(to);
+    });
   };
 
   // Changed in the table: every copy the row stands for.
@@ -215,14 +222,14 @@ export default function CopyList({
 
   const chosenOf = (item) => idsOf(item).reduce((n, x) => n + (selectedIds.has(x) ? 1 : 0), 0);
   const renderTile = useCallback((item) => (
-    <CollectionTile key={item.entry_id} item={item} selectedCount={chosenOf(item)} selectMode={selectMode} onActivate={activate} onStep={step} pressHandlers={pressHandlers}
+    <CollectionTile key={item.entry_id} item={item} open={item.entry_id === openId} selectedCount={chosenOf(item)} selectMode={selectMode} onActivate={activate} onStep={step} pressHandlers={pressHandlers}
       tagColors={(item.tag_ids || []).map(x => tagById.get(x)?.color).filter(Boolean).join(',') || null} t={t} />
   // eslint-disable-next-line react-hooks/exhaustive-deps -- chosenOf reads selectedIds, listed
-  ), [selectedIds, selectMode, activate, step, pressHandlers, tagById, t]);
+  ), [selectedIds, selectMode, activate, step, pressHandlers, tagById, openId, t]);
   const renderRow = useCallback((item) => (
-    <CollectionRow key={item.entry_id} item={item} selectedCount={chosenOf(item)} place={placeOf(item)} selectMode={selectMode} onActivate={activate} onQuantity={setCount} pressHandlers={pressHandlers} t={t} />
+    <CollectionRow key={item.entry_id} item={item} open={item.entry_id === openId} selectedCount={chosenOf(item)} place={placeOf(item)} selectMode={selectMode} onActivate={activate} onQuantity={setCount} pressHandlers={pressHandlers} t={t} />
   // eslint-disable-next-line react-hooks/exhaustive-deps -- chosenOf reads selectedIds, listed
-  ), [selectedIds, selectMode, activate, setCount, placeOf, pressHandlers, t]);
+  ), [selectedIds, selectMode, activate, setCount, placeOf, pressHandlers, openId, t]);
 
   // A heading pressed: up, then down, then back to the order above.
   const sortTable = (key) => set({ tableSort: view.tableSort?.key !== key ? { key, dir: 'asc' } : view.tableSort.dir === 'asc' ? { key, dir: 'desc' } : null });
@@ -270,7 +277,8 @@ export default function CopyList({
   );
 
   return (
-    <>
+    <div className={`cards-split${opened && beside ? ' has-panel' : ''}`}>
+      <div>
       <CardsHead title={title} about={about} onPick={onPick}>
         {!(phone && kind === 'unsorted') && extra}
         <button type="button" className="finder-chip" aria-pressed={on > 0 || (filtering && !phone)} aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>
@@ -317,7 +325,7 @@ export default function CopyList({
           ) : <p>{t(`cards.none.${kind}`)}</p>}
         </div>
       ) : view.viewMode === 'gallery' ? (
-        <VirtualGrid items={tiles} renderItem={renderTile} className="card-grid" />
+        <VirtualGrid ref={gridRef} items={tiles} renderItem={renderTile} className="card-grid" />
       ) : view.viewMode === 'table' ? (
         <CollectionTable
           rows={tiles} columns={view.columns} onColumns={(next) => set({ columns: readColumns(next) })} sort={view.tableSort} onSort={sortTable}
@@ -335,20 +343,19 @@ export default function CopyList({
                 <th scope="col" className="cards-num">{t('trash.colCopies')}</th>
               </tr>
             </thead>
-            <VirtualGrid items={tiles} renderItem={renderRow} as="tbody" spacer="rows" spacerColSpan={phone ? 3 : 5} />
+            <VirtualGrid ref={gridRef} items={tiles} renderItem={renderRow} as="tbody" spacer="rows" spacerColSpan={phone ? 3 : 5} />
           </table>
         </div>
       )}
 
-      <CardInspectorModal
-        card={inspected}
-        onClose={() => setInspected(null)}
-        onUpdate={refresh}
-        showToast={showToast}
-        onViewStorage={(card) => { setInspected(null); onShowCopy(card); }}
-        onProposeTrade={onProposeTrade}
-        onViewTrade={onViewTrade}
-      />
+      </div>
+      {opened && (
+        <CardPanel
+          card={opened} beside={beside} steps={{ back: openAt > 0, on: openAt >= 0 && openAt < tiles.length - 1 }} onStep={turn}
+          onClose={close} onChanged={refresh} showToast={showToast}
+          onViewStorage={(card) => { setOpened(null); onShowCopy(card); }} onProposeTrade={onProposeTrade} onViewTrade={onViewTrade}
+        />
+      )}
       {dialog === 'edit' && (
         <BulkEditDialog rows={chosenRows} locations={places} tags={tags} onCreateTag={onCreateTag} showToast={showToast} onClose={() => setDialog(null)}
           onApplied={(result) => { if (!result?.undone) clearSelection(); refresh(); reloadTags(); }} />
@@ -357,6 +364,6 @@ export default function CopyList({
         <SellCopiesDialog entryIds={[...selectedIds]} showToast={showToast} onClose={() => setDialog(null)}
           onDone={(result) => { if (!result?.undone) clearSelection(); refresh(); }} />
       )}
-    </>
+    </div>
   );
 }

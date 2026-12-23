@@ -229,6 +229,10 @@ async function main() {
   const fullUnsorted = await (await get('/collection?location_id=none')).json();
   assert.deepStrictEqual(ids(fullUnsorted), ids(unsorted), 'the filter works without the slim columns too');
   assert.ok(storageBytes < JSON.stringify(fullUnsorted).length * 0.6, 'storage rows are much smaller than full ones');
+  // One card's copies, wherever they are.
+  const mine = (await (await get('/collection?fields=storage')).json()).filter(r => r.card_id === one6.card_id);
+  assert.deepStrictEqual(ids(await (await get(`/collection?card_id=${encodeURIComponent(one6.card_id)}&fields=storage`)).json()), ids(mine));
+  assert.deepStrictEqual(await (await get('/collection?card_id=nothing')).json(), []);
   // Combined with paging and the other filters, like any filter.
   const { rows: pagedBox, total: boxTotal } = await pagesOf(`location_id=${box}&fields=storage`, 5);
   assert.strictEqual(boxTotal, filed.length);

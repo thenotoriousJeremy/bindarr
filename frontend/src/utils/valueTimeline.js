@@ -26,3 +26,7 @@ export function shortDay(at, locale, now = new Date()) {
   const year = date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' };
   return date.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...year });
 }
+
+// One card's prices. 30 days are Cardmarket's averages and what Bindarr has seen; "all" is
+// what it has seen since it was installed. No source sells more than that.
+export const historyUrl = (cardId, range = '30d') => `/api/cards/${encodeURIComponent(cardId)}/price-history?range=${range}`;

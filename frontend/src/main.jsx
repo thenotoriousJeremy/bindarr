@@ -20,6 +20,7 @@ import './cards.css' // your cards, lists, tags and trash
 import './home.css' // Home, and its page of numbers
 import './sets.css' // a game's sets, and one of them open
 import './trades.css' // trades: the open ones, an offer, a new one, sales
+import './card.css' // one card, opened
 
 // Vite raises this for every dynamic import that fails — a view, a locale, the
 // name dictionaries. In a tab left open across an upgrade that is a chunk the

@@ -1052,7 +1052,7 @@ thins.
 `tcgcsv-en` exists because TCGplayer has no German, Korean or Chinese Pokémon
 catalogue: those cards are priced off the English product for the same set and
 number. That is the closest real quote and much better than 0.00, but it is not the
-printing the user owns, so the inspector labels it "TCGplayer (English printing)"
+printing the user owns, so the card's panel labels it "TCGplayer (English printing)"
 rather than presenting it as this card's price.
 
 Coverage is a function of the sweep's scope, not of the cache: `tcgcsvApi`'s daily
@@ -1279,14 +1279,14 @@ place go through `utils/mixedGames.js`.
 | `AccountMenu` | The round button in the header: the tabs not on the bar, settings, the server for its admin, help |
 | `HeaderMenu` | What those two and `GameMenu` are made of: a menu under its button, a sheet on a phone |
 | `help/Help` | Help and the list of keys (`utils/useShortcuts.js` has the keys themselves) |
-| `CardInspectorModal` | Card detail: pricing, types, printing/rarity, location |
+| `card/CardPanel` | One card, opened: beside the page on Cards, at the page's edge elsewhere, a sheet on a phone. Its copies by kind and place (`useCopies` reads and changes them, through `POST /api/collection/edit`), `CardPrices`, `CardPrintings`, `CardDetails`, and `CopyForm`, which changes one copy, some or all (`utils/copyForm.js`) |
 | `transfers/TradesPage` | The Trades tab: what is open (`OpenTrades`, with `TradeBinder` and `People`), what is finished (`TransferHistory`), `SalesList`, one offer (`OfferPage`) and the form for a new trade or a counter (`TransferComposer`). The address says which (`TRADES_PARAM`); data and writes are in `useTransfers`, what an offer comes to in `utils/tradeView.js` |
 | `cards/CardsPage` | The Cards tab: beside what it shows, everything it can show (`CardsSide`, a sheet on a phone): all copies, those not put away, for trade or favorite, a list, a tag, a saved view, the trash. The address says which (`/cards/lists/7`, `utils/routes.js` `CARDS_PARAM`) |
 | `cards/CopyList` | Copies as pictures, a list or a table: filters, sorting, saved views (`utils/cardsView.js`), selecting and bulk actions |
 | `cards/ListPage` | A list or the wishlist: which printing, condition, how many and up to what price, beside the price now; buying, copying, "Got it" |
 | `finder/AddFinder` | The search box in a dialog, to put cards on a list |
 | `LocationManager` | The Storage screen: puts together the parts below and the hooks in `components/storage/` |
-| `storage/use*` | One concern each: `useStorageData` (reads and refreshes), `useContainerView` (page, row, layout), `useContainerRouting` (which container is open, locating a card), `useFiling`, `useCardMoves` (arrange, drag and drop, move, delete), `useCompartmentActions` (a page or row), `useContainerActions`, `useContainerSettings`, `useUnsortedQueue`, `useContainerContents`, `useCardPopup` |
+| `storage/use*` | One concern each: `useStorageData` (reads and refreshes), `useContainerView` (page, row, layout), `useContainerRouting` (which container is open, locating a card), `useFiling`, `useCardMoves` (arrange, drag and drop, move, delete), `useCompartmentActions` (a page or row), `useContainerActions`, `useContainerSettings`, `useUnsortedQueue`, `useContainerContents` |
 | `CompartmentView` | Renders one compartment (binder pocket grid or box coverflow); highlights cards by `entry_id`; greys checked-out cards |
 | `BoxMap` | Every row of a box as a strip of card colors and rarities with divider tabs; seeks the row's coverflow (`seekTo`) and follows it (`onActiveSlotChange`) |
 | `storage/PageMenu`, `storage/PageState` | The menu of a binder page or box row (actions listed by `utils/pageActions`), and its fill, rules and lock marks |
@@ -1300,7 +1300,7 @@ place go through `utils/mixedGames.js`.
 | `CatalogPanel` | Scan catalogs: what is built per game/language, coverage against the provider's own totals, build/stop with live progress |
 | `friends/Friends` | The Friends tab: `Feed` and `Post`, `FriendPage` and `Shelf` (a friend's collection), `Trades` and `TradeDialog`, `ShareDialog`, `FriendList`, `AddFriendDialog` (codes and QR), `FriendSettings`; `utils/friendsStatus.js` keeps the tab's number |
 | `Settings` | The Settings page: one file per section in `components/settings/`; `settings/sections.js` lists them in page order and feeds the section links (`/settings#backup`) |
-| `AdminPanel`, `SharedCollection`, `PriceHistoryChart` | User admin, public view, price charts |
+| `AdminPanel`, `SharedCollection` | User admin, public view |
 
 Client utils (`utils/`): `cardSort` (shared sort comparators + `sortCardsByOrder`),
 `sortCategories` (divider categories and where they change, shared by every

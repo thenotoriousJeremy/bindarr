@@ -185,7 +185,7 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
   const openOne = (r) => {
     const its = gameOf(r);
     const { chips } = r.of || answer;
-    openCard(r.entries.length ? { entries: r.entries } : { card: { ...r.card, game: its }, start: (one) => copyToAdd(one, chips, its) }, r);
+    openCard(r.entries.length ? { entries: r.entries } : { add: true, card: { ...r.card, game: its }, start: (one) => copyToAdd(one, chips, its) }, r);
   };
   const go = (where) => { setOpened(null); close(); where(); };
   const goWith = (where) => where && ((...args) => go(() => where(...args)));

@@ -12,7 +12,7 @@ export default function BoxViewPanel({
   activeCompartmentId, setActiveCompartmentId, boxSeek, boxCursor, setBoxCursor, seekBox,
   handleAddCompartment, handleRenameCompartment,
   handleToggleCompartmentLock, openCompartmentRules,
-  setInspectorCard, handleDeleteCard, handleMoveCard,
+  openCard, handleDeleteCard, handleMoveCard,
   currentRecSpot, recCard, focusEntryId, storage,
   moveMode, pickedEntryId, handlePickCard, handlePlaceSlot,
 }) {
@@ -74,7 +74,7 @@ export default function BoxViewPanel({
         sortOrder={selectedLoc.sort_order}
         setsList={setsList}
         moveTargets={compartments}
-        onCardClick={setInspectorCard}
+        onCardClick={openCard}
         onDeleteCard={handleDeleteCard}
         onMoveCard={handleMoveCard}
         recommendedSpot={currentRecSpot && currentRecSpot.compartment_id === activeComp.id ? {

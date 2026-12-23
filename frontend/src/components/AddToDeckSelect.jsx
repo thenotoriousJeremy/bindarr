@@ -9,6 +9,7 @@ export default function AddToDeckSelect({
   onAdd,
   disabled = false,
   placeholder,
+  label,
   className = 'select-control',
   style,
 }) {
@@ -25,6 +26,7 @@ export default function AddToDeckSelect({
     <select
       className={className}
       value=""
+      aria-label={label}
       disabled={disabled}
       onChange={(e) => { if (e.target.value) onAdd(e.target.value); e.target.value = ''; }}
       style={style}

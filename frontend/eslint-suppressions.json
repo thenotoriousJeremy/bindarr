@@ -29,19 +29,9 @@
       "count": 1
     }
   },
-  "src/components/CardArtEditor.jsx": {
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
   "src/components/CardImage.jsx": {
     "no-restricted-syntax": {
       "count": 1
-    }
-  },
-  "src/components/CardInspectorModal.jsx": {
-    "no-restricted-syntax": {
-      "count": 18
     }
   },
   "src/components/CatalogPanel.jsx": {
@@ -95,11 +85,6 @@
     }
   },
   "src/components/UnpublishedSetsNotice.jsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/components/UsedInDecks.jsx": {
     "no-restricted-syntax": {
       "count": 1
     }

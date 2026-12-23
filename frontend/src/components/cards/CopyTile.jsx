@@ -17,7 +17,7 @@ const smallBadge = { fontSize: '0.6rem', fontWeight: 800, padding: '2px 5px', bo
 // finish or condition says so ("+1 FOIL", "MIX") instead of wearing its first
 // copy's badges for all of them; in select mode it shows how many of its copies
 // are chosen, with −/+ to choose fewer or more.
-export const CollectionTile = memo(function CollectionTile({ item, selectedCount, selectMode, onActivate, onStep, pressHandlers, tagColors, t }) {
+export const CollectionTile = memo(function CollectionTile({ item, open, selectedCount, selectMode, onActivate, onStep, pressHandlers, tagColors, t }) {
   // A mixed stack looks like most of its copies; the rest are on the badges.
   const mixedFinish = item.stack && item.stack.mixedPrinting;
   const shownPrinting = mixedFinish ? item.stack.dominantPrinting : item.printing;
@@ -30,7 +30,8 @@ export const CollectionTile = memo(function CollectionTile({ item, selectedCount
   const flags = COPY_FLAGS.filter(f => (item.stack ? item.stack.flags[f] : Number(item[f])));
   return (
     <div
-      className="tcg-card tilt-card-wrapper"
+      className={`tcg-card tilt-card-wrapper${open ? ' is-open' : ''}`}
+      aria-current={open ? 'true' : undefined}
       style={{ cursor: 'pointer', touchAction: 'pan-y' }}
       role="button" tabIndex={0} aria-pressed={selectMode ? selected : undefined}
       onClick={(e) => onActivate(item, e)} onKeyDown={onActivateKey((e) => onActivate(item, e))}
@@ -129,7 +130,7 @@ export const CollectionTile = memo(function CollectionTile({ item, selectedCount
 // One line of the list: the card, what kind of copy it is, where it is, what each is worth
 // and how many there are, with −/+ to have one fewer or one more. A slab is one copy, so it
 // has neither. `place` says where it is, in two lines: the container, and where in it. On a phone the kind and the place are under the name (cards.css).
-export const CollectionRow = memo(function CollectionRow({ item, place, selectedCount, selectMode, onActivate, onQuantity, pressHandlers, t }) {
+export const CollectionRow = memo(function CollectionRow({ item, open: isOpen, place, selectedCount, selectMode, onActivate, onQuantity, pressHandlers, t }) {
   const foilClass = getFoilOverlayClass(item.printing);
   const name = getCardDisplayName(item.name, item.language, item.printed_name);
   const total = item.member_ids ? item.member_ids.length : 1;
@@ -146,7 +147,7 @@ export const CollectionRow = memo(function CollectionRow({ item, place, selected
   const where = place.replace('\n', ', ');
   const open = { onClick: (e) => onActivate(item, e), onKeyDown: onActivateKey((e) => onActivate(item, e)), ...pressHandlers(item.entry_id) };
   return (
-    <tr className={selected ? 'on' : undefined}>
+    <tr className={selected ? 'on' : isOpen ? 'is-open' : undefined}>
       <td>
         <div className="copy-card">
           {selectMode && (

@@ -27,13 +27,12 @@ const render = (Component, props) => renderer.render(Component, props);
 before(async () => { renderer = await startRenderer(); ({ setTabParam } = await load('/src/utils/router.js')); });
 after(async () => { await renderer?.close(); });
 
-test('the card popup has no wishlist-copy state: no badge, no "Obtained", the location always shown', async () => {
-  const { default: CardInspectorModal } = await load('/src/components/CardInspectorModal.jsx');
-  const html = render(CardInspectorModal, { card: OLD_WISHLIST_ROW, onClose: noop, showToast: noop, onViewStorage: noop });
+test('the card panel has no wishlist-copy state: no badge, no "Obtained", the location always shown', async () => {
+  const { default: CardPanel } = await load('/src/components/card/CardPanel.jsx');
+  const html = render(CardPanel, { card: { ...OLD_WISHLIST_ROW, copies: [OLD_WISHLIST_ROW] }, onClose: noop, showToast: noop, onViewStorage: noop });
   assert.doesNotMatch(html, /Wishlist Item/i);
   assert.doesNotMatch(html, />Obtained</);
-  assert.match(html, /Location:/, 'where the copy is, like any other copy');
-  assert.match(html, /aria-pressed="false"[^>]*>.*Want/s, 'the one way to want a card is the heart');
+  assert.match(html, /Not put away/, 'where the copy is, like any other copy');
 });
 
 test('the wishlist and a list both start on their own read, and the hint names the heart', async () => {

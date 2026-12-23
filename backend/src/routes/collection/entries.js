@@ -32,6 +32,7 @@ const TAG_IDS_SQL = `(SELECT group_concat(ct.tag_id) FROM collection_tags ct WHE
 //                    position) and what was paid for it.
 //   location_id      one container's copies (its id), or `none`: the copies in
 //                    no container, Storage's Unsorted queue.
+//   card_id          the copies of one card, wherever they are.
 //   limit, offset    one page, with the unpaged total in X-Total-Count. Order is
 //                    added_at DESC then id DESC, so rows added in the same second
 //                    (a bulk add) still have one fixed order, and consecutive
@@ -373,6 +374,10 @@ const listCollection = route('Failed to fetch collection', async (req, res) => {
   if (compId !== undefined) {
     filterSql += ` AND c.compartment_id = ?`;
     filterParams.push(compId);
+  }
+  if (req.query.card_id !== undefined) {
+    filterSql += ` AND c.card_id = ?`;
+    filterParams.push(String(req.query.card_id));
   }
   // A container that is not the user's simply holds none of their copies.
   if (locationId === 'none') {

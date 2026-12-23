@@ -90,22 +90,22 @@ The first search in a game fetches the names of all its cards, which takes a few
 
 Bindarr keeps every physical copy as its own entry, and the collection shows copies of the same card as one stack. Slabs and different languages never share a stack. A stack that mixes finishes or conditions says so on its tile: **+1 FOIL**, or **Mix** for conditions.
 
-**Changing some copies of a stack.** Open the stack. The card's popup lists the copies inside it, grouped by finish, condition, language, grade and container:
+**A card, opened.** Press a card and it opens beside the page, with the page still there: go on with the next card, or press ← and →. On a phone it comes up from below, and from the search box, Sets or Storage it opens at the side. It lists your copies by finish, condition, language, grade and place:
 
-- **−** and **+** remove one copy like a group (to the trash) or add one more like it.
-- **Edit these** edits just that group.
-- **Split** (or **Split off…** for the whole stack) asks how many copies, then edits only those. To make one of four copies foil: Split, 1, set the printing to Foil, save.
-- **Edit all N copies** edits the whole stack. Fields where the copies differ show **Mixed** and stay as they are unless you change them.
+- **−** puts one copy like it in the trash, **+** adds one more. **Add another kind** adds one that is something else.
+- **Press a line to change it.** The form asks what it is for: **just this one**, some, or all of them. To make one of four copies foil, press the line, leave "just this one", set the finish to Foil, save. Where the copies differ a field says **Mixed**, and each keeps its own unless you change it.
+- **It's graded** in the same form turns a copy into a slab. A PSA number can be looked up for its grade.
+- **Trade** puts one copy or all of them up for trade, or proposes a trade. **Deck** and **List** put the card on one. **More** has selling, the copy's history, the marketplaces and the trash.
 
-On a stack, **For trade** is a count ("2 of 4") with − and +, Favorite marks every copy, and Delete and Sell ask whether to take one copy or all of them. Each group of copies has its own **Sell** too, which asks how many.
+Under them are its prices and what your copies gained, every printing with how many you have of each, and its details. **Mine is a different printing** corrects a copy filed under the wrong one. The round button on the picture turns the card over, shows it full screen, or takes a photo of yours. A card you have none of can be added or wanted there.
 
 **Editing many cards at once.** Press **Select** (or long-press a card). A tap selects a whole stack; − and + on it select fewer or more. **Select spares** picks the copies past a playset of each card (4 in most games, 3 in Yu-Gi-Oh!, Flesh and Blood, Star Wars: Unlimited and Riftbound). **Edit…** changes any field on all of them: condition, finish, language, price paid, value, notes, for trade, favorite, signed/altered/misprint/proxy, date added, container, tags, grading, or another printing of the same card. The dialog says how many copies will change and which will be skipped, such as a finish a game doesn't have. Storage's selection bars have **Edit…** too.
 
-**Undo.** Every edit, bulk or single, can be undone from its toast. Undo puts each field back unless that copy has been changed again since. A card's popup shows its history under **History**.
+**Undo.** Every edit, bulk or single, can be undone from its toast. Undo puts each field back unless that copy has been changed again since. A card's history is under **More**.
 
-**Selling.** **Sell** (in a card's popup, beside a stack's groups, in the selection bar and in Storage) records a sale: the copies leave your collection, and the sale is kept under **Trades → Sales** with an optional buyer, what it fetched, what you had paid and the profit. Give one total, which is split across the copies by what each is worth, or a price for each. **Realized Gain** on Home is what your sales fetched less what the copies cost; a copy sold with no price paid counts in full. Undo, or restoring the copies from the trash, takes them back out of the sale.
+**Selling.** **Sell** (under **More** in an opened card, in the selection bar and in Storage) records a sale: the copies leave your collection, and the sale is kept under **Trades → Sales** with an optional buyer, what it fetched, what you had paid and the profit. Give one total, which is split across the copies by what each is worth, or a price for each. **Realized Gain** on Home is what your sales fetched less what the copies cost; a copy sold with no price paid counts in full. Undo, or restoring the copies from the trash, takes them back out of the sale.
 
-**Tags.** The **+** beside **Tags** at the side of Cards makes a tag, and is where tags are renamed, recoloured and deleted. Pressing a tag shows its cards. Tag cards from a card's popup or with **Edit…**. A tag can be shared: with sharing on (Settings), it gets a public link listing just those cards.
+**Tags.** The **+** beside **Tags** at the side of Cards makes a tag, and is where tags are renamed, recoloured and deleted. Pressing a tag shows its cards. Tag cards from an opened card or with **Edit…**. A tag can be shared: with sharing on (Settings), it gets a public link listing just those cards.
 
 **Views.** Gallery, list or **table**. The table has columns you choose, sorting by any column, and in-place editing of finish, condition, language, quantity and price paid. Cards remembers its filters, sort and view. With a filter on, **Save** gives it a name and a place at the side; saved views sync between your devices.
 

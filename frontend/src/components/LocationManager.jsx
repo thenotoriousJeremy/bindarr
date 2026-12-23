@@ -1,8 +1,9 @@
-import { memo, useState, Suspense } from 'react';
+import { memo, useCallback, useState, Suspense } from 'react';
 import { DndContext, DragOverlay, pointerWithin } from '@dnd-kit/core';
 import { X, Lock, Plus } from 'lucide-react';
-import CardInspectorModal from './CardInspectorModal';
+import OpenedCard from './finder/OpenedCard';
 import MixedBar from './MixedBar';
+import { isOffline } from '../utils/offline';
 import { useMultiSelect } from '../utils/useMultiSelect';
 import { isBinderType as computeIsBinder } from '../utils/cardOptions';
 import { displayName } from '../utils/languages';
@@ -21,7 +22,6 @@ import BoxViewPanel from './storage/BoxViewPanel';
 import UnsortedQueue from './storage/UnsortedQueue';
 import { FilingGuidePanel, FilingBar } from './storage/FilingGuide';
 import useStorageData from './storage/useStorageData';
-import useCardPopup from './storage/useCardPopup';
 import useUnsortedQueue from './storage/useUnsortedQueue';
 import useContainerView, { useViewResets } from './storage/useContainerView';
 import useContainerContents from './storage/useContainerContents';
@@ -76,7 +76,8 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
     onChanged: () => { storage.exitSelectMode(); refreshAll(); notifyChanged(); },
   });
 
-  const { inspectorCard, setInspectorCard, openInspector } = useCardPopup({ showToast });
+  const [openedCard, setOpenedCard] = useState(null);
+  const openCard = useCallback((card) => setOpenedCard(isOffline() ? { rows: [card] } : { entries: card.member_ids || [card.entry_id] }), []);
 
   const view = useContainerView({ compartments, isBinderType });
   const {
@@ -131,7 +132,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
       toggleUnsortedSelect(card.entry_id);
       return;
     }
-    openInspector(card);
+    openCard(card);
   };
 
   const {
@@ -191,7 +192,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
     compartments, cardsByCompartment, selectedLoc, setsList, fade,
     handleAddCompartment, handleRenameCompartment, handleSetCapacity, handleRemoveCompartment,
     handleToggleCompartmentLock, openCompartmentRules,
-    setInspectorCard: openInspector, handleDeleteCard, handleMoveCard,
+    openCard, handleDeleteCard, handleMoveCard,
     currentRecSpot, recCard, focusEntryId, storage,
     moveMode, pickedEntryId, handlePickCard, handlePlaceSlot,
   };
@@ -398,7 +399,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
                 setsList={setsList}
                 cardScale={containerCardScale}
                 selectedIds={storage.selectMode ? storage.selectedIds : null}
-                onCardClick={(card) => (storage.selectMode ? storage.toggleSelect(card.entry_id) : openInspector(card))}
+                onCardClick={(card) => (storage.selectMode ? storage.toggleSelect(card.entry_id) : openCard(card))}
                 onOpenCompartment={openCompartmentInLayout}
               />
             )}
@@ -500,10 +501,10 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
         </Suspense>
       )}
 
-      <CardInspectorModal
-        card={inspectorCard}
-        onClose={() => setInspectorCard(null)}
-        onUpdate={onUpdate}
+      <OpenedCard
+        what={openedCard}
+        onClose={() => setOpenedCard(null)}
+        onChanged={onUpdate}
         showToast={showToast}
         onProposeTrade={onProposeTrade}
         onViewTrade={onViewTrade}

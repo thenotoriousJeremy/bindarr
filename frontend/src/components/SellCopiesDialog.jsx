@@ -22,12 +22,13 @@ import { gradeText } from '../utils/transferView';
 //   onDone     called with the server's answer once the sale is recorded, and again
 //              with { undone: true } if its Undo puts the copies back
 //   onClose    closes the dialog; it calls this itself after a sale
+//   head       something to ask first, above the copies (which of them)
 //   showToast  the app's toast: says what was recorded, with Undo (the trash batch
 //              the sold copies went to)
 //
 // It loads the copies itself (POST /api/collection/lookup), so it needs nothing
 // but their ids.
-export default function SellCopiesDialog({ entryIds, onDone, onClose, showToast }) {
+export default function SellCopiesDialog({ entryIds, head, onDone, onClose, showToast }) {
   const { t } = useT();
   const idsKey = (entryIds || []).map(Number).filter(id => Number.isSafeInteger(id) && id > 0).join(',');
   const [copies, setCopies] = useState(null);
@@ -95,6 +96,7 @@ export default function SellCopiesDialog({ entryIds, onDone, onClose, showToast 
         </button>
       </div>
       <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{t('sale.subtitle')}</p>
+      {head}
       {copies === null && <div className="spinner" aria-label={t('common.loading')} />}
       {copies !== null && copies.length === 0 && (
         <p role="alert" style={{ margin: 0, color: loadError ? 'var(--accent-red)' : 'var(--text-muted)', textAlign: 'center', padding: '1rem 0' }}>

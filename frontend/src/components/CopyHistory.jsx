@@ -1,7 +1,5 @@
-import { useState } from 'react';
-import { History } from 'lucide-react';
 import { useT } from '../utils/i18n';
-import { fetchJson } from '../utils/request';
+import { useApi } from '../utils/useApi';
 import { parseSqliteUtc } from '../utils/undo';
 import { conditionLabel, printingLabel } from '../utils/cardOptions';
 
@@ -26,34 +24,16 @@ function valueText(t, field, value, game) {
 }
 
 // One copy's history (GET /api/collection/:id/history): added, edited, moved,
-// split, sold, deleted, restored, with what changed. Loaded when opened, since
-// most visits to a card never look.
+// split, sold, deleted, restored, with what changed.
 export default function CopyHistory({ entryId, game }) {
   const { t, locale } = useT();
-  const [events, setEvents] = useState(null);
-  const [open, setOpen] = useState(false);
-
-  const toggle = async () => {
-    const next = !open;
-    setOpen(next);
-    if (next && events === null && entryId) {
-      try {
-        const { data } = await fetchJson(`/api/collection/${entryId}/history`);
-        setEvents(Array.isArray(data?.events) ? data.events : []);
-      } catch {
-        setEvents([]);
-      }
-    }
-  };
+  const { data, error } = useApi(`/api/collection/${entryId}/history`);
+  const events = Array.isArray(data?.events) ? data.events : data || error ? [] : null;
 
   return (
-    <div style={{ fontSize: '0.75rem' }}>
-      <button type="button" className="btn btn-secondary btn-sm" aria-expanded={open} onClick={toggle}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-        <History size={12} /> {t('history.title')}
-      </button>
-      {open && (
-        <ol style={{ listStyle: 'none', margin: '0.5rem 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+    <div style={{ fontSize: '0.875rem' }}>
+      {(
+        <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
           {events === null && <li><div className="spinner" style={{ width: 16, height: 16 }} /></li>}
           {events && events.length === 0 && <li style={{ color: 'var(--text-muted)' }}>{t('history.empty')}</li>}
           {(events || []).map(ev => {

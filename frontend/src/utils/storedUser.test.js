@@ -26,7 +26,7 @@ test('an old stored copy loses its keys on first load, and keeps everything else
   for (const secret of ['tcg-secret', 'psa-secret', 'ppt-secret', 'bnd_secret']) {
     assert.ok(!stored.includes(secret), `${secret} must be gone from storage`);
   }
-  // CardArtEditor reads role straight from storage.
+  // useCardArt reads role straight from storage.
   assert.equal(JSON.parse(stored).role, 'admin');
 });
 

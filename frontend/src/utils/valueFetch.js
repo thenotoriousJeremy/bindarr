@@ -1,5 +1,5 @@
-// The card popup's button that fetches a copy's value from its owner's price
-// service (CardInspectorModal, POST /api/collection/:id/market-value/fetch), and
+// The button that fetches a copy's value from its owner's price service
+// (card/CopyForm, POST /api/collection/:id/market-value/fetch), and
 // how a value fetched that way names where it came from. Pure, so node:test can
 // hold the rules.
 import { GRADED_PRICE_PROVIDERS, gradedPriceProviderInfo, readGradedPriceProvider } from '../../../shared/gradedPriceProviders.mjs';
