@@ -10,18 +10,23 @@
 export const TAB_PATHS = {
   dashboard: '',
   'add-cards': 'add',
-  collection: 'collection',
+  collection: 'cards',
   sets: 'sets',
   storage: 'storage',
   deckbuilder: 'decks',
   lists: 'lists',
   notes: 'notes',
   sealed: 'sealed',
+  trades: 'trades',
   settings: 'settings',
   admin: 'admin',
   // The search box's results. Not on the bar: "See all" in the box opens it.
   find: 'find',
 };
+
+// Where a tab used to be. Such an address still opens it, and becomes the one it has now
+// (useRouteSync in utils/router.js).
+const OLD_PATHS = { collection: 'collection' };
 
 // Tabs with a sub-view, and what each of its segments may be. Sets takes
 // game/set and an optional language: /sets/pokemon/sv3pt5, /sets/pokemon/sv1a/ja.
@@ -61,7 +66,7 @@ export function parseFindParam(param) {
   return { game: p.get('game'), q: p.get('q') || '', scope: known(FIND_SCOPES, p.get('in')), sort: known(FIND_SORTS, p.get('sort')) };
 }
 
-const TAB_BY_SEGMENT = Object.fromEntries(Object.entries(TAB_PATHS).map(([tab, seg]) => [seg, tab]));
+const TAB_BY_SEGMENT = { ...OLD_PATHS, ...Object.fromEntries(Object.entries(TAB_PATHS).map(([tab, seg]) => [seg, tab])) };
 
 // '/decks/12' -> { tab: 'deckbuilder', param: '12' }; '/' -> dashboard.
 // A trailing slash is tolerated. Returns null for anything that is not a route.

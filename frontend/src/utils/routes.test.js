@@ -17,6 +17,8 @@ test('every tab round-trips through its path', () => {
   }
   assert.equal(routePath('dashboard'), '/');
   assert.equal(routePath('add-cards'), '/add');
+  assert.equal(routePath('collection'), '/cards');
+  assert.equal(routePath('trades'), '/trades');
 });
 
 test('sub-views round-trip with their id', () => {
@@ -77,8 +79,15 @@ test('the address keeps its query for a search only', () => {
   assert.equal(takeIntended(s), '/find?game=pokemon&q=mew', 'a link to a search survives the login screen');
 });
 
+test('an old address still opens its page', () => {
+  assert.deepEqual(parseRoute('/collection'), { tab: 'collection', param: null });
+  const s = memoryStorage();
+  rememberIntended('/collection', s);
+  assert.equal(takeIntended(s), '/collection', 'also one opened while signed out');
+});
+
 test('trailing slashes, query and hash do not change the route', () => {
-  assert.deepEqual(parseRoute('/collection/'), { tab: 'collection', param: null });
+  assert.deepEqual(parseRoute('/cards/'), { tab: 'collection', param: null });
   assert.deepEqual(parseRoute('/?oidc_token=abc'), { tab: 'dashboard', param: null });
   assert.deepEqual(parseRoute('/decks/4?x=1#y'), { tab: 'deckbuilder', param: '4' });
 });

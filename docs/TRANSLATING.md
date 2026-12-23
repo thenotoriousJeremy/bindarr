@@ -29,8 +29,8 @@ You do not need to be a programmer. If you can edit a text file, you can do this
    left, and never change or reorder the keys.
 
    ```json
-   "nav.collection": "Collection",     ← en.json
-   "nav.collection": "Sammlung",       ← de.json
+   "nav.cards": "Cards",       ← en.json
+   "nav.cards": "Karten",      ← de.json
    ```
 
 3. Open a pull request. That is the whole process. The language appears in

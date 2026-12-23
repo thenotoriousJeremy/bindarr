@@ -66,7 +66,7 @@ docker logs bindarr 2>&1 | grep SETUP   # the one-time setup code
 
 Open `http://localhost:3001`, enter the setup code, and create the admin account. To update, run `docker compose pull && docker compose up -d`.
 
-To scan cards, download the scan models and a catalog for each game under **Admin → Catalogs**.
+To scan cards, download the scan models and a catalog for each game under **People and server → Catalogs**.
 
 Other ways to run it (prebuilt server binary, mobile apps, building from source) are in [docs/install.md](docs/install.md).
 

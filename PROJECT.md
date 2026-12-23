@@ -1173,9 +1173,10 @@ code-split view components. `/share/:token` renders the public view without auth
 ### URL routing
 
 Each tab has a path, and the deck, list and storage tabs carry what is open in
-them: `/`, `/add`, `/collection`, `/sets/:game/:set[/:lang]`,
-`/storage/:locationId`, `/decks/:id`, `/lists/:id`, `/notes`, `/sealed`,
-`/settings`, `/admin` (`utils/routes.js`). The trash stays a modal.
+them: `/`, `/add`, `/cards`, `/sets/:game/:set[/:lang]`,
+`/storage/:locationId`, `/decks/:id`, `/lists/:id`, `/trades`, `/notes`,
+`/sealed`, `/settings`, `/admin` (`utils/routes.js`, which also sends old
+addresses on). The trash stays a modal.
 The URL is the source of truth: `utils/router.js` is a small store over the
 History API (no react-router), `useRouteSync` in `App.jsx` shows the tab the URL
 names, and the components read their sub-view with `useTabParam`. A reload or a
@@ -1194,6 +1195,12 @@ closed, and writes made while a silent step back is in flight wait for it. The
 Android back button steps back while there is an entry to go to and exits the
 app otherwise. The server's SPA fallback (`utils/staticCache.js`) serves
 `index.html` for any non-`/api`, non-`/assets/` path, so nested routes reload.
+
+**The menu** is `utils/navTabs.js`: which tabs the bar has, in the order of
+`shared/tabs.json`, and which are in the account menu instead, because the member
+turned them off (`ui_prefs.hidden_tabs`) or a phone's bar has no room.
+`utils/navTabMeta.js` has their names and icons. Whether the names fit is measured
+(`App.jsx`), not decided by a breakpoint.
 
 **The app is in one game at a time** (`utils/currentGame.js`), or in All games (`''`).
 A view reads it with `useCurrentGame`, or with `useOneGame` where All games is no answer,
@@ -1216,6 +1223,9 @@ place go through `utils/mixedGames.js`.
 | `finder/Finder` | The search box in the header of every page, with its panel, keys and opened card |
 | `FindPage` | Everything a search found (`/find`): filters, three views, `+`/`−` on every card |
 | `AddMenu` | "+ Add" in the header: every way to add cards |
+| `AccountMenu` | The round button in the header: the tabs not on the bar, settings, the server for its admin, help |
+| `HeaderMenu` | What those two and `GameMenu` are made of: a menu under its button, a sheet on a phone |
+| `help/Help` | Help and the list of keys (`utils/useShortcuts.js` has the keys themselves) |
 | `CardSearch` | Name/number text search against the card APIs |
 | `CardInspectorModal` | Card detail: pricing, types, printing/rarity, location |
 | `CollectionList` | Browse/filter/sort the collection; bulk actions |
@@ -1224,7 +1234,7 @@ place go through `utils/mixedGames.js`.
 | `CompartmentView` | Renders one compartment (binder pocket grid or box coverflow); highlights cards by `entry_id`; greys checked-out cards |
 | `BoxMap` | Every row of a box as a strip of card colors and rarities with divider tabs; seeks the row's coverflow (`seekTo`) and follows it (`onActiveSlotChange`) |
 | `storage/PageMenu`, `storage/PageState` | The menu of a binder page or box row (actions listed by `utils/pageActions`), and its fill, rules and lock marks |
-| `MenuButton` | The one menu button: keyboard, Esc, outside click; drawn in `<body>`. Used by the nav's More, the container's and each page's menu |
+| `MenuButton` | The one menu button: keyboard, Esc, outside click; drawn in `<body>`. Used by the container's and each page's menu |
 | `ContainerOverview` | "All cards": a container's cards in physical order, box rows split at dividers, binder pages with their pockets |
 | `CreateContainerModal` | New-container wizard |
 | `BinderArtworkEditor` | Binder artwork: upload, place over a page or spread, choose artwork pockets, print actual-size inserts (canvas pieces + `window.print()`) |

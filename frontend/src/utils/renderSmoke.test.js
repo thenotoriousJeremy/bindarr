@@ -79,27 +79,31 @@ test('the signed-in app renders with a toast up', async () => {
   }
 });
 
-test('with nothing pinned, More and the header still reach every tab (#107)', async () => {
-  signIn({ ...USER, nav_tabs: [] });
+const namesOf = (html, what) => [...html.matchAll(what)].map(m => m[1]);
+
+test('a tab turned off is in the account menu instead of the bar, and nothing gets lost (#107)', async () => {
+  const user = { ...USER, ui_prefs: { hidden_tabs: ['sealed', 'notes'] } };
+  signIn(user);
   try {
     const { default: App } = await load('/src/App.jsx');
     const html = render(App);
-    assert.match(html, /class="nav-tab nav-more"[^>]*aria-expanded="false"/, 'a closed More button');
-    assert.match(html, /<button[^>]*header-tab-btn[^>]*aria-label="Settings"/);
-    assert.match(html, /<button[^>]*header-tab-btn[^>]*aria-label="Admin"/);
-    assert.doesNotMatch(html, /class="nav-tab[^"]*"[^>]*aria-label="Settings"/, 'Settings is no longer a bar tab');
+    assert.deepEqual(namesOf(html, /class="nav-tab[ "][^>]*aria-label="([^"]+)"/g), ['Home', 'Cards', 'Sets', 'Decks', 'Storage', 'Trades']);
+    assert.match(html.split('class="nav-tabs"')[0], /<button[^>]*class="account-button"[^>]*aria-label="Your account, settings and more"[^>]*aria-haspopup="menu"/);
   } finally {
     signOut();
   }
-  signIn({ ...USER, role: 'user' });
-  try {
-    const { default: App } = await load('/src/App.jsx');
-    const html = render(App);
-    assert.doesNotMatch(html, /nav-more"/, 'the default bar leaves nothing for More');
-    assert.doesNotMatch(html, /aria-label="Admin"/, 'no Admin button for a member');
-  } finally {
-    signOut();
-  }
+});
+
+test('the account menu: the tabs without a place, the settings, and the server for its admin', async () => {
+  const { AccountEntries } = await load('/src/components/AccountMenu.jsx');
+  const rows = (props) => namesOf(
+    render(AccountEntries, { user: USER, tabs: ['sealed', 'notes'], on: {}, entry: () => ({ role: 'menuitem' }), close: noop, ...props }),
+    /class="account-row-name">([^<]+)</g
+  );
+  const settings = ['Look', 'Sharing', 'Backup and export', 'All settings'];
+  assert.deepEqual(rows({ admin: true }), ['Sealed', 'Notes', ...settings, 'People and server', 'Keyboard shortcuts', 'Help', 'Log out']);
+  assert.deepEqual(rows({ admin: false, tabs: [] }), [...settings, 'Keyboard shortcuts', 'Help', 'Log out']);
+  assert.deepEqual(rows({ deviceMode: true, tabs: [] }), ['Look', 'Backup and export', 'All settings', 'Keyboard shortcuts', 'Help'], 'a phone on its own has nobody to share with or to log out');
 });
 
 test('the search box and + Add are in the header of every page', async () => {

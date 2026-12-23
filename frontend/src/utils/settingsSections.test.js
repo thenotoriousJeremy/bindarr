@@ -12,11 +12,10 @@ let renderer;
 before(async () => { renderer = await startRenderer(); });
 after(async () => { await renderer?.close(); });
 
-test('preferences come first and about last, with and without a server', () => {
+test('preferences come first, with and without a server', () => {
   for (const deviceMode of [false, true]) {
     const ids = sectionIds(deviceMode);
     assert.equal(ids[0], 'preferences');
-    assert.equal(ids.at(-1), 'about');
     for (const id of ids) assert.ok(en[SECTION_TITLES[id]], `a title for ${id}`);
   }
   const device = sectionIds(true);

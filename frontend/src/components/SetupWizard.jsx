@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Cpu, Download, Check, X, Layers, KeyRound, MapPin, Trash2, Pencil,
-  ArrowLeft, ArrowRight, Camera, Database, Swords, LayoutDashboard, Settings as SettingsIcon,
-  Languages, Library, ListChecks, Package,
+  ArrowLeft, ArrowRight, CircleUserRound, Compass, Languages, ListChecks, Plus,
 } from 'lucide-react';
 import { GAMES, gameLabel } from '../utils/games';
 import { useShownGames } from '../utils/currentGame';
 import { containerTypeKey } from '../utils/cardOptions';
+import { NAV_TAB_META } from '../utils/navTabMeta';
 import { LOCALES, localeName, useT } from '../utils/i18n';
 import { SETUP_STEPS as STEPS, resumeStep, pokemonTcgKeyApplies, keysToSave } from '../utils/setupWizard';
 import GameChoices from './GameChoices';
@@ -43,6 +43,21 @@ import Modal from './Modal';
 // The three container types a first-run admin is most likely to own. The rest are
 // in Storage's own create form, which also asks about layout and sorting.
 const NEW_LOCATION_TYPES = ['Binder', 'Box', 'Deck Box'];
+
+// The tour: "+ Add", the tabs with Cards' lists after it, and the account button.
+const TOUR = [
+  ['addMenu.title', Plus, 'setup.tour.addCards'],
+  [...NAV_TAB_META.dashboard, 'setup.tour.home'],
+  [...NAV_TAB_META.collection, 'setup.tour.collection'],
+  ['nav.lists', ListChecks, 'setup.tour.lists'],
+  [...NAV_TAB_META.sets, 'setup.tour.browse'],
+  [...NAV_TAB_META.deckbuilder, 'setup.tour.decks'],
+  [...NAV_TAB_META.storage, 'setup.tour.storage'],
+  [...NAV_TAB_META.sealed, 'setup.tour.sealed'],
+  [...NAV_TAB_META.trades, 'setup.tour.trades'],
+  [...NAV_TAB_META.notes, 'setup.tour.notes'],
+  ['account.menu', CircleUserRound, 'setup.tour.account'],
+];
 
 const putSettings = (body) => fetch('/api/settings', {
   method: 'PUT',
@@ -572,36 +587,9 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
 
   const tour = (
     <>
-      <Heading icon={<LayoutDashboard size={18} />} title={t('setup.tour.title')} />
+      <Heading icon={<Compass size={18} />} title={t('setup.tour.title')} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
-        <Tip icon={<Camera size={15} />} title={t('nav.addCards')}>
-          {t('setup.tour.addCards')}
-        </Tip>
-        <Tip icon={<Database size={15} />} title={t('nav.collection')}>
-          {t('setup.tour.collection')}
-        </Tip>
-        {/* Collection's other views (CollectionViews.jsx), each also a tab of its own. */}
-        <Tip icon={<Library size={15} />} title={t('nav.browse')}>
-          {t('setup.tour.browse')}
-        </Tip>
-        <Tip icon={<ListChecks size={15} />} title={t('nav.lists')}>
-          {t('setup.tour.lists')}
-        </Tip>
-        <Tip icon={<Package size={15} />} title={t('nav.sealed')}>
-          {t('setup.tour.sealed')}
-        </Tip>
-        <Tip icon={<MapPin size={15} />} title={t('nav.storage')}>
-          {t('setup.tour.storage')}
-        </Tip>
-        <Tip icon={<Swords size={15} />} title={t('nav.deckBuilder')}>
-          {t('setup.tour.decks')}
-        </Tip>
-        <Tip icon={<LayoutDashboard size={15} />} title={t('setup.tour.dashboardTitle')}>
-          {t('setup.tour.dashboard')}
-        </Tip>
-        <Tip icon={<SettingsIcon size={15} />} title={t('setup.tour.settingsTitle')}>
-          {t('setup.tour.settings')}
-        </Tip>
+        {TOUR.map(([title, Icon, text]) => <Tip key={title} icon={<Icon size={15} />} title={t(title)}>{t(text)}</Tip>)}
       </div>
     </>
   );

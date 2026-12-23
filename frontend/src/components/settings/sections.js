@@ -1,11 +1,11 @@
 // Which sections Settings has and in what order (the links beside the page are
 // drawn from the same list). Preferences first, then by how often a section is
-// needed; the rare set-up ones and About last.
+// needed; the rare set-up ones last.
 //
 // Device mode (no server) has nobody to share with, no password and no
 // notifications, and holds the card data settings a server keeps under Admin.
-const SERVER = ['preferences', 'sharing', 'backup', 'valuation', 'notifications', 'password', 'keys', 'about'];
-const DEVICE = ['preferences', 'backup', 'scanning', 'valuation', 'device', 'data', 'keys', 'about'];
+const SERVER = ['preferences', 'sharing', 'backup', 'valuation', 'notifications', 'password', 'keys'];
+const DEVICE = ['preferences', 'backup', 'scanning', 'valuation', 'device', 'data', 'keys'];
 
 export const sectionIds = (deviceMode) => (deviceMode ? DEVICE : SERVER);
 
@@ -17,7 +17,6 @@ export const SECTION_TITLES = {
   notifications: 'notify.title',
   password: 'settings.securityTitle',
   keys: 'settings.keysTitle',
-  about: 'settings.aboutTitle',
   device: 'settings.deviceTitle',
   scanning: 'deviceScan.title',
   data: 'settings.dataSourcesTitle',

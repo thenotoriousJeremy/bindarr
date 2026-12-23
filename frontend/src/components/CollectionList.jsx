@@ -860,7 +860,7 @@ function CollectionList({ active = true, statsTrigger, onUpdate, showToast, sele
         onClick={() => setSubTab('collection')}
         style={{ fontSize: '0.85rem', padding: '0.45rem 1.25rem', borderRadius: 'var(--radius-sm)' }}
       >
-        {t('nav.collection')}
+        {t('nav.cards')}
       </button>
       <button
         className={`btn ${subTab === 'wishlist' ? 'btn-primary' : 'btn-secondary'}`}

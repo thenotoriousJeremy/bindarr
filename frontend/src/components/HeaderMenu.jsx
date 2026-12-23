@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import Modal from './Modal';
@@ -11,13 +11,15 @@ const GAP = 6;
 
 // A button in the header with a menu under it; on a phone, a sheet from the bottom edge.
 //
-//   title     what the menu is called, and the sheet's heading
+//   title     what the menu is called, and the sheet's heading, with `sub` under it
 //   side      which edge of the button the menu lines up with, 'left' or 'right'
 //   dim       the page behind it is dimmed
 //   button    the button's own props; `face(open)` draws what is on it
 //   children  (entry, close) => what is in it. Whatever can be pressed takes the props
 //             entry(role) gives, and close(true) puts the focus back on the button
-export default function HeaderMenu({ title, side = 'left', dim = false, className, button, face, children }) {
+//
+// `ref` gives open(), for a key that does the same.
+export default function HeaderMenu({ ref, title, sub, side = 'left', dim = false, className, button, face, children }) {
   const { t } = useT();
   const phone = usePhone();
   const [open, setOpen] = useState(false);
@@ -32,6 +34,7 @@ export default function HeaderMenu({ title, side = 'left', dim = false, classNam
     setPos({ top: r.bottom + GAP, [side]: Math.max(8, edge) });
     setOpen(true);
   };
+  useImperativeHandle(ref, () => ({ open: show }));
   const close = (refocus) => {
     setOpen(false);
     if (refocus) opener.current?.focus({ preventScroll: true });
@@ -81,7 +84,10 @@ export default function HeaderMenu({ title, side = 'left', dim = false, classNam
       {open && phone && createPortal(
         <Modal onClose={() => close(false)} labelledBy={`${id}-title`} overlayClassName="modal-overlay modal-overlay--sheet" className="add-sheet">
           <div className="add-sheet-head">
-            <h2 id={`${id}-title`}>{title}</h2>
+            <div>
+              <h2 id={`${id}-title`}>{title}</h2>
+              {sub && <p>{sub}</p>}
+            </div>
             <button type="button" className="finder-tool" onClick={() => close(false)} aria-label={t('common.close')}><X size={20} aria-hidden="true" /></button>
           </div>
           {children(entry, close)}
@@ -93,7 +99,7 @@ export default function HeaderMenu({ title, side = 'left', dim = false, classNam
           {dim && <div className="finder-dim" />}
           {/* Keys are handled on the menu, whose entries hold the focus while it is open. */}
           {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus */}
-          <div ref={menu} id={id} role="menu" aria-label={title} className={`nav-more-menu ${className}`} style={pos} onKeyDown={onKeyDown}>
+          <div ref={menu} id={id} role="menu" aria-label={title} className={`header-menu ${className}`} style={pos} onKeyDown={onKeyDown}>
             {children(entry, close)}
           </div>
         </>,

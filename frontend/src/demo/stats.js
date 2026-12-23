@@ -46,8 +46,8 @@ function dashboard(cards, sets) {
 }
 
 // The answer to a GET of /api/stats or below it, or null. `sample` has the demo's
-// `collection`, `sets` and captured `history`.
-export function demoStats(path, query, { collection, sets, history }) {
+// `collection`, `sets`, `notes` and captured `history`.
+export function demoStats(path, query, { collection, sets, notes, history }) {
   const asked = (query.get('game') || query.get('games') || '').split(',').filter(Boolean);
   const cards = collection.filter(card => !asked.length || asked.includes(card.game));
   const timeline = (some) => demoTimeline(history, cents(total(some, worth)));
@@ -55,6 +55,7 @@ export function demoStats(path, query, { collection, sets, history }) {
     game, cards: total(own, () => 1), value: cents(total(own, worth)), change: timeline(own).change.price, unsorted: total(own.filter(card => !card.location_id), () => 1),
   })).sort(most('value'));
   if (path === '/api/stats') return dashboard(cards, sets);
+  if (path === '/api/stats/waiting') return { offers: 0, notes: notes.length };
   if (path === '/api/stats/history') return timeline(cards);
   if (path === '/api/stats/games') return { games, currency: 'USD' };
   if (path === '/api/stats/networth') return { byGame: Object.fromEntries(games.map(g => [g.game, g])), currency: 'USD' };

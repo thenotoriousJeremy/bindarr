@@ -4,7 +4,7 @@ Everything is in one SQLite file (`DB_PATH`, in the `bindarr-data` volume under 
 
 ## Automatic backups
 
-Bindarr backs up the database every 24 hours while running, into `backups/` beside it, and keeps the last 10. Each backup is integrity-checked before it's kept. **Admin → Database Backup** lists them and takes one on demand. `BACKUP_DIR`, `BACKUP_INTERVAL_HOURS` and `BACKUP_KEEP_LAST` change where, how often and how many.
+Bindarr backs up the database every 24 hours while running, into `backups/` beside it, and keeps the last 10. Each backup is integrity-checked before it's kept. **People and server → Database Backup** lists them and takes one on demand. `BACKUP_DIR`, `BACKUP_INTERVAL_HOURS` and `BACKUP_KEEP_LAST` change where, how often and how many.
 
 Before an upgrade changes the database schema, Bindarr also saves `pre-migration-bindarr-<old>-to-<new>-<time>.bak` (the newest 3 are kept). To roll an upgrade back, restore that file and run the older release.
 
@@ -14,7 +14,7 @@ Bindarr remembers every card it has ever looked up. A regular backup, automatic 
 
 The smaller copy is only attempted while the disk has at least three times the full copy's size still free.
 
-After restoring such a backup, a scan limited to certain sets recognises only the cards that were kept. Opening a set's page under **Browse** brings the rest of that set back; a scan catalog built on your own server fetches them all at its next weekly update.
+After restoring such a backup, a scan limited to certain sets recognises only the cards that were kept. Opening a set's page under **Sets** brings the rest of that set back; a scan catalog built on your own server fetches them all at its next weekly update.
 
 ## Old prices
 

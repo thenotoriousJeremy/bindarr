@@ -82,6 +82,15 @@ export function useSectionNav({ rootRef, ids, active }) {
     return () => window.removeEventListener('scroll', onScroll);
   }, [active, ids, find]);
 
+  // A section asked for while another page is shown (goToSection in utils/router.js) is
+  // jumped to when this one is back, also if it is the one jumped to last.
+  useEffect(() => {
+    if (active) return undefined;
+    const forget = () => { followed.current = null; };
+    window.addEventListener('hashchange', forget);
+    return () => window.removeEventListener('hashchange', forget);
+  }, [active]);
+
   // /settings#backup: on arriving, and when the address changes. Sections above
   // the target may still be loading, so the jump is repeated for a moment as the
   // page fills in, unless the person has started to use it.

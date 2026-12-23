@@ -1,15 +1,14 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useSyncExternalStore, Suspense } from 'react';
-import { Sparkles, LogOut, Smartphone } from 'lucide-react';
 import Login from './components/Login';
 import Logo from './components/Logo';
 import Toast from './components/Toast';
-import NavMoreMenu from './components/NavMoreMenu';
+import AccountMenu from './components/AccountMenu';
 import AddMenu from './components/AddMenu';
 import GameMenu from './components/GameMenu';
 import Finder from './components/finder/Finder';
 import { showToast as pushToast, dismissToast, getToast, subscribeToast } from './utils/toast';
 import { App as CapacitorApp } from '@capacitor/app';
-import { useRouteSync, goToTab, initialTab, setTabParam, useTabParam } from './utils/router';
+import { useRouteSync, goToSection, goToTab, initialTab, setTabParam, useTabParam } from './utils/router';
 import { parseFindParam } from './utils/routes';
 import { followAccount, forgetCurrentGame, useCurrentGame, useGameSwitches, useLastGame } from './utils/currentGame';
 import { forgetRecent } from './utils/finder';
@@ -29,8 +28,10 @@ import { clearOfflineData, isOffline, isWriteMethod, noteApiResponse, noteApiUnr
 import { lazyWithReload } from './utils/lazyWithReload';
 import { isDataWrite, noteWrite, takeUnseenWrites } from './utils/unseenWrites';
 import { useNameDictionaries } from './utils/useNameDictionaries';
-import { navBarTabs, moreTabs, litNavTab, collectionTarget, isCollectionView } from './utils/navTabs';
+import { splitTabs, tabOf } from './utils/navTabs';
 import { NAV_TAB_META } from './utils/navTabMeta';
+import { usePhone } from './utils/useMediaQuery';
+import { useShortcuts } from './utils/useShortcuts';
 import { wishlist } from './utils/wishlist';
 import CollectionViews from './components/CollectionViews';
 import { oidcErrorKey } from './utils/oidcErrors';
@@ -53,13 +54,13 @@ const Notes = lazyWithReload(() => import('./components/Notes'));
 const SealedList = lazyWithReload(() => import('./components/SealedList'));
 const SetCompletion = lazyWithReload(() => import('./components/SetCompletion'));
 const FindPage = lazyWithReload(() => import('./components/FindPage'));
+const TransferManager = lazyWithReload(() => import('./components/transfers/TransferManager'));
+const Help = lazyWithReload(() => import('./components/help/Help'));
 
 // The tabs that stay as they are when the game changes: they are about no one game, or see
-// to it themselves (AddCards). The others start afresh.
-const ANY_GAME_TABS = new Set(['add-cards', 'notes', 'settings', 'admin']);
-
-// The header's Settings, Admin and log-out buttons share one look.
-const HEADER_BUTTON_STYLE = { padding: '0.4rem 0.5rem', borderRadius: 'var(--radius-sm)' };
+// to it themselves (the scanner in AddCards; the trade being put together). The others
+// start afresh.
+const ANY_GAME_TABS = new Set(['add-cards', 'trades', 'notes', 'settings', 'admin']);
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -186,8 +187,10 @@ function App() {
   const [selectedLocationId, setSelectedLocationId] = useState(null);
   const [focusEntryId, setFocusEntryId] = useState(null);
   const [selectedCardFilter, setSelectedCardFilter] = useState('');
-  // A way to add cards picked from the header, for Add/Remove Cards to open on.
+  // A way to add cards picked from the header, for AddCards to open on.
   const [addLaunch, setAddLaunch] = useState(null);
+  // Which page of Help is open (components/help/Help.jsx), or null.
+  const [help, setHelp] = useState(null);
   const [transferLaunch, setTransferLaunch] = useState(null);
   const [transferHistoryFocus, setTransferHistoryFocus] = useState(null);
   // utils/toast.js holds it, so the login screen and the app draw the same one.
@@ -197,10 +200,6 @@ function App() {
   // new object per click, so reopening the same set still reaches the tab.
   const [focusSet, setFocusSet] = useState(null);
   const [offline, setOffline] = useState(isOffline);
-  // The Collection sub-view last open (CollectionViews), where the Collection
-  // tab takes you back to from elsewhere. Adjusted during render, like mountedTabs.
-  const [lastCollectionView, setLastCollectionView] = useState(isCollectionView(activeTab) ? activeTab : 'collection');
-  if (isCollectionView(activeTab) && activeTab !== lastCollectionView) setLastCollectionView(activeTab);
 
   // Every tab opened this session stays mounted (hidden when inactive), so its
   // filters, search, open deck/container and inner scroll boxes are still there
@@ -254,8 +253,8 @@ function App() {
     setActiveTab('dashboard');
     setMountedTabs(['dashboard']);
     setFocusSet(null);
-    setLastCollectionView('collection');
     setAddLaunch(null);
+    setHelp(null);
     setTransferLaunch(null);
     setTransferHistoryFocus(null);
     wishlist.reset();
@@ -280,7 +279,7 @@ function App() {
       entryId: card.entry_id,
       requestId: ++transferActionSequenceRef.current
     });
-    goTab('add-cards');
+    goTab('trades');
   });
   const openSealedTradeComposer = useStableCallback(unit => {
     if (!unit?.id) return;
@@ -289,7 +288,7 @@ function App() {
       unitId: unit.id,
       requestId: ++transferActionSequenceRef.current
     });
-    goTab('add-cards');
+    goTab('trades');
   });
 
   const openTradeHistory = useStableCallback(focus => {
@@ -298,7 +297,7 @@ function App() {
       ...focus,
       requestId: ++transferActionSequenceRef.current
     });
-    goTab('add-cards');
+    goTab('trades');
   });
 
   // The header's "+ Add" (AddMenu.jsx) and the search box's camera.
@@ -310,6 +309,18 @@ function App() {
     goTab('add-cards');
   });
   const clearAddLaunch = useCallback(() => setAddLaunch(null), []);
+
+  // The menu: a phone's bar has fewer tabs (utils/navTabs.js), and the account menu the
+  // rest. And the keys that do the same (utils/useShortcuts.js).
+  const { bar, rest } = splitTabs(user, { phone: usePhone() });
+  const tabsShown = bar.join();
+  const addMenuRef = useRef(null);
+  useShortcuts({
+    on: !!(token && user),
+    onAdd: () => addMenuRef.current?.open(),
+    onTab: (n) => { if (bar[n]) goTab(bar[n]); },
+    onList: () => setHelp('keys'),
+  });
 
   // Where the search box and its results page lead (components/finder/).
   const cardNav = useStableHandlers({
@@ -517,37 +528,28 @@ function App() {
     }
   }, [toast]);
 
-  // Fit the tab bar by measuring, not by breakpoint. How much room the tabs
-  // need depends on Android's system font scale (the WebView honours it), the
-  // language (German and Russian labels run long) and how many tabs are pinned
-  // — no media query can see any of that. Each pass starts with every label, so
-  // widening the window brings them back; when they do not fit, .nav-compact
-  // leaves only the active tab's (index.css), and past that the bar's
-  // hidden-scrollbar overflow is the last resort. Layout effect + classList (no
-  // state): measured and settled before paint, so there is no flash and no
-  // re-render.
+  // Fit the tabs by measuring, not by breakpoint. How much room they need depends on
+  // Android's system font scale (the WebView honours it), the language and how many there
+  // are — no media query can see any of that. Each pass starts with every label, so
+  // widening the window brings them back; when they do not fit, .nav-compact leaves only
+  // the open tab's (menu.css). Layout effect + classList (no state): measured and settled
+  // before paint, so there is no flash and no re-render.
   const navRef = useRef(null);
   useLayoutEffect(() => {
     const nav = navRef.current;
     if (!nav) return;
     const fits = () => nav.scrollWidth <= nav.clientWidth + 1
-      && ![...nav.querySelectorAll('.nav-tab-label')].some(l => l.scrollWidth > l.clientWidth + 1);
-    // Tabs transition their padding; .nav-measuring switches that off so fits()
-    // reads the real size, and the settled layout is flushed before it is
-    // switched back on so nothing animates afterwards.
+      && [...nav.querySelectorAll('.nav-tab')].every(tab => tab.scrollWidth <= tab.clientWidth + 1);
     const check = () => {
-      nav.classList.add('nav-measuring');
       nav.classList.remove('nav-compact');
       if (!fits()) nav.classList.add('nav-compact');
-      void nav.offsetWidth;
-      nav.classList.remove('nav-measuring');
     };
     check();
     window.addEventListener('resize', check);
     // Web fonts change label widths after first paint.
     document.fonts?.ready.then(check).catch(() => {});
     return () => window.removeEventListener('resize', check);
-  }, [token, user, activeTab, t]);
+  }, [token, user, activeTab, tabsShown, t]);
 
   // The header stays in sight, so anything else that sticks to the top, or is
   // scrolled into view, stops below it: its height, for index.css.
@@ -762,32 +764,10 @@ function App() {
   const showAdmin = user.role === 'admin' && !deviceMode;
   // "Propose trade" on a card or sealed unit starts an offer to another member,
   // and a phone on its own has none (utils/tradeAccess). Its deals with people
-  // outside Bindarr are still under Add/Remove Cards > Trades & Gifts.
+  // outside Bindarr are still under Trades.
   const tradeShortcuts = offersTradeShortcuts({ deviceMode });
   const proposeCardTrade = tradeShortcuts ? openTradeComposer : undefined;
   const proposeSealedTrade = tradeShortcuts ? openSealedTradeComposer : undefined;
-  const barTabs = navBarTabs(user.nav_tabs, { activeTab });
-  const litTab = litNavTab(activeTab, barTabs);
-  // What the bar leaves out, under More (utils/navTabs.js).
-  const moreItems = moreTabs(barTabs).map(tab => ({ tab, label: t(NAV_TAB_META[tab][0]), Icon: NAV_TAB_META[tab][1] }));
-  // Settings and Admin are header buttons, not tabs on the bar (#107).
-  const headerTabButton = (tab, iconStyle) => {
-    const [labelKey, Icon] = NAV_TAB_META[tab];
-    const label = t(labelKey);
-    return (
-      <button
-        type="button"
-        onClick={() => goTab(tab)}
-        className="btn btn-secondary btn-icon-only header-tab-btn"
-        title={label}
-        aria-label={label}
-        aria-current={activeTab === tab ? 'page' : undefined}
-        style={HEADER_BUTTON_STYLE}
-      >
-        <Icon size={14} style={iconStyle} aria-hidden="true" />
-      </button>
-    );
-  };
 
   // Every tab learns whether it is the one shown (`active`): a hidden tab holds
   // its statsTrigger refetches until it is shown again (utils/useShownTrigger).
@@ -797,10 +777,7 @@ function App() {
       case 'dashboard':
         return <Dashboard active={active} statsTrigger={statsTrigger} onNavigate={goTab} onOpenSet={openSet} setSelectedLocationId={setSelectedLocationId} setFocusEntryId={setFocusEntryId} onUpdate={triggerRefresh} showToast={showToast} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'add-cards':
-        return <AddCards active={active} statsTrigger={statsTrigger} user={user} onAddSuccess={triggerRefresh} onDataChanged={handleDataChanged} onUpdateUser={handleUpdateUser} showToast={showToast} setActiveTab={goTab}
-          addLaunch={addLaunch} onAddLaunchHandled={clearAddLaunch}
-          transferLaunch={transferLaunch} transferHistoryFocus={transferHistoryFocus}
-          onInitialOfferHandled={clearTransferLaunch} onHistoryFocusHandled={clearTradeHistoryFocus} />;
+        return <AddCards active={active} onAddSuccess={triggerRefresh} onDataChanged={handleDataChanged} showToast={showToast} setActiveTab={goTab} addLaunch={addLaunch} onAddLaunchHandled={clearAddLaunch} />;
       case 'collection':
         return (
           <CollectionList
@@ -839,6 +816,22 @@ function App() {
         return <DeckBuilder active={active} statsTrigger={statsTrigger} onUpdate={triggerRefresh} showToast={showToast} />;
       case 'lists':
         return <Lists active={active} statsTrigger={statsTrigger} showToast={showToast} onUpdate={triggerRefresh} />;
+      case 'trades':
+        return (
+          <TransferManager
+            active={active}
+            statsTrigger={statsTrigger}
+            user={user}
+            deviceMode={deviceMode}
+            showToast={showToast}
+            onUpdateUser={handleUpdateUser}
+            onCollectionChanged={triggerRefresh}
+            initialOffer={transferLaunch}
+            historyFocus={transferHistoryFocus}
+            onInitialOfferHandled={clearTransferLaunch}
+            onHistoryFocusHandled={clearTradeHistoryFocus}
+          />
+        );
       case 'notes':
         return <Notes active={active} showToast={showToast} />;
       case 'sealed':
@@ -875,74 +868,36 @@ function App() {
           results={activeTab === 'find' ? resultsLine : null} onUpdate={triggerRefresh} showToast={showToast} nav={cardNav}
           onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory}
         />
-        <AddMenu onPick={addBy} />
-
-        <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          {deviceMode ? (
-            // Nobody to greet and nothing to log out of; say where the data is.
-            <>
-              <div className="header-greeting" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                <Smartphone size={14} style={{ color: 'var(--accent-yellow)' }} />
-                <span>{t('header.onDevice')}</span>
-              </div>
-              {headerTabButton('settings')}
-            </>
-          ) : (
-            <>
-              <div className="header-greeting header-user" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                <Sparkles size={14} style={{ color: 'var(--accent-yellow)' }} />
-                <span>{t('header.greeting')} <strong style={{ color: 'var(--text-strong)' }}>{user.username}</strong> ({t(`role.${user.role}`)})</span>
-              </div>
-              {showAdmin && headerTabButton('admin', { color: 'var(--accent-red)' })}
-              {headerTabButton('settings')}
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="btn btn-secondary btn-icon-only"
-                title={t('header.logOut')}
-                aria-label={t('header.logOut')}
-                style={HEADER_BUTTON_STYLE}
-              >
-                <LogOut size={14} aria-hidden="true" />
-              </button>
-            </>
-          )}
-        </div>
+        <AddMenu ref={addMenuRef} onPick={addBy} />
+        <AccountMenu
+          user={user} tabs={rest} page={activeTab} deviceMode={deviceMode} admin={showAdmin}
+          on={{ page: goTab, settings: (section) => goToSection('settings', section), help: setHelp, logOut: handleLogout }}
+        />
       </header>
 
       {offline && !isDeviceMode() && (
         <div className="offline-banner" role="status">{t('offline.banner')}</div>
       )}
 
-      {/* Each tab carries its name as aria-label/title: on narrow screens, or when
-          the labels don't fit (navRef check above), the label span is hidden for
-          all but the active tab (index.css). More, last, holds the tabs the bar
-          leaves out. */}
-      <nav ref={navRef} className="nav-tabs">
-        {barTabs.map(tab => {
+      {/* Each tab has its name as aria-label and title too: where the names do not fit,
+          only the open tab's is drawn (navRef's check above). */}
+      <nav ref={navRef} className="nav-tabs" aria-label={t('nav.main')}>
+        {bar.map(tab => {
           const [labelKey, Icon] = NAV_TAB_META[tab];
           const label = t(labelKey);
+          const on = tabOf(activeTab) === tab;
           return (
-            <button
-              key={tab}
-              className={`nav-tab ${litTab === tab ? 'active' : ''}`}
-              onClick={() => goTab(tab === 'collection' ? collectionTarget(activeTab, lastCollectionView, barTabs) : tab)}
-              aria-label={label}
-              title={label}
-              aria-current={litTab === tab ? 'page' : undefined}
-            >
-              <Icon size={18} />
+            <button key={tab} type="button" className={`nav-tab${on ? ' active' : ''}`} onClick={() => goTab(tab)} aria-label={label} title={label} aria-current={on ? 'page' : undefined}>
+              <span className="nav-tab-icon"><Icon size={20} aria-hidden="true" /></span>
               <span className="nav-tab-label">{label}</span>
             </button>
           );
         })}
-        {moreItems.length > 0 && <NavMoreMenu items={moreItems} onSelect={goTab} />}
       </nav>
 
       {/* Main Content Area */}
       <main style={{ flex: 1 }}>
-        {/* Browse, Lists and Sealed live under Collection (utils/navTabs.js). */}
-        {isCollectionView(activeTab) && <CollectionViews active={activeTab} onSelect={goTab} />}
+        {(activeTab === 'collection' || activeTab === 'lists') && <CollectionViews active={activeTab} onSelect={goTab} />}
         {/* One pane per tab opened so far (see mountedTabs). Inactive panes are
             hidden, not unmounted; the active one carries .view-transition, so
             the fade replays on every switch. Each has its own boundary, so a
@@ -961,6 +916,11 @@ function App() {
         ))}
       </main>
 
+      {help && (
+        <Suspense fallback={null}>
+          <Help page={help} onPage={setHelp} onClose={() => setHelp(null)} showToast={showToast} tabs={bar.length} />
+        </Suspense>
+      )}
       <Toast toast={toast} onDismiss={dismissToast} />
     </div>
   );

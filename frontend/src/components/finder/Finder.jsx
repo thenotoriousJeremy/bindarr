@@ -15,17 +15,16 @@ import { useSeenArea } from '../../utils/useSeenArea';
 import { useBackGuard } from '../../utils/useBackGuard';
 import { lazyWithReload } from '../../utils/lazyWithReload';
 import { openModals } from '../../utils/modalBehavior';
+import { IN_A_FIELD } from '../../utils/useShortcuts';
 import { useT } from '../../utils/i18n';
 
 // The pop-up and the add form, with the charts and fields they bring.
 const OpenedCard = lazyWithReload(() => import('./OpenedCard'));
 
-const IN_A_FIELD = 'input, textarea, select, [contenteditable="true"]';
-
 // The search box in the header of every page: any card, from anywhere, and the user's
 // own copies, sets, boxes and decks with it. It keeps the focus and has the keys:
 //
-//   /            from anywhere but a field: into the box
+//   /            from anywhere but a field: into the box. Ctrl K: from anywhere
 //   up, down     through what was found; Enter opens the chosen one
 //   +            one more of the chosen card
 //   right, left  into the printings of a name and back (Magic)
@@ -155,8 +154,8 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || openModals.length) return;
-      if (e.target.closest?.(IN_A_FIELD)) return;
+      if (e.defaultPrevented || e.altKey || openModals.length) return;
+      if (e.ctrlKey || e.metaKey) { if (e.shiftKey || e.key.toLowerCase() !== 'k') return; } else if (e.key !== '/' || e.target.closest?.(IN_A_FIELD)) return;
       e.preventDefault();
       focus();
     };
@@ -275,10 +274,12 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
       default:
     }
   };
-  // From anywhere in it: the box, a chip, the order of the printings.
+  // From anywhere in it: the box, a chip, the order of the printings. The panel goes
+  // first, then what is typed, then the focus, so that single letters are shortcuts again.
   const onEscape = (e) => {
     if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing) return;
-    if (open) { e.preventDefault(); close(); if (!phone) input.current?.focus(); } else if (line) { e.preventDefault(); setTyped(''); }
+    e.preventDefault();
+    if (open) { close(); if (!phone) input.current?.focus(); } else if (line) setTyped(''); else input.current?.blur();
   };
   // Focus gone to something else on the page. (To nothing: the window was left, or a
   // pressed chip is gone. To a dialog: a card was opened.)

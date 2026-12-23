@@ -137,11 +137,11 @@ or explained in the UI: **share links**, **other accounts and SSO**, **server
 backups and scan catalogs** (Admin), **contributed card art** and **uploaded binder
 artwork** (both decoded with `sharp`), **notifications** and the **health probe**.
 Instance settings (Pokémon data provider, Magic price source, refresh interval)
-move from Admin into Settings.
+move from People and server into Settings.
 
 ### Scanning on the phone
 
-Cards can be scanned after a one-time download (Add Cards → Scan, or Settings →
+Cards can be scanned after a one-time download (+ Add → Scan with the camera, or Settings →
 This Device): the two models (~8 MB, AGPL-3.0, fetched only when the owner presses
 the button, from the same pinned, checksummed Hugging Face files
 `backend/scripts/fetch-models.mjs` uses) and that game's catalog. The catalog is

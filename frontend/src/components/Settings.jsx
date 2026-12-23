@@ -12,7 +12,6 @@ import PasswordSection from './settings/PasswordSection';
 import KeysSection from './settings/KeysSection';
 import BackupSection from './settings/BackupSection';
 import PreferencesSection from './settings/PreferencesSection';
-import AboutSection from './settings/AboutSection';
 import SectionNav from './settings/SectionNav';
 import { sectionIds } from './settings/sections';
 import { useSectionNav } from './settings/useSectionNav';
@@ -68,7 +67,6 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
     notifications: <NotificationSettings isAdmin={user?.role === 'admin'} showToast={showToast} />,
     password: <PasswordSection showToast={showToast} />,
     keys: <KeysSection user={user} onUpdateUser={onUpdateUser} showToast={showToast} deviceMode={deviceMode} origin={origin} />,
-    about: <AboutSection showToast={showToast} />,
     device: <DeviceSection onLeaveDevice={onLeaveDevice} />,
     scanning: (
       <Suspense fallback={null}>

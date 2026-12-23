@@ -1,5 +1,6 @@
 # Using Bindarr
 
+- [Getting around](#getting-around)
 - [One game at a time](#one-game-at-a-time)
 - [Finding a card](#finding-a-card)
 - [Adding cards](#adding-cards)
@@ -11,11 +12,19 @@
 - [Trades and gifts](#trades-and-gifts)
 - [API access](#api-access)
 
+## Getting around
+
+**Home**, **Cards**, **Sets**, **Decks**, **Storage**, **Sealed**, **Trades** and **Notes** each have a tab, under the header or at the bottom of a phone, which has room for five. The round button at the top right is your account: the other tabs, the look, sharing, backups, all settings, **People and server** for admins, and **Help**, with the version, updates and bug reports.
+
+Turn off the tabs you don't use in Settings, under **Tabs**. They move into the account menu, on all your devices. Home and Cards always stay.
+
+`/` or Ctrl K goes to the search box, `A` opens **+ Add**, `1` to `8` go to the tabs, and `?` lists every key.
+
 ## One game at a time
 
-Bindarr shows one game at a time. The name at the top of every page is the game you are in, and a press on it switches to another. Your cards, sets, storage, decks, lists, sealed products and trades, the Dashboard, the search box and what you add are all of that game. The menu shows how many cards you have of each and what they are worth.
+Bindarr shows one game at a time. The name at the top of every page is the game you are in, and a press on it switches to another. Your cards, sets, storage, decks, lists, sealed products and trades, Home, the search box and what you add are all of that game. The menu shows how many cards you have of each and what they are worth.
 
-**All games**, in the same menu, looks across them: one search for every game, your whole collection together, and a table on the Dashboard with each game's cards and worth. Pages that need one game, like the scanner, ask which one there.
+**All games**, in the same menu, looks across them: one search for every game, your whole collection together, and a table on Home with each game's cards and worth. Pages that need one game, like the scanner, ask which one there.
 
 **Choose games** picks the games you collect. The others are hidden everywhere, and their cards, decks and lists are kept. With only one game on there is nothing to switch, and the name at the top is Bindarr.
 
@@ -56,7 +65,7 @@ The first search in a game fetches the names of all its cards, which takes a few
 
 **Rapid add.** Pin a set, then type card numbers and press Enter. A letter after the number picks the finish: `f` foil and `e` etched (Magic), `h` holofoil, `r` reverse holofoil and `p` promo (Pokémon). `123x3` or `3x123` adds three copies; with plain numbers on both sides, the smaller is the count. A finish the game doesn't have is refused. If the number with its letter is itself a card in the set, such as a Magic promo-pack `123p`, that card is added.
 
-**Set checklists.** Under **Collection → Browse**, every card of a set has − and + (and every finish does, with **Count every printing** on). + adds a Near Mint copy in the set's language; − sends one copy to the trash, with Undo. Select cards to add one of each, or press **Add all missing** to add every card (or printing) you don't have yet.
+**Set checklists.** Under **Sets**, every card of a set has − and + (and every finish does, with **Count every printing** on). + adds a Near Mint copy in the set's language; − sends one copy to the trash, with Undo. Select cards to add one of each, or press **Add all missing** to add every card (or printing) you don't have yet.
 
 **Lists and the wishlist.** **Got it** on a list item adds the copies still wanted, in the item's language and minimum condition. A wishlist card you now have enough of leaves the list; Undo puts both back.
 
@@ -77,9 +86,9 @@ On a stack, **For trade** is a count ("2 of 4") with − and +, Favorite marks e
 
 **Undo.** Every edit, bulk or single, can be undone from its toast. Undo puts each field back unless that copy has been changed again since. A card's popup shows its history under **History**.
 
-**Selling.** **Sell** (in a card's popup, beside a stack's groups, in the selection bar and in Storage) records a sale: the copies leave your collection, and the sale is kept under **Trades & Gifts** with an optional buyer. Give one total, which is split across the copies by what each is worth, or a price for each. The Dashboard's **Realized Gain** is what your sales fetched less what the copies cost; a copy sold with no price paid counts in full. Undo, or restoring the copies from the trash, takes them back out of the sale.
+**Selling.** **Sell** (in a card's popup, beside a stack's groups, in the selection bar and in Storage) records a sale: the copies leave your collection, and the sale is kept under **Trades** with an optional buyer. Give one total, which is split across the copies by what each is worth, or a price for each. **Realized Gain** on Home is what your sales fetched less what the copies cost; a copy sold with no price paid counts in full. Undo, or restoring the copies from the trash, takes them back out of the sale.
 
-**Tags.** **Tags** in the collection header creates, renames, recolours and deletes tags. Tag cards from a card's popup or with **Edit…**. A tag can be shared: with sharing on (Settings), it gets a public link listing just those cards.
+**Tags.** **Tags** at the top of Cards creates, renames, recolours and deletes tags. Tag cards from a card's popup or with **Edit…**. A tag can be shared: with sharing on (Settings), it gets a public link listing just those cards.
 
 **Views.** Gallery, list or **table**. The table has columns you choose, sorting by any column, and in-place editing of finish, condition, language, quantity and price paid. The screen remembers its search, filters, sort and view; **Save view…** names one, and saved views sync between your devices.
 
@@ -119,7 +128,7 @@ The same Settings screen restores a full backup made with **Export full backup**
 
 ## Decks
 
-**Deck Builder → Create Deck** starts an empty deck, or **Quick Import Decklist** reads a pasted list or a ManaBox export. Decks are built from cards you own and checked against the format's rules: size, copy limits, Commander colour identity, and each game's own rules. A Magic list can keep tokens, which don't count toward the deck.
+**Decks → Create Deck** starts an empty deck, or **Quick Import Decklist** reads a pasted list or a ManaBox export. Decks are built from cards you own and checked against the format's rules: size, copy limits, Commander colour identity, and each game's own rules. A Magic list can keep tokens, which don't count toward the deck.
 
 **Sideboards.** Magic, Yu-Gi-Oh! (its Side Deck), Star Wars: Unlimited and Riftbound decks have a **Sideboard** under the main list, with its own count ("60 + 15"). The arrow beside a card moves one copy between the deck and the sideboard, and **Add to: Main deck | Sideboard** picks where a new card goes. The sideboard never counts toward the deck's size or its charts, but copy limits count both together. Deck Health warns when a sideboard is over its format's limit: 15 in Magic constructed, 15 in Yu-Gi-Oh!, 10 in Star Wars: Unlimited Premier and Riftbound Constructed. A Commander or Brawl deck's sideboard holds only its companion. Casual formats have no limit, and games without sideboards don't offer one.
 
@@ -143,24 +152,24 @@ Deleted cards stay in the trash for 30 days, and restoring one puts it back in i
 
 ## Sealed product
 
-**Collection → Sealed** tracks purchases unit by unit, so opening one box doesn't mark its twin as opened.
+**Sealed** tracks purchases unit by unit, so opening one box doesn't mark its twin as opened.
 
 - **Recipes** list a product's guaranteed contents. They're shared across the server, and only their creator or an admin can edit them. Opening a unit adds its recipe's cards to your collection, linked to that unit.
 - **Sharing:** a purchase can be made available to every account. The first person to open a unit claims it and gets its contents.
 - **Value:** market value is tracked separately from what you paid, and only unopened units count toward it. Catalog-linked products can refresh their value from TCGplayer data.
 - **Currency:** what you paid and a value you typed are shown in your chosen currency (**Settings**) as they are, never converted. A value refreshed from TCGplayer is in US dollars and is converted at the day's rate; without a rate it stays in dollars, and the total lists the two amounts instead of adding them.
 
-Magic and Lorcana sealed prices are off by default: turn them on under **Admin → Instance Settings**.
+Magic and Lorcana sealed prices are off by default: turn them on under **People and server → Instance Settings**.
 
 ## Trades and gifts
 
-Under **Add/Remove Cards → Trades & Gifts**, offer cards or sealed units to another member as a gift or a trade, then accept, decline, counter or cancel. Each member opts in under **Settings**. Trades with people outside Bindarr can be recorded too; they move the cards in or out of your collection. So can sales: choose **Sale** under **New**, or use **Sell** in the collection (see [Selling](#managing-your-collection)).
+Under **Trades**, offer cards or sealed units to another member as a gift or a trade, then accept, decline, counter or cancel. Each member opts in under **Settings**. Trades with people outside Bindarr can be recorded too; they move the cards in or out of your collection. So can sales: choose **Sale** under **New**, or use **Sell** in the collection (see [Selling](#managing-your-collection)).
 
 A trade can hold cards of several games: the pickers show those of the game you're in, and **Everything** shows the rest. They show how many items match. They draw only the ones on screen, so your browser's own page search finds only those: use the search box above the list.
 
 ## Settings
 
-**Preferences** (language, navigation bar, theme, currency, card types) come first. The list of sections beside the page, or the **Sections** button on a phone, jumps to the rest, and each has its own address, for example `/settings#backup`.
+**Preferences** (language, tabs, theme, currency, card types) come first. The list of sections beside the page, or the **Sections** button on a phone, jumps to the rest, and each has its own address, for example `/settings#backup`.
 
 ## API access
 

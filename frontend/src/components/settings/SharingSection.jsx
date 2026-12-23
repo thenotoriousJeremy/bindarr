@@ -68,7 +68,7 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
   };
 
   // The same save as the two sharing switches, and the same way back into the
-  // stored profile (onUpdateUser), so Trades & Gifts follows at once.
+  // stored profile (onUpdateUser), so Trades follows at once.
   const handleTradesToggle = async (checked) => {
     setTradesEnabled(checked);
     setTradesLoading(true);
@@ -258,7 +258,7 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
       )}
 
       {/* Trading with other members is opt-in. Off, nobody can find you
-          in Trades & Gifts or send you offers, and you cannot send any. */}
+          in Trades or send you offers, and you cannot send any. */}
       <SettingsSwitch
         label={t('settings.allowTrades')}
         hint={t('settings.allowTradesHint')}

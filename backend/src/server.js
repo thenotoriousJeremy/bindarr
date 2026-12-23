@@ -101,7 +101,7 @@ function checkScanModels() {
   const outdated = modelAssets.MODELS.filter(modelAssets.isOutdated).map(a => a.name);
   if (outdated.length) {
     console.warn(`STARTUP: ${outdated.join(', ')} is an older release's model — scanning works, but the live card outline is ~4x slower than it needs to be.`);
-    console.warn('STARTUP: update it from Admin → Catalog (Update), or  node scripts/fetch-models.mjs');
+    console.warn('STARTUP: update it from People and server → Catalog (Update), or  node scripts/fetch-models.mjs');
   }
 }
 checkScanModels();
@@ -521,7 +521,7 @@ function warmScanCatalogs() {
     }
     // There is no second matcher to fall back to, so say what is missing. The
     // models alone identify nothing.
-    if (!warm.length) console.warn('cvScan: no catalogs present — scanning is disabled until one is built (Admin → Catalogs)');
+    if (!warm.length) console.warn('cvScan: no catalogs present — scanning is disabled until one is built (People and server → Catalogs)');
   } catch (err) {
     console.warn('cvScan unavailable:', err.message);
   }

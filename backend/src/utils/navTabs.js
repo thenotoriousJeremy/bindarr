@@ -1,8 +1,8 @@
-// The nav-bar tabs a user may pin or unpin (users.nav_tabs). Dashboard and
-// Collection are always on the bar and Settings and Admin are header buttons,
-// so they are not here; an unpinned tab stays reachable under the bar's More
-// menu. The SPA's utils/navTabs.js holds the same list with the defaults and the
-// ordering; this side only checks what is stored.
+// The tabs of the menu up to 1.10, which a user could pin or unpin
+// (users.nav_tabs). The menu since then keeps what is turned off instead
+// (ui_prefs.hidden_tabs, utils/uiPrefs.js); this one stays for phone apps older
+// than their server, and as what an account's first new menu is made from (the
+// SPA's utils/navTabs.js).
 const OPTIONAL_NAV_TABS = ['add-cards', 'sets', 'storage', 'deckbuilder', 'lists', 'notes', 'sealed'];
 
 // What to store for a PUT body's nav_tabs. null (or '') resets to the default

@@ -11,8 +11,8 @@ const WAYS = [
 ];
 
 // "+ Add", in the header of every page: a menu of the ways to add cards. `onPick(way)`
-// gets the first of a pair above.
-export default function AddMenu({ onPick }) {
+// gets the first of a pair above. `ref` gives open().
+export default function AddMenu({ ref, onPick }) {
   const { t } = useT();
   const phone = usePhone();
   const game = useCurrentGame();
@@ -21,6 +21,7 @@ export default function AddMenu({ onPick }) {
   const title = t('addMenu.title');
   return (
     <HeaderMenu
+      ref={ref}
       title={title}
       side="right"
       className="add-menu"

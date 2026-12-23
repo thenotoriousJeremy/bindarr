@@ -91,7 +91,7 @@ function getSlotNumber(c) {
 // Where this copy came from, when it came by trade or gift: from another member
 // (acquired_transfer_*), from someone outside Bindarr (acquired_external_*), or
 // recorded after the fact (acquired_historical_trade_*). Each line can open the
-// record in Trades & Gifts, where this device keeps it: a phone in device mode
+// record in Trades, where this device keeps it: a phone in device mode
 // holds only the deals made outside Bindarr (utils/tradeAccess). Opening one
 // closes the popup, as "Propose trade" does: left open in the tab behind, it
 // would keep its keyboard trap over the page shown instead.
@@ -710,7 +710,7 @@ function CardInspectorModal({ card, onClose, onUpdate, onDeleted, showToast, onV
     deleteCopies(false);
   };
 
-  // Sell: the dialog records the sale among the outside deals (Trades & Gifts) and
+  // Sell: the dialog records the sale among the outside deals (Trades) and
   // the copies leave the collection, with Undo. One copy; on a stack, one or all of
   // them, or some of one group (StackCopies).
   const sellCopies = (ids) => {

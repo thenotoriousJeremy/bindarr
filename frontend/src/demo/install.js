@@ -21,6 +21,7 @@ const sample = {
   collection: routes['/api/collection'],
   locations: routes['/api/locations'],
   sets: routes['/api/sets'],
+  notes: routes['/api/notes'].notes,
   history: routes['/api/stats/history'],
 };
 
@@ -47,8 +48,9 @@ window.fetch = (input, opts = {}) => {
   if (method === 'GET' && path.startsWith('/api/stats')) return Promise.resolve(json(demoStats(path, query, sample) || {}));
   if (method === 'GET' && routes[path]) return Promise.resolve(json(routes[path]));
   if (method === 'GET' && path.startsWith('/api/find')) return Promise.resolve(json(demoFind(path, query, sample) || {}));
-  // Said where + and − are, rather than counting a card that is not kept.
-  if (method !== 'GET' && /^\/api\/collection(\/\d+)?$/.test(path)) {
+  // Said where + and − are, rather than counting a card that is not kept. The same for a
+  // trade.
+  if (method !== 'GET' && /^\/api\/(collection(\/\d+)?$|transfers)/.test(path)) {
     return Promise.resolve(json({ error: 'Demo mode: changes are not saved.' }, 403));
   }
 

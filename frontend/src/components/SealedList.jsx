@@ -15,7 +15,7 @@ import { useApi } from '../utils/useApi';
 import { LatestRequest, fetchJson, isAbortError, sendJson } from '../utils/request';
 import { failureText } from '../utils/apiError';
 import { useShownTrigger } from '../utils/useShownTrigger';
-import { linkableCardsUrl, purchasesUrl, purchasesFrom } from '../utils/sealedQueries';
+import { linkableCardsUrl, purchasesUrl, purchasesFrom, visiblePurchases as visibleOf } from '../utils/sealedQueries';
 import SealedPurchaseForm from './SealedPurchaseForm';
 import Modal from './Modal';
 import PackPriceSplitter from './PackPriceSplitter';
@@ -741,9 +741,7 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
     });
   }, [purchases, showClaimedByOthers]);
 
-  const visiblePurchases = purchases.filter(
-    purchase => showClaimedByOthers || !purchase.is_owner || purchase.visible_unit_count > 0
-  );
+  const visiblePurchases = visibleOf(purchases, showClaimedByOthers);
   const totalSpent = purchases.reduce((s, p) => s + (p.is_owner ? (p.unit_price || 0) * p.quantity : 0), 0);
   const { fx, currency } = useFx();
   const marketTotal = unopenedValue(visiblePurchases, currency, fx);

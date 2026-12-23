@@ -404,11 +404,11 @@ function sessionUser(user) {
     // the services, the default for an account that never chose.
     graded_price_provider: readGradedPriceProvider(user.graded_price_provider),
     has_api_key: !!user.api_key,
-    // The nav-bar tabs this user chose (null: the default set). Not a secret, and
-    // carried here so the bar is right from the first frame after sign-in.
+    // The nav-bar tabs this user chose in the menu up to 1.10 (null: never).
     nav_tabs: readNavTabs(user.nav_tabs),
-    // Games shown, default game and currency (utils/uiPrefs.js), so every device
-    // on the account shows the same. null: never chosen.
+    // Games shown, default game, currency and the tabs left off the menu
+    // (utils/uiPrefs.js), so every device on the account shows the same, right
+    // from the first frame after sign-in. null: never chosen.
     ui_prefs: readUiPrefs(user.ui_prefs),
     // Whether this member trades with other members (routes/transfers.js). Opt-in:
     // off, they are not listed to anyone and cannot be sent an offer.

@@ -147,7 +147,7 @@ function adminMessage(event) {
   if (event.type === 'pokemontcg_closed') {
     return {
       type: event.type, level: 'warning', title: 'pokemontcg.io has closed',
-      body: 'Bindarr switched Pokémon card data to TCGdex by itself. Your cards keep their old numbers until you migrate them in Admin.',
+      body: 'Bindarr switched Pokémon card data to TCGdex by itself. Your cards keep their old numbers until you migrate them in People and server.',
       data: {},
     };
   }

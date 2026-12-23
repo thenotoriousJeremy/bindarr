@@ -91,7 +91,7 @@ function sunsetNotice(provider, now = clock.now()) {
   if (provider !== POKEMONTCG || pokemontcgClosed(now)) return null;
   const days = Math.ceil((SUNSET_AT - now) / 86400000);
   return `Pokémon provider is pokemontcg.io, which stops serving on ${POKEMONTCG_SUNSET} (${days} days).`
-    + ' New API keys can no longer be registered. Switch to TCGdex in Admin → Instance Settings,'
+    + ' New API keys can no longer be registered. Switch to TCGdex in People and server → Instance Settings,'
     + ' or Bindarr switches on that date by itself; it needs no key, and cards already cached keep working.';
 }
 

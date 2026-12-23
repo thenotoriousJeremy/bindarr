@@ -1,4 +1,4 @@
-// Render checks for Trades & Gifts (components/transfers), through Vite's SSR
+// Render checks for Trades (components/transfers), through Vite's SSR
 // loader and react-dom/server as in renderSmoke.test.js: a first paint, no
 // effects, no requests. The pages are drawn from the data their props carry,
 // so each is rendered with some, in the states that change what it shows:

@@ -667,6 +667,18 @@ router.get('/stats/games', route('Failed to compare the games', async (req, res)
   res.json({ games: compared, currency: unit, converted, fxDate });
 }));
 
+// 7e. What the account menu says beside Trades and Notes: how many offers and recorded
+// trades they were sent wait for an answer, and how many notes they keep.
+router.get('/stats/waiting', route('Failed to count what waits', async (req, res) => {
+  const me = req.user.id;
+  res.json(await db.get(`
+    SELECT
+      (SELECT COUNT(*) FROM user_transfers WHERE recipient_id = ? AND status = 'pending')
+      + (SELECT COUNT(*) FROM historical_trades WHERE recipient_id = ? AND status = 'pending_confirmation') AS offers,
+      (SELECT COUNT(*) FROM notes WHERE user_id = ?) AS notes
+  `, [me, me, me]));
+}));
+
 // Two windows, because two is all anyone can actually fill:
 //   30d — Cardmarket publishes real rolling averages (avg30/avg7/avg1) that give
 //         a genuine month of trend for free, per request, with no storage.

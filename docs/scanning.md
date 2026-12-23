@@ -4,7 +4,7 @@ Bindarr identifies a card from its artwork alone: there's no text recognition an
 
 ## 1. The models
 
-Two small neural networks (about 10 MB) find the card in the frame and turn its art into a fingerprint. They're AGPL-3.0 (Bindarr is MIT), so you download them yourself: **Admin → Catalogs**, step 1, or
+Two small neural networks (about 10 MB) find the card in the frame and turn its art into a fingerprint. They're AGPL-3.0 (Bindarr is MIT), so you download them yourself: **People and server → Catalogs**, step 1, or
 
 ```bash
 docker exec bindarr node scripts/fetch-models.mjs
@@ -16,12 +16,12 @@ docker exec bindarr node scripts/fetch-models.mjs
 
 A catalog holds the fingerprint of every card in a game.
 
-- **Bindarr's catalogs** (Admin → Catalogs): one download per game, rebuilt weekly by this repository's CI and published as the [`scan-catalogs` release](https://github.com/thenotoriousJeremy/bindarr/releases/tag/scan-catalogs). Magic is about 33 MB, Pokémon about 8 MB, the others smaller. Afterwards Bindarr checks daily and downloads only new cards. The Pokémon catalogs use TCGdex's card ids, so they're offered only while TCGdex is your Pokémon provider.
+- **Bindarr's catalogs** (People and server → Catalogs): one download per game, rebuilt weekly by this repository's CI and published as the [`scan-catalogs` release](https://github.com/thenotoriousJeremy/bindarr/releases/tag/scan-catalogs). Magic is about 33 MB, Pokémon about 8 MB, the others smaller. Afterwards Bindarr checks daily and downloads only new cards. The Pokémon catalogs use TCGdex's card ids, so they're offered only while TCGdex is your Pokémon provider.
 - **Build your own** on the same page, per game and language. It downloads every card's image and fingerprints it, which takes hours for a whole game. You can stop and resume it. Your own catalog and a downloaded one are searched together, and yours wins.
 
 ## Scanning
 
-Scan from **Add/Remove Cards → Scan** over HTTPS ([why](install.md#ports-and-https)). Picking the set you're scanning is optional; it narrows the search, which is faster and more accurate.
+Scan from **+ Add → Scan with the camera** over HTTPS ([why](install.md#ports-and-https)). Picking the set you're scanning is optional; it narrows the search, which is faster and more accurate.
 
 Bindarr scans the game you're in. When a card looks like one of another game you collect, it says which and offers to switch, with the camera still on. It can tell only for games that have a catalog.
 

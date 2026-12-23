@@ -47,7 +47,7 @@ async function afterPokemontcgCloses(now = pokemonProvider.clock.now()) {
   const switched = await switchProvider(now);
   if (switched) {
     console.warn(`pokemontcg.io closed on ${pokemonProvider.POKEMONTCG_SUNSET}: Pokémon card data now comes from TCGdex.`
-      + ' Card numbers are unchanged; Admin → pokemontcg.io migration renumbers them when you choose to.');
+      + ' Card numbers are unchanged; People and server → pokemontcg.io migration renumbers them when you choose to.');
     require('../notify').emit({ type: 'pokemontcg_closed' });
     // Not waited for: it downloads set lists, and boot must not wait on TCGdex.
     backgroundWork.start('Pokémon provider switch', pokemonProvider.followProviderSwitch);

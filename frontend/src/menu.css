@@ -1,0 +1,401 @@
+/* The menu: the tabs under the header, a phone's bar at the bottom, the account menu and
+   Help (App.jsx, components/AccountMenu.jsx, components/help/). */
+
+/* ---------------------------------------------------------------- the tabs */
+
+.nav-tabs {
+  display: flex;
+}
+
+.nav-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nav-tab-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.nav-tab-label {
+  white-space: nowrap;
+}
+
+/* hover:hover guard: on touch devices a tap leaves the button in :hover until the next
+   tap, so a back gesture would leave the tapped tab looking open. */
+@media (hover: hover) {
+  .nav-tab:not(.active):hover {
+    color: var(--text-primary);
+    background: var(--surface-2);
+  }
+}
+
+@media (min-width: 769px) {
+  .nav-tabs {
+    align-self: flex-start;
+    gap: 0.25rem;
+    max-width: 100%;
+    margin-bottom: 1rem;
+    /* The last resort, for more than even the icons have room for: it scrolls. */
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .nav-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav-tab {
+    flex-shrink: 0;
+    gap: 0.5rem;
+    height: 40px;
+    padding: 0 1rem;
+    border: 1px solid transparent;
+    border-radius: 20px;
+    font-size: 0.95rem;
+  }
+
+  .nav-tab.active {
+    border-color: var(--tab-on-edge);
+    background: var(--tab-on-bg);
+    box-shadow: var(--tab-on-glow);
+    color: var(--tab-on-ink);
+  }
+
+  /* Names, no icons. If the names do not fit, icons, and a name for the open one. How much
+     room they need depends on the language and the size of the text, which no media query
+     sees: App.jsx measures, and says so with .nav-compact. */
+  .nav-tabs:not(.nav-compact) .nav-tab-icon {
+    display: none;
+  }
+
+  .nav-compact .nav-tab {
+    padding: 0 0.75rem;
+  }
+}
+
+.nav-compact .nav-tab:not(.active) .nav-tab-label {
+  display: none;
+}
+
+/* A phone: at the bottom edge, in reach of the thumb. */
+@media (max-width: 768px) {
+  .nav-tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 1000;
+    padding: 0.35rem 0.25rem max(0.35rem, env(safe-area-inset-bottom, 0px), var(--sab, 0px));
+    border-top: 1px solid var(--border-glass);
+    background: var(--bg-primary);
+  }
+
+  .nav-tab {
+    flex: 1;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0;
+    font-size: 0.75rem;
+    line-height: 1.2;
+  }
+
+  .nav-tab-icon {
+    width: 56px;
+    max-width: 100%;
+    height: 28px;
+    border-radius: 14px;
+  }
+
+  .nav-tab.active {
+    color: var(--text-primary);
+  }
+
+  .nav-tab.active .nav-tab-icon {
+    background: var(--tab-on-bg);
+    box-shadow: inset 0 0 0 1px var(--tab-on-edge);
+    color: var(--tab-on-ink);
+  }
+}
+
+/* ---------------------------------------------------------------- the header's menus */
+
+/* Under its button (HeaderMenu.jsx): drawn in <body>, at a fixed position. */
+.header-menu {
+  position: fixed;
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 12rem;
+  max-width: calc(100vw - 16px);
+  padding: 0.35rem;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  box-shadow: var(--shadow-glow);
+}
+
+/* ---------------------------------------------------------------- the account menu */
+
+.account-button {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid var(--border-glass-hover);
+  border-radius: 50%;
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+button.account-button {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  button.account-button:hover {
+    background: var(--surface-3);
+  }
+}
+
+/* Always at the edge, however wide the search box gets. */
+.app-header--main .add-menu-button {
+  margin-left: auto;
+}
+
+.account-menu {
+  width: 340px;
+  max-height: calc(100vh - var(--header-h, 70px) - 16px);
+  padding: 0.75rem;
+  overflow-y: auto;
+}
+
+.account-menu hr {
+  margin: 0.4rem 0.25rem;
+  border: 0;
+  border-top: 1px solid var(--border-glass);
+}
+
+.account-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+  padding: 0.25rem 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border-glass);
+}
+
+.account-head p {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.account-head small,
+.account-row small,
+.help-version small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.account-row:hover,
+.account-row:focus-visible {
+  background: var(--surface-2);
+}
+
+.account-row[aria-current="page"] {
+  background: var(--surface-3);
+}
+
+.account-row svg {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.account-row-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-row-note {
+  flex-shrink: 0;
+  max-width: 55%;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.account-row kbd,
+.help-keys kbd {
+  display: inline-block;
+  min-width: 24px;
+  padding: 0 0.4rem;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: 5px;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.8rem;
+  line-height: 22px;
+  text-align: center;
+}
+
+.add-sheet .account-row {
+  min-height: 48px;
+}
+
+.add-sheet-head p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+/* ---------------------------------------------------------------- help */
+
+.help-dialog {
+  gap: 1rem;
+  width: min(100%, 560px);
+}
+
+.help-dialog .add-sheet-head {
+  padding: 0;
+}
+
+/* The rows' own room at the sides is outside the text's edge. */
+.help-rows {
+  margin: 0 -0.5rem;
+}
+
+.help-rows .account-row {
+  min-height: 48px;
+}
+
+.help-version {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1rem 0 0;
+  border-top: 1px solid var(--border-glass);
+}
+
+.help-version > div {
+  flex: 1 1 12rem;
+}
+
+.help-version small.help-behind {
+  color: var(--accent-yellow);
+}
+
+.help-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.25rem;
+  margin: 0;
+}
+
+.help-hint {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.help-keys h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.help-keys dl {
+  margin: 0;
+}
+
+.help-keys dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 36px;
+  border-bottom: 1px solid var(--border-glass);
+}
+
+.help-keys dd {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+/* ---------------------------------------------------------------- Settings, Tabs */
+
+.tabs-choice {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tabs-choice p {
+  width: 100%;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.tabs-choice label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.tabs-choice input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent-red);
+}

@@ -95,6 +95,18 @@ async function main() {
   assert.deepStrictEqual(await me(alice), saved);
   console.log('PASS: bad ui_prefs are refused whole');
 
+  // The tabs turned off, by the menu's own names; Home and Cards are not among them.
+  r = await save(alice, { hidden_tabs: ['notes', 'sealed', 'notes'] });
+  assert.deepStrictEqual(r.json.user.ui_prefs, { ...saved, hidden_tabs: ['notes', 'sealed'] });
+  for (const hidden_tabs of [['collection'], ['dashboard'], ['pokemon'], 'notes', [1]]) assert.strictEqual((await save(alice, { hidden_tabs })).status, 400, JSON.stringify(hidden_tabs));
+  assert.deepStrictEqual((await save(alice, { hidden_tabs: [] })).json.user.ui_prefs.hidden_tabs, [], 'none turned off is a choice too');
+  await save(alice, { hidden_tabs: null });
+  // A name this build does not know (a newer one's) is left out when read.
+  await db.run(`UPDATE users SET ui_prefs = ? WHERE username = 'bob'`, [JSON.stringify({ hidden_tabs: ['notes', 'chess'], hidden_games: ['mtg', 'chess'], currency: 'EUR' })]);
+  assert.deepStrictEqual(await me(bob), { hidden_games: ['mtg'], hidden_tabs: ['notes'], currency: 'EUR' });
+  await save(bob, null);
+  console.log('PASS: the tabs left off the menu');
+
   assert.strictEqual(await me(bob), null, 'one member\'s choices are not another\'s');
   await save(bob, { currency: 'JPY' });
   assert.deepStrictEqual(await me(bob), { currency: 'JPY' });

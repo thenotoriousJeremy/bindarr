@@ -88,6 +88,15 @@ export function goToTab(tab) {
   navigate(lastPathByTab[tab] || routePath(tab));
 }
 
+// Switch to a tab at one of its sections: /settings#sharing. The page follows the hash
+// (settings/useSectionNav.js), and is told of it even if the address was this one already.
+export function goToSection(tab, id) {
+  const from = parseRoute(current)?.tab === tab ? getNav().state()?.from : current;
+  goToTab(tab);
+  getNav().replace(`${withBase(current, BASE)}#${id}`, { from });
+  window.dispatchEvent(new Event('hashchange'));
+}
+
 // What is open in a tab: the route's id segment, or null. Read from the tab's
 // last path, so a hidden tab keeps its value.
 export function getTabParam(tab) {
@@ -170,6 +179,9 @@ export function useRouteSync({ enabled, signedIn, activeTab, showTab }) {
     if (!enabled || !signedIn) return;
     const route = parseRoute(path);
     if (!route) { navigate('/', { replace: true }); return; }
+    // An address the page had before, or one typed with a slash too many.
+    const own = routePath(route.tab, route.param);
+    if (own !== path) navigate(own, { replace: true });
     if (route.tab !== activeTab) showTab(route.tab);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- showTab is a fresh closure every App render
   }, [enabled, signedIn, path, activeTab]);

@@ -306,7 +306,7 @@ function AdminPanel({ showToast, onRunSetup }) {
       {/* Header Info */}
       <div className="glass-panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h2 style={{ fontSize: '1.25rem', color: 'var(--text-strong)' }}>{t('admin.title')}</h2>
+          <h2 style={{ fontSize: '1.25rem', color: 'var(--text-strong)' }}>{t('account.people')}</h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{t('admin.subtitle')}</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>

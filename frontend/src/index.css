@@ -72,6 +72,12 @@
   --radius-md: 16px;
   --radius-lg: 24px;
 
+  /* The open tab, in the menu and wherever else there are tabs. */
+  --tab-on-bg: var(--bg-secondary);
+  --tab-on-ink: var(--text-primary);
+  --tab-on-edge: var(--border-glass-hover);
+  --tab-on-glow: 0 4px 12px rgba(0, 0, 0, 0.2);
+
   /* Dialogs (.modal-overlay): above the pinned phone tab bar (1000) and the
      sticky header (900), below the toast (2000). A dialog opened from another
      stacks over it by document order, so one value serves every dialog. */
@@ -288,12 +294,11 @@
   box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(239, 68, 68, 0.08);
 }
 
-:root[data-theme="pokemon"] .nav-tab.active,
-:root[data-theme="pokemon"] .sub-nav-tab.active {
-  background: linear-gradient(135deg, #1d0e14 0%, #2b121c 100%);
-  border-color: var(--accent-red);
-  box-shadow: 0 0 12px rgba(239, 68, 68, 0.35);
-  color: #ffffff;
+:root[data-theme="pokemon"] {
+  --tab-on-bg: linear-gradient(135deg, #1d0e14 0%, #2b121c 100%);
+  --tab-on-ink: #ffffff;
+  --tab-on-edge: var(--accent-red);
+  --tab-on-glow: 0 0 12px rgba(239, 68, 68, 0.35);
 }
 
 :root[data-theme="pokemon"] .tcg-card:hover .tcg-card-inner {
@@ -477,12 +482,11 @@
   border-radius: var(--radius-md);
 }
 
-:root[data-theme="mtg"] .nav-tab.active,
-:root[data-theme="mtg"] .sub-nav-tab.active {
-  background: linear-gradient(135deg, #161926 0%, #231b2e 100%);
-  border-color: #f59e0b;
-  box-shadow: 0 0 14px rgba(245, 158, 11, 0.35);
-  color: #fef3c7;
+:root[data-theme="mtg"] {
+  --tab-on-bg: linear-gradient(135deg, #161926 0%, #231b2e 100%);
+  --tab-on-ink: #fef3c7;
+  --tab-on-edge: #f59e0b;
+  --tab-on-glow: 0 0 14px rgba(245, 158, 11, 0.35);
 }
 
 :root[data-theme="mtg"] .tcg-card:hover .tcg-card-inner {
@@ -665,13 +669,11 @@
   border-radius: var(--radius-md);
 }
 
-:root[data-theme="lorcana"] .nav-tab.active,
-:root[data-theme="lorcana"] .sub-nav-tab.active {
-  background: linear-gradient(135deg, #1a1236 0%, #2d184d 100%);
-  border-color: #a855f7;
-  box-shadow: 0 0 16px rgba(168, 85, 247, 0.4), 0 0 8px rgba(251, 191, 36, 0.2);
-  color: #faf5ff;
-  border-radius: var(--radius-md);
+:root[data-theme="lorcana"] {
+  --tab-on-bg: linear-gradient(135deg, #1a1236 0%, #2d184d 100%);
+  --tab-on-ink: #faf5ff;
+  --tab-on-edge: #a855f7;
+  --tab-on-glow: 0 0 16px rgba(168, 85, 247, 0.4), 0 0 8px rgba(251, 191, 36, 0.2);
 }
 
 :root[data-theme="lorcana"] .tcg-card:hover .tcg-card-inner {
@@ -1038,13 +1040,6 @@ button, input, select, textarea {
   }
 }
 
-/* The greeting is the first to give up its room to the search box. */
-@media (max-width: 1360px) {
-  .header-greeting.header-user {
-    display: none !important;
-  }
-}
-
 .logo-section {
   display: flex;
   align-items: center;
@@ -1169,7 +1164,8 @@ button, input, select, textarea {
   margin-bottom: 1.25rem;
 }
 
-.form-group label {
+.form-group label,
+.form-group > legend {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--text-secondary);
@@ -1206,253 +1202,6 @@ button, input, select, textarea {
 
 .select-control option {
   background: var(--bg-secondary);
-  color: var(--text-primary);
-}
-
-/* Custom Navigation Tabs (Responsive Bottom Bar on mobile, Top Tab Bar on Desktop) */
-.nav-tabs {
-  display: flex;
-  background: var(--bg-glass);
-  border: 1px solid var(--border-glass);
-  padding: 0.35rem;
-  border-radius: var(--radius-md);
-  margin-bottom: 2rem;
-  gap: 0.25rem;
-}
-
-.nav-tab {
-  flex: 1;
-  /* A flex item will not shrink below its content by default, so seven labels
-     at Android's large system font (the WebView honours it) pushed the last tabs
-     off the bottom bar. min-width: 0 lets the tabs share the bar; the label
-     ellipsizes instead (.nav-tab-label). */
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.25rem;
-  padding: 0.65rem 0.5rem;
-  border: none;
-  background: transparent;
-  color: var(--text-secondary);
-  border-radius: var(--radius-sm);
-  font-weight: 600;
-  font-size: 0.75rem;
-  cursor: pointer;
-  transition: var(--transition-smooth);
-}
-
-.nav-tab svg {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-}
-
-.nav-tab-label {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* hover:hover guard: on touch devices a tap leaves the button in :hover until
-   the next tap, so a back-gesture would leave the tapped tab looking selected.
-   Restrict the hover style to real pointers. */
-@media (hover: hover) {
-  .nav-tab:hover {
-    color: var(--text-primary);
-    background: var(--surface-1);
-  }
-}
-
-.nav-tab.active {
-  color: var(--text-primary);
-  /* Opaque fill so the selected tab reads as solid, not see-through over the
-     content scrolling behind the bar. */
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-glass-hover);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-}
-
-@media (min-width: 769px) {
-  .logo-section,
-  .header-actions {
-    flex-shrink: 0;
-  }
-
-  .nav-tabs {
-    border-radius: var(--radius-sm);
-    gap: 0.5rem;
-    padding: 0.35rem;
-    margin-bottom: 1rem;
-    /* As wide as its tabs. Too many of them scroll as the last resort (a phone
-       turned sideways lands here); the scrollbar stays hidden. */
-    align-self: flex-start;
-    max-width: 100%;
-    flex-shrink: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .nav-tabs::-webkit-scrollbar {
-    display: none;
-  }
-
-  .nav-tab {
-    /* Content-sized in the top bar, shrinking only as far as a label wrapped
-       onto two lines ("Deck / Builder") — never squashed or cut. Past that
-       App.jsx leaves icons only, and the bar scrolls as a last resort. */
-    flex: 0 1 auto;
-    min-width: auto;
-    flex-direction: row;
-    padding: 0.55rem 1.1rem;
-    font-size: 0.95rem;
-    gap: 0.6rem;
-  }
-
-  .nav-tab svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  /* The ellipsis is for the bottom bar; up here a label may wrap instead. */
-  .nav-tab-label {
-    overflow: visible;
-    white-space: normal;
-    line-height: 1.2;
-  }
-}
-
-/* How much room the tabs need depends on the font scale, the language and whether the
-   admin tab is there, none of which a media query can see: App.jsx measures the bar
-   and adds .nav-compact when they do not fit. Icons only, then, except the active tab
-   (the rule is shared with the bottom bar, below), with tighter tabs. */
-@media (min-width: 769px) {
-  .nav-tabs.nav-compact {
-    gap: 0.25rem;
-  }
-
-  .nav-tabs.nav-compact .nav-tab {
-    padding: 0.6rem 0.55rem;
-  }
-}
-
-/* Mobile responsive tab-bar pinning */
-@media (max-width: 768px) {
-  .nav-tabs {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    margin-bottom: 0;
-    border-radius: 0;
-    border-top: 1px solid var(--border-glass);
-    border-left: none;
-    border-right: none;
-    border-bottom: none;
-    z-index: 1000;
-    /* Opaque bar so content scrolling underneath doesn't show through the nav. */
-    background: var(--bg-primary);
-    -webkit-backdrop-filter: blur(20px);
-    backdrop-filter: blur(20px);
-    /* Clear the home indicator / gesture bar under the pinned tab bar. On
-       Android env(safe-area-inset-bottom) is 0, so also honor --sab (set from
-       native window insets in MainActivity). */
-    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--sab, 0px));
-    padding-left: 0.25rem;
-    padding-right: 0.25rem;
-    gap: 0.15rem;
-  }
-
-  /* Seven tabs share a phone's width: trim the side padding the labels need. */
-  .nav-tab {
-    padding: 0.55rem 0.15rem;
-    font-size: 0.7rem;
-    gap: 0.2rem;
-    line-height: 1.2;
-  }
-}
-
-/* Narrow phones: seven labels can't fit even at the default font, and with a
-   large system font they were cut to a few letters each. Show icons only, but
-   keep the active tab's name (it gets the room the others gave up) so the
-   current page is still readable. The name stays the button's aria-label. */
-@media (max-width: 480px) {
-  .nav-tab:not(.active) .nav-tab-label {
-    display: none;
-  }
-
-  .nav-tab.active {
-    flex-grow: 2.2;
-  }
-}
-
-/* Set by App.jsx only while it measures the bar. .nav-tab transitions its
-   padding, so without this a measurement taken right after toggling a class
-   would read the OLD sizes (the start of the transition) and pick wrong. */
-.nav-tabs.nav-measuring .nav-tab {
-  transition: none !important;
-}
-
-/* The same icons-only rule at any width, applied by App.jsx when it measures
-   that the labels don't fit (large system font, long translations). */
-.nav-tabs.nav-compact .nav-tab:not(.active) .nav-tab-label {
-  display: none;
-}
-
-@media (max-width: 768px) {
-  .nav-tabs.nav-compact .nav-tab.active {
-    flex-grow: 2.2;
-  }
-}
-
-/* More (components/NavMoreMenu.jsx): the tabs the bar leaves out. The menu is
-   drawn in <body> at a fixed position by the button, above the bar on phones. */
-.nav-more-menu {
-  position: fixed;
-  z-index: var(--z-modal);
-  min-width: 12rem;
-  max-width: calc(100vw - 16px);
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.35rem;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-glass-hover);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-glow);
-}
-
-.nav-more-item {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  padding: 0.6rem 0.75rem;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-
-.nav-more-item:hover,
-.nav-more-item:focus-visible {
-  background: var(--surface-2);
-}
-
-.nav-more-item svg {
-  flex-shrink: 0;
-  color: var(--text-secondary);
-}
-
-/* Settings and Admin in the header: the one open shows it. */
-.header-tab-btn[aria-current="page"] {
-  border-color: var(--accent-red);
   color: var(--text-primary);
 }
 
@@ -3676,10 +3425,10 @@ button, input, select, textarea {
 }
 
 .sub-nav-tab.active {
-  color: var(--text-primary);
-  background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-glass) 100%);
-  border: 1px solid var(--border-glass-hover);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  color: var(--tab-on-ink);
+  background: var(--tab-on-bg);
+  border: 1px solid var(--tab-on-edge);
+  box-shadow: var(--tab-on-glow);
 }
 
 
@@ -3965,9 +3714,9 @@ button, input, select, textarea {
   background: var(--accent-red);
 }
 
-/* Collection's sub-views (CollectionViews.jsx): Cards | Browse | Lists | Sealed. */
+/* Cards | Lists, above both (CollectionViews.jsx). */
 .collection-views {
-  max-width: 560px;
+  max-width: 280px;
 }
 .collection-views .sub-nav-tab {
   padding: 0.55rem 0.5rem;

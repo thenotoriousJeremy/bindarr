@@ -15,7 +15,7 @@ import { conditionShort, printingLabel } from '../utils/cardOptions';
 import { gradeText } from '../utils/transferView';
 
 // Sell some of your copies: they leave the collection as a sale recorded among the
-// outside deals (Trades & Gifts), and what they fetched counts toward the realized
+// outside deals (Trades), and what they fetched counts toward the realized
 // gain on the Dashboard.
 //
 //   entryIds   the copies' collection entry ids (one copy each)

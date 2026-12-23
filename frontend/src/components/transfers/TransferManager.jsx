@@ -22,8 +22,8 @@ import { useTransfers } from './useTransfers';
 const RESPONSE_TOASTS = { accept: 'transfer.accepted', reject: 'transfer.rejected', cancel: 'transfer.cancelled' };
 const TAB_LABELS = { new: 'transfer.newTab', offers: 'transfer.offersTab', history: 'transfer.historyTab' };
 
-// Trades & Gifts, under Add/Remove Cards: offers and gifts between members,
-// deals recorded with people outside Bindarr, and the history of both. Data and
+// The Trades page: offers and gifts between members, deals recorded with people
+// outside Bindarr, and the history of both. Data and
 // writes live in useTransfers, the form's state in useComposer; the pages are
 // TransferComposer, PendingOffers and TransferHistory.
 //
