@@ -315,8 +315,9 @@
     flex: 1 1 100%;
   }
 
+  /* Wide enough for its language: what doesn't fit beside it goes to the next line. */
   .sets-page:not(.set-page) .cards-tools > .select-control {
-    flex: 1;
+    flex: 1 1 8.5rem;
     width: auto;
     min-width: 0;
   }

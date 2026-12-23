@@ -6,6 +6,9 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+### Fixed
+- **The language picker on the Sets page** shows its language on a phone again. It had shrunk to an empty circle.
+
 ## [2.0.1] - 2026-12-23
 
 ### Added
