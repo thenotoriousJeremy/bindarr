@@ -2,7 +2,7 @@
 
 See what your friends add to their collections, and let them see what you add. Your Bindarr and theirs talk to each other directly. There is no central service in between, and nobody needs an account anywhere else.
 
-It's off until you turn it on in the **Feed** tab, or in the setup wizard on a new server. From then on Bindarr opens on the feed, and the tab comes first. Turn the tab off in Settings, under **Tabs**, and it opens on Home again.
+It's off until you turn it on in the **Feed** tab, or in the setup wizard on a new server. From then on Bindarr opens on the feed, and the tab comes first. Home stays open if you go there and reload the page. Turn the tab off in Settings, under **Tabs**, and it opens on Home again.
 
 - [Adding a friend](#adding-a-friend)
 - [Following Jeremy](#following-jeremy)
@@ -36,7 +36,7 @@ A friend's menu has **Mute**, **Remove friend** and **Block**. When you remove o
 
 ## Following Jeremy
 
-Jeremy makes Bindarr. **Follow** shows the cards Jeremy posts in your feed, so there is something in it before you've added anybody. It goes one way: Jeremy doesn't see your cards, or that you follow. It's off until you press it, on the feed, in your **Friends** list or in the setup wizard, and **Unfollow** takes the posts out again.
+Jeremy makes Bindarr. **Follow** shows the cards and containers Jeremy posts in your feed, so there is something in it before you've added anybody. It goes one way: Jeremy doesn't see your cards, or that you follow. It's off until you press it, on the feed, in your **Friends** list or in the setup wizard, and **Unfollow** takes the posts out again.
 
 You can't react to these posts or ask for a trade, and Jeremy doesn't count as one of your friends. Nobody else can be followed for now.
 

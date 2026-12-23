@@ -375,7 +375,8 @@ test('Friends asks before posting what is over the limit, and says when the rest
   assert.match(html, /Post it/);
   assert.match(html, /<option value="1">Robin<\/option>/);
   const alone = render(Feed, { ...FRIENDS_ON, data: { ...data, friends: [] }, who: 'mine', onWho: noop });
-  assert.doesNotMatch(alone, /friend-filters/, 'nobody to choose between yet');
+  assert.doesNotMatch(alone, /<select/, 'nobody to choose between yet');
+  assert.match(alone, /Share a container/, 'it waits for whoever becomes a friend');
   assert.match(alone, /Fill your feed/);
   assert.match(alone, /Jeremy, who makes Bindarr/);
   assert.match(alone, /Jeremy won(&#x27;|')t see yours/, 'said before the button is pressed');

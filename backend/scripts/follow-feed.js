@@ -12,8 +12,9 @@
 // `follow-feed` branch by hand.
 //
 // A post goes in as friends see it: the cards' names, sets, pictures, finish, language and
-// grade. Never what a card cost or is worth, its notes, or where it is kept. A shared
-// container is refused, since it says where things are.
+// grade. Never what a card cost or is worth, or its notes. A shared container ("Share a
+// container" on the Feed) also says its own name, its note, its pages, and for each card
+// where in it it is, its condition and whether it is for trade.
 //
 // It only reads the database, beside a running server, and like reset-password.js without
 // initDb(): API keys cannot reach Friends, so there is no asking the server for it.
@@ -38,6 +39,7 @@ async function run([command, username, target, ...numbers], say = console.log) {
   // Here and not at the top: db.js opens the database as soon as it is loaded.
   const db = require('../src/db');
   const feed = require('../src/friends/feed');
+  const { MAX_BYTES } = require('../src/friends/follow');
   const { KEEP_MS, SHARED, postOfFriend } = require('../src/friends/cards');
   const user = await db.get('SELECT id FROM users WHERE username = ?', [username.trim().toLowerCase()]);
   if (!user) throw new Error(`Nobody here is called ${username}.`);
@@ -48,7 +50,8 @@ async function run([command, username, target, ...numbers], say = console.log) {
       const { posts, next } = await feed.page(user.id, { filter: 'mine', before });
       for (const post of posts) {
         const names = post.cards.map(card => card.name).join(', ');
-        say(`${post.id}\t${new Date(post.at).toISOString().slice(0, 10)}\t${post.kind}\t${post.count} cards\t${names}${post.distinct > post.cards.length ? ', …' : ''}`);
+        const box = post.kind === SHARED ? `${post.box.name}: ` : '';
+        say(`${post.id}\t${new Date(post.at).toISOString().slice(0, 10)}\t${post.kind}\t${post.count} cards\t${box}${names}${post.distinct > post.cards.length ? ', …' : ''}`);
       }
       before = next;
     } while (before);
@@ -62,13 +65,15 @@ async function run([command, username, target, ...numbers], say = console.log) {
     for (const number of new Set(numbers)) {
       const post = await feed.open(user.id, Number(number));
       if (!post || !post.mine || post.held) throw new Error(`Post ${number} is not one this account has posted. Nothing was written.`);
-      if (post.kind === SHARED) throw new Error(`Post ${number} is a container, which says where cards are kept. Nothing was written.`);
       const { postId: id, at, head, cards } = postOfFriend({ ...post, id: idOf(number) });
+      if (head.box) delete head.box.id;   // this server's number for it
       posts.push({ id, at, ...head, cards });
     }
   }
   posts.sort((a, b) => a.at - b.at);
-  fs.writeFileSync(target, `${JSON.stringify({ v: 1, posts }, null, 1)}\n`);
+  const text = `${JSON.stringify({ v: 1, posts }, null, 1)}\n`;
+  if (Buffer.byteLength(text) > MAX_BYTES) throw new Error('That is more than followers read (1 MB). Drop a post first. Nothing was written.');
+  fs.writeFileSync(target, text);
   say(`${target}: ${posts.length} posts. Read it through before you push it: it is public.`);
 }
 

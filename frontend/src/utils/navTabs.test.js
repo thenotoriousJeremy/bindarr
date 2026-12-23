@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OPTIONAL_TABS, TABS, hiddenTabs, splitTabs, tabOf, toggleTab } from './navTabs.js';
+import { OPTIONAL_TABS, TABS, hiddenTabs, splitTabs, tabOf, toggleTab, isOpening } from './navTabs.js';
 
 const hiding = (...tabs) => ({ ui_prefs: { hidden_tabs: tabs } });
 
@@ -60,4 +60,12 @@ test('a page that is no tab itself belongs to one', () => {
   assert.equal(tabOf('precons'), 'collection');
   assert.equal(tabOf('sets'), 'sets');
   assert.equal(tabOf('settings'), 'settings');
+});
+
+test('a reload goes to the feed once for each browser tab, and then stays on Home', () => {
+  assert.equal(isOpening('navigate', false), true);
+  assert.equal(isOpening('navigate', true), true);
+  assert.equal(isOpening('reload', false), true, 'reloaded to get an update');
+  assert.equal(isOpening('reload', true), false, 'Home was chosen');
+  assert.equal(isOpening('back_forward', false), false);
 });

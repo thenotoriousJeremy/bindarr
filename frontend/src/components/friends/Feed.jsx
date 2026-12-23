@@ -125,20 +125,20 @@ export default function Feed({ data, active, who, onWho, only = false, act, onBl
       {!only && !friends.length && <Welcome data={data} refetch={reread} onAdded={(friend) => { onAdded(friend); refetch(); }} showToast={showToast} />}
       {!only && data.waiting.map(post => <Waiting key={post.id} waiting={post} act={actAndRead} onOpen={setOpened} />)}
 
-      {others.length > 0 && !only && (
+      {!only && (
         <div className="friend-filters">
-          <select className="select-control" value={mine ? 'mine' : friend || ''} aria-label={t('friends.whose')}
+          {others.length > 0 && <select className="select-control" value={mine ? 'mine' : friend || ''} aria-label={t('friends.whose')}
             onChange={(e) => onWho(e.target.value === 'mine' ? 'mine' : Number(e.target.value) || '')}>
             <option value="">{t('friends.everyone')}</option>
             <option value="mine">{t('friends.mine')}</option>
             {others.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-          </select>
-          {!mine && (
+          </select>}
+          {others.length > 0 && !mine && (
             <button type="button" className={`btn ${wanted ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={wanted} onClick={() => setOnlyWanted(!onlyWanted)}>
               <Heart size={15} fill={wanted ? 'currentColor' : 'none'} aria-hidden="true" /> {t('friends.onlyWanted')}
             </button>
           )}
-          {friends.length > 0 && <button type="button" className="btn btn-secondary" onClick={() => setSharing(true)}><Box size={15} aria-hidden="true" /> {t('friends.share.button')}</button>}
+          <button type="button" className="btn btn-secondary" onClick={() => setSharing(true)}><Box size={15} aria-hidden="true" /> {t('friends.share.button')}</button>
         </div>
       )}
 

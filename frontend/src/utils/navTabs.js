@@ -37,6 +37,12 @@ export function toggleTab(user, tab) {
   return OPTIONAL_TABS.filter(one => (one === tab ? !hidden.includes(one) : hidden.includes(one)));
 }
 
+// Whether this load of the app counts as opening it, which is when it may go to the feed
+// (utils/useStartPage.js). `type` is the browser's word for the load. A reload counts until
+// this browser tab has opened there once: a tab from before Friends was on, or from before
+// an update, is reloaded and not opened. After that a reload stays where one was.
+export const isOpening = (type, openedBefore) => type === 'navigate' || (type === 'reload' && !openedBefore);
+
 // The tab a page belongs to: its own, or Cards for the pages that are part of it.
 const PART_OF = { scan: 'collection', numbers: 'collection', slab: 'collection', import: 'collection', precons: 'collection' };
 export const tabOf = (page) => PART_OF[page] || page;

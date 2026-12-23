@@ -56,9 +56,12 @@ async function main() {
   assert.ok((await follow.state(ann)).following);
   assert.deepStrictEqual(await reads(it, ann), []);
 
-  published = { v: 1, posts: [post(3, 'Bolt'), post(1, 'Shock'), post(200, 'Too old'), post(2, 'A box', { kind: 'shared', box: { name: 'Home' } })] };
+  published = { v: 1, posts: [post(3, 'Bolt'), post(1, 'Shock'), post(200, 'Too old'), post(2, 'A box', { kind: 'shared', box: { id: 7, name: 'Best', type: 'Binder', pages: [{ i: 1, capacity: 9 }] } })] };
   await inADay(it, follow);
-  assert.deepStrictEqual((await reads(it, ann)).sort(), ['Jeremy added 1: Bolt', 'Jeremy added 1: Shock'], 'containers and old posts are left out');
+  assert.deepStrictEqual((await reads(it, ann)).sort(), ['Jeremy added 1: Bolt', 'Jeremy added 1: Shock', 'Jeremy shared 1: A box'], 'not one that is too old');
+  const shown = (await it.feed.page(ann)).posts.find(p => p.box);
+  const { box: seen } = await it.feed.open(ann, shown.id);
+  assert.deepStrictEqual([seen.name, seen.pages.length, seen.id], ['Best', 1, undefined], 'as it was posted, with nothing to ask for');
   assert.deepStrictEqual(await reads(it, ben), [], 'only whoever follows');
   const [first] = (await it.feed.page(ann)).posts;
   assert.strictEqual(first.followed, true);
@@ -73,12 +76,12 @@ async function main() {
   await follow.follow(ben);
   Date.now = now;
   assert.strictEqual(asked.length, before);
-  assert.strictEqual((await reads(it, ben)).length, 2);
+  assert.strictEqual((await reads(it, ben)).length, 3);
   assert.strictEqual((await it.feed.summary(ben)).unread, 0);
 
   // Unchanged: 304, and only the time of the visit is written. Changed: taken over.
   await inADay(it, follow);
-  assert.strictEqual((await reads(it, ann)).length, 2);
+  assert.strictEqual((await reads(it, ann)).length, 3);
   published = { v: 1, posts: [post(1, 'Shock'), post(0, 'Counterspell')] };
   await inADay(it, follow);
   assert.deepStrictEqual((await reads(it, ann)).sort(), ['Jeremy added 1: Counterspell', 'Jeremy added 1: Shock']);
@@ -130,7 +133,20 @@ async function main() {
     assert.doesNotMatch(text, /42|private|purchase/);
     await assert.rejects(run(['add', 'ann', file, number], () => {}), /not one this account has posted/);
     await assert.rejects(run(['add', 'dan', file], () => {}), /Usage/);
-    await run(['drop', 'dan', file, number], () => {});
+    // A container, as it is laid out and without this server's number for it.
+    const { lastID: box } = await db.run(`INSERT INTO locations (name, type, user_id) VALUES ('Best', 'Binder', ?)`, [dan]);
+    const { lastID: page } = await db.run(`INSERT INTO compartments (location_id, idx, capacity) VALUES (?, 1, 9)`, [box]);
+    await db.run(`UPDATE collection SET location_id = ?, compartment_id = ?, position = 2000 WHERE user_id = ?`, [box, page, dan]);
+    const { id: shared } = await require('../src/friends/share').share(dan, box, 'Look');
+    const lines = [];
+    await run(['list', 'dan'], line => lines.push(line));
+    assert.ok(lines.some(line => line.includes('Best: Opt')), lines.join());
+    await run(['add', 'dan', file, String(shared)], () => {});
+    const whole = fs.readFileSync(file, 'utf8');
+    const put = JSON.parse(whole).posts.find(p => p.kind === 'shared');
+    assert.deepStrictEqual([put.box.name, put.box.id, put.note, put.cards[0].pos], ['Best', undefined, 'Look', 2000]);
+    assert.doesNotMatch(whole, /private|purchase|"value"/);
+    await run(['drop', 'dan', file, number, String(shared)], () => {});
     assert.deepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { v: 1, posts: [] });
   } finally { fs.rmSync(file, { force: true }); }
 
