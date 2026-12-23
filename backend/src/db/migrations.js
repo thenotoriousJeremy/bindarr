@@ -1272,6 +1272,7 @@ async function initDb() {
   // above, so it also catches the rows a pre-compartment upgrade copies in,
   // which a call next to the card_lists tables only reached on the second boot.
   await require('../utils/wishlistMigration').migrateLegacyWishlists();
+  await require('../friends/schema').ensureFriendTables();
 
   // Last: this release has now brought the file up to date. Not written when a
   // step above throws, so the next boot still knows the migration is unfinished.

@@ -18,6 +18,7 @@ const scryfallApi = require('../scryfallApi');
 const languages = require('../utils/languages');
 const { importLimiter } = require('../middleware/auth');
 const { placeCopies } = require('../utils/collectionHelpers');
+const { recordEvents } = require('../utils/collectionHistory');
 const { rebalanceCompartments } = require('../utils/compartmentSort');
 const { route } = require('../utils/route');
 
@@ -194,11 +195,12 @@ router.post('/import', importLimiter, route('Precon import failed', async (req, 
         for (let i = 0; i < e.count; i++) copies.push({ card_id: cardId, printing, language });
       }
       const { placements, plan } = await placeCopies({ locationId, userId: req.user.id, copies });
+      const events = [];
       for (let i = 0; i < copies.length; i++) {
         const spot = placements[i];
         const compartmentId = spot.compartment_id || null;
         if (locationId && !compartmentId) unplaced++;
-        await db.run(
+        const { lastID } = await db.run(
           `INSERT INTO collection
              (card_id, user_id, quantity, condition, printing, language, purchase_price,
               location_id, compartment_id, position, list_type, game)
@@ -206,8 +208,11 @@ router.post('/import', importLimiter, route('Precon import failed', async (req, 
           [copies[i].card_id, req.user.id, copies[i].printing, copies[i].language,
             compartmentId ? (spot.location_id || locationId) : null, compartmentId, compartmentId ? spot.position : 0]
         );
+        // `source` as for any import (utils/importPipeline.js): not posted to friends.
+        events.push({ entry_id: lastID, card_id: copies[i].card_id, event: 'added', changes: { source: [null, 'import'], printing: [null, copies[i].printing] } });
         added++;
       }
+      await recordEvents(req.user.id, events);
       // Each compartment is renumbered by its own container's order: one a copy
       // overflowed into used to be re-sorted by the scheme of the container the
       // import was filed to.

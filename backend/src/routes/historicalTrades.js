@@ -15,6 +15,7 @@ const express = require('express');
 const db = require('../db');
 const { withTransaction } = require('../db');
 const T = require('../utils/transferAssets');
+const { recordEvents } = require('../utils/collectionHistory');
 
 const router = express.Router();
 router.use('/transfers/history', T.refuseApiKeys);
@@ -196,12 +197,13 @@ async function applyHistoricalMapping(userId, items, field) {
     else received.push(item);
   }
   for (const [entryId, quantity] of given) {
-    const row = await db.get(`SELECT quantity FROM collection WHERE id = ? AND user_id = ?`, [entryId, userId]);
+    const row = await db.get(`SELECT card_id, quantity FROM collection WHERE id = ? AND user_id = ?`, [entryId, userId]);
     if (quantity === row.quantity) {
       await db.run(`DELETE FROM collection WHERE id = ? AND user_id = ?`, [entryId, userId]);
     } else {
       await db.run(`UPDATE collection SET quantity = quantity - ? WHERE id = ? AND user_id = ?`, [quantity, entryId, userId]);
     }
+    await recordEvents(userId, [{ entry_id: entryId, card_id: row.card_id, event: 'traded' }]);
   }
   for (const item of received) {
     await db.run(

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { User, Lock, ArrowRight, Eye, EyeOff, Server, Shield, Smartphone, KeyRound } from 'lucide-react';
 import { isNative, canRunOnDevice, getServerUrl, setServerUrl, setDeviceMode } from '../apiBase';
 import { useT } from '../utils/i18n';
@@ -6,6 +6,9 @@ import { apiErrorText } from '../utils/apiError';
 import { getOrCreateVerifier, challengeFor } from '../utils/nativeOidc';
 import Logo from './Logo';
 import { oidcErrorKey } from '../utils/oidcErrors';
+import { lazyWithReload } from '../utils/lazyWithReload';
+
+const FriendLinkNotice = lazyWithReload(() => import('./friends/FriendLinkNotice'));
 
 // Must match OWNER_USERNAME in backend/src/routes/auth.js — the bootstrap route
 // ignores whatever username is posted and always creates `admin`.
@@ -292,6 +295,8 @@ function Login({ onLoginSuccess }) {
             </button>
           </div>
         )}
+
+        {/^#bindarr1\./.test(window.location.hash) && <Suspense fallback={null}><FriendLinkNotice /></Suspense>}
 
         {target === 'server' && setupRequired && (
           <div style={{

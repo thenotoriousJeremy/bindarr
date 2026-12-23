@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Effective date:** November 15, 2026
+**Effective date:** December 22, 2026
 
 Bindarr is a **self-hosted** application. You run your own Bindarr server and
 your own database, or, in the phone app's device mode, keep everything on the
@@ -18,6 +18,8 @@ may include:
   info, market values, and binder/box slot locations.
 - Photos you take with your device camera to identify cards.
 - Data you export (CSV or database files).
+- If you turn on Friends: the name you chose for it, who your friends are, and
+  what you and they posted.
 
 None of this is transmitted to the developer or to any third-party analytics,
 advertising, or tracking service. Bindarr contains no analytics SDKs, no ad
@@ -81,6 +83,39 @@ conditions, prices paid and storage locations never go with them.
   takes part in the sign-in itself: it receives your server's client id and
   secret and the sign-in request, and sends back the identity it holds for you.
 
+### Friends
+
+Friends is off until you turn it on. Your server (or your phone) then exchanges
+posts with your friends' Bindarrs directly. Nothing passes through the
+developer or any central service.
+
+- **What friends receive:** the name you chose, your server's address if it has
+  one, and whether you hold posts for others; for each post, when it was and
+  whether you added, opened or were given the cards; for each card its game,
+  name, set, number, rarity, picture address, finish, language and grade, and how
+  many there are; and your reactions to their posts, with when you reacted.
+- **Only if you share it or open it to friends:** a container you share, with its
+  name, your note, and where in it each card is; and your collection, the cards
+  you marked for trade, your containers or your Wishlist, for as long as you let
+  friends look at them. These also show a card's condition and whether it is for
+  trade.
+- **Trade requests** go to that one friend: the cards on both sides, your notes,
+  your answers, and that you marked the cards as swapped.
+- **What they never receive:** what you paid, what a card is worth, its notes,
+  tags and certificate number, and your totals.
+- **On the way** posts are encrypted, so that only that friend's Bindarr can read
+  them. Their server sees the IP address yours connects from.
+- **A friend you both have** can hold posts for two friends who can't reach each
+  other, if they turned that on. They can't read the posts, but see who they are
+  from and for.
+- **Once delivered**, a post is in your friend's database, on a server they or
+  somebody else runs. Bindarr deletes it there after 90 days, and sooner if you
+  take it back or remove the friend. That happens the next time the two are in
+  contact, and you rely on their server to do it.
+- **Trades** are kept on both sides until each of you clears them, or one of you
+  removes the other. Cleared ones are deleted 90 days after they last changed,
+  once neither side has anything left to do.
+
 ### In your browser
 
 - Card images, set symbols and logos load straight from the providers' image
@@ -93,7 +128,8 @@ conditions, prices paid and storage locations never go with them.
 ## Data sharing
 
 The developer shares nothing, because the developer receives nothing. Any
-sharing of your data is entirely under your control on your own server.
+sharing of your data is entirely under your control on your own server: public
+share links, and what [Friends](#friends) sends to the people you add.
 
 ## Data retention and deletion
 

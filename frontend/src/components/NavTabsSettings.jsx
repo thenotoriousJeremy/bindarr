@@ -3,6 +3,8 @@ import { OPTIONAL_NAV_TABS, pinnedTabs, toggleNavTab, isCollectionView } from '.
 import { NAV_TAB_META } from '../utils/navTabMeta';
 import { useT } from '../utils/i18n';
 import { sendJson } from '../utils/request';
+import { showsTab } from '../utils/friendsStatus';
+import { useFriendsStatus } from '../utils/useFriendsStatus';
 
 // Which tabs the nav bar shows (utils/navTabs.js). Saved on the account, so the
 // bar is the same on every device; Dashboard and Collection always show, and an
@@ -12,6 +14,7 @@ export default function NavTabsSettings({ user, onUpdateUser, showToast }) {
   const { t } = useT();
   const [saving, setSaving] = useState(false);
   const pinned = pinnedTabs(user && user.nav_tabs);
+  const { mode } = useFriendsStatus();   // a server without Friends has no tab to offer
 
   const save = async (navTabs) => {
     setSaving(true);
@@ -32,7 +35,7 @@ export default function NavTabsSettings({ user, onUpdateUser, showToast }) {
         {t('navTabs.hint')}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: '0.5rem' }}>
-        {OPTIONAL_NAV_TABS.map(tab => (
+        {OPTIONAL_NAV_TABS.filter(tab => showsTab(mode, tab)).map(tab => (
           <label
             key={tab}
             style={{

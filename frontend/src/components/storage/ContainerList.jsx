@@ -1,8 +1,10 @@
-import { useRef } from 'react';
-import { Plus, Minus, Trash2, MoreVertical, Settings, RefreshCw, Lock, LayoutGrid, Upload, BookOpen, GalleryHorizontal } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { Plus, Minus, Trash2, MoreVertical, Settings, RefreshCw, Lock, LayoutGrid, Upload, BookOpen, GalleryHorizontal, Users } from 'lucide-react';
 import { useT } from '../../utils/i18n';
 import MenuButton from '../MenuButton';
 import { containerTypeKey } from '../../utils/cardOptions';
+import { useFriendsStatus } from '../../utils/useFriendsStatus';
+import ShareDialog from '../friends/ShareDialog';
 import StorageBulkEdit from './StorageBulkEdit';
 
 // The Storage header: which container is open (and creating/importing one),
@@ -18,6 +20,8 @@ export default function ContainerList({
 }) {
   const { t } = useT();
   const containerImportInput = useRef(null);
+  const friends = useFriendsStatus();
+  const [sharing, setSharing] = useState(false);
   // The stored type is English; a type with no key (an older install's) shows as stored.
   const typeName = (type) => {
     const key = containerTypeKey(type);
@@ -143,15 +147,18 @@ export default function ContainerList({
               },
               { key: 'resort', Icon: RefreshCw, label: t('loc.resortContainer'), disabled: !!selectedLoc.locked || (selectedLoc.total_cards || 0) === 0, onSelect: () => startResort() },
               { key: 'lock', Icon: Lock, label: t(selectedLoc.locked ? 'loc.unlockContainer' : 'loc.lockContainer'), title: t('loc.lockMenuHint'), onSelect: handleToggleContainerLock },
+              friends.on && { key: 'share', Icon: Users, label: t('friends.share.fromStorage'), disabled: (selectedLoc.total_cards || 0) === 0, onSelect: () => setSharing(true) },
               { key: 'settings', Icon: Settings, label: t('loc.containerSettings'), disabled: !!selectedLoc.locked, onSelect: openContainerSettings },
               { key: 'delete', Icon: Trash2, label: t('loc.deleteContainer'), disabled: !!selectedLoc.locked, danger: true, onSelect: () => handleDeleteLocation(selectedLoc.id, selectedLoc.name) },
-            ] }]}
+            ].filter(Boolean) }]}
           >
             <MoreVertical size={16} color="var(--text-secondary)" aria-hidden="true" />
           </MenuButton>
           </div>
         )}
       </div>
+
+      {sharing && selectedLoc && <ShareDialog location={selectedLoc} onClose={() => setSharing(false)} showToast={showToast} />}
 
       {storage.selectMode && (
         <div className="glass-panel" style={{ padding: '0.6rem 0.8rem', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', background: 'rgba(255,71,71,0.08)' }}>

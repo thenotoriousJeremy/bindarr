@@ -718,7 +718,8 @@ async function writeImport(user, plan, { ownFormat = false } = {}) {
         count++;
         events.push({
           entry_id: result.lastID, card_id: cardId, event: 'added',
-          changes: { created: [null, true], printing: [null, printing], condition: [null, item.condition], purchase_price: [null, paid] },
+          // `source` keeps an import out of the friends feed (friends/composer.js).
+          changes: { created: [null, true], source: [null, 'import'], printing: [null, printing], condition: [null, item.condition], purchase_price: [null, paid] },
         });
         for (const name of item.tags) {
           const tagId = tagIds.get(name.toLowerCase());

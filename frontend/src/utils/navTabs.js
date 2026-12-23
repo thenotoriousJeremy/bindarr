@@ -13,11 +13,11 @@
 
 export const ALWAYS_NAV_TABS = ['dashboard', 'collection'];
 export const HEADER_TABS = ['settings', 'admin'];
-export const OPTIONAL_NAV_TABS = ['add-cards', 'sets', 'storage', 'deckbuilder', 'lists', 'notes', 'sealed'];
-export const DEFAULT_NAV_TABS = ['add-cards', 'storage', 'deckbuilder', 'notes'];
+export const OPTIONAL_NAV_TABS = ['add-cards', 'sets', 'storage', 'deckbuilder', 'lists', 'notes', 'sealed', 'friends'];
+export const DEFAULT_NAV_TABS = ['add-cards', 'storage', 'deckbuilder', 'notes', 'friends'];
 export const COLLECTION_VIEWS = ['collection', 'sets', 'lists', 'sealed'];
 
-const BAR_ORDER = ['dashboard', 'add-cards', 'collection', 'sets', 'storage', 'deckbuilder', 'lists', 'notes', 'sealed'];
+const BAR_ORDER = ['dashboard', 'add-cards', 'collection', 'sets', 'storage', 'deckbuilder', 'lists', 'notes', 'sealed', 'friends'];
 
 export const isCollectionView = (tab) => COLLECTION_VIEWS.includes(tab);
 

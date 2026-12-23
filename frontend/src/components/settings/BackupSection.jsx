@@ -40,7 +40,12 @@ export default function BackupSection({ user, showToast, onDataChanged }) {
       const { data: result } = await sendJson('/api/backup/restore', 'POST', { backup: backupForUpload(backup, user?.role) });
       const restored = t('settings.restoreOk', { cards: result.cards, locations: result.locations, decks: result.decks });
       // An older backup's wishlist rows are wanted cards: they went on the Wishlist.
-      showToast(result.wishlisted > 0 ? `${restored} ${t('settings.restoreWishlisted', { count: result.wishlisted })}` : restored);
+      showToast([
+        restored,
+        result.wishlisted > 0 && t('settings.restoreWishlisted', { count: result.wishlisted }),
+        result.friends > 0 && t('friends.restored', { count: result.friends }),
+        result.friends_kept && t('friends.restoreKept'),
+      ].filter(Boolean).join(' '));
       dataChanged();
     } catch (err) {
       console.error(err);
