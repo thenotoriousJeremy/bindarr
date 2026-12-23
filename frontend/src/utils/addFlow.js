@@ -3,6 +3,7 @@
 // which finish a card starts on, and how the answers of the adds, one request per
 // finish, read as one.
 import { getPrintings } from './cardOptions.js';
+import { finishPrice, guessFinish, usualFinish as usualOf } from '../../../shared/copyAttributes.mjs';
 
 // The most copies one add may ask for: the server's bound (backend
 // utils/requestBounds.js), which CardEntryFields stops at too.
@@ -11,34 +12,10 @@ export const MAX_COPIES = 9999;
 // The finishes (stored values) a game's cards come in, in the game's own order.
 export const finishesOf = (game) => getPrintings(game).map(p => p.value);
 
-// What a card's rarity says when it is never printed plain: Pokémon's "Rare Holo",
-// "Double rare" (every ex), "Special illustration rare"..., other games' "Secret Rare".
-const FOIL_RARITY = /holo|secret|ultra|shin(y|ing)|double rare|illustration|hyper|radiant|amazing|ace spec|full art/;
-
-// The finish a card's rarity speaks for: the foil for such a rarity, else the plain
-// finish. Only ever one the card's game has: a Yu-Gi-Oh! Ultra Rare is no Holofoil (the
-// game prints by edition), so it is the game's first finish, where the old guess sent a
-// finish the server now refuses.
-export function guessPrinting(card, game) {
-  const finishes = finishesOf(game);
-  const guess = FOIL_RARITY.test(String(card?.rarity || '').toLowerCase()) ? 'Holofoil' : 'Normal';
-  return finishes.includes(guess) ? guess : finishes[0];
-}
-
-// The finish a copy is in where nobody says: the one above, unless what is known of the
-// card says that it does not come in it. Then it is the first one it does come in. That is
-// known from its set's price data (`variants`, on the Sets page), or from the prices it has:
-// a Pokémon "Rare" of today is a holo, and has a price as one only. A reverse holo alone
-// says nothing, for the card is always there without the foil pattern as well. Nor does a
-// Pokémon card's price in euros: Cardmarket has one whatever the card is printed on, and it
-// is kept as the plain one.
-export function usualFinish(card, game) {
-  const guess = guessPrinting(card, game);
-  const listed = Array.isArray(card?.variants) ? card.variants.map(v => v.printing) : [];
-  const told = game !== 'pokemon' || card?.price_currency !== 'EUR';
-  const known = listed.length ? listed : finishesOf(game).filter(f => told && f !== 'Reverse Holofoil' && finishPrice(card, f));
-  return known.length && !known.includes(guess) ? known[0] : guess;
-}
+// The finish a card's rarity speaks for, and the one a copy is in where nobody says
+// (shared/copyAttributes.mjs, which the import reads as well).
+export const guessPrinting = (card, game) => guessFinish(card, finishesOf(game));
+export const usualFinish = (card, game) => usualOf(card, game, finishesOf(game));
 
 // The form's starting counts: one copy of `printing` ({ Holofoil: 1 }), or of the
 // game's first finish when the game has no such finish.
@@ -74,21 +51,7 @@ export const copiesIn = (counts) => Object.values(counts || {}).reduce((sum, n) 
 // `fallback` while none is.
 export const leadFinish = (counts, game, fallback) => finishAdds(counts, game)[0]?.printing || fallback;
 
-// A finish's own market price on a card, or null: unlike resolveCardPrice it never
-// falls back to another finish's, so a stepper does not show the normal price
-// beside a reverse holo nobody has priced.
-const PRICE_COLUMNS = {
-  'Normal': 'price_normal',
-  'Holofoil': 'price_holofoil',
-  'Reverse Holofoil': 'price_reverse_holofoil',
-  '1st Edition': 'price_1st_edition',
-  'Etched': 'price_etched',
-};
-export function finishPrice(card, printing) {
-  const column = PRICE_COLUMNS[printing];
-  const price = column && card ? Number(card[column]) : NaN;
-  return Number.isFinite(price) && price > 0 ? price : null;
-}
+export { finishPrice };
 
 // The answers of one add's requests (POST /api/collection, one per finish) as one:
 // every new entry id, the last place a copy was filed, and how many found no room.

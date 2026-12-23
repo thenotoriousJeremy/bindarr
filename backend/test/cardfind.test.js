@@ -306,6 +306,16 @@ assert.deepStrictEqual(POKEMON.index.corrected(['shiny', 'charizard'])[0], ['cha
 assert.deepStrictEqual(POKEMON.index.corrected(['xyzzy']), []);
 assert.deepStrictEqual(POKEMON.index.corrected(['charizard']), [], 'nothing to put right');
 
+// A whole name with a slip in it, as a list has it: nearest first, and nothing far off.
+const alike = (w, line) => w.index.alike(line).map(entry => entry.name);
+for (const [w, typed, meant] of [
+  [MAGIC, 'lightnig bolt', 'Lightning Bolt'], [MAGIC, 'lightning blot', 'Lightning Bolt'], [MAGIC, 'sol rnig', 'Sol Ring'], [MAGIC, 'fire ce', 'Fire // Ice'],
+  [POKEMON, 'charizrd ex', 'Charizard ex'], [POKEMON, 'radient charizard', 'Radiant Charizard'],
+]) assert.strictEqual(alike(w, typed)[0], meant, typed);
+assert.deepStrictEqual([alike(MAGIC, 'counterspell of doom'), alike(POKEMON, 'mewt'), alike(POKEMON, 'abc'), alike(POKEMON, '')], [[], ['Mew'], [], []]);
+assert.deepStrictEqual(POKEMON.index.corrected(['radiant', 'charziard'])[0], ['radiant', 'charizard']);
+assert.deepStrictEqual(names(POKEMON, ['zard']).length > 0 && POKEMON.index.match(['zard'], false, false), [], 'not from inside a word where that is not wanted');
+
 assert.deepStrictEqual(POKEMON.index.complete(['char']), ['charizard', 'charmander', 'charmeleon', 'charizard ex', 'charcadet']);
 assert.deepStrictEqual(MAGIC.index.complete(['kom']), ['koma'], 'up to its comma');
 assert.deepStrictEqual(POKEMON.index.complete(['charizard'])[0], 'charizard ex', 'never the line itself');

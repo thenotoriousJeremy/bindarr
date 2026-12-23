@@ -10,12 +10,16 @@ const games = require('../utils/games');
 const { importLimiter, importPreviewLimiter } = require('../middleware/auth');
 const { MAX_QUANTITY, clampImportQuantity } = require('../utils/requestBounds');
 const pipeline = require('../utils/importPipeline');
+const { ownedLocation } = require('../utils/collectionHelpers');
 const { route } = require('../utils/route');
 
 const { MAX_IMPORT_ROWS, MAX_IMPORT_COPIES } = pipeline;
 // Rows of no copies do not count against MAX_IMPORT_ROWS (Dreamborn's export
 // lists every card, owned or not), but a file is not read without end either.
 const MAX_FILE_ROWS = 20 * MAX_IMPORT_ROWS;
+// How long an import looks up the cards that are known by name only before it goes on
+// without the rest (utils/importPipeline completeCards).
+const COMPLETE_MS = { preview: 4000, import: 25000 };
 const tooManyRows = (res, count) => res.status(413).json({
   error: `Too many rows (${count}). Import at most ${MAX_IMPORT_ROWS} at a time.`,
   code: 'import_too_many_rows',
@@ -167,11 +171,24 @@ function readChoices(raw) {
   return { value };
 }
 
+// Where the copies go: { value: null } nowhere, 'file' the containers the file names, or
+// the id of one of the user's.
+async function readPlace(raw, userId) {
+  if (raw == null || raw === '') return { value: null };
+  if (raw === 'file') return { value: raw };
+  const id = Number(raw);
+  if ((typeof raw !== 'number' && typeof raw !== 'string') || !Number.isInteger(id) || id < 1) {
+    return { error: "place must be 'file' or a container's id", code: 'import_invalid' };
+  }
+  if (!(await ownedLocation(id, userId))) return { error: 'That container does not exist', code: 'import_place_gone' };
+  return { value: id };
+}
+
 const plural = (n, one, many) => (n === 1 ? one : many);
 
 // The import's summary, in English for logs, scripts and older clients; the app
 // words its own from the counts beside it.
-function importMessage({ count, wishlisted, noCopies, clamped, undated, unresolved, certConflicts, tagsCreated }) {
+function importMessage({ count, wishlisted, noCopies, clamped, undated, unresolved, certConflicts, tagsCreated, already, leftOut, notPlaced }) {
   const empty = noCopies
     ? ` ${noCopies} ${plural(noCopies, 'row', 'rows')} with a quantity of 0 (or none readable) ${plural(noCopies, 'was', 'were')} skipped.`
     : '';
@@ -193,7 +210,10 @@ function importMessage({ count, wishlisted, noCopies, clamped, undated, unresolv
     ? ` ${wishlisted} wishlist ${plural(wishlisted, 'card', 'cards')} went on your Wishlist.`
     : '';
   const tags = tagsCreated ? ` ${tagsCreated} new ${plural(tagsCreated, 'tag was', 'tags were')} created.` : '';
-  return `Successfully imported ${count} items.${onWishlist}${tags}${empty}${adjusted}${undatedText}${skipped}${slabs}`;
+  const here = already ? ` ${already} ${plural(already, 'copy was', 'copies were')} here from an earlier import.` : '';
+  const out = leftOut ? ` ${leftOut} ${plural(leftOut, 'row was', 'rows were')} left out.` : '';
+  const unfiled = notPlaced ? ` ${notPlaced} ${plural(notPlaced, 'copy is', 'copies are')} not put away: the container is full or its rules refuse them.` : '';
+  return `Successfully imported ${count} items.${onWishlist}${here}${tags}${empty}${adjusted}${undatedText}${out}${skipped}${slabs}${unfiled}`;
 }
 
 // Import endpoint: a card list merged into the collection.
@@ -207,6 +227,14 @@ function importMessage({ count, wishlisted, noCopies, clamped, undated, unresolv
 //                       rows that name none, for a CSV no preset knows
 //   choices             { key: card id }: the cards a preview found, and the one
 //                       picked for each ambiguous row
+//   suggest: true       (a preview) one list of the lines that need an answer, with what
+//                       is off about each and the cards it could mean, and how many
+//                       copies are here from an earlier import
+//   only_choices: true  (an import) rows without a choice are left out, not looked up
+//   skip_existing: true (an import) copies here from an earlier import are left out
+//   place               where the copies go: a container's id, or 'file' for the ones the
+//                       file names; not put away without it. `make_places: true` makes
+//                       those the user does not have
 // A preview is counted against a budget of its own (importPreviewLimiter); the
 // import it leads to against the import budget, as every import was. Each limiter
 // skips the other's requests.
@@ -221,6 +249,9 @@ router.post('/import', importLimiter, importPreviewLimiter, route({ error: 'Impo
     return res.status(400).json({ error: 'format must be text' });
   }
   const preview = body.preview === true;
+  const suggest = preview && body.suggest === true;
+  const only = !preview && body.only_choices === true;
+  const skipExisting = !preview && body.skip_existing === true;
   const choices = readChoices(body.choices);
   if (choices.error) return res.status(400).json({ error: choices.error, code: 'import_invalid' });
   if (body.preset != null && body.preset !== '' && (typeof body.preset !== 'string' || !Object.prototype.hasOwnProperty.call(PRESETS, body.preset))) {
@@ -229,6 +260,8 @@ router.post('/import', importLimiter, importPreviewLimiter, route({ error: 'Impo
   if (body.game != null && body.game !== '' && !games.isGame(body.game)) {
     return res.status(400).json({ error: 'Unknown game', code: 'import_invalid' });
   }
+  const place = await readPlace(preview ? null : body.place, req.user.id);
+  if (place.error) return res.status(400).json(place);
 
   const file = pipeline.readImportFile({ format, data, preset: body.preset || null, mapping: body.mapping || null, game: body.game || null });
   if (file.error) return res.status(file.error.status).json(file.error.body);
@@ -243,7 +276,7 @@ router.post('/import', importLimiter, importPreviewLimiter, route({ error: 'Impo
     });
   }
 
-  let items = file.items.map(pipeline.normalizeItem);
+  let items = [...file.items.map(pipeline.normalizeItem), ...pipeline.looseChosen(file, choices.value)];
   if (items.length > MAX_FILE_ROWS) return tooManyRows(res, items.length);
   const noCopies = items.filter(item => !(pipeline.statedCopies(item) >= 1)).length;
   items = items.filter(item => pipeline.statedCopies(item) >= 1);
@@ -259,9 +292,11 @@ router.post('/import', importLimiter, importPreviewLimiter, route({ error: 'Impo
     return res.status(413).json({ error: `Too many copies (${totalCopies}). Import at most ${MAX_IMPORT_COPIES} at a time.` });
   }
 
-  const resolved = await pipeline.resolveItems(items, req.user, choices.value);
-  const plan = await pipeline.planImport(items, resolved, req.user);
-  if (preview) return res.json(await pipeline.describeImport(file, plan, req.user, { noCopies }));
+  const before = suggest || skipExisting ? await pipeline.importedBefore(req.user.id) : null;
+  const resolved = await pipeline.resolveItems(items, req.user, choices.value, { only, before });
+  if (suggest || only) await pipeline.completeCards(resolved, preview ? COMPLETE_MS.preview : COMPLETE_MS.import);
+  const plan = await pipeline.planImport(items, resolved, req.user, { strict: suggest, before });
+  if (preview) return res.json(await pipeline.describeImport(file, plan, req.user, { noCopies, suggest, before }));
 
   // Rows not imported, by name: unmatched ones and ambiguous ones nobody picked a
   // card for.
@@ -284,7 +319,9 @@ router.post('/import', importLimiter, importPreviewLimiter, route({ error: 'Impo
     });
   }
 
-  const written = await pipeline.writeImport(req.user, plan, { ownFormat: file.ownFormat });
+  const written = await pipeline.writeImport(req.user, plan, {
+    ownFormat: file.ownFormat, skipExisting, place: place.value, makePlaces: body.make_places === true,
+  });
   return res.json({
     success: true,
     count: written.count,
@@ -296,12 +333,21 @@ router.post('/import', importLimiter, importPreviewLimiter, route({ error: 'Impo
     tags_created: written.tagsCreated,
     tags_skipped: written.tagsSkipped,
     skipped_zero: noCopies,
+    // Copies here from an earlier import, rows nobody chose a card for, and where the
+    // rest went: `full` and `refused` are in no container for want of room or by its rules.
+    already: written.already,
+    left_out: plan.leftOut,
+    placed: written.placed,
+    full: written.full,
+    refused: written.refused,
+    places_created: written.places,
     // The history batch of the copies made: POST /collection/history/:batch/undo
     // takes the whole import back out.
     batch_id: written.batchId,
     message: importMessage({
       count: written.count, wishlisted: written.wishlisted, noCopies, clamped: plan.clamped, undated: plan.undated,
       unresolved, certConflicts: plan.certConflicts, tagsCreated: written.tagsCreated,
+      already: written.already, leftOut: plan.leftOut, notPlaced: written.full + written.refused,
     }),
   });
 }));

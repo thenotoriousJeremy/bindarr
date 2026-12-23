@@ -35,6 +35,10 @@ for (const [line, name, set, number] of [
 ]) assert.deepStrictEqual(parseDeckLine(line), { qty: Number(/\d+/.exec(line)[0]), name, set, number }, line);
 assert.deepStrictEqual(parseDeckLine('2 Pikachu V 5'), { qty: 2, name: 'Pikachu V' }, 'one letter is no set');
 assert.deepStrictEqual(parseDeckLine('- 2 Sol Ring'), { qty: 2, name: 'Sol Ring' }, 'a bulleted list');
+// One Piece's and Gundam's deck apps leave no space after the count.
+assert.deepStrictEqual(parseDeckLine('4xOP01-025'), { qty: 4, name: 'OP01-025' });
+assert.deepStrictEqual(parseDeckLine('4x Xerneas'), { qty: 4, name: 'Xerneas' });
+assert.strictEqual(parseDeckLine('4Xerneas'), null, 'an x that may be the name\'s is no count');
 
 // Markers and set-prefixed numbers are parsed out of the name, never left on it:
 // "Master Transmuter CON-31" and "Sol Ring 263 *F*" match no card.

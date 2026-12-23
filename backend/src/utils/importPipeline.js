@@ -8,6 +8,11 @@
 // the import the person then confirms sends those back, with the card they picked
 // for each ambiguous row, so writing does not ask the providers about every row a
 // second time.
+//
+// The Import page asks for more (`suggest`): the lines that need an answer, each with
+// what is off about it and the cards it could mean (finder/suggest.js), and what is
+// here from an earlier import (importedBefore.js). It then sends every card it
+// decided on (`onlyChoices`), and where they go (importPlaces.js).
 'use strict';
 
 const db = require('../db');
@@ -23,6 +28,12 @@ const { clampImportQuantity } = require('./requestBounds');
 const { copyValue, valuationOf } = require('./priceHelpers');
 const { recordEvents, newBatchId } = require('./collectionHistory');
 const { wantCards } = require('./defaultWishlist');
+const { importedBefore, gradeText } = require('./importedBefore');
+const { placeNamed, placesNamed, placeImport } = require('./importPlaces');
+const { briefFields } = require('./cardBrief');
+const { rebalanceCompartments } = require('./compartmentSort');
+const { usualFinish } = require('../../../shared/copyAttributes.mjs');
+const { readCardLine, sectionOf } = require('../../../shared/decklist.mjs');
 const { CONDITIONS, PRINTINGS, GRADERS, readAddedAt, printingAllowed } = require('../routes/collection/shared');
 
 // Every row can cost a provider lookup and the whole file is written in one
@@ -39,10 +50,19 @@ const MAX_CANDIDATES = 12;
 // Rows a preview describes one by one; its counts cover the whole file.
 const PREVIEW_ROWS = 500;
 const CHUNK = 200;
+const AT_ONCE = 6;               // requests to a card's source side by side, as tcgdexApi's
+const PICKED_MAX = 400;          // cards picked from a source's list that one import fetches
 
 const fail = (status, body) => ({ error: { status, body } });
 const blank = (value) => value == null || String(value).trim() === '';
 const holes = (list) => list.map(() => '?').join(',');
+
+// `fn` for every item, a few at a time. Past `until` no new one is begun.
+async function sideBySide(items, fn, until = Infinity) {
+  let next = 0;
+  const work = async () => { while (next < items.length && Date.now() < until) await fn(items[next++]); };
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, items.length) }, work));
+}
 
 // --- Reading ---------------------------------------------------------------------
 
@@ -50,7 +70,9 @@ const holes = (list) => list.map(() => '?').join(',');
 // or { error: { status, body } }:
 //   json     Bindarr's JSON export (or GET /collection's rows), items as they are
 //   manabox  a decklist ("2 Sol Ring (C21) 263 *F*"), ManaBox's text export, or a
-//            list of names ("1 Sol Ring"); Magic unless `game` names another
+//            list of names ("1 Sol Ring", or "Sol Ring" where no line has a count);
+//            Magic unless `game` names another. `loose` are the lines of a list
+//            with counts that have none: headings, or a card whose count was forgotten
 //   else     CSV, read by csvMappers. `preset` overrides the app the header row
 //            says it is (`format` may name one, as older clients sent it), and
 //            `mapping` says outright which column is which.
@@ -70,14 +92,22 @@ function readImportFile({ format = 'internal', data, preset = null, mapping = nu
     return { kind: 'json', ownFormat: true, items: items.map((item, i) => ({ ...item, row: i + 1, raw: item })) };
   }
   if (kind === 'manabox') {
-    const items = [...csv.parseManaboxText(data, { lines: true }), ...nameOnlyItems(data)]
-      .sort((a, b) => a.row - b.row);
+    let items = listItems(data);
+    let loose = looseLines(data);
+    // No line has a count: a list of names, one copy of each.
+    if (!items.length && loose.length) {
+      items = listItems(oneOfEach(data, loose));
+      loose = [];
+    }
+    items.push(...loose);
     // A list is Magic's unless the person says whose it is (a Pokémon Live list,
     // a Lorcana one): nothing in the lines says.
     const listGame = games.isGame(game) ? game : null;
     if (listGame) for (const item of items) item.game = listGame;
     if (items.length === 0) return fail(400, { error: 'No ManaBox cards found', code: 'manabox_empty' });
-    return { kind: 'text', ownFormat: false, items, game: listGame || 'mtg' };
+    // A list marks its foils and says nothing of the rest, which may only come in one.
+    for (const item of items) item.finish_said = item.printing !== 'Normal';
+    return { kind: 'text', ownFormat: false, items: items.filter(item => !item.loose), game: listGame || 'mtg', loose };
   }
   const noHeaders = fail(400, { error: 'CSV file is empty or missing headers', code: 'csv_no_headers' });
   if (typeof data !== 'string') return noHeaders;
@@ -94,6 +124,15 @@ const flag = (value) => (csv.flagFrom(value) ? 1 : 0);
 // file is written by hand as often as by Bindarr, so nothing in it is trusted to
 // be in range; anything unreadable becomes the default rather than sinking the
 // file, as one odd quantity never did.
+// The games from TCGplayer's catalogue number a card with its set, "OP01-025", and their
+// deck apps write that alone ("4xOP01-025") or after the name: { name, number }.
+const CARD_CODE = /^[A-Z]{1,5}\d{0,3}-[A-Z]{0,3}\d{2,4}[A-Z]?$/i;
+function codeInName(item, game) {
+  if (games.get(game)?.provider !== 'tcgcsv' || !blank(item.collector_number || item.number)) return {};
+  const [, name, number] = /^(.*?)[\s([]*(\S+?)[)\]]?\s*$/.exec(String(item.name ?? '').slice(0, 500)) || [];
+  return CARD_CODE.test(number || '') ? { name, number } : {};
+}
+
 function normalizeItem(item) {
   const id = blank(item.card_id || item.id) ? null : String(item.card_id || item.id);
   const grader = GRADERS.find(g => g.toLowerCase() === String(item.grader ?? '').trim().toLowerCase()) || 'Raw';
@@ -102,15 +141,19 @@ function normalizeItem(item) {
   const grade = graded && !blank(item.grade) ? Number(String(item.grade).trim().replace(',', '.')) : null;
   const value = blank(item.market_value) ? 0 : csv.parsePrice(item.market_value);
   const trade = parseInt(item.trade_quantity, 10);
+  // The id says which game a row is before the file's Game column does: Bindarr's
+  // own exports carried no Game column until the registry change, so every Magic
+  // and Lorcana row in an older backup reads as Pokémon.
+  const game = cardApi.gameOf(id, item.game) || item.game;
   return {
     ...item,
+    ...codeInName(item, game),
     card_id: id || undefined,
-    // The id says which game a row is before the file's Game column does: Bindarr's
-    // own exports carried no Game column until the registry change, so every Magic
-    // and Lorcana row in an older backup reads as Pokémon.
-    game: cardApi.gameOf(id, item.game) || item.game,
+    game,
     condition: CONDITIONS.includes(item.condition) ? item.condition : csv.conditionFrom(item.condition).condition,
     printing: PRINTINGS.includes(item.printing) ? item.printing : (csv.printingFrom(item.printing) || 'Normal'),
+    // Whether the file says the finish at all; one it leaves open is the card's usual.
+    finish_said: item.finish_said == null ? !blank(item.printing) : !!item.finish_said,
     language: languages.LANGUAGES.some(l => l.name === item.language) ? item.language : csv.languageFrom(item.language),
     purchase_price: blank(item.purchase_price) ? null : csv.parsePrice(item.purchase_price),
     trade_quantity: Number.isInteger(trade) && trade > 0 ? trade : 0,
@@ -132,6 +175,11 @@ function normalizeItem(item) {
       ? (typeof item.market_value_source === 'string' && item.market_value_source.trim() ? item.market_value_source.trim().slice(0, 40) : 'manual')
       : null,
     market_value_at: value > 0 && typeof item.market_value_at === 'string' ? (readAddedAt(item.market_value_at).value || null) : null,
+    // The container it is in, and where in it, as Bindarr's own files say them.
+    place: placeNamed(item.place ?? item.location_name),
+    place_type: item.location_type,
+    place_page: item.place_page ?? item.sub_location_1,
+    place_slot: item.place_slot ?? item.sub_location_2,
   };
 }
 
@@ -171,6 +219,26 @@ function nameOnlyItems(data) {
   return [...items.values()].filter(item => item.quantity > 0);
 }
 
+// A list's lines as items: those naming a printing and those naming a card only, in the
+// order they are written.
+const listItems = (data) => [...csv.parseManaboxText(data, { lines: true }), ...nameOnlyItems(data)].sort((a, b) => a.row - b.row);
+
+// The lines that are no card as a list is read, no comment and no part of a deck: most
+// likely headings ("Creatures (24)"). As items, for the one that is a card's name.
+const linesOf = (data) => String(data).split(/\r?\n/);
+function looseLines(data) {
+  if (typeof data !== 'string') return [];
+  return linesOf(data).map((text, i) => ({ row: i + 1, line: text.trim() }))
+    .filter(({ line }) => line && line.length <= 150 && !/^(?:\/\/|#|sb:)/i.test(line) && /\p{L}/u.test(line) && !sectionOf(line) && !readCardLine(line))
+    .map(({ row, line }) => ({ name: line, quantity: 1, condition: 'Near Mint', printing: 'Normal', game: 'mtg', row, raw: { line }, loose: true }));
+}
+
+// The same list with a count of one before each of those lines.
+function oneOfEach(data, loose) {
+  const rows = new Set(loose.map(item => item.row));
+  return linesOf(data).map((text, i) => (rows.has(i + 1) ? `1 ${text.trim()}` : text)).join('\n');
+}
+
 // --- Finding the cards ------------------------------------------------------------
 
 // Rows that name the same printing are resolved once.
@@ -191,6 +259,22 @@ function keyOf(text) {
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+// A line without a count is asked about apart from one with a count and the same name.
+const looseKey = (item) => keyOf(`loose|${importKey(item)}`);
+
+// Those a person said are cards, as items of the card they picked.
+function looseChosen(file, choices) {
+  const items = [];
+  for (const line of file.loose || []) {
+    const chosen = choices.get(looseKey(normalizeItem(line)));
+    if (!chosen) continue;
+    const item = normalizeItem({ ...line, card_id: chosen });
+    choices.set(keyOf(importKey(item)), chosen);
+    items.push(item);
+  }
+  return items;
 }
 
 const SCRYFALL_UUID = /^mtg-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -242,6 +326,11 @@ async function resolveOne(item, user, setsFor) {
 
   const number = String(item.collector_number || item.number || '').split('/')[0].trim();
   const set = item.set_code || item.set_id || item.set_name;
+  // A number that has its set in it needs no other word for that.
+  if (!set && !id && games.get(game).provider === 'tcgcsv' && CARD_CODE.test(number)) {
+    const { cards } = await (await cardApi.apiForGame(game)).searchCards({ number, limit: 250 });
+    return pick(cards, item.name);
+  }
   if (!number && !id && !blank(item.name)) {
     return game === 'mtg' ? { reason: 'not_found' } : resolveByName(item, game, user, setsFor);
   }
@@ -323,7 +412,8 @@ async function mtgSetCodeByName() {
   return (name) => byName.get(normName(name)) || null;
 }
 
-async function askScryfall(rows, resolved, { byName = false } = {}) {
+// The rows it could not be asked about go in `down`: they are not missing, only not looked up.
+async function askScryfall(rows, resolved, down, { byName = false } = {}) {
   if (!rows.length) return;
   try {
     const { cards, pairs } = await scryfallApi.bulkFetchByIdentifier(rows);
@@ -333,6 +423,7 @@ async function askScryfall(rows, resolved, { byName = false } = {}) {
     }
   } catch (e) {
     console.warn(`Import: Scryfall lookup failed: ${e.message}`);
+    for (const row of rows) down.add(row.key);
   }
 }
 
@@ -345,7 +436,7 @@ async function askScryfall(rows, resolved, { byName = false } = {}) {
 // asked again under the code of the set with that name. A row with only a name
 // (and maybe a set) gets the printing Scryfall answers a name with, the one its
 // own site shows first; the preview says which rows were found that way (#193).
-async function resolveMtg(items, resolved) {
+async function resolveMtg(items, resolved, down) {
   const first = [];
   const byName = [];
   const named = [];
@@ -366,8 +457,8 @@ async function resolveMtg(items, resolved) {
     if (scryfallId || set) first.push({ ...item, set_id: set, number, key });
     if (!scryfallId && item.set_name) byName.push({ ...item, number, key });
   }
-  await askScryfall(first, resolved);
-  await askScryfall(named.filter(row => !resolved.has(row.key)), resolved, { byName: true });
+  await askScryfall(first, resolved, down);
+  await askScryfall(named.filter(row => !resolved.has(row.key)), resolved, down, { byName: true });
   const left = byName.filter(row => !resolved.has(row.key));
   if (!left.length) return;
   const codeOf = await mtgSetCodeByName();
@@ -376,39 +467,72 @@ async function resolveMtg(items, resolved) {
     const code = codeOf(row.set_name);
     if (code && code !== String(row.set_code || row.set_id || '').toLowerCase()) again.push({ ...row, set_id: code });
   }
-  await askScryfall(again, resolved);
+  await askScryfall(again, resolved, down);
 }
 
 // importKey -> { cardId } | { candidates } | { reason } for every item.
 // `choices` (keyOf -> card id) are what a preview found and what the person
 // picked; only a card already cached is taken from it (the preview cached it), so
 // a choice can neither name a card nobody looked up nor make a provider request.
-async function resolveItems(items, user, choices = new Map()) {
+//
+// `only`: the choices are all there is. A row without one was left out on purpose
+// (`left_out`), and a card picked from a source's list that nobody here has looked at
+// yet is fetched now. `before` (importedBefore) knows the card a line became the last
+// time, so a list brought in again is not looked up again.
+async function resolveItems(items, user, choices = new Map(), { only = false, before = null } = {}) {
   const resolved = new Map();
-  if (choices.size) {
+  const unseen = [];
+  if (choices.size || only || before) {
     for (const item of items) {
       const key = importKey(item);
       if (resolved.has(key)) continue;
-      const chosen = choices.get(keyOf(key));
-      if (chosen && await db.get(`SELECT id FROM card_cache WHERE id = ?`, [chosen])) resolved.set(key, { cardId: chosen });
+      const chosen = choices.get(keyOf(key)) || (before && before.cardOf(keyOf(key)));
+      if (chosen && await db.get(`SELECT id FROM card_cache WHERE id = ?`, [chosen])) resolved.set(key, { cardId: chosen, chosen: true });
+      else if (only) {
+        resolved.set(key, { reason: chosen ? 'lookup_failed' : 'left_out' });
+        if (chosen) unseen.push({ key, chosen, game: item.game });
+      }
     }
+  }
+  if (only) {
+    await sideBySide(unseen.slice(0, PICKED_MAX), async ({ key, chosen, game }) => {
+      const card = await cardApi.getCardById(chosen, { game, tcgApiKey: user.tcg_api_key }).catch(() => null);
+      if (card) resolved.set(key, { cardId: card.id, chosen: true });
+    });
+    return resolved;
   }
   // Resolved before the transaction, not inside it: resolving can mean a provider
   // request per row, and a write transaction must not wait on the network.
   // Identical rows are asked about once.
   // ponytail: sequential, one lookup per distinct printing; bounded concurrency
   // if large imports prove too slow.
-  await resolveMtg(items.filter(item => !resolved.has(importKey(item))), resolved);
+  const down = new Set();
+  await resolveMtg(items.filter(item => !resolved.has(importKey(item))), resolved, down);
   const setsFor = setMatchers();
   for (const item of items) {
     const key = importKey(item);
     if (resolved.has(key)) continue;
-    resolved.set(key, await resolveOne(item, user, setsFor).catch((e) => {
+    const found = await resolveOne(item, user, setsFor).catch((e) => {
       console.warn(`Import: could not resolve ${item.name || item.card_id}: ${e.message}`);
       return { reason: 'lookup_failed' };
-    }));
+    });
+    resolved.set(key, found.reason === 'not_found' && down.has(key) ? { reason: 'lookup_failed' } : found);
   }
   return resolved;
+}
+
+// A Pokémon card known only from its set's list has no rarity and no price yet: its
+// finish would be a guess, and its copies would come in as having cost nothing. So the
+// cards an import takes are looked up whole first, for as long as `ms` allows; the price
+// refresh completes the rest, as it always has.
+async function completeCards(resolved, ms) {
+  const ids = [...new Set([...resolved.values()].map(r => r.cardId).filter(Boolean))];
+  const thin = await db.all(
+    `SELECT id FROM card_cache WHERE game = 'pokemon' AND COALESCE(supertype, '') = '' AND id IN (SELECT value FROM json_each(?))`,
+    [JSON.stringify(ids)]
+  );
+  // TCGdex's, which cost nothing to ask for: another source's may be paid for by the card.
+  await sideBySide(thin.filter(({ id }) => cardApi.isTcgdexId(id)), ({ id }) => cardApi.hydrate(id), Date.now() + ms);
 }
 
 // --- Planning -----------------------------------------------------------------------
@@ -422,8 +546,40 @@ function fitPrinting(game, printing) {
   return 'Normal';
 }
 
-const CARD_COLUMNS = `id, name, printed_name, game, set_id, set_name, number, rarity, image_url, language,
-  price_trend, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_etched`;
+// A row's set and number can be another card's: the file has a slip in it, or numbers its
+// sets differently. Its name says so, as long as both names are English and have no word in
+// common ("Fire" is "Fire // Ice", "Pikachu ex - 063/198" a Pikachu ex). A name that is
+// only spelled differently is no other card: "Pidgot" with Pidgeot's number. One that is a
+// card's own is, however alike: "Machop" with Machoke's, which is the number after it.
+const wordsOf = (name) => new Set(String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').split(/[^a-z0-9]+/).filter(w => w.length > 2 && !/^(the|and)$/.test(w)));
+const pairsOf = (name) => {
+  const flat = [...wordsOf(name)].join('');
+  return new Set(Array.from({ length: Math.max(0, flat.length - 1) }, (_, i) => flat.slice(i, i + 2)));
+};
+const alike = (a, b) => 2 * [...a].filter(pair => b.has(pair)).length >= (a.size + b.size) / 2;
+// Whether a game has a card of just this name. Its card list is waited for the first time.
+function cardNames() {
+  const listed = new Set();
+  return async (name, game) => {
+    if (!listed.has(game)) await require('../finder/lists').wait(game, 'en');
+    listed.add(game);
+    return !!(await db.get(
+      `SELECT 1 FROM card_name_list WHERE game = ? AND name = ? COLLATE NOCASE
+       UNION ALL SELECT 1 FROM card_cache WHERE game = ? AND name = ? COLLATE NOCASE LIMIT 1`,
+      [game, name.trim(), game, name.trim()]
+    ));
+  };
+}
+async function isOtherCard(item, card, isCardName) {
+  if (item.language !== 'English' || (card.language && card.language !== 'English')) return false;
+  const said = wordsOf(item.name);
+  const is = wordsOf(card.name);
+  if (!said.size || !is.size || [...said].some(w => is.has(w))) return false;
+  return !alike(pairsOf(item.name), pairsOf(card.name)) || isCardName(item.name, card.game);
+}
+
+const CARD_COLUMNS = `id, name, printed_name, game, set_id, set_name, number, rarity, supertype, image_url, language,
+  price_currency, price_trend, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_etched`;
 
 async function cardsById(ids) {
   const out = new Map();
@@ -445,6 +601,15 @@ async function ownedCerts(userId) {
   return new Map(rows.map(r => [`${r.grader}|${r.cert_number}`, r.name || '']));
 }
 
+// Rows that say the same are one line to a person, however many there are.
+function sameLine(lines, key, item, copies, more) {
+  if (!lines.has(key)) lines.set(key, { key, item, rows: [], raw: [], quantity: 0, ...more });
+  const line = lines.get(key);
+  line.rows.push(item.row);
+  line.raw.push(item.raw);
+  line.quantity += copies;
+}
+
 // What an import of `items` would do, given what each resolved to:
 //   owned       rows that become copies, with the card, finish and copy count
 //   wanted      wishlist rows (an older Bindarr file's wanted cards)
@@ -453,18 +618,37 @@ async function ownedCerts(userId) {
 //   certConflicts  graded rows whose cert number the collection (or an earlier row
 //               of the file) already has: a cert names one slab, so the row is
 //               reported and left out, and the rest of the file goes ahead
-async function planImport(items, resolved, user) {
+//   asks        the rows of `ambiguous` and `unmatched` together, one entry per line
+//               as written, for finder/suggest.js
+//   asked       the same, row by row: { item, copies }
+//
+// `strict`: a row whose set and number are another card's (isOtherCard) is one to ask
+// about, not one found. `before` (importedBefore) says how many copies of each row are
+// here already: `here` on the row and, all told, on the plan. `onto`: a plan these rows
+// are added to.
+async function planImport(items, resolved, user, { strict = false, before = null, onto = null } = {}) {
   const ids = [...new Set([...resolved.values()].map(r => r.cardId).filter(Boolean))];
   const cards = await cardsById(ids);
   const certs = await ownedCerts(user.id);
-  const seenCerts = new Map();
-  const plan = { owned: [], wanted: [], ambiguous: new Map(), unmatched: [], certConflicts: [], clamped: 0, undated: 0, finishAdjusted: 0, byName: 0 };
+  const isCardName = cardNames();
+  const plan = onto || {
+    seenCerts: new Map(), owned: [], wanted: [], ambiguous: new Map(), unmatched: [], asks: new Map(), asked: [], certConflicts: [],
+    clamped: 0, undated: 0, finishAdjusted: 0, byName: 0, here: 0, leftOut: 0,
+  };
+  const { seenCerts } = plan;
+  const planned = plan.owned.length;
   for (const item of items) {
     const key = importKey(item);
     const hash = keyOf(key);
-    const found = resolved.get(key) || {};
+    let found = resolved.get(key) || {};
     const { copies, clamped } = clampImportQuantity(item.quantity);
+    if (found.reason === 'left_out') { plan.leftOut++; continue; }
+    if (strict && found.cardId && !found.chosen && found.cardId !== item.card_id && cards.has(found.cardId) && await isOtherCard(item, cards.get(found.cardId), isCardName)) {
+      found = { candidates: [candidateOf(cards.get(found.cardId))], reason: 'other_name' };
+    }
     if (!found.cardId) {
+      sameLine(plan.asks, hash, item, copies, { reason: found.reason || 'ambiguous', candidates: found.candidates || [] });
+      plan.asked.push({ item, copies });
       if (found.candidates && found.candidates.length) {
         const group = plan.ambiguous.get(hash) || {
           key: hash, rows: [], name: item.name || '', set: item.set_code || item.set_id || '', set_name: item.set_name || '',
@@ -492,8 +676,8 @@ async function planImport(items, resolved, user) {
       continue;
     }
     if (clamped) plan.clamped++;
-    const printing = fitPrinting(game, item.printing);
-    if (printing !== item.printing) plan.finishAdjusted++;
+    const printing = item.finish_said ? fitPrinting(game, item.printing) : usualFinish(card, game, games.printingsFor(game));
+    if (item.finish_said && printing !== item.printing) plan.finishAdjusted++;
     // The date the file says the copy was added (a Bindarr export, CSV or JSON,
     // carries it), read the way an edit reads one; without a usable one, now.
     const added = blank(item.added_at) ? null : readAddedAt(String(item.added_at));
@@ -516,12 +700,24 @@ async function planImport(items, resolved, user) {
     // A row found by its name alone took a printing the file did not name.
     if (found.byName) plan.byName += count;
     plan.owned.push({
-      item, card, cardId: found.cardId, hash, game, printing, copies: count,
+      item, card, cardId: found.cardId, hash, game, printing, copies: count, here: 0, byName: !!found.byName,
+      // Neither the file nor what is known of the card says its finish yet.
+      finishOpen: strict && !item.finish_said && !!briefFields(card),
       addedAt: added && !added.error ? added.value : null,
       // Copies up for trade: all of them for a copy marked so, else as many as the
       // file's tradelist count says.
       tradeCopies: item.is_trade ? count : Math.min(count, item.trade_quantity),
     });
+  }
+  if (before) {
+    // Rows that say their finish first: one that does not takes whichever is left.
+    for (const entry of plan.owned.slice(planned).sort((a, b) => Number(b.item.finish_said) - Number(a.item.finish_said))) {
+      const { item } = entry;
+      entry.here = before.take(entry.cardId, {
+        printing: item.finish_said ? entry.printing : null, condition: item.condition, language: item.language, grade: gradeText(item),
+      }, entry.copies);
+      plan.here += entry.here;
+    }
   }
   return plan;
 }
@@ -543,8 +739,11 @@ function matchedRow(entry, wishlist) {
     game: entry.game,
     image_url: card.image_url || '',
     quantity: entry.copies,
+    here: entry.here || 0,
+    by_name: !!entry.byName,
+    place: wishlist ? '' : item.place,
     wishlist,
-    printing: wishlist ? null : entry.printing,
+    printing: wishlist || entry.finishOpen ? null : entry.printing,
     condition: item.condition,
     language: item.language,
     flags: wishlist ? [] : FLAGS.filter(f => item[f]),
@@ -563,7 +762,13 @@ function matchedRow(entry, wishlist) {
 // The preview's answer: what the file is, every count, the first rows matched one
 // by one, every row that was not, and the card found for each key (`resolved`),
 // which the confirmed import sends back as its choices.
-async function describeImport(file, plan, user, { noCopies = 0 } = {}) {
+//
+// With `suggest`, `asks` stands for `ambiguous` and `unmatched`: each line that needs an
+// answer once, with what is `off` about it and the cards it could be, the likeliest
+// first. A line that named no printing has the card taken for it as `taken`. `places` are
+// the containers the file names.
+async function describeImport(file, plan, user, { noCopies = 0, suggest = false, before = null } = {}) {
+  const asks = suggest ? await asksOf(file, plan, user, before) : [];
   const existing = new Set((await db.all(`SELECT name FROM tags WHERE user_id = ?`, [user.id])).map(t => t.name.toLowerCase()));
   const tags = new Map();
   const finishes = {};
@@ -572,11 +777,13 @@ async function describeImport(file, plan, user, { noCopies = 0 } = {}) {
   const cards = new Set();
   let copies = 0;
   let graded = 0;
+  let finishOpen = 0;
   for (const entry of plan.owned) {
     const { item } = entry;
     copies += entry.copies;
     cards.add(entry.cardId);
-    finishes[entry.printing] = (finishes[entry.printing] || 0) + entry.copies;
+    if (entry.finishOpen) finishOpen += entry.copies;
+    else finishes[entry.printing] = (finishes[entry.printing] || 0) + entry.copies;
     byGame[entry.game] = (byGame[entry.game] || 0) + entry.copies;
     for (const f of [...FLAGS, 'favorite']) if (item[f]) flags[f] += entry.copies;
     flags.for_trade += entry.tradeCopies;
@@ -617,16 +824,58 @@ async function describeImport(file, plan, user, { noCopies = 0 } = {}) {
       finish_adjusted: plan.finishAdjusted,
       // Copies whose printing was chosen for them: the file gave a name only.
       by_name: plan.byName,
+      ...(suggest ? {
+        // Copies an earlier import brought in, and slabs here under their number.
+        here: plan.here,
+        slabs_here: plan.certConflicts.filter(c => c.held_by != null).length,
+        finish_open: finishOpen,
+      } : {}),
     },
     // The game a list of lines was read as (a text file names none).
     ...(file.kind === 'text' ? { game: file.game || 'mtg' } : {}),
     matched: matched.slice(0, PREVIEW_ROWS),
     matched_total: matched.length,
     resolved,
-    ambiguous,
-    unmatched: plan.unmatched,
+    ...(suggest ? { asks, places: await placesNamed([...plan.owned, ...plan.asked], user.id) } : { ambiguous, unmatched: plan.unmatched }),
     cert_conflicts: plan.certConflicts,
   };
+}
+
+// The lines a person has to look at, and those a printing was taken for, in the order of
+// the file. The ones the suggestions are sure of join the plan's cards.
+async function asksOf(file, plan, user, before) {
+  const { suggest } = require('../finder/suggest');
+  const about = ({ key, item, rows, raw, quantity }) => ({
+    key, rows, name: item.name || '', set: item.set_code || item.set_id || '', set_name: item.set_name || '',
+    number: item.collector_number || item.number || '', language: item.language, game: item.game, quantity, raw,
+  });
+  const lines = new Map(plan.asks);
+  for (const line of file.loose || []) {
+    const item = normalizeItem(line);
+    sameLine(lines, looseKey(item), item, 1, { reason: 'no_count', candidates: [] });
+  }
+  const open = [...lines.values()];
+  const answers = await suggest(open);
+  const asked = open.map((line, i) => {
+    const candidates = answers[i].candidates.map(c => (c.card_id ? c : candidateOf(c)));
+    return { ...about(line), off: answers[i].off, candidates, taken: answers[i].sure ? candidates[0].card_id : null };
+  })
+    // Without a count it is a heading, unless a card is called just that.
+    .filter((ask) => ask.off !== 'no_count' || ask.candidates.length);
+  const sure = new Map(asked.filter(ask => ask.taken).map(ask => [ask.key, { cardId: ask.taken, byName: true, chosen: true }]));
+  if (sure.size) {
+    const hashOf = (item) => keyOf(importKey(item));
+    const items = plan.asked.map(a => a.item).filter(item => sure.has(hashOf(item)));
+    const rows = new Set(items.map(item => item.row));
+    plan.asked = plan.asked.filter(a => !rows.has(a.item.row));
+    plan.unmatched = plan.unmatched.filter(r => !rows.has(r.row));
+    for (const key of sure.keys()) { plan.asks.delete(key); plan.ambiguous.delete(key); }
+    await planImport(items, new Map(items.map(item => [importKey(item), sure.get(hashOf(item))])), user, { strict: true, before, onto: plan });
+  }
+  const taken = new Map();
+  for (const entry of plan.owned) if (entry.byName && !sure.has(entry.hash)) sameLine(taken, entry.hash, entry.item, entry.copies, { card: entry.card });
+  const named = [...taken.values()].map(line => ({ ...about(line), off: 'no_set', candidates: [candidateOf(line.card)], taken: line.card.id }));
+  return [...asked, ...named].sort((a, b) => a.rows[0] - b.rows[0]);
 }
 
 // --- Writing -------------------------------------------------------------------------
@@ -634,9 +883,11 @@ async function describeImport(file, plan, user, { noCopies = 0 } = {}) {
 // What a copy added without a price paid is recorded as having cost, as an add
 // records it (routes/collection/add.js): nothing, or (the owner's default,
 // users.default_price_paid) what the copy is worth the day it comes in, so its
-// gain starts at zero instead of at its whole value.
+// gain starts at zero instead of at its whole value. Not known, for a card whose price
+// has not been looked up yet: $0 would show all of it as gain once it has.
 function defaultPricePaid(user, card, copy, valuation) {
   if (user && user.default_price_paid != null && !Number(user.default_price_paid)) return 0;
+  if (briefFields(card)) return null;
   return copyValue({ ...card, ...copy, market_value: null }, valuation) || 0;
 }
 
@@ -670,12 +921,23 @@ const isCertClash = (error) => /UNIQUE constraint failed: collection\./.test(Str
 // copy at a time, #64), its tags, and an 'added' event per copy, all in one
 // history batch, so undoing the batch (POST /collection/history/:batch/undo)
 // takes the whole import back out.
-async function writeImport(user, plan, { ownFormat = false } = {}) {
+//
+// `skipExisting` leaves out the copies an earlier import brought in (planImport's
+// `before`). `place` and `makePlaces` say where they go (importPlaces.js); without a
+// place a copy is not put away.
+const NOWHERE = { location_id: null, compartment_id: null, position: 0 };
+async function writeImport(user, plan, { ownFormat = false, skipExisting = false, place = null, makePlaces = false } = {}) {
   const batchId = newBatchId();
   const tagCounts = { created: 0, skipped: 0 };
   let count = 0;
   let wishlisted = 0;
+  let placing = { full: 0, refused: 0, made: [], touched: [] };
+  let placed = 0;
   const valuation = valuationOf(user);
+  const copies = [];
+  for (const entry of plan.owned) {
+    for (let i = skipExisting ? entry.here : 0; i < entry.copies; i++) copies.push({ entry, trade: i < entry.tradeCopies, at: NOWHERE });
+  }
   await db.withTransaction(async () => {
     if (plan.wanted.length) {
       const result = await wantCards(user.id, plan.wanted.map(({ item, cardId, copies }) => ({
@@ -684,64 +946,79 @@ async function writeImport(user, plan, { ownFormat = false } = {}) {
       wishlisted = result.added + result.merged;
     }
     const tagIds = await ensureTags(user.id, plan.owned.flatMap(({ item }) => item.tags), tagCounts);
+    placing = await placeImport(user.id, copies, { place, makePlaces });
     const events = [];
     const links = [];
-    for (const entry of plan.owned) {
-      const { item, card, cardId, game, printing, copies, addedAt, tradeCopies } = entry;
-      const copy = { printing, condition: item.condition, grader: item.grader, proxy: item.proxy };
-      // A Bindarr file's blank price was blank when it was exported.
-      const paid = item.purchase_price != null ? item.purchase_price
-        : (ownFormat ? null : defaultPricePaid(user, card, copy, valuation));
-      for (let i = 0; i < copies; i++) {
-        let result;
-        try {
-          result = await db.run(
-            `INSERT INTO collection
-               (card_id, user_id, quantity, condition, printing, language, purchase_price, game, added_at, notes,
-                is_trade, favorite, signed, altered, misprint, proxy, grader, grade, cert_number,
-                market_value, market_value_source, market_value_at)
-             VALUES (?, ?, 1, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                     CASE WHEN ? IS NULL THEN NULL ELSE COALESCE(?, CURRENT_TIMESTAMP) END)`,
-            [
-              cardId, user.id, item.condition, printing, item.language, paid, game, addedAt, item.notes,
-              i < tradeCopies ? 1 : 0, item.favorite, item.signed, item.altered, item.misprint, item.proxy,
-              item.grader, item.grade, item.cert_number,
-              item.market_value, item.market_value_source, item.market_value, item.market_value_at,
-            ]
-          );
-        } catch (error) {
-          // The unique index on (user, grader, cert) is what really guards a slab:
-          // a row the plan let through (a slab added in another tab meanwhile) is
-          // reported like any other clash, and the file carries on.
-          if (item.cert_number && isCertClash(error)) {
-            plan.certConflicts.push({ row: item.row, name: card.name || item.name || '', grader: item.grader, cert: item.cert_number, held_by: null, earlier_row: null });
-            break;
-          }
-          throw error;
-        }
-        count++;
-        events.push({
-          entry_id: result.lastID, card_id: cardId, event: 'added',
-          changes: { created: [null, true], printing: [null, printing], condition: [null, item.condition], purchase_price: [null, paid] },
-        });
-        for (const name of item.tags) {
-          const tagId = tagIds.get(name.toLowerCase());
-          if (tagId) links.push([result.lastID, tagId]);
-        }
+    const paidFor = new Map();
+    for (const { entry, trade, at, madePlace } of copies) {
+      const { item, card, cardId, game, printing, addedAt, hash } = entry;
+      if (!paidFor.has(entry)) {
+        const copy = { printing, condition: item.condition, grader: item.grader, proxy: item.proxy };
+        // A Bindarr file's blank price was blank when it was exported.
+        paidFor.set(entry, item.purchase_price != null ? item.purchase_price
+          : (ownFormat ? null : defaultPricePaid(user, card, copy, valuation)));
+      }
+      const paid = paidFor.get(entry);
+      let result;
+      try {
+        result = await db.run(
+          `INSERT INTO collection
+             (card_id, user_id, quantity, condition, printing, language, purchase_price, game, added_at, notes,
+              is_trade, favorite, signed, altered, misprint, proxy, grader, grade, cert_number,
+              market_value, market_value_source, market_value_at, location_id, compartment_id, position)
+           VALUES (?, ?, 1, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                   CASE WHEN ? IS NULL THEN NULL ELSE COALESCE(?, CURRENT_TIMESTAMP) END, ?, ?, ?)`,
+          [
+            cardId, user.id, item.condition, printing, item.language, paid, game, addedAt, item.notes,
+            trade ? 1 : 0, item.favorite, item.signed, item.altered, item.misprint, item.proxy,
+            item.grader, item.grade, item.cert_number,
+            item.market_value, item.market_value_source, item.market_value, item.market_value_at,
+            at.location_id, at.compartment_id, at.position,
+          ]
+        );
+      } catch (error) {
+        // The unique index on (user, grader, cert) is what really guards a slab:
+        // a row the plan let through (a slab added in another tab meanwhile) is
+        // reported like any other clash, and the file carries on.
+        if (!item.cert_number || !isCertClash(error)) throw error;
+        plan.certConflicts.push({ row: item.row, name: card.name || item.name || '', grader: item.grader, cert: item.cert_number, held_by: null, earlier_row: null });
+        continue;
+      }
+      count++;
+      if (at.location_id) placed++;
+      events.push({
+        entry_id: result.lastID, card_id: cardId, event: 'added',
+        changes: {
+          created: [null, true], printing: [null, printing], condition: [null, item.condition], purchase_price: [null, paid],
+          // What the list said, for the next one (importedBefore.js).
+          language: [null, item.language], grade: [null, gradeText(item)], line: [null, hash],
+          ...(madePlace ? { made_place: [null, madePlace] } : {}),
+        },
+      });
+      for (const name of item.tags) {
+        const tagId = tagIds.get(name.toLowerCase());
+        if (tagId) links.push([result.lastID, tagId]);
       }
     }
+    if (placing.touched.length) await rebalanceCompartments(db, [...new Set(placing.touched)]);
     for (let i = 0; i < links.length; i += CHUNK) {
       const part = links.slice(i, i + CHUNK);
       await db.run(`INSERT OR IGNORE INTO collection_tags (collection_id, tag_id) VALUES ${part.map(() => '(?, ?)').join(', ')}`, part.flat());
     }
     await recordEvents(user.id, events, { batchId });
   });
-  return { count, wishlisted, batchId: count ? batchId : null, tagsCreated: tagCounts.created, tagsSkipped: tagCounts.skipped };
+  return {
+    count, wishlisted, batchId: count ? batchId : null, tagsCreated: tagCounts.created, tagsSkipped: tagCounts.skipped,
+    already: skipExisting ? plan.here : 0, placed, full: placing.full, refused: placing.refused, places: placing.made,
+  };
 }
 
 module.exports = {
   MAX_IMPORT_ROWS,
   MAX_IMPORT_COPIES,
+  importedBefore,
+  looseChosen,
+  completeCards,
   readImportFile,
   normalizeItem,
   statedCopies,

@@ -157,6 +157,19 @@ function gatherBest(lib, names, f) {
   return [];
 }
 
+// The cards a reading names outright, none for a number that only starts like one: what a
+// line of an imported list can be, which nobody is still typing.
+function named(lib, reading) {
+  const f = filtersOf(reading);
+  const names = reading.words.length ? lib.index.match(reading.words, reading.exact) : null;
+  if (names && !names.length) return [];
+  for (const strict of ['of', 'exact']) {
+    const groups = gather(lib, names, f, strict);
+    if (groups.length) return groups.flat();
+  }
+  return [];
+}
+
 const countOf = (groups) => groups.reduce((n, g) => n + g.length, 0);
 
 // The rows from `offset` on, sorting no more groups than that takes.
@@ -418,4 +431,4 @@ function nameList({ f, groups, names }) {
     .sort((a, b) => nameClass(a) - nameClass(b) || weightOf(b) - weightOf(a) || a.rank - b.rank || byName(a, b));
 }
 
-module.exports = { run, byName, moneyOf, fromSourceInUse, inLanguage, stack, slice, countOf, copyRows, cardsOf, setRows, reworded, inOrder, priceSql, RARITY };
+module.exports = { run, named, byName, moneyOf, fromSourceInUse, inLanguage, stack, slice, countOf, copyRows, cardsOf, setRows, reworded, inOrder, priceSql, RARITY };

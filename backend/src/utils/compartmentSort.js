@@ -847,8 +847,13 @@ class FilingPlan {
   // label, reason, and the neighbours to file it next to), or null when nowhere has
   // room. When its own container is full, the user's other unlocked containers are
   // tried in id order — each visited once, so two full containers can no longer
-  // send a card back and forth until the stack overflows.
-  async recommend(card) {
+  // send a card back and forth until the stack overflows. With `overflow: false` a
+  // full container has no room, whatever the others have.
+  async recommend(card, { overflow = true } = {}) {
+    if (!overflow) {
+      const rec = this.primary.decide(card);
+      return rec === OVERFLOW ? null : rec;
+    }
     return this.recommendIn(this.primary, card, new Set([this.primary.location.id]));
   }
 

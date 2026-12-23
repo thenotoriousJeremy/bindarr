@@ -55,6 +55,10 @@ function otherNames(game, row) {
   if (game === 'pokemon') {
     if (row.language && row.language !== 'English') out.push(englishPokemon(row.name));
     if (/^M [A-Z]/.test(row.name)) out.push(`Mega ${row.name.slice(2)}`);
+  } else if (game !== 'mtg') {
+    // The printings of a card told apart in its name: "Roronoa Zoro (025) (Parallel)".
+    const bare = row.name.replace(/(?:\s*[([][^()[\]]*[)\]])+\s*$/, '');
+    if (bare !== row.name) out.push(bare);
   }
   return out.filter(Boolean);
 }

@@ -43,11 +43,14 @@ const ENERGIES = { G: 'Grass', R: 'Fire', W: 'Water', L: 'Lightning', P: 'Psychi
 //   4 [M10:146] Lightning Bolt          XMage, before or after the name
 //   4 Pikachu ex SVI 63                 Pokémon TCG Live
 //   * 4 Pikachu SUM 40                  Pokémon TCG Online, or any bulleted list
+//   4xOP01-025                          One Piece and Gundam apps: a card's code, no space
 export function readCardLine(line) {
   // The longest card name is under 150 characters. Bounding the line bounds the
   // backtracking of the patterns above on a pasted wall of text.
   if (String(line ?? '').length > 500) return null;
-  const match = String(line ?? '').trim().match(/^(?:[*•·–-]\s+)?(\d+)x?\s+(.+)$/i);
+  // "4x OP01-025" and "4xOP01-025" (no space, as some deck apps write it), but not the
+  // X a name begins with, "4Xerneas".
+  const match = String(line ?? '').trim().match(/^(?:[*•·–-]\s+)?(\d+)(?:[xX]?\s+|x(?=\S)|X(?=[^\sa-z]))(.+)$/);
   if (!match) return null;
   let rest = match[2];
   let set;

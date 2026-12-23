@@ -226,6 +226,12 @@ const FIELD_COLUMNS = {
   grader: ['grader', 'gradingcompany'],
   grade: ['grade'],
   cert_number: ['certnumber', 'cert', 'certificationnumber', 'certno'],
+  // The box or binder a copy is in: Bindarr's own "Location Container", Dragon Shield's
+  // folder, and what a person would call such a column.
+  place: ['locationcontainer', 'foldername', 'bindername', 'binder', 'folder', 'container', 'location', 'storage', 'box'],
+  // Bindarr's own again: the page or row, and the pocket on it.
+  place_page: ['sublocationpagerow'],
+  place_slot: ['sublocationslotsection'],
   // Only Bindarr's own: what the owner says a copy is worth. Other apps' "market
   // value" columns are the market's price, which no copy should be pinned to.
   market_value: ['copyvalue'],
@@ -325,8 +331,9 @@ const presetById = (id) => (id && Object.prototype.hasOwnProperty.call(PRESETS, 
 
 // One CSV row -> an import item. `preset` says where to read each field, `game` is
 // a game the request names for rows that say none, `mtgFile` that a column only
-// Magic tools write is in the file.
-function mapRow(row, { preset = PRESETS.generic, game = null, mtgFile = false } = {}) {
+// Magic tools write is in the file, `finishes` that the file has a column for the
+// finish: a blank cell in it means the plain card.
+function mapRow(row, { preset = PRESETS.generic, game = null, mtgFile = false, finishes = false } = {}) {
   const col = columns(row);
   const read = (field) => col(...((preset.columns && preset.columns[field]) || FIELD_COLUMNS[field]));
   // The Scryfall id is the most exact identity a row can carry: card_cache's own
@@ -355,6 +362,7 @@ function mapRow(row, { preset = PRESETS.generic, game = null, mtgFile = false } 
     trade_quantity: preset.allForTrade ? quantity : (trade === undefined ? 0 : parseQuantity(trade)),
     condition: graded.condition,
     printing: (finish !== undefined && printingFrom(finish)) || graded.printing || 'Normal',
+    finish_said: finishes || finish !== undefined || !!graded.printing,
     language: languageFrom(read('language'), preset.languages),
     // Blank is "not said", which an import fills with the owner's default.
     purchase_price: paid === undefined ? null : parsePrice(paid),
@@ -376,6 +384,9 @@ function mapRow(row, { preset = PRESETS.generic, game = null, mtgFile = false } 
     grade: read('grade'),
     cert_number: read('cert_number'),
     market_value: value === undefined ? null : parsePrice(value),
+    place: read('place'),
+    place_page: read('place_page'),
+    place_slot: read('place_slot'),
   };
 }
 
@@ -386,8 +397,9 @@ function mapRow(row, { preset = PRESETS.generic, game = null, mtgFile = false } 
 function mapRows(records, headers, preset, game) {
   const have = new Set((headers || []).map(squash));
   const mtgFile = MTG_ONLY_COLUMNS.some(column => have.has(column));
+  const finishes = ((preset.columns && preset.columns.finish) || FIELD_COLUMNS.finish).some(column => have.has(column));
   return records
-    .map(({ row, cells, raw }) => ({ ...mapRow(cells, { preset, game, mtgFile }), row, raw: raw || cells }))
+    .map(({ row, cells, raw }) => ({ ...mapRow(cells, { preset, game, mtgFile, finishes }), row, raw: raw || cells }))
     .filter(item => item.name || item.card_id || item.set_code || item.set_name || item.collector_number);
 }
 
@@ -505,7 +517,7 @@ function readCsv(text) {
 const MAPPED_HEADER = {
   name: 'Name', set_code: 'Set Code', set_name: 'Set Name', number: 'Collector Number', quantity: 'Quantity',
   condition: 'Condition', finish: 'Finish', language: 'Language', purchase_price: 'Purchase Price',
-  added_at: 'Added At', notes: 'Notes', tags: 'Tags', game: 'Game',
+  added_at: 'Added At', notes: 'Notes', tags: 'Tags', game: 'Game', place: 'Container',
 };
 const MAPPABLE_FIELDS = Object.keys(MAPPED_HEADER);
 
@@ -582,7 +594,7 @@ function parseCsvImport(text, { preset: presetId = null, mapping = null, game = 
     }));
     return {
       ...base, preset: 'mapped', columns: read.value, needsMapping: false,
-      items: mapRows(records, Object.values(MAPPED_HEADER), PRESETS.generic, game),
+      items: mapRows(records, Object.keys(read.value).map(field => MAPPED_HEADER[field]), PRESETS.generic, game),
     };
   }
   const preset = presetById(presetId) || detected || PRESETS.generic;

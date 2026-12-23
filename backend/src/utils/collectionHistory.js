@@ -104,9 +104,11 @@ async function undoBatch(userId, batchId) {
     let kept = 0;
     let missing = 0;
     const touched = new Set();
+    const made = new Set();
     const undoEvents = [];
     for (const event of events) {
       const changes = event.changes ? JSON.parse(event.changes) : {};
+      if (Array.isArray(changes.made_place)) made.add(changes.made_place[1]);
       const row = await db.get(`SELECT * FROM collection WHERE id = ? AND user_id = ?`, [event.entry_id, userId]);
       if (!row) { missing++; continue; }
       // A copy this batch created goes again, unless it has been edited since.
@@ -173,6 +175,14 @@ async function undoBatch(userId, batchId) {
       [userId, batchId]
     );
     if (touched.size) await rebalanceCompartments(db, [...touched]);
+    // A container an import made for these copies goes with them, unless something is in
+    // it by now.
+    for (const id of made) {
+      await db.run(
+        `DELETE FROM locations WHERE id = ? AND user_id = ? AND NOT EXISTS (SELECT 1 FROM collection WHERE location_id = locations.id)`,
+        [id, userId]
+      );
+    }
     await recordEvents(userId, undoEvents, { batchId: newBatchId() });
     return { restored, kept, missing, found: true };
   });

@@ -16,7 +16,7 @@ const languages = require('../utils/languages');
 const pokemonProvider = require('../utils/pokemonProvider');
 const { parseSqliteUtc } = require('../utils/priceHelpers');
 const { isPocketSet } = require('../tcgcsvApi');
-const { start } = require('../utils/backgroundWork');
+const { start, join } = require('../utils/backgroundWork');
 const library = require('./library');
 
 const STALE_MS = 3 * 24 * 60 * 60 * 1000;
@@ -24,6 +24,7 @@ const RETRY_MS = 5 * 60 * 1000;   // after a failure, so a source that is down i
 const RECHECK_MS = 1500;          // while a phone writes a catalogue in a job of its own
 const ROWS = 2000;                // written per transaction, so other work gets its turn
 const LIST_TIMEOUT = 60 * 1000;
+const WAIT_MS = 15 * 1000;        // that a caller who wants the list waits for one on its way
 
 // ---------------------------------------------------------------- the sources
 
@@ -175,7 +176,21 @@ async function ensure(game, code) {
   return list.job || list.waiting ? 'loading' : 'failed';
 }
 
+// The same for a caller that would rather have the list: waits a while for one that is on
+// its way.
+async function wait(game, code) {
+  const state = await ensure(game, code);
+  if (state !== 'loading') return state;
+  const { job } = await read(game, languages.toName(code));
+  if (!job) return state;
+  let timer;
+  const enough = new Promise((done) => { timer = setTimeout(done, WAIT_MS); });
+  await join(Promise.race([job, enough]));
+  clearTimeout(timer);
+  return ensure(game, code);
+}
+
 // For tests: wait for whatever is being fetched.
 const settled = () => Promise.all([...lists.values()].map(l => l.job).filter(Boolean));
 
-module.exports = { ensure, settled };
+module.exports = { ensure, wait, settled };

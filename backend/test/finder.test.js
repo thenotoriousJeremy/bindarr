@@ -56,7 +56,7 @@ axios.Axios.prototype.request = async function (config) {
     return reply({ data: ['Bolt Bend', 'Boltwave', 'Lightning Bolt', 'A-Lightning Bolt', 'Sol Ring', 'Sol Ring // Sol Ring', 'Fire // Ice', DELVER.name, 'Bind', 'Bind // Loose'] });
   }
   if (/\/cards\/collection$/.test(url)) {
-    return reply({ not_found: [], data: config.data.identifiers.map(({ name }, i) => (name === DELVER.name ? DELVER : magic(`c-${name}`, name, 'one', String(i + 1), 0.5))) });
+    return reply({ not_found: [], data: config.data.identifiers.map(({ name }, i) => (name === 'Delver of Secrets' ? DELVER : magic(`c-${name}`, name, 'one', String(i + 1), 0.5))) });
   }
   const search = /\/cards\/search\?(.*)$/.exec(url);
   if (search || /\/cards\/search$/.test(url)) {

@@ -457,6 +457,22 @@ function distance(a, b) {
   return { whole: last[b.length], part };
 }
 
+// Which letters a text has, a bit each. An edit changes two of them at most, so two texts
+// that differ in more are further apart than that without looking closer.
+function lettersOf(text) {
+  let bits = 0;
+  for (let i = 0; i < text.length; i++) {
+    const at = text.charCodeAt(i) - 97;
+    if (at >= 0 && at < 26) bits |= 1 << at;
+  }
+  return bits;
+}
+function unlike(a, b) {
+  let n = 0;
+  for (let bits = a ^ b; bits; bits &= bits - 1) n++;
+  return n;
+}
+
 // How well a name fits the words, best first: 0 the name itself, 1 it starts with
 // them ("charizard" in "Charizard ex"), 2 it starts with them mid-word ("char"),
 // 3 they are whole words further in ("Dark Charizard"), 4 the same mid-word, or the
@@ -479,7 +495,7 @@ function rankOf(key, line, first) {
 export const INSIDE = 6;
 
 export function createNameIndex() {
-  const entries = [];          // { name, texts: [the name and its other names], keys: [those, folded], n: cards }
+  const entries = [];          // { name, texts: [the name and its other names], keys: [those, folded], letters, n: cards }
   const byName = new Map();
   const posts = new Map();     // a word -> the entries that have it
   let sorted = null;           // the words in order, so a prefix is one stretch of them
@@ -488,7 +504,7 @@ export function createNameIndex() {
   // Count `count` more cards of this name; `others` are names it also goes by.
   function add(name, others = [], count = 1) {
     let entry = byName.get(name);
-    if (!entry) { entry = { name, texts: [], keys: [], n: 0, at: entries.length }; entries.push(entry); byName.set(name, entry); }
+    if (!entry) { entry = { name, texts: [], keys: [], letters: [], n: 0, at: entries.length }; entries.push(entry); byName.set(name, entry); }
     entry.n += count;
     for (const text of [name, ...others]) {
       if (!text || entry.texts.includes(text)) continue;
@@ -496,6 +512,7 @@ export function createNameIndex() {
       const key = fold(text);
       if (!key || entry.keys.includes(key)) continue;
       entry.keys.push(key);
+      entry.letters.push(lettersOf(key));
       phrases = null;
       for (const w of new Set(key.split(' '))) {
         const list = posts.get(w);
@@ -535,8 +552,9 @@ export function createNameIndex() {
   }
 
   // The entries that have every word: [{ entry, rank }], best first, then the names
-  // most cards have. `exact`: only the one that is called just that.
-  function match(said, exact = false) {
+  // most cards have. `exact`: only the one that is called just that. `inside` false:
+  // not those that have the words only inside others.
+  function match(said, exact = false, inside = !exact) {
     if (!said.length) return [];
     let hits = null;
     for (const w of [...said].sort((a, b) => b.length - a.length)) {
@@ -546,7 +564,7 @@ export function createNameIndex() {
     }
     const line = said.join(' ');
     let out = [...hits].map(at => ({ entry: entries[at], rank: Math.min(...entries[at].keys.map(k => rankOf(k, line, said[0]))) }));
-    if (!out.length && said.join('').length > 3) {
+    if (inside && !out.length && said.join('').length > 3) {
       // Typed as one word, or from the middle of one: "highsociety", "zard".
       out = entries.filter(e => e.keys.some(k => { const flat = k.replace(/ /g, ''); return said.every(w => flat.includes(w)); }))
         .map(entry => ({ entry, rank: INSIDE }));
@@ -575,12 +593,30 @@ export function createNameIndex() {
     return best;
   }
 
+  // The names a whole one with a slip in it is nearest to, "serra angl": the entries at
+  // most a letter in five of it off, the nearest first and then what most cards have.
+  function alike(line) {
+    const reach = Math.min(3, Math.floor(line.length / 5) + (line.length === 4 ? 1 : 0));
+    const letters = lettersOf(line);
+    const out = [];
+    for (const entry of reach ? entries : []) {
+      let off = reach + 1;
+      entry.keys.forEach((key, i) => {
+        if (Math.abs(key.length - line.length) <= reach && unlike(entry.letters[i], letters) <= 2 * reach) off = Math.min(off, distance(line, key).whole);
+      });
+      if (off <= reach) out.push({ entry, off });
+    }
+    return out.sort((a, b) => a.off - b.off || b.entry.n - a.entry.n || (a.entry.name < b.entry.name ? -1 : 1)).map(x => x.entry);
+  }
+
   // What to look for when nothing has all the words: the misspelled ones put right
-  // and any that no name has left out, then without the one word that rules the rest
-  // out ("shiny charizard"). The longest first. [] when there is nothing to try.
+  // and any that no name has left out, the nearest whole name, then without the one word
+  // that rules the rest out ("shiny charizard"). The longest first. [] when there is
+  // nothing to try.
   function corrected(said) {
     const fixed = said.map(w => (isWord(w) ? w : near(w))).filter(Boolean);
-    const tries = [fixed, ...(fixed.length > 1 ? fixed.map((_, skip) => fixed.filter((w, at) => at !== skip)) : [])];
+    const [whole] = said.length > 1 ? alike(said.join(' ')) : [];
+    const tries = [fixed, ...(whole ? [whole.keys[0].split(' ')] : []), ...(fixed.length > 1 ? fixed.map((_, skip) => fixed.filter((w, at) => at !== skip)) : [])];
     return tries.filter(t => t.length && t.join(' ') !== said.join(' ') && match(t).length)
       .sort((a, b) => b.join('').length - a.join('').length);
   }
@@ -606,7 +642,7 @@ export function createNameIndex() {
   }
 
   return {
-    add, rename, match, near, corrected, complete, isWord, isWholeWord, isPhrase, isName,
+    add, rename, match, near, alike, corrected, complete, isWord, isWholeWord, isPhrase, isName,
     get: (name) => byName.get(name) || null, // the entry of exactly this name
     get size() { return entries.length; },
   };

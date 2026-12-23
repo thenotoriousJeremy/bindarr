@@ -15,7 +15,7 @@ const {
   normalizeFixedSlots,
   defaultSortOrder
 } = require('../utils/compartmentSort');
-const { defaultCompartmentPlan, normalizeRuleConfig } = require('../utils/collectionHelpers');
+const { LOCATION_TYPES, MAX_COMPARTMENTS, defaultCompartmentPlan, normalizeRuleConfig } = require('../utils/collectionHelpers');
 const sortSchemes = require('../../../shared/sortSchemes.json');
 const { route, Refusal } = require('../utils/route');
 
@@ -172,8 +172,6 @@ const RULE_TYPES = ['any', 'alphabetical_range', 'specific_sets', 'compound'];
 // Every game in the registry. This list once named only Pokémon and Magic, so a
 // container could not be restricted to Lorcana even though the picker offered it.
 const GAME_RESTRICTIONS = ['any', ...require('../utils/games').VALUES];
-// Mirrors the locations.type CHECK constraint in db.js.
-const LOCATION_TYPES = ['Binder', 'Toploader Binder', 'Box', 'Toploader Box', 'Graded Slab Box', 'Display Shelf / Stand', 'Deck Box', 'Tin / Case', 'Other'];
 
 // Binder page width in pockets. null (or '') means automatic: the client lays the
 // page out from its capacity. Capped at 12, wider than any common pocket page, so
@@ -181,9 +179,6 @@ const LOCATION_TYPES = ['Binder', 'Toploader Binder', 'Box', 'Toploader Box', 'G
 // anything else so the route answers 400 instead of storing it. The client's
 // picker (frontend/src/utils/binderLayout.js) offers the same range.
 const MAX_PAGE_COLUMNS = 12;
-// Pages (or rows) a new container may be created with. Far past any real binder
-// or box, and small enough that creating one cannot hold the database for long.
-const MAX_COMPARTMENTS = 1000;
 function normalizePageColumns(value) {
   if (value === undefined) return undefined;
   if (value === null || value === '') return null;

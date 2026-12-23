@@ -4,6 +4,13 @@
 const db = require('../db');
 const { FilingPlan, compartmentLabel, isBinderType, locationAcceptsCard, stackKey } = require('./compartmentSort');
 
+// Mirrors the locations.type CHECK constraint in db/schema.js.
+const LOCATION_TYPES = ['Binder', 'Toploader Binder', 'Box', 'Toploader Box', 'Graded Slab Box', 'Display Shelf / Stand', 'Deck Box', 'Tin / Case', 'Other'];
+
+// Pages (or rows) a new container may be created with. Far past any real binder
+// or box, and small enough that creating one cannot hold the database for long.
+const MAX_COMPARTMENTS = 1000;
+
 // Default compartment plan by container type — used when a caller doesn't
 // specify one at creation time (see POST /locations).
 function defaultCompartmentPlan(type) {
@@ -42,7 +49,10 @@ async function checkedOutAllocation(userId) {
 // `rejected` (the container's rules refuse the card) or `full` (no room anywhere it
 // may go) — and the plan, whose touched() compartments the caller rebalances once
 // the rows are written. Nothing is written here.
-async function placeCopies({ locationId, userId, copies }) {
+//
+// A copy a full container has no room for goes in another unlocked one that has;
+// with `overflow: false` it is `full` instead.
+async function placeCopies({ locationId, userId, copies, overflow = true }) {
   const unplaced = () => ({ compartment_id: null, position: 0 });
   if (!locationId) return { placements: copies.map(unplaced), plan: null };
   const location = await db.get(`SELECT id, name, type, sort_order, foil_sorting, rule_type, rule_config, game, allow_stacking, fixed_slots, user_id FROM locations WHERE id = ? AND user_id = ?`, [locationId, userId]);
@@ -72,7 +82,7 @@ async function placeCopies({ locationId, userId, copies }) {
       placements.push({ compartment_id: null, position: 0, rejected: true });
       continue;
     }
-    const recommended = await plan.recommend(cardMetadata);
+    const recommended = await plan.recommend(cardMetadata, { overflow });
     // No room anywhere the card may go. An object, not null: every caller reads
     // .compartment_id straight off the result, so null made a full binder a 500
     // (this was { full: true } until d0ee430). The caller leaves the card unsorted
@@ -349,6 +359,8 @@ async function tileMembers(dbClient, userId, entry, raw) {
 }
 
 module.exports = {
+  LOCATION_TYPES,
+  MAX_COMPARTMENTS,
   defaultCompartmentPlan,
   checkedOutAllocation,
   placeCopies,
