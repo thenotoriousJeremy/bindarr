@@ -7,7 +7,8 @@
 // less often, down to four times a day.
 //
 // One timer, set for whoever is due first, and none at all while nobody has a friend
-// elsewhere. The plan is in memory: a restart calls everybody within the first minute.
+// elsewhere. The plan is in memory: a restart calls everybody within the first minute, or
+// at five a second where that would be more.
 'use strict';
 
 const db = require('../db');
@@ -26,6 +27,7 @@ const LOOKED_MS = 2 * MINUTE;        // which they are for this long after their
 const THEIR_TURN_MS = 8 * MINUTE;    // more than their longest wait, so they stay the one who calls
 const BACK_OFF = [1, 2, 5, 15, 60, 180, 360].map(minutes => minutes * MINUTE);
 const AT_ONCE = 4;
+const START_EACH_MS = 200;
 
 const plan = new Map();   // friend_links.id -> { userId, next, failures, busy, again }
 let timer = null;
@@ -142,9 +144,10 @@ async function start() {
   const rows = await db.all(
     `SELECT l.id, l.user_id FROM friend_links l JOIN friend_profiles p ON p.user_id = l.user_id AND p.enabled = 1 WHERE ${CALLABLE}`
   );
+  const spread = Math.max(MINUTE, rows.length * START_EACH_MS);
   for (const row of rows) {
     if (!plan.has(row.id)) {
-      plan.set(row.id, { userId: row.user_id, next: Date.now() + Math.random() * MINUTE, failures: 0, busy: false, again: false });
+      plan.set(row.id, { userId: row.user_id, next: Date.now() + Math.random() * spread, failures: 0, busy: false, again: false });
     }
   }
   arm();

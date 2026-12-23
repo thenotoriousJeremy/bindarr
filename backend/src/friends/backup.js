@@ -15,6 +15,7 @@ const keys = require('./keys');
 const { cleanAddress, ownAddress } = require('./address');
 const { KEEP_MS, cleanName, cleanNote, isPostId, postOfFriend } = require('./cards');
 const { deliverTo } = require('./delivery');
+const { KEY: FOLLOW_KEY, restoreFollow } = require('./follow');
 const { MAX_FRIENDS } = require('./links');
 const { gamesOf, isLogId, lastEventId, newLogId, profileOf } = require('./profile');
 const { opensOf } = require('./shelf');
@@ -31,7 +32,7 @@ async function dump(userId, now = Date.now()) {
   // one of them has not answered means nothing there.
   const address = await ownAddress();
   const links = await db.all(
-    `SELECT * FROM friend_links WHERE user_id = ? AND (status IN ('friends', 'blocked') OR (status = 'asked' AND local_user_id IS NULL)) ORDER BY id`,
+    `SELECT * FROM friend_links WHERE user_id = ? AND (status IN ('friends', 'blocked', 'following') OR (status = 'asked' AND local_user_id IS NULL)) ORDER BY id`,
     [userId]
   );
   const posts = await db.all(
@@ -70,6 +71,7 @@ const amount = (value) => {
 async function restoreLinks(userId, links, ownKey, now) {
   let friends = 0;
   for (const link of (Array.isArray(links) ? links : []).slice(0, MAX_FRIENDS * 2)) {
+    if (link && link.status === 'following' && link.public_key === FOLLOW_KEY) await restoreFollow(userId, now);
     if (!link || !keys.isKey(link.public_key) || link.public_key === ownKey) continue;
     if (!['asked', 'friends', 'blocked'].includes(link.status)) continue;
     const since = Number(link.created_at);
@@ -149,7 +151,7 @@ async function restore(userId, saved, now = Date.now()) {
   if (own && own.public_key === profile.public_key) return {};
   if (await db.get(`SELECT 1 FROM friend_profiles WHERE public_key = ?`, [profile.public_key])) return {};
   if (own) {
-    if (await db.get(`SELECT 1 FROM friend_links WHERE user_id = ? AND status <> 'leaving'`, [userId])) return { friends_kept: true };
+    if (await db.get(`SELECT 1 FROM friend_links WHERE user_id = ? AND status NOT IN ('leaving', 'following')`, [userId])) return { friends_kept: true };
     await db.run(`DELETE FROM friend_posts WHERE user_id = ?`, [userId]);
     await db.run(`DELETE FROM friend_links WHERE user_id = ?`, [userId]);
     await db.run(`DELETE FROM friend_invites WHERE user_id = ?`, [userId]);

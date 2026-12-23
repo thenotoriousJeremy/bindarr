@@ -5,7 +5,10 @@
 const db = require('../db');
 const contact = require('./contact');
 
-const MAX_FRIENDS = 500;
+// Enough for anybody, and what one server can keep calling: a thousand friends elsewhere
+// are three or four calls a second. What goes with it is the size of the key cache
+// (friends/keys.js) and how often one address may call here (middleware/auth.js).
+const MAX_FRIENDS = 1024;
 
 // Told whose friends changed, so that calls to them can be planned again
 // (friends/sync.js), and which of them to call soon. It reads the rows later, once
@@ -17,7 +20,9 @@ const changed = (userId, soon = null) => listener(userId, soon);
 const linkTo = (userId, publicKey) => db.get(
   `SELECT * FROM friend_links WHERE user_id = ? AND public_key = ?`, [userId, publicKey]
 );
-const ownLink = (userId, id) => db.get(`SELECT * FROM friend_links WHERE id = ? AND user_id = ?`, [id, userId]);
+// One of an account's friends, by the number the page knows them by. Somebody it only
+// follows is none (friends/follow.js).
+const ownLink = (userId, id) => db.get(`SELECT * FROM friend_links WHERE id = ? AND user_id = ? AND status <> 'following'`, [id, userId]);
 
 async function hasRoom(userId) {
   const { n } = await db.get(`SELECT COUNT(*) AS n FROM friend_links WHERE user_id = ? AND status IN ('asked', 'friends')`, [userId]);

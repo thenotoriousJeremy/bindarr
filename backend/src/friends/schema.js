@@ -54,6 +54,7 @@ const STATEMENTS = [
   //                  friends
   //                  blocked  they are told nothing, and look unknown to us
   //                  leaving  I removed them; kept until their server has been told
+  //                  following  no friend: public posts this account reads (friends/follow.js)
   //   secret         the one-time secret from their friend code, until they answer
   //   log_id, seq    how far this account has read the friend's changes
   //   acked          how far the friend has read ours
@@ -68,7 +69,7 @@ const STATEMENTS = [
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     public_key TEXT NOT NULL,
     local_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-    status TEXT NOT NULL CHECK (status IN ('asked', 'asking', 'friends', 'blocked', 'leaving')),
+    status TEXT NOT NULL CHECK (status IN ('asked', 'asking', 'friends', 'blocked', 'leaving', 'following')),
     name TEXT NOT NULL,
     nickname TEXT,
     address TEXT,
@@ -255,6 +256,27 @@ const STATEMENTS = [
   )`,
 ];
 
+// A table made before 'following' was a status refuses it. SQLite cannot change a CHECK, and
+// making the table anew would mean the same for everything that refers to it. Its text can
+// be changed where it is kept, which SQLite's documentation allows for a constraint that
+// every row there already meets (lang_altertable.html, section 7).
+async function allowFollowing() {
+  const { sql } = await db.get(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'friend_links'`);
+  if (sql.includes("'following'")) return;
+  await db.withTransaction(async () => {
+    await db.run('PRAGMA writable_schema = ON');
+    try {
+      await db.run(
+        `UPDATE sqlite_master SET sql = replace(sql, '''leaving'')', '''leaving'', ''following'')') WHERE type = 'table' AND name = 'friend_links'`
+      );
+      const { schema_version: version } = await db.get('PRAGMA schema_version');
+      await db.run(`PRAGMA schema_version = ${version + 1}`);
+    } finally {
+      await db.run('PRAGMA writable_schema = RESET');   // and read it again
+    }
+  });
+}
+
 // Called by initDb. Through db/connection rather than db.js, which is still
 // loading while its migrations module is.
 async function ensureFriendTables() {
@@ -264,6 +286,7 @@ async function ensureFriendTables() {
     const has = (await db.all(`PRAGMA table_info(${table})`)).some(c => c.name === column);
     if (!has) await db.run(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
   }
+  await allowFollowing();
 }
 
 module.exports = { ensureFriendTables };

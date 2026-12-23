@@ -16,6 +16,7 @@ const { mine, visit } = require('../friends/visit');
 const sync = require('../friends/sync');
 const { mode, ownAddress } = require('../friends/address');
 const { cleanName, cleanText } = require('../friends/cards');
+const follow = require('../friends/follow');
 const { changed, ownLink } = require('../friends/links');
 const { answersAt } = require('../friends/transport');
 const { refreshWants } = require('../friends/wants');
@@ -77,7 +78,7 @@ async function overview(userId) {
   if (!profile || !profile.enabled) {
     // Off, or just arrived with a backup: how many friends are waiting for it to be on.
     const known = profile && await db.get(`SELECT COUNT(*) AS n FROM friend_links WHERE user_id = ? AND status = 'friends'`, [userId]);
-    return { mode: mode(), address, profile: profile ? settingsOf(profile) : null, known: known ? known.n : 0 };
+    return { mode: mode(), address, profile: profile ? settingsOf(profile) : null, known: known ? known.n : 0, follow: await follow.state(userId) };
   }
   await composer.compose(userId);   // cards added a moment ago are waiting to be posted too
   const [friends, waiting, invites] = [
@@ -86,7 +87,7 @@ async function overview(userId) {
     await db.get(`SELECT COUNT(*) AS open FROM friend_invites WHERE user_id = ? AND expires_at > ?`, [userId, Date.now()]),
   ];
   return {
-    mode: mode(), address, profile: settingsOf(profile), friends, waiting, invites: invites.open,
+    mode: mode(), address, profile: settingsOf(profile), friends, waiting, invites: invites.open, follow: await follow.state(userId),
     ...(profile.carries ? { holding: await mail.holding(userId) } : {}),
   };
 }
@@ -193,6 +194,15 @@ router.put('/people/:id', route(async (req) => {
 }));
 
 router.delete('/people/:id', route((req) => people.remove(req.user.id, idOf(req.params.id))));
+
+// Seeing what Jeremy, who makes Bindarr, posts: one way, from a public file.
+router.post('/follow', friendCallLimiter, route(async (req) => {
+  await people.profileOn(req.user.id);
+  if (!follow.available()) throw new Refused('Following is turned off here.', 403, 'follow_off');
+  await follow.follow(req.user.id);
+  return follow.state(req.user.id);
+}));
+router.delete('/follow', route((req) => follow.unfollow(req.user.id)));
 
 // Looking at what a friend has opened to friends, or at one's own the same way. In a query
 // string: { view: 'shelves' | 'cards' | 'box', of, q, game, sort, box, from }.

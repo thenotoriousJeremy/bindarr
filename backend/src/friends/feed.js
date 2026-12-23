@@ -31,11 +31,12 @@ function cursorOf(raw) {
 }
 
 async function namesFor(userId) {
-  const links = await db.all(`SELECT id, public_key, name, nickname FROM friend_links WHERE user_id = ?`, [userId]);
+  const links = await db.all(`SELECT id, public_key, name, nickname, status FROM friend_links WHERE user_id = ?`, [userId]);
   const name = (link) => link.nickname || link.name;
   return {
     byId: new Map(links.map(link => [link.id, name(link)])),
     byKey: new Map(links.map(link => [link.public_key, name(link)])),
+    followed: new Set(links.filter(link => link.status === 'following').map(link => link.id)),
   };
 }
 
@@ -66,6 +67,7 @@ const present = (post, names, reacted, { whole = false } = {}) => {
   return {
     id: post.post, at: post.at, mine: post.link_id === null, friend: post.link_id,
     name: post.link_id === null ? null : names.byId.get(post.link_id) || null,
+    ...(names.followed.has(post.link_id) ? { followed: true } : {}),
     unread: !post.seen, ...head, ...(box ? { box: whole ? { ...named, pages } : named } : {}), wants: parsed(post.wants, []), ...reacted,
   };
 };

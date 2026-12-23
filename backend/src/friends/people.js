@@ -272,7 +272,7 @@ function shown(link) {
 }
 
 const listFor = async (userId) => (await db.all(
-  `SELECT * FROM friend_links WHERE user_id = ? AND status <> 'leaving' ORDER BY COALESCE(nickname, name) COLLATE NOCASE, id`, [userId]
+  `SELECT * FROM friend_links WHERE user_id = ? AND status NOT IN ('leaving', 'following') ORDER BY COALESCE(nickname, name) COLLATE NOCASE, id`, [userId]
 )).map(shown);
 
 module.exports = { Refused, profileOn, ask, accept, invite, cancelInvites, useCode, remove, block, edit, directory, listFor, shown };
