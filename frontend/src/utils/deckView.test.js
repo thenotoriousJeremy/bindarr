@@ -14,8 +14,8 @@ test('where a deck stands', () => {
 
 test('decks are found, filtered and sorted', () => {
   const decks = [
-    { id: 1, name: 'Burn', game: 'mtg', format: 'Modern', total_cards: 60, target_size: 60, created_at: '2026-01-01' },
-    { id: 2, name: 'Angels', description: 'burn them all', game: 'mtg', format: 'Modern', total_cards: 10, target_size: 60, created_at: '2026-01-02' },
+    { id: 1, name: 'Burn', game: 'mtg', format: 'Modern', total_cards: 60, target_size: 60, short_count: 0, created_at: '2026-01-01' },
+    { id: 2, name: 'Angels', description: 'burn them all', game: 'mtg', format: 'Modern', total_cards: 10, target_size: 60, short_count: 0, created_at: '2026-01-02' },
   ];
   const ids = (find) => decksShown(decks, find).map(d => d.id);
   assert.deepEqual(ids(), [2, 1]);
