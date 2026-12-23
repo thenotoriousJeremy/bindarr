@@ -29,6 +29,22 @@ class DeckAllocationError extends Refusal {
   get body() { return { ...super.body, details: this.details }; }
 }
 
+// The user's copies as the plan reads them, in the order they are handed out.
+const COPIES = `
+    SELECT c.id AS entry_id, c.card_id, c.quantity, c.position, c.location_id, c.compartment_id,
+           cc.name, cc.printed_name, cc.oracle_id, cc.set_name, cc.number, cc.game,
+           l.name AS location_name, l.type AS location_type,
+           cp.label AS compartment_label, cp.idx AS compartment_idx,
+           hd.id AS held_by, hd.name AS held_by_name, a.card_id AS held_for, a.quantity AS held_qty
+    FROM collection c
+    JOIN card_cache cc ON cc.id = c.card_id
+    LEFT JOIN locations l ON l.id = c.location_id
+    LEFT JOIN compartments cp ON cp.id = c.compartment_id
+    LEFT JOIN deck_allocations a ON a.entry_id = c.id
+    LEFT JOIN decks hd ON hd.id = a.deck_id AND hd.checked_out = 1
+    WHERE c.user_id = ? AND c.list_type = 'collection' AND c.quantity > 0`;
+const IN_PULL_ORDER = 'ORDER BY (c.location_id IS NOT NULL) DESC, c.added_at DESC, c.id DESC';
+
 async function loadDeckState(deck, userId) {
   const rules = await loadRules();
   const game = deck.game || 'pokemon';
@@ -50,18 +66,7 @@ async function loadDeckState(deck, userId) {
   // deck holds it. Without any-printing that is the deck's own printings; with it,
   // also anything sharing a name or oracle id, which sameCard then narrows.
   const copies = await db.all(`
-    SELECT c.id AS entry_id, c.card_id, c.quantity, c.position, c.location_id, c.compartment_id,
-           cc.name, cc.printed_name, cc.oracle_id, cc.set_name, cc.number,
-           l.name AS location_name, l.type AS location_type,
-           cp.label AS compartment_label, cp.idx AS compartment_idx,
-           hd.id AS held_by, hd.name AS held_by_name, a.card_id AS held_for, a.quantity AS held_qty
-    FROM collection c
-    JOIN card_cache cc ON cc.id = c.card_id
-    LEFT JOIN locations l ON l.id = c.location_id
-    LEFT JOIN compartments cp ON cp.id = c.compartment_id
-    LEFT JOIN deck_allocations a ON a.entry_id = c.id
-    LEFT JOIN decks hd ON hd.id = a.deck_id AND hd.checked_out = 1
-    WHERE c.user_id = ? AND c.list_type = 'collection' AND c.quantity > 0
+    ${COPIES}
       AND (
         c.card_id IN (SELECT card_id FROM deck_cards WHERE deck_id = ?)
         OR (? = 1 AND cc.game = ? AND (
@@ -70,7 +75,7 @@ async function loadDeckState(deck, userId) {
                               WHERE d2.deck_id = ? AND dcc.oracle_id IS NOT NULL)
         ))
       )
-    ORDER BY (c.location_id IS NOT NULL) DESC, c.added_at DESC, c.id DESC
+    ${IN_PULL_ORDER}
   `, [userId, deck.id, anyPrinting ? 1 : 0, game, deck.id, deck.id]);
 
   const matches = (card, copy) => rules.sameCard(card, copy, game, anyPrinting);
@@ -140,6 +145,66 @@ async function deckAvailability(deck, userId) {
   return new Map(plan.map(p => [p.card.card_id, p]));
 }
 
+// deckAvailability for many decks at once, in one read of the collection: the deck
+// list's, and a pasted list's before it is a deck. Each of `decks` comes with its
+// `cards` as loadDeckState reads them ({ card_id, quantity, name, printed_name,
+// oracle_id }). Returns deck id -> the plan, one entry per card.
+async function planDecks(decks, userId) {
+  const rules = await loadRules();
+  const gameOf = (deck) => deck.game || 'pokemon';
+  const anyOf = (deck) => !!deck.any_printing && rules.supportsAnyPrinting(gameOf(deck));
+  const ids = new Set();
+  const names = new Set();
+  const oracles = new Set();
+  for (const deck of decks) {
+    for (const card of deck.cards) {
+      ids.add(card.card_id);
+      if (!anyOf(deck)) continue;
+      names.add(card.name);
+      if (card.oracle_id) oracles.add(card.oracle_id);
+    }
+  }
+  const copies = ids.size ? await db.all(`
+    ${COPIES}
+      AND (c.card_id IN (SELECT value FROM json_each(?))
+        OR cc.name IN (SELECT value FROM json_each(?))
+        OR cc.oracle_id IN (SELECT value FROM json_each(?)))
+    ${IN_PULL_ORDER}
+  `, [userId, ...[ids, names, oracles].map(set => JSON.stringify([...set]))]) : [];
+
+  // Where each copy is in that order, by everything a card can find it under.
+  const index = new Map();
+  const file = (key, at) => (index.get(key) || index.set(key, []).get(key)).push(at);
+  copies.forEach((copy, at) => {
+    file(`id ${copy.card_id}`, at);
+    file(`name ${copy.game} ${copy.name}`, at);
+    if (copy.oracle_id) file(`oracle ${copy.game} ${copy.oracle_id}`, at);
+  });
+
+  return new Map(decks.map((deck) => {
+    const game = gameOf(deck);
+    const anyPrinting = anyOf(deck);
+    const found = new Set();
+    const add = (key) => (index.get(key) || []).forEach(at => found.add(at));
+    for (const card of deck.cards) {
+      add(`id ${card.card_id}`);
+      if (!anyPrinting) continue;
+      add(`name ${game} ${card.name}`);
+      if (card.oracle_id) add(`oracle ${game} ${card.oracle_id}`);
+    }
+    const checkedOut = !!deck.checked_out;
+    return [deck.id, planDeck({
+      cards: deck.cards,
+      copies: [...found].sort((a, b) => a - b).map(at => copies[at]),
+      matches: (card, copy) => rules.sameCard(card, copy, game, anyPrinting),
+      anyPrinting,
+      deckId: deck.id,
+      keepHeld: checkedOut,
+      topUp: !checkedOut,
+    })];
+  }));
+}
+
 // The pull list: where to find each card, and how many are missing.
 function locationsFor(entries) {
   return [...entries.values()].map(p => ({
@@ -203,7 +268,8 @@ const shortfall = (plan) => plan
 // which holds the connection until it settles (db.withTransaction), so a second
 // checkout racing for the same copies sees them taken and fails cleanly instead of
 // both decks counting the same cards.
-function checkoutDeck(deckId, userId) {
+// `partial` takes out what there is of a deck that is short, and nothing more.
+function checkoutDeck(deckId, userId, { partial = false } = {}) {
   return db.withTransaction(async () => {
     const deck = await db.get(`SELECT * FROM decks WHERE id = ? AND user_id = ?`, [deckId, userId]);
     if (!deck) throw new DeckAllocationError(404, 'Deck not found or unauthorized');
@@ -211,7 +277,7 @@ function checkoutDeck(deckId, userId) {
 
     const state = await loadDeckState(deck, userId);
     const plan = planDeck({ ...state, deckId: deck.id, keepHeld: false, topUp: true });
-    const missing = shortfall(plan);
+    const missing = partial ? [] : shortfall(plan);
     if (missing.length) {
       throw new DeckAllocationError(400, 'Not enough cards available to check out this deck.', missing, 'deck_not_enough_cards');
     }
@@ -269,6 +335,7 @@ function syncDeckAllocation(deckId, userId) {
 module.exports = {
   DeckAllocationError,
   planDeck,
+  planDecks,
   deckAvailability,
   locationsFor,
   claimCopies,

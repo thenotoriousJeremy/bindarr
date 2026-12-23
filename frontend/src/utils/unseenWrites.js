@@ -19,6 +19,7 @@ const READ_ONLY_WRITES = [
   /^\/api\/auth\//,
   /^\/api\/scan-match(\/|$)/,
   /^\/api\/collection\/lookup$/,
+  /^\/api\/decks\/preview$/,
   /^\/api\/locations\/[^/]+\/recommend(-batch)?$/,
   /^\/api\/export(\/|$)/,
   /^\/api\/import$/,

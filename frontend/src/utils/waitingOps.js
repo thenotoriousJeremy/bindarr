@@ -72,7 +72,7 @@ export function readChange(method, url, body, newId) {
   if (deck && !deck[2] && how === 'POST') {
     const quantity = Number(sent.quantity ?? 1);
     if (typeof sent.card_id !== 'string' || !isCount(quantity, 9999)) return null;
-    return { do: 'deck', deck: Number(deck[1]), card: sent.card_id, board: sent.board === 'side' ? 'side' : 'main', quantity };
+    return { do: 'deck', deck: Number(deck[1]), card: sent.card_id, board: sent.board === 'side' ? 'side' : 'main', quantity, ...(sent.allow_missing ? { allowMissing: true } : {}) };
   }
   if (deck && deck[2] && how === 'DELETE') {
     return { do: 'deck', deck: Number(deck[1]), card: decodeURIComponent(deck[2]), board: query === 'board=side' ? 'side' : 'main', quantity: 0 };
@@ -107,7 +107,7 @@ export function requestFor(change) {
     case 'bulk': return ['POST', '/api/collection/bulk', { entry_ids: change.ids, action: change.action, value: change.value }];
     case 'edit': return ['POST', '/api/collection/edit', { entry_ids: change.ids, changes: change.changes, ...(change.count ? { count: change.count } : {}) }];
     case 'deck': return change.quantity
-      ? ['POST', `/api/decks/${change.deck}/cards`, { card_id: change.card, quantity: change.quantity, board: change.board }]
+      ? ['POST', `/api/decks/${change.deck}/cards`, { card_id: change.card, quantity: change.quantity, board: change.board, ...(change.allowMissing ? { allow_missing: true } : {}) }]
       : ['DELETE', `/api/decks/${change.deck}/cards/${encodeURIComponent(change.card)}${change.board === 'side' ? '?board=side' : ''}`];
     case 'want': return ['POST', '/api/lists/default/items', { card_ids: change.cards }];
     case 'unwant': return ['DELETE', `/api/lists/default/items/${encodeURIComponent(change.card)}`];
