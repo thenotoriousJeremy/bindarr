@@ -2,7 +2,8 @@ import { useState, useRef, useEffect } from 'react';
 import { requestDetect, stopDetect, smoothQuad, meanCornerDrift, DETECT_W } from '../../utils/cardDetector';
 import { shouldCapture, shouldRearm, nextChangedFrames, autoStatusKey } from '../../utils/autoCapture';
 import { createLiveValue } from '../../utils/liveValue';
-import { DETECT_INTERVAL_MS, DETECT_IDLE_MS, STEADY_DRIFT, STEADY_FRAMES_NEEDED, MIN_FILL } from './scanConstants';
+import { createFramePacer } from '../../utils/framePacer';
+import { STEADY_DRIFT, STEADY_FRAMES_NEEDED, MIN_FILL } from './scanConstants';
 
 // The live detection loop and the auto-capture decision it drives, moved out of
 // CameraScanner unchanged (utils/autoCapture.js and cardSignature.js still hold
@@ -166,16 +167,15 @@ export function useScanPipeline({
   // sleeve edge or nothing at all. This closes that loop.
   //
   // The cost model is the entire design, because the first attempt at this froze
-  // the app. Per update it does exactly one canvas draw and one async encode:
+  // the app. Per update the main thread does one canvas draw and hands the frame
+  // over (its pixels to the worker, or a small JPEG to the app's native detector);
+  // the detection itself runs elsewhere:
   //   · ONE canvas, reused (allocating per frame exhausts mobile canvas memory,
   //     after which new canvases come back blank rather than failing)
-  //   · toBlob, not toDataURL — the latter is a SYNCHRONOUS JPEG encode
-  //   · no getImageData anywhere — each call is a GPU readback
-  //   · self-pacing: the next request is scheduled after the last one lands, so a
-  //     slow phone or a slow network stretches the interval instead of queueing
+  //   · self-pacing: the next frame is taken after the last one is answered, so a
+  //     slow phone stretches the interval instead of queueing
   //   · kept running while a real scan's request is in flight, so a card lifted
-  //     during it still re-arms auto-scan (see tick)
-  // Roughly 1.5 requests/second of small JPEGs, and nothing synchronous.
+  //     during it still re-arms auto-scan (see takeFrame)
   // Runs whenever the camera is on AND something needs it: the outline to draw,
   // or auto-scan to decide when to fire. Gating it on the outline alone meant
   // hiding the outline silently disabled auto-scan, since the detector is what
@@ -187,26 +187,13 @@ export function useScanPipeline({
     if (!cameraActive || !autoScan) { setDetectQuad(null); setAutoState(null); return; }
     refreshAutoState();
     let stopped = false;
-    let timer;
-    let cancelFrame = null;
-    const schedule = (ms) => { if (!stopped) { clearTimeout(timer); timer = setTimeout(tick, ms); } };
-    // After a result, wait for the camera's NEXT frame rather than a fixed delay:
-    // a frame is never detected twice and none sits waiting on a timer. The
-    // timeout is a guard for a video that stops presenting frames.
-    const scheduleFrame = () => {
-      const v = videoRef.current;
-      if (stopped || !v?.requestVideoFrameCallback) { schedule(DETECT_INTERVAL_MS); return; }
-      const id = v.requestVideoFrameCallback(() => tick());
-      cancelFrame = () => v.cancelVideoFrameCallback(id);
-      schedule(500);
-    };
 
     // Applied when the worker answers, not when the frame was submitted.
     const onDetectResult = (found) => {
       if (stopped) return;
       // The pacing lives here, not after the submit: one frame in flight, and the
       // next grabbed only once this one has landed.
-      scheduleFrame();
+      pacer.answered();
       // Say so, once, when the neural detector could not be loaded and the
       // contour fallback is carrying the outline. Silent degradation here looks
       // exactly like "the scanner got worse for no reason".
@@ -285,11 +272,9 @@ export function useScanPipeline({
       tryAutoCapture();
     };
 
-    const tick = () => {
-      if (stopped) return;
-      clearTimeout(timer);
-      cancelFrame?.();
-      cancelFrame = null;
+    // Hands what the camera shows now to the detector. False: there was nothing to hand
+    // over or nobody to take it, so nothing will call back.
+    const takeFrame = () => {
       try {
         const guideElement = document.querySelector('.scan-card-guide');
         // Skip before the video has a frame to copy: videoWidth is set at
@@ -309,20 +294,21 @@ export function useScanPipeline({
           // Fire-and-forget: the worker answers on its own schedule and a frame
           // is skipped rather than queued while one is in flight. Queueing would
           // only produce results describing a scene that has already moved.
+          const at = performance.now();
           if (c && requestDetect(c, onDetectResult)) {
-            detectStart.current = performance.now();
-            return;   // onDetectResult schedules the next one
+            detectStart.current = at;   // handing the frame over counts as well
+            return true;
           }
         }
       } catch {
-        // A dropped preview frame is not worth surfacing; the next tick retries.
+        // A dropped preview frame is not worth surfacing; the next look retries.
         if (!stopped) setDetectQuad(q => q && null);
       }
-      // Nothing was submitted, so nothing will call back. Idle poll.
-      schedule(DETECT_IDLE_MS);
+      return false;
     };
-    timer = setTimeout(tick, 400);   // let the camera settle before the first look
-    return () => { stopped = true; clearTimeout(timer); cancelFrame?.(); stopDetect(); };
+    const pacer = createFramePacer(() => videoRef.current, takeFrame);
+    pacer.lookIn(400);   // let the camera settle before the first look
+    return () => { stopped = true; pacer.stop(); stopDetect(); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraActive, autoScan]);
 

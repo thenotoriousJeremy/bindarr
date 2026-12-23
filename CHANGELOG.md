@@ -6,6 +6,9 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+### Fixed
+- **The scanner reads the camera faster, most of all in the Android app**, where it was slower than in the phone's browser. After each look it waited for the camera's next picture, even with a newer one already there, so a little more work cost a whole picture. In the app each picture also waited until the page had nothing else to do.
+
 ## [2.0.1] - 2026-12-23
 
 ### Added
