@@ -1,9 +1,9 @@
 // Reading the feed, and what a reader can do to a post in it.
 //
-// A page is three queries however many friends and posts there are (and the first one a
-// fourth, for its newest post): one index range of friend_inbox joined with the posts it
-// names, the account's friends for their names, and the reactions to that page. The full
-// card list of a post is only read when somebody opens it.
+// A page is three queries however many friends and posts there are (and the first one two
+// more, for what is new): one index range of friend_inbox joined with the posts it names,
+// the account's friends for their names, and the reactions to that page. The full card list
+// of a post is only read when somebody opens it.
 'use strict';
 
 const db = require('../db');
@@ -15,6 +15,7 @@ const { Refused } = require('./people');
 const wants = require('./wants');
 
 const PAGE = 20;
+const NEW_REACTIONS = 200;
 const holes = (list) => list.map(() => '?').join(',');
 const parsed = (json, otherwise) => { try { return json ? JSON.parse(json) : otherwise; } catch { return otherwise; } };
 
@@ -70,6 +71,25 @@ const newestUnseen = async (userId) => (await db.get(
   `SELECT MAX(post) AS post FROM friend_inbox WHERE user_id = ? AND seen = 0 AND hidden = 0`, [userId]
 )).post;
 
+// The account's own posts with reactions it has not seen yet, the latest first, and the time
+// of the newest of those, for markSeen. The posts can be on any page by now, which is why
+// the first one lists them.
+async function newlyReacted(userId, names) {
+  const rows = await db.all(
+    `SELECT r.who, r.reaction, r.at AS reacted_at, p.id AS post, p.at, p.head
+       FROM friend_reactions r JOIN friend_posts p ON p.id = r.post
+      WHERE r.news_for = ? AND r.reaction IS NOT NULL ORDER BY r.at DESC LIMIT ${NEW_REACTIONS}`,
+    [userId]
+  );
+  const posts = new Map();
+  for (const { who, reaction, post, at, head } of rows) {
+    if (!names.byKey.has(who)) continue;
+    if (!posts.has(post)) posts.set(post, present({ post, at, head, link_id: null, seen: 1 }, names, { reaction: null, reactions: [] }));
+    posts.get(post).reactions.push({ name: names.byKey.get(who), reaction });
+  }
+  return { reacted: [...posts.values()], newest_reaction: rows.length ? rows[0].reacted_at : null };
+}
+
 async function page(userId, { filter = 'all', friend = null, before = null } = {}) {
   const [at, id] = cursorOf(before);
   // A friend's own page has an index that starts with the friend.
@@ -89,7 +109,7 @@ async function page(userId, { filter = 'all', friend = null, before = null } = {
   return {
     posts: posts.map(post => present(post, names, reacted.get(post.post))),
     next: more ? `${last.place}.${last.post}` : null,
-    ...(before || friend || SOME.has(filter) ? {} : { newest: await newestUnseen(userId) }),
+    ...(before || friend || SOME.has(filter) ? {} : { newest: await newestUnseen(userId), ...(await newlyReacted(userId, names)) }),
   };
 }
 
@@ -143,10 +163,16 @@ async function react(userId, id, reaction) {
     const profile = await profileOf(userId);
     if (!profile || !profile.enabled) throw new Refused('Turn on Friends first.', 409, 'friends_off');
     const elsewhere = found.local_user_id === null;
+    // News to its author, unless they muted this account. On another server that is for the
+    // author's side to say, when it arrives (friends/messages.js).
+    const theirs = !elsewhere && await db.get(
+      `SELECT muted FROM friend_links WHERE user_id = ? AND public_key = ?`, [found.local_user_id, profile.public_key]
+    );
     await db.run(
-      `INSERT INTO friend_reactions (post, who, user_id, link_id, reaction, seq, at) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO friend_reactions (post, who, user_id, link_id, reaction, seq, at, news_for) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(post, who) DO UPDATE SET reaction = excluded.reaction, seq = excluded.seq, at = excluded.at`,
-      [id, profile.public_key, userId, elsewhere ? found.link_id : null, reaction, elsewhere ? await nextSeq(userId) : null, Date.now()]
+      [id, profile.public_key, userId, elsewhere ? found.link_id : null, reaction, elsewhere ? await nextSeq(userId) : null, Date.now(),
+        theirs && !theirs.muted ? found.local_user_id : null]
     );
     return found;
   });
@@ -179,22 +205,27 @@ const reports = async () => (await db.all(
 
 const dropReport = async (id) => (await db.run(`DELETE FROM friend_reports WHERE id = ?`, [id])).changes > 0;
 
-// `upTo` is the newest post there was when the reader's page was made (page() above), so one
-// that arrived while they were reading stays unread. All of them up to it, on that page or
-// not: nobody scrolls through two hundred posts to clear a number on a tab.
-const markSeen = (userId, upTo) => db.run(
-  `UPDATE friend_inbox SET seen = 1 WHERE user_id = ? AND seen = 0 AND hidden = 0 AND post <= ?`, [userId, upTo]
-);
+// `upTo` is the newest post there was when the reader's page was made (page() above), and
+// `reactedTo` the time of the newest reaction, so what arrived while they were reading stays
+// new. All of it up to there, on that page or not: nobody scrolls through two hundred posts
+// to clear a number on a tab.
+async function markSeen(userId, upTo, reactedTo) {
+  if (upTo) await db.run(`UPDATE friend_inbox SET seen = 1 WHERE user_id = ? AND seen = 0 AND hidden = 0 AND post <= ?`, [userId, upTo]);
+  if (reactedTo) {
+    await db.run(`UPDATE friend_reactions SET news_for = NULL WHERE news_for = ? AND reaction IS NOT NULL AND at <= ?`, [userId, reactedTo]);
+  }
+}
 
-// For the number on the tab: four index lookups, and no post is read. Nothing counts while
+// For the number on the tab: five index lookups, and no post is read. Nothing counts while
 // Friends is off for the account.
 async function summary(userId) {
   const { on, ...counts } = await db.get(
     `SELECT (SELECT enabled FROM friend_profiles WHERE user_id = ?) AS "on",
             (SELECT COUNT(*) FROM friend_inbox WHERE user_id = ? AND seen = 0 AND hidden = 0) AS unread,
             (SELECT COUNT(*) FROM friend_links WHERE user_id = ? AND status = 'asking') AS requests,
-            (SELECT COUNT(*) FROM friend_posts WHERE user_id = ? AND state IN ('open', 'held') AND state = 'held') AS held`,
-    [userId, userId, userId, userId]
+            (SELECT COUNT(*) FROM friend_posts WHERE user_id = ? AND state IN ('open', 'held') AND state = 'held') AS held,
+            (SELECT COUNT(*) FROM friend_reactions WHERE news_for = ? AND reaction IS NOT NULL) AS reactions`,
+    [userId, userId, userId, userId, userId]
   );
   return on ? { on: true, ...counts } : { on: false };
 }

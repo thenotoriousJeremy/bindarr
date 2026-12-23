@@ -218,6 +218,11 @@ button.friend-cards-box:hover .friend-cards-all { text-decoration: underline; }
 .friend-reacted { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0; padding: 0; list-style: none; font-size: 0.88rem; color: var(--text-secondary); }
 .friend-older { align-self: center; }
 
+/* New reactions, over the feed: who, and to which post. */
+.friend-post > .friend-group { margin: 0; }
+.friend-news { display: flex; flex-direction: column; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.friend-news .friend-reacted { color: var(--text-primary); }
+
 .friend-post :focus-visible,
 .friend-dialog :focus-visible,
 .friends-page .friend-row :focus-visible,

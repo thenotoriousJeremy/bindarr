@@ -126,12 +126,18 @@ async function main() {
   await until('Alice\'s post reaches Bob', async () => (await feedOf(bob)).includes('Alice: alice\'s card'));
   assert.strictEqual((await bob('GET', '/friends/summary')).unread, 1);
   const { posts: [post], newest } = await bob('GET', '/friends/feed');
-  assert.deepStrictEqual(await bob('POST', '/friends/seen', { up_to: newest }), { mode: 'on', on: true, unread: 0, requests: 0, held: 0 });
+  assert.deepStrictEqual(await bob('POST', '/friends/seen', { up_to: newest }), { mode: 'on', on: true, unread: 0, requests: 0, held: 0, reactions: 0 });
   assert.strictEqual((await bob('GET', '/friends/feed')).newest, null, 'nothing left to mark');
   const opened = JSON.stringify(await bob('GET', `/friends/posts/${post.id}`));
   assert.ok(!opened.includes('77.77') && !opened.includes('private words'));
   await bob('PUT', `/friends/posts/${post.id}/reaction`, { reaction: 'fire' });
-  await until('and his reaction reaches her', async () => (await alice('GET', '/friends/feed')).posts[0].reactions.some(r => r.name === 'Bob' && r.reaction === 'fire'));
+  await until('and his reaction reaches her', async () => (await alice('GET', '/friends/summary')).reactions === 1);
+  const read = await alice('GET', '/friends/feed');
+  assert.deepStrictEqual([read.newest, read.reacted.map(p => p.reactions)], [null, [[{ name: 'Bob', reaction: 'fire' }]]]);
+  assert.deepStrictEqual(read.posts[0].reactions, [{ name: 'Bob', reaction: 'fire' }]);
+  assert.strictEqual((await alice('POST', '/friends/seen', { up_to: 0, reacted_to: read.newest_reaction })).reactions, 0);
+  assert.deepStrictEqual((await alice('GET', '/friends/feed')).reacted, []);
+  await alice('POST', '/friends/seen', { reacted_to: 'x' }, 404);
 
   // --- The phone, and posts between two who cannot call each other ---------------------
   await alice('PUT', '/friends/profile', { carries: true });

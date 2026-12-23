@@ -6,6 +6,7 @@ import { useT } from '../../utils/i18n';
 import { useStableHandlers } from '../../utils/useStableCallback';
 import { useFriendsStatus } from '../../utils/useFriendsStatus';
 import { changePost, clockText, dropPost } from '../../utils/friendsView';
+import NewReactions from './NewReactions';
 import Post, { PostCards } from './Post';
 import PostDialog from './PostDialog';
 import ReportDialog from './ReportDialog';
@@ -119,6 +120,7 @@ export default function Feed({ data, active, who, onWho, act, onBlock, onAdd, sh
           {!friends.length && <button type="button" className="btn btn-primary" onClick={onAdd}><UserPlus size={16} aria-hidden="true" /> {t('friends.add')}</button>}
         </div>
       )}
+      {feed?.reacted?.length > 0 && <NewReactions posts={feed.reacted} onOpen={setOpened} />}
       {posts.map(post => <Post key={post.id} post={post} self={data.profile.name} on={on} />)}
       {feed?.next && (
         <button type="button" className="btn btn-secondary friend-older" disabled={loadingOlder} onClick={() => loadOlder().catch(failed)}>

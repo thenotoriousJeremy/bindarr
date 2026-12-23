@@ -70,6 +70,7 @@ async function testPostsGoThroughAMutualFriend() {
   await right.feed.react(cal.id, id, 'clap');
   await round(all);
   assert.deepStrictEqual((await left.feed.page(amy.id)).posts[0].reactions, [{ name: cal.name, reaction: 'clap' }]);
+  assert.strictEqual((await left.feed.summary(amy.id)).reactions, 1);
   assert.strictEqual(await held(meg), 0, 'nothing is held once it has been picked up');
 }
 

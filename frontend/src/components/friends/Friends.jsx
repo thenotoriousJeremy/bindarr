@@ -29,7 +29,7 @@ const LOOK_AGAIN = [1.5, 1.5, 2, 3, 4, 5];
 
 function Friends({ active = true, user, showToast }) {
   const { t } = useT();
-  const { news, unread, held, requests } = useFriendsStatus();
+  const { news, unread, held, requests, reactions } = useFriendsStatus();
   const { data, error, refetch, mutate } = useApi('/api/friends', undefined, { enabled: active, deps: [news] });
   const [view, setView] = useState('feed');
   const [who, setWho] = useState('');         // whose posts the feed shows
@@ -130,7 +130,7 @@ function Friends({ active = true, user, showToast }) {
   };
   const seePosts = (friend) => { setWho(friend.id); setView('feed'); };
   // How much is waiting in a view that is not open.
-  const waiting = { feed: view === 'feed' ? 0 : unread + held, people: requests, settings: 0 };
+  const waiting = { feed: view === 'feed' ? 0 : unread + held + reactions, people: requests, settings: 0 };
 
   return (
     <div className="friends-page">

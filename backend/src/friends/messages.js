@@ -64,7 +64,7 @@ async function changesSince(profile, link, since, budget = ITEMS_MAX) {
     [profile.user_id, since, Date.now() - KEEP_MS, MAX_POSTS + 1]
   );
   const reactions = await db.all(
-    `SELECT r.seq, p.post_id, r.reaction FROM friend_reactions r JOIN friend_posts p ON p.id = r.post
+    `SELECT r.seq, p.post_id, r.reaction, r.at FROM friend_reactions r JOIN friend_posts p ON p.id = r.post
       WHERE r.link_id = ? AND r.seq > ? ORDER BY r.seq LIMIT ?`,
     [link.id, since, MAX_REACTIONS + 1]
   );
@@ -89,7 +89,7 @@ async function changesSince(profile, link, since, budget = ITEMS_MAX) {
     } else if (row.state === 'gone') {
       if (since > 0) items.push({ k: 'gone', id: row.post_id });   // a new reader never had it
     } else {
-      items.push({ k: 'react', id: row.post_id, r: row.reaction });
+      items.push({ k: 'react', id: row.post_id, r: row.reaction, at: row.at });
     }
   }
   const newest = items.length ? through : 0;
@@ -140,12 +140,13 @@ async function applyItems(profile, link, items, now) {
     } else if (item.k === 'gone' && POST_ID.test(String(item.id || ''))) {
       await db.run(`DELETE FROM friend_posts WHERE link_id = ? AND post_id = ?`, [link.id, item.id]);
     } else if (item.k === 'react' && POST_ID.test(String(item.id || '')) && (item.r === null || REACTIONS.includes(item.r))) {
+      const news = !link.muted && whole(item.at) >= link.news_from - 1000;   // what a post goes by, above
       await db.run(
-        `INSERT INTO friend_reactions (post, who, link_id, reaction, at)
-         SELECT id, ?, ?, ?, ? FROM friend_posts WHERE user_id = ? AND post_id = ? AND link_id IS NULL AND state = 'live'
+        `INSERT INTO friend_reactions (post, who, link_id, reaction, at, news_for)
+         SELECT id, ?, ?, ?, ?, ? FROM friend_posts WHERE user_id = ? AND post_id = ? AND link_id IS NULL AND state = 'live'
          ON CONFLICT(post, who) DO UPDATE SET
            reaction = excluded.reaction, at = excluded.at, link_id = excluded.link_id, user_id = NULL`,
-        [link.public_key, link.id, item.r, now, profile.user_id, item.id]
+        [link.public_key, link.id, item.r, now, news ? profile.user_id : null, profile.user_id, item.id]
       );
     }
   }

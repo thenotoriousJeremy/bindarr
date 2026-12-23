@@ -86,7 +86,19 @@ test('a post is changed or taken out where it is', () => {
   assert.deepEqual(changePost(feed, 2, { reaction: 'fire' }).posts[1], { id: 2, reaction: 'fire' });
   assert.equal(changePost(feed, 2, {}).posts[0], feed.posts[0], 'the others are the same objects, so they are not drawn again');
   assert.deepEqual(ids(dropPost(feed, 2)), [3, 1]);
+  assert.ok(!('reacted' in dropPost(feed, 2)));
   assert.equal(changePost(undefined, 2, {}), undefined);
+  assert.equal(dropPost(undefined, 2), undefined);
+});
+
+test('new reactions stay over the feed while older posts are read, and go with their post', () => {
+  const first = { ...page([9, 8], 'after 8'), reacted: [{ id: 9 }, { id: 3 }] };
+  const reactedOf = (feed) => feed.reacted.map(post => post.id);
+  assert.deepEqual(reactedOf(freshFeed(page([9, 8], 'after 8'), first)), [9, 3]);
+  assert.deepEqual(reactedOf(olderFeed(first, page([7]))), [9, 3]);
+  assert.deepEqual(reactedOf(dropPost(first, 9)), [3]);
+  assert.deepEqual(reactedOf(dropPost(first, 3)), [9], 'also one that is not on the page');
+  assert.deepEqual(freshFeed(first, { ...page([9, 8], 'after 8'), reacted: [] }).reacted, [], 'until the page is made again');
 });
 
 test('only a friend code is taken from a link', () => {

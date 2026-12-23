@@ -248,7 +248,7 @@ if `card_cache` gains a writer other than `cacheNormalizedCards`;
 | `/api` | historicalTrades.js | Trades made before Bindarr, recorded by one member and confirmed or declined by the other (`/transfers/history`, `:id/confirm`, `:id/reject`) |
 | `/api` | externalTransfers.js | Deals with people outside Bindarr, one account's own record (`/transfers/external`, `/transfers/external/contacts`), sales among them (`transaction_type: 'sale'`: given copies only, an optional buyer, one `sale_total` split by each copy's value or a `sale_price` on each); runs on the phone too |
 | `/api` | backup.js | `GET /backup` (the whole account as one JSON file, outside deals included), `POST /backup/restore` (replace the account's contents from one; ids renumbered, card data only ever added; provenance pointing at another account's history is dropped) |
-| `/api/friends` | friends.js | The Friends page: `summary` (the tab's numbers, the only thing polled), the overview, `feed`, `posts/:id`, reactions, `people` (add, accept, mute, remove, block, call now), `invites` (friend codes), `profile`, `draft` (the post being gathered), `directory`, `reports` (admins). Refuses API keys |
+| `/api/friends` | friends.js | The Friends page: `summary` (the tab's numbers, the only thing polled), the overview, `feed` (its first page also has the new reactions to one's own posts), `posts/:id`, reactions, `people` (add, accept, mute, remove, block, call now), `invites` (friend codes), `profile`, `draft` (the post being gathered), `directory`, `reports` (admins). Refuses API keys |
 | `/api/friend-exchange` | friendExchange.js | Public: one sealed message in, one back (`friends/exchange.js`). The same router answers alone on `FRIENDS_PORT` (`friends/listener.js`) |
 | `/api/admin` | admin.js | User management, admin-only collection and runtime metrics, card cache seeding, `catalogs` (list / `build` / `stop` / `progress`), DB backups |
 
@@ -1075,7 +1075,7 @@ always refused.
 | `friend_profiles` | One per account that turned Friends on: `enabled`, `name`, its key pair (`public_key`, `secret_key`), what it shares (`games`, `share_trades`, `ask_over`), `log_id`/`seq` (its run of change numbers) and `event_cursor` (how far its copies' history has been read) |
 | `friend_links` / `friend_invites` | One row per friend from one account's side: `public_key`, `status`, `address`, how far each has read the other; `local_user_id` for a friend on this server. Open friend codes, as hashes |
 | `friend_posts` / `friend_post_entries` | Posts, the account's own (`link_id` NULL) and received ones: `state`, `head` (what the feed shows) and `cards` as JSON. Which copies an own post is about, so a deleted or corrected copy is taken out of it or corrected there |
-| `friend_inbox` / `friend_reactions` | The feed: one row per post and reader (`at`, `seen`, `hidden`, `wants`). One reaction per person per post |
+| `friend_inbox` / `friend_reactions` | The feed: one row per post and reader (`at`, `seen`, `hidden`, `wants`). One reaction per person per post (`news_for`: its author, until they have seen it) |
 | `friend_mail` / `friend_reports` | Sealed posts held for two friends who can't reach each other; posts members reported |
 
 **Entry identity**: a `collection.id` (`entry_id`) uniquely identifies one

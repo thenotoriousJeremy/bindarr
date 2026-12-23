@@ -191,6 +191,20 @@ test('Friends draws posts: small pictures, Wishlist matches, and who reacted to 
   assert.doesNotMatch(one, /\/small\//, 'a single card is shown larger');
 });
 
+test('Friends says over the feed who reacted since last time, a few posts at first', async () => {
+  const { default: NewReactions } = await load('/src/components/friends/NewReactions.jsx');
+  const { reacted } = await friendsDemo('/feed');
+  const html = render(NewReactions, { posts: reacted, onOpen: noop });
+  assert.match(html, /New reactions to your posts/);
+  assert.match(html, /aria-label="Wow">[^<]*<\/span> (<!-- -->)?Kim<\/li>/);
+  assert.doesNotMatch(html, /Robin/, 'only what is new');
+  assert.match(html, /<button[^>]*>You added 5 cards<\/button>/);
+  assert.doesNotMatch(html, /Load more/);
+  const many = render(NewReactions, { posts: [1, 2, 3, 4].map(id => ({ ...reacted[0], id })), onOpen: noop });
+  assert.equal(many.match(/Kim/g).length, 3);
+  assert.match(many, /Load more/);
+});
+
 test('Friends asks before posting what is over the limit, and says when the rest goes', async () => {
   const { default: Feed } = await load('/src/components/friends/Feed.jsx');
   const data = await friendsDemo();
@@ -271,9 +285,11 @@ test('the login screen says what to do with a friend link, and nothing about who
 
 test('every number and post the demo answers for Friends agrees with the others', async () => {
   const { friendsAnswer } = await load('/src/demo/friends.js');
-  const { posts, newest } = await friendsDemo('/feed');
+  const { posts, newest, reacted, newest_reaction: newestReaction } = await friendsDemo('/feed');
   assert.equal(newest, posts[0].id);
-  assert.equal((await friendsDemo('/summary')).unread, posts.filter(post => post.unread).length);
+  const summary = await friendsDemo('/summary');
+  assert.deepEqual([summary.unread, summary.reactions], [posts.filter(post => post.unread).length, reacted.flatMap(post => post.reactions).length]);
+  assert.ok(newestReaction > 0 && reacted.every(post => post.mine && posts.some(({ id }) => id === post.id)));
   for (const post of posts) {
     assert.ok(post.cards.length, `post ${post.id} has cards`);
     const whole = await friendsDemo(`/posts/${post.id}`);
@@ -283,7 +299,9 @@ test('every number and post the demo answers for Friends agrees with the others'
   assert.equal(friendsAnswer('PUT', '/api/friends/posts/100/reaction', []).status, 200);
   assert.equal(friendsAnswer('POST', '/api/friends/invites', []).status, 403, 'nothing is saved in a demo');
   friendsAnswer('POST', '/api/friends/seen', []);
-  assert.equal((await friendsDemo('/summary')).unread, 0, 'the number on the tab stays away once the posts were seen');
+  const { unread, reactions } = await friendsDemo('/summary');
+  assert.deepEqual([unread, reactions], [0, 0], 'the number on the tab stays away once the posts were seen');
+  assert.deepEqual((await friendsDemo('/feed')).reacted, []);
 });
 
 // Settings → API Keys: which service the card inspector fetches a copy's value

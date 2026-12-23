@@ -97,7 +97,12 @@ export const olderFeed = (shown, page) => ({ ...shown, posts: [...shown.posts, .
 export const changePost = (feed, id, change) => (
   feed && { ...feed, posts: feed.posts.map(post => (post.id === id ? { ...post, ...change } : post)) }
 );
-export const dropPost = (feed, id) => feed && { ...feed, posts: feed.posts.filter(post => post.id !== id) };
+// Also from the new reactions over the feed (`reacted`, on its first page only).
+export const dropPost = (feed, id) => {
+  if (!feed) return feed;
+  const without = (posts) => posts.filter(post => post.id !== id);
+  return { ...feed, posts: without(feed.posts), ...(feed.reacted && { reacted: without(feed.reacted) }) };
+};
 
 // --- Friend codes ----------------------------------------------------------------
 

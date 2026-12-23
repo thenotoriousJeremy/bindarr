@@ -96,6 +96,8 @@ async function testMovingToAnotherServer() {
   await post(dan, 'Elf', earlier);
   await post(ben, 'Bolt', earlier);
   await call(beta, ben.id, ann.name);
+  await beta.feed.react(ben.id, (await beta.feed.page(ben.id)).posts.find(p => p.name === ann.name).id, 'fire');
+  await beta.db.run(`UPDATE friend_reactions SET at = ? WHERE user_id = ?`, [earlier.at, ben.id]);
 
   const moved = { it: gamma, id: await user(gamma, 'moved'), name: ann.name };
   const file = await save(ann);
@@ -125,7 +127,10 @@ async function testMovingToAnotherServer() {
   assert.deepStrictEqual(await feed(moved), ['Benny added 1: Bolt', `${dan.name} added 1: Elf`, 'me added 1: From the new one', 'me added 1: Shock']);
   assert.strictEqual((await linkOf(ben, ann)).address, 'http://gamma.example.com');
   // Everything was read again, and is not news again.
-  assert.strictEqual((await gamma.feed.summary(moved.id)).unread, 0);
+  const { unread, reactions } = await gamma.feed.summary(moved.id);
+  assert.deepStrictEqual([unread, reactions], [0, 0]);
+  assert.deepStrictEqual((await gamma.feed.page(moved.id)).posts.filter(p => p.mine).map(p => p.reactions), [[], [{ name: 'Benny', reaction: 'fire' }]],
+    'his reaction came again as well');
   assert.strictEqual((await alpha.feed.summary(dan.id)).unread, 1, 'only what she posted since');
 
   // The copy she left behind is told, not believed.

@@ -52,7 +52,7 @@ function Reactions({ post, onReact }) {
 }
 
 // Who reacted to a post of one's own.
-function Reacted({ reactions }) {
+export function Reacted({ reactions }) {
   const { t } = useT();
   return (
     <ul className="friend-reacted">

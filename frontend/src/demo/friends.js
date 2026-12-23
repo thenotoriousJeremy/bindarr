@@ -47,7 +47,11 @@ const overview = (now) => ({
 
 let seen = false;   // forgotten on reload, like everything done in the demo
 
-const summary = (unread) => ({ mode: 'on', on: true, unread, requests: 0, held: 0 });
+// Kim's reaction to the demo's own post is new, like Robin's and Sam's posts.
+const newlyReacted = (posts) => (seen ? [] : posts.filter(post => post.mine).map(post => ({ ...post, reactions: post.reactions.slice(-1) })));
+const summary = (posts) => ({
+  mode: 'on', on: true, unread: posts.filter(post => post.unread).length, requests: 0, held: 0, reactions: newlyReacted(posts).length,
+});
 
 // { body, status } for a request under /api/friends.
 export function friendsAnswer(method, path, collection = [], now = Date.now()) {
@@ -56,8 +60,12 @@ export function friendsAnswer(method, path, collection = [], now = Date.now()) {
   const posts = POSTS.map((post, index) => postOf(post, index, collection, now));
   if (method === 'GET') {
     if (what === '') return say(overview(now));
-    if (what === '/summary') return say(summary(posts.filter(post => post.unread).length));
-    if (what === '/feed') return say({ posts: posts.map(post => ({ ...post, cards: post.cards.slice(0, 6) })), next: null, newest: posts[0].id });
+    if (what === '/summary') return say(summary(posts));
+    if (what === '/feed') {
+      const shown = posts.map(post => ({ ...post, cards: post.cards.slice(0, 6) }));
+      const reacted = newlyReacted(shown);
+      return say({ posts: shown, next: null, newest: posts[0].id, reacted, newest_reaction: reacted.length ? now : null });
+    }
     const post = posts.find(other => what === `/posts/${other.id}`);
     if (post) {
       const wanted = new Set(post.wants.map(card => card.id));
@@ -67,7 +75,7 @@ export function friendsAnswer(method, path, collection = [], now = Date.now()) {
   }
   if (what === '/seen') {
     seen = true;
-    return say(summary(0));
+    return say(summary([]));
   }
   if (/^\/posts\/\d+\/(reaction|hide)$/.test(what)) return say({ success: true });
   return say({ error: 'This is a demo: nothing you change is saved.' }, 403);

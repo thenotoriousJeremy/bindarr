@@ -231,6 +231,7 @@ async function edit(userId, id, { nickname, muted }) {
       await db.run(
         `UPDATE friend_inbox SET hidden = ? WHERE link_id = ? AND hidden = ?`, muted ? [MUTED, link.id, 0] : [0, link.id, MUTED]
       );
+      if (muted) await db.run(`UPDATE friend_reactions SET news_for = NULL WHERE news_for = ? AND who = ?`, [userId, link.public_key]);
     }
   });
   return ownLink(userId, id);

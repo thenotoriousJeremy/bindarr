@@ -93,7 +93,7 @@ developer or any central service.
   one, and whether you hold posts for others; for each post, when it was and
   whether you added, opened or were given the cards; for each card its game,
   name, set, number, rarity, picture address, finish, language and grade, and how
-  many there are; and your reactions to their posts.
+  many there are; and your reactions to their posts, with when you reacted.
 - **What they never receive:** what you paid, what a card is worth, where it is
   kept, its notes, tags and certificate number, your totals, and your Wishlist.
 - **On the way** posts are encrypted, so that only that friend's Bindarr can read

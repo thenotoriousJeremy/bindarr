@@ -32,6 +32,8 @@ A friend's menu has **Mute**, **Remove friend** and **Block**. When you remove o
 
 Posts are kept for 90 days. A new friend gets the ones from that time as well.
 
+Friends can react to a post. New reactions to yours count in the number on the **Friends** tab and are listed at the top of the feed, unless you muted the friend.
+
 ## What friends see
 
 Your name, when you added, opened or got the cards, and for each card its name, set, number, rarity, picture, finish, language, grade and how many there are.

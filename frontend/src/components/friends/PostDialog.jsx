@@ -7,6 +7,7 @@ import { cardDetails, cardName, momentText, showable } from '../../utils/friends
 import CardImageZoom from '../CardImageZoom';
 import Modal from '../Modal';
 import WishlistHeart from '../WishlistHeart';
+import { Reacted } from './Post';
 import { Picture, Sentence } from './parts';
 
 // Every card of a post, the ones on the reader's wishlist first. The feed has only the best
@@ -50,6 +51,7 @@ export default function PostDialog({ post, onClose, showToast }) {
         {!data && !error && <div className="spinner" aria-label={t('common.loading')} />}
         {error && <p role="alert" className="friend-problem">{apiErrorText(t, error.body, 'friends.errLoad')}</p>}
         {rest > 0 && <p className="friend-hint">{t('friends.notListed', { count: rest })}</p>}
+        {data?.reactions.length > 0 && <Reacted reactions={data.reactions} />}
       </Modal>
       {enlarged && <CardImageZoom card={{ ...enlarged, image_url: enlarged.image }} onClose={() => setEnlarged(null)} />}
     </>

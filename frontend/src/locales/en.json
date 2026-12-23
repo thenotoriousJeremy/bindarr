@@ -612,6 +612,7 @@
   "friends.moreCount": "{count} more",
   "friends.notListed.one": "{count} more card is not listed here.",
   "friends.notListed.other": "{count} more cards are not listed here.",
+  "friends.newReactions": "New reactions to your posts",
   "friends.react": "React",
   "friends.reaction.heart": "Love it",
   "friends.reaction.fire": "Fire",

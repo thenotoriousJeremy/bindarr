@@ -321,6 +321,82 @@ async function testReactions() {
   assert.deepStrictEqual((await it.feed.page(ann)).posts[0].reactions, []);
 }
 
+// A reaction to one of your own posts is news once: one per person and post, until the feed
+// has been read.
+async function testNewReactionsAreNews() {
+  const { ann, ben, annName, benName } = await friends();
+  const catName = `cat${people}`;
+  const cat = await user(it, catName);
+  await turnOn(it, cat, catName);
+  await it.people.ask(cat, ann);
+  await it.people.ask(ann, cat);
+  const say = async (name) => {
+    await add(it, ann, await card(it, name));
+    await post(ann);
+    return (await it.feed.page(ann)).posts[0].id;
+  };
+  const [first, second] = [await say('Shock'), await say('Bolt')];
+  const news = async (userId = ann) => (await it.feed.summary(userId)).reactions;
+  const listed = async () => (await it.feed.page(ann)).reacted.map(p => [p.id, p.reactions.map(r => `${r.name} ${r.reaction}`).sort()]);
+  assert.strictEqual(await news(), 0);
+  assert.deepStrictEqual([await listed(), (await it.feed.page(ann)).newest_reaction], [[], null]);
+
+  await it.feed.react(ben, first, 'fire');
+  await it.feed.react(ben, first, 'heart');
+  assert.strictEqual(await news(), 1, 'somebody who changes their mind counts once');
+  await it.feed.react(cat, first, 'wow');
+  await it.db.run(`UPDATE friend_reactions SET at = at - 1000 WHERE post = ?`, [first]);
+  await it.feed.react(cat, second, 'clap');
+  assert.strictEqual(await news(), 3);
+  assert.deepStrictEqual([await news(ben), await news(cat)], [0, 0], 'only to whoever posted');
+  assert.deepStrictEqual(await listed(), [[second, [`${catName} clap`]], [first, [`${benName} heart`, `${catName} wow`]]], 'the latest first');
+  const page = await it.feed.page(ann);
+  assert.deepStrictEqual([page.reacted[0].mine, page.reacted[0].cards[0].name, page.newest], [true, 'Bolt', null], 'news without a new post');
+  for (const part of [{ filter: 'mine' }, { filter: 'matches' }, { friend: (await link(ann, benName)).id }, { before: '9999999999999.1' }]) {
+    assert.ok(!('reacted' in await it.feed.page(ann, part)), 'only over the whole feed');
+  }
+  assert.ok(!JSON.stringify(await it.feed.page(cat)).includes(benName), 'and nobody else is told who');
+
+  // Reading the feed settles what was in it, and not what came while it was being read.
+  await it.feed.react(ben, second, 'cry');
+  await it.db.run(`UPDATE friend_reactions SET at = ? WHERE post = ? AND reaction = 'cry'`, [page.newest_reaction + 1, second]);
+  await it.feed.markSeen(ann, null, page.newest_reaction);
+  assert.deepStrictEqual(await listed(), [[second, [`${benName} cry`]]]);
+  await it.feed.react(ben, first, 'clap');
+  await it.feed.react(cat, first, null);
+  await it.feed.react(cat, first, 'heart');
+  assert.strictEqual(await news(), 1, 'one that was seen is not news again, whatever becomes of it');
+  await it.feed.react(ben, second, null);
+  assert.deepStrictEqual([await news(), await listed()], [0, []], 'taken back before it was seen');
+  await it.feed.react(ben, second, 'wow');
+  assert.strictEqual(await news(), 1);
+
+  // Not from somebody muted, neither what is waiting nor what comes; the post still says it.
+  const bens = (await link(ann, benName)).id;
+  await it.people.edit(ann, bens, { muted: true });
+  assert.strictEqual(await news(), 0);
+  const third = await say('Elf');
+  await it.feed.react(ben, third, 'fire');
+  assert.strictEqual(await news(), 0);
+  assert.deepStrictEqual((await it.feed.page(ann)).posts[0].reactions, [{ name: benName, reaction: 'fire' }]);
+  await it.people.edit(ann, bens, { muted: false });
+  assert.strictEqual(await news(), 0, 'what came meanwhile stays old');
+  await it.feed.react(cat, third, 'fire');
+  await it.feed.markSeen(ben, null, Date.now() + DAY);
+  assert.strictEqual(await news(), 1, 'nobody marks another account\'s as seen');
+
+  // It goes with the post, and with the friend.
+  await it.people.remove(ann, (await link(ann, catName)).id);
+  assert.strictEqual(await news(), 0);
+  await it.feed.react(ben, await say('Ogre'), 'fire');
+  assert.strictEqual(await news(), 1);
+  await it.composer.remove(ann, (await it.feed.page(ann)).posts[0].id);
+  assert.deepStrictEqual([await news(), await listed()], [0, []]);
+  await it.feed.react(ben, await say('Orc'), 'fire');
+  await it.profile.turnOff(ann);
+  assert.deepStrictEqual(await it.feed.summary(ann), { on: false }, `${annName} has turned it off`);
+}
+
 async function testMuteHideReportBlockRemove() {
   const { ann, ben, annName, benName } = await friends();
   const shock = await card(it, 'Shock');
@@ -466,7 +542,10 @@ async function testQueriesUseTheirIndexes() {
     await it.feed.open(ben, entry.id);
     await it.feed.react(ben, entry.id, 'fire');
     await it.feed.summary(ben);
-    await it.feed.markSeen(ben, entry.id);
+    await it.feed.markSeen(ben, entry.id, Date.now());
+    await it.feed.summary(ann);
+    await it.feed.page(ann);
+    await it.feed.markSeen(ann, null, Date.now());
     await it.wants.refreshWants(ben);
     await it.composer.compose(ann);
     await it.history.recordEvents(ann, [{ entry_id: id, card_id: shock.id, event: 'edited', changes: { language: ['English', 'German'] } }]);
@@ -481,7 +560,7 @@ async function testQueriesUseTheirIndexes() {
   } finally {
     Object.assign(it.db, real);
   }
-  assert.deepStrictEqual(pages, [3, 4], 'the first page is four queries, and an empty one three');
+  assert.deepStrictEqual(pages, [4, 5], 'the first page is five queries, and an empty one four');
   assert.ok(seen.size > 40, 'the statements were collected');
   for (const [sql, params] of seen) {
     if (!/^\s*(SELECT|UPDATE|DELETE|INSERT)/i.test(sql)) continue;
@@ -514,7 +593,7 @@ async function testNobodyElsePaysForIt() {
   await net.run('friends', [
     testFriendRequests, testASittingIsOnePost, testAPostSaysNothingPrivate, testWhatIsNeverPosted, testNothingFromBeforeTurningItOn,
     testAPostFollowsItsCopies, testAnUndoneAddTakesThePostBack, testAskingBeforeADearCard, testTheLimitIsInItsOwnCurrency,
-    testDraftsAndDeleting, testWishlistMatches, testReactions, testMuteHideReportBlockRemove, testOneAccountCannotTouchAnothers,
+    testDraftsAndDeleting, testWishlistMatches, testReactions, testNewReactionsAreNews, testMuteHideReportBlockRemove, testOneAccountCannotTouchAnothers,
     testDeletingAnAccountTakesItsFriendsDataWithIt, testPagesAndPurge, testQueriesUseTheirIndexes, testNobodyElsePaysForIt,
   ]);
 })();

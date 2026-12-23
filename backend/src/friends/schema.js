@@ -157,10 +157,12 @@ const STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_friend_inbox_link ON friend_inbox(link_id, at, post) WHERE link_id IS NOT NULL`,
 
   // One reaction per person per post. `who` is the reactor's public key.
-  //   user_id  the account here that reacted; NULL for a friend elsewhere
-  //   link_id  the friend it goes to (ours, to a post of theirs) or came from
-  //            (theirs, to a post of ours); NULL between two accounts here
-  //   seq      ours, for a post on another server: its place in our changes
+  //   user_id   the account here that reacted; NULL for a friend elsewhere
+  //   link_id   the friend it goes to (ours, to a post of theirs) or came from
+  //             (theirs, to a post of ours); NULL between two accounts here
+  //   seq       ours, for a post on another server: its place in our changes
+  //   news_for  the post's author until they have seen it, NULL from then on. Only a new
+  //             row sets it, so somebody who keeps changing their mind is news once
   // Taken back, the row stays with a NULL reaction until the post goes.
   `CREATE TABLE IF NOT EXISTS friend_reactions (
     post INTEGER NOT NULL REFERENCES friend_posts(id) ON DELETE CASCADE,
@@ -170,10 +172,12 @@ const STATEMENTS = [
     reaction TEXT,
     seq INTEGER,
     at INTEGER NOT NULL,
+    news_for INTEGER,
     PRIMARY KEY (post, who)
   ) WITHOUT ROWID`,
   `CREATE INDEX IF NOT EXISTS idx_friend_reactions_log ON friend_reactions(link_id, seq) WHERE link_id IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS idx_friend_reactions_user ON friend_reactions(user_id) WHERE user_id IS NOT NULL`,
+  `CREATE INDEX IF NOT EXISTS idx_friend_reactions_news ON friend_reactions(news_for, at) WHERE news_for IS NOT NULL`,
 
   // Sealed posts this account holds for two of its friends who cannot reach each
   // other: one slot per pair, each new one replacing the last. Unreadable here.

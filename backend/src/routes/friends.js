@@ -197,8 +197,10 @@ router.get('/feed', route(async (req) => {
   return feed.page(userId, { filter, friend: friend ? idOf(friend) : null, before });
 }));
 
+// What the page was made with: its `newest` post, its `newest_reaction`, or both.
 router.post('/seen', route(async (req) => {
-  await feed.markSeen(req.user.id, idOf((req.body || {}).up_to));
+  const { up_to: upTo, reacted_to: reactedTo } = req.body || {};
+  await feed.markSeen(req.user.id, upTo && idOf(upTo), reactedTo && idOf(reactedTo));
   return summary(req.user.id);
 }));
 

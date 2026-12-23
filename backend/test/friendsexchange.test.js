@@ -171,10 +171,21 @@ async function testChangesFollow() {
   await beta.feed.react(ben.id, theirs, 'fire');
   await beta.feed.react(ben.id, theirs, 'heart');
   await call(beta, ben.id, ann.name);
-  assert.deepStrictEqual((await alpha.feed.page(ann.id)).posts[0].reactions, [{ name: ben.name, reaction: 'heart' }]);
+  const news = async () => (await alpha.feed.summary(ann.id)).reactions;
+  const { posts: [reactedTo], reacted, newest_reaction: newest } = await alpha.feed.page(ann.id);
+  assert.deepStrictEqual(reactedTo.reactions, [{ name: ben.name, reaction: 'heart' }]);
+  assert.deepStrictEqual([await news(), reacted.map(p => [p.id, p.reactions])], [1, [[reactedTo.id, reactedTo.reactions]]], 'which is news');
   await beta.feed.react(ben.id, theirs, null);
   await call(alpha, ann.id, ben.name);
   assert.deepStrictEqual((await alpha.feed.page(ann.id)).posts[0].reactions, []);
+  assert.strictEqual(await news(), 0);
+  await beta.feed.react(ben.id, theirs, 'wow');
+  await call(beta, ben.id, ann.name);
+  assert.strictEqual(await news(), 1, 'nobody saw the first one');
+  await alpha.feed.markSeen(ann.id, null, Date.now());
+  await beta.feed.react(ben.id, theirs, 'clap');
+  await call(beta, ben.id, ann.name);
+  assert.ok(newest && await news() === 0, 'and once it was seen, changing it is not');
 
   // A correction arrives as one, already read; a deletion takes the post away.
   const elf = await card(alpha, 'Elf');
@@ -229,6 +240,24 @@ async function testWhatArrivesIsChecked() {
   const mine = (await alpha.db.get(`SELECT post_id FROM friend_posts WHERE user_id = ? AND link_id IS NULL`, [ann.id])).post_id;
   await say({ since: 5, through: 6, items: [{ k: 'react', id: mine, r: '<img>' }, { k: 'react', id: 'aaaaaaaaaaaaaaaa', r: 'fire' }] });
   assert.strictEqual((await alpha.db.get(`SELECT COUNT(*) AS n FROM friend_reactions WHERE who = ?`, [eves.public_key])).n, 0);
+
+  // One from before the two were friends, or that does not say when, is there but is not
+  // news. Nor is any from somebody muted.
+  const reaction = { k: 'react', id: mine, r: 'fire' };
+  const arrives = async (through, item) => {
+    await alpha.db.run(`DELETE FROM friend_reactions WHERE who = ?`, [eves.public_key]);
+    await say({ since: through - 1, through, items: [item] });
+    const stored = await alpha.db.get(`SELECT reaction, at FROM friend_reactions WHERE who = ?`, [eves.public_key]);
+    assert.ok(stored.reaction === 'fire' && stored.at <= Date.now(), 'the time it goes by is the one it arrived');
+    return (await alpha.feed.summary(ann.id)).reactions;
+  };
+  assert.strictEqual(await arrives(7, { ...reaction, at: Date.now() - DAY }), 0);
+  assert.strictEqual(await arrives(8, reaction), 0);
+  assert.strictEqual(await arrives(9, { ...reaction, at: 'yesterday' }), 0);
+  assert.strictEqual(await arrives(10, { ...reaction, at: Date.now() + 400 * DAY }), 1);
+  await alpha.people.edit(ann.id, (await linkOf(ann, eve)).id, { muted: true });
+  assert.strictEqual(await arrives(11, { ...reaction, at: Date.now() }), 0);
+  await alpha.people.edit(ann.id, (await linkOf(ann, eve)).id, { muted: false });
 
   // A gap is not read past, and no friend can take away what another one sent.
   const readTo = async () => (await alpha.db.get(`SELECT seq FROM friend_links WHERE user_id = ? AND public_key = ?`, [ann.id, eves.public_key])).seq;

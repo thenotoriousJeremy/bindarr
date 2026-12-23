@@ -19,7 +19,7 @@ function build(answers, storage = memory()) {
   store.subscribe(() => { emitted++; });
   return { store, asked, clock, storage, emitted: () => emitted };
 }
-const ON = { mode: 'on', on: true, unread: 0, requests: 0, held: 0 };
+const ON = { mode: 'on', on: true, unread: 0, requests: 0, held: 0, reactions: 0 };
 
 test('the number adds up what is waiting, and only something new is news', async () => {
   const { store, emitted } = build([answer({ ...ON, unread: 2, requests: 1 }), answer({ ...ON, unread: 2, requests: 1 }), answer({ ...ON, unread: 5 })]);
@@ -32,6 +32,8 @@ test('the number adds up what is waiting, and only something new is news', async
   assert.deepEqual([store.get().count, store.get().news], [5, 2]);
   store.set({ ...ON });
   assert.deepEqual([store.get().count, store.get().news], [0, 2], 'reading them is not news');
+  store.set({ ...ON, reactions: 1 });
+  assert.deepEqual([store.get().count, store.get().news], [1, 3], 'a reaction to a post of one\'s own is');
   store.set(null);
   store.set({});
   assert.equal(store.get().mode, 'on');

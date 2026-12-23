@@ -9,8 +9,9 @@ import { isOffline } from '../../utils/offline';
 // posts, or one friend's. Its first page is read again when the view is shown or there is
 // news, and pages of older posts already on the screen stay below it.
 //
-// Reading the whole feed is what makes posts "seen": the server is told the newest one this
-// page was made with, once, and answers with the new number for the tab.
+// Reading the whole feed is what makes posts, and reactions to one's own, "seen": the server
+// is told the newest of each this page was made with, once, and answers with the new number
+// for the tab.
 export function useFeed({ filter, friend, active, news }) {
   const key = `/api/friends/feed?filter=${filter}${friend ? `&friend=${friend}` : ''}`;
   const latest = useRef(null);
@@ -22,15 +23,17 @@ export function useFeed({ filter, friend, active, news }) {
   // The view before this one stays in `data` until the new one is here.
   const feed = data?.key === key ? data : null;
 
-  const seen = useRef(0);
-  const newest = feed?.newest || 0;
+  const seen = useRef([0, 0]);
+  const post = feed?.newest || 0;
+  const reaction = feed?.newest_reaction || 0;
   useEffect(() => {
-    if (!active || newest <= seen.current || isOffline()) return;
-    seen.current = newest;
-    sendJson('/api/friends/seen', 'POST', { up_to: newest })
+    const [posts, reactions] = seen.current;
+    if (!active || (post <= posts && reaction <= reactions) || isOffline()) return;
+    seen.current = [Math.max(post, posts), Math.max(reaction, reactions)];
+    sendJson('/api/friends/seen', 'POST', { up_to: post, reacted_to: reaction })
       .then(({ data: summary }) => friendsStatus.set(summary))
-      .catch(() => { seen.current = 0; });   // the next page asks again
-  }, [active, newest]);
+      .catch(() => { seen.current = [0, 0]; });   // the next page asks again
+  }, [active, post, reaction]);
 
   const [loadingOlder, setLoadingOlder] = useState(false);
   const loadOlder = async () => {
