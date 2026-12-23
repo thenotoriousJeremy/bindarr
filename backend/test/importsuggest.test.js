@@ -204,14 +204,38 @@ async function namesAsPeopleWriteThem() {
   const preview = await look(user, file);
   assert.deepStrictEqual(preview.asks.map(a => [a.name, a.quantity, a.off, a.candidates[0]?.name ?? null, !!a.taken]), [
     ['Fire // Ice', 2, 'no_set', 'Fire // Ice', true], // both lines, asked about once
-    ['Atraxa Praetors Voice', 2, 'no_set', "Atraxa, Praetors' Voice", true], ['Omniscience (Foundations)', 1, 'no_set', 'Omniscience', true],
+    ['Atraxa Praetors Voice', 2, 'no_set', "Atraxa, Praetors' Voice", true], ['Omniscience (Foundations)', 1, 'no_number', 'Omniscience', true],
     ['Serra Angel Extended Art', 1, 'spelling', 'Serra Angel', false], ['The One Ring', 1, 'not_found', null, false],
   ]);
   assert.deepStrictEqual([preview.summary.copies, preview.summary.by_name, preview.summary.unmatched_copies], [5, 5, 2]);
   assert.deepStrictEqual(preview.matched.map(m => [m.name, m.quantity]), [['Fire // Ice', 2], ["Atraxa, Praetors' Voice", 2], ['Omniscience', 1]]);
   assert.strictEqual((await bring(user, file, decided(preview))).count, 5);
   // The same list again: what was taken for a line is what is here from it.
-  assert.strictEqual((await look(user, file)).summary.here, 5);
+  const again = await look(user, file);
+  assert.strictEqual(again.summary.here, 5);
+  assert.deepStrictEqual(again.asks.map(a => a.name), ['Serra Angel Extended Art', 'The One Ring'], 'and is not asked about again');
+  // The same cards from another list: each line says how many of its copies are here.
+  const more = await look(user, { ...file, data: '3 Omniscience\n1 Llanowar Elves' });
+  assert.deepStrictEqual([more.summary.here, more.asks.map(a => [a.name, a.quantity, a.here])], [1, [['Omniscience', 3, 1], ['Llanowar Elves', 1, 0]]]);
+
+  // A card someone wants is asked about like one they have, and says that it is wanted.
+  const wants = { format: 'json', game: 'mtg', data: JSON.stringify([
+    { game: 'mtg', name: 'Boltwve', quantity: 2, list_type: 'wishlist' }, { game: 'mtg', name: 'Omniscience', quantity: 1, list_type: 'wishlist' }, { game: 'mtg', name: 'Sol Rng', quantity: 1 },
+  ]) };
+  const wanted = await look(user, wants);
+  assert.deepStrictEqual(wanted.asks.map(a => [a.name, a.wishlist]), [['Boltwve', true], ['Sol Rng', false]]);
+  assert.deepStrictEqual([wanted.summary.copies, wanted.summary.wishlist], [0, 1], 'any printing of a wanted card will do');
+}
+
+// The set a line names without a number, in each way it is written.
+async function setsWithoutANumber() {
+  const user = await makeUser('sets');
+  const preview = await look(user, { format: 'manabox', game: 'mtg', data: '1 Omniscience (FDN)\n1 Boltwave [FDN]\n1 Sol Ring [C21] 263\n1 Sol Ring (Foundations)\n1 Llanowar Elves (C21)' });
+  assert.deepStrictEqual(preview.asks.map(a => [a.name, a.set, a.off, a.candidates[0].name, !!a.taken]), [
+    ['Omniscience', 'FDN', 'no_number', 'Omniscience', true], ['Boltwave', 'FDN', 'no_number', 'Boltwave', true],
+    ['Sol Ring (Foundations)', '', 'not_in_set', 'Sol Ring', false], ['Llanowar Elves', 'C21', 'not_in_set', 'Llanowar Elves', false],
+  ]);
+  assert.deepStrictEqual(preview.matched.filter(m => !m.by_name).map(m => [m.name, m.set, m.number]), [['Sol Ring', 'c21', '263']]);
 }
 
 async function namesAlone() {
@@ -445,7 +469,7 @@ async function main() {
   server = await startApp();
   base = `http://127.0.0.1:${server.address().port}`;
   const tests = [
-    linesThatNeedALook, namesAsPeopleWriteThem, namesAlone, theSameListAgain, importsFromBefore, whereTheyGo, backWhereTheyWere,
+    linesThatNeedALook, namesAsPeopleWriteThem, setsWithoutANumber, namesAlone, theSameListAgain, importsFromBefore, whereTheyGo, backWhereTheyWere,
     pokemon, pokemonNames, cardNumbers, oddRequests, aSourceThatIsDown,
   ];
   for (const test of tests) {

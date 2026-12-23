@@ -32,6 +32,8 @@ const KEYS = {
   import_mapping_incomplete: 'importer.errMappingIncomplete',
   import_certs_owned: 'importer.errCertsOwned',
   import_no_copies: 'importer.errNoCopies',
+  import_too_many_copies: 'apiError.importTooManyCopies',
+  import_place_gone: 'apiError.importPlaceGone',
   csv_no_headers: 'apiError.csvNoHeaders',
   manabox_empty: 'apiError.manaboxEmpty',
   manabox_no_match: 'apiError.manaboxNoMatch',

@@ -38,7 +38,7 @@ To restore, copy the file back into the volume with the container stopped.
 
 ## Account backups
 
-Each user can export their own account from **Settings → Collection Backup & Data → Export full backup**: cards and where each copy sits, decks, notes, sealed product, and deals with people outside Bindarr. **Import Backup** restores it on this server or another one, replacing what the account holds. It's also how a collection moves from the phone app to a server. Trades between members aren't included: they belong to both accounts.
+Each user can export their own account from **Settings → Collection Backup & Data → Export full backup**: cards and where each copy sits, decks, notes, sealed product, and deals with people outside Bindarr. **Put a backup back** restores it on this server or another one, replacing what the account holds. It's also how a collection moves from the phone app to a server. Trades between members aren't included: they belong to both accounts.
 
 ## Lost the admin password
 

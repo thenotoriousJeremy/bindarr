@@ -172,10 +172,12 @@ function offOf(line) {
   const said = OFF[line.reason] || 'not_found';
   if (['name', 'failed', 'no_count'].includes(said) || !line.cards.length) return said;
   if (!line.sure) return 'spelling';
-  if (!line.sets) return 'no_set';
-  if (!line.sets.size) return 'set';
+  const sets = line.sets || (line.hint?.size ? line.hint : null);
+  if (!sets) return 'no_set';
+  if (!sets.size) return 'set';
   if (line.far > 1) return 'not_in_set';
-  return line.number && line.far === 1 ? 'number' : 'several';
+  if (!line.number) return 'no_number';
+  return line.far === 1 ? 'number' : 'several';
 }
 
 // The ones without a word in brackets first: "Roronoa Zoro (025)", then its "(Parallel)".
@@ -235,9 +237,9 @@ async function suggest(asks) {
     // The card that has the number comes second: the name is likelier to be right.
     const [first, ...rest] = line.cards;
     const candidates = (off === 'name' && first ? [first, ...others, ...rest] : [...line.cards, ...others]).slice(0, CARDS);
-    // A Magic card named without a set, a comma aside: its usual printing, which the import
-    // takes for one that is spelled to the letter.
-    return { off, candidates, sure: off === 'no_set' && games.get(line.game).finder === 'names' && line.entries.length === 1 };
+    // A Magic card named without its number, or its set too, a comma aside: its usual
+    // printing, which the import takes for one that is spelled to the letter.
+    return { off, candidates, sure: ['no_set', 'no_number'].includes(off) && games.get(line.game).finder === 'names' && line.entries.length === 1 };
   });
 }
 

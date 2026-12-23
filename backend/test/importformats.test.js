@@ -209,7 +209,7 @@ function testValues() {
   for (const [text, printing] of [
     ['etched', 'Etched'], ['Foil Etched', 'Etched'], ['Reverse Holo', 'Reverse Holofoil'], ['Poke Ball Reverse Holo', 'Reverse Holofoil'],
     ['1st Edition Holofoil', '1st Edition'], ['Unlimited Holofoil', 'Holofoil'], ['Holo', 'Holofoil'], ['F', 'Holofoil'], ['N', 'Normal'],
-    ['-', 'Normal'], ['nonfoil', 'Normal'], ['Showcase', null],
+    ['-', 'Normal'], ['nonfoil', 'Normal'], ['Showcase', null], ['x', 'Holofoil'], ['Sí', 'Holofoil'], ['WAHR', 'Holofoil'], ['nein', null],
   ]) assert.strictEqual(printingFrom(text), printing, text);
   // Languages.
   for (const [text, name] of [

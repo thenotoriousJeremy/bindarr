@@ -26,6 +26,7 @@ export const TAB_PATHS = {
   scan: 'scan',
   numbers: 'numbers',
   slab: 'slab',
+  import: 'import',
 };
 
 // Where a tab used to be. Such an address still opens it, and becomes the one it has now

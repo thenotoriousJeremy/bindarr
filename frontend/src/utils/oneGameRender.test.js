@@ -139,3 +139,29 @@ test('which games are shown is asked in Settings and in setup, and which one to 
   const steps = SETUP_STEPS.map((_, initialStep) => render(SetupWizard, { user, initialStep, onUpdateUser: noop, onClose: noop, showToast: noop }));
   assert.equal(steps.filter(html => /What do you collect\?.*class="game-row" data-game="gundam"/.test(html)).length, 1);
 });
+
+test('"Switched to Magic" goes once the game is changed again, and takes no other message along', async () => {
+  const { forgetCurrentGame, setCurrentGame } = await load('/src/utils/currentGame.js');
+  const { saySwitched } = await load('/src/utils/useAdoptGame.js');
+  const { dismissToast, getToast, showToast } = await load('/src/utils/toast.js');
+  const t = (key, params) => `${key} ${Object.values(params)}`;
+  const say = () => saySwitched(t, { game: 'mtg', before: 'pokemon', what: 'list', back: noop });
+  try {
+    setCurrentGame('mtg');
+    say();
+    assert.deepEqual([getToast().message, getToast().actionLabel], ['game.switchedFor.list Magic', 'game.backTo Pokémon']);
+    setCurrentGame('mtg');
+    assert.ok(getToast(), 'still in Magic');
+    setCurrentGame('pokemon');
+    assert.equal(getToast(), null, 'there is nothing to go back from any more');
+
+    setCurrentGame('mtg');
+    say();
+    showToast('Saved');
+    setCurrentGame('');
+    assert.equal(getToast().message, 'Saved');
+  } finally {
+    dismissToast();
+    forgetCurrentGame();
+  }
+});

@@ -60,7 +60,7 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
         theme={theme} setTheme={setTheme} />
     ),
     sharing: <SharingSection active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={onUpdateUser} showToast={showToast} origin={origin} theme={theme} />,
-    backup: <BackupSection user={user} showToast={showToast} onDataChanged={onDataChanged} />,
+    backup: <BackupSection showToast={showToast} onDataChanged={onDataChanged} />,
     // Valuation: how copies are valued, saved on the account.
     valuation: <ValuationSettings user={user} onUpdateUser={onUpdateUser} showToast={showToast} onChanged={dataChanged} />,
     // Sent by a server; a phone-only install has none to send them.

@@ -69,6 +69,8 @@ The first search in a game fetches the names of all its cards, which takes a few
 
 **A graded slab.** Type the certificate number of a PSA slab, or scan the code on its label where your browser can read codes (Chrome on Android or a Mac). PSA says what is in it, Bindarr finds the card, and you check it, say what you paid and where it goes. If the label fits several printings, you pick yours. That needs a PSA key of your own, which is free: **Settings → API Keys**. A number that was looked up once is remembered. BGS, CGC, SGC and TAG have no such lookup, so there you find the card and pick its grade, and the number is kept with it. A slab counts for what the card is worth ungraded until you give it a value: see [Graded slabs and sold prices](card-data.md#prices).
 
+**A file or a pasted list.** What another app exported, or a list as you'd write it. You see what was found before any of it goes in, and only the lines that aren't clear are asked about. See [Importing and exporting](#importing-and-exporting).
+
 **Set checklists.** Under **Sets**, every card of a set has − and + (and every finish does, with **Count every printing** on). + adds a Near Mint copy in the set's language; − sends one copy to the trash, with Undo. Select cards to add one of each, or press **Add all missing** to add every card (or printing) you don't have yet.
 
 **Lists and the wishlist.** **Got it** on a list item adds the copies still wanted, in the item's language and minimum condition. A wishlist card you now have enough of leaves the list; Undo puts both back.
@@ -114,21 +116,23 @@ Terms combine (`cond<nm is:trade`), `-` negates one (`-is:graded`), and `or` and
 
 ## Importing and exporting
 
-**Importing.** **Settings → Import Backup**, or **+ Add → A file or a pasted list**, reads:
+**Importing.** **+ Add → A file or a pasted list** opens a page for it (`/import`). Drop a file there, choose one, or paste the text. It reads:
 
 - a CSV from Moxfield, Archidekt, Deckbox, ManaBox, CardSphere, DeckStats, TappedOut, Dragon Shield, TCGplayer, Dreamborn.ink (Lorcana) or TCG Collector;
-- a ManaBox `.txt` export or other decklist text, or a plain list of names (`1 Sol Ring`, `4 Lightning Bolt (LEA)`);
+- a ManaBox `.txt` export or other decklist text, or a plain list of names (`1 Sol Ring`, `4 Lightning Bolt (LEA)`), of any game;
 - Bindarr's own CSV or JSON.
 
-The app a CSV came from is recognised by its header row, and **Read as** picks another. TCG Collector files are never recognised, so pick it there. A CSV Bindarr doesn't recognise asks which column is which, and **Choose columns…** remaps any CSV; a name column alone is enough. Semicolon- and tab-separated files work too. A Scryfall ID picks the exact printing. A TCGplayer export doesn't name its game, so it's read as Pokémon unless it has a Game or Product Line column.
+The app a CSV came from is recognised by its header row, and **Change** picks another. TCG Collector files are never recognised, so pick it there. A CSV Bindarr doesn't recognise asks which column is which, and **Choose columns…** remaps any CSV; a name column alone is enough. Semicolon- and tab-separated files work too. A Scryfall ID picks the exact printing. A list that doesn't say which game it is of, as TCGplayer's don't, is read as the game you are in. If hardly any of it is found, the page asks whether it is of another one.
 
-Nothing is written until you have seen a preview. It shows what will be added (copies, finishes, marks, graded copies, tags) and what will be left out and why: rows that match no card, slabs whose cert number you already have, rows of 0 copies, a finish the card's game doesn't have. A row that could be more than one card asks which. A Magic card named without its set and number gets its usual printing (the preview says how many did; change one from its card afterwards); another game's name offers its printings to pick from. A text list is read as Magic unless you pick its game under **Cards from**. **Download as CSV** saves the rows left out, to fix and import again. **Import** writes the rest, and its toast can undo the whole import. Copies with no price paid get that day's value (see **Value** above), except from Bindarr's own files, where a blank price stays blank.
+Nothing goes in until you have seen what was found: how many cards, how many came with an earlier import, and how many lines need a look. Such a line says what is off (spelled differently, no such number, not in that set) and shows the card it could be. **Yes** takes it, **Another** picks a different one or searches, and **Yes to all** takes every card shown. Lines without an answer stay out, and **Save them as a file** keeps them, to correct and bring in again. A Magic card named without its number gets its usual printing; those are listed under a heading of their own, where each can be changed or left out.
+
+**Where do they go?** puts the cards in one of your containers, or, for a file that names them (ManaBox's binders, Bindarr's own exports), where the file says, and makes the containers you don't have yet. Copies that came with an earlier import are skipped, so the same file can be brought in again when it has grown; untick that to add them once more. **Undo** takes a whole import back, the containers it made included. Copies with no price paid get that day's value (see **Value** above), except from Bindarr's own files, where a blank price stays blank.
 
 **Bindarr's own CSV and JSON** carry everything about a copy: notes, for trade, favorite, grading and cert number, your own value, the signed/altered/misprint/proxy marks, its finish and its tags. They import back the same, creating any tags you don't have.
 
 **Exporting.** Settings has **Export CSV**, **Export JSON** and **Export full backup**. **Export for another app** writes the import layout of Moxfield, Archidekt, Deckbox or ManaBox (Magic cards only), TCGplayer or Dragon Shield, one line per identical set of copies. In the collection, **Export shown** downloads just the cards on screen.
 
-The same Settings screen restores a full backup made with **Export full backup** (see [Backups](backups.md)).
+**Put a backup back**, on the same Settings screen, restores a full backup made with **Export full backup** (see [Backups](backups.md)).
 
 ## Decks
 

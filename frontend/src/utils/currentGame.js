@@ -24,6 +24,7 @@ const subscribe = (fn) => {
   const off = subscribeGames(fn);
   return () => { listeners.delete(fn); off(); };
 };
+export const subscribeCurrentGame = subscribe;
 
 const keep = (game) => { try { sessionStorage.setItem(TAB_KEY, game || ALL); } catch { /* storage blocked */ } };
 const kept = () => { try { return sessionStorage.getItem(TAB_KEY); } catch { return null; } };

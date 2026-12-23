@@ -289,7 +289,10 @@ router.post('/import', importLimiter, importPreviewLimiter, route({ error: 'Impo
   // no provider requests either.
   const totalCopies = items.reduce((n, item) => n + clampImportQuantity(item.quantity).copies, 0);
   if (totalCopies > MAX_IMPORT_COPIES) {
-    return res.status(413).json({ error: `Too many copies (${totalCopies}). Import at most ${MAX_IMPORT_COPIES} at a time.` });
+    return res.status(413).json({
+      error: `Too many copies (${totalCopies}). Import at most ${MAX_IMPORT_COPIES} at a time.`,
+      code: 'import_too_many_copies', params: { count: totalCopies, max: MAX_IMPORT_COPIES },
+    });
   }
 
   const before = suggest || skipExisting ? await pipeline.importedBefore(req.user.id) : null;

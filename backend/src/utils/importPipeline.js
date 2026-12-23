@@ -610,6 +610,10 @@ function sameLine(lines, key, item, copies, more) {
   line.quantity += copies;
 }
 
+// Copies up for trade: all of them for a copy marked so, else as many as the file's
+// tradelist count says.
+const forTrade = (item, copies) => (item.is_trade ? copies : Math.min(copies, item.trade_quantity));
+
 // What an import of `items` would do, given what each resolved to:
 //   owned       rows that become copies, with the card, finish and copy count
 //   wanted      wishlist rows (an older Bindarr file's wanted cards)
@@ -704,9 +708,7 @@ async function planImport(items, resolved, user, { strict = false, before = null
       // Neither the file nor what is known of the card says its finish yet.
       finishOpen: strict && !item.finish_said && !!briefFields(card),
       addedAt: added && !added.error ? added.value : null,
-      // Copies up for trade: all of them for a copy marked so, else as many as the
-      // file's tradelist count says.
-      tradeCopies: item.is_trade ? count : Math.min(count, item.trade_quantity),
+      tradeCopies: forTrade(item, count),
     });
   }
   if (before) {
@@ -766,7 +768,8 @@ function matchedRow(entry, wishlist) {
 // With `suggest`, `asks` stands for `ambiguous` and `unmatched`: each line that needs an
 // answer once, with what is `off` about it and the cards it could be, the likeliest
 // first. A line that named no printing has the card taken for it as `taken`. `places` are
-// the containers the file names.
+// the containers the file names. And the finishes, flags, slabs and tags are what the whole
+// file says, those lines' included: whether it was understood does not wait for an answer.
 async function describeImport(file, plan, user, { noCopies = 0, suggest = false, before = null } = {}) {
   const asks = suggest ? await asksOf(file, plan, user, before) : [];
   const existing = new Set((await db.all(`SELECT name FROM tags WHERE user_id = ?`, [user.id])).map(t => t.name.toLowerCase()));
@@ -779,15 +782,19 @@ async function describeImport(file, plan, user, { noCopies = 0, suggest = false,
   let graded = 0;
   let finishOpen = 0;
   for (const entry of plan.owned) {
-    const { item } = entry;
     copies += entry.copies;
     cards.add(entry.cardId);
     if (entry.finishOpen) finishOpen += entry.copies;
-    else finishes[entry.printing] = (finishes[entry.printing] || 0) + entry.copies;
     byGame[entry.game] = (byGame[entry.game] || 0) + entry.copies;
-    for (const f of [...FLAGS, 'favorite']) if (item[f]) flags[f] += entry.copies;
-    flags.for_trade += entry.tradeCopies;
-    if (item.grader !== 'Raw') graded += entry.copies;
+  }
+  const open = suggest ? plan.asked.filter(({ item }) => !csv.isWishlistRow(item)).map(({ item, copies: n }) => ({
+    item, copies: n, tradeCopies: forTrade(item, n), finishOpen: !item.finish_said, printing: fitPrinting(item.game, item.printing),
+  })) : [];
+  for (const { item, copies: n, tradeCopies, finishOpen: unsaid, printing } of [...plan.owned, ...open]) {
+    if (!unsaid) finishes[printing] = (finishes[printing] || 0) + n;
+    for (const f of [...FLAGS, 'favorite']) if (item[f]) flags[f] += n;
+    flags.for_trade += tradeCopies;
+    if (item.grader !== 'Raw') graded += n;
     for (const name of item.tags) if (!tags.has(name.toLowerCase())) tags.set(name.toLowerCase(), name);
   }
   const matched = [...plan.owned.map(e => matchedRow(e, false)), ...plan.wanted.map(e => matchedRow(e, true))]
@@ -848,6 +855,7 @@ async function asksOf(file, plan, user, before) {
   const about = ({ key, item, rows, raw, quantity }) => ({
     key, rows, name: item.name || '', set: item.set_code || item.set_id || '', set_name: item.set_name || '',
     number: item.collector_number || item.number || '', language: item.language, game: item.game, quantity, raw,
+    wishlist: csv.isWishlistRow(item),
   });
   const lines = new Map(plan.asks);
   for (const line of file.loose || []) {
@@ -873,9 +881,17 @@ async function asksOf(file, plan, user, before) {
     await planImport(items, new Map(items.map(item => [importKey(item), sure.get(hashOf(item))])), user, { strict: true, before, onto: plan });
   }
   const taken = new Map();
-  for (const entry of plan.owned) if (entry.byName && !sure.has(entry.hash)) sameLine(taken, entry.hash, entry.item, entry.copies, { card: entry.card });
-  const named = [...taken.values()].map(line => ({ ...about(line), off: 'no_set', candidates: [candidateOf(line.card)], taken: line.card.id }));
-  return [...asked, ...named].sort((a, b) => a.rows[0] - b.rows[0]);
+  const here = new Map();
+  for (const entry of plan.owned) {
+    if (entry.byName && !sure.has(entry.hash)) sameLine(taken, entry.hash, entry.item, entry.copies, { card: entry.card });
+    here.set(entry.hash, (here.get(entry.hash) || 0) + entry.here);
+  }
+  const named = [...taken.values()].map(line => {
+    const said = about(line);
+    return { ...said, off: said.set || said.set_name ? 'no_number' : 'no_set', candidates: [candidateOf(line.card)], taken: line.card.id };
+  });
+  // `here`: how many of a line's copies came with an earlier import.
+  return [...asked, ...named].map(ask => ({ ...ask, here: here.get(ask.key) || 0 })).sort((a, b) => a.rows[0] - b.rows[0]);
 }
 
 // --- Writing -------------------------------------------------------------------------

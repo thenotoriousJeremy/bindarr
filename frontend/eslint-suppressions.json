@@ -114,11 +114,6 @@
       "count": 1
     }
   },
-  "src/components/SlabLookup.jsx": {
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
   "src/components/TagManager.jsx": {
     "no-restricted-syntax": {
       "count": 2

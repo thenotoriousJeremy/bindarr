@@ -54,6 +54,17 @@ assert.deepStrictEqual(parseDeckLine('1 Mountain (7ED) 339★ *F*'),
 for (const xmage of ['4 [M10:146] Lightning Bolt', '4 Lightning Bolt [M10:146]']) {
   assert.deepStrictEqual(parseDeckLine(xmage), { qty: 4, name: 'Lightning Bolt', set: 'M10', number: '146' }, xmage);
 }
+// TCGplayer's Mass Entry, which a copied buy list is too.
+for (const [line, name, set, number] of [
+  ['4 Lightning Bolt [M10] 146', 'Lightning Bolt', 'M10', '146'], ["2 Laur-Élie's Gift [FDN] 12", "Laur-Élie's Gift", 'FDN', '12'],
+  ['1 Mewtwo GX [SLG] 39', 'Mewtwo GX', 'SLG', '39'], ['1 Lightning Bolt [M10]', 'Lightning Bolt', 'M10', undefined],
+  // Archidekt's categories, and a part of the deck, are in such brackets too.
+  ['1 Sol Ring [Ramp]', 'Sol Ring', undefined, undefined], ['1 Duress [SIDE]', 'Duress', undefined, undefined],
+  ['1 Sol Ring (C21) 263 [EDH]', 'Sol Ring', 'C21', '263'],
+]) {
+  const read = parseDeckLine(line);
+  assert.deepStrictEqual([read.name, read.set, read.number], [name, set, number], line);
+}
 assert.deepStrictEqual(parseDeckLine('1x Sol Ring (c21) 263 [Ramp] ^Have,#37d67a^'),
   { qty: 1, name: 'Sol Ring', set: 'C21', number: '263' }, 'Archidekt tags');
 assert.deepStrictEqual(parseDeckLine('1 Foil (PCY) 34'), { qty: 1, name: 'Foil', set: 'PCY', number: '34' }, 'Foil is a card');

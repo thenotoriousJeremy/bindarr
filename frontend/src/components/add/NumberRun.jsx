@@ -199,7 +199,7 @@ function NumberRun({ active = true, offline = false, onChanged, onOpenSet, showT
   ].filter(Boolean).join(', ');
 
   return (
-    <div className="add-page">
+    <div className="add-page run-page">
       <div className="add-head">
         <h2>{t('addMenu.rapid')}</h2>
         <div className="add-switch" role="group" aria-label={t('run.addOrTake')}>

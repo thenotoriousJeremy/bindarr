@@ -190,8 +190,8 @@ matched to something else.
 Settings → Collection Backup & Data → **Export full backup** saves the whole account
 (storage and each copy's place in it, decks, lists, notes, sealed product and the
 recipes it follows, deals recorded with people outside Bindarr, and the card data and price
-history behind them) through the share sheet. **Import Backup** recognises the file
-and restores it, replacing what the account has. The same file restores on a
+history behind them) through the share sheet. **Put a backup back** restores
+it, replacing what the account has. The same file restores on a
 server, which is how a collection moves off the phone (`routes/backup.js`). The
 CSV/JSON exports remain for spreadsheets and other apps. Files for the share sheet
 are written to the app's cache in slices (`src/utils/saveFile.js`) and deleted

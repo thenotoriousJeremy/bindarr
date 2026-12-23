@@ -451,7 +451,7 @@ button.added-card {
 /* A tablet: how far the set is stays in sight above a list that grows. A phone says it
    beside the set's name instead, so that what was just added is right under the field. */
 @media (min-width: 769px) and (max-width: 1000px) {
-  .add-columns > :last-child:not(:first-child) {
+  .run-page .add-columns > :last-child:not(:first-child) {
     order: -1;
   }
 }
@@ -624,6 +624,8 @@ button.added-card {
 .slab > img {
   display: block;
   width: 100%;
+  /* Kept free while the picture loads: a phone is scrolling to the slab meanwhile. */
+  aspect-ratio: auto 5 / 7;
   border-radius: 8px;
 }
 
@@ -710,11 +712,6 @@ button.added-card {
 @media (max-width: 1000px) {
   .slab-page .add-columns {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* Its second panel is the answer to the first. */
-  .slab-page .add-columns > :last-child:not(:first-child) {
-    order: 0;
   }
 }
 

@@ -59,6 +59,7 @@ test('a run of numbers is typed against a set, addressed as on the Sets page', (
   assert.deepEqual(parseRoute('/scan'), { tab: 'scan', param: null });
   assert.equal(parseRoute('/scan/pokemon'), null);
   assert.deepEqual(parseRoute('/slab'), { tab: 'slab', param: null });
+  assert.deepEqual(parseRoute('/import'), { tab: 'import', param: null });
 });
 
 test('a search keeps its line in the query string', () => {

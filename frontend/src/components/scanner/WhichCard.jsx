@@ -13,7 +13,8 @@ import { useT } from '../../utils/i18n';
 // "Which card is it?": the photo, the cards closest to it, and a field that finds any other
 // by its name or number. `what` is { cards, rest, photo, game, lang, unknown }: `cards` are
 // looked up already, `rest` are further candidates of the scan, looked up as this opens, and
-// `photo` is null where nothing was photographed. With `typing` it opens in the field.
+// `photo` is null where nothing was photographed; then `closest` says what the cards are
+// closest to, and `text` is what the field starts with. With `typing` it opens in the field.
 //
 // The scanner knows the language of its cards and has a camera to go back to. Opened by a
 // page that has neither (`camera` false), the language is picked here.
@@ -40,7 +41,7 @@ export default function WhichCard({ what, typing = false, camera = true, onPick,
   }, [rest, game, what.lang]);
 
   // What was looked for: { title, cards } or { error }, or null before.
-  const [line, setLine] = useState('');
+  const [line, setLine] = useState(what.text || '');
   const [found, setFound] = useState(null);
   const [asking, setAsking] = useState(false);
   const requests = useRef(null);
@@ -104,7 +105,7 @@ export default function WhichCard({ what, typing = false, camera = true, onPick,
           <section className="which-closest">
             {photo && <img src={photo.image} alt={t('scan.yourPhoto')} className={photo.cropped ? 'which-cut' : undefined} />}
             <div className="which-about">
-              <div className="finder-head"><b>{t('scan.closest')}</b></div>
+              <div className="finder-head"><b>{what.closest || t('scan.closest')}</b></div>
               {what.unknown && <p className="finder-note">{t('scan.unknown')}</p>}
               {!closest.length && !looking && <p className="finder-note">{t('scan.nothingClose')}</p>}
             </div>

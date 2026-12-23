@@ -1,23 +1,19 @@
-import { useState } from 'react';
-import { Database, Download, Upload, PackageOpen } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Database, Download, Upload, ListPlus, PackageOpen } from 'lucide-react';
 import { useT } from '../../utils/i18n';
-import { apiErrorText } from '../../utils/apiError';
-import { backupForUpload } from '../../utils/backupUpload';
-import { importFormatFor, readFileText, EXPORT_APPS } from '../../utils/collectionImport';
+import { readFileText, EXPORT_APPS } from '../../utils/collectionImport';
+import { fullBackup, restoreBackup } from '../../utils/fullBackup';
+import { goToTab } from '../../utils/router';
 import { preconGames } from '../../utils/games';
 import { saveFile } from '../../utils/saveFile';
-import { sendJson, ApiError } from '../../utils/request';
 import PreconImportModal from '../PreconImportModal';
-import ImportPreviewModal from '../ImportPreviewModal';
 
-// Backups, card-list import and export.
-export default function BackupSection({ user, showToast, onDataChanged }) {
+// Backups, and the collection as a file for another app or a spreadsheet.
+export default function BackupSection({ showToast, onDataChanged }) {
   const { t } = useT();
   const dataChanged = () => { if (onDataChanged) onDataChanged(); };
   const [showPrecons, setShowPrecons] = useState(false);
 
-  // A full backup (GET /api/backup): the whole account, not a card list. Restoring
-  // one is also how a collection moves between installs, a phone's included.
   const handleFullBackup = async () => {
     try {
       // eslint-disable-next-line no-restricted-syntax -- a file to save, not JSON to read
@@ -33,52 +29,25 @@ export default function BackupSection({ user, showToast, onDataChanged }) {
     }
   };
 
-  const restoreBackup = async (backup, fileName) => {
-    if (!window.confirm(t('settings.confirmRestore', { file: fileName }))) return;
-    showToast(t('settings.restoring'));
-    try {
-      const { data: result } = await sendJson('/api/backup/restore', 'POST', { backup: backupForUpload(backup, user?.role) });
-      const restored = t('settings.restoreOk', { cards: result.cards, locations: result.locations, decks: result.decks });
-      // An older backup's wishlist rows are wanted cards: they went on the Wishlist.
-      showToast(result.wishlisted > 0 ? `${restored} ${t('settings.restoreWishlisted', { count: result.wishlisted })}` : restored);
-      dataChanged();
-    } catch (err) {
-      console.error(err);
-      const error = err instanceof ApiError ? apiErrorText(t, err.body, 'settings.unknownError') : err.message;
-      showToast(t('settings.restoreFailed', { error }));
-    }
-  };
-
-  // A card list being imported: previewed first (ImportPreviewModal), imported
-  // once the person confirms.
-  const [importFile, setImportFile] = useState(null);
   // The app the "Export for another app" button writes for.
   const [exportApp, setExportApp] = useState(EXPORT_APPS[0].id);
 
-  const handleImportFile = async (e) => {
-    const file = e.target.files[0];
+  // One put back replaces what the account has. A list of cards is added to it instead,
+  // and has a page of its own.
+  const backupFile = useRef(null);
+  const putBack = async (e) => {
+    const [file] = e.target.files;
     if (!file) return;
     e.target.value = '';
-
-    const format = importFormatFor(file.name);
-    let fileData;
+    let backup;
     try {
-      fileData = await readFileText(file);
+      backup = fullBackup(await readFileText(file));
     } catch {
       showToast(t('settings.errReadFile'));
       return;
     }
-    // The one Import button takes full backups too: they announce themselves,
-    // and they restore rather than merge, so they get their own warning.
-    if (format === 'json') {
-      let parsed = null;
-      try { parsed = JSON.parse(fileData); } catch { /* the import route reports it */ }
-      if (parsed && parsed.format === 'bindarr-backup') {
-        await restoreBackup(parsed, file.name);
-        return;
-      }
-    }
-    setImportFile({ name: file.name, format, data: fileData });
+    if (backup) await restoreBackup(backup, file.name, { t, showToast, done: dataChanged });
+    else showToast(t('settings.notBackup', { file: file.name }), { actionLabel: t('importer.pageTitle'), onAction: () => goToTab('import') });
   };
 
   // `app`: another app's layout (EXPORT_APPS), instead of Bindarr's own.
@@ -106,9 +75,6 @@ export default function BackupSection({ user, showToast, onDataChanged }) {
   return (
     <>
       {showPrecons && <PreconImportModal onClose={() => setShowPrecons(false)} showToast={showToast} onImported={dataChanged} />}
-      {/* Out here, not in the backup panel: a glass panel's backdrop-filter makes it
-          the box a fixed overlay is placed in, so the dialog was drawn inside it. */}
-      {importFile && <ImportPreviewModal file={importFile} onClose={() => setImportFile(null)} onImported={dataChanged} showToast={showToast} />}
       <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderBottom: '1px solid var(--border-glass)', paddingBottom: '0.75rem' }}>
           <Database size={20} style={{ color: 'var(--accent-red)' }} />
@@ -148,19 +114,25 @@ export default function BackupSection({ user, showToast, onDataChanged }) {
             <span>{t('settings.exportFullBackup')}</span>
           </button>
 
-          <label 
-            className="btn btn-primary" 
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem', cursor: 'pointer', margin: 0 }}
+          <button
+            type="button"
+            onClick={() => backupFile.current.click()}
+            className="btn btn-secondary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}
           >
             <Upload size={14} />
             <span>{t('settings.importBackup')}</span>
-            <input
-              type="file"
-              accept=".json,.csv,.txt"
-              onChange={handleImportFile}
-              style={{ display: 'none' }}
-            />
-          </label>
+          </button>
+          <input ref={backupFile} type="file" accept=".json,application/json" onChange={putBack} hidden />
+          <button
+            type="button"
+            onClick={() => goToTab('import')}
+            className="btn btn-secondary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}
+          >
+            <ListPlus size={14} />
+            <span>{t('importer.pageTitle')}</span>
+          </button>
           {/* A boxed Magic product, by name: MTGJSON's precon and Secret Lair lists. */}
           {preconGames().length > 0 && (
             <button
@@ -175,8 +147,6 @@ export default function BackupSection({ user, showToast, onDataChanged }) {
             </button>
           )}
         </div>
-
-        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>{t('importer.formatsHint')}</div>
 
         {/* Another app's layout: identical copies on one line, a Magic app given the
             Magic copies only (utils/csvExporters on the server). */}

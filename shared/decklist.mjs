@@ -18,6 +18,9 @@
 // the next space, as long as it has a digit. "263", "12a", "CON-31" (The List),
 // "339★" and "118†" (Scryfall's own variant marks, part of the number).
 const NUMBER = String.raw`[^\s*()[\]]*\d[^\s*()[\]]*`;
+// TCGplayer's Mass Entry: "[M10] 146", or "[M10]" alone. In capitals, since Archidekt
+// writes a card's categories in the same brackets.
+const TCGPLAYER = new RegExp(String.raw`^(.*?)\s*\[([A-Z0-9]{2,6})\](?:\s+#?(${NUMBER}))?$`);
 const XMAGE = new RegExp(String.raw`\[([A-Za-z0-9]{2,6}):(${NUMBER})\]`);
 // Lazy name, end-anchored: the LAST "(SET) NUM" is the printing, so a name with
 // parentheses of its own ("B.F.M. (Big Furry Monster)") survives. A bare "foil"
@@ -41,6 +44,7 @@ const ENERGIES = { G: 'Grass', R: 'Fire', W: 'Water', L: 'Lightning', P: 'Psychi
 //   1 Master Transmuter (PLST) CON-31   The List: a set-prefixed collector number
 //   1 Blaze (POR) 118†                  Scryfall's own variant marks (†, ★)
 //   4 [M10:146] Lightning Bolt          XMage, before or after the name
+//   4 Lightning Bolt [M10] 146          TCGplayer's Mass Entry, with a number or without
 //   4 Pikachu ex SVI 63                 Pokémon TCG Live
 //   * 4 Pikachu SUM 40                  Pokémon TCG Online, or any bulleted list
 //   4xOP01-025                          One Piece and Gundam apps: a card's code, no space
@@ -67,6 +71,8 @@ export function readCardLine(line) {
     [, set, number] = xmage;
     rest = rest.replace(xmage[0], ' ');
   }
+  const bracket = !set && rest.trim().match(TCGPLAYER);
+  if (bracket && bracket[3]) [, rest, set, number] = bracket;
   // Archidekt's [Category] and ^Label^ tags name nothing about the card.
   rest = rest.replace(/\[[^\]]*\]|\^[^^]*\^/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -79,6 +85,8 @@ export function readCardLine(line) {
       etched = etched || /^etched$/i.test(paren[4] || '');
     } else if (bare) {
       [, rest, set, number] = bare;
+    } else if (bracket && !sectionOf(bracket[2])) {
+      set = bracket[2];
     }
   }
   // "#63", or a bare trailing number, where the line named no other: Energy Removal 2

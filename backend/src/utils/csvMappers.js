@@ -45,6 +45,10 @@ const CONDITIONS = Object.entries(CONDITION_MAP)
 // step below Lightly Played, where Cardmarket's (above) is two.
 const TCGPLAYER_SCALE = { played: 'Moderately Played' };
 
+// How a spreadsheet of one's own marks a foil: an x, a yes, or what Excel writes for TRUE
+// where it speaks another language.
+const YES = ['true', '1', 'yes', 'y', 'x', 'ja', 'oui', 'si', 'sim', 'wahr', 'vrai', 'vero', 'verdadero', 'verdadeiro'];
+
 // A finish cell, in collection.printing's vocabulary, or null when unreadable.
 // The column has a CHECK constraint, so the raw "Foil" TCGplayer and Dragon
 // Shield write used to fail the whole import. Magic and Lorcana keep their foil
@@ -61,7 +65,7 @@ function printingFrom(value) {
   if (v === 'promo') return 'Promo';
   if (v.includes('etched')) return 'Etched';
   // CardSphere's F and DeckStats' 1 are foils, as are "Holo" and "Unlimited Holofoil".
-  if (['true', '1', 'yes', 'y', 'f', 'holo', 'premium'].includes(v) || v.endsWith('foil') || v.includes('holo')) return 'Holofoil';
+  if (YES.includes(v) || ['f', 'holo', 'premium'].includes(v) || v.endsWith('foil') || v.includes('holo')) return 'Holofoil';
   return null;
 }
 

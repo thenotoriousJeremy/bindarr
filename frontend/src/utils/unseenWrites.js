@@ -12,13 +12,15 @@ import { isWriteMethod } from './offline.js';
 
 // Writes that change nothing another tab shows: signing in or out, a scan
 // match, a placement suggestion, an export, a test notification, reading copies by
-// their ids.
+// their ids. And /api/import, most of whose calls only look at a list: its page says when
+// one went in.
 const READ_ONLY_WRITES = [
   /^\/api\/auth\//,
   /^\/api\/scan-match(\/|$)/,
   /^\/api\/collection\/lookup$/,
   /^\/api\/locations\/[^/]+\/recommend(-batch)?$/,
   /^\/api\/export(\/|$)/,
+  /^\/api\/import$/,
   /^\/api\/notifications\/channels\/[^/]+\/test$/,
 ];
 

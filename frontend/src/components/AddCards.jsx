@@ -6,20 +6,15 @@ import { useT } from '../utils/i18n';
 import { lazyWithReload } from '../utils/lazyWithReload';
 import { offersPrecons } from '../utils/games';
 import { useCurrentGame } from '../utils/currentGame';
-import ImportListDialog from './ImportListDialog';
+import { goToTab } from '../utils/router';
 
 const PreconImportModal = lazyWithReload(() => import('./PreconImportModal'));
-const ImportPreviewModal = lazyWithReload(() => import('./ImportPreviewModal'));
 
-// A whole list at once, for someone who came here to add cards and has them
-// written down already: the same import and precon picker Settings has (people
-// looked for them here, not there). A card list only; a full backup is restored
-// from Settings, since it replaces rather than merges. The list is previewed first
-// and imported only once the person confirms. `dialog` is which of the two is open
-// ('import', 'precon' or null).
+// For someone who came here to add cards and has them written down already: the page a
+// list is brought in on, and the precon picker Settings has (people looked for them here,
+// not there). `dialog` is 'precon' while that is open.
 function ImportShortcuts({ dialog, setDialog, showToast, onDataChanged }) {
   const { t } = useT();
-  const [importFile, setImportFile] = useState(null);
   const showPrecon = offersPrecons(useCurrentGame());
 
   const linkStyle = { display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem', padding: '0.3rem 0.65rem', cursor: 'pointer', margin: 0 };
@@ -30,16 +25,8 @@ function ImportShortcuts({ dialog, setDialog, showToast, onDataChanged }) {
           <PreconImportModal onClose={() => setDialog(null)} showToast={showToast} onImported={onDataChanged} />
         </Suspense>
       )}
-      {dialog === 'import' && (
-        <ImportListDialog onClose={() => setDialog(null)} onRead={(list) => { setDialog(null); setImportFile(list); }} showToast={showToast} />
-      )}
-      {importFile && (
-        <Suspense fallback={null}>
-          <ImportPreviewModal file={importFile} onClose={() => setImportFile(null)} showToast={showToast} onImported={onDataChanged} />
-        </Suspense>
-      )}
       <span>{t('addCards.haveList')}</span>
-      <button type="button" className="btn btn-secondary" style={linkStyle} title={t('addCards.importFileHint')} onClick={() => setDialog('import')}>
+      <button type="button" className="btn btn-secondary" style={linkStyle} onClick={() => goToTab('import')}>
         <Upload size={14} />
         <span>{t('addCards.importFile')}</span>
       </button>
@@ -68,7 +55,7 @@ function AddCards({ onAddSuccess, onDataChanged, showToast, setActiveTab, addLau
     if (!addLaunch) return;
     const { way } = addLaunch;
     if (way === 'rapid') setRapid(n => n + 1);
-    if (way === 'import' || way === 'precon') setDialog(way);
+    if (way === 'precon') setDialog(way);
     onAddLaunchHandled();
   }, [addLaunch, onAddLaunchHandled]);
 

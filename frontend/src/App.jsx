@@ -57,13 +57,14 @@ const FindPage = lazyWithReload(() => import('./components/FindPage'));
 const ScanPage = lazyWithReload(() => import('./components/add/ScanPage'));
 const NumberRun = lazyWithReload(() => import('./components/add/NumberRun'));
 const SlabPage = lazyWithReload(() => import('./components/add/SlabPage'));
+const ImportPage = lazyWithReload(() => import('./components/add/ImportPage'));
 const TransferManager = lazyWithReload(() => import('./components/transfers/TransferManager'));
 const Help = lazyWithReload(() => import('./components/help/Help'));
 
 // The tabs that stay as they are when the game changes: they are about no one game, or see
 // to it themselves (what was scanned so far; the trade being put together). The others
 // start afresh.
-const ANY_GAME_TABS = new Set(['scan', 'trades', 'notes', 'settings', 'admin']);
+const ANY_GAME_TABS = new Set(['scan', 'import', 'trades', 'notes', 'settings', 'admin']);
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -307,7 +308,7 @@ function App() {
   const finderRef = useRef(null);
   const addBy = useStableCallback(way => {
     if (way === 'find') { finderRef.current?.focus(); return; }
-    if (way === 'sealed' || way === 'scan' || way === 'slab') { goTab(way); return; }
+    if (['sealed', 'scan', 'slab', 'import'].includes(way)) { goTab(way); return; }
     if (way === 'rapid') {
       // From a set's page, a run of that set's numbers.
       const set = activeTab === 'sets' && getTabParam('sets');
@@ -858,6 +859,8 @@ function App() {
         return <NumberRun active={active} offline={offline && !deviceMode} onChanged={triggerRefresh} onOpenSet={openSet} showToast={showToast} onShowCopy={cardNav.showCopy} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'slab':
         return <SlabPage active={active} offline={offline && !deviceMode} onChanged={triggerRefresh} showToast={showToast} onShowCopy={cardNav.showCopy} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
+      case 'import':
+        return <ImportPage active={active} offline={offline && !deviceMode} onChanged={handleDataChanged} showToast={showToast} />;
       case 'settings':
         return <Settings active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={handleUpdateUser} showToast={showToast} onLeaveDevice={handleLeaveDevice} onDataChanged={handleDataChanged} />;
       case 'admin':
