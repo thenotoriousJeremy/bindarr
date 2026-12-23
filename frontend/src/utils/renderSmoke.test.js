@@ -146,7 +146,7 @@ test('the name at the top is the game, and the app\'s own when there is only one
 });
 
 test('a page asks for a game in All games only', async () => {
-  for (const name of ['SetCompletion', 'CardSearch', 'CameraScanner']) {
+  for (const name of ['SetCompletion', 'CardSearch', 'CameraScanner', 'add/NumberRun']) {
     const { default: Page } = await load(`/src/components/${name}.jsx`);
     const page = () => render(Page, { active: true, statsTrigger: 0, showToast: noop, onAddSuccess: noop });
     assert.match(await inGame('', [], page), /game-chips.*aria-pressed="true">Pokémon</s, name);
@@ -196,6 +196,7 @@ test('the shared Toast component never renders an object', async () => {
 const VIEWS = {
   Dashboard: { statsTrigger: 0, onNavigate: noop, onOpenSet: noop, setSelectedLocationId: noop, setFocusEntryId: noop, onUpdate: noop, showToast: noop },
   AddCards: { active: true, onAddSuccess: noop, showToast: noop, setActiveTab: noop },
+  'add/NumberRun': { active: true, onChanged: noop, onOpenSet: noop, showToast: noop, onShowCopy: noop, onProposeTrade: noop, onViewTrade: noop },
   FindPage: { active: true, statsTrigger: 0, showToast: noop, nav: {}, onProposeTrade: noop, onViewTrade: noop },
   CollectionList: { statsTrigger: 0, onUpdate: noop, showToast: noop, selectedCardFilter: '', setSelectedCardFilter: noop, onNavigate: noop, setSelectedLocationId: noop, setFocusEntryId: noop },
   LocationManager: { statsTrigger: 0, onUpdate: noop, showToast: noop, selectedLocationId: null, setSelectedLocationId: noop, focusEntryId: null, setFocusEntryId: noop },

@@ -21,6 +21,7 @@
 //     and Cardmarket EUR — adding the two would be a number in no currency), and
 //     the cards without one are counted separately so the total can say "at least".
 const { matcher, fold } = require('./setCatalogueMatch');
+const { briefFields } = require('./cardBrief');
 
 // A collector number as every provider can agree on. TCGdex writes '001' where
 // pokemontcg.io writes '1', some write 'TG01' where others write 'TG1', and
@@ -240,6 +241,7 @@ function buildCompletion({ game, set, cards, owned, wanted = [] }) {
       owned_printings: own.printings,
       wishlisted: wantedSlots.has(slots.ofCard(card)),
       variants,
+      ...briefFields({ ...card, game }),
     };
   }).sort((a, b) => compareNumbers(a.number, b.number));
 

@@ -223,6 +223,9 @@ async function testFirstUseIsABackgroundUnit() {
   assert.notStrictEqual(during, 'still waiting', 'a request is not queued behind the download');
   assert.deepStrictEqual(during.json, []);
   assert.strictEqual(during.headers['x-catalogue-pending'], '1');
+  // Its set page says so too, rather than that there is no such set.
+  const set = await within(call('GET', '/api/set-completion?game=yugioh&set=yugioh-lob'), 2000);
+  assert.deepStrictEqual([set.status, set.json.code, set.json.params], [503, 'catalogue_pending', { game: 'Yu-Gi-Oh!' }]);
   const note = await within(call('POST', '/api/notes', { title: 'written during the download' }), 2000);
   assert.strictEqual(note.status, 201, 'a write too');
   assert.deepStrictEqual(syncCalls.map(c => [c.context, c.switch]), [['first use of Yu-Gi-Oh!', undefined]],
@@ -237,6 +240,8 @@ async function testFirstUseIsABackgroundUnit() {
   const sets = await call('GET', '/api/sets?game=yugioh');
   assert.deepStrictEqual(sets.json.map(s => s.id), ['yugioh-lob']);
   assert.strictEqual(sets.headers['x-catalogue-pending'], undefined);
+  const listed = await call('GET', '/api/set-completion?game=yugioh&set=yugioh-lob');
+  assert.deepStrictEqual(listed.json.cards.map(c => c.id), ['yugioh-5011']);
   assert.strictEqual(syncCalls.length, 1, 'nothing synced twice');
   assert.ok(Date.now() - Number(await state('tcgcsv_synced_at')) < 60 * 1000, "the first use's sync counts as this week's");
 

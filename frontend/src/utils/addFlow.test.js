@@ -8,6 +8,9 @@ import {
 test('a card starts on the finish its rarity suggests, and only one its game has', () => {
   assert.equal(guessPrinting({ rarity: 'Rare Holo' }, 'pokemon'), 'Holofoil');
   assert.equal(guessPrinting({ rarity: 'Ultra Rare' }, 'pokemon'), 'Holofoil');
+  assert.equal(guessPrinting({ rarity: 'Double rare' }, 'pokemon'), 'Holofoil', 'every ex is one');
+  assert.equal(guessPrinting({ rarity: 'Special illustration rare' }, 'pokemon'), 'Holofoil');
+  assert.equal(guessPrinting({ rarity: 'Rare' }, 'pokemon'), 'Normal');
   assert.equal(guessPrinting({ rarity: 'Common' }, 'pokemon'), 'Normal');
   assert.equal(guessPrinting({ rarity: 'mythic' }, 'mtg'), 'Normal');
   assert.equal(guessPrinting({ rarity: 'Secret Rare' }, 'mtg'), 'Holofoil', "Magic's foil");

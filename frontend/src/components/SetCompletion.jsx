@@ -1,8 +1,9 @@
 import { memo, useState, useEffect, useCallback, useRef } from 'react';
-import { Search, RefreshCw, ShoppingCart, Minus, Plus, CopyPlus } from 'lucide-react';
+import { RefreshCw, ShoppingCart, Minus, Plus, CopyPlus } from 'lucide-react';
 import CardImage from './CardImage';
 import CardImageZoom from './CardImageZoom';
 import GameChips from './GameChips';
+import SetPicker from './SetPicker';
 import AddToListSelect from './AddToListSelect';
 import WishlistHeart, { AddSelectedToWishlist } from './WishlistHeart';
 import UnpublishedSetsNotice from './UnpublishedSetsNotice';
@@ -13,23 +14,20 @@ import { onActivateKey } from '../utils/a11y';
 import { priceText } from '../utils/formatPrice';
 import { useFx } from '../utils/useFx';
 import { totalPrices } from '../utils/convertPrice';
-import { GAMES } from '../utils/games';
 import { useOneGame } from '../utils/currentGame';
 import { useAdoptGame } from '../utils/useAdoptGame';
 import { getLanguagesForGame, displayName, langName } from '../utils/languages';
 import { getPrintingBadgeLabel, getPrintingBadgeStyle } from '../utils/cardPrinting';
 import { printingLabel } from '../utils/cardOptions';
 import { filterCards, isComplete, purchaseList, valueParts, defaultFinish, adjustOwned, addsFor, bulkAddBatches } from '../utils/setCompletion';
-import { sendJson } from '../utils/request';
-import { apiErrorText } from '../utils/apiError';
+import { fetchJson, sendJson } from '../utils/request';
+import { apiErrorText, failureText } from '../utils/apiError';
+import { codeOf } from '../utils/setList';
+import { useOwnSets } from '../utils/useSetList';
 import { undoToast } from '../utils/undo';
 import { buildMassEntry, massEntryPage } from '../utils/tcgMassEntryUrl';
 import { useTabParam, setTabParam } from '../utils/router';
 import { setParam, parseSetParam } from '../utils/routes';
-
-// Every game's set-id prefix ('mtg-', 'yugioh-'...), stripped for display. From the
-// registry, so a new game's codes do not show up with the prefix on screen.
-const SET_PREFIX_RE = new RegExp(`^(?:${GAMES.map(g => g.setIdPrefix).filter(Boolean).map(p => p.replace(/[^a-z0-9]/gi, '')).join('|')})-`);
 
 const BAR_BUTTON = { fontSize: '0.72rem', padding: '0.3rem 0.6rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' };
 // Cards per bulk-add request from the selection bar (see addMany).
@@ -72,10 +70,6 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
   const { fx, currency: displayCurrency, show: showPrice } = useFx();
   const [here, pickGame] = useOneGame();
   const [lang, setLang] = useState('en');
-  const [sets, setSets] = useState([]);
-  const [mySets, setMySets] = useState([]);
-  const [query, setQuery] = useState('');
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [target, setTarget] = useState(null);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -145,56 +139,44 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
     // eslint-disable-next-line react-hooks/exhaustive-deps -- writes the URL when the view changes
   }, [target, shownParam]);
 
-  // The game's whole set list, for the picker. Per language for Pokémon: Japan
-  // has sets the West never sees.
-  useEffect(() => {
-    let cancelled = false;
-    setSets([]);
-    fetch(`/api/sets?game=${game}&lang=${encodeURIComponent(lang)}`)
-      .then(r => (r.ok ? r.json() : []))
-      .then(rows => { if (!cancelled) setSets(Array.isArray(rows) ? rows.filter(s => !s.game || s.game === game) : []); })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [game, lang]);
+  const mySets = useOwnSets(game, shownTrigger);
 
-  // Sets the user owns cards from, most-collected first.
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`/api/set-completion/sets?game=${game}`)
-      .then(r => (r.ok ? r.json() : []))
-      .then(rows => { if (!cancelled) setMySets(Array.isArray(rows) ? rows : []); })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [game, shownTrigger]);
-
-  const load = useCallback(async (tgt, { refresh = false } = {}) => {
+  // `quiet` leaves what is on screen there until the answer.
+  const load = useCallback(async (tgt, { refresh = false, quiet = false } = {}) => {
     if (!tgt) return;
     const mine = ++seq.current;
-    setLoading(true);
-    setError(null);
+    if (!quiet) { setLoading(true); setError(null); }
     const params = new URLSearchParams({ set: tgt.set });
     if (tgt.game) params.set('game', tgt.game);
     if (tgt.lang) params.set('lang', tgt.lang);
     if (refresh) params.set('refresh', '1');
     try {
-      const res = await fetch(`/api/set-completion?${params}`);
-      const body = await res.json().catch(() => ({}));
+      const { data: body } = await fetchJson(`/api/set-completion?${params}`);
       if (mine !== seq.current) return;
-      if (!res.ok) throw new Error(body.error || t('sets.errLoad'));
+      setError(null);
       setData(body);
     } catch (err) {
       if (mine !== seq.current) return;
-      setError(err.message || t('sets.errLoad'));
+      setError(err);
       setData(null);
     } finally {
       if (mine === seq.current) setLoading(false);
     }
-  }, [t]);
+  }, []);
 
   // Reloaded when something was added elsewhere, so the grid fills in as cards
   // are scanned (on returning to it, when it was hidden meanwhile). The listing
   // is cached server-side; only ownership is re-read.
   useEffect(() => { load(target); }, [target, shownTrigger, load]);
+
+  // A phone writes the whole card list of a game from TCGplayer's catalogue when it is
+  // first needed: asked again until it is there.
+  const pending = error?.body?.code === 'catalogue_pending';
+  useEffect(() => {
+    if (!pending || !active) return undefined;
+    const timer = setInterval(() => load(target, { quiet: true }), 10000);
+    return () => clearInterval(timer);
+  }, [pending, active, target, load]);
 
   // A bare dashboard link learns its language from the answer, like its game.
   useEffect(() => {
@@ -205,8 +187,6 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
 
   const pick = (s) => {
     setTarget({ set: s.id, game, lang: s.lang || lang });
-    setQuery('');
-    setPickerOpen(false);
     setShow('all');
   };
 
@@ -222,12 +202,6 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
     pickGame(g);
     changeLang('en');
   };
-
-  const q = query.trim().toLowerCase();
-  const hit = (...values) => !q || values.some(v => String(v || '').toLowerCase().includes(q));
-  const myMatches = mySets.filter(s => hit(s.set_id, s.set_name)).slice(0, 12);
-  // The set list arrives oldest first; the newest are what people are completing.
-  const allMatches = sets.filter(s => hit(s.id, s.name, s.ptcgo_code)).slice(-60).reverse();
 
   const variantView = variants && !!(data && data.summary && data.summary.variants);
   const summary = data ? (variantView ? data.summary.variants : data.summary.cards) : null;
@@ -353,72 +327,28 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
     }
   };
 
-  const setCodeShown = data ? String(data.set.id || '').replace(SET_PREFIX_RE, '').toUpperCase() : '';
+  const setCodeShown = data ? codeOf(data.set.id) : '';
   const art = data ? (data.set.logo_url || data.set.symbol_url) : null;
 
   return (
     <div>
       {pickGame && <GameChips value={game} onChange={changeGame} />}
 
-      {/* Set picker */}
-      <div className="glass-panel" style={{ marginBottom: '1.25rem', padding: '1rem 1.25rem', display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'flex-end' }}>
-        <div className="form-group" style={{ marginBottom: 0, flex: '1 1 260px', position: 'relative' }}>
-          <label htmlFor="set-completion-search">{t('sets.pickLabel')}</label>
-          <div style={{ position: 'relative' }}>
-            <input
-              id="set-completion-search"
-              type="text"
-              className="input-control"
-              autoComplete="off"
-              placeholder={t('sets.pickPlaceholder')}
-              value={query}
-              onChange={(e) => { setQuery(e.target.value); setPickerOpen(true); }}
-              onFocus={() => setPickerOpen(true)}
-              onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setPickerOpen(false); } }}
-              style={{ width: '100%', paddingLeft: '2.4rem' }}
-            />
-            <Search size={16} style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+      <div className="glass-panel add-form" style={{ marginBottom: '1.25rem', padding: '1rem 1.25rem' }}>
+        <div className="add-fields">
+          <div className="add-field">
+            <label htmlFor="set-completion-search">{t('sets.pickLabel')}</label>
+            <SetPicker key={game} id="set-completion-search" game={game} lang={lang} mine={mySets} chosen={(target && data?.set.name) || ''} active={active} onPick={pick} />
           </div>
-          {pickerOpen && (
-            <div
-              style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 30, marginTop: '0.3rem', maxHeight: '320px', overflowY: 'auto', background: 'var(--bg-secondary)', border: '1px solid var(--border-glass-hover)', borderRadius: 'var(--radius-sm)', boxShadow: 'var(--shadow-glow)' }}
-            >
-              {myMatches.length > 0 && <div style={{ padding: '0.45rem 0.75rem 0.2rem', fontSize: '0.68rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>{t('sets.yourSets')}</div>}
-              {myMatches.map(s => (
-                <button key={`mine-${s.set_id}`} type="button" onClick={() => pick({ id: s.set_id, lang: s.lang })}
-                  style={{ display: 'flex', width: '100%', gap: '0.5rem', alignItems: 'center', padding: '0.45rem 0.75rem', background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', textAlign: 'left', fontSize: '0.82rem' }}>
-                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.set_name || s.set_id}</span>
-                  <code style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>{String(s.set_id).replace(SET_PREFIX_RE, '').toUpperCase()}</code>
-                  <span style={{ fontSize: '0.68rem', color: 'var(--type-grass)' }}>{t('sets.ownedCards', { count: s.owned })}</span>
-                </button>
-              ))}
-              {allMatches.length > 0 && <div style={{ padding: '0.45rem 0.75rem 0.2rem', fontSize: '0.68rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>{t('sets.allSets')}</div>}
-              {allMatches.map(s => (
-                <button key={`all-${s.id}`} type="button" onClick={() => pick({ id: s.id })}
-                  style={{ display: 'flex', width: '100%', gap: '0.5rem', alignItems: 'center', padding: '0.45rem 0.75rem', background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', textAlign: 'left', fontSize: '0.82rem' }}>
-                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
-                  <code style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>{String(s.id).replace(SET_PREFIX_RE, '').toUpperCase()}</code>
-                  {s.release_date && <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>{String(s.release_date).slice(0, 4)}</span>}
-                </button>
-              ))}
-              {!myMatches.length && !allMatches.length && (
-                <div style={{ padding: '0.75rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>{t('sets.noSetMatches')}</div>
-              )}
-              <button type="button" onClick={() => setPickerOpen(false)}
-                style={{ width: '100%', padding: '0.4rem', background: 'var(--surface-1)', border: 'none', borderTop: '1px solid var(--border-glass)', color: 'var(--text-secondary)', fontSize: '0.72rem', cursor: 'pointer' }}>
-                {t('common.close')}
-              </button>
-            </div>
+          {game === 'pokemon' && (
+            <label className="add-field">
+              <span>{t('sets.language')}</span>
+              <select className="select-control" value={lang} onChange={(e) => changeLang(e.target.value)}>
+                {getLanguagesForGame('pokemon').map(l => <option key={l.code} value={l.code}>{l.name}</option>)}
+              </select>
+            </label>
           )}
         </div>
-        {game === 'pokemon' && (
-          <div className="form-group" style={{ marginBottom: 0, flex: '0 0 auto' }}>
-            <label htmlFor="set-completion-lang">{t('sets.language')}</label>
-            <select id="set-completion-lang" className="select-control" value={lang} onChange={(e) => changeLang(e.target.value)}>
-              {getLanguagesForGame('pokemon').map(l => <option key={l.code} value={l.code}>{l.name}</option>)}
-            </select>
-          </div>
-        )}
       </div>
       <UnpublishedSetsNotice game={game} lang={lang} />
 
@@ -449,8 +379,9 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
 
       {error && !loading && (
         <div className="glass-panel" style={{ textAlign: 'center', color: 'var(--text-secondary)' }}>
-          <p>{error}</p>
-          <button type="button" className="btn btn-primary" onClick={() => load(target)} style={{ marginTop: '0.75rem' }}>{t('sets.retry')}</button>
+          {pending && <div className="spinner"></div>}
+          <p>{failureText(t, error, 'sets.errLoad')}</p>
+          {!pending && <button type="button" className="btn btn-primary" onClick={() => load(target)} style={{ marginTop: '0.75rem' }}>{t('sets.retry')}</button>}
         </div>
       )}
 

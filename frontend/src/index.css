@@ -2081,10 +2081,13 @@ button, input, select, textarea {
   z-index: 2000;
 }
 
+/* Starting in the middle, it would take half of the screen at most: its own width. */
 .toast {
   position: fixed;
   bottom: 80px;
   left: 50%;
+  width: max-content;
+  max-width: min(calc(100vw - 2rem), 40rem);
   transform: translateX(-50%);
   background: rgba(16, 185, 129, 0.95);
   color: white;

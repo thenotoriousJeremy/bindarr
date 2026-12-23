@@ -6,6 +6,7 @@ const db = require('../db');
 const fxRates = require('../fxRates');
 const languages = require('../utils/languages');
 const pokemonProvider = require('../utils/pokemonProvider');
+const { briefFields } = require('../utils/cardBrief');
 const { rateFor } = require('../utils/fx');
 const { parseCardRow, copyValue, valuationOf } = require('../utils/priceHelpers');
 const library = require('./library');
@@ -297,8 +298,7 @@ async function cardsOf(lib, ids) {
     for (const r of slim) known.set(r.id, { ...r, game: lib.game, set_name: '', rarity: null, types: [], subtypes: [], price_trend: null });
   }
   return ids.map(id => known.get(id)).filter(Boolean).map((card) => {
-    // No kind, no rarity and no price yet.
-    if (!card.supertype && lib.game === 'pokemon') Object.assign(card, { incomplete: true, rarity: card.rarity === 'Common' ? null : card.rarity });
+    Object.assign(card, briefFields(card));
     if (!card.set_name) card.set_name = lib.setOf.get(library.bareSet(card.set_id))?.name || '';
     return card;
   });

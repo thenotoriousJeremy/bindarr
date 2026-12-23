@@ -11,16 +11,17 @@ export const MAX_COPIES = 9999;
 // The finishes (stored values) a game's cards come in, in the game's own order.
 export const finishesOf = (game) => getPrintings(game).map(p => p.value);
 
-// The finish an add form starts on for a card, as the forms always guessed it: a
-// holo, secret, ultra or shining rarity is the foil, anything else the plain
-// finish. Only ever one the card's game has: a Yu-Gi-Oh! Ultra Rare is no
+// What a card's rarity says when it is never printed plain: Pokémon's "Rare Holo",
+// "Double rare" (every ex), "Special illustration rare"..., other games' "Secret Rare".
+const FOIL_RARITY = /holo|secret|ultra|shin(y|ing)|double rare|illustration|hyper|radiant|amazing|ace spec|full art/;
+
+// The finish an add form starts on for a card: the foil for such a rarity, else the
+// plain finish. Only ever one the card's game has: a Yu-Gi-Oh! Ultra Rare is no
 // Holofoil (the game prints by edition), so it starts on the game's first finish,
 // where the old guess sent a finish the server now refuses.
 export function guessPrinting(card, game) {
   const finishes = finishesOf(game);
-  const rarity = String(card?.rarity || '').toLowerCase();
-  const foil = ['holo', 'secret', 'ultra', 'shining'].some(word => rarity.includes(word));
-  const guess = foil ? 'Holofoil' : 'Normal';
+  const guess = FOIL_RARITY.test(String(card?.rarity || '').toLowerCase()) ? 'Holofoil' : 'Normal';
   return finishes.includes(guess) ? guess : finishes[0];
 }
 

@@ -8,7 +8,7 @@ import GameMenu from './components/GameMenu';
 import Finder from './components/finder/Finder';
 import { showToast as pushToast, dismissToast, getToast, subscribeToast } from './utils/toast';
 import { App as CapacitorApp } from '@capacitor/app';
-import { useRouteSync, goToSection, goToTab, initialTab, setTabParam, useTabParam } from './utils/router';
+import { getTabParam, useRouteSync, goToSection, goToTab, initialTab, setTabParam, useTabParam } from './utils/router';
 import { parseFindParam } from './utils/routes';
 import { followAccount, forgetCurrentGame, useCurrentGame, useGameSwitches, useLastGame } from './utils/currentGame';
 import { forgetRecent } from './utils/finder';
@@ -54,6 +54,7 @@ const Notes = lazyWithReload(() => import('./components/Notes'));
 const SealedList = lazyWithReload(() => import('./components/SealedList'));
 const SetCompletion = lazyWithReload(() => import('./components/SetCompletion'));
 const FindPage = lazyWithReload(() => import('./components/FindPage'));
+const NumberRun = lazyWithReload(() => import('./components/add/NumberRun'));
 const TransferManager = lazyWithReload(() => import('./components/transfers/TransferManager'));
 const Help = lazyWithReload(() => import('./components/help/Help'));
 
@@ -305,6 +306,13 @@ function App() {
   const addBy = useStableCallback(way => {
     if (way === 'find') { finderRef.current?.focus(); return; }
     if (way === 'sealed') { goTab('sealed'); return; }
+    if (way === 'rapid') {
+      // From a set's page, a run of that set's numbers.
+      const set = activeTab === 'sets' && getTabParam('sets');
+      if (set) setTabParam('numbers', set);
+      goTab('numbers');
+      return;
+    }
     setAddLaunch({ way });
     goTab('add-cards');
   });
@@ -838,6 +846,8 @@ function App() {
         return <SealedList active={active} statsTrigger={statsTrigger} showToast={showToast} onProposeTrade={proposeSealedTrade} />;
       case 'find':
         return <FindPage active={active} statsTrigger={statsTrigger} offline={offline && !deviceMode} showToast={showToast} nav={cardNav} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
+      case 'numbers':
+        return <NumberRun active={active} offline={offline && !deviceMode} onChanged={triggerRefresh} onOpenSet={openSet} showToast={showToast} onShowCopy={cardNav.showCopy} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'settings':
         return <Settings active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={handleUpdateUser} showToast={showToast} onLeaveDevice={handleLeaveDevice} onDataChanged={handleDataChanged} />;
       case 'admin':

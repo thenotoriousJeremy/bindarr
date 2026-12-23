@@ -7,6 +7,7 @@ const cvScan = require('../../cvScan');
 const languages = require('../../utils/languages');
 const psaApi = require('../../psaApi');
 const cardApi = require('../../utils/cardApi');
+const { briefFields } = require('../../utils/cardBrief');
 const scryfallSyntax = require('../../utils/scryfallSyntax');
 const games = require('../../utils/games');
 const { searchLimiter } = require('../../middleware/auth');
@@ -226,9 +227,13 @@ async function cardPrinting(req, res) {
       return res.status(400).json({ error: 'lang query parameter is required' });
     }
 
-    let card = await db.get(`SELECT * FROM card_cache WHERE id = ?`, [cardId]);
+    const cached = () => db.get(`SELECT * FROM card_cache WHERE id = ?`, [cardId]);
+    let card = await cached();
     if (!card) {
       card = await cardApi.getCardById(cardId, { game, tcgApiKey: req.user?.tcg_api_key });
+    } else if (briefFields(card)) {
+      await cardApi.hydrate(cardId);
+      card = await cached();
     }
     if (!card) {
       return res.status(404).json({ error: `Card ID ${cardId} not found.` });

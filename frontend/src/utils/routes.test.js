@@ -51,6 +51,13 @@ test('a set is game/set with an optional language', () => {
   assert.deepEqual(parseRoute(odd), { tab: 'sets', param: 'mtg/p 23' });
 });
 
+test('a run of numbers is typed against a set, addressed as on the Sets page', () => {
+  assert.equal(routePath('numbers', setParam({ game: 'pokemon', set: 'SV1a', lang: 'ja' })), '/numbers/pokemon/SV1a/ja');
+  assert.deepEqual(parseRoute('/numbers/mtg/fdn'), { tab: 'numbers', param: 'mtg/fdn' });
+  assert.deepEqual(parseRoute('/numbers'), { tab: 'numbers', param: null });
+  assert.equal(parseRoute('/numbers/mtg'), null, 'a game without a set is no address');
+});
+
 test('a search keeps its line in the query string', () => {
   const path = routePath('find', { game: 'pokemon', q: ' charizard 199/165 & "base set" ', scope: 'mine', sort: 'cheap' });
   assert.equal(path, '/find?game=pokemon&q=charizard+199%2F165+%26+%22base+set%22&in=mine&sort=cheap');

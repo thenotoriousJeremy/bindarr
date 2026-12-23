@@ -970,6 +970,17 @@ In the frontend, `components/finder/` is the box and its panel, `FindPage` the r
 page, `utils/finder.js` the rows and addresses, and `utils/finderOffline.js` the same
 search over the user's own cards when the server cannot be reached.
 
+### Sets
+
+`setListing.js` answers which cards a set has, for the Sets page and for a run of numbers
+(`GET /api/set-completion`). Each game has its lister: a card source's own list, kept in
+`set_listings` for three days, or for the games that come from TCGplayer the rows of its
+catalogue (`tcgcsv_cache`). On a phone that catalogue may still be downloading: the answer
+is then a 503 with the code `catalogue_pending`, and the page asks again by itself.
+A listed card nobody has opened yet may have no more than its name, number and picture. It
+says so (`incomplete`, `utils/cardBrief.js`), and what is added of it is looked up first,
+so that it goes in with the right finish.
+
 ### Prices
 
 `utils/priceHelpers.resolveCardPrice(row)` is the single answer to "what is this
@@ -1223,6 +1234,8 @@ place go through `utils/mixedGames.js`.
 | `finder/Finder` | The search box in the header of every page, with its panel, keys and opened card |
 | `FindPage` | Everything a search found (`/find`): filters, three views, `+`/`−` on every card |
 | `AddMenu` | "+ Add" in the header: every way to add cards |
+| `add/NumberRun` | "Type a run of numbers" (`/numbers/pokemon/sv03.5`): the numbers typed against one set (`utils/numberRun.js`), sent one at a time (`add/useNumberRun.js`), and the list of what went in (`add/AddedList`) |
+| `SetPicker` | The field that finds a set by name or code, the ones collected first. On the Sets page and the one above |
 | `AccountMenu` | The round button in the header: the tabs not on the bar, settings, the server for its admin, help |
 | `HeaderMenu` | What those two and `GameMenu` are made of: a menu under its button, a sheet on a phone |
 | `help/Help` | Help and the list of keys (`utils/useShortcuts.js` has the keys themselves) |

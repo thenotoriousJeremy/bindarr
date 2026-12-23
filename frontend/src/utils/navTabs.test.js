@@ -44,6 +44,7 @@ test('a tab is turned off and on again', () => {
 
 test('a page that is no tab itself belongs to one', () => {
   assert.equal(tabOf('lists'), 'collection');
+  assert.equal(tabOf('numbers'), 'collection');
   assert.equal(tabOf('sets'), 'sets');
   assert.equal(tabOf('settings'), 'settings');
 });

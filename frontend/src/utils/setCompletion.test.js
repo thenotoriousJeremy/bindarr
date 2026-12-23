@@ -54,6 +54,7 @@ test('+ on a card adds the game\'s first finish, unless the card does not come i
   const holoRare = { id: 'e', variants: [{ printing: 'Holofoil', owned: 0 }, { printing: 'Reverse Holofoil', owned: 0 }] };
   assert.equal(defaultFinish(holoRare, 'pokemon'), 'Holofoil', 'a holo rare has no Normal copy');
   assert.equal(defaultFinish({ id: 'm', variants: [] }, 'mtg'), 'Normal');
+  assert.equal(defaultFinish({ id: 'ex', rarity: 'Double rare', variants: [] }, 'pokemon'), 'Holofoil', 'an ex, without finish data');
 });
 
 test('the counts on screen move before the server answers, never below zero', () => {

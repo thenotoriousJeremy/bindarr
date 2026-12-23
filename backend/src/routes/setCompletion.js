@@ -27,7 +27,7 @@ const router = express.Router();
 // lorcana-1, pokemontcgapi-SV1. Anything else is refused before it reaches a URL.
 const SET_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
-const CARD_COLUMNS = `id, name, printed_name, number, rarity, image_url, image_url_back, language, set_id, set_name,
+const CARD_COLUMNS = `id, name, printed_name, number, supertype, rarity, image_url, image_url_back, language, set_id, set_name,
   price_trend, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_currency,
   price_source, tcgplayer_product_id`;
 
@@ -78,9 +78,11 @@ router.get('/', async (req, res) => {
         WHERE c.user_id = ? AND LOWER(cc.set_id) = LOWER(?) ${game ? 'AND cc.game = ?' : ''} LIMIT 500`,
       game ? [req.user.id, setId, game] : [req.user.id, setId]
     );
-    // Failing that, the prefix the sets table gives Magic and Lorcana ids.
-    if (!game) game = mine.length ? mine[0].game : ((/^(mtg|lorcana)-/i.exec(setId) || [])[1] || '').toLowerCase() || null;
-    if (!game || !setListing.supports(game)) return res.status(400).json({ error: 'Which game is this set from? Pass game=pokemon, mtg, lorcana or riftbound.' });
+    // Failing that, the prefix the sets table gives the ids of most games.
+    if (!game) game = mine.length ? mine[0].game : games.GAMES.find(g => setId.toLowerCase().startsWith(`${g.value}-`))?.value || null;
+    if (!game || !setListing.supports(game)) {
+      return res.status(400).json({ error: `Which game is this set from? Pass game= one of: ${Object.keys(setListing.LISTERS).join(', ')}.` });
+    }
     const lang = req.query.lang
       ? languages.toCode(req.query.lang)
       : (game === 'pokemon' ? languages.toCode(dominantLanguage(mine.filter(r => r.game === game))) : 'en');
@@ -134,6 +136,13 @@ router.get('/', async (req, res) => {
       ...buildCompletion({ game, set, cards, owned, wanted }),
     });
   } catch (error) {
+    if (error.message === setListing.CATALOGUE_PENDING) {
+      const { label } = games.get(game);
+      return res.status(503).json({
+        error: `The ${label} card list is still downloading to this device. Try again in a minute.`,
+        code: 'catalogue_pending', params: { game: label },
+      });
+    }
     console.error(`Set completion failed for ${game || '?'} ${setId}:`, error.message);
     // A provider that is down or refusing us is a 502 the user can retry; anything
     // else is ours.

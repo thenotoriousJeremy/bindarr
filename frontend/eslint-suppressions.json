@@ -104,11 +104,6 @@
       "count": 1
     }
   },
-  "src/components/SetCompletion.jsx": {
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
   "src/components/SetupWizard.jsx": {
     "no-restricted-syntax": {
       "count": 10

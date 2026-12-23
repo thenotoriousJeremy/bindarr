@@ -127,7 +127,7 @@ async function setCompletionProgress(rows) {
 
   // The listed cards' numbers and names, to tell shared numbers apart. All sets in
   // one pass. A TCGplayer set nobody has opened has no listing yet; its listing
-  // would be its cached rows (setListing.js), so those are read instead.
+  // would be its cached rows (setListing.listedFromCache), so those are read instead.
   const cardsById = new Map();
   const shownIds = [...new Set([...groups.keys()].flatMap(listedIds))];
   for (let i = 0; i < shownIds.length; i += 500) {
@@ -137,11 +137,11 @@ async function setCompletionProgress(rows) {
     )) cardsById.set(c.id, c);
   }
   const unlisted = new Map();
-  const tcgpSets = [...groups].filter(([key, g]) => /^tcgp-/i.test(g.setId) && !listedIds(key).length).map(([, g]) => g.setId);
-  for (let i = 0; i < tcgpSets.length; i += 500) {
-    const part = tcgpSets.slice(i, i + 500);
+  const cachedSets = [...groups].filter(([key, g]) => setListing.listedFromCache(g.game, g.setId) && !listedIds(key).length).map(([, g]) => g.setId);
+  for (let i = 0; i < cachedSets.length; i += 500) {
+    const part = cachedSets.slice(i, i + 500);
     for (const c of await db.all(
-      `SELECT id, name, number, set_id FROM card_cache WHERE game = 'pokemon' AND set_id IN (${part.map(() => '?').join(',')})`, part
+      `SELECT id, name, number, set_id FROM card_cache WHERE set_id IN (${part.map(() => '?').join(',')})`, part
     )) {
       if (!unlisted.has(c.set_id)) unlisted.set(c.set_id, []);
       unlisted.get(c.set_id).push(c);

@@ -1,0 +1,514 @@
+/* The ways to add cards, each a page (components/add/), and the field that finds a set
+   (components/SetPicker.jsx). */
+
+/* ---------------------------------------------------------------- the page */
+
+.add-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.add-head,
+.add-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.add-head h2 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.add-switch {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.add-page .glass-panel {
+  padding: 1.25rem 1.5rem;
+}
+
+/* Over the panels below: the list of sets hangs out of it. */
+.add-form {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.add-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem 1rem;
+}
+
+.add-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.add-fields > .add-field {
+  flex: 1 1 150px;
+}
+
+/* The set's: its names are longer than what the others say. */
+.add-fields > .add-field:first-child {
+  flex: 2 1 250px;
+}
+
+.add-field > span:first-child,
+.add-field label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.add-field .select-control,
+.add-field .input-control {
+  width: 100%;
+  min-width: 0;
+  min-height: 47px;
+}
+
+/* The list beside what it adds up to. */
+.add-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.add-panel h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.add-panel h3 .finder-link {
+  padding: 0;
+  font-size: inherit;
+  text-decoration-color: transparent;
+}
+
+.add-panel h3 .finder-link:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+@media (hover: hover) {
+  .add-panel h3 .finder-link:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+.add-hint {
+  margin: 0.75rem 0 0;
+  color: var(--text-secondary);
+}
+
+.add-waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.add-waiting:has(.spinner) {
+  color: var(--text-secondary);
+}
+
+.add-bar {
+  height: 10px;
+  margin-top: 0.75rem;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--surface-3);
+}
+
+.add-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--focus-ring);
+  transition: width 0.3s;
+}
+
+/* A phone: the choices that are right for most stacks are folded behind what they say. */
+.add-more summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.add-more summary::after {
+  content: '';
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  margin: -4px 6px 0 auto;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.add-more[open] summary::after {
+  margin-top: 4px;
+  transform: rotate(-135deg);
+}
+
+.add-more .add-field {
+  margin-bottom: 0.75rem;
+}
+
+/* ---------------------------------------------------------------- a set, found by typing */
+
+.set-picker {
+  position: relative;
+}
+
+.set-picker > .input-control {
+  width: 100%;
+  padding-right: 2.4rem;
+  text-overflow: ellipsis;
+}
+
+.set-picker > svg {
+  position: absolute;
+  top: 50%;
+  right: 0.8rem;
+  color: var(--text-secondary);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.set-picker-list {
+  position: absolute;
+  inset: calc(100% + 0.3rem) 0 auto;
+  z-index: 30;
+  min-width: min(340px, calc(100vw - 4rem));
+  max-height: min(360px, 50vh);
+  overflow-y: auto;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  box-shadow: var(--shadow-glow);
+  overscroll-behavior: contain;
+}
+
+.set-picker-list ul {
+  margin: 0;
+  padding: 0.3rem 0;
+  list-style: none;
+}
+
+.set-picker-list p {
+  margin: 0;
+  padding: 0.75rem;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.set-picker-head {
+  padding: 0.35rem 0.75rem;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.set-picker-list [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 40px;
+  padding: 0.3rem 0.75rem;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.set-picker-list [aria-selected="true"] {
+  background: var(--surface-3);
+}
+
+.set-picker-list [role="option"] > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.set-picker-list code,
+.set-picker-list small {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+/* ---------------------------------------------------------------- a run of numbers */
+
+.run-line {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.run-line > .input-control {
+  flex: 1;
+  height: 64px;
+  padding: 0 1.25rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.run-under {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  min-height: 36px;
+  color: var(--text-secondary);
+}
+
+.run-hints,
+.run-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+}
+
+.run-hints b {
+  color: var(--text-primary);
+}
+
+.run-preview > span:not(.spinner) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.run-preview img {
+  width: 24px;
+  border-radius: 2px;
+}
+
+.run-preview > .run-preview-none {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+/* Something about one number: what is wrong with it, or which of its cards it is. */
+.run-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  margin-top: 0.75rem;
+}
+
+.run-note p {
+  flex: 1;
+  min-width: 10rem;
+  margin: 0;
+}
+
+.run-note--bad,
+.run-note--bad .finder-link {
+  color: var(--accent-red);
+}
+
+.run-note > svg {
+  flex-shrink: 0;
+}
+
+.run-note ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run-note li button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  width: 104px;
+  height: 100%;
+  padding: 0.4rem;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.run-note li img {
+  width: 100%;
+  border-radius: 4px;
+}
+
+.run-note li small {
+  color: var(--text-secondary);
+}
+
+/* ---------------------------------------------------------------- what went in */
+
+.added-total {
+  font-variant-numeric: tabular-nums;
+}
+
+.added-list {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.added-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border-glass);
+}
+
+.added-list--numbers > li {
+  grid-template-columns: 5rem minmax(0, 1fr) auto auto;
+}
+
+.added-typed {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.added-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+}
+
+button.added-card {
+  cursor: pointer;
+}
+
+.added-card img {
+  flex-shrink: 0;
+  width: 30px;
+  border-radius: 2px;
+}
+
+.added-card > span,
+.added-card b,
+.added-card small {
+  display: block;
+  min-width: 0;
+}
+
+.added-card small {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.added-worth {
+  font-variant-numeric: tabular-nums;
+}
+
+.added-list--numbers .added-ref {
+  display: none;
+}
+
+@media (max-width: 1000px) {
+  .add-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+}
+
+/* A tablet: how far the set is stays in sight above a list that grows. A phone says it
+   beside the set's name instead, so that what was just added is right under the field. */
+@media (min-width: 769px) and (max-width: 1000px) {
+  .add-columns > :last-child:not(:first-child) {
+    order: -1;
+  }
+}
+
+@media (max-width: 768px) {
+  .add-page {
+    gap: 0.9rem;
+  }
+
+  .add-head h2 {
+    font-size: 1.35rem;
+  }
+
+  .add-page .glass-panel {
+    padding: 1rem;
+  }
+
+  .add-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+
+  .run-line > .input-control {
+    height: 52px;
+    padding: 0 0.9rem;
+    font-size: 1.4rem;
+  }
+
+  .run-line > .finder-chip {
+    height: 52px;
+    min-width: 52px;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+  }
+
+  .run-hints {
+    gap: 0.4rem;
+  }
+
+  /* Its line is there before a card is, or everything below would jump at each number. */
+  .run-under {
+    align-content: flex-start;
+    min-height: 82px;
+  }
+
+  .added-list > li,
+  .added-list--numbers > li {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0.6rem;
+  }
+
+  .added-typed {
+    display: none;
+  }
+
+  .added-list--numbers .added-ref {
+    display: inline;
+  }
+}

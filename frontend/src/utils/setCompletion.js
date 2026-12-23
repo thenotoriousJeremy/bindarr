@@ -5,7 +5,7 @@
 // done once, on the server (backend/src/utils/setCompletion.js), for both the card
 // view and the variant view. This only filters and groups that answer, so the two
 // toggles can change the grid without another request.
-import { getPrintings } from './cardOptions.js';
+import { guessPrinting } from './addFlow.js';
 
 // What a card contributes in the chosen view. With variants on, a Pokémon card
 // with finish data is one entry per finish (Normal, Reverse Holofoil, ...); any
@@ -57,15 +57,15 @@ export function valueParts(missingValue) {
     .sort((a, b) => b[1] - a[1]);
 }
 
-// The finish a + on a card tile adds (outside the variant view): the game's first
-// finish, unless the set's price data says the card does not come in it, when it
-// is the first finish the card does come in. A holo rare has no plain copy, and a
-// Normal one added for it would show up in the master set as a printing that does
-// not exist.
+// The finish a + on a card tile adds (outside the variant view), and a number typed
+// without one: the one its rarity speaks for, unless the set's price data says the
+// card does not come in it, when it is the first finish the card does come in. A holo
+// rare has no plain copy, and a Normal one added for it would show up in the master
+// set as a printing that does not exist.
 export function defaultFinish(card, game) {
-  const first = getPrintings(game)[0].value;
+  const guess = guessPrinting(card, game);
   const known = Array.isArray(card?.variants) ? card.variants.map(v => v.printing) : [];
-  return known.length && !known.includes(first) ? known[0] : first;
+  return known.length && !known.includes(guess) ? known[0] : guess;
 }
 
 // The view's own copy of the answer with `delta` copies of `printing` on card

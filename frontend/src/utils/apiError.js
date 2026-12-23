@@ -1,4 +1,4 @@
-import { getActiveLocale } from './translate.js';
+import { joinNames } from './translate.js';
 import { ApiError } from './request.js';
 
 // What to show for a failed API call. Server errors carry an English `error`
@@ -70,6 +70,7 @@ const KEYS = {
   edit_failed: 'apiError.editFailed',
   undo_not_found: 'apiError.undoNotFound',
   no_copy: 'apiError.noCopy',
+  catalogue_pending: 'apiError.cataloguePending',
   tag_name_taken: 'apiError.tagNameTaken',
   too_many_tags: 'apiError.tooManyTags',
   view_name_taken: 'apiError.viewNameTaken',
@@ -79,15 +80,6 @@ const KEYS = {
   offline: 'offline.writeBlocked',
 };
 
-// Names joined the way the interface language lists them ("A, B and C").
-function listText(names) {
-  try {
-    return new Intl.ListFormat(getActiveLocale(), { style: 'long', type: 'conjunction' }).format(names);
-  } catch {
-    return names.join(', ');
-  }
-}
-
 // What a sentence needs that a body carries beside `params` rather than in it.
 const BODY_PARAMS = {
   // { decks: ['Mew box', ...] } (also in params): the checked-out decks holding
@@ -95,7 +87,7 @@ const BODY_PARAMS = {
   deck_allocated: (body) => {
     const given = Array.isArray(body.decks) ? body.decks : body.params?.decks;
     const names = Array.isArray(given) ? given.filter(name => typeof name === 'string' && name) : [];
-    return names.length ? { decks: listText(names), count: names.length } : { decks: undefined };
+    return names.length ? { decks: joinNames(names), count: names.length } : { decks: undefined };
   },
 };
 

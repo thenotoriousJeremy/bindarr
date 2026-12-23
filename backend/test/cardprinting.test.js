@@ -92,6 +92,18 @@ process.env.DB_PATH = path.join(os.tmpdir(), `bindarr-cardprinting-${process.pid
     assert.strictEqual(dataPkmn.printed_name, 'Dracaufeu');
     assert.strictEqual(dataPkmn.id, 'tcgdex-fr-sv03-004');
 
+    // 2a. In the language it already is in, a card cached from its set's list only
+    // comes back with its details.
+    await db.run(
+      `INSERT OR REPLACE INTO card_cache (id, name, set_id, number, rarity, game, language, price_currency)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['tcgdex-en-sv03-005', 'Charizard', 'sv03', '5', 'Common', 'pokemon', 'English', 'USD']
+    );
+    const resBrief = await fetch(`${baseUrl}/cards/tcgdex-en-sv03-005/printing?lang=English&game=pokemon`);
+    assert.strictEqual(resBrief.status, 200);
+    const brief = await resBrief.json();
+    assert.deepStrictEqual([brief.id, brief.supertype, brief.rarity], ['tcgdex-en-sv03-005', 'Pokémon', 'Rare']);
+
     // 2b. Fetch Japanese pokemontcg.io Pokemon printing (species fallback)
     await db.run(
       `INSERT OR REPLACE INTO card_cache (id, name, set_id, number, game, language, price_currency)

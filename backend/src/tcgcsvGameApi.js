@@ -243,6 +243,8 @@ async function refreshCatalogue(game, { force = false } = {}) {
         // Card rows carry this version's prices too, so a group is one pass.
         const rows = products.map(p => ({ ...normalizeProduct(game, p, setId, g.name || ''), ...priceColumns(quotes.get(p.productId)) }));
         await cacheNormalizedCards(rows, game);
+        // The set page lists the set anew, new cards included (setListing.js).
+        await db.run(`DELETE FROM set_listings WHERE game = ? AND set_id = ?`, [game, setId]);
         cards += rows.length;
       }
       // price_1st_edition is not one of the shared writer's columns (only TCGCSV
@@ -448,6 +450,17 @@ async function getCardsBySet(game, setCode) {
   return rows.map(parseCardRow);
 }
 
+// TCGplayer's own abbreviation for a set, which its Mass Entry page reads in a card
+// line: the set's code without the punctuation setCodes drops. Null for a group with
+// none, or with one another group shares, where the line would name the wrong set.
+async function tcgplayerAbbreviation(game, setId) {
+  const groups = await tcgcsv.getGroups(categoryOf(game));
+  const codes = setCodes(groups);
+  const hit = groups.find(g => `${game}-${codes.get(g.groupId)}` === String(setId || '').toLowerCase());
+  if (!hit || !hit.abbreviation) return null;
+  return groups.filter(g => g.abbreviation === hit.abbreviation).length === 1 ? hit.abbreviation : null;
+}
+
 // The weekly set refresh: only for a game someone uses.
 async function fetchAndCacheSets(game, force = false) {
   const state = await readState(game);
@@ -544,6 +557,6 @@ module.exports = {
   setFirstUseSync, runFirstUseSync, setBackgroundUpdates,
   forGame, isTcgcsvGame, tcgcsvGames, categoryOf, activated, cardIdFor, productIdOf,
   setCodes, displayNumber, quotesByProduct, finishOf, normalizeProduct, priceColumns, writePrices, hashOf,
-  refreshCatalogue, ensureCatalogue, searchCards, getCardById, listSetCodes, getCardsBySet,
+  refreshCatalogue, ensureCatalogue, searchCards, getCardById, listSetCodes, getCardsBySet, tcgplayerAbbreviation,
   fetchAndCacheSets, embedImageUrl, updateCollectionPrices,
 };

@@ -22,6 +22,8 @@ export const TAB_PATHS = {
   admin: 'admin',
   // The search box's results. Not on the bar: "See all" in the box opens it.
   find: 'find',
+  // The ways to add cards (components/add/), which "+ Add" leads to.
+  numbers: 'numbers',
 };
 
 // Where a tab used to be. Such an address still opens it, and becomes the one it has now
@@ -30,16 +32,18 @@ const OLD_PATHS = { collection: 'collection' };
 
 // Tabs with a sub-view, and what each of its segments may be. Sets takes
 // game/set and an optional language: /sets/pokemon/sv3pt5, /sets/pokemon/sv1a/ja.
-// Set ids are the providers' (sv3pt5, mh3, 1, SV1a...), so anything but '/'.
-const SET_SEGMENT = /^[^/]{1,60}$/;
+// So does a run of numbers, which is typed against one set. Set ids are the providers'
+// (sv3pt5, mh3, 1, SV1a...), so anything but '/'.
+const SET_SEGMENTS = [/^[a-z]{2,20}$/, /^[^/]{1,60}$/, /^[A-Za-z]{2,3}(-[A-Za-z]{2,4})?$/];
 const PARAM_PATTERNS = {
   storage: [/^\d+$/],
   deckbuilder: [/^\d+$/],
   lists: [/^\d+$/],
-  sets: [/^[a-z]{2,20}$/, SET_SEGMENT, /^[A-Za-z]{2,3}(-[A-Za-z]{2,4})?$/],
+  sets: SET_SEGMENTS,
+  numbers: SET_SEGMENTS,
 };
 // How many of a tab's segments are required.
-const PARAM_REQUIRED = { sets: 2 };
+const PARAM_REQUIRED = { sets: 2, numbers: 2 };
 
 // A search is a typed line, which may hold a slash ("199/165"), and many proxies
 // refuse %2F in a path. So it is the one sub-view kept in the query string:
@@ -103,8 +107,8 @@ export function routePath(tab, param = null) {
   return `${base}/${parts.map(p => encodeURIComponent(String(p))).join('/')}`;
 }
 
-// The Sets tab's param <-> { game, set, lang }. lang is left out of the path
-// for English, the default.
+// A set as a param <-> { game, set, lang }. lang is left out of the path for
+// English, the default.
 export function setParam({ game, set, lang } = {}) {
   if (!game || !set) return null;
   return [game, set, lang && lang !== 'en' ? lang : null].filter(Boolean).join('/');
