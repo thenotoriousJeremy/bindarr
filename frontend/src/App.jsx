@@ -926,7 +926,7 @@ function App() {
 
       {help && (
         <Suspense fallback={null}>
-          <Help page={help} onPage={setHelp} onClose={() => setHelp(null)} showToast={showToast} tabs={bar.length} />
+          <Help page={help} onPage={setHelp} onClose={() => setHelp(null)} showToast={showToast} tabs={bar.length} admin={showAdmin} />
         </Suspense>
       )}
       <Toast toast={toast} onDismiss={dismissToast} />

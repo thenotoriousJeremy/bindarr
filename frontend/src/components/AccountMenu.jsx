@@ -1,4 +1,4 @@
-import { CircleHelp, HardDrive, Keyboard, LogOut, Palette, Settings, Share2, Smartphone, Users } from 'lucide-react';
+import { CircleHelp, Gift, HardDrive, Keyboard, LogOut, Palette, Settings, Share2, Smartphone, Users } from 'lucide-react';
 import HeaderMenu from './HeaderMenu';
 import { FriendsCount } from './friends/FriendsIcon';
 import { getServerUrl } from '../apiBase';
@@ -14,6 +14,7 @@ import { formatCount } from '../utils/translate';
 import { useApi } from '../utils/useApi';
 import { useFx } from '../utils/useFx';
 import { usePhone } from '../utils/useMediaQuery';
+import { newsWaiting } from '../utils/whatsNew';
 import { useT } from '../utils/i18n';
 
 const SEALED = purchasesUrl(false);
@@ -69,6 +70,7 @@ export function AccountEntries({ user, tabs, page, deviceMode, admin, on, entry,
     !phone && people,
     [
       !phone && { key: 'keys', label: t('help.shortcuts'), Icon: Keyboard, note: <kbd>?</kbd>, go: () => on.help('keys') },
+      { key: 'news', label: t('news.title'), Icon: Gift, note: newsWaiting() && <i className="news-dot" aria-label={t('news.dot')} role="img" />, go: () => on.help('news') },
       { key: 'help', label: t('help.title'), Icon: CircleHelp, go: () => on.help('help') },
       ...(phone && !deviceMode ? [{ key: 'out', label: t('account.logOut'), Icon: LogOut, go: on.logOut }] : []),
     ].filter(Boolean),

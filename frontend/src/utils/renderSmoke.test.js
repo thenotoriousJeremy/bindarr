@@ -101,9 +101,18 @@ test('the account menu: the tabs without a place, the settings, and the server f
     /class="account-row-name">([^<]+)</g
   );
   const settings = ['Look', 'Sharing', 'Backup and export', 'All settings'];
-  assert.deepEqual(rows({ admin: true }), ['Sealed', 'Notes', ...settings, 'People and server', 'Keyboard shortcuts', 'Help', 'Log out']);
-  assert.deepEqual(rows({ admin: false, tabs: [] }), [...settings, 'Keyboard shortcuts', 'Help', 'Log out']);
-  assert.deepEqual(rows({ deviceMode: true, tabs: [] }), ['Look', 'Backup and export', 'All settings', 'Keyboard shortcuts', 'Help'], 'a phone on its own has nobody to share with or to log out');
+  assert.deepEqual(rows({ admin: true }), ['Sealed', 'Notes', ...settings, 'People and server', 'Keyboard shortcuts', 'What&#x27;s new', 'Help', 'Log out']);
+  assert.deepEqual(rows({ admin: false, tabs: [] }), [...settings, 'Keyboard shortcuts', 'What&#x27;s new', 'Help', 'Log out']);
+  assert.deepEqual(rows({ deviceMode: true, tabs: [] }), ['Look', 'Backup and export', 'All settings', 'Keyboard shortcuts', 'What&#x27;s new', 'Help'], 'a phone on its own has nobody to share with or to log out');
+});
+
+test("what's new, and where the things are that moved", async () => {
+  const { default: WhatsNew } = await load('/src/components/help/WhatsNew.jsx');
+  const moved = (props) => [...render(WhatsNew, { onClose: noop, ...props }).matchAll(/<dt>([^<]+)<\/dt><dd><button[^>]*>([^<]+)</g)].map(m => [m[1], m[2]]);
+  const mine = moved({ admin: false });
+  assert.deepEqual(mine.slice(0, 2), [['Dashboard', 'Home'], ['Collection', 'Cards']]);
+  assert.ok(!mine.some(([was]) => was === 'Admin'), 'the server is its admin\'s');
+  assert.deepEqual(moved({ admin: true }).at(-1), ['Admin', 'People and server']);
 });
 
 test('the search box and + Add are in the header of every page', async () => {

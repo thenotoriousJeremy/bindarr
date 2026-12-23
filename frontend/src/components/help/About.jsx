@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, Bug, ChevronRight, Download, Keyboard, Languages, RefreshCw, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Bug, ChevronRight, Download, Gift, Keyboard, Languages, RefreshCw, Sparkles } from 'lucide-react';
 import RiotNotice from '../RiotNotice';
 import { isGameEnabled } from '../../utils/games';
 import { LOCALES, useT } from '../../utils/i18n';
 import { REPO_URL, issueUrl } from '../../utils/repo';
 import { fetchJson } from '../../utils/request';
 import { usePhone } from '../../utils/useMediaQuery';
+import { newsWaiting } from '../../utils/whatsNew';
 
 const DEMO = !!import.meta.env.VITE_DEMO;
 // The build's own, so it is known with the server down too.
@@ -103,6 +104,7 @@ export default function About({ onPage, showToast }) {
     <>
       <div className="help-rows">
         {!phone && <Row Icon={Keyboard} label={t('help.shortcuts')} side={<kbd>?</kbd>} onClick={() => onPage('keys')} />}
+        <Row Icon={Gift} label={t('news.title')} hint={t('news.hint')} side={newsWaiting() && <i className="news-dot" aria-label={t('news.dot')} role="img" />} onClick={() => onPage('news')} />
         <Row Icon={Bug} label={t('help.wrong')} hint={t('help.wrongHint')} href={bugReport(about)} />
         <Row Icon={Sparkles} label={t('help.idea')} hint={t('help.ideaHint')} href={`${REPO_URL}/issues?q=${encodeURIComponent('is:issue label:enhancement')}`} />
         <Row Icon={Languages} label={t('settings.helpTranslate')} hint={t('help.languages', { count: LOCALES.length })} href={`${REPO_URL}/blob/main/docs/TRANSLATING.md`} />

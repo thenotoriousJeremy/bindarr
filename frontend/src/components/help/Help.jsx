@@ -2,9 +2,10 @@ import { X } from 'lucide-react';
 import Modal from '../Modal';
 import About from './About';
 import Shortcuts from './Shortcuts';
+import WhatsNew from './WhatsNew';
 import { useT } from '../../utils/i18n';
 
-const PAGES = { help: ['help.title', About], keys: ['help.shortcuts', Shortcuts] };
+const PAGES = { help: ['help.title', About], keys: ['help.shortcuts', Shortcuts], news: ['news.title', WhatsNew] };
 
 // Help, and what it leads to, in one dialog. `page` is one of PAGES.
 export default function Help({ page, onPage, onClose, ...rest }) {
@@ -16,7 +17,7 @@ export default function Help({ page, onPage, onClose, ...rest }) {
         <h2 id="help-title">{t(title)}</h2>
         <button type="button" className="finder-tool" onClick={onClose} aria-label={t('common.close')}><X size={20} aria-hidden="true" /></button>
       </div>
-      <Page onPage={onPage} {...rest} />
+      <Page onPage={onPage} onClose={onClose} {...rest} />
     </Modal>
   );
 }

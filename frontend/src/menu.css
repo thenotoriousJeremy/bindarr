@@ -330,21 +330,38 @@ button.account-button {
   margin: 0;
 }
 
+.help-moved dt {
+  color: var(--text-secondary);
+}
+
+.help-moved dd {
+  margin: 0;
+  text-align: end;
+}
+
+.news-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-red);
+}
+
 .help-hint {
   margin: 0;
   color: var(--text-secondary);
 }
 
-.help-keys h3 {
+:is(.help-keys, .help-moved) h3 {
   margin: 0 0 0.25rem;
   font-size: 1rem;
 }
 
-.help-keys dl {
+:is(.help-keys, .help-moved) dl {
   margin: 0;
 }
 
-.help-keys dl > div {
+:is(.help-keys, .help-moved) dl > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
