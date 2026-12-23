@@ -4,7 +4,7 @@ import { switchGame } from '../utils/switchGame';
 import { formatCount } from '../utils/translate';
 import { useT } from '../utils/i18n';
 
-// The games beside each other, on the Dashboard in All games: what the collection has of
+// The games beside each other, on Home in All games: what the collection has of
 // each (`games` and `currency` as GET /api/stats/games sends them; with no currency the
 // prices cannot be put side by side). A row puts the app in that game. A phone has no
 // room for the columns: there the counts stand under the name and the change under what

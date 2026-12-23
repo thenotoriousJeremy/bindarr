@@ -1097,7 +1097,7 @@ async function legacyCards(userId = null) {
   return { legacy, legacyDecks, ids, unpriced: ids.size - priced.length };
 }
 
-// Cheap enough for every Admin and Dashboard load: local queries only, no provider.
+// Cheap enough for every Admin and Home load: local queries only, no provider.
 async function status() {
   const configured = await pokemonProvider.configured();
   const { legacy, legacyDecks, ids, unpriced } = await legacyCards();

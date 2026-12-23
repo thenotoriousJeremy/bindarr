@@ -38,7 +38,7 @@ import { oidcErrorKey } from './utils/oidcErrors';
 // View components are code-split so heavy deps (recharts in the chart views)
 // load on demand instead of in the initial bundle. A view whose chunk an upgrade
 // removed reloads the page once rather than crashing (see utils/chunkReload).
-const Dashboard = lazyWithReload(() => import('./components/Dashboard'));
+const HomePage = lazyWithReload(() => import('./components/home/HomePage'));
 const CardsPage = lazyWithReload(() => import('./components/cards/CardsPage'));
 const LocationManager = lazyWithReload(() => import('./components/LocationManager'));
 const Settings = lazyWithReload(() => import('./components/Settings'));
@@ -198,6 +198,9 @@ function App() {
   // The set the Sets tab should open, from the dashboard's set-progress list. A
   // new object per click, so reopening the same set still reaches the tab.
   const [focusSet, setFocusSet] = useState(null);
+  // Filters the Cards tab should show its cards by, until it has taken them.
+  const [askedCards, setAskedCards] = useState(null);
+  const cardsAsked = useCallback(() => setAskedCards(null), []);
   const [offline, setOffline] = useState(isOffline);
 
   // Every tab opened this session stays mounted (hidden when inactive), so its
@@ -333,6 +336,8 @@ function App() {
   const cardNav = useStableHandlers({
     goTab,
     openSet,
+    // All my cards: as they were left, or by these filters.
+    showCards: (filters) => { if (filters) setAskedCards({ ...filters }); navigate(routePath('collection')); },
     openPlace: (id) => { setSelectedLocationId(id); goTab('storage'); },
     openDeck: (id) => { setTabParam('deckbuilder', id); goTab('deckbuilder'); },
     // A copy, in the box it is in.
@@ -784,9 +789,9 @@ function App() {
     const active = tab === activeTab;
     switch (tab === 'admin' && !showAdmin ? 'dashboard' : tab) {
       case 'dashboard':
-        return <Dashboard active={active} statsTrigger={statsTrigger} onNavigate={goTab} onOpenSet={openSet} setSelectedLocationId={setSelectedLocationId} setFocusEntryId={setFocusEntryId} onUpdate={triggerRefresh} showToast={showToast} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
+        return <HomePage active={active} statsTrigger={statsTrigger} nav={cardNav} onUpdate={triggerRefresh} showToast={showToast} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'collection':
-        return <CardsPage active={active} statsTrigger={statsTrigger} onUpdate={triggerRefresh} showToast={showToast} nav={cardNav} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
+        return <CardsPage ask={askedCards} onAsked={cardsAsked} active={active} statsTrigger={statsTrigger} onUpdate={triggerRefresh} showToast={showToast} nav={cardNav} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'storage':
         return (
           <LocationManager
@@ -843,7 +848,7 @@ function App() {
       case 'admin':
         return <AdminPanel showToast={showToast} onRunSetup={runSetup} />;
       default:
-        return <Dashboard active={active} statsTrigger={statsTrigger} onNavigate={goTab} onOpenSet={openSet} setSelectedLocationId={setSelectedLocationId} setFocusEntryId={setFocusEntryId} onUpdate={triggerRefresh} showToast={showToast} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
+        return <HomePage active={active} statsTrigger={statsTrigger} nav={cardNav} onUpdate={triggerRefresh} showToast={showToast} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
     }
   };
 

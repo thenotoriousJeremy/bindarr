@@ -88,6 +88,8 @@ export function parseRoute(path) {
   if (parts.length === 0) return { tab: 'dashboard', param: null };
   // Adding cards was a page. Now it is a menu on every one, which Home opens for it.
   if (parts[0] === 'add') return parts.length === 1 ? { tab: 'dashboard', param: null, open: 'add' } : null;
+  // Home's page of numbers.
+  if (parts[0] === 'stats') return parts.length === 1 ? { tab: 'dashboard', param: 'stats' } : null;
   // A list was a page of its own, beside the one of cards it is on now.
   if (parts[0] === 'lists') return parts.length === 1 ? { tab: 'collection', param: null } : parseRoute(`/cards/lists/${parts.slice(1).join('/')}`);
   const tab = TAB_BY_SEGMENT[parts[0]];
@@ -107,6 +109,7 @@ export function parseRoute(path) {
 export function routePath(tab, param = null) {
   const seg = TAB_PATHS[tab];
   if (seg == null) return '/';
+  if (tab === 'dashboard') return param === 'stats' ? '/stats' : '/';
   const base = `/${seg}`;
   if (tab === 'find') {
     const query = param && typeof param === 'object' ? findParam(param) : param;

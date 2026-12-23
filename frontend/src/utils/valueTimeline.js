@@ -1,4 +1,4 @@
-// What the Dashboard reads from GET /api/stats/history?detail=1.
+// What Home reads from GET /api/stats/history?detail=1.
 
 // { points: [{ at, value, label? }], change, recordedSince }. A server from
 // before ?detail answers with a bare array of { date, value } (the phone app can

@@ -18,7 +18,10 @@ function stored(key) {
 // `scope` is the page (cardsView.js parseScope) and `saved` the views there are, or
 // undefined until they are read. Answers { view, set, clear, changed }: `set` takes the
 // fields that change, and `changed` is whether a saved view is no longer as it was saved.
-export function useCardsView(scope, saved) {
+//
+// `ask` are filters another page sent someone here with (Home's bars), or null: they take
+// the place of the ones that were on.
+export function useCardsView(scope, saved, ask) {
   const [key] = useState(() => `${everyKey()}_${currentGame() || 'all'}`);
   const [state, setState] = useState(() => {
     const view = readView(stored(key));
@@ -30,7 +33,12 @@ export function useCardsView(scope, saved) {
 
   let now = state;
   if (state.at !== at && reads) {
-    now = { at, look: state.look, view: own ? readView(own.config) : { ...FILTERS, ...state.look } };
+    now = { ...state, at, look: state.look, view: own ? readView(own.config) : { ...FILTERS, ...state.look } };
+    setState(now);
+  }
+
+  if (ask && now.ask !== ask) {
+    now = { ...now, ask, view: { ...FILTERS, ...now.look, ...ask } };
     setState(now);
   }
 

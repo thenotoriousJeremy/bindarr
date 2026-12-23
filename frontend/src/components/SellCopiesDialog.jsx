@@ -16,7 +16,7 @@ import { gradeText } from '../utils/transferView';
 
 // Sell some of your copies: they leave the collection as a sale recorded among the
 // outside deals (Trades), and what they fetched counts toward the realized
-// gain on the Dashboard.
+// gain on Home.
 //
 //   entryIds   the copies' collection entry ids (one copy each)
 //   onDone     called with the server's answer once the sale is recorded, and again

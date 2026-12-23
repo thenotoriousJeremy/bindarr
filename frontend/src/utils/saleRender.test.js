@@ -3,7 +3,7 @@
 // requests. SellCopiesDialog is opened from more than one place (the card popup,
 // the collection's selection bar), so it is drawn here on its own, loading and with
 // copies; the Valuation section of Settings with the settings a profile can hold;
-// and the Dashboard's Realized Gain card with the numbers /api/stats sends.
+// (Home's sale figures are in netWorthRender.test.js).
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { installBrowserGlobals, startRenderer } from './renderHarness.js';
@@ -103,21 +103,4 @@ test('Settings carries Valuation, after Preferences', async () => {
   const valuation = html.indexOf('>Valuation</h3>');
   const preferences = html.indexOf('>Preferences</h3>');
   assert.ok(preferences > 0 && valuation > preferences, 'Preferences, then Valuation');
-});
-
-test('the dashboard\'s realized gain card', async () => {
-  const { RealizedGainCard } = await load('/src/components/Dashboard.jsx');
-  const html = render(RealizedGainCard, { realized: { sold: 3, proceeds: 52, cost: 22, gain: 30, unknownCost: 1 } });
-  assert.match(html, /Realized Gain/);
-  assert.match(html, /\+\$30\.00/);
-  assert.match(html, /3 copies sold for \$52\.00/);
-  assert.match(html, /1 with no price paid counts in full/);
-  assert.match(html, /accent-gain-up/);
-  const loss = render(RealizedGainCard, { realized: { sold: 1, proceeds: 1, cost: 5, gain: -4, unknownCost: 0 } });
-  assert.match(loss, /−\$4\.00/);
-  assert.match(loss, /1 copy sold for \$1\.00/);
-  assert.match(loss, /accent-gain-down/);
-  const noRate = render(RealizedGainCard, { realized: { sold: 2, proceeds: null, cost: null, gain: null, unknownCost: 0 } });
-  assert.match(noRate, />—</);
-  assert.match(noRate, /Needs an exchange rate/);
 });

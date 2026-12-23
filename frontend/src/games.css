@@ -263,15 +263,10 @@
 
 /* ---------------------------------------------------------------- the games side by side */
 
-/* On the Dashboard in All games (components/GamesTable.jsx). */
+/* On Home in All games (components/GamesTable.jsx). */
 .games-panel {
-  margin-bottom: 1.5rem;
   padding: 0.5rem 0;
   overflow: hidden;
-}
-
-.glass-panel + .games-panel {
-  margin-top: 1.5rem;
 }
 
 .games-table {

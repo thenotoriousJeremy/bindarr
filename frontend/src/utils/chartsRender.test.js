@@ -27,12 +27,10 @@ test('the value line says where it starts, ends and ranges', async () => {
 });
 
 test('bars and donuts list every value', async () => {
-  const sets = await draw('DashboardCharts', 'SetValueBars', { data: [{ name: 'Base', value: 1700 }], symbol: '€' });
-  focusable(sets);
-  assert.match(sets, /Base: €1,700\.00/);
   const shared = await draw('SharedCharts', 'SharedSetBars', { data: [{ name: 'Fossil', value: 5 }] });
+  focusable(shared);
   assert.match(shared, /Fossil: \$5\.00/);
-  const donut = await draw('DashboardCharts', 'DistributionDonut', { data: [{ name: 'Fire', value: 3, color: 'red' }], colorKey: 'color', innerRadius: 50, outerRadius: 80 });
+  const donut = await draw('SharedCharts', 'SharedDonut', { data: [{ name: 'Fire', value: 3, color: 'red' }], colorKey: 'color' });
   focusable(donut);
   assert.match(donut, /Fire: 3/);
   assert.match(donut, /class="chart-legend"/);

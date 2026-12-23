@@ -18,7 +18,7 @@ function sendError(res, error, fallback) {
   res.status(status).json({ error: error.message });
 }
 
-// Local counts only, cheap enough for every Admin and Dashboard load.
+// Local counts only, cheap enough for every Admin and Home load.
 router.get('/status', async (req, res) => {
   try {
     res.json(await migration.status());

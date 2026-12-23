@@ -27,8 +27,10 @@ function dashboard(cards, sets) {
     id, name: group[0].set_name, game: group[0].game, count: total(group, () => 1), value: cents(total(group, worth)), owned: new Set(group.map(c => c.number)).size,
   }));
   const sizeOf = ({ id, name, game }) => (sets.find(s => s.game === game && [id, `mtg-${id}`].includes(s.id)) || sets.find(s => s.game === game && s.name === name))?.printed_total;
+  const known = cards.filter(card => card.purchase_price > 0);
   return {
     summary: {
+      setCount: bySet.length, paid: { cards: total(known, () => 1), worth: cents(total(known, worth)), gain: cents(total(known, worth) - spent) },
       valueCurrency: 'USD', totalCards, uniqueCards: cards.length, totalValue: value, totalSpent: spent,
       roi: { abs: cents(value - spent), pct: spent ? cents(((value - spent) / spent) * 100) : null },
       avgCardValue: totalCards ? cents(value / totalCards) : 0,
@@ -55,6 +57,11 @@ export function demoStats(path, query, { collection, sets, notes, history }) {
     game, cards: total(own, () => 1), value: cents(total(own, worth)), change: timeline(own).change.price, unsorted: total(own.filter(card => !card.location_id), () => 1),
   })).sort(most('value'));
   if (path === '/api/stats') return dashboard(cards, sets);
+  if (path === '/api/stats/todo') {
+    const loose = cards.filter(card => !card.location_id);
+    const since = loose.map(card => card.added_at).sort()[0];
+    return { unsorted: { count: total(loose, () => 1), since: since ? new Date(since).toISOString() : null }, offers: { count: 0, latest: null }, movers: { count: 0, cards: [] } };
+  }
   if (path === '/api/stats/waiting') return { offers: 0, notes: notes.length };
   if (path === '/api/stats/history') return timeline(cards);
   if (path === '/api/stats/games') return { games, currency: 'USD' };

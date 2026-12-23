@@ -98,7 +98,7 @@ function OwnCardsNotice({ member }) {
   );
 }
 
-// Dashboard: one line while ids are left. Admins are pointed at Admin.
+// Home: one line while ids are left. Admins are pointed at Admin.
 export function PokemonMigrationNotice({ onNavigate }) {
   const { t, locale } = useT();
   const admin = isAdmin();

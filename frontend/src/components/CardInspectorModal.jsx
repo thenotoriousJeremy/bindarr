@@ -136,7 +136,7 @@ function TradeProvenance({ card, onViewTrade, onClose }) {
   );
 }
 
-// Shared card detail popup used by Dashboard, CopyList and LocationManager.
+// Shared card detail popup used by HomePage, CopyList and LocationManager.
 // Self-contained: owns its edit form (PUT) and delete (DELETE) so every screen
 // gets the same rich view + edit without duplicating the form. onUpdate() lets
 // the parent refetch after a change. onViewStorage is optional (hidden if absent).

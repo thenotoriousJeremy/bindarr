@@ -58,7 +58,7 @@ async function recordedPrices(cardIds, times) {
   return found;
 }
 
-// The Dashboard's timeline: the points of the chart and the change over it, from
+// Home's timeline: the points of the chart and the change over it, from
 // the same figures so the two cannot disagree.
 //
 // A copy is worth, at times[i], its value today times how its card's recorded
@@ -117,4 +117,16 @@ function valueTimeline({ items, history, times, valuation, toUnit, unit }) {
   return { points, change, recordedSince: since && parseSqliteUtc(since).toISOString() };
 }
 
-module.exports = { recordedPrices, valueTimeline };
+// How far the price of one copy moved between the first and the last of the moments
+// `history` was read at, in its card's currency, and that against what it was worth
+// then. Null where nothing says: no price recorded, a proxy, a copy with its own value.
+function copyMove(item, history, valuation) {
+  const recorded = !Number(item.proxy) && !(item.market_value > 0) ? history.get(item.card_id) : null;
+  if (!recorded) return null;
+  const then = recorded.prices[0];
+  const now = recorded.prices[recorded.prices.length - 1];
+  if (!(then > 0 && now > 0)) return null;
+  return { amount: copyValue(item, valuation) * (1 - then / now), share: (now - then) / then };
+}
+
+module.exports = { recordedPrices, valueTimeline, copyMove };

@@ -9,7 +9,7 @@ import { totalPrices } from './convertPrice.js';
 export const marketValueCurrency = (purchase, displayCurrency) =>
   (purchase.market_value_source === 'tcgcsv' ? 'USD' : displayCurrency);
 
-// The unopened units' value across purchases, by the Dashboard's rule
+// The unopened units' value across purchases, by Home's rule
 // (totalPrices): one total when every currency converts, else subtotals.
 export const unopenedValue = (purchases, displayCurrency, fx) => totalPrices(
   purchases.map(p => ({

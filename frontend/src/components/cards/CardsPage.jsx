@@ -73,7 +73,7 @@ function ViewMenu({ own, onSaved, onGone, showToast }) {
 
 // Cards: everything someone has, wants or has deleted, one page with what there is on its
 // left. What is open is in the address (/cards/tags/3, utils/cardsView.js parseScope).
-function CardsPage({ active = true, statsTrigger, onUpdate, showToast, nav, onProposeTrade, onViewTrade }) {
+function CardsPage({ active = true, ask = null, onAsked, statsTrigger, onUpdate, showToast, nav, onProposeTrade, onViewTrade }) {
   const { t } = useT();
   // statsTrigger as this tab should see it: held while another tab is showing, so an add
   // elsewhere does not refetch 20,000 rows nobody is looking at.
@@ -134,7 +134,9 @@ function CardsPage({ active = true, statsTrigger, onUpdate, showToast, nav, onPr
 
   // ---------------------------------------------------------------- what is open
 
-  const { view, set, clear, changed } = useCardsView(scope, saved);
+  const { view, set, clear, changed } = useCardsView(scope, saved, ask);
+  // Taken once: a page drawn anew, after the game was switched, does not ask it again.
+  useEffect(() => { if (ask) onAsked(); }, [ask, onAsked]);
   const own = kind === 'view' ? saved?.find(v => v.id === id) : null;
   const tag = kind === 'tag' ? tagById.get(id) : null;
   // One deleted since: here, on another device, or by an old link.

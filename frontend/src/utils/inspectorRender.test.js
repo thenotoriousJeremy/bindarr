@@ -72,9 +72,9 @@ test('the full-screen zoom keeps only its own darker backdrop', async () => {
   assert.doesNotMatch(overlay, /z-index|position/);
 });
 
-test('the Dashboard loads the card popup only when a card is opened', async () => {
-  const { code } = await vite.transformRequest('/src/components/Dashboard.jsx', { ssr: true });
-  const popup = /CardInspectorModal\.jsx/;
+test('Home loads the card popup only when a card is opened', async () => {
+  const { code } = await vite.transformRequest('/src/components/home/HomePage.jsx', { ssr: true });
+  const popup = /OpenedCard\.jsx/;
   const staticImports = [...code.matchAll(/__vite_ssr_import__\(\s*"([^"]+)"/g)].map(m => m[1]);
   const dynamicImports = [...code.matchAll(/__vite_ssr_dynamic_import__\(\s*"([^"]+)"/g)].map(m => m[1]);
   assert.ok(!staticImports.some(p => popup.test(p)), `static imports: ${staticImports.join(', ')}`);

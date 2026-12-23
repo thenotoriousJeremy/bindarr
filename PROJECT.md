@@ -1014,10 +1014,15 @@ rather than drawing a price move.
 
 The timeline (`/api/stats/history`) reads only the moments it draws
 (`utils/valueHistory.js`). Its bare `{ date, value }` array holds one price per
-card. `?detail=1` is what the Dashboard uses: `{ points, change, recordedSince }`,
+card. `?detail=1` is what Home uses: `{ points, change, recordedSince }`,
 where a copy is worth at a past moment its value today times the card's recorded
 price then over its recorded price now, so the last point equals Net Worth, and
-`change.price + change.added` is what the line rose.
+`change.price + change.added` is what the line rose. `period` is a number of days, `1y`,
+or `all` (from the oldest copy, at least 30 days).
+
+`GET /api/stats/todo` is Home's to-do list: cards not put away and since when, offers
+waiting for an answer, and up to 50 cards whose price moved at least 20% and 1.00 in
+seven days, in one currency or, with no rates, each in its own.
 
 **Price history storage and thinning.** `price_history` is `WITHOUT ROWID`, keyed
 `(card_id, recorded_at)`, so the key is not stored twice; a database made before is
@@ -1078,7 +1083,7 @@ on the copy stands; a slab keeps its raw price; otherwise, when the owner values
 condition (`users.value_by_condition`, on by default), the finish's price times the
 condition's share of Near Mint (defaults LP 0.85, MP 0.75, HP 0.60, Damaged 0.40,
 `users.condition_factors` to change them). Collection rows carry it as
-`price_trend` and the unadjusted price as `market_price`; the dashboard, net worth,
+`price_trend` and the unadjusted price as `market_price`; Home, net worth,
 timeline and public share all read it. `users.default_price_paid` (on by default)
 fills a copy added without a price paid with that day's copy value, so its gain
 starts at zero; copies opened from a sealed unit are left at 0 for the unit's cost
@@ -1234,7 +1239,7 @@ place go through `utils/mixedGames.js`.
 | Component | Role |
 |-----------|------|
 | `Login` | Auth screen (login/register) |
-| `Dashboard` | Collection value, net-worth trends, distributions, milestones |
+| `home/HomePage` | Home: what the cards are worth (`home/ValueChart`), what there is to do (`home/Todo`), the newest and dearest cards, sets being collected. Its other page, "In numbers" (`/stats`, `home/HomeNumbers`), has what was paid and gained, and bars that open the cards behind them (`nav.showCards(filters)`) |
 | `add/ScanPage` | "Scan with the camera" (`/scan`). Keeps the session (`add/useScanSession`, its rules in `utils/scanSession.js`): the cards that went in, the questions still open and the box they go to |
 | `CameraScanner` | The scanner on that page: camera (`scanner/useCameraStream`), in-browser corner detection + dewarp and POST `/api/scan-match` (`scanner/useScanPipeline`), what a match means (`scanner/scanDecision`), the picker (`scanner/WhichCard`) and the Camera panel. Stays mounted, camera on, when the game changes |
 | `GameMenu` | The game the app is in, as the name at the top of every page, with the menu that switches it; `GamesDialog` picks which are shown |

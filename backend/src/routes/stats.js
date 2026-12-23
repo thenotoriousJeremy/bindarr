@@ -7,17 +7,22 @@ const fxRates = require('../fxRates');
 const { OWNED_SQL, typeBuckets } = require('../utils/collectionMetrics');
 const { realizedGains } = require('../utils/sales');
 const { ownedByNumber } = require('../utils/setCompletion');
-const { recordedPrices, valueTimeline } = require('../utils/valueHistory');
+const { recordedPrices, valueTimeline, copyMove } = require('../utils/valueHistory');
 const setListing = require('../setListing');
 const languages = require('../utils/languages');
 
 const games = require('../utils/games');
 const { route } = require('../utils/route');
 
+// How many offers and recorded trades wait for someone's answer. Takes their id twice.
+const OFFERS_SQL = `(SELECT COUNT(*) FROM user_transfers WHERE recipient_id = ? AND status = 'pending')
+      + (SELECT COUNT(*) FROM historical_trades WHERE recipient_id = ? AND status = 'pending_confirmation')`;
+
 // Every answer here is about the games asked for (utils/games asked).
 const ofGames = (asked) => (asked.length ? ` AND cc.game IN (${asked.map(() => '?').join(', ')})` : '');
 
 const router = express.Router();
+const DAY = 24 * 60 * 60 * 1000;
 
 const rowCurrency = (row) => row.price_currency || 'USD';
 
@@ -205,6 +210,9 @@ router.get('/stats', route('Failed to compute statistics', async (req, res) => {
   let uniqueCards = rows.length;
   let totalValue = 0;
   let totalSpent = 0;
+  // The copies somebody wrote a price paid for, and what those are worth.
+  let paidCards = 0;
+  let paidWorth = 0;
   let unsortedCount = 0;
   let nearMintCount = 0;
   let vintageCount = 0;
@@ -240,6 +248,10 @@ router.get('/stats', route('Failed to compute statistics', async (req, res) => {
     if (price > 0) valueByCurrency[cur] = (valueByCurrency[cur] || 0) + qty * price;
     totalValue += value;
     totalSpent += qty * (row.purchase_price || 0);
+    if (row.purchase_price > 0) {
+      paidCards += qty;
+      paidWorth += value;
+    }
     if (!row.location_name) unsortedCount += qty;
 
     if (row.condition === 'Near Mint') {
@@ -274,7 +286,9 @@ router.get('/stats', route('Failed to compute statistics', async (req, res) => {
     }
 
     // Type breakdown, bucketed the way the Prometheus metrics bucket it.
-    for (const t of typeBuckets(row)) typeCounts[t] = (typeCounts[t] || 0) + qty;
+    // Pokémon's trainers and basic energies have no type and are not Colorless.
+    const buckets = row.game === 'pokemon' && ['Trainer', 'Energy'].includes(row.supertype) ? ['Trainer'] : typeBuckets(row);
+    for (const t of buckets) typeCounts[t] = (typeCounts[t] || 0) + qty;
 
     // Rarity
     const rarity = row.rarity || 'Unknown';
@@ -315,6 +329,8 @@ router.get('/stats', route('Failed to compute statistics', async (req, res) => {
     FROM collection c
     JOIN card_cache cc ON c.card_id = cc.id
     WHERE c.user_id = ? AND ${OWNED_SQL}${gameFilter}
+    -- Copies alike are one card of the list.
+    GROUP BY c.card_id, c.printing, c.language, c.condition, c.grader, c.grade, c.market_value, c.proxy
     -- Mirrors copyValue, market_value first. A PSA 10 valued at 40x its raw
     -- price has to be able to reach this list, and ranking it by the raw price
     -- is exactly how it never would.
@@ -322,8 +338,15 @@ router.get('/stats', route('Failed to compute statistics', async (req, res) => {
     LIMIT 6
   `;
   const topValuableRows = await db.all(topValuableQuery, [...statsParams, ...rankFactor.params]);
+  // How far each moved in the last 30 days, in its own currency; null with no price recorded.
+  const topHistory = await recordedPrices([...new Set(topValuableRows.map(row => row.card_id))], [now - 30 * DAY, now]);
+  const movedBy = (row) => {
+    const move = copyMove(row, topHistory, valuation);
+    return move && roundMoney(move.amount, rowCurrency(row));
+  };
   const topValuable = topValuableRows.map(row => ({
     ...row,
+    moved: movedBy(row),
     market_price: resolveCardPrice({ ...row, market_value: null }),
     price_trend: copyValue(row, valuation)
   }));
@@ -340,7 +363,7 @@ router.get('/stats', route('Failed to compute statistics', async (req, res) => {
   const recentRows = await db.all(`
     SELECT c.id AS entry_id, c.location_id, (SELECT name FROM locations WHERE id = c.location_id) AS location_name,
            (SELECT type FROM locations WHERE id = c.location_id) AS location_type,
-           c.quantity, c.condition, c.printing, c.language, c.added_at, c.is_trade, c.favorite, c.list_type,
+           c.quantity, c.condition, c.printing, c.language, MAX(c.added_at) AS added_at, c.is_trade, c.favorite, c.list_type,
            c.grader, c.grade, c.market_value, c.proxy,
            cc.id as card_id, cc.name, cc.printed_name, cc.rarity, cc.set_name, cc.set_id, cc.number, cc.image_url, cc.image_url_back,
            cc.game, cc.supertype, cc.subtypes, cc.types, cc.cmc, cc.color_identity,
@@ -348,7 +371,9 @@ router.get('/stats', route('Failed to compute statistics', async (req, res) => {
     FROM collection c
     JOIN card_cache cc ON c.card_id = cc.id
     WHERE c.user_id = ? AND ${OWNED_SQL}${gameFilter}
-    ORDER BY c.added_at DESC
+    -- The newest copy of each card, so six alike do not fill the list.
+    GROUP BY c.card_id, c.printing, c.language
+    ORDER BY MAX(c.added_at) DESC, c.id DESC
     LIMIT 6
   `, statsParams);
   const recentAdditions = recentRows.map(row => ({ ...row, market_price: resolveCardPrice({ ...row, market_value: null }), price_trend: copyValue(row, valuation) }));
@@ -361,6 +386,13 @@ router.get('/stats', route('Failed to compute statistics', async (req, res) => {
     abs: roundMoney(gainAbs, unit),
     pct: totalSpent > 0 ? parseFloat(((gainAbs / totalSpent) * 100).toFixed(1)) : null
   } : { abs: null, pct: null };
+  // The same over the copies with a price paid only, so what nobody wrote a price for does
+  // not pass for a gain.
+  const paid = {
+    cards: paidCards,
+    worth: unit === money.target ? roundMoney(paidWorth, unit) : null,
+    gain: unit === money.target ? roundMoney(paidWorth - totalSpent, unit) : null,
+  };
   const avgCardValue = !unit ? null : totalCards > 0 ? roundMoney(totalValue / totalCards, unit) : 0.0;
 
   // What the copies sold (and not taken back) fetched, against what they cost:
@@ -391,13 +423,15 @@ router.get('/stats', route('Failed to compute statistics', async (req, res) => {
       fxDate: money.fxDate,
       totalSpent: parseFloat(totalSpent.toFixed(2)),
       roi,
+      paid,
       realized,
+      setCount: Object.keys(setCounts).length,
       avgCardValue,
       unsortedCount,
       duplicateCopies: Math.max(totalCards - uniqueCards, 0),
       mintRate,
       vintageRatio,
-      // For API key users; the Dashboard takes its change from the timeline
+      // For API key users; Home takes its change from the timeline
       // (/stats/history?detail=1) so it matches its chart.
       // change7d/change30d compare current vs. real Cardmarket avg7/avg30
       // over the same subset of cards that have that data — never
@@ -432,8 +466,9 @@ router.get('/stats', route('Failed to compute statistics', async (req, res) => {
   });
 }));
 
-// What the Dashboard's chart draws for each period (?detail=1): points that
-// reach the whole way back, the last one now. [how many, days apart]
+// What Home's chart draws for each period (?detail=1): points that
+// reach the whole way back, the last one now. [how many, days apart]. 'all' starts
+// where the collection does.
 const TIMELINE_POINTS = {
   '7d': [8, 1],
   '30d': [31, 1],
@@ -445,7 +480,7 @@ const TIMELINE_POINTS = {
 //
 // A bare array of { date, value }, which API key holders may read, so it stays as
 // it was. With ?detail=1 it is { points, change, recordedSince } for the
-// Dashboard (utils/valueHistory.js valueTimeline).
+// Home (utils/valueHistory.js valueTimeline).
 router.get('/stats/history', route('Failed to compute timeline history', async (req, res) => {
   const { period = '30d' } = req.query;
   const asked = games.asked(req.query);
@@ -468,8 +503,9 @@ router.get('/stats/history', route('Failed to compute timeline history', async (
   const cardIds = [...new Set(items.map(item => item.card_id))];
 
   if (req.query.detail === '1') {
-    const [points, days] = TIMELINE_POINTS[period] || TIMELINE_POINTS['30d'];
     const end = Date.now();
+    const oldest = items.reduce((first, item) => Math.min(first, parseSqliteUtc(item.added_at).getTime()), end);
+    const [points, days] = period === 'all' ? [61, Math.max(30, (end - oldest) / DAY) / 60] : TIMELINE_POINTS[period] || TIMELINE_POINTS['30d'];
     const times = Array.from({ length: points }, (_, i) => Math.round(end - (points - 1 - i) * days * 24 * 60 * 60 * 1000));
     const history = await recordedPrices(cardIds, times);
     return res.json(valueTimeline({ items, history, times, valuation: valuationOf(req.user), toUnit, unit }));
@@ -622,7 +658,7 @@ router.get('/stats/networth', route('Failed to compute net worth', async (req, r
   });
 }));
 
-// 7d. The games beside each other, for the Dashboard while the app is in All games: how
+// 7d. The games beside each other, for Home while the app is in All games: how
 // many cards the collection has of each, what they are worth, how far prices moved that
 // in the last 30 days (null with no price recorded yet) and how many copies have no
 // place in storage. Most valuable first. Only games there are cards of.
@@ -667,14 +703,82 @@ router.get('/stats/games', route('Failed to compare the games', async (req, res)
   res.json({ games: compared, currency: unit, converted, fxDate });
 }));
 
-// 7e. What the account menu says beside Trades and Notes: how many offers and recorded
+// 7e. What Home says there is to do: the copies with no place in storage and since when,
+// the offers that wait for an answer with who made the newest and for what, and the cards
+// whose price moved by a fifth or more this week. Under one unit of the currency a move
+// is not news, whatever share of the price it is. With no rates to bring them into one
+// currency, each is told in its own.
+const MOVED_SHARE = 0.2;
+const MOVED_LEAST = 1;
+const MOVED_SHOWN = 50;
+router.get('/stats/todo', route('Failed to look up what there is to do', async (req, res) => {
+  const asked = games.asked(req.query);
+  if (!asked) return res.status(400).json({ error: 'Invalid game' });
+  const me = req.user.id;
+
+  const rows = await db.all(`
+    SELECT c.id AS entry_id, c.quantity, c.added_at, c.printing, c.market_value, c.condition, c.grader, c.proxy, c.location_id, c.language,
+           cc.id AS card_id, cc.game, cc.name, cc.printed_name, cc.set_name, cc.number, cc.image_url, cc.price_currency,
+           cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched
+    FROM collection c
+    JOIN card_cache cc ON c.card_id = cc.id
+    WHERE c.user_id = ? AND ${OWNED_SQL}${ofGames(asked)}
+  `, [me, ...asked]);
+
+  const loose = rows.filter(row => row.location_id == null);
+  const since = loose.reduce((first, row) => (!first || row.added_at < first ? row.added_at : first), null);
+
+  const { unit, toUnit } = await reportingUnit(rows, req.query.currency);
+  const valuation = valuationOf(req.user);
+  const now = Date.now();
+  const history = await recordedPrices([...new Set(rows.map(row => row.card_id))], [now - 7 * DAY, now]);
+  const moved = new Map();
+  for (const row of rows) {
+    const move = copyMove(row, history, valuation);
+    if (!move || Math.abs(move.share) < MOVED_SHARE) continue;
+    const currency = unit || rowCurrency(row);
+    const inIt = (n) => roundMoney(unit ? toUnit(n, rowCurrency(row)) || 0 : n, currency);
+    const amount = inIt(move.amount);
+    if (Math.abs(amount) < MOVED_LEAST) continue;
+    const key = `${row.card_id}|${row.printing}`;
+    const { entry_id, card_id, game, name, printed_name, set_name, number, image_url, printing, language } = row;
+    const card = moved.get(key) || {
+      entry_ids: [], card_id, game, name, printed_name, set_name, number, image_url, printing, language,
+      worth: inIt(copyValue(row, valuation)),
+      moved: amount,
+      currency,
+      percent: Math.round(move.share * 100),
+    };
+    card.entry_ids.push(entry_id);
+    moved.set(key, card);
+  }
+  const movers = [...moved.values()].sort((a, b) => Math.abs(b.moved) - Math.abs(a.moved));
+
+  const { offers } = await db.get(`SELECT ${OFFERS_SQL} AS offers`, [me, me]);
+  const newest = offers ? await db.get(
+    `SELECT id, proposer_id, proposer_name, transfer_type FROM user_transfers WHERE recipient_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1`, [me]
+  ) : null;
+  let latest = null;
+  if (newest) {
+    const items = await db.all('SELECT from_user_id, item_snapshot FROM user_transfer_items WHERE transfer_id = ? ORDER BY id', [newest.id]);
+    const names = (theirs) => [...new Set(items.filter(item => (item.from_user_id === me) !== theirs).map(item => JSON.parse(item.item_snapshot).name))].filter(Boolean);
+    latest = { from: newest.proposer_name, type: newest.transfer_type, gives: names(true), wants: names(false) };
+  }
+
+  res.json({
+    unsorted: { count: loose.reduce((n, row) => n + (row.quantity || 1), 0), since: since && parseSqliteUtc(since).toISOString() },
+    offers: { count: offers, latest },
+    movers: { count: movers.length, cards: movers.slice(0, MOVED_SHOWN) },
+  });
+}));
+
+// 7f. What the account menu says beside Trades and Notes: how many offers and recorded
 // trades they were sent wait for an answer, and how many notes they keep.
 router.get('/stats/waiting', route('Failed to count what waits', async (req, res) => {
   const me = req.user.id;
   res.json(await db.get(`
     SELECT
-      (SELECT COUNT(*) FROM user_transfers WHERE recipient_id = ? AND status = 'pending')
-      + (SELECT COUNT(*) FROM historical_trades WHERE recipient_id = ? AND status = 'pending_confirmation') AS offers,
+      ${OFFERS_SQL} AS offers,
       (SELECT COUNT(*) FROM notes WHERE user_id = ?) AS notes
   `, [me, me, me]));
 }));

@@ -1,6 +1,6 @@
 import { CARD_COLORS } from './cardColors.js';
 
-// Slice colours for the Dashboard's and the public share page's charts, which
+// Slice colours for Home's and the public share page's charts, which
 // each kept their own copy of these two tables.
 
 // For a slice with no colour of its own (a rarity, a type no game defines), by

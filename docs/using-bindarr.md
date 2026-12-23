@@ -26,6 +26,12 @@ Bindarr shows one game at a time. The name at the top of every page is the game 
 
 **All games**, in the same menu, looks across them: one search for every game, your whole collection together, and a table on Home with each game's cards and worth. Pages that need one game, like the scanner, ask which one there.
 
+## Home
+
+Home says what your cards are worth and what prices did to that over 30 days, a year or all the time you've had them. Cards you bought meanwhile raise the line, not the change. Under **To do** are the cards that aren't put away, offers waiting for your answer, and the cards whose price moved more than 20% this week. Then the cards you added last, the sets you're closest to finishing and your most valuable cards.
+
+**More numbers** (`/stats`) has what you paid, what those cards gained, what selling made, and your cards by set, type and rarity. Press a bar to see its cards. A card with no price paid is left out of the gain; **Fill them in** lists those.
+
 **Choose games** picks the games you collect. The others are hidden everywhere, and their cards, decks and lists are kept. With only one game on there is nothing to switch, and the name at the top is Bindarr.
 
 Opening something of another game, such as a set from a link, switches to that game and says so, with a button that goes back. A list or a box can hold cards of several games: it shows those of the game you are in, says how many others there are, and **Everything** shows them all.

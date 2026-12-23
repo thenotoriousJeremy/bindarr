@@ -1,4 +1,4 @@
-// The demo's Dashboard (demo/stats.js): one game's numbers are of its cards alone, and
+// The demo's Home (demo/stats.js): one game's numbers are of its cards alone, and
 // they add up to those of all games.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,6 +22,7 @@ test('the demo\'s numbers of one game are of its cards alone, and add up', () =>
   assert.deepEqual(games.map(g => [g.game, g.cards]).sort(), [['mtg', 12], ['pokemon', 12]]);
   near(games.reduce((n, g) => n + g.value, 0), all.summary.totalValue);
   near(games.reduce((n, g) => n + g.change, 0), ask('/history', { detail: 1 }).change.price);
+  assert.deepEqual(ask('/todo').unsorted.count, all.summary.unsortedCount);
   near(ask('/networth').byGame.mtg.value, parts[1].summary.totalValue);
 });
 

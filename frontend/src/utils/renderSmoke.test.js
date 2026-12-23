@@ -194,7 +194,7 @@ test('the shared Toast component never renders an object', async () => {
 
 // Every view App lazy-loads, with the props App gives it.
 const VIEWS = {
-  Dashboard: { statsTrigger: 0, onNavigate: noop, onOpenSet: noop, setSelectedLocationId: noop, setFocusEntryId: noop, onUpdate: noop, showToast: noop },
+  'home/HomePage': { statsTrigger: 0, nav: {}, onUpdate: noop, showToast: noop },
   'add/ScanPage': { active: true, onChanged: noop, onLeave: noop, onDone: noop, showToast: noop, onShowCopy: noop, onProposeTrade: noop, onViewTrade: noop },
   'add/NumberRun': { active: true, onChanged: noop, onOpenSet: noop, showToast: noop, onShowCopy: noop, onProposeTrade: noop, onViewTrade: noop },
   'add/SlabPage': { active: true, onChanged: noop, showToast: noop, onShowCopy: noop, onProposeTrade: noop, onViewTrade: noop },

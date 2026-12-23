@@ -17,6 +17,7 @@ import './scan.css' // the scanner
 import './import.css' // bringing in a list
 import './precon.css' // a ready-made deck
 import './cards.css' // your cards, lists, tags and trash
+import './home.css' // Home, and its page of numbers
 
 // Vite raises this for every dynamic import that fails — a view, a locale, the
 // name dictionaries. In a tab left open across an upgrade that is a chunk the

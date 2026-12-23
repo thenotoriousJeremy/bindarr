@@ -1226,7 +1226,7 @@ button, input, select, textarea {
   color: var(--text-primary);
 }
 
-/* Dashboard Grid Cards */
+/* Figures on tiles: the share page, People and server */
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -1275,34 +1275,10 @@ button, input, select, textarea {
 .metric-card {
   --card-accent: var(--accent-red);
 }
-.metric-card.accent-networth { --card-accent: var(--type-grass); }
-.metric-card.accent-invested { --card-accent: var(--accent-yellow); }
-.metric-card.accent-gain-up  { --card-accent: var(--type-grass); }
-.metric-card.accent-gain-down{ --card-accent: var(--accent-red); }
-.metric-card.accent-cards    { --card-accent: var(--accent-blue); }
 
 .metric-card:hover {
   transform: translateY(-2px);
   border-color: var(--border-glass-hover);
-}
-
-/* Tinted rounded chip holding each metric's icon */
-.metric-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  flex-shrink: 0;
-  color: var(--card-accent);
-  background: color-mix(in srgb, var(--card-accent) 16%, transparent);
-}
-.metric-icon svg { color: inherit; }
-
-/* Net Worth is the headline metric: larger value */
-.metric-card.accent-networth .metric-value {
-  font-size: 2.15rem;
 }
 
 .metric-header {
@@ -1361,7 +1337,7 @@ button, input, select, textarea {
   padding: 1rem;
 }
 
-/* Dashboard Detail Layout. Tracks use minmax(0, …) because a bare fr track's
+/* The share page's charts and lists. Tracks use minmax(0, …) because a bare fr track's
    minimum is its content's min-content, and a Recharts ResponsiveContainer
    renders a fixed-px svg: once a chart measured wide, its track could never
    shrink back, so narrowing the window (or rotating a phone) left the charts
@@ -1708,20 +1684,6 @@ button, input, select, textarea {
   border: 2px solid var(--bg-primary);
   z-index: 10;
   box-shadow: 0 2px 5px rgba(0,0,0,0.3);
-}
-
-/* Set Completion Progress Grid */
-.set-progress-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.set-progress-item {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--border-glass);
-  border-radius: var(--radius-sm);
-  padding: 0.75rem;
 }
 
 .set-progress-header {
@@ -3295,7 +3257,6 @@ button, input, select, textarea {
 .select-check.on {
   background: var(--accent-red);
 }
-
 
 /* The collection and sealed lists' top bar: search, then its controls. On a phone
    the fixed-width controls left the search box a few characters wide (#224), so it
