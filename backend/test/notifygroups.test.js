@@ -184,6 +184,14 @@ async function testLimitsAndRollback() {
 }
 
 async function testFriendships() {
+  // Added without being asked: told at once.
+  const dee = { it: alpha, id: await user(alpha, 'dee') };
+  await turnOn(alpha, dee.id, 'Dee');
+  await channel(dee);
+  await alpha.people.ask(cat.id, dee.id);
+  assert.deepStrictEqual(await titles(dee), ['You and Cat are friends now']);
+
+  await alpha.profile.save(ann.id, { open_here: 0 });   // asked first
   await alpha.people.ask(cat.id, ann.id);
   assert.deepStrictEqual(await titles(ann), ['Cat wants to be friends']);
   await alpha.people.remove(cat.id, (await linkOf(cat, 'Ann')).id);
