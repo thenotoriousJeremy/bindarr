@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 const components = new URL('../components/', import.meta.url);
 const files = [
   ...readdirSync(new URL('deck/', components)).filter((f) => f.endsWith('.jsx')).map((f) => `deck/${f}`),
-  'CheckoutWizardModal.jsx', 'add/PreconPage.jsx', 'add/PreconDeck.jsx',
+  'add/PreconPage.jsx', 'add/PreconDeck.jsx',
 ];
 
 test('no text on the deck screens is smaller than 12 px', () => {

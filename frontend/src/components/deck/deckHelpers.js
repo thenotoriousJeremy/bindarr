@@ -1,6 +1,6 @@
 // Pure pieces the deck views share: no state, no fetches, no JSX.
-import { defaultFormat, defaultTargetSize, defaultAnyPrinting, isMtgToken, isSideboard } from '../../utils/deckRules';
-import { RIFTBOUND_GROUPS, riftboundGroup } from '../../utils/riftbound';
+import { defaultFormat, defaultTargetSize, defaultAnyPrinting, isMtgToken, isSideboard } from '../../utils/deckRules.js';
+import { RIFTBOUND_GROUPS, riftboundGroup } from '../../utils/riftbound.js';
 
 // Total copies of a card (matched by name) already in a deck's card list.
 export const deckCountByName = (deckCards, name) =>
@@ -20,9 +20,15 @@ export const missingCopies = (card) => (card.missing_qty !== undefined
   ? card.missing_qty
   : Math.max(0, card.quantity - ((card.owned_qty || 0) - (card.locked_qty || 0))));
 
-export const formatCardLocations = (locations) => locations.map(({ take, location_name, compartment_display }) =>
-  `${take > 1 ? `×${take} ` : ''}${location_name}${compartment_display ? ` · ${compartment_display}` : ''}`
-).join(', ');
+// "×4 Red Binder · Page 1, Bulk Box": copies kept in one spot are counted together.
+export const formatCardLocations = (locations) => {
+  const spots = new Map();
+  for (const { take, location_name, compartment_display } of locations) {
+    const spot = `${location_name}${compartment_display ? ` · ${compartment_display}` : ''}`;
+    spots.set(spot, (spots.get(spot) || 0) + (take || 1));
+  }
+  return [...spots].map(([spot, n]) => `${n > 1 ? `×${n} ` : ''}${spot}`).join(', ');
+};
 
 // The pull list (GET /decks/:id/locations) names a card's copies once, whichever
 // board they are for, and the deck page shares them out main deck first
@@ -51,18 +57,6 @@ export const locationCollator = new Intl.Collator(undefined, { numeric: true, se
 // Deck Creation Constants. The format lists come from the rules table
 // (shared/deckRules.mjs), so a format added there is offered here too.
 export const DECK_CATEGORIES = ['Competitive', 'Casual', 'Tournament', 'Theorycraft', 'Proxy', 'Trade'];
-// A swatch's name is shown as t(`deck.accentName.${key}`).
-export const DECK_ACCENT_COLORS = [
-  { key: 'gold', hex: '#eab308' },
-  { key: 'red', hex: '#ef4444' },
-  { key: 'blue', hex: '#3b82f6' },
-  { key: 'green', hex: '#10b981' },
-  { key: 'purple', hex: '#a855f7' },
-  { key: 'slate', hex: '#64748b' },
-  { key: 'pink', hex: '#ec4899' },
-  { key: 'orange', hex: '#f97316' },
-];
-
 // A deck's category is stored as the English name above and shown translated. A
 // category not in the list (an older build's, or set through the API) keeps its
 // stored text rather than being mislabelled.

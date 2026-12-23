@@ -29,11 +29,6 @@
       "count": 15
     }
   },
-  "src/components/DeckListActions.jsx": {
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
   "src/components/Login.jsx": {
     "no-restricted-syntax": {
       "count": 3
