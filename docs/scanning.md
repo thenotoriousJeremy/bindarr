@@ -21,7 +21,15 @@ A catalog holds the fingerprint of every card in a game.
 
 ## Scanning
 
-Scan from **+ Add → Scan with the camera** over HTTPS ([why](install.md#ports-and-https)). Picking the set you're scanning is optional; it narrows the search, which is faster and more accurate.
+Scan from **+ Add → Scan with the camera**, or with the camera in the search box, over HTTPS ([why](install.md#ports-and-https)). Lay one card down at a time. A green line is drawn around the card Bindarr sees, and the label over the picture says what it is waiting for: the card closer, or still, or the next one. The list beside the camera has every card you scanned, and stays until you press **Done**, even when you look at another page in between.
+
+**Camera** has the rest:
+
+- **Use**, **Zoom** and **Brightness**, as far as the camera has them. A phone's lenses are cameras of their own, so if the wrong one opened, pick another here or with **Switch camera**.
+- **How closely it looks**: Careful sends a larger picture and waits a little longer for the card to lie still. Quick is faster.
+- **Only these sets** narrows the search to the sets you are scanning, which is faster and more accurate.
+- **Card language**: the language the cards are printed in.
+- **If it keeps missing cards**: how much of the frame a card has to fill, how long it has to lie still, and what the last scan was made of.
 
 Bindarr scans the game you're in. When a card looks like one of another game you collect, it says which and offers to switch, with the camera still on. It can tell only for games that have a catalog.
 

@@ -1,0 +1,985 @@
+/* The scanner (components/CameraScanner.jsx and components/scanner/). What lies over the
+   camera's picture is dark with white text in every theme, for the picture has no theme. */
+
+.scan-page {
+  --over: rgba(12, 14, 20, 0.9);
+  --over-text: #fff;
+  --over-soft: rgba(255, 255, 255, 0.76);
+  --over-line: rgba(255, 255, 255, 0.4);
+  display: grid;
+  grid-template-columns: minmax(0, 1.47fr) minmax(320px, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.scan-page .glass-panel {
+  padding: 1.25rem 1.5rem;
+}
+
+.scan-ok {
+  color: var(--accent-green);
+}
+
+.scan-low {
+  color: var(--accent-red);
+}
+
+/* ---------------------------------------------------------------- the camera */
+
+.scan-view {
+  position: relative;
+  aspect-ratio: 5 / 4;
+  max-height: max(420px, calc(100vh - var(--header-h, 0px) - 9rem));
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-md);
+  background: #0c0e14;
+  color: var(--over-text);
+}
+
+/* It fills the box, so the picture's edges may lie outside; scanFrame.js reckons with that. */
+.camera-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.camera-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+/* The part of the picture that is looked at. Not drawn: the line around the card says more.
+   It can be moved, turned and resized with the fingers all the same (useGuideGesture.js). */
+.scan-card-guide {
+  position: relative;
+  height: 72%;
+  max-width: 88%;
+  aspect-ratio: 5 / 7;
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: move;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.scan-card-guide--bad {
+  animation: scan-bad 1.5s ease-in-out;
+}
+
+@keyframes scan-bad {
+  0%, 100% { border-color: rgba(255, 255, 255, 0.4); box-shadow: none; }
+  30%, 70% { border-color: var(--accent-red); box-shadow: 0 0 25px var(--accent-red-glow); }
+}
+
+/* While the photo is looked at. */
+.scan-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #4ade80, transparent);
+  box-shadow: 0 0 10px #4ade80;
+  animation: scan-line 2.5s linear infinite;
+}
+
+@keyframes scan-line {
+  0%, 100% { top: 0; }
+  50% { top: 100%; }
+}
+
+/* The photo is taken: the card can go. */
+.scan-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  background: #fff;
+  pointer-events: none;
+  animation: scan-flash 0.4s ease-out forwards;
+}
+
+@keyframes scan-flash {
+  0%, 100% { opacity: 0; }
+  12% { opacity: 0.85; }
+}
+
+.scan-start {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 4rem 2rem 5rem;
+  overflow-y: auto;
+  text-align: center;
+}
+
+.scan-start p {
+  max-width: 28rem;
+  margin: 0;
+}
+
+.scan-start > svg {
+  flex-shrink: 0;
+  color: #fbbf24;
+}
+
+.scan-start .spinner {
+  margin: 0;
+}
+
+.scan-top {
+  position: absolute;
+  inset: 1rem 1rem auto;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  pointer-events: none;
+}
+
+.scan-top > *,
+.scan-bottom > * {
+  pointer-events: auto;
+}
+
+.scan-bottom {
+  position: absolute;
+  inset: auto 1rem 1rem;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  pointer-events: none;
+}
+
+.scan-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.scan-bar button,
+.scan-state,
+.scan-reset,
+.scan-close {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  border-radius: 20px;
+  background: var(--over);
+  color: var(--over-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.scan-bar button {
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0 1rem;
+  cursor: pointer;
+}
+
+.scan-bar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.scan-bar button[aria-pressed="true"],
+.scan-bar button[aria-expanded="true"] {
+  background: #fff;
+  color: #11131a;
+}
+
+.scan-page .scan-view button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* What the scanner waits for, and the pause. */
+.scan-state {
+  flex-shrink: 0;
+  gap: 0.15rem;
+  min-height: 32px;
+  padding-left: 0.8rem;
+  border-radius: 16px;
+  font-size: 0.8rem;
+}
+
+.scan-state > span,
+.scan-state > button:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.scan-state button {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.scan-state > button:first-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.scan-state i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.scan-state .scan-pause {
+  display: grid;
+  place-items: center;
+  width: 36px;
+}
+
+.scan-reset {
+  min-height: 32px;
+  padding: 0 0.9rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- what the scan came to */
+
+.scan-says {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.scan-note > * {
+  border-radius: var(--radius-sm);
+  background: var(--over);
+}
+
+.scan-said {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  max-width: 24rem;
+  padding: 0.6rem 0.9rem;
+}
+
+.scan-said > svg,
+.scan-said > .spinner {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+.scan-said .scan-ok {
+  color: #4ade80;
+}
+
+.scan-said--bad > svg {
+  color: #fca5a5;
+}
+
+.scan-said p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.scan-said b,
+.scan-said small {
+  display: block;
+}
+
+.scan-said p > b:has(+ small) {
+  line-height: 1.35;
+}
+
+.scan-said small {
+  color: var(--over-soft);
+  font-size: 0.82rem;
+}
+
+.scan-said p:not(:has(small)) > b {
+  display: inline;
+}
+
+.scan-note .finder-link {
+  flex-shrink: 0;
+  align-self: center;
+  color: inherit;
+}
+
+.scan-says .other-game {
+  border-color: transparent;
+  background: var(--over);
+  color: var(--over-text);
+}
+
+/* A question about one scan: over the camera, and in the list. */
+.scan-question {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.scan-question p {
+  flex: 1 1 9rem;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.scan-question b,
+.scan-question small {
+  display: block;
+}
+
+.scan-question small {
+  color: var(--text-secondary);
+}
+
+.scan-note .scan-question {
+  max-width: 28rem;
+  background: var(--over);
+}
+
+.scan-note .scan-question p {
+  flex: 0 1 auto;
+  max-width: 15rem;
+}
+
+.scan-note .scan-question small {
+  color: var(--over-soft);
+}
+
+.scan-note .count-add {
+  border-color: var(--over-line);
+  color: inherit;
+}
+
+.scan-note .count-add:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.scan-pics {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 0.25rem;
+}
+
+.scan-pics img {
+  width: 30px;
+  border-radius: 2px;
+}
+
+.scan-answers {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+}
+
+/* The right card in the wrong language. */
+.scan-lang {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.3rem;
+  color: var(--accent-yellow);
+  font-size: 0.8rem;
+}
+
+.scan-lang svg {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+.scan-note .scan-lang {
+  color: #fcd34d;
+}
+
+/* ---------------------------------------------------------------- the cards scanned so far */
+
+.scan-session,
+.scan-sheet {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The list is what scrolls, so its head and what comes under it stay in sight. */
+.scan-session,
+.camera-panel {
+  position: sticky;
+  top: calc(var(--header-h, 0px) + 1rem);
+  max-height: max(420px, calc(100vh - var(--header-h, 0px) - 7rem));
+}
+
+.scan-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-height: 0;
+  margin: 0.75rem -0.5rem 0;
+  padding: 0 0.5rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.scan-rows .add-hint,
+.scan-rows .added-list {
+  margin: 0;
+}
+
+.scan-rows .added-list > li:first-child {
+  border-top: 0;
+}
+
+.scan-foot {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.scan-foot .add-field {
+  flex: 1;
+}
+
+.scan-foot .btn {
+  flex-shrink: 0;
+  min-height: 47px;
+  padding: 0 1.4rem;
+}
+
+.scan-sheet {
+  width: min(100%, 560px);
+  max-height: 100%;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+}
+
+.scan-sheet .add-panel-head h3 {
+  margin: 0 auto 0 0;
+  font-size: 1.15rem;
+}
+
+/* ---------------------------------------------------------------- which card is it? */
+
+.which-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: min(100%, 680px);
+  max-height: 100%;
+  padding: 1rem;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+}
+
+.which-card .add-sheet-head {
+  padding: 0 0 0 0.35rem;
+}
+
+.which-card .finder-box {
+  flex: none;
+}
+
+.which-card .finder-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.which-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.which-body section + section {
+  margin-top: 0.75rem;
+}
+
+.which-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.which-list .finder-row {
+  flex-wrap: wrap;
+  cursor: default;
+}
+
+.which-list .finder-row:hover {
+  background: none;
+}
+
+.which-list .scan-lang {
+  flex-basis: 100%;
+}
+
+/* The photo beside its cards, or on a phone beside the words above them. */
+.which-closest {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.which-closest:has(> img) {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.75rem;
+}
+
+.which-closest > img {
+  grid-row: 1 / span 2;
+  width: 132px;
+  max-height: 220px;
+  margin: 0.35rem 0 0 0.9rem;
+  border-radius: 6px;
+  object-fit: contain;
+}
+
+/* The card alone, which was made square for the model. */
+.which-closest > .which-cut {
+  aspect-ratio: 5 / 7;
+  object-fit: fill;
+}
+
+.which-cards .finder-link,
+.which-none {
+  margin: 0.5rem 0.9rem;
+}
+
+.which-none {
+  align-self: flex-start;
+  margin-block: 0;
+}
+
+/* ---------------------------------------------------------------- the camera's panel */
+
+.camera-panel {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.scan-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--border-glass);
+}
+
+.camera-panel > .add-panel-head + .scan-group {
+  border-top: 0;
+  padding-top: 0.5rem;
+}
+
+.scan-group p,
+.scan-sets p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.scan-group .scan-warning {
+  color: var(--accent-yellow);
+}
+
+.scan-group b,
+.scan-switch > span:first-child,
+.scan-slider label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.scan-line-up {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.scan-line-up > span {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.scan-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.scan-two button.select-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.scan-two button.select-control > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scan-two button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.scan-sets,
+.scan-tuning {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.scan-sets label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.scan-slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0.35rem 1rem;
+}
+
+.scan-slider > span {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.scan-slider input {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--accent-red);
+}
+
+.scan-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  cursor: pointer;
+}
+
+.scan-switch small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+
+.camera-panel .add-more[open] summary {
+  margin-bottom: 0.5rem;
+}
+
+.camera-panel .add-more summary {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.camera-panel .add-more .scan-switch {
+  margin-top: 0.9rem;
+}
+
+.scan-last {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+}
+
+.scan-last img {
+  width: 56px;
+  height: 78px;
+  border-radius: 4px;
+  object-fit: contain;
+  background: #0c0e14;
+}
+
+.scan-last > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.scan-last > div > * {
+  overflow-wrap: anywhere;
+}
+
+.scan-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.scan-tip p {
+  flex: 1;
+  margin: 0;
+}
+
+.scan-tip > svg {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+
+.scan-group .scan-tip {
+  margin: 0;
+}
+
+.scan-only-phone {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- narrower, and a phone */
+
+@media (max-width: 1000px) {
+  .scan-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scan-session,
+  .camera-panel {
+    position: static;
+    max-height: none;
+  }
+}
+
+/* A tablet held upright gives an upright picture. */
+@media (max-width: 1000px) and (orientation: portrait) {
+  .scan-view {
+    aspect-ratio: 4 / 5;
+    max-height: max(420px, 62vh);
+  }
+}
+
+/* A phone: the camera is the page, over the header and the tabs, with the cards scanned so
+   far in a tray at the bottom. */
+@media (max-width: 768px) {
+  /* The fade of a page that opens would move it with the page. */
+  .tab-pane:has(> .scan-page) {
+    animation: none;
+  }
+
+  .scan-page {
+    --top: calc(0.75rem + max(env(safe-area-inset-top, 0px), var(--sat, 0px)));
+    position: fixed;
+    inset: 0;
+    z-index: 1010;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    background: #0c0e14;
+  }
+
+  .scan-camera {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .scan-view {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    max-height: none;
+    aspect-ratio: auto;
+    border: 0;
+    border-radius: 0;
+  }
+
+  /* Clear of what lies over the picture at the top and at the bottom, and as wide as that
+     leaves it, for a card is taller than wide. */
+  .camera-overlay {
+    inset: calc(var(--top) + 3rem) 0 7.5rem;
+    container-type: size;
+  }
+
+  .scan-card-guide {
+    width: min(80cqw, 100cqh * 5 / 7);
+    height: auto;
+    max-width: none;
+  }
+
+  .scan-top {
+    inset: var(--top) 0.75rem auto;
+  }
+
+  .scan-close {
+    flex-shrink: 0;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+
+  .scan-says {
+    align-items: flex-end;
+  }
+
+  .scan-said {
+    align-items: center;
+    min-height: 44px;
+    padding-block: 0.35rem;
+    border-radius: 22px;
+  }
+
+  .scan-said > svg,
+  .scan-said > .spinner {
+    margin-top: 0;
+  }
+
+  /* "Choose" stays beside the question. A card asked about by name has two answers, which
+     go below it. */
+  .scan-note .scan-question:not(:has(.finder-link)) {
+    flex-wrap: nowrap;
+  }
+
+  .scan-bottom {
+    inset: auto 0.75rem 0.75rem;
+  }
+
+  .scan-bar {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    width: 100%;
+    padding: 0.35rem;
+    border-radius: 18px;
+    background: var(--over);
+  }
+
+  .scan-bar button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.25rem;
+    min-width: 0;
+    min-height: 54px;
+    padding: 0.25rem;
+    border-radius: 14px;
+    background: none;
+    font-size: 0.75rem;
+    text-align: center;
+  }
+
+  .scan-page .game-chips {
+    position: absolute;
+    top: calc(var(--top) + 3.25rem);
+    right: 0;
+    left: 0;
+    z-index: 19;
+    padding: 0 0.75rem;
+  }
+
+  .scan-tray {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.9rem calc(0.6rem + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px)));
+    background: var(--bg-secondary);
+  }
+
+  .scan-tray-open {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 0.875rem;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .scan-tray-open b,
+  .scan-tray-open small {
+    display: block;
+  }
+
+  .scan-tray-open b {
+    color: var(--text-primary);
+    font-size: 0.95rem;
+  }
+
+  .scan-tray .btn {
+    flex-shrink: 0;
+    min-height: 44px;
+    padding: 0 1.25rem;
+    border-radius: 22px;
+  }
+
+  .scan-page .camera-panel {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 30;
+    max-height: 62%;
+    padding: 1rem 1.25rem calc(1rem + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px)));
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    background: var(--bg-secondary);
+  }
+
+  .scan-only-phone {
+    display: flex;
+  }
+
+  .scan-rows .added-worth {
+    font-size: 0.85rem;
+  }
+
+  .which-closest > img {
+    grid-row: 1;
+    width: 72px;
+    margin-left: 0.35rem;
+  }
+
+  .which-closest > .which-cards {
+    grid-column: 1 / -1;
+  }
+
+  .which-list .finder-row {
+    padding-inline: 0.35rem;
+  }
+}

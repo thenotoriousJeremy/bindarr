@@ -40,18 +40,17 @@ test("Magic's steppers are its own finishes, by Magic's names", async () => {
   assert.doesNotMatch(html, /Reverse Holofoil/);
 });
 
-test("the scanner's add drawer asks for copies per finish, not one quantity and one finish", async () => {
-  const { default: QuickAddDrawer } = await load('/src/components/scanner/QuickAddDrawer.jsx');
-  const flow = {
-    isDrawerOpen: true, selectedCard: PIKACHU, closeDrawer: noop, handleSubmit: noop, language: 'English', condition: 'Near Mint',
-    finishCounts: { Normal: 2, 'Reverse Holofoil': 1 }, setFinishCounts: noop, drawerGame: 'pokemon', drawerCopies: 3,
-    purchasePrice: '', setPurchasePrice: noop, setCondition: noop, handleLanguageChange: noop,
-    lastMatches: [], findOtherPrintings: noop, findingPrintings: false,
-  };
-  const html = render(QuickAddDrawer, { flow, onBackToMatches: noop });
+test('the add form asks for copies per finish, not one quantity and one finish', async () => {
+  const { default: AddCardDialog } = await load('/src/components/AddCardDialog.jsx');
+  const html = render(AddCardDialog, { card: PIKACHU, start: { printing: 'Reverse Holofoil' }, onClose: noop, showToast: noop });
   assert.match(html, /Copies per finish/);
-  assert.match(html, /Add 3 to Collection/);
+  assert.match(html, /aria-label="Copies of Reverse Holofoil"[^>]*value="1"/);
+  assert.match(html, /<button type="submit"[^>]*>Add to Collection</);
   assert.match(html, /placeholder="Today&#x27;s value"/, 'a blank price is filled in by the server');
   assert.doesNotMatch(html, />Printing</, 'no single finish picker');
-  assert.doesNotMatch(html, /aria-label="Decrease quantity"|aria-label="Increase quantity"/);
+  assert.doesNotMatch(html, />Quantity</);
+  assert.doesNotMatch(html, /Not this one/, 'only a scan can have found the wrong card');
+  const scanned = render(AddCardDialog, { card: { ...PIKACHU, language: 'English' }, start: { language: 'Japanese' }, onWrong: noop, onClose: noop, showToast: noop });
+  assert.match(scanned, /Not this one\?/);
+  assert.match(scanned, /<option value="Japanese" selected="">/, 'the language that is scanned, though this printing stands in for it');
 });

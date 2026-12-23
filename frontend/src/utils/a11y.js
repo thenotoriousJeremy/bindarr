@@ -14,9 +14,8 @@ export const onActivateKey = (handler) => (e) => {
   }
 };
 
-// Esc closes a non-modal overlay (the quick-add drawers) while it is open --
-// the keyboard twin of tapping its backdrop. A <Modal> stacked on top of it
-// takes Esc first.
+// Esc closes what is open but no dialog (a panel, a sheet). A <Modal> on top of
+// it takes Esc first.
 export function useEscape(active, onEscape) {
   const ref = useRef(onEscape);
   ref.current = onEscape;

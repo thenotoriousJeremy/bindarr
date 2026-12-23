@@ -4,7 +4,7 @@ const cvScan = require('../../cvScan');
 const tcgplayerCatalog = require('../../tcgplayerCatalog');
 const languages = require('../../utils/languages');
 const games = require('../../utils/games');
-const { searchLimiter } = require('../../middleware/auth');
+const { scanLimiter } = require('../../middleware/auth');
 const { parseSetList } = require('../../utils/setQuery');
 const { toEmbedding, resolveCandidates, isUnresolvedPublished, breakPrintingTies } = require('../../scanCandidates');
 const { route } = require('../../utils/route');
@@ -116,7 +116,7 @@ const scanMatch = route('Scan match failed', async (req, res) => {
 
 function register(router) {
   router.get('/scan-sets', scanSets);
-  router.post('/scan-match', searchLimiter, scanMatch);
+  router.post('/scan-match', scanLimiter, scanMatch);
 }
 
 module.exports = { register };

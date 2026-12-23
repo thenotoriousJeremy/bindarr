@@ -38,7 +38,7 @@ export const DETECT_IDLE_MS = 150;
 // How still the corners must be, in normalised units, to count a frame as steady.
 export const STEADY_DRIFT = 0.012;
 // Consecutive steady frames before auto-capture will fire.
-export const STEADY_FRAMES_NEEDED = 3;   // default; adjustable in scan settings
+export const STEADY_FRAMES_NEEDED = 3;   // default; adjustable in the camera's panel
 // How much of the guide crop the detected card must cover before auto-scan will
 // take the picture. This was 0.7 against the contour detector, where `fill` meant
 // how solidly a quad filled its own contour and a good detection scored ~0.9.
@@ -48,25 +48,7 @@ export const STEADY_FRAMES_NEEDED = 3;   // default; adjustable in scan settings
 // out near 0.83. Carrying 0.7 across would have demanded near-perfect framing.
 // Measured: card small in the frame scores 0.076, so this still rejects that by
 // a wide margin. The real "there is no card" case is handled by `none`, not here.
-export const MIN_FILL = 0.55;            // default; adjustable in scan settings
-// Scan-detail presets (quick↔accurate slider). Higher index = more upload
-// resolution, deeper server CLIP recall + more ORB features, longer cooldown:
-// slower but more accurate. Lower = faster, less accurate. Turbo keeps ORB
-// verify but with the fewest recall candidates + features — leanest ORB pass.
-export const SCAN_PROFILES = [
-  // uploadW floors at 720 even on the fastest preset: the guide crop is already
-  // most of the way down from the capture, so a 400px upload delivered a ~250px
-  // card, and exact-printing measures 76.0% at 250px against 91.0% at 420px.
-  // That is 15 points given away for a few KB of JPEG, not a speed/accuracy
-  // trade — recallK and orb below are where the real trade lives.
-  //
-  // `cooldown` and `cadence` are gone. Both existed to pace a clock-driven
-  // auto-scan, and auto-scan is now driven by the detector: a card is scanned
-  // when it is present and still, and not again until it is replaced. Waiting
-  // out a preset delay after that only made the scanner feel slow. `countdown`
-  // stays — it is the auto-ADD confirm window, which is a different decision.
-  { label: 'Turbo',    uploadW: 720,  countdown: 0, recallK: 28,  orb: 240 },
-  { label: 'Fast',     uploadW: 800,  countdown: 1, recallK: 60,  orb: 300 },
-  { label: 'Balanced', uploadW: 900,  countdown: 2, recallK: 120, orb: 400 },
-  { label: 'Accurate', uploadW: 1280, countdown: 2, recallK: 250, orb: 500 },
-];
+export const MIN_FILL = 0.55;            // default; adjustable in the camera's panel
+// How wide a photo is sent when the card could not be cut out of it here. Not less than 800:
+// the exact printing was right for 91% of cards 420 px wide, and for 76% of those of 250.
+export const UPLOAD_WIDTH = { quick: 800, careful: 1280 };

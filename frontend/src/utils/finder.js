@@ -2,8 +2,8 @@
 // becomes on screen, the edits a press makes to the typed line, what + adds, and the
 // searches this browser remembers. components/finder/ does the rest.
 import { splitLine, without } from '../../../shared/cardFind.mjs';
-import { conditionLabel, printingShort } from './cardOptions.js';
-import { finishesOf, finishPrice, guessPrinting } from './addFlow.js';
+import { conditionLabel, isBinderType, printingShort } from './cardOptions.js';
+import { finishesOf, usualFinish } from './addFlow.js';
 
 // ---------------------------------------------------------------- the questions
 
@@ -195,6 +195,13 @@ export function placeText(t, place) {
   return parts.join(', ');
 }
 
+// Where a copy is, from its row (POST /collection/lookup).
+export const placeOfCopy = (row) => (row.location_id == null ? null : {
+  id: row.location_id, name: row.location_name, type: row.location_type, binder: isBinderType(row.location_type),
+  page: row.compartment_idx == null ? null : { idx: row.compartment_idx, label: row.compartment_label || '' },
+  slot: row.compartment_idx != null && row.position >= 1000 ? Math.floor(row.position / 1000) : null,
+});
+
 // The same for a stack, which can be in more than one place.
 export function stackPlaceText(t, stack, justAdded = false) {
   const { place, places, unplaced } = stack;
@@ -277,17 +284,13 @@ export function isPriceOn(chips, { from, to }) {
 // ---------------------------------------------------------------- adding
 
 // The copy + adds of a card: in the condition and finish typed, if they were ("char
-// lp reverse"); else Near Mint, in the finish its prices say it comes in, where its
-// rarity would guess one it has no price for.
+// lp reverse"); else Near Mint, in its usual finish.
 export function copyToAdd(card, chips = [], game = card.game) {
   const typed = (k) => chips.find(c => c.k === k)?.val;
   const finishes = finishesOf(game);
-  const guess = guessPrinting(card, game);
-  const priced = finishes.filter(f => finishPrice(card, f));
-  const fits = !priced.length || priced.includes(guess);
   return {
     condition: typed('cond') || 'Near Mint',
-    printing: finishes.includes(typed('fin')) ? typed('fin') : fits ? guess : priced[0],
+    printing: finishes.includes(typed('fin')) ? typed('fin') : usualFinish(card, game),
     language: card.language || 'English',
   };
 }

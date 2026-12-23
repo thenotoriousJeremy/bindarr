@@ -15,14 +15,29 @@ export const finishesOf = (game) => getPrintings(game).map(p => p.value);
 // "Double rare" (every ex), "Special illustration rare"..., other games' "Secret Rare".
 const FOIL_RARITY = /holo|secret|ultra|shin(y|ing)|double rare|illustration|hyper|radiant|amazing|ace spec|full art/;
 
-// The finish an add form starts on for a card: the foil for such a rarity, else the
-// plain finish. Only ever one the card's game has: a Yu-Gi-Oh! Ultra Rare is no
-// Holofoil (the game prints by edition), so it starts on the game's first finish,
-// where the old guess sent a finish the server now refuses.
+// The finish a card's rarity speaks for: the foil for such a rarity, else the plain
+// finish. Only ever one the card's game has: a Yu-Gi-Oh! Ultra Rare is no Holofoil (the
+// game prints by edition), so it is the game's first finish, where the old guess sent a
+// finish the server now refuses.
 export function guessPrinting(card, game) {
   const finishes = finishesOf(game);
   const guess = FOIL_RARITY.test(String(card?.rarity || '').toLowerCase()) ? 'Holofoil' : 'Normal';
   return finishes.includes(guess) ? guess : finishes[0];
+}
+
+// The finish a copy is in where nobody says: the one above, unless what is known of the
+// card says that it does not come in it. Then it is the first one it does come in. That is
+// known from its set's price data (`variants`, on the Sets page), or from the prices it has:
+// a Pokémon "Rare" of today is a holo, and has a price as one only. A reverse holo alone
+// says nothing, for the card is always there without the foil pattern as well. Nor does a
+// Pokémon card's price in euros: Cardmarket has one whatever the card is printed on, and it
+// is kept as the plain one.
+export function usualFinish(card, game) {
+  const guess = guessPrinting(card, game);
+  const listed = Array.isArray(card?.variants) ? card.variants.map(v => v.printing) : [];
+  const told = game !== 'pokemon' || card?.price_currency !== 'EUR';
+  const known = listed.length ? listed : finishesOf(game).filter(f => told && f !== 'Reverse Holofoil' && finishPrice(card, f));
+  return known.length && !known.includes(guess) ? known[0] : guess;
 }
 
 // The form's starting counts: one copy of `printing` ({ Holofoil: 1 }), or of the

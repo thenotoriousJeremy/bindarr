@@ -17,7 +17,7 @@ import { filterItems, listAsText, currencyTotals, progressPercent, summaryOf } f
 import { useT } from '../utils/i18n';
 import { LatestRequest, isAbortError, sendJson } from '../utils/request';
 import { LIST_KINDS } from '../utils/listsApi';
-import { guessPrinting } from '../utils/addFlow';
+import { usualFinish } from '../utils/addFlow';
 import { addedUndo, undoToast } from '../utils/undo';
 import { apiErrorText } from '../utils/apiError';
 
@@ -224,7 +224,7 @@ export default function ListDetail({ listId, active = true, statsTrigger, showTo
     const list = detail;
     try {
       const game = gameOfCard(item.card) || list.game;
-      const { data } = await sendJson(`/api/lists/${list.id}/items/${item.id}/acquire`, 'POST', { printing: guessPrinting(item.card, game) });
+      const { data } = await sendJson(`/api/lists/${list.id}/items/${item.id}/acquire`, 'POST', { printing: usualFinish(item.card, game) });
       const name = displayName(item.card);
       const undo = addedUndo(data.ids, data.removed_item ? { listId: list.id, item: data.removed_item } : null);
       showToast(

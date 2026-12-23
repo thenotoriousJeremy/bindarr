@@ -21,7 +21,7 @@ const tmpDb = path.join(os.tmpdir(), `bindarr-ratelimitkeys-${process.pid}.db`);
 process.env.DB_PATH = tmpDb;
 
 const express = require('express');
-const { importLimiter, searchLimiter, trustProxySetting } = require('../src/middleware/auth');
+const { importLimiter, searchLimiter, scanLimiter, trustProxySetting } = require('../src/middleware/auth');
 
 let server;
 
@@ -55,6 +55,7 @@ async function main() {
   app.use((req, res, next) => { req.user = { id: Number(req.headers['x-test-user']) }; next(); });
   app.post('/api/import', importLimiter, (req, res) => res.json({ ok: true }));
   app.get('/api/search', searchLimiter, (req, res) => res.json({ ok: true }));
+  app.post('/api/scan-match', scanLimiter, (req, res) => res.json({ ok: true }));
   const base = await new Promise(resolve => {
     server = http.createServer(app).listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`));
   });
@@ -67,6 +68,7 @@ async function main() {
   for (let i = 0; i < 300; i++) assert.strictEqual(await as(1, 'GET', '/api/search'), 200);
   assert.strictEqual(await as(1, 'GET', '/api/search'), 429);
   assert.strictEqual(await as(2, 'GET', '/api/search'), 200, 'the search budget is per account too');
+  assert.strictEqual(await as(1, 'POST', '/api/scan-match'), 200, 'and the scanner has one of its own, beside it');
   console.log('PASS: signed-in limiters count per account, not per address');
 
   console.log('PASS: ratelimitkeys.test.js');

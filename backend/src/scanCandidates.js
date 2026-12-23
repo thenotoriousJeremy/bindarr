@@ -16,6 +16,7 @@ const languages = require('./utils/languages');
 const games = require('./utils/games');
 const pokemonProvider = require('./utils/pokemonProvider');
 const { parseCardRow } = require('./utils/priceHelpers');
+const { briefFields } = require('./utils/cardBrief');
 const { normName } = require('./utils/setCatalogueMatch');
 
 // Which Pokémon provider answers a scan's language.
@@ -292,8 +293,15 @@ async function resolveCandidate(cand, i, { game, langName, tcgApiKey }) {
   return { ...hint, name: use.name, set: use.set_id, number: use.number, card: use };
 }
 
-function resolveCandidates(candidates, ctx) {
-  return Promise.all(candidates.map((cand, i) => resolveCandidate(cand, i, ctx)));
+// Each card says which game it is of, and whether its details are still to be asked for
+// (utils/cardBrief.js), so that adding it does not take a guess for its finish.
+async function resolveCandidates(candidates, ctx) {
+  const named = await Promise.all(candidates.map((cand, i) => resolveCandidate(cand, i, ctx)));
+  return named.map(cand => {
+    if (!cand.card) return cand;
+    const card = { ...cand.card, game: cand.card.game || ctx.game };
+    return { ...cand, card: { ...card, ...briefFields(card) } };
+  });
 }
 
 // Which artwork a named candidate is, as far as card_cache can say: Scryfall's

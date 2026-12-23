@@ -23,6 +23,7 @@ export const TAB_PATHS = {
   // The search box's results. Not on the bar: "See all" in the box opens it.
   find: 'find',
   // The ways to add cards (components/add/), which "+ Add" leads to.
+  scan: 'scan',
   numbers: 'numbers',
 };
 

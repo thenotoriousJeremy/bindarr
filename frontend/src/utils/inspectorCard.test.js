@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { localizedPreview, savedPrintingFields } from './inspectorCard.js';
 
-// A recent-scans tile: entry_id is the row, card_id and id the printing.
+// A tile of cards just added: entry_id is the row, card_id and id the printing.
 const tile = () => ({
   entry_id: 41, id: 'sv1-25', card_id: 'sv1-25', name: 'Pikachu', image_url: 'en.png',
   language: 'English', quantity: 2, member_ids: [41, 42],

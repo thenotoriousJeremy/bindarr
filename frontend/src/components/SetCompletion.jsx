@@ -19,7 +19,8 @@ import { useAdoptGame } from '../utils/useAdoptGame';
 import { getLanguagesForGame, displayName, langName } from '../utils/languages';
 import { getPrintingBadgeLabel, getPrintingBadgeStyle } from '../utils/cardPrinting';
 import { printingLabel } from '../utils/cardOptions';
-import { filterCards, isComplete, purchaseList, valueParts, defaultFinish, adjustOwned, addsFor, bulkAddBatches } from '../utils/setCompletion';
+import { filterCards, isComplete, purchaseList, valueParts, adjustOwned, addsFor, bulkAddBatches } from '../utils/setCompletion';
+import { usualFinish } from '../utils/addFlow';
 import { fetchJson, sendJson } from '../utils/request';
 import { apiErrorText, failureText } from '../utils/apiError';
 import { codeOf } from '../utils/setList';
@@ -572,8 +573,8 @@ function SetCompletion({ active = true, focusSet, statsTrigger, showToast, onUpd
                             <Minus size={12} />
                           </StepButton>
                           <span style={STEP_COUNT}>{card.owned}</span>
-                          <StepButton label={t('addFlow.addOne', { name: displayName(card), finish: printingLabel(t, defaultFinish(card, data.game), data.game) })}
-                            onPress={() => addOne(card, defaultFinish(card, data.game))}>
+                          <StepButton label={t('addFlow.addOne', { name: displayName(card), finish: printingLabel(t, usualFinish(card, data.game), data.game) })}
+                            onPress={() => addOne(card, usualFinish(card, data.game))}>
                             <Plus size={12} />
                           </StepButton>
                         </div>

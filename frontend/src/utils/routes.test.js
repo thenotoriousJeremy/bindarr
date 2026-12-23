@@ -56,6 +56,8 @@ test('a run of numbers is typed against a set, addressed as on the Sets page', (
   assert.deepEqual(parseRoute('/numbers/mtg/fdn'), { tab: 'numbers', param: 'mtg/fdn' });
   assert.deepEqual(parseRoute('/numbers'), { tab: 'numbers', param: null });
   assert.equal(parseRoute('/numbers/mtg'), null, 'a game without a set is no address');
+  assert.deepEqual(parseRoute('/scan'), { tab: 'scan', param: null });
+  assert.equal(parseRoute('/scan/pokemon'), null);
 });
 
 test('a search keeps its line in the query string', () => {

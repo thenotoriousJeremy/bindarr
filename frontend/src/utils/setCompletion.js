@@ -5,7 +5,7 @@
 // done once, on the server (backend/src/utils/setCompletion.js), for both the card
 // view and the variant view. This only filters and groups that answer, so the two
 // toggles can change the grid without another request.
-import { guessPrinting } from './addFlow.js';
+import { usualFinish } from './addFlow.js';
 
 // What a card contributes in the chosen view. With variants on, a Pokémon card
 // with finish data is one entry per finish (Normal, Reverse Holofoil, ...); any
@@ -57,17 +57,6 @@ export function valueParts(missingValue) {
     .sort((a, b) => b[1] - a[1]);
 }
 
-// The finish a + on a card tile adds (outside the variant view), and a number typed
-// without one: the one its rarity speaks for, unless the set's price data says the
-// card does not come in it, when it is the first finish the card does come in. A holo
-// rare has no plain copy, and a Normal one added for it would show up in the master
-// set as a printing that does not exist.
-export function defaultFinish(card, game) {
-  const guess = guessPrinting(card, game);
-  const known = Array.isArray(card?.variants) ? card.variants.map(v => v.printing) : [];
-  return known.length && !known.includes(guess) ? known[0] : guess;
-}
-
 // The view's own copy of the answer with `delta` copies of `printing` on card
 // `cardId`, before the server has confirmed it (the view reads the set again
 // afterwards). Null printing: a copy of any finish, so only the card's total moves.
@@ -98,13 +87,13 @@ export function addsFor(cards, { mode, selected = new Set(), variants = false, g
     if (mode === 'selected') {
       if (!selected.has(card.id)) continue;
       const gap = variants && Array.isArray(card.variants) ? card.variants.find(v => !(v.owned > 0)) : null;
-      out.push({ card_id: card.id, printing: gap ? gap.printing : defaultFinish(card, game) });
+      out.push({ card_id: card.id, printing: gap ? gap.printing : usualFinish(card, game) });
       continue;
     }
     if (variants && Array.isArray(card.variants) && card.variants.length) {
       for (const v of card.variants) if (!(v.owned > 0)) out.push({ card_id: card.id, printing: v.printing });
     } else if (!(card.owned > 0)) {
-      out.push({ card_id: card.id, printing: defaultFinish(card, game) });
+      out.push({ card_id: card.id, printing: usualFinish(card, game) });
     }
   }
   return out;

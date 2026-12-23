@@ -4,6 +4,7 @@ import { conditionLabel, printingShort } from '../../utils/cardOptions';
 import { displayName, isEnglish, setReference } from '../../utils/languages';
 import { totalPrices } from '../../utils/convertPrice';
 import { priceText } from '../../utils/formatPrice';
+import { placeText } from '../../utils/finder';
 import { amountsOf, copiesOf } from '../../utils/numberRun';
 import { useFx } from '../../utils/useFx';
 import { useT } from '../../utils/i18n';
@@ -38,9 +39,10 @@ export default function AddedList({ rows, values, numbers = false, less = 'addFl
         const { card, copy } = row;
         const name = displayName(card);
         const count = row.ids.length;
+        const place = values.get(row.ids.at(-1))?.place;
         const about = [
           printingShort(t, copy.printing, card.game), copy.condition && conditionLabel(t, copy.condition),
-          copy.language && !isEnglish(copy.language) && copy.language, row.place,
+          copy.language && !isEnglish(copy.language) && copy.language, place && placeText(t, place),
         ].filter(Boolean).join(', ');
         const body = (
           <>

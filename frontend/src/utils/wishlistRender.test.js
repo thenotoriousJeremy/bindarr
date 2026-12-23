@@ -35,19 +35,6 @@ test('the card popup has no wishlist-copy state: no badge, no "Obtained", the lo
   assert.match(html, /aria-pressed="false"[^>]*>.*Want/s, 'the one way to want a card is the heart');
 });
 
-test("the scanner's recent strip adds the selection to the Wishlist instead of moving it there", async () => {
-  const { default: RecentScans } = await load('/src/components/scanner/RecentScans.jsx');
-  const html = render(RecentScans, {
-    recentSelect: { selectMode: true, selectedIds: new Set([7]), runBulk: noop, exitSelectMode: noop, pressHandlers: () => ({}) },
-    recentScans: [{ ...OLD_WISHLIST_ROW, list_type: 'collection' }],
-    setRecentScans: noop,
-    activateRecent: noop,
-    showToast: noop,
-  });
-  assert.match(html, /Add to Wishlist/);
-  assert.doesNotMatch(html, /Move to Wishlist/);
-});
-
 test('the Wishlist tab and a list both start on their own read, and the hint names the heart', async () => {
   const { default: WishlistTab } = await load('/src/components/WishlistTab.jsx');
   assert.match(render(WishlistTab, { showToast: noop }), /class="spinner"/);

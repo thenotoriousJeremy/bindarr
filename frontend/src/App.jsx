@@ -8,7 +8,7 @@ import GameMenu from './components/GameMenu';
 import Finder from './components/finder/Finder';
 import { showToast as pushToast, dismissToast, getToast, subscribeToast } from './utils/toast';
 import { App as CapacitorApp } from '@capacitor/app';
-import { getTabParam, useRouteSync, goToSection, goToTab, initialTab, setTabParam, useTabParam } from './utils/router';
+import { getTabParam, useRouteSync, goToSection, goToTab, initialTab, leaveFor, setTabParam, useTabParam } from './utils/router';
 import { parseFindParam } from './utils/routes';
 import { followAccount, forgetCurrentGame, useCurrentGame, useGameSwitches, useLastGame } from './utils/currentGame';
 import { forgetRecent } from './utils/finder';
@@ -54,14 +54,15 @@ const Notes = lazyWithReload(() => import('./components/Notes'));
 const SealedList = lazyWithReload(() => import('./components/SealedList'));
 const SetCompletion = lazyWithReload(() => import('./components/SetCompletion'));
 const FindPage = lazyWithReload(() => import('./components/FindPage'));
+const ScanPage = lazyWithReload(() => import('./components/add/ScanPage'));
 const NumberRun = lazyWithReload(() => import('./components/add/NumberRun'));
 const TransferManager = lazyWithReload(() => import('./components/transfers/TransferManager'));
 const Help = lazyWithReload(() => import('./components/help/Help'));
 
 // The tabs that stay as they are when the game changes: they are about no one game, or see
-// to it themselves (the scanner in AddCards; the trade being put together). The others
+// to it themselves (what was scanned so far; the trade being put together). The others
 // start afresh.
-const ANY_GAME_TABS = new Set(['add-cards', 'trades', 'notes', 'settings', 'admin']);
+const ANY_GAME_TABS = new Set(['scan', 'trades', 'notes', 'settings', 'admin']);
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -305,7 +306,7 @@ function App() {
   const finderRef = useRef(null);
   const addBy = useStableCallback(way => {
     if (way === 'find') { finderRef.current?.focus(); return; }
-    if (way === 'sealed') { goTab('sealed'); return; }
+    if (way === 'sealed' || way === 'scan') { goTab(way); return; }
     if (way === 'rapid') {
       // From a set's page, a run of that set's numbers.
       const set = activeTab === 'sets' && getTabParam('sets');
@@ -317,6 +318,10 @@ function App() {
     goTab('add-cards');
   });
   const clearAddLaunch = useCallback(() => setAddLaunch(null), []);
+  const scanNav = useStableHandlers({
+    leave: () => leaveFor('collection'),
+    done: () => goTab('collection'),
+  });
 
   // The menu: a phone's bar has fewer tabs (utils/navTabs.js), and the account menu the
   // rest. And the keys that do the same (utils/useShortcuts.js).
@@ -785,7 +790,7 @@ function App() {
       case 'dashboard':
         return <Dashboard active={active} statsTrigger={statsTrigger} onNavigate={goTab} onOpenSet={openSet} setSelectedLocationId={setSelectedLocationId} setFocusEntryId={setFocusEntryId} onUpdate={triggerRefresh} showToast={showToast} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'add-cards':
-        return <AddCards active={active} onAddSuccess={triggerRefresh} onDataChanged={handleDataChanged} showToast={showToast} setActiveTab={goTab} addLaunch={addLaunch} onAddLaunchHandled={clearAddLaunch} />;
+        return <AddCards onAddSuccess={triggerRefresh} onDataChanged={handleDataChanged} showToast={showToast} setActiveTab={goTab} addLaunch={addLaunch} onAddLaunchHandled={clearAddLaunch} />;
       case 'collection':
         return (
           <CollectionList
@@ -846,6 +851,8 @@ function App() {
         return <SealedList active={active} statsTrigger={statsTrigger} showToast={showToast} onProposeTrade={proposeSealedTrade} />;
       case 'find':
         return <FindPage active={active} statsTrigger={statsTrigger} offline={offline && !deviceMode} showToast={showToast} nav={cardNav} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
+      case 'scan':
+        return <ScanPage active={active} offline={offline && !deviceMode} onChanged={triggerRefresh} onLeave={scanNav.leave} onDone={scanNav.done} showToast={showToast} onShowCopy={cardNav.showCopy} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'numbers':
         return <NumberRun active={active} offline={offline && !deviceMode} onChanged={triggerRefresh} onOpenSet={openSet} showToast={showToast} onShowCopy={cardNav.showCopy} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'settings':

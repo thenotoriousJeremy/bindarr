@@ -1,6 +1,4 @@
-// Shared <select> option lists for collection entry fields, previously
-// copy-pasted across LocationManager, CollectionList, CardSearch, and
-// CameraScanner's quick-add/edit forms.
+// Shared <select> option lists for collection entry fields.
 import { LANGUAGE_NAMES, getLanguageNamesForGame, getLanguagesForGame } from './languages.js';
 import { gameInfo } from './games.js';
 

@@ -4,9 +4,8 @@ import { zoomRange, initialZoom } from '../../utils/cameraZoom';
 import { pickPreferredCamera } from '../../utils/cameraPick';
 
 // The camera: opening it (and picking the right lens), the live stream, and
-// what the track can do (torch, exposure, zoom). Moved out of CameraScanner
-// unchanged; the component passes `onBeforeOpen` for the scanner state a fresh
-// open resets, which used to be the first lines of startCamera.
+// what the track can do (torch, exposure, zoom). `onBeforeOpen` is for the
+// scanner state a fresh open resets.
 // deviceId of the lens to scan with (the user's pick, or the main lens the
 // heuristic in startCamera moved to). Absent: let facingMode choose.
 const CAMERA_KEY = 'scan_camera_id';
@@ -53,12 +52,14 @@ export function useCameraStream({ showToast, t, onBeforeOpen }) {
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraErrorKey, setCameraErrorKey] = useState('');
 
-  // Torch/Flashlight control
+  // Torch/Flashlight control: only offered where the track has one (iPhone's
+  // Safari and most webcams do not).
+  const [hasTorch, setHasTorch] = useState(false);
   const [isTorchOn, setIsTorchOn] = useState(false);
-  // Manual exposure: caps ({min,max,step}) if the track exposes
-  // exposureCompensation, else null (slider hidden). value = current setting.
+  // Exposure: caps ({min,max,step,now}) if the track exposes
+  // exposureCompensation, else null (slider hidden). null = automatic.
   const [exposureCaps, setExposureCaps] = useState(null);
-  const [exposure, setExposure] = useState(0);
+  const [exposure, setExposure] = useState(null);
   // Camera zoom: same shape as exposure, from caps.zoom. Hidden when unsupported.
   const [zoomCaps, setZoomCaps] = useState(null);
   const [zoom, setZoom] = useState(1);
@@ -171,13 +172,16 @@ export function useCameraStream({ showToast, t, onBeforeOpen }) {
   // mounted over the cards wants the same framing every time.
   useEffect(() => {
     const track = stream?.getVideoTracks?.()[0];
-    if (!track || typeof track.getCapabilities !== 'function') { setExposureCaps(null); setZoomCaps(null); return; }
+    setExposure(null);
+    if (!track || typeof track.getCapabilities !== 'function') { setHasTorch(false); setExposureCaps(null); setZoomCaps(null); return undefined; }
     const caps = track.getCapabilities();
+    setHasTorch(!!caps.torch);
+    // Some Android phones know of their torch only once the picture is running.
+    const later = caps.torch ? null : setTimeout(() => setHasTorch(!!track.getCapabilities().torch), 1000);
     const ec = caps.exposureCompensation;
     if (ec && typeof ec.min === 'number' && typeof ec.max === 'number') {
-      setExposureCaps({ min: ec.min, max: ec.max, step: ec.step || (ec.max - ec.min) / 100 || 0.1 });
-      const cur = track.getSettings?.().exposureCompensation;
-      setExposure(typeof cur === 'number' ? cur : 0);
+      const now = track.getSettings?.().exposureCompensation;
+      setExposureCaps({ min: ec.min, max: ec.max, step: ec.step || (ec.max - ec.min) / 100 || 0.1, now: typeof now === 'number' ? now : 0 });
     } else {
       setExposureCaps(null);
     }
@@ -188,6 +192,7 @@ export function useCameraStream({ showToast, t, onBeforeOpen }) {
       setZoom(z);
       if (restore) updateAdvancedConstraints(track, { zoom: z });
     }
+    return () => clearTimeout(later);
   }, [stream]);
 
   // Bind the camera stream to the video element when both are ready
@@ -229,16 +234,10 @@ export function useCameraStream({ showToast, t, onBeforeOpen }) {
 
   // Torch gets its own path (not the shared merge) so it applies the bare
   // `advanced: [{ torch }]` constraint and surfaces the real reason on-screen —
-  // the user can't open a phone console. iOS Safari never reports caps.torch,
-  // so those users get a clear "not supported" instead of a dead button.
+  // the user can't open a phone console.
   const toggleTorch = async () => {
     const track = stream?.getVideoTracks()[0];
-    if (!track) { showToast(t('scan.errCameraNotReady')); return; }
-    const caps = typeof track.getCapabilities === 'function' ? track.getCapabilities() : {};
-    if (!caps.torch) {
-      showToast(t('scan.errNoTorch'));
-      return;
-    }
+    if (!track) return;
     const next = !isTorchOn;
     try {
       await track.applyConstraints({ advanced: [{ torch: next }] });
@@ -248,9 +247,10 @@ export function useCameraStream({ showToast, t, onBeforeOpen }) {
     }
   };
 
-  // Exposure bias. exposureCompensation is an EV offset on top of continuous
-  // auto-exposure; in 'manual' mode the camera drives exposure by exposureTime/ISO
-  // and ignores the compensation, so the slider must stay in continuous mode.
+  // Exposure bias, or null for none: automatic. exposureCompensation is an EV
+  // offset on top of continuous auto-exposure; in 'manual' mode the camera
+  // drives exposure by exposureTime/ISO and ignores the compensation, so the
+  // slider must stay in continuous mode.
   const changeExposure = (val) => {
     setExposure(val);
     const track = stream?.getVideoTracks?.()[0];
@@ -266,7 +266,12 @@ export function useCameraStream({ showToast, t, onBeforeOpen }) {
     if (track) updateAdvancedConstraints(track, { zoom: val });
   };
 
+  // The camera starts with the page and can be asked for again (a retry). Only
+  // the last start counts: one before it hands its stream back.
+  const opening = useRef(0);
   const startCamera = async () => {
+    const turn = ++opening.current;
+    const overtaken = () => unmounted.current || turn !== opening.current;
     onBeforeOpen();
     setCameraErrorKey('');
     // getUserMedia only exists in a secure context. Served over plain HTTP on a
@@ -275,7 +280,6 @@ export function useCameraStream({ showToast, t, onBeforeOpen }) {
     // "check your permissions" sends people hunting for a setting that is fine.
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       setCameraErrorKey('scan.errCameraInsecure');
-      showToast(t('scan.errCameraInsecure', { origin: window.location.origin, port: window.location.port || '80' }));
       return;
     }
     // A retry must release whatever is still open: Android cannot hold two
@@ -297,10 +301,10 @@ export function useCameraStream({ showToast, t, onBeforeOpen }) {
       }
       const usedSaved = !!mediaStream;
       if (!mediaStream) mediaStream = await openCamera(null);
-      if (unmounted.current) { stopTracks(mediaStream); return; }
+      if (overtaken()) { stopTracks(mediaStream); return; }
 
       const inputs = await listVideoInputs();
-      if (unmounted.current) { stopTracks(mediaStream); return; }
+      if (overtaken()) { stopTracks(mediaStream); return; }
       setVideoInputs(inputs);
 
       // facingMode 'environment' lets the browser open ANY back lens, and on
@@ -319,7 +323,7 @@ export function useCameraStream({ showToast, t, onBeforeOpen }) {
             console.warn('Preferred camera failed, keeping the default:', err);
             mediaStream = await openCamera(null);
           }
-          if (unmounted.current) { stopTracks(mediaStream); return; }
+          if (overtaken()) { stopTracks(mediaStream); return; }
         }
       }
 
@@ -329,9 +333,10 @@ export function useCameraStream({ showToast, t, onBeforeOpen }) {
       streamRef.current = mediaStream;
       setStream(mediaStream);
     } catch (err) {
+      if (overtaken()) return;
       console.error('Error opening camera:', err);
+      setCameraActive(false);
       setCameraErrorKey('scan.errCameraPermissions');
-      showToast(t('scan.errCameraAccess'));
     }
   };
 
@@ -374,9 +379,9 @@ export function useCameraStream({ showToast, t, onBeforeOpen }) {
   const activeCameraId = stream?.getVideoTracks?.()[0]?.getSettings?.().deviceId || '';
 
   return {
-    stream, cameraActive, cameraErrorKey, isTorchOn,
-    exposureCaps, exposure, setExposure, zoomCaps, zoom, videoInputs,
-    videoRef, updateAdvancedConstraints, toggleTorch, changeExposure, changeZoom,
+    cameraActive, cameraErrorKey, hasTorch, isTorchOn,
+    exposureCaps, exposure, zoomCaps, zoom, videoInputs,
+    videoRef, toggleTorch, changeExposure, changeZoom,
     startCamera, switchCamera, cameraLabel, activeCameraId,
   };
 }

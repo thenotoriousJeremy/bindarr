@@ -29,11 +29,6 @@
       "count": 1
     }
   },
-  "src/components/CameraScanner.jsx": {
-    "no-restricted-syntax": {
-      "count": 4
-    }
-  },
   "src/components/CardArtEditor.jsx": {
     "no-restricted-syntax": {
       "count": 3
@@ -142,16 +137,6 @@
   "src/components/UsedInDecks.jsx": {
     "no-restricted-syntax": {
       "count": 1
-    }
-  },
-  "src/components/scanner/useAddFlow.js": {
-    "no-restricted-syntax": {
-      "count": 4
-    }
-  },
-  "src/components/scanner/useScanSettings.js": {
-    "no-restricted-syntax": {
-      "count": 2
     }
   },
   "src/utils/cardArt.js": {

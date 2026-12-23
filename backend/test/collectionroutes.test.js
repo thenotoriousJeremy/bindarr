@@ -15,13 +15,13 @@ const tmpDb = path.join(os.tmpdir(), `bindarr-collectionroutes-${process.pid}.db
 process.env.DB_PATH = tmpDb;
 
 const router = require('../src/routes/collection');
-const { searchLimiter } = require('../src/middleware/auth');
+const { searchLimiter, scanLimiter } = require('../src/middleware/auth');
 
 const table = router.stack.map((layer) => {
   assert.ok(layer.route, 'the collection router holds routes only: no nested routers, no router-level middleware');
   const methods = Object.keys(layer.route.methods).filter(m => layer.route.methods[m]);
-  const limited = layer.route.stack.some(l => l.handle === searchLimiter);
-  return `${methods.join(',').toUpperCase()} ${layer.route.path}${limited ? ' [searchLimiter]' : ''}`;
+  const limits = Object.entries({ searchLimiter, scanLimiter }).filter(([, limiter]) => layer.route.stack.some(l => l.handle === limiter));
+  return `${methods.join(',').toUpperCase()} ${layer.route.path}${limits.map(([name]) => ` [${name}]`).join('')}`;
 });
 
 // Every route the single file declared. Order within the file is free except
@@ -30,7 +30,7 @@ const EXPECTED = [
   '_ALL /search [searchLimiter]',
   'GET /collection/cert/:certNumber [searchLimiter]',
   'GET /scan-sets',
-  'POST /scan-match [searchLimiter]',
+  'POST /scan-match [scanLimiter]',
   'GET /collection',
   'GET /collection/:id',
   'GET /cards/:id/printing [searchLimiter]',

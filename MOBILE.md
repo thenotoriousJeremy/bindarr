@@ -71,8 +71,8 @@ dependency that `npx cap sync` wires into both projects like any other plugin):
   from this repository's `onnxruntime-ios-1.24.2` release, pinned by checksum
   (`frontend/native-detector/Package.swift` says how to update it).
 - On first load the plugin times each engine on the phone itself and keeps the
-  fastest; the console logs the timings, and the scanner's debug row (scan
-  settings) shows `native-cpu`, `native-xnnpack` or `native-coreml`. To pin one
+  fastest; the console logs the timings, and the scanner (**Camera → If it keeps
+  missing cards**) shows `native-cpu`, `native-xnnpack` or `native-coreml`. To pin one
   for comparison, set `localStorage['bindarr.nativeDetectorEngine']` to `cpu`,
   `xnnpack` or `coreml` (`auto` is the default) and reopen the scanner.
 - Frames cross the bridge as a ~30 KB JPEG of the 384×384 crop, not raw pixels.

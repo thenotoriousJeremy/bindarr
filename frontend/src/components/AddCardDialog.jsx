@@ -11,7 +11,8 @@ import WishlistHeart from './WishlistHeart';
 import { getCardDisplayName } from '../utils/langHelper';
 import { displayName, translatedName, setCode, isEnglish } from '../utils/languages';
 import { printingLabel } from '../utils/cardOptions';
-import { guessPrinting, initialFinishCounts, finishAdds, copiesIn, leadFinish, mergeAddResults, finishSummary } from '../utils/addFlow';
+import { usualFinish, initialFinishCounts, finishAdds, copiesIn, leadFinish, mergeAddResults, finishSummary } from '../utils/addFlow';
+import { celebrate } from '../utils/celebrate';
 import { resolveCardPrice } from '../utils/resolveCardPrice';
 import { addedUndo, undoToast } from '../utils/undo';
 import { apiErrorText } from '../utils/apiError';
@@ -22,10 +23,12 @@ import { useT } from '../utils/i18n';
 
 // The form that puts a card in the collection: how many of each finish, condition,
 // language, price paid, grading. Opened for one card by the search box, its results
-// page and Search & Add. `start` is what it starts on in place of Near Mint and the
+// page and the scanner. `start` is what it starts on in place of Near Mint and the
 // finish the rarity suggests: { condition, printing, language }, or how to tell that
-// from the card. onAdded and onUndone are told { card, copies }.
-export default function AddCardDialog({ card, start = {}, onClose, onAdded, onUndone, showToast }) {
+// from the card. The copies go to `box` ({ id, name }) if there is one. onAdded and
+// onUndone are told { card, copies, lines }, `lines` being { copy, ids, data } of each
+// finish added. onWrong is "Not this one?", where another card can be picked.
+export default function AddCardDialog({ card, start = {}, box = null, onWrong, onClose, onAdded, onUndone, showToast }) {
   const { t } = useT();
   const titleId = useId();
   const { game } = card;
@@ -33,13 +36,13 @@ export default function AddCardDialog({ card, start = {}, onClose, onAdded, onUn
   // The card as shown: picking another language swaps in that language's printing.
   const [shown, setShown] = useState(card);
   // One copy of one finish; the steppers add the others.
-  const oneCopy = (one) => initialFinishCounts(game, startFor(one).printing || guessPrinting(one, game));
+  const oneCopy = (one) => initialFinishCounts(game, startFor(one).printing || usualFinish(one, game));
   const [counts, setCounts] = useState(() => oneCopy(card));
   const countsTouched = useRef(false);
   const [condition, setCondition] = useState(startFor(card).condition || 'Near Mint');
-  // The card itself knows which printing it is, so the copy is recorded in that
-  // language rather than in English to be put right by hand.
-  const [language, setLanguage] = useState(card.language || startFor(card).language || 'English');
+  // Unless it is said otherwise the copy is recorded in the language of the printing,
+  // rather than in English to be put right by hand.
+  const [language, setLanguage] = useState(startFor(card).language || card.language || 'English');
   // Blank means "not said": the server then records what the copy is worth that day
   // as its price paid (the owner's default), where a 0 would say it was free.
   const [paid, setPaid] = useState('');
@@ -78,7 +81,7 @@ export default function AddCardDialog({ card, start = {}, onClose, onAdded, onUn
   }, []);
 
   // The price shown is the first finish being added.
-  const finish = leadFinish(counts, game, guessPrinting(shown, game));
+  const finish = leadFinish(counts, game, usualFinish(shown, game));
   const copies = copiesIn(counts);
 
   // One request per finish with a count above 0, in turn, each filed against the
@@ -112,7 +115,7 @@ export default function AddCardDialog({ card, start = {}, onClose, onAdded, onUn
           card_id: shown.id, game, quantity: add.quantity, printing: add.printing, condition, language,
           // Left out when blank, so the owner's default applies (see above).
           purchase_price: paid.trim() === '' ? undefined : parseFloat(paid),
-          location_id: null, grader, grade: grade === '' ? null : parseFloat(grade), cert_number: certNumber || null,
+          location_id: box ? box.id : null, grader, grade: grade === '' ? null : parseFloat(grade), cert_number: certNumber || null,
         });
         done.push(add);
         results.push(data || {});
@@ -129,17 +132,17 @@ export default function AddCardDialog({ card, start = {}, onClose, onAdded, onUn
     const name = displayName(shown);
     const added = mergeAddResults(results);
     const n = done.reduce((sum, a) => sum + a.quantity, 0);
-    const place = added.placement?.label || null;
     const finishes = finishSummary(done, (p) => printingLabel(t, p, game));
     let message;
-    // Each copy is filed on its own; one with no room stays in Unsorted (`unplaced`).
     if (why) message = t('addFlow.addedThenFailed', { name, finishes, error: why });
-    else if (place && added.unplaced > 0) message = t('scan.addedSomeUnplaced', { qty: n > 1 ? `${n}× ` : '', name, place, count: added.unplaced });
-    else if (!place && added.container_full) message = t('scan.addedFullPlain', { name });
+    // Each copy is filed on its own: some may have found no place in the box.
+    else if (box && results.some(r => r.rule_rejected)) message = `${name} ${t('run.notTaken', { place: box.name })}`;
+    else if (box && added.unplaced > 0) message = `${name} ${t('run.noRoom', { place: box.name, count: added.unplaced })}`;
     else if (done.length > 1) message = t('addFlow.addedFinishes', { name, finishes });
     else message = t('search.addedToCollection', { name });
     // The printing that was added, which another language may have made another card.
-    const said = { card: shown, copies: n };
+    const lines = done.map(({ printing }, i) => ({ copy: { printing, condition, language }, ids: results[i].ids?.length ? results[i].ids : [results[i].id], data: results[i] }));
+    const said = { card: shown, copies: n, lines };
     showToast(message, undoToast(addedUndo(added.ids), { showToast, t, onDone: () => onUndone?.(said) }));
     celebrate(shown);
     onAdded?.(said);
@@ -160,6 +163,7 @@ export default function AddCardDialog({ card, start = {}, onClose, onAdded, onUn
               {!isEnglish(shown.language) && setCode(shown) ? ` / ${setCode(shown)}` : ''}
               {' • '}#{shown.number})
             </p>
+            {onWrong && <button type="button" className="finder-link" onClick={onWrong}>{t('scan.notThisOne')}</button>}
           </div>
           <button type="button" className="btn btn-secondary btn-icon-only" onClick={onClose} aria-label={t('common.close')} style={{ borderRadius: '50%', flexShrink: 0 }}>
             <X size={18} />
@@ -193,29 +197,18 @@ export default function AddCardDialog({ card, start = {}, onClose, onAdded, onUn
             grader={grader} grade={grade} certNumber={cert}
             onGrader={setGrader} onGrade={setGrade} onCertNumber={setCert}
           />
-          <div className="quick-add-footer" style={{ marginTop: '1.25rem' }}>
-            <div className="quick-add-footer-actions">
-              <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
-              <WishlistHeart card={shown} showToast={showToast} variant="button" size={14} />
-              <AddToListSelect cardIds={[shown.id]} game={game} showToast={showToast} />
-              {/* Focused as it opens, so Enter, Enter adds the card as it is. */}
-              <button type="submit" data-autofocus className="btn btn-primary" disabled={copies === 0 || adding}>
-                {adding ? t('search.adding') : t('addFlow.addCopies', { count: copies })}
-              </button>
-            </div>
+          <div className="add-card-foot">
+            <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+            <WishlistHeart card={shown} showToast={showToast} variant="button" size={14} />
+            <AddToListSelect cardIds={[shown.id]} game={game} showToast={showToast} />
+            {/* Focused as it opens, so Enter, Enter adds the card as it is. */}
+            <button type="submit" data-autofocus className="btn btn-primary" disabled={copies === 0 || adding}>
+              {adding ? t('search.adding') : t('addFlow.addCopies', { count: copies })}
+            </button>
           </div>
         </form>
       </Modal>
       {zoom && <CardImageZoom card={shown} onClose={() => setZoom(false)} />}
     </>
   );
-}
-
-// Confetti for a rare or valuable card. Fetched on first use: most adds never need it.
-function celebrate(card) {
-  const rarity = String(card.rarity || '').toLowerCase();
-  if (!['holo', 'secret', 'ultra'].some(word => rarity.includes(word)) && !(card.price_trend > 10)) return;
-  import('canvas-confetti')
-    .then(({ default: confetti }) => confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } }))
-    .catch(() => { /* decoration only */ });
 }

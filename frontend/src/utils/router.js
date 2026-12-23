@@ -81,6 +81,14 @@ export function navigateUp(path) {
   }
 }
 
+// Leave a page by its own button: to where it was opened from, or to `tab` if the app was
+// opened on it.
+export function leaveFor(tab) {
+  const from = getNav().state()?.from;
+  if (from) navigateUp(from);
+  else goToTab(tab);
+}
+
 // Switch tab, landing on whatever the tab last showed.
 export function goToTab(tab) {
   const route = parseRoute(current);

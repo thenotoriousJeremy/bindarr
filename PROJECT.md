@@ -605,7 +605,7 @@ Scryfall hands over both for free. TCGdex publishes one name per language, so
 when a card is added (plus a backfill on the price sweep). A Japan-exclusive set has
 no English printing and keeps the localized name in both columns.
 
-A copy's language is chosen separately from the card that was picked — Quick Add's
+A copy's language is chosen separately from the card that was picked — the add form's
 dropdown, or a scan the English catalog answered — so `cardApi.printingInLanguage`
 swaps the row for that language's printing inside `addCardToCollection`, which every
 add path routes through. MTG resolves by set + collector number (language-invariant),
@@ -622,7 +622,7 @@ language.
 The browser does the first half. `utils/detectWorker.js` runs **cornelius**
 (384×384, ~4.2 MB, fetched once from `GET /models/cornelius.onnx`) through
 `onnxruntime-web` on a worker thread to draw the live outline, then
-`CameraScanner.localDewarp` perspective-warps the captured frame to a 448×448
+`scanner/scanFrame.localDewarp` perspective-warps the captured frame to a 448×448
 square using the shared `shared/imgproc.mjs` and uploads only that. Two reasons:
 the previous version posted a JPEG per preview frame (~2.7 MB per minute of
 pointing the camera at a card), and the outline on screen is now *by
@@ -653,8 +653,9 @@ Server side, `cvScan.match(buffer, game, topK, opts)`:
    id, and cut to `topK`.
 
 The route (`POST /api/scan-match`) hydrates each candidate from `card_cache`,
-re-expresses it in the scanned language, and `CameraScanner` gates the result:
-auto-add above the confidence bar, otherwise the candidate list for a manual pick.
+re-expresses it in the scanned language, and `scanner/scanDecision.js` gates the
+result: a card it is sure of is added, any other becomes a question in the session's
+list ("Which card is it?"), and scanning goes on either way.
 
 #### Language is a fallback chain, not a filter
 
@@ -710,8 +711,8 @@ Japanese and the English one, and its own twin a rank down would flatten a merge
 neighbourhood and make every correct answer look like a stranger.
 
 When it trips, the response carries `notInCatalog: true` **and** the candidates.
-The client refuses to auto-add and says the card is not in the catalog, but still
-shows the list: a bad photo and a missing card look identical from here, and one
+The client adds nothing and says it may be none of these, but still shows the
+list: a bad photo and a missing card look identical from here, and one
 of the candidates is right often enough to be worth the glance. The strangers
 that do get through are cards whose *artwork* is reprinted elsewhere — right art,
 wrong printing, which no similarity gate can separate and which the client's
@@ -1226,15 +1227,16 @@ place go through `utils/mixedGames.js`.
 |-----------|------|
 | `Login` | Auth screen (login/register) |
 | `Dashboard` | Collection value, net-worth trends, distributions, milestones |
-| `AddCards` | Wrapper toggling **CameraScanner** vs **CardSearch** |
-| `CameraScanner` | Camera capture, in-browser corner detection + dewarp, POST `/api/scan-match`, confidence gate + manual pick. Stays mounted, camera on, when the game changes |
+| `AddCards` | The older Search & Add page and graded slabs, and where a list or a ready-made deck is opened |
+| `add/ScanPage` | "Scan with the camera" (`/scan`). Keeps the session (`add/useScanSession`, its rules in `utils/scanSession.js`): the cards that went in, the questions still open and the box they go to |
+| `CameraScanner` | The scanner on that page: camera (`scanner/useCameraStream`), in-browser corner detection + dewarp and POST `/api/scan-match` (`scanner/useScanPipeline`), what a match means (`scanner/scanDecision`), the picker (`scanner/WhichCard`) and the Camera panel. Stays mounted, camera on, when the game changes |
 | `GameMenu` | The game the app is in, as the name at the top of every page, with the menu that switches it; `GamesDialog` picks which are shown |
 | `GameChips` | One game out of those shown, on a page that needs one while the app is in All games |
 | `MixedBar` | How many cards of a list or box are of other games, and the switch that shows them |
 | `finder/Finder` | The search box in the header of every page, with its panel, keys and opened card |
 | `FindPage` | Everything a search found (`/find`): filters, three views, `+`/`−` on every card |
 | `AddMenu` | "+ Add" in the header: every way to add cards |
-| `add/NumberRun` | "Type a run of numbers" (`/numbers/pokemon/sv03.5`): the numbers typed against one set (`utils/numberRun.js`), sent one at a time (`add/useNumberRun.js`), and the list of what went in (`add/AddedList`) |
+| `add/NumberRun` | "Type a run of numbers" (`/numbers/pokemon/sv03.5`): the numbers typed against one set (`utils/numberRun.js`), sent one at a time (`add/useNumberRun.js`), and the list of what went in (`add/AddedList`, kept by `add/useAdding.js` here and on the scanner) |
 | `SetPicker` | The field that finds a set by name or code, the ones collected first. On the Sets page and the one above |
 | `AccountMenu` | The round button in the header: the tabs not on the bar, settings, the server for its admin, help |
 | `HeaderMenu` | What those two and `GameMenu` are made of: a menu under its button, a sheet on a phone |

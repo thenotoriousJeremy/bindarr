@@ -3,9 +3,8 @@ import CardImage from './CardImage';
 import Modal from './Modal';
 import { useT } from '../utils/i18n';
 
-// Full-screen card art viewer, shared by the collection inspector and the
-// Search & Add quick-add drawer so "tap the art to enlarge" works the same
-// everywhere. Callers own the open/closed flag and render this when open.
+// Full-screen card art viewer, shared by the collection inspector and the form
+// that adds a card so "tap the art to enlarge" works the same everywhere. Callers own the open/closed flag and render this when open.
 //
 // Takes the whole card rather than a URL so a card with no art enlarges to its
 // card back instead of to a broken image at full screen size.

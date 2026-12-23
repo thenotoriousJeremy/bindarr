@@ -5,9 +5,8 @@ import { undoFor, undoToast } from './undo';
 import { apiErrorText } from './apiError';
 import { bulkResultText } from './bulkResult';
 
-// Long-press-to-arm multi-select + bulk actions over collection entries. Shared
-// by CollectionList and the scanner's recent-scans strip so both get the same
-// UX and hit the same /api/collection/bulk endpoint. onChanged({ ids, action,
+// Long-press-to-arm multi-select + bulk actions over collection entries, shared so
+// that every list of copies works the same and asks the same /api/collection/bulk. onChanged({ ids, action,
 // value }) runs after a successful bulk action; the caller refreshes its own
 // data (refetch, or prune a local list). Selection is cleared before onChanged,
 // so the acted-on ids are passed along. Optional `guard()` returns a message
