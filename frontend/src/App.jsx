@@ -26,6 +26,7 @@ import { useNameDictionaries } from './utils/useNameDictionaries';
 import { navBarTabs, moreTabs, litNavTab, collectionTarget, isCollectionView } from './utils/navTabs';
 import { NAV_TAB_META } from './utils/navTabMeta';
 import { wishlist } from './utils/wishlist';
+import { useFriendsWatch } from './utils/useFriendsStatus';
 import CollectionViews from './components/CollectionViews';
 import { oidcErrorKey } from './utils/oidcErrors';
 
@@ -46,6 +47,7 @@ const Lists = lazyWithReload(() => import('./components/Lists'));
 const Notes = lazyWithReload(() => import('./components/Notes'));
 const SealedList = lazyWithReload(() => import('./components/SealedList'));
 const SetCompletion = lazyWithReload(() => import('./components/SetCompletion'));
+const Friends = lazyWithReload(() => import('./components/friends/Friends'));
 
 // The header's Settings, Admin and log-out buttons share one look.
 const HEADER_BUTTON_STYLE = { padding: '0.4rem 0.5rem', borderRadius: 'var(--radius-sm)' };
@@ -658,6 +660,9 @@ function App() {
     triggerRefresh();
   }, [triggerRefresh]);
 
+  // Whether this server has Friends, and the number on its tab (utils/friendsStatus.js).
+  const friends = useFriendsWatch(!shareToken && token && user ? user.username : null, activeTab === 'friends');
+
   // Render shared collection view if URL matches /share/:token. ?container=<id>
   // narrows it to one binder or box, drawn as that container rather than a list.
   if (shareToken) {
@@ -693,10 +698,10 @@ function App() {
   const tradeShortcuts = offersTradeShortcuts({ deviceMode });
   const proposeCardTrade = tradeShortcuts ? openTradeComposer : undefined;
   const proposeSealedTrade = tradeShortcuts ? openSealedTradeComposer : undefined;
-  const barTabs = navBarTabs(user.nav_tabs, { activeTab });
+  const barTabs = navBarTabs(user.nav_tabs, { activeTab }).filter(friends.shows);
   const litTab = litNavTab(activeTab, barTabs);
   // What the bar leaves out, under More (utils/navTabs.js).
-  const moreItems = moreTabs(barTabs).map(tab => ({ tab, label: t(NAV_TAB_META[tab][0]), Icon: NAV_TAB_META[tab][1] }));
+  const moreItems = moreTabs(barTabs).filter(friends.shows).map(tab => ({ tab, label: t(NAV_TAB_META[tab][0]), Icon: NAV_TAB_META[tab][1] }));
   // Settings and Admin are header buttons, not tabs on the bar (#107).
   const headerTabButton = (tab, iconStyle) => {
     const [labelKey, Icon] = NAV_TAB_META[tab];
@@ -769,6 +774,8 @@ function App() {
         return <Notes active={active} showToast={showToast} />;
       case 'sealed':
         return <SealedList active={active} statsTrigger={statsTrigger} showToast={showToast} onProposeTrade={proposeSealedTrade} />;
+      case 'friends':
+        return <Friends active={active} user={user} showToast={showToast} />;
       case 'settings':
         return <Settings active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={handleUpdateUser} showToast={showToast} onLeaveDevice={handleLeaveDevice} onDataChanged={handleDataChanged} />;
       case 'admin':

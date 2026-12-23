@@ -6,7 +6,7 @@ import {
 
 test('the default bar folds Browse, Lists and Sealed into Collection', () => {
   const bar = navBarTabs(null);
-  assert.deepEqual(bar, ['dashboard', 'add-cards', 'collection', 'storage', 'deckbuilder', 'notes']);
+  assert.deepEqual(bar, ['dashboard', 'add-cards', 'collection', 'storage', 'deckbuilder', 'notes', 'friends']);
   for (const tab of ['sets', 'lists', 'sealed']) assert.ok(!bar.includes(tab), tab);
 });
 
@@ -30,8 +30,8 @@ test('every unpinned tab stays reachable: on the bar, under More, or inside Coll
 
 test('More holds the unpinned tabs in bar order, and nothing the bar shows', () => {
   assert.deepEqual(moreTabs(navBarTabs(null)), [], 'the default bar pins every tab More would hold');
-  assert.deepEqual(moreTabs(navBarTabs([])), ['add-cards', 'storage', 'deckbuilder', 'notes']);
-  assert.deepEqual(moreTabs(navBarTabs(['storage'])), ['add-cards', 'deckbuilder', 'notes']);
+  assert.deepEqual(moreTabs(navBarTabs([])), ['add-cards', 'storage', 'deckbuilder', 'notes', 'friends']);
+  assert.deepEqual(moreTabs(navBarTabs(['storage'])), ['add-cards', 'deckbuilder', 'notes', 'friends']);
   const open = navBarTabs([], { activeTab: 'notes' });
   assert.ok(open.includes('notes') && !moreTabs(open).includes('notes'), 'an open tab is on the bar, not under More');
 });
@@ -65,8 +65,8 @@ test('the lit tab: itself when on the bar, otherwise Collection for a sub-view',
 });
 
 test('toggling pins and unpins in bar order, never the always tabs', () => {
-  assert.deepEqual(toggleNavTab(null, 'lists'), ['add-cards', 'storage', 'deckbuilder', 'lists', 'notes']);
-  assert.deepEqual(toggleNavTab(null, 'notes'), ['add-cards', 'storage', 'deckbuilder']);
+  assert.deepEqual(toggleNavTab(null, 'lists'), ['add-cards', 'storage', 'deckbuilder', 'lists', 'notes', 'friends']);
+  assert.deepEqual(toggleNavTab(null, 'notes'), ['add-cards', 'storage', 'deckbuilder', 'friends']);
   assert.deepEqual(toggleNavTab(['sealed'], 'sets'), ['sets', 'sealed']);
   assert.deepEqual(toggleNavTab(['sealed'], 'collection'), ['sealed']);
   assert.deepEqual(toggleNavTab(['sealed'], 'settings'), ['sealed']);

@@ -24,6 +24,7 @@ const { resolveCardPrice, recordPrice, copyValue, valuationOf } = require('../ut
 const { convert, pickUnit } = require('../utils/fx');
 const fxRates = require('../fxRates');
 const { trashEntries } = require('../utils/collectionTrash');
+const { recordEvents } = require('../utils/collectionHistory');
 const { saleSummary, backInCollectionSql, cents, money } = require('../utils/sales');
 const { resolveCardForAdd } = require('./collection/add');
 const { AddCardError, CONDITIONS, PRINTINGS } = require('./collection/shared');
@@ -344,8 +345,8 @@ async function saveExternalTransaction(user, {
     }
 
     // Given cards go to the trash, one batch for the deal, restorable for 30 days
-    // (utils/collectionTrash); their history says sold for a sale. A sealed unit has
-    // no trash: it leaves its purchase.
+    // (utils/collectionTrash); their history says sold for a sale and traded for the
+    // rest. A sealed unit has no trash: it leaves its purchase.
     const leaving = [];
     for (const asset of given) {
       if (asset.item_type === 'card') {
@@ -356,7 +357,7 @@ async function saveExternalTransaction(user, {
       }
     }
     const { batchId } = leaving.length
-      ? await trashEntries(leaving, user.id, type === 'sale' ? { event: 'sold' } : {})
+      ? await trashEntries(leaving, user.id, { event: type === 'sale' ? 'sold' : 'traded' })
       : { batchId: null };
 
     // Received copies arrive unsorted, each traced to its line of the deal. Where a
@@ -397,6 +398,7 @@ async function saveExternalTransaction(user, {
           `UPDATE collection SET acquired_via_external_item_id = ? WHERE id = ? AND user_id = ?`,
           [line.lastID, copy.lastID, user.id]
         );
+        await recordEvents(user.id, [{ entry_id: copy.lastID, card_id: cardId, event: 'received' }]);
         prices.set(cardId, card.price_trend);
       } else {
         const snapshot = {

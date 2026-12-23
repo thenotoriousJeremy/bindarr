@@ -64,16 +64,17 @@ function unmap(address) {
   return m ? m[1] : address;
 }
 
-// Why an address may not be contacted, or null when it may.
-function addressProblem(address) {
+// Why an address may not be contacted, or null when it may. `allow` and `flag` are
+// for the friends feed, which has a switch of its own (friends/address.js).
+function addressProblem(address, allow = allowPrivate(), flag = 'NOTIFY_ALLOW_PRIVATE') {
   const ip = unmap(String(address).replace(/^\[|\]$/g, ''));
   const family = net.isIP(ip);
   if (!family) return 'not an IP address';
   const type = family === 6 ? 'ipv6' : 'ipv4';
   const { always, priv } = blockLists();
   if (always.check(ip, type)) return 'that address range is never allowed';
-  if (priv.check(ip, type) && !allowPrivate()) {
-    return 'private and local network addresses are blocked (an admin can set NOTIFY_ALLOW_PRIVATE=true)';
+  if (priv.check(ip, type) && !allow) {
+    return `private and local network addresses are blocked (an admin can set ${flag}=true)`;
   }
   return null;
 }

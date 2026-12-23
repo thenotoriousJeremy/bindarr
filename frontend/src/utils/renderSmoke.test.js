@@ -137,6 +137,7 @@ const VIEWS = {
   SetupWizard: { user: USER, onUpdateUser: noop, showToast: noop, onClose: noop },
   SharedCollection: { shareToken: 'abc' },
   SharedContainer: { shareToken: 'abc', containerId: '1' },
+  'friends/Friends': { active: true, user: USER, showToast: noop },
 };
 
 for (const [name, props] of Object.entries(VIEWS)) {
@@ -151,6 +152,139 @@ for (const [name, props] of Object.entries(VIEWS)) {
     }
   });
 }
+
+// The Friends page (components/friends/), drawn from the demo's made-up friends: what the
+// demo answers has to be what the page can draw.
+const FRIENDS_ON = { active: true, act: noop, onBlock: noop, onAdd: noop, showToast: noop };
+const friendCode = 'bindarr1.NRW4lHtZRHiMgnd-VcjpEdNViTmrhs0MCyLfpeeE1Bg.hJfmMV068RcoNm35gtjp4Q.tqtzfg.TWlzdHk.aHR0cDovL2xvY2FsaG9zdDo0MzEw.40U5CF';
+async function friendsDemo(path = '') {
+  const { friendsAnswer } = await load('/src/demo/friends.js');
+  const { default: cards } = await load('/src/demo/fixtures/collection.json');
+  return friendsAnswer('GET', `/api/friends${path}`, cards).body;
+}
+
+test('Friends says what is shared before it is turned on', async () => {
+  const { default: Intro } = await load('/src/components/friends/FriendsIntro.jsx');
+  const html = render(Intro, { data: { mode: 'on', address: null, profile: null, known: 0 }, user: USER, onTurnOn: noop });
+  assert.match(html, /value="ash"/);
+  assert.match(html, /never sent/);
+  assert.match(html, /Turn on Friends/);
+  assert.doesNotMatch(html, /friend-notice/);
+  const back = render(Intro, { data: { mode: 'local', address: null, profile: { enabled: false, name: 'Ash' }, known: 3 }, user: USER, withCode: true, onTurnOn: noop });
+  assert.match(back, /value="Ash"/);
+  assert.equal(back.match(/friend-notice/g).length, 2, 'who is waiting, and that a code is');
+});
+
+test('Friends draws posts: small pictures, Wishlist matches, and who reacted to one of your own', async () => {
+  const { default: Post } = await load('/src/components/friends/Post.jsx');
+  const { posts } = await friendsDemo('/feed');
+  const [many, , mine, one] = posts.map(post => render(Post, { post, self: 'demo', on: { open: noop } }));
+  assert.match(many, /<strong>Robin<\/strong> added 8 cards/);
+  assert.match(many, /On your Wishlist: Blastoise ex/);
+  assert.match(many, /See all 8 cards/);
+  assert.equal(many.match(/<img/g).length, 6, 'only the best few');
+  assert.match(mine, /You added 5 cards/);
+  assert.match(mine, /Robin, Sam/);
+  assert.match(mine, /cards\.scryfall\.io\/small\//);
+  assert.doesNotMatch(mine, /aria-pressed/, 'nobody reacts to their own post');
+  assert.match(one, /aria-pressed="true"[^>]*Love it/);
+  assert.doesNotMatch(one, /\/small\//, 'a single card is shown larger');
+});
+
+test('Friends asks before posting what is over the limit, and says when the rest goes', async () => {
+  const { default: Feed } = await load('/src/components/friends/Feed.jsx');
+  const data = await friendsDemo();
+  const { cards } = (await friendsDemo('/feed')).posts[0];
+  const waiting = [
+    { id: 9, state: 'open', at: Date.now(), posts_at: Date.now() + 6e5, asks: 0, kind: 'added', count: 2, distinct: 2, cards: cards.slice(0, 2) },
+    { id: 8, state: 'held', at: Date.now(), kind: 'added', count: 1, distinct: 1, cards: cards.slice(2, 3) },
+  ];
+  const html = render(Feed, { ...FRIENDS_ON, data: { ...data, waiting }, who: '', onWho: noop });
+  assert.match(html, /It posts by itself around/);
+  assert.match(html, /Post now/);
+  assert.match(html, /not posted unless you say so/);
+  assert.match(html, /Post it/);
+  assert.match(html, /<option value="1">Robin<\/option>/);
+  const alone = render(Feed, { ...FRIENDS_ON, data: { ...data, friends: [] }, who: 'mine', onWho: noop });
+  assert.doesNotMatch(alone, /friend-filters/, 'nobody to choose between yet');
+});
+
+test('Friends lists who asks, who cannot be reached and who is blocked', async () => {
+  const { default: FriendList } = await load('/src/components/friends/FriendList.jsx');
+  const data = await friendsDemo();
+  const [robin] = data.friends;
+  const html = render(FriendList, {
+    ...FRIENDS_ON, onSeePosts: noop, onCalled: noop, refetch: noop,
+    data: { ...data, invites: 2, friends: [
+      ...data.friends,
+      { ...robin, id: 11, name: 'Gone', problem: 'unreachable' },
+      { ...robin, id: 12, name: 'Asks', status: 'asking' },
+      { ...robin, id: 13, name: 'Out', status: 'blocked', address: 'https://out.example', last: null },
+    ] },
+  });
+  assert.match(html, /cards\.robin\.example/);
+  assert.match(html, /On this server/);
+  assert.match(html, /Accept<\/button>/);
+  assert.match(html, /friend-problem">Not answering/);
+  assert.match(html, /2 friend codes you made/);
+  assert.match(html.slice(html.indexOf('>Out<')), /^>Out<[^U]*out\.example<\/span><\/div>.*Unblock/, 'nothing about contact with somebody blocked');
+});
+
+test('Friends settings: what is asked about first, and the address friends call', async () => {
+  const { default: FriendSettings } = await load('/src/components/friends/FriendSettings.jsx');
+  const data = await friendsDemo();
+  const html = render(FriendSettings, { data, onSave: noop, showToast: noop });
+  assert.match(html, /<option value="over" selected="">/);
+  assert.match(html, /value="100"/);
+  assert.match(html, /https:\/\/demo\.example/);
+  const warning = /can only call an address that starts with https/;
+  assert.doesNotMatch(html, warning);
+  assert.match(render(FriendSettings, { data: { ...data, address: 'http://demo.example' }, onSave: noop, showToast: noop }), warning);
+  assert.match(html, /Hold posts for friends/);
+  const local = render(FriendSettings, { data: { ...data, mode: 'local' }, onSave: noop, showToast: noop });
+  assert.doesNotMatch(local, /demo\.example|Hold posts for friends/, 'a server that only does its own accounts has no address to give');
+});
+
+test('a friend code from a link is filled in, with whose it is, and used only on a press', async () => {
+  const { default: AddFriendDialog } = await load('/src/components/friends/AddFriendDialog.jsx');
+  const props = { onAdded: noop, onClose: noop, onMade: noop, showToast: noop };
+  const data = await friendsDemo();
+  const html = render(AddFriendDialog, { ...props, data, code: friendCode });
+  assert.match(html, /From Misty, at localhost:4310/);
+  assert.doesNotMatch(html, /<button type="submit"[^>]*disabled/);
+  assert.match(render(AddFriendDialog, { ...props, data, code: null }), /<button type="submit"[^>]*disabled/);
+  assert.doesNotMatch(render(AddFriendDialog, { ...props, data: { ...data, mode: 'local' }, code: null }), /textarea/);
+});
+
+test('the login screen says what to do with a friend link, and nothing about who sent it', async () => {
+  const { default: FriendLinkNotice } = await load('/src/components/friends/FriendLinkNotice.jsx');
+  assert.equal(render(FriendLinkNotice), '');
+  globalThis.location.hash = friendCode;
+  try {
+    const html = render(FriendLinkNotice);
+    assert.match(html, /Somebody sent you a friend code/);
+    assert.doesNotMatch(html, /Misty/, 'anybody can write a name into a code');
+  } finally {
+    globalThis.location.hash = '';
+  }
+});
+
+test('every number and post the demo answers for Friends agrees with the others', async () => {
+  const { friendsAnswer } = await load('/src/demo/friends.js');
+  const { posts, newest } = await friendsDemo('/feed');
+  assert.equal(newest, posts[0].id);
+  assert.equal((await friendsDemo('/summary')).unread, posts.filter(post => post.unread).length);
+  for (const post of posts) {
+    assert.ok(post.cards.length, `post ${post.id} has cards`);
+    const whole = await friendsDemo(`/posts/${post.id}`);
+    assert.equal(whole.cards.length, post.distinct);
+    assert.deepEqual(whole.cards.filter(card => card.wanted).map(card => card.id), post.wants.map(card => card.id));
+  }
+  assert.equal(friendsAnswer('PUT', '/api/friends/posts/100/reaction', []).status, 200);
+  assert.equal(friendsAnswer('POST', '/api/friends/invites', []).status, 403, 'nothing is saved in a demo');
+  friendsAnswer('POST', '/api/friends/seen', []);
+  assert.equal((await friendsDemo('/summary')).unread, 0, 'the number on the tab stays away once the posts were seen');
+});
 
 // Settings → API Keys: which service the card inspector fetches a copy's value
 // from (shared/gradedPriceProviders.mjs), with the PokeInvest key beside
