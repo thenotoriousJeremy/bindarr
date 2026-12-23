@@ -3,7 +3,7 @@ import { useT } from '../../utils/i18n';
 import { ruleCount } from '../../utils/pageActions';
 import './PageMenu.css';
 
-// How full a page or row is, and what is set on it, readable without opening its menu.
+// How many pockets of a page are empty, and what is set on it, readable without opening its menu.
 export default function PageState({ compartment, containerLocked, kind = 'page' }) {
   const { t } = useT();
   const rules = ruleCount(compartment);
@@ -12,7 +12,7 @@ export default function PageState({ compartment, containerLocked, kind = 'page' 
   const rulesLabel = t('page.hasRules', { count: rules });
   return (
     <>
-      <span className="page-fill">{t('page.fill', { count: compartment.count || 0, capacity: compartment.capacity })}</span>
+      {compartment.empty > 0 && <span className="page-fill">{t('places.emptyPockets', { count: compartment.empty })}</span>}
       {rules > 0 && <span className="page-state" role="img" aria-label={rulesLabel} title={rulesLabel}><Filter size={13} /></span>}
       {locked && <span className="page-state is-locked" role="img" aria-label={lockedLabel} title={lockedLabel}><Lock size={13} /></span>}
     </>

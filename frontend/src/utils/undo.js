@@ -3,6 +3,7 @@
 // - a container put in order again: every copy back where it was;
 // - a move to Unsorted: put each copy back where it was (the bulk endpoint
 //   reports where that was);
+// - loose cards put away all at once: the ones it filed taken out again;
 // - removing a card from a deck: add it back at its old quantity;
 // - any edit of copies (one or many fields, one or many copies): the server
 //   recorded it as a history batch, and undoing that batch puts each field back
@@ -60,6 +61,10 @@ export function resortUndo(location, placed) {
   return copies.length ? { kind: 'resort', location, copies } : null;
 }
 
+// The copies that putting everything away filed (POST /locations/put-away/all), in no
+// container before.
+export const looseUndo = (ids) => (Array.isArray(ids) && ids.length ? { kind: 'loose', ids } : null);
+
 // The copies an add just made (its `ids`), and the list item it took off a list,
 // if it did ({ listId, item }: the item as POST /lists/:id/items takes it).
 export function addedUndo(ids, listItem = null) {
@@ -110,6 +115,9 @@ function request(undo) {
   }
   if (undo.kind === 'resort') {
     return [`/api/locations/${undo.location}/resort/undo`, { method: 'POST', headers: json, body: JSON.stringify({ copies: undo.copies }) }];
+  }
+  if (undo.kind === 'loose') {
+    return ['/api/collection/bulk', { method: 'POST', headers: json, body: JSON.stringify({ entry_ids: undo.ids, action: 'move', value: null }) }];
   }
   if (undo.kind === 'deckCard') {
     const body = { card_id: undo.cardId, quantity: undo.quantity, ...(undo.board ? { board: undo.board } : {}) };

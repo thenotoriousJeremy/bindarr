@@ -7,6 +7,11 @@ export default function useContainerView({ compartments, isBinderType }) {
     box: localStorage.getItem('bindarr_container_view_box') === 'overview' ? 'overview' : 'layout',
     binder: localStorage.getItem('bindarr_container_view_binder') === 'overview' ? 'overview' : 'layout',
   }));
+  // A box's cards side by side or to flip through; a binder's pages two at a time or one.
+  const [boxLook, setBoxLook] = useState(() => (localStorage.getItem('bindarr_box_look') === 'flip' ? 'flip' : 'shelf'));
+  const [onePage, setOnePage] = useState(() => localStorage.getItem('bindarr_binder_one_page') === '1');
+  const keepBoxLook = (look) => { localStorage.setItem('bindarr_box_look', look); setBoxLook(look); };
+  const keepOnePage = (one) => { localStorage.setItem('bindarr_binder_one_page', one ? '1' : '0'); setOnePage(one); };
   const [containerCardScale, setContainerCardScale] = useState(1);
 
   const [activePageIndex, setActivePageIndex] = useState(0);
@@ -17,6 +22,8 @@ export default function useContainerView({ compartments, isBinderType }) {
   // toggle instead of stacked, so you don't scroll between them.
   const [isStacked, setIsStacked] = useState(window.innerWidth <= 1024);
   const [mobilePane, setMobilePane] = useState('container'); // 'container' | 'unsorted'
+  // The cards not put away, beside the open container.
+  const [pileOpen, setPileOpen] = useState(false);
 
   const containerKind = isBinderType ? 'binder' : 'box';
   const containerViewMode = containerViewModes[containerKind];
@@ -34,10 +41,10 @@ export default function useContainerView({ compartments, isBinderType }) {
   const [boxSeek, setBoxSeek] = useState(null);
   const [boxCursor, setBoxCursor] = useState(null);
   const seekNonce = useRef(0);
-  const seekBox = (compartmentId, slot, { divider = false } = {}) => {
+  const seekBox = (compartmentId, slot, { divider = false, entryId = null } = {}) => {
     seekNonce.current += 1;
     setActiveCompartmentId(compartmentId);
-    setBoxSeek({ compartmentId, slot, divider, nonce: seekNonce.current });
+    setBoxSeek({ compartmentId, slot, divider, entryId, nonce: seekNonce.current });
   };
 
   const handleTouchStart = (e) => {
@@ -81,7 +88,8 @@ export default function useContainerView({ compartments, isBinderType }) {
   };
 
   return {
-  containerViewMode, setContainerViewMode, containerCardScale, setContainerCardScale,
+  containerViewMode, setContainerViewMode, boxLook, setBoxLook: keepBoxLook, onePage, setOnePage: keepOnePage,
+  pileOpen, setPileOpen, containerCardScale, setContainerCardScale,
   activePageIndex, setActivePageIndex, binderActiveEntryId, setBinderActiveEntryId,
   activeCompartmentId, setActiveCompartmentId, boxSeek, setBoxSeek, boxCursor, setBoxCursor,
   seekBox, isMobile, isStacked, mobilePane, setMobilePane, handleTouchStart, handleTouchEnd,

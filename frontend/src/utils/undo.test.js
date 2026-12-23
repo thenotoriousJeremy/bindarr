@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { undoFor, placementUndo, deckCardUndo, addedUndo, runUndo, undoResult, undoToast, parseSqliteUtc, daysLeft, resortUndo, trashCount, trashUndo, undoSaid } from './undo.js';
+import { undoFor, placementUndo, deckCardUndo, addedUndo, looseUndo, runUndo, undoResult, undoToast, parseSqliteUtc, daysLeft, resortUndo, trashCount, trashUndo, undoSaid } from './undo.js';
 
 test('a delete offers its trash batch back, other bulk actions offer nothing', () => {
   assert.deepEqual(undoFor('delete', null, { trash_batch: 'b-1' }), { kind: 'trash', batch: 'b-1' });
@@ -15,6 +15,13 @@ test('a move to Unsorted offers its old placements; a move into a container does
   assert.deepEqual(undoFor('move', null, { previous }), { kind: 'placement', placements: previous });
   assert.equal(undoFor('move', null, { previous: [] }), null, 'every copy was already unsorted');
   assert.equal(undoFor('move', '7', { previous }), null);
+});
+
+test('cards put away all at once are taken out again', async () => {
+  assert.equal(looseUndo([]), null);
+  let sent;
+  await runUndo(looseUndo([4, 5]), async (url, options) => { sent = [url, JSON.parse(options.body)]; return { ok: true, json: async () => ({}) }; });
+  assert.deepEqual(sent, ['/api/collection/bulk', { entry_ids: [4, 5], action: 'move', value: null }]);
 });
 
 test('single-copy unfile and deck removal build their own undo', () => {

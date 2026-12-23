@@ -1,173 +1,66 @@
-import { useState, useEffect } from 'react';
-import { useBackGuard } from '../../utils/useBackGuard';
-import { fileAsShown } from '../../utils/pockets';
-import { applyAllText } from '../../utils/storageQueries';
+import { useState } from 'react';
+import { ask } from '../../utils/ask';
 import { failureText } from '../../utils/apiError';
 import { fetchJson, sendJson } from '../../utils/request';
-import { resortUndo, undoToast } from '../../utils/undo';
+import { applyAllText } from '../../utils/storageQueries';
+import { looseUndo, resortUndo, undoToast } from '../../utils/undo';
+import { useBackGuard } from '../../utils/useBackGuard';
 import { useT } from '../../utils/i18n';
 
-// Filing Unsorted cards into the open container: the card-by-card walkthrough
-// (also used to review a re-sort) and filing them all at once.
-export default function useFiling({
-  activeLocationId, setActiveLocationId, locations, selectedLoc, compartments, isBinderType,
-  unsortedCards, setActivePageIndex, setActiveCompartmentId, setMobilePane, stopArranging,
-  refreshAll, refreshCards, fetchLocations, notifyChanged, onUpdate, showToast,
-}) {
+// Putting cards away. `walk` is what PutAway.jsx goes through card by card, or null:
+// { cards: [{ entry, recommended, choices }], into?, review? }, where `into` is the
+// container a pile was pointed at (rather than each card at its own place), and `review`
+// means the cards are placed already, by a re-sort, and only the real ones have to follow.
+export default function useFiling({ selectedLoc, unsortedCards, unsortedPile, refreshAll, notifyChanged, showToast }) {
   const { t } = useT();
-  const [filingMode, setFilingMode] = useState(false);
-  const [filingQueue, setFilingQueue] = useState([]);
-  const [filingIndex, setFilingIndex] = useState(0);
-  // Re-sort review reuses the filing UI, but the cards are already placed in the
-  // DB by /resort — so "Placed" just advances instead of issuing a move.
-  const [filingReadOnly, setFilingReadOnly] = useState(false);
-  // Collapse the mobile filing bar to a slim strip so it stops covering the binder.
-  const [filingBarCollapsed, setFilingBarCollapsed] = useState(false);
+  const [walk, setWalk] = useState(null);
+  const stop = () => { setWalk(null); refreshAll(); notifyChanged(); };
+  useBackGuard(!!walk, stop);
 
-  // Back gesture exits filing mode. Declared HERE, after filingMode/filingReadOnly:
-  // useBackGuard reads filingMode during render, so placing it above the useState
-  // above would hit the temporal dead zone (crashes the whole view on mount).
-  useBackGuard(filingMode, () => { setFilingMode(false); setFilingReadOnly(false); refreshAll(); });
+  const failed = (err, key) => showToast(failureText(t, err, key), { error: true });
+  const idsOf = (cards) => cards.map(c => c.entry_id);
 
-  // The recommended slot for the card currently under review in filing mode —
-  // drives the ghost preview shown in the container view.
-  const currentRecSpot = filingMode ? (filingQueue[filingIndex]?.recommended || null) : null;
-  const recCard = filingMode && filingQueue[filingIndex]?.recommended ? filingQueue[filingIndex].entry : null;
+  // Every loose card, each to its own place; those without an obvious one come last.
+  const startPutAway = async (cards = unsortedPile) => {
+    try {
+      const { data } = await sendJson('/api/locations/put-away', 'POST', cards.length ? { entry_ids: idsOf(cards) } : {});
+      if (!data.cards.length) { showToast(t('loc.nothingUnsorted')); return; }
+      setWalk({ cards: [...data.cards.filter(c => c.recommended), ...data.cards.filter(c => !c.recommended)] });
+    } catch (err) { failed(err, 'loc.errFilingMode'); }
+  };
 
-  useEffect(() => {
-    if (filingMode && filingQueue[filingIndex]?.recommended) {
-      const rec = filingQueue[filingIndex].recommended;
-      // Filing is scoped to the open container, so rec.location_id normally
-      // matches it. Guard anyway (re-sort review reuses this path) — switch,
-      // then compartments reload and this effect reruns to snap to the slot.
-      if (rec.location_id && rec.location_id !== activeLocationId) {
-        setActiveLocationId(rec.location_id);
-        return;
-      }
-      if (isBinderType) {
-        const compIdx = compartments.findIndex(c => c.id === rec.compartment_id);
-        if (compIdx !== -1) setActivePageIndex(compIdx);
-      } else {
-        setActiveCompartmentId(rec.compartment_id);
-      }
-      
-      let attempts = 0;
-      const tryScroll = () => {
-        const el = document.getElementById('recommended-spot');
-        if (el) {
-          if (isBinderType) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-          }
-          el.classList.remove('flash-highlight');
-          void el.offsetWidth;
-          el.classList.add('flash-highlight');
-        } else if (attempts < 10) {
-          attempts++;
-          setTimeout(tryScroll, 100);
-        }
-      };
-      tryScroll();
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the setters are stable
-  }, [filingMode, filingIndex, filingQueue, compartments, isBinderType, activeLocationId]);
+  // The ones with an obvious place, all at once.
+  const putAllAway = async (cards, count) => {
+    if (!await ask({ title: t('putAway.allTitle', { count }), text: t('putAway.allText'), yes: t('putAway.allYes'), safe: true })) return false;
+    try {
+      const { data } = await sendJson('/api/locations/put-away/all', 'POST', { entry_ids: idsOf(cards) });
+      showToast(applyAllText(t, data), undoToast(looseUndo(data.entry_ids), { showToast, t, onDone: async () => { await refreshAll(); notifyChanged(); } }));
+      stop();
+      return true;
+    } catch (err) { failed(err, 'loc.errFileBatch'); return false; }
+  };
+
+  // The pile into the open container: shown one by one, or all at once.
+  const startFilingMode = async () => {
+    if (!unsortedCards.length || !selectedLoc) return;
+    try {
+      const { data } = await sendJson(`/api/locations/${selectedLoc.id}/recommend-batch`, 'POST', { entry_ids: idsOf(unsortedCards) });
+      const cards = data.filter(d => d.recommended).map(d => ({ ...d, choices: [] }));
+      const left = data.length - cards.length;
+      if (!cards.length) { showToast(t('loc.filingNoFit', { name: selectedLoc.name, count: left })); return; }
+      setWalk({ cards, into: selectedLoc.id });
+      if (left > 0) showToast(t('loc.filingStarted', { count: cards.length, name: selectedLoc.name, left }));
+    } catch (err) { failed(err, 'loc.errFilingMode'); }
+  };
 
   const handleApplyAll = async () => {
-    if (!activeLocationId || unsortedCards.length === 0) return;
+    if (!selectedLoc || !unsortedCards.length) return;
     try {
-      const { data } = await sendJson(`/api/locations/${activeLocationId}/apply-all`, 'POST', { entry_ids: unsortedCards.map(c => c.entry_id) });
+      const { data } = await sendJson(`/api/locations/${selectedLoc.id}/apply-all`, 'POST', { entry_ids: idsOf(unsortedCards) });
       showToast(applyAllText(t, data));
       await refreshAll();
       notifyChanged();
-    } catch (err) {
-      showToast(failureText(t, err, 'loc.errFileBatch'), { error: true });
-    }
-  };
-
-  const startFilingMode = async () => {
-    if (unsortedCards.length === 0 || !activeLocationId) return;
-    const target = locations.find(l => l.id === activeLocationId);
-    try {
-      // Scope the walkthrough to the open container only — file just the cards
-      // that fit its rules and capacity; the rest stay in the Unsorted queue.
-      const { data } = await sendJson(`/api/locations/${activeLocationId}/recommend-batch`, 'POST', { entry_ids: unsortedCards.map(c => c.entry_id) });
-      const placeable = data.filter(d => d.recommended);
-      const noRoom = data.filter(d => !d.recommended);
-
-      if (placeable.length === 0) {
-        showToast(t('loc.filingNoFit', { name: target?.name, count: noRoom.length }));
-        return;
-      }
-
-      setFilingQueue(placeable);
-      setFilingIndex(0);
-      setFilingMode(true);
-      setMobilePane('container'); // keep the binder visible on mobile; guide is the pinned bar
-      stopArranging();
-      if (noRoom.length > 0) {
-        showToast(t('loc.filingStarted', { count: placeable.length, name: target?.name, left: noRoom.length }));
-      }
-    } catch (err) {
-      showToast(failureText(t, err, 'loc.errFilingMode'), { error: true });
-    }
-  };
-
-  // Advance the walkthrough one card; end it when past the last card.
-  const advanceFiling = () => {
-    if (filingIndex < filingQueue.length - 1) {
-      setFilingIndex(filingIndex + 1);
-    } else {
-      showToast(t(filingReadOnly ? 'loc.resortComplete' : 'loc.filingComplete'));
-      setFilingMode(false);
-      setFilingReadOnly(false);
-      onUpdate();
-    }
-  };
-
-  // Snap the container view to a recommendation's slot and flash it. Shared by
-  // the desktop guide card and the mobile filing bar.
-  const locateRecommendedSpot = (rec) => {
-    if (!rec) return;
-    if (rec.location_id && rec.location_id !== activeLocationId) setActiveLocationId(rec.location_id);
-    if (isBinderType) {
-      const compIdx = compartments.findIndex(c => c.id === rec.compartment_id);
-      if (compIdx !== -1) setActivePageIndex(compIdx);
-    } else {
-      setActiveCompartmentId(rec.compartment_id);
-    }
-    let attempts = 0;
-    const tryScroll = () => {
-      const el = document.getElementById('recommended-spot');
-      if (el) {
-        if (isBinderType) el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-        el.click(); // Rotates coverflow in Box view
-        el.classList.remove('flash-highlight');
-        void el.offsetWidth;
-        el.classList.add('flash-highlight');
-      } else if (attempts < 10) {
-        attempts++;
-        setTimeout(tryScroll, 100);
-      }
-    };
-    tryScroll();
-  };
-
-  const handleFilingPlaced = async (entryId, locationId, compartmentId, position) => {
-    // Re-sort review: the DB already reflects this placement, just advance.
-    if (filingReadOnly) { advanceFiling(); return; }
-    try {
-      const rec = { location_id: locationId, compartment_id: compartmentId, position };
-      // Filled up since the recommendation was made: the card stays unfiled.
-      const filed = await fileAsShown(entryId, rec, locations.find(l => l.id === locationId));
-      if (filed.container_full) showToast(t('loc.containerFull'));
-      // Read back only the page or row it landed in (the server picks the
-      // slot, and re-sorts that compartment), not the whole collection per card.
-      const landed = !filed.container_full && filed.placement && filed.placement.compartment_id;
-      if (landed) await Promise.all([refreshCards({ compartments: [landed], entries: [entryId] }), fetchLocations()]);
-      else await refreshAll();
-      advanceFiling();
-    } catch (err) {
-      showToast(failureText(t, err, 'loc.errFileCard'), { error: true });
-    }
+    } catch (err) { failed(err, 'loc.errFileBatch'); }
   };
 
   const startResort = async () => {
@@ -176,24 +69,16 @@ export default function useFiling({
       const { data } = await fetchJson(`/api/locations/${selectedLoc.id}/resort`, { method: 'POST' });
       await refreshAll();
       if (!Array.isArray(data) || data.length === 0) { showToast(t('loc.nothingToResort')); return; }
-      setFilingQueue(data);
-      setFilingIndex(0);
-      setFilingReadOnly(true);
-      setFilingMode(true);
-      setMobilePane('container'); // keep the binder visible on mobile; guide is the pinned bar
-      setActiveLocationId(selectedLoc.id);
+      // Only what lies somewhere else now has to be moved in the real one.
+      const moved = data.filter(({ was, recommended }) => !was || !recommended
+        || was.compartment_id !== recommended.compartment_id || was.position !== recommended.position);
+      if (moved.length === 0) { showToast(t('loc.alreadyInOrder')); return; }
+      setWalk({ cards: moved.filter(c => c.recommended).map(c => ({ ...c, choices: [] })), into: selectedLoc.id, review: true });
       showToast(t('loc.resorted'), undoToast(resortUndo(selectedLoc.id, data), {
-        showToast, t, onDone: async () => { setFilingMode(false); setFilingReadOnly(false); await refreshAll(); notifyChanged(); }
+        showToast, t, onDone: async () => { setWalk(null); await refreshAll(); notifyChanged(); }
       }));
-    } catch (err) {
-      showToast(failureText(t, err, 'loc.errResort'), { error: true });
-    }
+    } catch (err) { failed(err, 'loc.errResort'); }
   };
 
-  return {
-  filingMode, setFilingMode, filingQueue, setFilingQueue, filingIndex, filingReadOnly,
-  setFilingReadOnly, filingBarCollapsed, setFilingBarCollapsed, currentRecSpot, recCard,
-  handleApplyAll, startFilingMode, advanceFiling, locateRecommendedSpot, handleFilingPlaced,
-  startResort,
-  };
+  return { walk, stopWalk: stop, startPutAway, putAllAway, startFilingMode, handleApplyAll, startResort };
 }

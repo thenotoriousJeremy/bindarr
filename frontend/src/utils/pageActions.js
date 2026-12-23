@@ -40,7 +40,7 @@ export function pageActions({
     ] },
     { label: 'page.groupMove', items: [
       ...item(canMove, 'move', 'page.move', { disabled: fixed }),
-      ...item(canRemove && onRemove, 'remove', row ? 'page.removeRow' : 'page.removePage', { onSelect: onRemove, disabled: containerLocked, danger: true }),
+      ...item(canRemove && onRemove, 'remove', row ? 'page.removeRow' : 'page.removePage', { onSelect: onRemove, disabled: fixed, danger: true, ...(compartment.count > 0 ? { hint: 'places.menu.cardsGo', vars: { count: compartment.count } } : {}) }),
     ] },
   ].filter(group => group.items.length > 0);
 }

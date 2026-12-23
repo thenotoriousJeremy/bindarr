@@ -53,7 +53,7 @@ test('a container is for one game or for any, and says what leaving the others o
   const { default: ContainerGame } = await load('/src/components/storage/ContainerGame.jsx');
   const draw = (props) => () => render(ContainerGame, { onChange: noop, ...props });
   const own = await inGame('pokemon', draw({ value: 'pokemon', leaving: 2 }));
-  assert.match(plain(own), /Let other games in Only Pokémon cards go in it\. When you save, 2 cards from other games go to Unsorted\./);
+  assert.match(plain(own), /Let other games in Only Pokémon cards go in it\. When you save, 2 cards from other games are taken out\./);
   assert.doesNotMatch(own, /checked=""|game-chips/);
   const any = await inGame('pokemon', draw({ value: 'any' }));
   assert.match(any, /checked=""/);
@@ -64,11 +64,14 @@ test('a container is for one game or for any, and says what leaving the others o
 });
 
 test('containers only for another game are listed last, with that game', async () => {
-  const { default: ContainerList } = await load('/src/components/storage/ContainerList.jsx');
+  const { default: StorageOverview } = await load('/src/components/storage/StorageOverview.jsx');
   const locations = [{ id: 1, name: 'Rares', type: 'Box', game: 'mtg' }, { id: 2, name: 'Shelf', type: 'Box', game: 'any' }, { id: 3, name: 'Kanto', type: 'Binder', game: 'pokemon' }];
-  const draw = () => render(ContainerList, { locations, activeLocationId: 2, storage: { selectMode: false }, compartments: [], cardsByCompartment: new Map(), cardsInActiveLocation: [], shownCards: [] });
-  assert.match(await inGame('pokemon', draw), /Shelf \(.*Kanto \(.*<optgroup label="For other games"><option value="1">Rares \(Magic\)<\/option><\/optgroup>/);
-  assert.doesNotMatch(await inGame('', draw), /optgroup/);
+  const draw = () => plain(render(StorageOverview, { locations, loose: [], onOpen: noop, onOpenLoose: noop, onPutAway: noop, onNew: noop, onImport: noop }));
+  const one = await inGame('pokemon', draw);
+  assert.match(one, /2 places.*Shelf.*Kanto.*For other games Rares.*Magic/);
+  const all = await inGame('', draw);
+  assert.match(all, /3 places.*Rares.*Shelf.*Kanto/);
+  assert.doesNotMatch(all, /For other games/);
 });
 
 test('a card of another game keeps its place in a container, but faint', async () => {

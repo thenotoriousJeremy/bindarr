@@ -1,62 +1,31 @@
 import { useEffect, useRef } from 'react';
-import { useCurrentGame } from '../../utils/currentGame';
-import { takesGame } from '../../utils/games';
 import { fetchJson } from '../../utils/request';
-import { useTabParam, setTabParam } from '../../utils/router';
 
-// Which container is open: asked for by another tab, named in the URL, holding a
-// card to locate, or simply the first one that takes the app's game.
+// Follows what other tabs ask of Storage: a container or the pile to open, a card to
+// show where it lies. Those replace the address, so Back leads to the tab that asked.
 export default function useContainerRouting({
-  activeLocationId, setActiveLocationId, selectedLocationId, setSelectedLocationId, focusEntryId,
-  locations, compartments, allCards, cardsReadRef, mobilePane, setMobilePane, setActivePageIndex,
-  setActiveCompartmentId, setBinderActiveEntryId, unsortedCardsRef, unsortedGridRef,
+  activeLocationId, setActiveLocationId, openLoose, ours, selectedLocationId, setSelectedLocationId, focusEntryId,
+  locations, compartments, allCards, cardsReadRef, onPutAway, setActivePageIndex,
+  setActiveCompartmentId, setBinderActiveEntryId, seekBox, unsortedCardsRef, unsortedGridRef,
 }) {
   const focusNavRef = useRef(null); // focusEntryId already navigated to (run-once guard)
-  const game = useCurrentGame();
-  const first = locations.find(l => takesGame(l, game))?.id ?? null;
 
   useEffect(() => {
-    if (selectedLocationId) {
-      if (selectedLocationId === 'unsorted' || selectedLocationId === 'unassigned') {
-        setActiveLocationId(null);
-        setMobilePane('unsorted'); // deterministically show the Unsorted pane, not the focus effect's job
-      } else {
-        setActiveLocationId(selectedLocationId);
-        setMobilePane('container');
-      }
-      setSelectedLocationId(null);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!selectedLocationId) return;
+    if (selectedLocationId === 'put-away') onPutAway();
+    else if (selectedLocationId === 'unsorted' || selectedLocationId === 'unassigned') openLoose({ replace: true });
+    else setActiveLocationId(selectedLocationId, { replace: true });
+    setSelectedLocationId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per request
   }, [selectedLocationId]);
 
-  // The open container is mirrored in the URL (/storage/:id) so a reload or a
-  // link reopens it. Switching containers replaces the entry rather than
-  // stacking one per container: Back leaves Storage. But one for another game takes the
-  // app there (useAdoptGame in LocationManager), and Back returns to the one before.
-  const routeLocationId = useTabParam('storage');
-  const routedLocationRef = useRef(null);
+  // A link to a container that is gone (or not yours) shows all the places. One opened
+  // from here before the list has it is no dead link until the list has had it.
   useEffect(() => {
-    if (routeLocationId == null || String(activeLocationId) === routeLocationId) return;
-    routedLocationRef.current = Number(routeLocationId);
-    setActiveLocationId(Number(routeLocationId));
-    setMobilePane('container');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routeLocationId]);
-  useEffect(() => {
-    if (activeLocationId == null || String(activeLocationId) === routeLocationId) return;
-    const next = locations.find(l => l.id === activeLocationId);
-    setTabParam('storage', activeLocationId, { replace: !next || takesGame(next, game) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeLocationId]);
-  // A link to a container that is gone (or not yours) falls back to the first.
-  // Only for ids the URL supplied: one just created is set before the list
-  // reloads, and must not be taken for a dead link.
-  useEffect(() => {
-    if (activeLocationId != null && activeLocationId === routedLocationRef.current
-      && locations.length > 0 && !locations.some(l => l.id === activeLocationId)) {
-      setActiveLocationId(first);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- setters and refs from the other hooks are stable
+    if (activeLocationId == null || !locations.length) return;
+    if (locations.some(l => l.id === activeLocationId)) ours.current.delete(activeLocationId);
+    else if (!ours.current.has(activeLocationId)) setActiveLocationId(null, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the setter and the ref are stable in what they do
   }, [locations, activeLocationId]);
 
   // A card to locate that Storage does not hold (it is in a container not open):
@@ -77,12 +46,8 @@ export default function useContainerRouting({
         .then(({ data }) => {
           if (focusLookupRef.current !== wanted || focusNavRef.current === wanted || !data) return;
           focusNavRef.current = wanted;
-          if (data.location_id) {
-            setActiveLocationId(data.location_id);
-          } else {
-            setActiveLocationId(null);
-            setMobilePane('unsorted');
-          }
+          if (data.location_id) setActiveLocationId(data.location_id, { replace: true });
+          else openLoose({ replace: true });
         })
         .catch(err => console.error(err));
       return;
@@ -96,12 +61,8 @@ export default function useContainerRouting({
     const firstForThisFocus = focusNavRef.current !== focusEntryId;
     if (firstForThisFocus) {
       focusNavRef.current = focusEntryId;
-      if (targetCard.location_id) {
-        setActiveLocationId(targetCard.location_id);
-      } else {
-        setActiveLocationId(null);
-        setMobilePane('unsorted');
-      }
+      if (targetCard.location_id) setActiveLocationId(targetCard.location_id, { replace: true });
+      else openLoose({ replace: true });
     }
 
     if (targetCard.location_id && targetCard.compartment_id && compartments.length > 0) {
@@ -109,6 +70,7 @@ export default function useContainerRouting({
       if (compIdx !== -1) {
         setActivePageIndex(compIdx);
         setActiveCompartmentId(targetCard.compartment_id);
+        seekBox(targetCard.compartment_id, null, { entryId: focusEntryId });
         setBinderActiveEntryId(targetCard.entry_id || targetCard.id);
       }
     }
@@ -135,13 +97,4 @@ export default function useContainerRouting({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setters and refs from the other hooks are stable
   }, [focusEntryId, allCards, compartments]);
-
-  useEffect(() => {
-    // If the storage tab is opened without a specific container URL (selectedLocationId is falsy),
-    // and there are locations available, auto-select the first one.
-    if (!selectedLocationId && !activeLocationId && !focusEntryId && mobilePane !== 'unsorted' && first !== null) {
-      setActiveLocationId(first);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- setters and refs from the other hooks are stable
-  }, [first, selectedLocationId, activeLocationId, focusEntryId, mobilePane]);
 }

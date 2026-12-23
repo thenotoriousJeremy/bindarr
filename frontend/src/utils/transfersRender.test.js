@@ -286,7 +286,7 @@ test('the past-trade dialog renders to record and to review', async () => {
   });
   assert.match(review, /Confirm trade with misty/);
   assert.match(review, /Trade date: Mar 1, 2026/);
-  assert.match(review, /2 copies · Near Mint · Unsorted/);
+  assert.match(review, /2 copies · Near Mint · Not put away/);
 });
 
 test('a sealed unit that came as a gift, from a member or from outside, says so in its details', async () => {

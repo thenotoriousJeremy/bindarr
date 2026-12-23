@@ -31,8 +31,8 @@ test('list_type is no longer phrased here: the Wishlist is a list now, not a mov
   assert.equal(en['bulk.result.movedToWishlist.one'], undefined, 'the old phrasing is gone from en.json');
 });
 
-test('a move names Unsorted when it unfiles, and unlinking a sealed unit is a count', () => {
-  assert.equal(bulkResultText(tEn, 'move', null, { message: 'Moved 2 card(s)', affected: 2, previous: [] }), 'Moved 2 cards to Unsorted');
+test('a move says so when it takes copies out, and unlinking a sealed unit is a count', () => {
+  assert.equal(bulkResultText(tEn, 'move', null, { message: 'Moved 2 card(s)', affected: 2, previous: [] }), 'Took 2 cards out');
   assert.equal(bulkResultText(tEn, 'move', '12', { message: 'Moved 1 card(s)', affected: 1, container_full: false }), 'Moved 1 card');
   assert.equal(bulkResultText(tEn, 'set_sealed_unit', null, { message: 'Linked 3 card(s) to the sealed unit', affected: 3 }), 'Unlinked 3 cards from their sealed product');
 });

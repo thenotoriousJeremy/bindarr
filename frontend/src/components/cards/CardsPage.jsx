@@ -157,7 +157,7 @@ function CardsPage({ active = true, ask = null, onAsked, statsTrigger, onUpdate,
 
   const onViewSaved = async (viewId) => { await loadViews(); go(`views/${viewId}`); };
   const extra = kind === 'unsorted' && rows.some(item => !item.location_id)
-    ? <button type="button" className="finder-chip" onClick={() => nav.openPlace('unsorted')}><PackageOpen size={16} aria-hidden="true" /> {t('cards.putAway')}</button>
+    ? <button type="button" className="finder-chip" onClick={() => nav.openPlace('put-away')}><PackageOpen size={16} aria-hidden="true" /> {t('cards.putAway')}</button>
     : own ? <ViewMenu own={own} showToast={showToast} onSaved={() => loadViews()} onGone={async () => { go(null, { replace: true }); await loadViews(); }} onBack={async (id) => { await loadViews(); go(`views/${id}`); }} /> : null;
 
   let page;

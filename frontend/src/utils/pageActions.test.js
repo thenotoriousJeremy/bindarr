@@ -25,8 +25,14 @@ test('only what can be done is offered', () => {
 
 test('a locked page keeps its place but can be unlocked; a locked container freezes both', () => {
   const locked = { ...full, compartment: { id: 1, locked: true } };
-  assert.deepEqual(enabled(locked), ['rename', 'rules', 'capacity', 'unlock', 'remove']);
+  assert.deepEqual(enabled(locked), ['rename', 'rules', 'capacity', 'unlock']);
   assert.deepEqual(enabled({ ...full, containerLocked: true }), ['rules']);
+});
+
+test('removing a page says where its cards go', () => {
+  const remove = (count) => items({ ...full, compartment: { id: 1, capacity: 9, count } }).find(i => i.key === 'remove');
+  assert.deepEqual([remove(3).hint, remove(3).vars], ['places.menu.cardsGo', { count: 3 }]);
+  assert.equal(remove(0).hint, undefined);
 });
 
 test('rules are counted from either stored shape', () => {

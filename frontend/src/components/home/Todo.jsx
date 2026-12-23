@@ -30,7 +30,7 @@ export default function Todo({ data, nav, onOpen }) {
   const lines = [
     unsorted.count > 0 && {
       key: 'loose', Icon: Inbox, title: t('home.loose', { count: unsorted.count }), about: unsorted.since && t('home.looseSince', { date: shortDay(unsorted.since, locale) }),
-      go: t('cards.putAway'), onGo: () => nav.openPlace('unsorted'),
+      go: t('cards.putAway'), onGo: () => nav.openPlace('put-away'),
     },
     offers.count > 0 && {
       key: 'offer', Icon: Handshake,

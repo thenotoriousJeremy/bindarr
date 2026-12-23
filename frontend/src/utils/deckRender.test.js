@@ -282,22 +282,3 @@ test('a game that keeps no sideboard shows one only when the deck has one', asyn
   assert.equal((html.match(/aria-label="Move one copy to the main deck"/g) || []).length, 1);
   assert.doesNotMatch(html, /Move one copy to the sideboard/);
 });
-
-test('ContainerList names the kebab button and translates the container type', async () => {
-  const { default: ContainerList } = await load('/src/components/storage/ContainerList.jsx');
-  const loc = { id: 5, name: 'Main', type: 'Toploader Binder', locked: 0, total_cards: 3 };
-  const html = render(ContainerList, {
-    locations: [loc], activeLocationId: 5, setActiveLocationId: noop, selectedLoc: loc,
-    compartments: [], cardsByCompartment: new Map(), cardsInActiveLocation: [], shownCards: [],
-    isBinderType: true, isCustom: false, filingMode: false, moveMode: false, setMoveMode: noop, setPickedEntryId: noop,
-    containerViewMode: 'layout', setContainerViewMode: noop, viewMode: 'layout', containerCardScale: 1, setContainerCardScale: noop,
-    storage: { selectMode: true, selectedIds: new Set([1]), setSelectMode: noop, exitSelectMode: noop, clearSelection: noop, setSelectedIds: noop, runBulk: noop },
-    setShowCreate: noop, handleContainerImportFile: noop, handleToggleContainerLock: noop, handleAddCompartment: noop, handleRemoveCompartment: noop,
-    startResort: noop, openContainerSettings: noop, handleDeleteLocation: noop,
-  });
-  const shown = text(html);
-  assert.match(html, /aria-label="Container actions"/);
-  assert.match(shown, /Main \(Toploader Binder\)/);
-  assert.match(shown, /1 of 0 chosen/);
-  assert.match(shown, /All 0/);
-});

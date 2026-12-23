@@ -39,7 +39,7 @@ const OLD_PATHS = { collection: 'collection' };
 // (sv3pt5, mh3, 1, SV1a...), so anything but '/'.
 const SET_SEGMENTS = [/^[a-z]{2,20}$/, /^[^/]{1,60}$/, /^[A-Za-z]{2,3}(-[A-Za-z]{2,4})?$/];
 const PARAM_PATTERNS = {
-  storage: [/^\d+$/],
+  storage: [/^(\d+|loose)$/], // a container, or the pile in none
   deckbuilder: [/^\d+$/],
   sets: SET_SEGMENTS,
   numbers: SET_SEGMENTS,

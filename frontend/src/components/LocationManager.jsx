@@ -1,6 +1,6 @@
 import { memo, useCallback, useState, Suspense, useEffect } from 'react';
 import { DndContext, DragOverlay, pointerWithin } from '@dnd-kit/core';
-import { X, Lock, Plus } from 'lucide-react';
+import { ArrowLeft, Lock, X } from 'lucide-react';
 import OpenedCard from './finder/OpenedCard';
 import MixedBar from './MixedBar';
 import { isOffline } from '../utils/offline';
@@ -9,19 +9,20 @@ import { useStableHandlers } from '../utils/useStableCallback';
 import { isBinderType as computeIsBinder } from '../utils/cardOptions';
 import { displayName } from '../utils/languages';
 import { useCurrentGame } from '../utils/currentGame';
-import { gameLabel, takesGame, LEGACY_GAME } from '../utils/games';
+import { takesGame, LEGACY_GAME } from '../utils/games';
 import { useMixedGames } from '../utils/mixedGames';
 import { useAdoptGame } from '../utils/useAdoptGame';
 import ContainerOverview from './ContainerOverview';
 import CreateContainerModal from './CreateContainerModal';
 import { lazyWithReload } from '../utils/lazyWithReload';
 import { useT } from '../utils/i18n';
-import ContainerList from './storage/ContainerList';
+import ContainerHead from './storage/ContainerHead';
+import PutAway from './storage/PutAway';
+import StorageOverview from './storage/StorageOverview';
 import ContainerSettingsModal, { CompartmentRulesModal, CapacitySyncModal } from './storage/ContainerSettings';
 import BinderViewPanel, { BinderPageNav } from './storage/BinderViewPanel';
 import BoxViewPanel from './storage/BoxViewPanel';
 import UnsortedQueue from './storage/UnsortedQueue';
-import { FilingGuidePanel, FilingBar } from './storage/FilingGuide';
 import useStorageData from './storage/useStorageData';
 import useUnsortedQueue from './storage/useUnsortedQueue';
 import useContainerView, { useViewResets } from './storage/useContainerView';
@@ -32,6 +33,9 @@ import useFiling from './storage/useFiling';
 import useCompartmentActions from './storage/useCompartmentActions';
 import useContainerActions from './storage/useContainerActions';
 import useContainerSettings from './storage/useContainerSettings';
+import useStoragePlace from './storage/useStoragePlace';
+import { useKeptPockets } from './storage/useKeptPockets';
+import { navigateUp } from '../utils/router';
 
 // Only opened from a binder's page bar, so it is its own chunk, not Storage's.
 const BinderArtworkEditor = lazyWithReload(() => import('./BinderArtworkEditor'));
@@ -41,7 +45,7 @@ const copiesOf = (card) => card.quantity || 1;
 
 function LocationManager({ active = true, statsTrigger, onUpdate, showToast, selectedLocationId, setSelectedLocationId, focusEntryId, onProposeTrade, onViewTrade }) {
   const { t } = useT();
-  const [activeLocationId, setActiveLocationId] = useState(null);
+  const { activeLocationId, setActiveLocationId, loose, openLoose, ours } = useStoragePlace();
 
   const {
     locations, compartments, allCards, loading, setsList, notifyChanged, cardsReadRef,
@@ -66,7 +70,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
 
   const unsorted = useUnsortedQueue({ allCards, selectedLoc, setsList, showToast, notifyChanged, refreshAll });
   const {
-    unsortedCards, unsortedGridRef, unsortedCardsRef, unsortedSelectMode, toggleUnsortedSelect, unsortedLongPressFired,
+    unsortedCards, unsortedPile, unsortedGridRef, unsortedCardsRef, unsortedSelectMode, toggleUnsortedSelect, unsortedLongPressFired,
   } = unsorted;
 
   // Multi-select over cards inside the open container. A locked container blocks
@@ -86,10 +90,11 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
 
   const [openedCard, setOpenedCard] = useState(null);
   const openCard = useCallback((card) => setOpenedCard(isOffline() ? { rows: [card] } : { entries: card.member_ids || [card.entry_id] }), []);
+  const openCopies = (ids) => setOpenedCard(isOffline() ? { rows: allCards.filter(c => ids.includes(c.entry_id)) } : { entries: ids });
 
   const view = useContainerView({ compartments, isBinderType });
   const {
-    containerViewMode, setContainerViewMode, containerCardScale, setContainerCardScale,
+    containerViewMode, setContainerViewMode, boxLook, setBoxLook, onePage, setOnePage, pileOpen, setPileOpen, containerCardScale, setContainerCardScale,
     activePageIndex, setActivePageIndex, binderActiveEntryId, setBinderActiveEntryId,
     activeCompartmentId, setActiveCompartmentId, boxSeek, boxCursor, setBoxCursor, seekBox, isMobile,
     isStacked, mobilePane, setMobilePane, handleTouchStart, handleTouchEnd, openCompartmentInLayout,
@@ -104,26 +109,18 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
     refreshAll, refreshCards, fetchLocations,
   });
 
-  const {
-    filingMode, setFilingMode, filingQueue, setFilingQueue, filingIndex, filingReadOnly,
-    setFilingReadOnly, filingBarCollapsed, setFilingBarCollapsed, currentRecSpot, recCard,
-    handleApplyAll, startFilingMode, advanceFiling, locateRecommendedSpot, handleFilingPlaced,
-    startResort,
-  } = useFiling({
-    activeLocationId, setActiveLocationId, locations, selectedLoc, compartments, isBinderType,
-    unsortedCards, setActivePageIndex, setActiveCompartmentId, setMobilePane,
-    stopArranging: () => { setMoveMode(false); setPickedEntryId(null); }, refreshAll, refreshCards,
-    fetchLocations, notifyChanged, onUpdate, showToast,
+  const { walk, stopWalk, startPutAway, putAllAway, startFilingMode, handleApplyAll, startResort } = useFiling({
+    selectedLoc, unsortedCards, unsortedPile, refreshAll, notifyChanged, showToast,
   });
 
-  // Filing and Arrange both work on the layout (the ghost slot, tap-to-place)
-  // and hide the view switch while they run, so they always get the layout.
-  const viewMode = (filingMode || moveMode) ? 'layout' : containerViewMode;
+  // Arrange works on the layout (tap-to-place), in a box on the row to flip through.
+  const viewMode = moveMode ? 'layout' : containerViewMode;
+  const look = moveMode ? 'flip' : boxLook;
+  const single = isMobile || onePage;
 
   useViewResets({
     activeLocationId, compartments, view,
     onContainerChange: () => {
-      if (!filingReadOnly) setFilingQueue([]);
       storage.exitSelectMode();
       setMoveMode(false);
       setPickedEntryId(null);
@@ -187,9 +184,10 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
   });
 
   useContainerRouting({
-    activeLocationId, setActiveLocationId, selectedLocationId, setSelectedLocationId, focusEntryId,
-    locations, compartments, allCards, cardsReadRef, mobilePane, setMobilePane,
-    setActivePageIndex, setActiveCompartmentId, setBinderActiveEntryId, unsortedCardsRef, unsortedGridRef,
+    activeLocationId, setActiveLocationId, openLoose, ours, selectedLocationId, setSelectedLocationId, focusEntryId,
+    locations, compartments, allCards, cardsReadRef, setActivePageIndex,
+    setActiveCompartmentId, setBinderActiveEntryId, seekBox, unsortedCardsRef, unsortedGridRef,
+    onPutAway: () => { setActiveLocationId(null, { replace: true }); startPutAway(); },
   });
   // After the routing: the way back it offers is the one the URL has by then.
   const located = focusEntryId ? allCards.find(c => c.entry_id === focusEntryId) : null;
@@ -201,11 +199,46 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
     handleAddCompartment, handleRenameCompartment, handleSetCapacity, handleRemoveCompartment,
     handleToggleCompartmentLock, openCompartmentRules,
     openCard, handleDeleteCard, handleMoveCard,
-    currentRecSpot, recCard, focusEntryId, storage,
+    focusEntryId, storage,
     moveMode, pickedEntryId, handlePickCard, handlePlaceSlot,
   };
 
+  const keptPockets = useKeptPockets(isBinderType ? selectedLoc : null, compartments, setsList);
+  const locatedAt = located?.location_id === activeLocationId ? compartments.find(c => c.id === located?.compartment_id) : null;
+  const locatedText = locatedAt && t('places.isOn', { name: displayName(located), page: locatedAt.display_label, n: Math.max(1, Math.floor((located.position || 0) / 1000)) });
+
   if (loading) return <div className="spinner" />;
+  if (walk) return <PutAway walk={walk} locations={locations} onStop={stopWalk} onAll={putAllAway} showToast={showToast} />;
+
+  const pile = (
+    <UnsortedQueue
+      {...unsorted}
+      locations={locationsHere}
+      activeLocationId={activeLocationId}
+      focusEntryId={focusEntryId}
+      showToast={showToast}
+      onBulkEdited={() => { unsorted.exitUnsortedSelectMode(); refreshAll(); notifyChanged(); }}
+      activateUnsortedCard={activateUnsortedCard}
+      onPutAway={startPutAway}
+      startFilingMode={startFilingMode}
+      handleApplyAll={handleApplyAll}
+      moveMode={moveMode}
+      pickedEntryId={pickedEntryId}
+      dndEnabled={dndEnabled}
+    />
+  );
+  // On a narrow screen the pile takes the container's place rather than stand beside it.
+  const beside = pileOpen || moveMode;
+  const pileOnly = isStacked && beside && mobilePane === 'unsorted';
+  const looks = isBinderType ? [
+    ...(isMobile ? [] : [{ key: 'pages', on: viewMode === 'layout' && !onePage, pick: () => { setContainerViewMode('layout'); setOnePage(false); } }]),
+    { key: 'single', on: viewMode === 'layout' && single, pick: () => { setContainerViewMode('layout'); setOnePage(true); } },
+    { key: 'all', on: viewMode === 'overview', pick: () => setContainerViewMode('overview') },
+  ] : [
+    { key: 'shelf', on: viewMode === 'layout' && look === 'shelf', pick: () => { setContainerViewMode('layout'); setBoxLook('shelf'); } },
+    { key: 'flip', on: viewMode === 'layout' && look === 'flip', pick: () => { setContainerViewMode('layout'); setBoxLook('flip'); } },
+    { key: 'all', on: viewMode === 'overview', pick: () => setContainerViewMode('overview') },
+  ];
 
   return (
     <DndContext
@@ -218,7 +251,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
       onDragCancel={() => setDraggingCard(null)}
       onDragEnd={handleDragEnd}
     >
-    <div className="storage-workspace-grid">
+    <div className={selectedLoc && beside && !isStacked ? 'storage-page has-pile' : 'storage-page'}>
       {draggingCard && (
         <DragOverlay dropAnimation={null}>
           <img
@@ -288,99 +321,84 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
         />
       )}
 
-      {/* Tabs stay visible during filing so there's always a way back — otherwise
-          starting the filing walkthrough hides them and dismissing the filing popup leaves no
-          navigation. Switching to Unsorted cancels filing (its column is hidden
-          while filing, so it must exit to be shown). */}
-      {isStacked && (
-        <div className="sub-nav-tabs storage-pane-tabs" style={{ gridColumn: '1 / -1', marginBottom: 0, position: 'sticky', top: 0, zIndex: 50 }}>
-          <button type="button" className={`sub-nav-tab ${mobilePane === 'container' ? 'active' : ''}`} onClick={() => setMobilePane('container')}>{t('loc.paneContainer')}</button>
-          <button type="button" className={`sub-nav-tab ${mobilePane === 'unsorted' ? 'active' : ''}`} onClick={() => { if (filingMode) { setFilingMode(false); setFilingReadOnly(false); refreshAll(); } setMobilePane('unsorted'); }}>
-            {t('loc.paneUnsorted')} <span className={`tab-count-badge ${unsortedCards.length > 0 ? 'has-unsorted' : ''}`}>{unsortedCards.length}</span>
-          </button>
+      {!selectedLoc ? (loose ? (
+        <div className="places">
+          <button type="button" className="finder-link sets-back" onClick={() => navigateUp('/storage')}><ArrowLeft size={16} aria-hidden="true" /> {t('nav.storage')}</button>
+          <div className="cards-head"><div className="cards-title"><h2>{t('cards.unsorted')}</h2><p>{t('places.cards', { count: unsortedPile.length })}</p></div></div>
+          <div className="glass-panel storage-pile is-wide">{pile}</div>
         </div>
-      )}
-
-      {/* Selected location detail. During mobile filing the binder stays visible
-          (the recommended slot blinks in it); the compact filing bar is pinned
-          at the bottom of the screen. */}
-      <div className="glass-panel" style={{ padding: '0.9rem', display: (isStacked && !filingMode && mobilePane !== 'container') ? 'none' : 'flex', flexDirection: 'column', gap: '0.75rem', overflowY: 'auto' }}>
-        <ContainerList
+      ) : activeLocationId == null && (
+        <StorageOverview
           locations={locations}
-          activeLocationId={activeLocationId}
-          setActiveLocationId={setActiveLocationId}
-          selectedLoc={selectedLoc}
-          compartments={compartments}
-          cardsByCompartment={cardsByCompartment}
-          cardsInActiveLocation={cardsInActiveLocation}
-          shownCards={mixed.shown}
-          isBinderType={isBinderType}
-          isCustom={isCustom}
-          filingMode={filingMode}
-          moveMode={moveMode}
-          setMoveMode={setMoveMode}
-          setPickedEntryId={setPickedEntryId}
-          containerViewMode={containerViewMode}
-          setContainerViewMode={setContainerViewMode}
-          viewMode={viewMode}
-          containerCardScale={containerCardScale}
-          setContainerCardScale={setContainerCardScale}
-          storage={storage}
-          setShowCreate={setShowCreate}
-          handleContainerImportFile={handleContainerImportFile}
-          handleToggleContainerLock={handleToggleContainerLock}
-          handleAddCompartment={handleAddCompartment}
-          handleRemoveCompartment={handleRemoveCompartment}
-          startResort={startResort}
-          openContainerSettings={openContainerSettings}
-          handleDeleteLocation={handleDeleteLocation}
-          showToast={showToast}
-          onBulkEdited={() => { storage.exitSelectMode(); refreshAll(); notifyChanged(); }}
+          loose={unsortedPile}
+          onOpen={setActiveLocationId}
+          onOpenLoose={openLoose}
+          onPutAway={() => startPutAway()}
+          onNew={() => setShowCreate(true)}
+          onImport={handleContainerImportFile}
         />
+      )) : (
+        <>
+        <div className="storage-open">
+          <ContainerHead
+            location={selectedLoc}
+            locations={locations}
+            cards={cardsInActiveLocation}
+            shownCards={mixed.shown}
+            isBinder={isBinderType}
+            isCustom={isCustom}
+            looks={looks}
+            onArtwork={artworkAvailable && compartments.length > 0 ? () => setArtworkOpen(true) : null}
+            moveMode={moveMode}
+            onArrange={() => { setMoveMode(m => !m); setPickedEntryId(null); setMobilePane('container'); }}
+            storage={storage}
+            looseCount={unsortedPile.length}
+            pileOpen={beside}
+            onPile={() => { const open = !beside; setPileOpen(open); if (moveMode) setMoveMode(false); setMobilePane(open ? 'unsorted' : 'container'); }}
+            cardScale={containerCardScale}
+            setCardScale={viewMode === 'overview' ? setContainerCardScale : null}
+            onAddCompartment={handleAddCompartment}
+            onResort={startResort}
+            onSettings={openContainerSettings}
+            onToggleLock={handleToggleContainerLock}
+            onDelete={() => handleDeleteLocation(selectedLoc.id, selectedLoc.name)}
+            onBulkEdited={() => { storage.exitSelectMode(); refreshAll(); notifyChanged(); }}
+            onUp={() => navigateUp('/storage')}
+            showToast={showToast}
+          />
 
-        {!selectedLoc && !locationsHere.length ? (
-          <div className="storage-none">
-            <p>{game && locations.length ? t('loc.noneForGame', { game: gameLabel(game, true) }) : t('loc.none')}</p>
-            <button type="button" className="btn btn-primary" onClick={() => setShowCreate(true)}><Plus size={16} /> {t('loc.createContainer')}</button>
-          </div>
-        ) : !selectedLoc ? (
-          <p style={{ color: 'var(--text-secondary)' }}>{t('loc.selectPrompt')}</p>
-        ) : (
-          <>
+          {isStacked && beside && (
+            <div className="sub-nav-tabs storage-pane-tabs" style={{ marginBottom: 0, position: 'sticky', top: 0, zIndex: 50 }}>
+              <button type="button" className={`sub-nav-tab ${mobilePane === 'container' ? 'active' : ''}`} onClick={() => setMobilePane('container')}>{selectedLoc.name}</button>
+              <button type="button" className={`sub-nav-tab ${mobilePane === 'unsorted' ? 'active' : ''}`} onClick={() => setMobilePane('unsorted')}>
+                {t('cards.unsorted')} <span className={`tab-count-badge ${unsortedCards.length > 0 ? 'has-unsorted' : ''}`}>{unsortedCards.length}</span>
+              </button>
+            </div>
+          )}
+
+          {!pileOnly && <>
             {!!selectedLoc.locked && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', background: 'rgba(255,193,7,0.12)', border: '1px solid var(--accent-yellow)', padding: '0.55rem 0.75rem', borderRadius: 'var(--radius-sm)', fontSize: '0.72rem', color: 'var(--text-primary)', lineHeight: 1.4 }}>
-                <Lock size={16} color="var(--accent-yellow)" style={{ flexShrink: 0 }} />
-                <span style={{ flex: 1 }}>{t('loc.lockedNote')}</span>
-                <button type="button" className="btn btn-secondary" onClick={handleToggleContainerLock} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.68rem', padding: '0.25rem 0.6rem', flexShrink: 0, borderColor: 'var(--accent-yellow)', color: 'var(--accent-yellow)' }}>
-                  <Lock size={13} /> {t('loc.unlockContainer')}
-                </button>
+              <div className="storage-note">
+                <Lock size={16} aria-hidden="true" />
+                <span>{t('loc.lockedNote')}</span>
+                <button type="button" className="finder-chip" onClick={handleToggleContainerLock}>{t('places.menu.unlock')}</button>
               </div>
             )}
 
             {/* Only a binder that sorts itself, and only once there is a card for
                 a new one to move. New binders keep pockets, so most never see it. */}
             {isBinderType && !isCustom && (selectedLoc.total_cards || 0) > 0 && !binderTipDismissed && (
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', background: 'rgba(255, 170, 0, 0.1)', border: '1px solid #d97706', padding: '0.6rem 0.75rem', borderRadius: 'var(--radius-sm)', fontSize: '0.72rem', color: 'var(--text-primary)', lineHeight: 1.4 }}>
-                <span style={{ flex: 1 }}>
-                  {t('loc.sortedBinderTip')}
-                </span>
-                {!selectedLoc.locked && (
-                  <button type="button" className="btn btn-secondary" onClick={openContainerSettings} style={{ flexShrink: 0, fontSize: '0.72rem', padding: '0.25rem 0.6rem' }}>
-                    {t('loc.changeSorting')}
-                  </button>
-                )}
-                <button type="button" onClick={dismissBinderTip} title={t('loc.dismiss')} aria-label={t('loc.dismiss')} style={{ flexShrink: 0, background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '0.1rem', lineHeight: 0 }}>
-                  <X size={15} />
-                </button>
+              <div className="storage-note">
+                <span>{t('loc.sortedBinderTip')}</span>
+                {!selectedLoc.locked && <button type="button" className="finder-chip" onClick={openContainerSettings}>{t('loc.changeSorting')}</button>}
+                <button type="button" className="finder-tool" onClick={dismissBinderTip} title={t('loc.dismiss')} aria-label={t('loc.dismiss')}><X size={16} aria-hidden="true" /></button>
               </div>
             )}
 
             {moveMode && (
-              <div style={{ background: 'rgba(255,71,71,0.1)', border: '1px solid var(--accent-red)', padding: '0.5rem 0.7rem', borderRadius: 'var(--radius-sm)', fontSize: '0.72rem', color: 'var(--text-primary)' }}>
-                {pickedEntryId
-                  ? t(isBinderType ? 'loc.arrangeStepPocket' : 'loc.arrangeStepSlot')
-                  : t('loc.arrangeStepPick')}
-              </div>
+              <p className="storage-note" role="status">
+                {t(!pickedEntryId ? 'loc.arrangeStepPick' : isBinderType ? 'loc.arrangeStepPocket' : 'loc.arrangeStepSlot')}
+              </p>
             )}
 
             {mixed.bar && <MixedBar {...mixed.bar} />}
@@ -390,11 +408,8 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
                 compartments={compartments}
                 activePageIndex={activePageIndex}
                 setActivePageIndex={setActivePageIndex}
-                isMobile={isMobile}
-                selectedLoc={selectedLoc}
-                handleAddCompartment={handleAddCompartment}
-                artworkAvailable={artworkAvailable}
-                setArtworkOpen={setArtworkOpen}
+                single={single}
+                located={locatedText}
               />
             )}
 
@@ -411,13 +426,14 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
                 onOpenCompartment={openCompartmentInLayout}
               />
             )}
-            <div style={{ display: viewMode === 'layout' ? 'flex' : 'none', flexDirection: 'column', gap: isBinderType ? '1rem' : '0.6rem' }}>
-              {isBinderType ? (
+            {viewMode === 'layout' && (isBinderType ? (
                 <BinderViewPanel
                   {...panelProps}
                   cardsInActiveLocation={cardsInActiveLocation}
                   locations={locationsHere}
-                  isMobile={isMobile}
+                  single={single}
+                  keptPockets={keptPockets}
+                  onKeptCard={(card) => setOpenedCard({ card: { ...card, price_trend: card.price } })}
                   activePageIndex={activePageIndex}
                   handleTouchStart={handleTouchStart}
                   handleTouchEnd={handleTouchEnd}
@@ -431,67 +447,19 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
               ) : (
                 <BoxViewPanel
                   {...panelProps}
+                  look={look}
+                  openCopies={openCopies}
                   activeCompartmentId={activeCompartmentId}
-                  setActiveCompartmentId={setActiveCompartmentId}
                   boxSeek={boxSeek}
                   boxCursor={boxCursor}
                   setBoxCursor={setBoxCursor}
                   seekBox={seekBox}
                 />
-              )}
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* Unsorted queue */}
-      <div className="glass-panel location-unsorted-col" style={{ padding: '0.75rem', display: (isStacked && (filingMode || mobilePane !== 'unsorted')) ? 'none' : 'flex', flexDirection: 'column', gap: '0.5rem', overflowY: 'auto', maxHeight: (isStacked && !filingMode && mobilePane === 'unsorted') ? 'none' : undefined }}>
-        {filingMode ? (
-          <FilingGuidePanel
-            filingQueue={filingQueue}
-            filingIndex={filingIndex}
-            filingReadOnly={filingReadOnly}
-            setFilingMode={setFilingMode}
-            setFilingReadOnly={setFilingReadOnly}
-            refreshAll={refreshAll}
-            locateRecommendedSpot={locateRecommendedSpot}
-            advanceFiling={advanceFiling}
-            handleFilingPlaced={handleFilingPlaced}
-          />
-        ) : (
-          <UnsortedQueue
-            {...unsorted}
-            locations={locationsHere}
-            activeLocationId={activeLocationId}
-            focusEntryId={focusEntryId}
-            showToast={showToast}
-            onBulkEdited={() => { unsorted.exitUnsortedSelectMode(); refreshAll(); notifyChanged(); }}
-            activateUnsortedCard={activateUnsortedCard}
-            startFilingMode={startFilingMode}
-            handleApplyAll={handleApplyAll}
-            moveMode={moveMode}
-            pickedEntryId={pickedEntryId}
-            dndEnabled={dndEnabled}
-          />
-        )}
-      </div>
-
-      {/* Filing card (mobile): see FilingBar. */}
-      {isStacked && filingMode && filingQueue[filingIndex] && (
-        <FilingBar
-          filingQueue={filingQueue}
-          filingIndex={filingIndex}
-          filingReadOnly={filingReadOnly}
-          filingBarCollapsed={filingBarCollapsed}
-          setFilingBarCollapsed={setFilingBarCollapsed}
-          setFilingMode={setFilingMode}
-          setFilingReadOnly={setFilingReadOnly}
-          refreshAll={refreshAll}
-          currentRecSpot={currentRecSpot}
-          locateRecommendedSpot={locateRecommendedSpot}
-          advanceFiling={advanceFiling}
-          handleFilingPlaced={handleFilingPlaced}
-        />
+              ))}
+          </>}
+        </div>
+        {beside && (!isStacked || pileOnly) && <div className="glass-panel storage-pile">{pile}</div>}
+        </>
       )}
 
       {artworkOpen && selectedLoc && artworkAvailable && compartments.length > 0 && (

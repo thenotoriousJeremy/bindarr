@@ -20,6 +20,7 @@ const READ_ONLY_WRITES = [
   /^\/api\/scan-match(\/|$)/,
   /^\/api\/collection\/lookup$/,
   /^\/api\/locations\/[^/]+\/recommend(-batch)?$/,
+  /^\/api\/locations\/put-away$/,
   /^\/api\/export(\/|$)/,
   /^\/api\/import$/,
   /^\/api\/notifications\/channels\/[^/]+\/test$/,

@@ -33,6 +33,7 @@ export default function PageMenu(props) {
     items: group.items.map(item => ({
       ...item,
       label: t(item.label, item.vars),
+      hint: item.hint && t(item.hint, item.vars),
       Icon: ICONS[item.key],
       onSelect: item.onSelect || (() => open(item.key)),
     })),

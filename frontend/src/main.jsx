@@ -23,6 +23,7 @@ import './home.css' // Home, and its page of numbers
 import './sets.css' // a game's sets, and one of them open
 import './trades.css' // trades: the open ones, an offer, a new one, sales
 import './card.css' // one card, opened
+import './storage.css' // binders and boxes, and putting cards away
 import './pick.css' // several cards, picked
 import './shapes.css' // drawn the way the look says; last, over the pages' own
 

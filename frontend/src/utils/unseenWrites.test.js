@@ -18,6 +18,7 @@ test('writes that change nothing a tab shows are left out', () => {
   assert.equal(isDataWrite('POST', '/api/scan-match'), false);
   assert.equal(isDataWrite('POST', '/api/locations/3/recommend'), false);
   assert.equal(isDataWrite('POST', '/api/locations/3/recommend-batch'), false);
+  assert.equal(isDataWrite('POST', '/api/locations/put-away'), false, 'a plan');
   assert.equal(isDataWrite('POST', '/api/export'), false);
   assert.equal(isDataWrite('POST', '/api/import'), false, 'mostly a look at a list; the page announces an import');
   assert.equal(isDataWrite('POST', '/api/collection/lookup'), false, 'reads the copies of a stack');
@@ -27,6 +28,7 @@ test('writes that change nothing a tab shows are left out', () => {
   // Their neighbours do change things.
   assert.equal(isDataWrite('POST', '/api/locations/3/resort'), true);
   assert.equal(isDataWrite('POST', '/api/locations/3/apply-all'), true);
+  assert.equal(isDataWrite('POST', '/api/locations/put-away/all'), true);
   assert.equal(isDataWrite('POST', '/api/notifications/channels'), true);
   assert.equal(isDataWrite('POST', '/api/import-container'), true);
 });

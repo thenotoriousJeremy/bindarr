@@ -6,6 +6,7 @@ import { friendsAnswer } from './friends.js';
 
 import { demoFind } from './find.js';
 import { demoStats } from './stats.js';
+import { demoLocations, demoPutAway } from './storage.js';
 
 // Route = '/api/' + fixture basename with '_' -> '/'. Capture filenames were
 // chosen so this mapping is exact: stats_history -> /api/stats/history,
@@ -52,6 +53,8 @@ window.fetch = (input, opts = {}) => {
   }
   if (method === 'GET' && path === '/api/set-completion') return Promise.resolve(json({ error: 'The demo knows the cards of its collection only, not whole sets.' }, 404));
   if (method === 'GET' && (path.startsWith('/api/stats') || path === '/api/set-completion/started')) return Promise.resolve(json(demoStats(path, query, sample) || {}));
+  if (method === 'GET' && path === '/api/locations') return Promise.resolve(json(demoLocations(sample)));
+  if (method === 'POST' && /^\/api\/locations\/(put-away|\d+\/recommend)$/.test(path)) return Promise.resolve(json(demoPutAway(path, JSON.parse(opts.body || '{}'), sample)));
   if (method === 'GET' && routes[path]) return Promise.resolve(json(routes[path]));
   if (method === 'GET' && path.startsWith('/api/find')) return Promise.resolve(json(demoFind(path, query, sample) || {}));
   // Said where + and − are, rather than counting a card that is not kept. The same for a

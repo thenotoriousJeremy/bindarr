@@ -1299,32 +1299,6 @@ textarea.input-control {
   transform: translate(-50%, -50%) rotate(90deg);
 }
 
-/* Ghost preview of the card being filed, sitting in its recommended pocket. */
-.binder-pocket.recommended-ghost {
-  border: 2px dashed #ffc107;
-  background: rgba(255, 193, 7, 0.12);
-  box-shadow: 0 0 12px rgba(255, 193, 7, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.rec-ghost-label {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  background: #ffc107;
-  color: #000;
-  font-size: 0.55rem;
-  font-weight: bold;
-  padding: 2px 5px;
-  border-radius: 3px;
-  z-index: 10;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
 /* First pocket of each set run — marks where sets change. */
 .binder-pocket.set-start {
   border-left: 3px solid var(--accent-blue);
@@ -1346,32 +1320,6 @@ textarea.input-control {
   white-space: nowrap;
   z-index: 5;
   pointer-events: none;
-}
-
-/* Storage Coordinator Workspace Layout */
-.storage-workspace-grid {
-  display: grid;
-  grid-template-columns: 1fr 420px;
-  gap: 1.25rem;
-  min-height: 70vh;
-  overflow-x: clip; /* not hidden: the pane switch sticks to the page, not to this */
-}
-
-@media (max-width: 1024px) {
-  .storage-workspace-grid {
-    grid-template-columns: 1fr !important;
-    height: auto !important;
-    /* Stacked = one column; the 70vh floor stretches short content (esp. during
-       filing when the unsorted col is hidden) leaving dead space above the fixed
-       filing bar. Let rows size to content instead. */
-    min-height: 0 !important;
-    align-content: start;
-  }
-  .location-unsorted-col {
-    max-height: 400px;
-    border: none !important;
-    padding: 0.5rem 0 !important;
-  }
 }
 
 .kebab-menu {
@@ -1761,10 +1709,6 @@ textarea.input-control {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-  padding: 0.5rem 0.65rem 0.65rem;
-  background: rgba(0, 0, 0, 0.15);
-  border: 1px solid var(--border-glass);
-  border-radius: var(--radius-sm);
 }
 
 .box-map-head {
@@ -1866,18 +1810,6 @@ textarea.input-control {
   border: 2px solid var(--text-strong);
   border-radius: 3px;
   box-sizing: border-box;
-  pointer-events: none;
-}
-
-/* Where the filing walkthrough wants the current card. */
-.box-map-rec {
-  position: absolute;
-  top: -4px;
-  bottom: -4px;
-  width: 3px;
-  margin-left: -1.5px;
-  border-radius: 2px;
-  background: var(--type-grass);
   pointer-events: none;
 }
 
