@@ -121,6 +121,13 @@ test('the games side by side: cards, worth, change and what is not put away', as
   assert.match(text, /Magic: The Gathering 2 cards — — 2 0$/, 'no price is not nothing');
 });
 
+test('the scanner names the game a card looks like and offers to go on in it', async () => {
+  const { default: OtherGame } = await load('/src/components/scanner/OtherGame.jsx');
+  const html = render(OtherGame, { game: 'mtg', onSwitch: noop });
+  assert.match(plain(html), /This looks like a Magic card\. Switch to Magic$/);
+  assert.match(html, /role="status".*class="game-tile" data-game="mtg" aria-hidden="true"/);
+});
+
 test('which games are shown is asked in Settings and in setup, and which one to open in nowhere', async () => {
   const user = { id: 1, username: 'ash', role: 'admin', ui_prefs: {} };
   const { default: Settings } = await load('/src/components/Settings.jsx');

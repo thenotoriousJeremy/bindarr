@@ -6,7 +6,7 @@ const { defaultList, ensureDefaultList } = require('../utils/defaultWishlist');
 const { deckAvailability } = require('../utils/deckAllocation');
 const { parseCardRow } = require('../utils/priceHelpers');
 const {
-  LIST_KINDS, CONDITIONS, parseQuantity, evaluateItems, summarize, sameCard,
+  LIST_KINDS, CONDITIONS, parseQuantity, evaluateItems, summarize, summarizeByGame, sameCard,
 } = require('../utils/listOwnership');
 const { route } = require('../utils/route');
 
@@ -147,12 +147,17 @@ const touch = (listId) => db.run(`UPDATE card_lists SET updated_at = CURRENT_TIM
 
 // --- Lists ---
 
+// Every list with its sums, in all (`summary`) and for each game its cards are of
+// (`by_game`): the app shows one game at a time, and a list of any game can hold several.
 router.get('/lists', route('Failed to load lists', async (req, res) => {
   const lists = await db.all(
     `SELECT * FROM card_lists WHERE user_id = ? ORDER BY is_default DESC, updated_at DESC, id DESC`, [req.user.id]
   );
   const items = await evaluatedItems(req.user.id, lists.map(l => l.id));
-  res.json(lists.map(l => ({ ...l, summary: summarize(items.filter(i => i.list_id === l.id)) })));
+  res.json(lists.map((l) => {
+    const own = items.filter(i => i.list_id === l.id);
+    return { ...l, summary: summarize(own), by_game: summarizeByGame(own) };
+  }));
 }));
 
 router.post('/lists', route('Failed to create list', async (req, res) => {

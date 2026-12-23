@@ -97,7 +97,10 @@ async function main() {
   const line = (await get(`/stats/history${two}&detail=1&period=30d`)).body;
   assert.strictEqual(line.points.at(-1).value, 60);
   assert.strictEqual(line.change.price, 6, 'the line and the table move alike');
-  assert.strictEqual((await get('/stats/games?games=pokemon,nope')).status, 400);
+  // A game this install does not know has nothing in it: left out beside others, and an
+  // error alone, where the answer would read as an empty collection.
+  assert.deepStrictEqual((await get('/stats/games?currency=USD&games=pokemon,nope')).body.games.map(g => g.game), ['pokemon']);
+  assert.strictEqual((await get('/stats/games?games=nope')).status, 400);
   assert.strictEqual((await get('/stats?games=nope')).status, 400);
   assert.strictEqual((await get('/stats/history?games=nope')).status, 400);
 

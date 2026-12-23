@@ -20,6 +20,7 @@ const finder = require('../finder/answer');
 const games = require('../utils/games');
 const languages = require('../utils/languages');
 const { parseCurrencyParam } = require('../utils/fx');
+const { route } = require('../utils/route');
 
 const router = express.Router();
 
@@ -36,52 +37,39 @@ const text = (v, most) => (typeof v === 'string' ? v.slice(0, most) : '');
 const count = (v, fallback, most) => { const n = parseInt(v, 10); return Number.isInteger(n) && n >= 0 ? Math.min(n, most) : fallback; };
 const oneOf = (v, list) => (list.includes(v) ? v : list[0]);
 
-const gamesIn = (v) => [...new Set(text(v, 200).split(','))].filter(games.isGame);
-
-// `game` is one game, `games` several; either way there has to be one.
-const answer = (what, read) => async (req, res) => {
+// There has to be a game: `game`, or for several `games`.
+const answer = (failure, read) => route(failure, async (req, res) => {
   const { query } = req;
-  const asked = query.games ? gamesIn(query.games) : gamesIn(query.game);
-  if (!asked.length) return res.status(400).json({ error: 'Invalid game' });
-  try {
-    res.json(await read({
-      user: req.user, game: asked[0], q: text(query.q, 200), lang: languages.toCode(text(query.lang, 20) || 'en'),
-      currency: parseCurrencyParam(query.currency), deep: query.deep === '1', query,
-    }, asked));
-  } catch (error) {
-    console.error(`Search (${what}) failed for ${asked}:`, error);
-    res.status(500).json({ error: 'The search failed' });
-  }
-};
+  const asked = games.asked(query);
+  if (!asked?.length) return res.status(400).json({ error: 'Invalid game' });
+  res.json(await read({
+    user: req.user, game: asked[0], q: text(query.q, 200), lang: languages.toCode(text(query.lang, 20) || 'en'),
+    currency: parseCurrencyParam(query.currency), deep: query.deep === '1', query,
+  }, asked));
+});
 
 const SORTS = ['best', 'new', 'cheap', 'dear', 'name', 'added'];
 
-router.get('/', answer('typing', ({ query, ...ask }) => finder.find({
+router.get('/', answer('Failed to search', ({ query, ...ask }) => finder.find({
   ...ask, have: count(query.have, 3, 10), limit: count(query.limit, 8, 30), recent: text(query.recent, 600).split(',').filter(Boolean),
 })));
 
-router.get('/every', answer('every game', ({ query, game, ...ask }, asked) => finder.every({
+router.get('/every', answer('Failed to search every game', ({ query, game, ...ask }, asked) => finder.every({
   ...ask, games: asked, have: count(query.have, 2, 10), limit: count(query.limit, 3, 30),
 })));
 
-router.get('/printings', answer('printings', ({ query, ...ask }) => finder.printings({
+router.get('/printings', answer('Failed to find the printings', ({ query, ...ask }) => finder.printings({
   ...ask, name: text(query.name, 200), limit: count(query.limit, 8, 60), offset: count(query.offset, 0, 100000),
   sort: oneOf(query.sort, ['cheap', 'dear', 'new', 'old']),
 })));
 
-router.get('/all', answer('results', ({ query, ...ask }) => finder.page({
+router.get('/all', answer('Failed to list the results', ({ query, ...ask }) => finder.page({
   ...ask, scope: oneOf(query.scope, ['all', 'mine', 'wanted']), sort: oneOf(query.sort, SORTS),
   limit: count(query.limit, 60, 120), offset: count(query.offset, 0, 100000),
 })));
 
-router.get('/elsewhere', async (req, res) => {
-  const others = gamesIn(req.query.games);
-  try {
-    res.json({ games: await finder.elsewhere({ q: text(req.query.q, 200), others }) });
-  } catch (error) {
-    console.error('Search in other games failed:', error);
-    res.status(500).json({ error: 'The search failed' });
-  }
-});
+router.get('/elsewhere', route('Failed to search the other games', async (req, res) => {
+  res.json({ games: await finder.elsewhere({ q: text(req.query.q, 200), others: games.asked({ games: req.query.games }) || [] }) });
+}));
 
 module.exports = router;

@@ -2,15 +2,18 @@ import { memo, useState, useEffect } from 'react';
 import { Plus, ListChecks, Heart } from 'lucide-react';
 import { useTabParam, setTabParam } from '../utils/router';
 import { gameLabel } from '../utils/games';
-import { useCurrentGame, useShownGames } from '../utils/currentGame';
+import { useCurrentGame, useIsShown } from '../utils/currentGame';
 import { LIST_KINDS } from '../utils/listsApi';
+import { shownSummary } from '../utils/listText';
+import { sendJson } from '../utils/request';
+import { useApi } from '../utils/useApi';
 import { useT } from '../utils/i18n';
 import ListDetail, { MissingValue, ProgressBar, WishlistStartHint } from './ListDetail';
 
+const NONE = [];
+
 function Lists({ showToast, active = true, statsTrigger, onUpdate }) {
   const { t } = useT();
-  const [lists, setLists] = useState([]);
-  const [loading, setLoading] = useState(true);
   // The open list is in the URL (/lists/:id): Back closes it, a link opens it.
   const listParam = useTabParam('lists');
   const openId = listParam == null ? null : Number(listParam);
@@ -20,46 +23,34 @@ function Lists({ showToast, active = true, statsTrigger, onUpdate }) {
   const [newName, setNewName] = useState('');
   const [newKind, setNewKind] = useState('wishlist');
 
-  // The game's lists and those of any game. A new one is of the game, or made in All
-  // games of any.
-  const game = useCurrentGame();
-  const games = useShownGames();
-  const shown = lists.filter(l => !l.game || (game ? l.game === game : games.includes(l.game)));
-
-  const loadLists = async () => {
-    try {
-      const res = await fetch('/api/lists');
-      if (res.ok) setLists(await res.json());
-    } catch (err) {
-      console.error(err);
-      showToast(t('lists.errLoad'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
   // Tabs stay mounted while hidden, and cards are added to lists from other tabs
   // (the inspector, search) — so refresh whenever this one is shown again. The
   // open list reads itself (ListDetail).
+  const { data, error, refetch: loadLists } = useApi('/api/lists', null, { enabled: active, deps: [statsTrigger, openId] });
+  const lists = data || NONE;
+  const loading = !data && !error;
   useEffect(() => {
-    if (!active) return;
-    loadLists();
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- showToast/t change identity every App render; refetch only on these
-  }, [active, statsTrigger, openId]);
+    if (error) showToast(t('lists.errLoad'));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- showToast/t change identity every App render; said once per failure
+  }, [error]);
+
+  // The game's lists and those of any game, each with what it has of the game. A new one
+  // is of the game, or made in All games of any.
+  const game = useCurrentGame();
+  const isShown = useIsShown();
+  const shown = lists.filter(l => !l.game || isShown(l.game)).map(l => ({ ...l, summary: shownSummary(l, isShown) }));
 
   const createNew = async (e) => {
     e.preventDefault();
     if (!newName.trim()) return;
-    const res = await fetch('/api/lists', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: newName.trim(), kind: newKind, game: game || null }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) { showToast(data.error || t('lists.errCreate')); return; }
-    setNewName('');
-    showToast(t('lists.created', { name: data.name }));
-    loadLists();
+    try {
+      const { data: made } = await sendJson('/api/lists', 'POST', { name: newName.trim(), kind: newKind, game: game || null });
+      setNewName('');
+      showToast(t('lists.created', { name: made.name }));
+      loadLists();
+    } catch (err) {
+      showToast(err.body?.error || t('lists.errCreate'));
+    }
   };
 
   // ============================ DETAIL ============================

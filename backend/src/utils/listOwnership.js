@@ -116,7 +116,17 @@ function summarize(evaluated) {
   return summary;
 }
 
+// The same for each game the items' cards are of: { mtg: {...}, pokemon: {...} }.
+function summarizeByGame(evaluated) {
+  const groups = {};
+  for (const it of evaluated) {
+    const game = (it.card && it.card.game) || 'pokemon';
+    (groups[game] || (groups[game] = [])).push(it);
+  }
+  return Object.fromEntries(Object.entries(groups).map(([game, own]) => [game, summarize(own)]));
+}
+
 module.exports = {
   LIST_KINDS, CONDITIONS, MAX_QTY,
-  parseQuantity, sameCard, countsToward, evaluateItems, summarize, knownPrice,
+  parseQuantity, sameCard, countsToward, evaluateItems, summarize, summarizeByGame, knownPrice,
 };

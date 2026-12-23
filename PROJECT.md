@@ -231,13 +231,13 @@ if `card_cache` gains a writer other than `cacheNormalizedCards`;
 | Mount | File | Responsibility |
 |-------|------|----------------|
 | `/api/auth` | auth.js | `config` (incl. `setupCodeRequired`, `version`), `bootstrap`, `register`, `login`, `logout`, `me`, `PUT /settings` (per-user, e.g. `tcg_api_key`), `POST/DELETE /api-key` (read-only external key, shown once) |
-| `/api` | collection.js | Card `search`, `scan-match`, `collection/cert/:certNumber`; `collection` CRUD + `bulk` + `edit` (any fields on chosen copies, or `count` of them) + `lookup` + `:id/history` + `history/:batch/undo` + `:id/market-value/fetch`; `locations` & `compartments` CRUD; `recommend(-batch)`, `apply-all`, `resort`; `stats`, `stats/history`, `stats/networth`, `export` (`?ecosystem=` Bindarr's own layout, or another app's: moxfield, archidekt, deckbox, manabox, tcgplayer, dragonshield), `import` (`preview: true` describes the file and writes nothing; `preset`, `mapping` and `game` say how to read a CSV; `choices` sends back the cards a preview found and the ones picked for ambiguous rows; the write is one history batch, `batch_id`; `utils/importPipeline.js`); `cards/:id/price-history` |
+| `/api` | collection.js | Card `search`, `scan-match`, `collection/cert/:certNumber`; `collection` CRUD + `bulk` + `edit` (any fields on chosen copies, or `count` of them) + `lookup` + `:id/history` + `history/:batch/undo` + `:id/market-value/fetch`; `locations` & `compartments` CRUD; `recommend(-batch)`, `apply-all`, `resort`; `stats`, `stats/history`, `stats/networth`, `stats/games` (every game with its cards, value, change and unsorted copies; all four take `?game=` or `?games=a,b`, `utils/games.js asked`), `export` (`?ecosystem=` Bindarr's own layout, or another app's: moxfield, archidekt, deckbox, manabox, tcgplayer, dragonshield), `import` (`preview: true` describes the file and writes nothing; `preset`, `mapping` and `game` say how to read a CSV; `choices` sends back the cards a preview found and the ones picked for ambiguous rows; the write is one history batch, `batch_id`; `utils/importPipeline.js`); `cards/:id/price-history` |
 | `/api/find` | find.js | The search box: `/` as you type, `/all` every result a page at a time, `/printings` of one Magic name, `/every` the same line in several games at once, `/elsewhere` how many cards the words find in other games |
 | `/api/decks` | decks.js | Deck CRUD, `:id/cards` (POST takes a `board`, `main` or `side`; DELETE `?board=side`, else the main row), `:id/cards/:card_id/move` (`{from, to, quantity}` between boards), `:id/checkout`, `:id/return`, `:id/locations` (checkout/check-in locator payload). The deck list's `total_cards`/`total_card_types` count the main deck, `side_cards` the sideboard; a deck's cards carry their `board` and per-row `allocated_qty`/`missing_qty` |
 | `/api/sets` | sets.js | Set catalog for dividers and scan scoping; non-English Pokémon set lists come from TCGdex, whose ids differ per language; `tcgplayer-unpublished` (sets TCGplayer lists before the Pokémon provider does) |
 | `/api/tags` | tags.js | A user's tags: list (with copy counts), create, rename/recolour/share, delete. Which copies carry a tag is set through `/api/collection/edit` |
 | `/api/views` | views.js | Saved collection views: name + the screen's config JSON, in order |
-| `/api` | lists.js | Lists (`/lists`, the default Wishlist at `/lists/default`, buylists, `decks/:id/missing-list`): items CRUD; `lists/:id/items/:itemId/acquire` ("Got it") adds the copies still wanted through `addCardToCollection`, and takes a wishlist item the collection now covers off its list |
+| `/api` | lists.js | Lists (`/lists` with each list's sums, in all and `by_game`, the default Wishlist at `/lists/default`, buylists, `decks/:id/missing-list`): items CRUD; `lists/:id/items/:itemId/acquire` ("Got it") adds the copies still wanted through `addCardToCollection`, and takes a wishlist item the collection now covers off its list |
 | `/api/set-completion` | setCompletion.js | A set's checklist against the collection (by card, or by finish), `sets`; `remove` sends one copy of a set's card to the trash: one in no container first, then one no checked-out deck holds, then the newest |
 | `/api/settings` | settings.js | App-wide settings (read any; write requires admin) |
 | `/api/notifications` | notifications.js | Per-user notification channels (Discord/ntfy/webhook/Apprise; URL and token write-only, reported as `has_url`/`has_token`), `channels/:id/test`, price-move thresholds (`PUT /prefs`) |
@@ -726,6 +726,18 @@ treats that as a printing to pick rather than a confident add; without the
 field, its own same-name check still decides. Scores and the margin are
 unchanged; only the order inside a same-art group is.
 
+#### "That is a Magic card"
+
+The scanner sends the other games the user has on (`others`). When the scanned game's
+catalogs are not sure of a card, `lookElsewhere` asks the ones of those games that are
+built, with the vector it already has, and answers `looksLike` when one has a hit as
+strong (`STRONG_SIM`) and as clear of its neighbours (`GAP_FLOOR`) as a scan of that game
+would need. With 24 cards each of Pokémon, Magic and Lorcana under the scanners of the
+other two games it named 144 of 144 from good pictures, 139 from blurred and tilted ones,
+and none wrong. A catalog is read from disk at its first use, so a scan waits 1.5 s for
+them at most. `scanner/OtherGame` shows it; pressing its button changes the game, and the
+camera, which outlives that, scans the card again.
+
 ### Why embeddings replaced the ORB stack
 
 The previous pipeline was a 64-bit dHash sweep plus a bag-of-visual-words lookup
@@ -1197,7 +1209,7 @@ place go through `utils/mixedGames.js`.
 | `Login` | Auth screen (login/register) |
 | `Dashboard` | Collection value, net-worth trends, distributions, milestones |
 | `AddCards` | Wrapper toggling **CameraScanner** vs **CardSearch** |
-| `CameraScanner` | Camera capture, in-browser corner detection + dewarp, POST `/api/scan-match`, confidence gate + manual pick |
+| `CameraScanner` | Camera capture, in-browser corner detection + dewarp, POST `/api/scan-match`, confidence gate + manual pick. Stays mounted, camera on, when the game changes |
 | `GameMenu` | The game the app is in, as the name at the top of every page, with the menu that switches it; `GamesDialog` picks which are shown |
 | `GameChips` | One game out of those shown, on a page that needs one while the app is in All games |
 | `MixedBar` | How many cards of a list or box are of other games, and the switch that shows them |

@@ -4,12 +4,11 @@
 // main.jsx guard) so production/mobile builds carry none of this.
 
 import { demoFind } from './find.js';
+import { demoStats } from './stats.js';
 
 // Route = '/api/' + fixture basename with '_' -> '/'. Capture filenames were
 // chosen so this mapping is exact: stats_history -> /api/stats/history,
 // locations_43_compartments -> /api/locations/43/compartments, etc.
-import { demoTimeline } from './timeline';
-
 const files = import.meta.glob('./fixtures/*.json', { eager: true, import: 'default' });
 const routes = {};
 for (const [path, data] of Object.entries(files)) {
@@ -17,14 +16,13 @@ for (const [path, data] of Object.entries(files)) {
   routes['/api/' + base.replace(/_/g, '/')] = data;
 }
 
-// What the sample collection holds of each game, for the menu at the top.
-const byGame = {};
-for (const { game, quantity, price_trend } of routes['/api/collection']) {
-  const sum = byGame[game] || (byGame[game] = { cards: 0, value: 0 });
-  sum.cards += quantity;
-  sum.value += quantity * (price_trend || 0);
-}
-routes['/api/stats/networth'] = { byGame, currency: 'USD' };
+// What the search box and the numbers are worked out from.
+const sample = {
+  collection: routes['/api/collection'],
+  locations: routes['/api/locations'],
+  sets: routes['/api/sets'],
+  history: routes['/api/stats/history'],
+};
 
 // Pretend an admin is logged in so App skips the login screen and every tab
 // (including Admin) is reachable. No real token/secret involved.
@@ -44,15 +42,11 @@ window.fetch = (input, opts = {}) => {
   const method = (opts.method || 'GET').toUpperCase();
   const path = (url.replace(/^https?:\/\/[^/]+/, '').split('?')[0].replace(/\/+$/, '')) || '/';
 
-  // The Dashboard asks the history for its detailed shape; one capture serves both.
-  if (method === 'GET' && path === '/api/stats/history' && /[?&]detail=1(&|$)/.test(url)) {
-    return Promise.resolve(json(demoTimeline(routes[path], routes['/api/stats'].summary.totalValue)));
-  }
+  const query = new URLSearchParams(url.split('?')[1]);
+
+  if (method === 'GET' && path.startsWith('/api/stats')) return Promise.resolve(json(demoStats(path, query, sample) || {}));
   if (method === 'GET' && routes[path]) return Promise.resolve(json(routes[path]));
-  if (method === 'GET' && path.startsWith('/api/find')) {
-    const found = demoFind(path, new URLSearchParams(url.split('?')[1]), { collection: routes['/api/collection'], locations: routes['/api/locations'] });
-    return Promise.resolve(json(found || {}));
-  }
+  if (method === 'GET' && path.startsWith('/api/find')) return Promise.resolve(json(demoFind(path, query, sample) || {}));
   // Said where + and − are, rather than counting a card that is not kept.
   if (method !== 'GET' && /^\/api\/collection(\/\d+)?$/.test(path)) {
     return Promise.resolve(json({ error: 'Demo mode: changes are not saved.' }, 403));

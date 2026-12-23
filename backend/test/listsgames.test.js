@@ -1,3 +1,6 @@
+// The lists page gets a list's sums for each game its cards are of: a list of any game can
+// hold several, and the app shows one game at a time.
+//
 // A list can be scoped to any game in the registry (utils/games), and checking
 // the game loads no part of the scan stack. routes/lists.js used to validate
 // against the scan catalog's GAMES, which pulled in sharp and onnxruntime just to
@@ -56,6 +59,25 @@ async function main() {
     const narrowed = await call(update, { params: { id: anyGame.body.id }, body: { game: 'riftbound' } });
     assert.strictEqual(narrowed.statusCode, 200, JSON.stringify(narrowed.body));
     assert.strictEqual(narrowed.body.game, 'riftbound');
+
+    // One list of any game with two Pokémon cards (one of them owned), three copies of a
+    // Magic card, and an unpriced one of Lorcana.
+    const index = handler('get', '/lists');
+    const mixed = (await call(create, { body: { name: 'Mixed', game: 'any' } })).body.id;
+    const card = (id, game, price) => db.run(`INSERT INTO card_cache (id, name, game, price_trend) VALUES (?, ?, ?, ?)`, [id, id, game, price]);
+    await card('sv1-1', 'pokemon', 2); await card('sv1-2', 'pokemon', 4); await card('mtg-a', 'mtg', 10); await card('lorcana-a', 'lorcana', null);
+    await db.run(`INSERT INTO card_list_items (list_id, card_id, quantity_wanted) VALUES (?, 'sv1-1', 1), (?, 'sv1-2', 2), (?, 'mtg-a', 3), (?, 'lorcana-a', 1)`, [mixed, mixed, mixed, mixed]);
+    await db.run(`INSERT INTO collection (card_id, user_id, quantity, game) VALUES ('sv1-1', 1, 1, 'pokemon')`);
+    const listed = (await call(index, {})).body;
+    assert.strictEqual(listed.length, games.VALUES.length + 2);
+    const { summary, by_game: byGame } = listed.find(l => l.id === mixed);
+    assert.deepStrictEqual(summary, { items: 4, complete: 1, wanted: 7, owned: 1, missing: 6, missing_value: { USD: 38 }, unpriced: 1 });
+    assert.deepStrictEqual(byGame, {
+      pokemon: { items: 2, complete: 1, wanted: 3, owned: 1, missing: 2, missing_value: { USD: 8 }, unpriced: 0 },
+      mtg: { items: 1, complete: 0, wanted: 3, owned: 0, missing: 3, missing_value: { USD: 30 }, unpriced: 0 },
+      lorcana: { items: 1, complete: 0, wanted: 1, owned: 0, missing: 1, missing_value: {}, unpriced: 1 },
+    });
+    assert.deepStrictEqual(listed.find(l => l.name === 'mtg wants').by_game, {});
 
     assert.ok(!loaded('catalog.js'), 'checking a list game loaded the scan catalog module (src/catalog.js)');
     assert.ok(!loaded('cvScan.js'), 'checking a list game loaded the scanner (src/cvScan.js)');

@@ -4,17 +4,19 @@ import { X, RefreshCw, Search } from 'lucide-react';
 import { onActivateKey } from '../../utils/a11y';
 import { getCardDisplayName } from '../../utils/langHelper';
 import LangFallbackNote from './LangFallbackNote';
+import OtherGame from './OtherGame';
 import Price from '../Price';
 import { useT } from '../../utils/i18n';
 
 // The candidate picker after a scan that was not confident enough to add on
 // its own, with a manual search fallback. Moved out of CameraScanner unchanged
-// and memoized.
+// and memoized. `note` says more about them than that one can be picked, and
+// `otherGame` is the game the card looks like when it is none of them.
 function ScanMatchesModal({
   dismissMatches, setScanMatches, setScanStatus, autoArmed, capturedQuad,
   resolvedDupIdRef, stream, cameraActive, startCamera, handleManualSearch,
   manualSearchText, setManualSearchText, manualSearching, showAllMatches, scanMatches,
-  PICKER_PREVIEW, openQuickAdd, addLanguage, setShowAllMatches, setAutoScan,
+  PICKER_PREVIEW, openQuickAdd, addLanguage, setShowAllMatches, setAutoScan, note, otherGame, goToGame,
 }) {
   const { t } = useT();
   return (
@@ -38,9 +40,11 @@ function ScanMatchesModal({
           </button>
         </div>
 
+        {otherGame && <OtherGame game={otherGame} onSwitch={goToGame} />}
+
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: 0 }}>
-            {t('scan.selectCorrect')}
+            {note || t('scan.selectCorrect')}
           </p>
 
           {/* Manual search fallback within the modal */}

@@ -8,6 +8,8 @@ import { useMultiSelect } from '../utils/useMultiSelect';
 import { langName } from '../utils/languages';
 import { nextCamera } from '../utils/cameraPick';
 import { isDeviceMode } from '../apiBase';
+import { useShownGames } from '../utils/currentGame';
+import { switchGame } from '../utils/switchGame';
 import { useT } from '../utils/i18n';
 import { useCameraStream } from './scanner/useCameraStream';
 import { useScanPipeline } from './scanner/useScanPipeline';
@@ -20,6 +22,7 @@ import { scanDecision, sameCard, rankByScore } from './scanner/scanDecision';
 import AutoAddModal from './scanner/AutoAddModal';
 import DupConfirmModal from './scanner/DupConfirmModal';
 import ScanMatchesModal from './scanner/ScanMatchesModal';
+import OtherGame from './scanner/OtherGame';
 import RecentScans from './scanner/RecentScans';
 import GameChips from './GameChips';
 import ScanSettingsPanel from './scanner/ScanSettingsPanel';
@@ -39,6 +42,8 @@ function CameraScanner({ onAddSuccess, showToast }) {
   const [loading, setLoading] = useState(false);
   const [scanStatus, setScanStatus] = useState('');
   const [scanMatches, setScanMatches] = useState([]);
+  // The game the last card looked like, when it was none this scanner knows.
+  const [otherGame, setOtherGame] = useState(null);
 
   // UX scan history & effects states
   const [recentScans, setRecentScans] = useState([]);
@@ -79,6 +84,7 @@ function CameraScanner({ onAddSuccess, showToast }) {
     },
   });
   const { profile, scanGame, scanLang, scanSetParam, autoAdd, showScanSettings, showDebug } = settings;
+  const shownGames = useShownGames();
   const guide = useGuideGesture();
 
   const currentScanId = useRef(0);
@@ -188,8 +194,28 @@ function CameraScanner({ onAddSuccess, showToast }) {
   // own the back guard).
   const dismissMatches = () => {
     setScanMatches([]);
+    setScanStatus('');
     rearm();
   };
+  // The card belongs to another game: scan in that one, here or in the whole app.
+  const goToGame = (game) => {
+    setScanMatches([]);
+    (settings.pickScanGame || switchGame)(game);
+  };
+  // The camera goes on when the game changes, whoever changed it. An answer still on its
+  // way is about the last game, and whatever lies in front of the camera is looked at again.
+  const startAfresh = useStableCallback(() => {
+    currentScanId.current += 1;
+    setLoading(false);
+    setScanStatus('');
+    rearm();
+  });
+  const lastScanGame = useRef(scanGame);
+  useEffect(() => {
+    if (lastScanGame.current === scanGame) return;
+    lastScanGame.current = scanGame;
+    startAfresh();
+  }, [scanGame, startAfresh]);
 
   // What happens to a card once it is named: auto-add, the add drawer, the
   // duplicate prompt.
@@ -360,6 +386,7 @@ function CameraScanner({ onAddSuccess, showToast }) {
     setLoading(true);
     const scanId = ++currentScanId.current;
     setScanMatches([]);
+    setOtherGame(null);
     setScanStatus(t('scan.initializing'));
 
     const video = videoRef.current;
@@ -421,7 +448,7 @@ function CameraScanner({ onAddSuccess, showToast }) {
             const resp = await fetch('/api/scan-match', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ game: scanGame, image: imageData, cropped: !!cropped, set: scanSetParam, lang: scanLang, recallK: profile.recallK, orb: profile.orb }),
+              body: JSON.stringify({ game: scanGame, others: shownGames, image: imageData, cropped: !!cropped, set: scanSetParam, lang: scanLang, recallK: profile.recallK, orb: profile.orb }),
             });
             if (scanId !== currentScanId.current) return;
             // A 503 here is the server saying no catalog exists for this game and
@@ -447,7 +474,8 @@ function CameraScanner({ onAddSuccess, showToast }) {
             }
             if (resp.ok) {
               const match = await resp.json();
-              const { game: matchGame, verified, candidates, crop, scoped, notInCatalog, unresolvedPublished } = match;
+              const { game: matchGame, verified, candidates, crop, scoped, notInCatalog, unresolvedPublished, looksLike } = match;
+              setOtherGame(looksLike || null);
               console.log('Scan candidates:', matchGame, scanLang, scoped ? `(set-scoped ${scanSetParam})` : '(GLOBAL)', verified ? 'ORB' : 'CLIP', candidates);
               if (crop) setDebugHashImg(crop); // show the server's auto-cropped card
               setDebugScoped(scoped ? scanSetParam : false);
@@ -489,10 +517,13 @@ function CameraScanner({ onAddSuccess, showToast }) {
                     return;
                   }
                   flow.setAutoAddAlternatives([]);
-                  await applyMatches(validCandidates, '', false);
+                  // A card of another game is none of these, so not even a single one
+                  // may take the fast path.
+                  if (looksLike) setScanMatches(validCandidates);
+                  else await applyMatches(validCandidates, '', false);
                   // applyMatches clears the status line for a non-empty list, so
                   // this has to land after it.
-                  if (notInCatalog) setScanStatus(t('scan.notInCatalog'));
+                  if (notInCatalog || looksLike) setScanStatus(t('scan.notInCatalog'));
                   return;
                 }
                 // The catalog matched and nothing could be named. Only the
@@ -612,7 +643,7 @@ function CameraScanner({ onAddSuccess, showToast }) {
   // render does not re-render a panel whose own props did not change.
   const stable = useStableHandlers({
     cancelAutoAdd: flow.cancelAutoAdd, autoAddCard, openQuickAdd, dismissDupConfirm: flow.dismissDupConfirm, showToast,
-    dismissMatches, startCamera, handleManualSearch, activateRecent,
+    dismissMatches, startCamera, handleManualSearch, activateRecent, goToGame,
   });
 
   return (
@@ -778,6 +809,10 @@ function CameraScanner({ onAddSuccess, showToast }) {
               )}
             </div>
           </div>
+
+          {/* Right under the camera, where the eyes are. With cards to pick from it is said
+              in their dialog instead. */}
+          {otherGame && scanStatus && !loading && scanMatches.length === 0 && <OtherGame game={otherGame} onSwitch={stable.goToGame} />}
 
           {/* Settings panel (toggled by the gear in the action row): language, set,
               auto-add, scan detail, zoom, exposure, diagnostics. Kept off the camera
@@ -962,6 +997,7 @@ function CameraScanner({ onAddSuccess, showToast }) {
           startCamera={stable.startCamera} handleManualSearch={stable.handleManualSearch} manualSearchText={manualSearchText} setManualSearchText={setManualSearchText}
           manualSearching={manualSearching} showAllMatches={showAllMatches} scanMatches={scanMatches} PICKER_PREVIEW={PICKER_PREVIEW}
           openQuickAdd={stable.openQuickAdd} addLanguage={addLanguage} setShowAllMatches={setShowAllMatches} setAutoScan={setAutoScan}
+          note={scanStatus} otherGame={otherGame} goToGame={stable.goToGame}
         />
       )}
 

@@ -23,6 +23,8 @@ A catalog holds the fingerprint of every card in a game.
 
 Scan from **Add/Remove Cards → Scan** over HTTPS ([why](install.md#ports-and-https)). Picking the set you're scanning is optional; it narrows the search, which is faster and more accurate.
 
+Bindarr scans the game you're in. When a card looks like one of another game you collect, it says which and offers to switch, with the camera still on. It can tell only for games that have a catalog.
+
 A card that isn't in the catalog is reported as missing, with the nearest matches underneath, never guessed. How complete a catalog can be depends on the card data for that language: the Catalogs page shows what a catalog holds against what the provider lists.
 
 The pipeline and its accuracy measurements are in [PROJECT.md](../PROJECT.md#image-identification-pipeline). Scanning on a phone with no server is covered in [MOBILE.md](../MOBILE.md#scanning-on-the-phone).

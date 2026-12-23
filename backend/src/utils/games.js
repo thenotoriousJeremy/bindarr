@@ -35,6 +35,17 @@ function parseGame(value, fallback = LEGACY_GAME) {
   return isGame(value) ? String(value) : null;
 }
 
+// The games an answer is to be about: ?game= is one, ?games=a,b several (the ones the
+// reader has switched on), and neither is every game ([]). A game this install does not
+// know has no cards here, so it drops out of a list. When nothing else was asked about,
+// the answer is null and the caller says it is wrong: it would read as an empty
+// collection, or as every game.
+function asked(query) {
+  const named = [...new Set(String(query.game || query.games || '').split(',').filter(Boolean))];
+  const known = named.filter(isGame);
+  return named.length && !known.length ? null : known;
+}
+
 // Longest prefix first, so a prefix that happens to extend another one cannot be
 // shadowed by it.
 const PREFIXES = GAMES
@@ -98,7 +109,7 @@ const playsetFor = (game) => (Number.isInteger(get(game)?.playset) ? get(game).p
 
 module.exports = {
   GAMES, VALUES, LEGACY_GAME,
-  get, isGame, withFeature, hasFeature, parseGame,
+  get, isGame, withFeature, hasFeature, parseGame, asked,
   gameOfId, bareSetId, languagesFor, gameOfPsaBrand,
   printingsFor, playsetFor,
 };

@@ -14,13 +14,7 @@ const languages = require('../utils/languages');
 const games = require('../utils/games');
 const { route } = require('../utils/route');
 
-// The games an answer is about: ?game= is one, ?games=a,b several (the ones the
-// reader has switched on), neither is every game. One the registry does not know
-// matched no rows and read as an empty collection: null, to say it is wrong instead.
-function gamesAsked(query) {
-  const asked = [...new Set(String(query.game || query.games || '').split(',').filter(Boolean))];
-  return asked.every(game => games.isGame(game)) ? asked : null;
-}
+// Every answer here is about the games asked for (utils/games asked).
 const ofGames = (asked) => (asked.length ? ` AND cc.game IN (${asked.map(() => '?').join(', ')})` : '');
 
 const router = express.Router();
@@ -181,7 +175,7 @@ async function setCompletionProgress(rows) {
 
 // 7. Get Collection Statistics & Analytics
 router.get('/stats', route('Failed to compute statistics', async (req, res) => {
-  const asked = gamesAsked(req.query);
+  const asked = games.asked(req.query);
   if (!asked) return res.status(400).json({ error: 'Invalid game' });
   const gameFilter = ofGames(asked);
   const statsParams = [req.user.id, ...asked];
@@ -454,7 +448,7 @@ const TIMELINE_POINTS = {
 // Dashboard (utils/valueHistory.js valueTimeline).
 router.get('/stats/history', route('Failed to compute timeline history', async (req, res) => {
   const { period = '30d' } = req.query;
-  const asked = gamesAsked(req.query);
+  const asked = games.asked(req.query);
   if (!asked) return res.status(400).json({ error: 'Invalid game' });
 
   // Every copy the user owns (not the wishlist), as /stats counts them.
@@ -561,7 +555,7 @@ router.get('/stats/history', route('Failed to compute timeline history', async (
 // Pair it with an API key (Settings -> API access): that credential is read-only
 // and does not expire, so an external tracker keeps working without a login.
 router.get('/stats/networth', route('Failed to compute net worth', async (req, res) => {
-  const asked = gamesAsked(req.query);
+  const asked = games.asked(req.query);
   if (!asked) return res.status(400).json({ error: 'Invalid game' });
 
   const rows = await db.all(`
@@ -633,7 +627,7 @@ router.get('/stats/networth', route('Failed to compute net worth', async (req, r
 // in the last 30 days (null with no price recorded yet) and how many copies have no
 // place in storage. Most valuable first. Only games there are cards of.
 router.get('/stats/games', route('Failed to compare the games', async (req, res) => {
-  const asked = gamesAsked(req.query);
+  const asked = games.asked(req.query);
   if (!asked) return res.status(400).json({ error: 'Invalid game' });
 
   const rows = await db.all(`

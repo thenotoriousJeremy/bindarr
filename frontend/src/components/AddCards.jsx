@@ -1,4 +1,4 @@
-import { Fragment, memo, useState, useEffect, useLayoutEffect, lazy, Suspense } from 'react';
+import { memo, useState, useEffect, useLayoutEffect, lazy, Suspense } from 'react';
 import { Camera, Search, Award, Plus, ArrowLeftRight, Upload, PackageOpen } from 'lucide-react';
 import CameraScanner from './CameraScanner';
 import CardSearch from './CardSearch';
@@ -64,7 +64,8 @@ function ImportShortcuts({ dialog, setDialog, showToast, onDataChanged }) {
 // (and its detection loop) never runs behind a hidden tab. Trades & Gifts (the
 // second section) is on a phone in device mode too, for deals recorded with
 // people outside Bindarr; trading with members needs a server. Another game starts the
-// first section afresh; the second keeps the trade being put together.
+// search and the slab lookup afresh; the camera goes on in it, and the second section
+// keeps the trade being put together.
 function AddCards({
   active = true,
   statsTrigger,
@@ -153,7 +154,7 @@ function AddCards({
       </div>
 
       {section === 'add' ? (
-        <Fragment key={game}>
+        <>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', gap: '1rem', position: 'relative' }}>
             <div className="sub-nav-tabs" role="group" aria-label={t('addCards.methodsLabel')} style={{ width: '100%', maxWidth: '400px', margin: 0 }}>
               <button
@@ -189,7 +190,7 @@ function AddCards({
             </div>
           </div>
 
-          <ImportShortcuts dialog={dialog} setDialog={setDialog} showToast={showToast} onDataChanged={onDataChanged || onAddSuccess} />
+          <ImportShortcuts key={`list:${game}`} dialog={dialog} setDialog={setDialog} showToast={showToast} onDataChanged={onDataChanged || onAddSuccess} />
 
           <div>
             {mode === 'scan' && active && (deviceMode ? (
@@ -201,10 +202,10 @@ function AddCards({
             ) : (
               <CameraScanner onAddSuccess={onAddSuccess} showToast={showToast} setActiveTab={setActiveTab} />
             ))}
-            {mode === 'search' && <CardSearch startRapid={rapid} onAddSuccess={onAddSuccess} onDataChanged={onDataChanged} showToast={showToast} setActiveTab={setActiveTab} />}
-            {mode === 'slab' && <SlabLookup onAddSuccess={onAddSuccess} showToast={showToast} />}
+            {mode === 'search' && <CardSearch key={game} startRapid={rapid} onAddSuccess={onAddSuccess} onDataChanged={onDataChanged} showToast={showToast} setActiveTab={setActiveTab} />}
+            {mode === 'slab' && <SlabLookup key={game} onAddSuccess={onAddSuccess} showToast={showToast} />}
           </div>
-        </Fragment>
+        </>
       ) : (
         <Suspense fallback={null}>
           <TransferManager

@@ -27,8 +27,10 @@ const scanSets = route('Could not read catalog set counts', async (req, res) => 
   });
 });
 
+// `others`: the games to compare a card with that this one's catalog does not know. When
+// it is one of theirs the answer says which, as `looksLike`.
 const scanMatch = route('Scan match failed', async (req, res) => {
-  const { game = 'pokemon', image, set = '', lang, cropped = false, embedding, thumb, detected } = req.body || {};
+  const { game = 'pokemon', image, set = '', lang, cropped = false, embedding, thumb, detected, others } = req.body || {};
   if (!games.hasFeature(game, 'scan')) return res.status(400).json({ error: 'Invalid game' });
   // A photo, or the embedding of one. The phone app in device mode has no server
   // to send pixels to, so it runs milo on its own crop and sends the 128 numbers;
@@ -67,6 +69,8 @@ const scanMatch = route('Scan match failed', async (req, res) => {
 
   const result = await cvScan.match(buf, game, 8, {
     sets: parseSetList(set), lang: langName, cropped: !!cropped,
+    others: Array.isArray(others)
+      ? games.withFeature('scan').filter(g => g !== game && others.includes(g) && cvScan.isBuilt(g)) : [],
     ...(scanEmbedding ? {
       embedding: scanEmbedding,
       thumb: typeof thumb === 'string' && thumb.startsWith('data:image/') ? thumb : null,

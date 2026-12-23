@@ -356,6 +356,28 @@
   font-weight: 800;
 }
 
+/* The scanner has a card of another game in front of it (scanner/OtherGame.jsx). */
+.other-game {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  color: var(--text-strong);
+}
+
+.other-game strong {
+  flex: 999 1 11rem;
+}
+
+/* The whole row, where it needs one of its own. */
+.other-game .btn {
+  flex: 1 0 auto;
+}
+
 .games-bar {
   display: block;
   height: 14px;

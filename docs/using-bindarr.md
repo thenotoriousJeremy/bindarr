@@ -13,9 +13,9 @@
 
 ## One game at a time
 
-Bindarr shows one game at a time. The name at the top of every page is the game you are in, and a press on it switches to another. Your cards, sets, lists and decks, the search box and what you add are all of that game. The menu shows how many cards you have of each and what they are worth.
+Bindarr shows one game at a time. The name at the top of every page is the game you are in, and a press on it switches to another. Your cards, sets, storage, decks, lists, sealed products and trades, the Dashboard, the search box and what you add are all of that game. The menu shows how many cards you have of each and what they are worth.
 
-**All games**, in the same menu, looks across them: one search for every game, and your whole collection together. Pages that need one game, like the scanner, ask which one there.
+**All games**, in the same menu, looks across them: one search for every game, your whole collection together, and a table on the Dashboard with each game's cards and worth. Pages that need one game, like the scanner, ask which one there.
 
 **Choose games** picks the games you collect. The others are hidden everywhere, and their cards, decks and lists are kept. With only one game on there is nothing to switch, and the name at the top is Bindarr.
 
@@ -131,6 +131,7 @@ Imported lists keep their sideboard. Bindarr reads `Sideboard`, `//SIDEBOARD`, `
 
 Create containers in **Storage**: binders by page and pocket (up to 12 pockets per page), boxes by row and divider. A new binder keeps each card in its pocket; a new box sorts by name.
 
+- **One game or several:** a new container takes only cards of the game you're in. **Let other games in**, when you create it or later in **Container Settings**, opens it to all of them; cards of the other games are faint in it then, and each keeps its place.
 - **Pockets or sorting:** a binder either keeps each card in its pocket or sorts automatically. Keeping pockets (what new binders do): a new card takes the next empty pocket, and nothing already filed moves. Sorting: cards stay in the order you choose, so a new card can move others to another pocket. Choose when you create the binder, or later in **Container Settings**; binders made before this choice stay as they were.
 - **Arrange by hand:** in a binder that keeps pockets, drag cards from Unsorted into pockets, between pockets (an occupied pocket swaps), or back to Unsorted. On a phone, turn on **Arrange** and tap the card, then the pocket.
 - **File cards:** one button on the Unsorted list files into the open container. It says how many cards and where, then either shows you where each card goes, one at a time, or files them all at once, and remembers which you chose.
@@ -155,7 +156,7 @@ Magic and Lorcana sealed prices are off by default: turn them on under **Admin â
 
 Under **Add/Remove Cards â†’ Trades & Gifts**, offer cards or sealed units to another member as a gift or a trade, then accept, decline, counter or cancel. Each member opts in under **Settings**. Trades with people outside Bindarr can be recorded too; they move the cards in or out of your collection. So can sales: choose **Sale** under **New**, or use **Sell** in the collection (see [Selling](#managing-your-collection)).
 
-The pickers show how many items match. They draw only the ones on screen, so your browser's own page search finds only those: use the search box above the list.
+A trade can hold cards of several games: the pickers show those of the game you're in, and **Everything** shows the rest. They show how many items match. They draw only the ones on screen, so your browser's own page search finds only those: use the search box above the list.
 
 ## Settings
 

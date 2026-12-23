@@ -79,11 +79,6 @@
       "count": 7
     }
   },
-  "src/components/Lists.jsx": {
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
   "src/components/Login.jsx": {
     "no-restricted-syntax": {
       "count": 3

@@ -50,6 +50,21 @@ export function summaryOf(items) {
   return sum;
 }
 
+// A list's sums for the games shown now, from those the server gives of each game
+// (GET /api/lists). A server that is older gives none of them, only the whole.
+export function shownSummary({ summary, by_game: byGame }, isShown) {
+  if (!byGame) return summary;
+  const sum = summaryOf([]);
+  for (const [game, part] of Object.entries(byGame)) {
+    if (!isShown(game)) continue;
+    for (const key of ['items', 'complete', 'wanted', 'owned', 'missing', 'unpriced']) sum[key] += part[key];
+    for (const [currency, amount] of Object.entries(part.missing_value)) {
+      sum.missing_value[currency] = Math.round(((sum.missing_value[currency] || 0) + amount) * 100) / 100;
+    }
+  }
+  return sum;
+}
+
 // How far along a list is, 0-100, by copies: owned (capped per item) over wanted.
 export const progressPercent = (summary) => (summary && summary.wanted > 0
   ? Math.round((summary.owned / summary.wanted) * 100)
