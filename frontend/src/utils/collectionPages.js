@@ -1,4 +1,5 @@
 import { fetchJson } from './request.js';
+import { waiting } from './waiting.js';
 
 // Loads a collection list through GET /collection's paging: one small page to
 // paint the first screen, then the rest in large pages fetched together and
@@ -34,14 +35,15 @@ export function mergePages(pages, idOf = (row) => row.entry_id) {
 }
 
 // `baseUrl` is the /api/collection URL with its filters, without limit/offset.
-// `push(rows)` (optional) receives the first page early.
+// `push(rows)` (optional) receives the first page early. Changes still waiting to be
+// sent are put on the whole list, not on its pages, whose sizes are counted here.
 export async function loadCollectionPages(baseUrl, { signal, push, fetchImpl, firstSize = FIRST_PAGE, pageSize = REST_PAGE } = {}) {
   const sep = baseUrl.includes('?') ? '&' : '?';
   const page = (limit, offset) => fetchJson(`${baseUrl}${sep}limit=${limit}&offset=${offset}`, { signal, fetchImpl });
   const { data: first, res } = await page(firstSize, 0);
   const total = Number(res.headers.get('X-Total-Count'));
-  if (!Number.isFinite(total) || first.length >= total || first.length < firstSize) return first;
-  if (push) push(first);
+  if (!Number.isFinite(total) || first.length >= total || first.length < firstSize) return waiting.overAll(baseUrl, first);
+  if (push) push(waiting.overAll(baseUrl, first));
   const rest = await Promise.all(restOffsets(total, firstSize, pageSize).map(offset => page(pageSize, offset).then(r => r.data)));
-  return mergePages([first, ...rest]);
+  return waiting.overAll(baseUrl, mergePages([first, ...rest]));
 }

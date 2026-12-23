@@ -5,6 +5,7 @@ import Ask from './components/Ask';
 import Toast from './components/Toast';
 import AccountMenu from './components/AccountMenu';
 import AddMenu from './components/AddMenu';
+import OfflineBar from './components/OfflineBar';
 import GameMenu from './components/GameMenu';
 import Finder from './components/finder/Finder';
 import { showToast as pushToast, dismissToast, getToast, subscribeToast } from './utils/toast';
@@ -28,6 +29,7 @@ import { readOidcCode } from './utils/webOidc';
 import { clearOfflineData, isOffline, isWriteMethod, noteApiResponse, noteApiUnreachable, offlineWriteResponse, setWriteBlockedText, subscribeOffline } from './utils/offline';
 import { lazyWithReload } from './utils/lazyWithReload';
 import { isDataWrite, noteWrite, takeUnseenWrites } from './utils/unseenWrites';
+import { startWaiting, waiting } from './utils/waiting';
 import { useNameDictionaries } from './utils/useNameDictionaries';
 import { splitTabs, tabOf } from './utils/navTabs';
 import { NAV_TAB_META } from './utils/navTabMeta';
@@ -126,13 +128,6 @@ window.fetch = function (input, options = {}) {
   const isApi = url.startsWith('/api/') && !isDeviceMode();
   const method = options.method || (input && input.method);
   const write = isApi && isWriteMethod(method);
-  // Read-only while offline (utils/offline.js): refuse the write up front with a
-  // message the view can show, rather than a network error it can only guess at.
-  if (write && isOffline()) {
-    window.dispatchEvent(new Event('bindarr_offline_write'));
-    return Promise.resolve(offlineWriteResponse());
-  }
-
   const token = localStorage.getItem('bindarr_token');
   const finalOptions = { ...options };
   if (token && url.startsWith('/api/') && !isPublicOrAuthRoute) {
@@ -141,7 +136,7 @@ window.fetch = function (input, options = {}) {
       'Authorization': `Bearer ${token}`
     };
   }
-  return originalFetch(input, finalOptions).then(response => {
+  const answered = (response) => {
     if (isApi) noteApiResponse(response);
     // An accepted write the other tabs may not hear about (utils/unseenWrites).
     if (isDataWrite(method, url, response.ok)) noteWrite();
@@ -153,17 +148,51 @@ window.fetch = function (input, options = {}) {
       });
     }
     return response;
-  }, err => {
+  };
+  const failed = (err) => {
     // A request the page cancelled itself (a newer one replaced it, its view
     // closed) says nothing about the server: marking it unreachable flashed the
     // offline banner and refused writes until the next answer came in.
     if (!isApi || isAbortError(err)) throw err;
     noteApiUnreachable();
+    // A read this page has had before is better than nothing (utils/waiting.js).
+    const known = write ? null : waiting.recalled('GET', url);
+    if (known) return known;
     if (!write) throw err;
     window.dispatchEvent(new Event('bindarr_offline_write'));
     return offlineWriteResponse();
+  };
+  const go = () => {
+    // Without a connection the rest is refused before it is sent (utils/offline.js), with
+    // a message the view can show rather than a network error it can only guess at.
+    if (write && isOffline()) {
+      window.dispatchEvent(new Event('bindarr_offline_write'));
+      return offlineWriteResponse();
+    }
+    return originalFetch(input, finalOptions).then(answered, failed);
+  };
+  if (!isApi || !token || isPublicOrAuthRoute || typeof input !== 'string') return write ? Promise.resolve(go()) : go();
+  // Changes that can wait for the connection do (utils/waiting.js).
+  if (!write) {
+    const known = waiting.early(method, url);
+    return known ? Promise.resolve(known) : go();
+  }
+  return waiting.handle(method, url, finalOptions).then(kept => {
+    if (!kept) return go();
+    if (isDataWrite(method, url, kept.ok)) noteWrite();
+    return kept;
   });
 };
+
+startWaiting({
+  server: getServerUrl,
+  offline: isOffline,
+  unreachable: noteApiUnreachable,
+  send: (url, options = {}) => originalFetch(url, {
+    ...options,
+    headers: { ...options.headers, Authorization: `Bearer ${localStorage.getItem('bindarr_token')}` },
+  }).then(response => { noteApiResponse(response); return response; }),
+});
 
 // bindarr://oidc links already acted on. Module-level, not state: getLaunchUrl
 // keeps returning the link that cold-started the app for its whole lifetime, and
@@ -712,6 +741,7 @@ function App() {
   });
 
   const handleLogout = () => {
+    const notSent = waiting.items().filter(one => !one.refused).length;
     // Revoke token on server asynchronously
     fetch('/api/auth/logout', { method: 'POST' }).catch(err => console.error(err));
 
@@ -719,10 +749,11 @@ function App() {
     setUser(null);
     localStorage.removeItem('bindarr_token');
     localStorage.removeItem('bindarr_user');
-    // The last account's collection must not stay readable offline.
+    // The last account's collection must not stay readable offline. Changes it has not
+    // sent stay, and go when it signs in here again.
     clearOfflineData();
     resetTabs();
-    showToast(t('toast.loggedOut'));
+    showToast(notSent ? t('waiting.loggedOut', { count: notSent }) : t('toast.loggedOut'));
   };
 
   const handleUpdateUser = useStableCallback((updatedUser) => {
@@ -879,9 +910,6 @@ function App() {
         />
       </header>
 
-      {offline && !isDeviceMode() && (
-        <div className="offline-banner" role="status">{t('offline.banner')}</div>
-      )}
 
       {/* Each tab has its name as aria-label and title too: where the names do not fit,
           only the open tab's is drawn (navRef's check above). */}
@@ -898,6 +926,8 @@ function App() {
           );
         })}
       </nav>
+
+      {!deviceMode && <OfflineBar offline={offline} onChanged={triggerRefresh} />}
 
       {/* Main Content Area */}
       <main style={{ flex: 1 }}>

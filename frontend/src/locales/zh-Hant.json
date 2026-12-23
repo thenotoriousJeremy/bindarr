@@ -2328,8 +2328,6 @@
   "fx.subtotals": "原報價：{list}",
   "fx.noRatesTotal": "目前沒有匯率，因此未加總。",
   "fx.gainNeedsRate": "需要匯率才能與購入金額比較",
-  "offline.banner": "離線中：顯示這台裝置最後載入的資料。恢復連線前僅供瀏覽。",
-  "offline.writeBlocked": "你目前離線，因此這項變更未儲存。恢復連線後請再試一次。",
   "collection.loadingMore": "正在載入其餘部分…",
   "collection.errOpenCard": "無法載入這張卡。"
 }

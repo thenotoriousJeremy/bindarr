@@ -2558,8 +2558,6 @@
   "fx.subtotals": "Valores originais: {list}",
   "fx.noRatesTotal": "Ainda não há taxas de câmbio, então estes valores não são somados.",
   "fx.gainNeedsRate": "É preciso uma taxa de câmbio para comparar com o que você pagou",
-  "offline.banner": "Off-line: mostrando os últimos dados carregados neste dispositivo. Somente leitura até a conexão voltar.",
-  "offline.writeBlocked": "Você está off-line, então esta alteração não foi salva. Tente novamente quando a conexão voltar.",
   "collection.loadingMore": "carregando o resto…",
   "collection.errOpenCard": "Não foi possível carregar esta carta."
 }

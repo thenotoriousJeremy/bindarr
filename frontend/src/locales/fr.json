@@ -2558,8 +2558,6 @@
   "fx.subtotals": "Selon les cotations : {list}",
   "fx.noRatesTotal": "Pas encore de taux de change, ces montants ne sont donc pas additionnés.",
   "fx.gainNeedsRate": "Il faut un taux de change pour comparer avec le prix payé",
-  "offline.banner": "Hors ligne : affichage des dernières données chargées sur cet appareil. Lecture seule jusqu'au retour de la connexion.",
-  "offline.writeBlocked": "Tu es hors ligne, ce changement n'a donc pas été enregistré. Réessaie au retour de la connexion.",
   "collection.loadingMore": "chargement du reste…",
   "collection.errOpenCard": "Impossible de charger cette carte."
 }

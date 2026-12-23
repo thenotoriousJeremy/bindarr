@@ -2328,8 +2328,6 @@
   "fx.subtotals": "原币种报价：{list}",
   "fx.noRatesTotal": "还没有汇率，因此这些金额未合计。",
   "fx.gainNeedsRate": "需要汇率才能与你的购买价格比较",
-  "offline.banner": "离线：显示本设备最后加载的数据。恢复连接前为只读。",
-  "offline.writeBlocked": "你已离线，此更改未保存。恢复连接后请重试。",
   "collection.loadingMore": "正在加载其余部分…",
   "collection.errOpenCard": "无法加载这张卡。"
 }

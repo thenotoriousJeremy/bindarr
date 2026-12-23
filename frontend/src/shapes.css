@@ -10,7 +10,7 @@
   .glass-panel, .modal-dialog, .header-menu, .menu-popup, .finder-panel, .add-sheet, .card-panel--beside,
   .add-card-dialog, .cards-dialog, .copy-form, .table-columns, .chart-tip, .set-picker-list, .card-face-menu, .kebab-dropdown,
   .sub-nav-tabs, .page-header, .scan-sheet, .scan-tray, .which-card, .camera-panel, .tcg-card-inner, .settings-nav-toggle,
-  .friend-post, .friend-dialog, .friend-panel, .friend-row, .pick-box, .recharts-default-tooltip, .find-tile,
+  .friend-post, .friend-dialog, .friend-panel, .friend-row, .pick-box, .offline-bar, .recharts-default-tooltip, .find-tile,
   [style*="--bg-secondary"], [style*="--bg-glass"]
 ) {
   --text-primary: var(--panel-ink);

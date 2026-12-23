@@ -62,7 +62,7 @@ The box shows how it read the line, and a press on a part takes it out. A word t
 
 **See all** opens the results page, with filters by set, rarity and price, three views, and a link of its own to keep. **Save as a view** puts the search beside your cards, on all your devices. **Wanted** there looks through your wishlist.
 
-The first search in a game fetches the names of all its cards, which takes a few seconds; the box searches what is already there meanwhile. Without a connection it searches your own cards.
+The first search in a game fetches the names of all its cards, which takes a few seconds; the box searches what is already there meanwhile. Without a connection it searches [your own cards](#without-a-connection).
 
 ## Adding cards
 
@@ -137,6 +137,16 @@ Terms combine (`cond<nm is:trade`), `-` negates one (`-is:graded`), and `or` and
 It's gone at once, and the message at the bottom has **Undo** for 12 seconds. After that it's in **Cards → Trash** for 30 days: cards, and also decks, lists, notes, tags, saved views, containers, pages, sealed purchases, people you trade with, notification channels and binder artwork. **Put back** returns it with everything that was in it. Cards go back to their slot, unless you've put them somewhere else since. If another list or container took its name meanwhile, it comes back with a 2 behind it.
 
 Bindarr asks first only where there's no way back: deleting from the trash, putting a backup back, deleting an account, and making new share links or keys.
+
+### Without a connection
+
+At a show with no signal, or with your server switched off, go on as usual. Bindarr shows the cards, decks and containers this device last loaded, and keeps the changes you make: one more or one fewer of a card you have, moving cards to a container, condition, finish, notes and tags, trade and favorite, deleting copies, the counts in a deck, and the wishlist.
+
+The bar under the tabs says how many are waiting. Press it to see them and take any of them back. They are sent in the order you made them as soon as your server answers, each exactly once, even if the connection breaks off in the middle. If something can't be done any more, because the card was deleted on another device or the binder is full, it stays on that list with the reason.
+
+What has to wait: prices, cards you don't have yet, trades, moving a card by hand within a container, and deleting decks or containers. Bindarr says so and changes nothing.
+
+Waiting changes are kept in that browser or app only. Log out, and they are sent when you log in there again; clear the browser's data, and they are gone. Open the pages you'll want once before you leave. The phone app connected to a server keeps your changes too, but shows your cards only as long as it stays open.
 
 ## Importing and exporting
 

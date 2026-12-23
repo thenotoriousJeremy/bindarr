@@ -974,16 +974,61 @@ textarea.input-control {
 }
 
 /* Shown while the app is reading from its offline cache (utils/offline.js). */
-.offline-banner {
-  margin-top: 0.75rem;
-  padding: 0.5rem 1rem;
+/* No connection, or changes on their way (components/OfflineBar.jsx). */
+.offline-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-block: 0.75rem;
+  padding: 0.35rem 0.5rem 0.35rem 1rem;
   border: 1px solid var(--accent-yellow);
   border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  background: var(--bg-secondary);
   color: var(--text-strong);
-  font-size: 0.85rem;
-  text-align: center;
+  font-size: 0.9rem;
 }
+.offline-bar svg { flex: none; }
+.offline-bar > span { flex: 1; min-width: 0; padding-block: 0.3rem; }
+.offline-bar .offline-short { display: none; }
+.offline-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: 2.25rem;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.offline-bar button:hover { background: var(--surface-3); }
+@media (max-width: 768px) {
+  .offline-bar .offline-long { display: none; }
+  .offline-bar .offline-short { display: inline; }
+  .offline-bar button { min-height: 2.75rem; }
+}
+
+/* What is waiting to be sent. */
+.waiting-sheet { display: flex; flex-direction: column; gap: 0.9rem; width: min(30rem, 100%); padding: 1.25rem; }
+.waiting-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.waiting-head h2, .waiting-sheet h3 { margin: 0; }
+.waiting-head h2 { font-size: 1.2rem; }
+.waiting-sheet h3 { font-size: 0.95rem; }
+.waiting-list { margin: 0; padding: 0; list-style: none; }
+.waiting-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0; border-top: 1px solid var(--border-color); }
+.waiting-row:first-child { border-top: 0; }
+.waiting-row > svg { flex: none; }
+.waiting-row > span { flex: 1; min-width: 0; }
+.waiting-row b, .waiting-row small { display: block; overflow-wrap: anywhere; }
+.waiting-row small, .waiting-note { color: var(--text-secondary); font-size: 0.85rem; }
+.waiting-row.is-refused > svg, .waiting-row.is-refused small { color: var(--accent-red); }
+.waiting-row .btn { flex: none; min-width: 2.75rem; min-height: 2.75rem; padding: 0; justify-content: center; }
+.waiting-note { margin: 0; }
+.toast small { display: block; opacity: 0.85; }
 
 /* The toast's live region (components/Toast.jsx). Always mounted and takes no
    room; the toast inside is fixed to the viewport on its own. Fixed means a

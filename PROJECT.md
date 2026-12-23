@@ -33,6 +33,7 @@ backend/
                            schema.js (CREATE statements), migrations.js (initDb, addColumns)
     scheduler.js           Background jobs on clocks kept in job_runs, checked every 15 minutes
     middleware/auth.js     authenticateToken (session lookup), requireAdmin, rate limiters
+    middleware/sentOnce.js a change sent again under the same X-Bindarr-Change key is made once
     routes/
       auth.js              register / login / logout / me / per-user settings
       collection.js        collection CRUD, locations & compartments, sorting, scan-match, stats, import/export
@@ -1154,6 +1155,7 @@ always refused.
 | `tags` / `collection_tags` | A user's own labels (`name`, `color`, `shared` for the public share link's `?list=tag`) and which copies carry them. Keyed on the copy, so a trashed copy takes its tags with it and a restore brings them back. Set through the edit engine (`tags_add`/`tags_remove`), managed at `/api/tags` |
 | `collection_events` | Each copy's history (`utils/collectionHistory.js`): `entry_id` (no foreign key: the history outlives the copy), `event` (`added`, `edited`, `moved`, `deleted`, `restored`, `sold`, `undone`...), `changes` JSON `{ field: [before, after] }`, `batch_id` (one action), `undone_at` |
 | `trash_items` | Anything deleted that is not a copy (`utils/thingTrash.js`): one row per delete, `kind`, `item_id`, `name`, `card_count`, and `rows_json`, the deleted row with every row that hung on it, found through the schema's foreign keys. `utils/trash.js` puts it and `collection_trash` (copies) behind one `/api/collection/trash`. Purged after 30 days |
+| `sent_changes` | Changes a client sent under a key of its own (`X-Bindarr-Change`, `middleware/sentOnce.js`): `user_id`, `change_key`, and the answer each got (`status`, `answer_json`; NULL while unfinished). The same key again gets that answer instead of a second effect; with `X-Bindarr-Take-Back` it is never made, or the client learns that it was. Purged after 90 days |
 | `saved_views` | Named collection views: `name`, `config` (the screen's own JSON), `position`. `/api/views` |
 | `card_lists` / `card_list_items` | Wishlists, buylists, "missing" lists (`kind`, optional `game`, `deck_id`); one item per wanted card (`quantity_wanted`, `any_printing`, `condition_min`, `language`, `notes`), owned/missing worked out against `collection` on read (`utils/listOwnership.js`). `is_default` marks each user's default Wishlist: the hearts, Collection › Wishlist and the public wishlist link all read it, and every request that still says `list_type: 'wishlist'` (older apps, files and trash) lands on it (`utils/defaultWishlist.js`) |
 | `user_transfers` | A trade or gift proposed between two members: `proposer_id`, `recipient_id` (SET NULL when an account is deleted; `proposer_name`/`recipient_name` keep the names), `transfer_type` (`gift`/`trade`), `status` (`pending`, `accepted`, `rejected`, `cancelled`, `countered`), `response_to_transfer_id` (the offer a counter answers) |

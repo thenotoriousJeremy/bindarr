@@ -2558,8 +2558,6 @@
   "fx.subtotals": "Cotizado: {list}",
   "fx.noRatesTotal": "Todavía no hay tipos de cambio, así que estos importes no se suman.",
   "fx.gainNeedsRate": "Hace falta un tipo de cambio para compararlo con lo que pagaste",
-  "offline.banner": "Sin conexión: se muestran los últimos datos cargados en este dispositivo. Solo lectura hasta que vuelva la conexión.",
-  "offline.writeBlocked": "No tienes conexión, así que este cambio no se ha guardado. Vuelve a intentarlo cuando la recuperes.",
   "collection.loadingMore": "cargando el resto…",
   "collection.errOpenCard": "No se pudo cargar esta carta."
 }

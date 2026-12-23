@@ -136,6 +136,8 @@ export async function runUndo(undo, fetchImpl = fetch) {
 export function undoResult(undo, { ok, data }) {
   if (!ok) return { key: 'undo.failed', values: {} };
   if (undo.kind === 'trash') {
+    // It was never sent (utils/waiting.js).
+    if (data.taken_back) return { key: 'undo.done', values: {} };
     // A page has no name of its own, only its container's.
     if (data.item) return data.item.name && data.item.kind !== 'page' ? { key: 'undo.itemBack', values: { name: data.item.name } } : { key: 'undo.done', values: {} };
     // A row deleted from the collection's old wishlist is a wanted card: the
@@ -151,6 +153,7 @@ export function undoResult(undo, { ok, data }) {
   }
   if (undo.kind === 'placement' && data.unplaced > 0) return { key: 'undo.placedSomeUnsorted', values: { count: data.unplaced } };
   if (undo.kind === 'history') {
+    if (data.taken_back) return { key: 'undo.done', values: {} };
     if (data.kept > 0) return { key: 'undo.historyKept', values: { count: data.restored || 0, kept: data.kept } };
     return { key: 'undo.historyRestored', values: { count: data.restored || 0 } };
   }
@@ -168,11 +171,15 @@ export function undoSaid(t, undo, result) {
   return [t(key, values)];
 }
 
+// Whether what was done has not reached the server yet (utils/waiting.js).
+const isWaiting = ({ batch, ids }) => (typeof batch === 'string' && batch.startsWith('waiting:')) || !!ids?.some(id => id < 0);
+
 // Toast options for showToast(message, options): an Undo button that runs the
 // undo, reports the result and lets the caller refresh. No undo, no button.
 export function undoToast(undo, { showToast, t, onDone }) {
   if (!undo) return undefined;
   return {
+    ...(isWaiting(undo) ? { kept: true } : {}),
     onAction: async () => {
       const result = await runUndo(undo);
       showToast(...undoSaid(t, undo, result));

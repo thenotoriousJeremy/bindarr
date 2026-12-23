@@ -2443,8 +2443,6 @@
   "fx.subtotals": "Wie angegeben: {list}",
   "fx.noRatesTotal": "Noch keine Wechselkurse, daher werden diese nicht zusammengezählt.",
   "fx.gainNeedsRate": "Für den Vergleich mit dem Kaufpreis fehlt ein Wechselkurs",
-  "offline.banner": "Offline: Zuletzt geladene Daten dieses Geräts werden angezeigt. Nur lesen, bis die Verbindung zurück ist.",
-  "offline.writeBlocked": "Du bist offline, daher wurde diese Änderung nicht gespeichert. Versuche es erneut, wenn die Verbindung zurück ist.",
   "collection.loadingMore": "der Rest wird geladen…",
   "collection.errOpenCard": "Diese Karte konnte nicht geladen werden."
 }

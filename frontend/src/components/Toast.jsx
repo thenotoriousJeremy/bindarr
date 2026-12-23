@@ -24,7 +24,7 @@ function Message({ toast, onDismiss }) {
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
     >
-      <span>{toast.message}</span>
+      <span>{toast.message}{toast.kept && <small>{t('waiting.savedHere')}</small>}</span>
       {onAction && (
         <button type="button" className="toast-action-btn" onClick={() => { close(); onAction(); }}>
           {toast.actionLabel || t('toast.undo')}

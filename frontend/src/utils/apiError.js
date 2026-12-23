@@ -116,6 +116,10 @@ const KEYS = {
   friend_code_used: 'apiError.friendCodeUsed',
   // The PWA answers a write made offline itself (utils/offline.js).
   offline: 'offline.writeBlocked',
+  // utils/waiting.js, and the server's word on a change that was sent twice.
+  not_sent_yet: 'apiError.notSentYet',
+  too_late: 'apiError.tooLate',
+  change_running: 'apiError.notSentYet',
 };
 
 // What a sentence needs that a body carries beside `params` rather than in it.

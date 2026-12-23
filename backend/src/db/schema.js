@@ -926,6 +926,18 @@ module.exports = {
       rows_json TEXT NOT NULL
     )
   `,
+  // Changes clients sent with a key of their own, and the answer each got, so that one
+  // sent twice is made once (middleware/sentOnce.js). No answer: it was not finished.
+  sent_changes: `
+    CREATE TABLE IF NOT EXISTS sent_changes (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      change_key TEXT NOT NULL,
+      status INTEGER,
+      answer_json TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, change_key)
+    )
+  `,
   idx_trash_items_user: `CREATE INDEX IF NOT EXISTS idx_trash_items_user ON trash_items(user_id, deleted_at)`,
 
   // A user's own labels for copies ("Trade box 2", "Grading queue", "Cube"). The

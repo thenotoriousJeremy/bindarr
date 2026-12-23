@@ -2328,8 +2328,6 @@
   "fx.subtotals": "元の通貨: {list}",
   "fx.noRatesTotal": "為替レートがまだないため、合算していません。",
   "fx.gainNeedsRate": "購入額と比べるには為替レートが必要です",
-  "offline.banner": "オフライン: この端末で最後に読み込んだデータを表示しています。接続が戻るまで閲覧のみです。",
-  "offline.writeBlocked": "オフラインのため、この変更は保存されませんでした。接続が戻ったらもう一度お試しください。",
   "collection.loadingMore": "残りを読み込み中…",
   "collection.errOpenCard": "このカードを読み込めませんでした。"
 }

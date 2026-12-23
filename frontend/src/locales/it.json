@@ -2558,8 +2558,6 @@
   "fx.subtotals": "Importi originali: {list}",
   "fx.noRatesTotal": "Ancora nessun tasso di cambio, quindi questi importi non vengono sommati.",
   "fx.gainNeedsRate": "Serve un tasso di cambio per confrontarlo con quanto hai pagato",
-  "offline.banner": "Offline: vengono mostrati gli ultimi dati caricati su questo dispositivo. Sola lettura finché non torna la connessione.",
-  "offline.writeBlocked": "Sei offline, quindi la modifica non è stata salvata. Riprova quando torna la connessione.",
   "collection.loadingMore": "caricamento del resto…",
   "collection.errOpenCard": "Impossibile caricare questa carta."
 }
