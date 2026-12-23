@@ -1,0 +1,231 @@
+/* A ready-made deck (components/add/Precon*.jsx). The page's frame is add.css. */
+
+.precon-page .add-columns {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+}
+
+.precon-page .add-hint,
+.precon-other p {
+  margin: 0;
+}
+
+.precon-find,
+.precon-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.precon-other {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.precon-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
+.precon-search .input-control,
+.precon-search .select-control {
+  width: 100%;
+  min-height: 47px;
+}
+
+/* The deck beside it stays in sight. */
+.precon-list {
+  max-height: 60vh;
+  margin: 0 -0.75rem;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.precon-list button {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  min-height: 58px;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.precon-list button[aria-current] {
+  background: var(--surface-3);
+}
+
+@media (hover: hover) {
+  .precon-list button:hover {
+    background: var(--surface-2);
+  }
+}
+
+.precon-list svg {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.precon-list span {
+  flex: 1;
+  min-width: 0;
+}
+
+.precon-list small {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.precon-list span > small {
+  display: block;
+}
+
+.precon-list button > small {
+  max-width: 35%;
+  text-align: right;
+}
+
+.precon-look {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border-glass);
+}
+
+.precon-look:not(:has(> img)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.precon-look > img {
+  display: block;
+  width: 100%;
+  border-radius: 4.5%;
+  aspect-ratio: auto 5 / 7;
+}
+
+.precon-look h3 {
+  font-size: 1.4rem;
+  overflow-wrap: anywhere;
+}
+
+.precon-look p {
+  margin: 0.35rem 0 0;
+  color: var(--text-secondary);
+}
+
+.precon-look b {
+  color: var(--text-primary);
+}
+
+.precon-look dl {
+  display: grid;
+  gap: 0.4rem;
+  margin: 1rem 0 0;
+}
+
+.precon-look dl > div {
+  display: flex;
+  gap: 1rem;
+}
+
+.precon-look dt {
+  min-width: 7.5rem;
+  color: var(--text-secondary);
+}
+
+.precon-look dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.precon-cards h4 {
+  margin: 0.75rem 0 0.35rem;
+  font-size: 0.95rem;
+}
+
+.precon-cards ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.precon-cards li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  padding: 0.15rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.precon-cards small {
+  color: var(--text-secondary);
+}
+
+.precon-ticks {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.precon-deck .btn-primary {
+  align-self: flex-start;
+}
+
+.precon-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+  padding-left: 0;
+}
+
+/* Two narrow columns: the kind of deck goes under its name. */
+@media (min-width: 769px) and (max-width: 1000px) {
+  .precon-search {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .precon-list button {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .precon-list button > small {
+    flex: 1 0 100%;
+    max-width: none;
+    padding-left: calc(20px + 0.8rem);
+    text-align: left;
+  }
+}
+
+@media (max-width: 1000px) {
+  .precon-look {
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: 1rem;
+  }
+}
+
+@media (max-width: 768px) {
+  .precon-page .add-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .precon-list {
+    max-height: none;
+  }
+
+  .precon-deck .btn-primary {
+    align-self: stretch;
+  }
+}

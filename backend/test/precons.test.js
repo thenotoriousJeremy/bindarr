@@ -18,12 +18,14 @@ const db = require('../src/db');
 const mtgjsonApi = require('../src/mtgjsonApi');
 const scryfallApi = require('../src/scryfallApi');
 const { importLimiter } = require('../src/middleware/auth');
+const { undoBatch } = require('../src/utils/collectionHistory');
 const router = require('../src/routes/precons');
 
 const fixture = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'precons', name), 'utf8'));
 const route = (p, method) => router.stack.find(l => l.route?.path === p && l.route.methods[method]).route;
 const list = route('/', 'get').stack.at(-1).handle;
 const preview = route('/deck', 'get').stack.at(-1).handle;
+const worth = route('/worth', 'get').stack.at(-1).handle;
 const importRoute = route('/import', 'post');
 const doImport = importRoute.stack.at(-1).handle;
 
@@ -83,6 +85,11 @@ async function testListing() {
 
   res = await call(list, { query: { type: 'secret-lair' } });
   assert.deepStrictEqual(res.body.decks.map(d => d.code).sort(), ['SLD', 'SLD', 'SLD', 'SLD', 'SLU']);
+  res = await call(list, { query: { q: 'dandan' } });
+  assert.deepStrictEqual(res.body.decks.map(d => d.name).length, 1, 'accents need not be typed');
+  await db.run(`INSERT INTO sets (id, name, game) VALUES ('mtg-dsc', 'Duskmourn: House of Horror Commander', 'mtg')`);
+  res = await call(list, { query: { q: 'horror toll' } });
+  assert.deepStrictEqual(res.body.decks.map(d => [d.fileName, d.set_name]), [['DeathToll_DSC', 'Duskmourn: House of Horror Commander']]);
   res = await call(list, { query: { type: 'Commander Deck' } });
   assert.deepStrictEqual(res.body.decks.map(d => d.name).sort(), ['20 Ways to Win', 'Death Toll', 'Virtue and Valor']);
   res = await call(list, { query: { set: 'dsc' } });
@@ -109,6 +116,11 @@ async function testPreview() {
   res = await call(preview, { query: { file: '../DeckList' } });
   assert.strictEqual(res.statusCode, 400);
   assert.strictEqual(mtgjsonRequests.length, before, 'only file names in the index ever reach MTGJSON');
+  assert.strictEqual(res.body.kinds, undefined);
+  res = await call(preview, { query: { file: 'DeathToll_DSC' } });
+  assert.strictEqual(res.body.kinds, null, 'a file that names no types is not counted');
+  assert.strictEqual(res.body.cover.id, 'mtg-94dc35e4-a492-4019-afcd-cbef6f59a512', 'shown by its commander');
+  assert.strictEqual(res.body.cover.image_url, 'https://cards.scryfall.io/normal/front/9/4/94dc35e4-a492-4019-afcd-cbef6f59a512.jpg');
   console.log('PASS: precon preview');
 }
 
@@ -138,6 +150,13 @@ async function testImports() {
   assert.strictEqual(rows.find(r => r.name === 'Deluge of Doom').printing, 'Normal');
   assert.strictEqual(rows[0].language, 'English');
 
+  const foil = await db.get(`SELECT purchase_price AS paid FROM collection c JOIN card_cache cc ON cc.id = c.card_id WHERE cc.name = 'Rendmaw, Creaking Nest'`);
+  assert.strictEqual(foil.paid, 2, 'recorded at the day\'s value, like any other add');
+
+  // --- what it is worth, and how much of it is there: two foils, five others, one unknown
+  res = await call(worth, { query: { file: 'DeathToll_DSC' } });
+  assert.deepStrictEqual(res.body, { worth: 9, currency: 'USD', unpriced: 1, have: 3 }, 'by name, basic lands left out');
+
   // --- as a deck: nothing added to the collection
   res = await call(doImport, { body: { file: 'DeathToll_DSC', mode: 'deck', deck_name: '  My Death Toll  ' } });
   assert.strictEqual(res.statusCode, 200, JSON.stringify(res.body));
@@ -166,6 +185,18 @@ async function testImports() {
   assert.strictEqual(res.body.deck.name, 'Death Toll');
   assert.strictEqual((await db.get(`SELECT COUNT(*) AS n FROM collection WHERE user_id = ? AND location_id IS NULL`, [other])).n, 7);
   assert.strictEqual((await db.get(`SELECT user_id FROM decks WHERE id = ?`, [res.body.deck.id])).user_id, other);
+
+  // --- into a deck box of its own, and taken back with it
+  res = await call(doImport, { body: { file: 'DeathToll_DSC', mode: 'collection', deck_box: true, location_id: box.id }, user: other });
+  assert.strictEqual(res.statusCode, 200, JSON.stringify(res.body));
+  assert.deepStrictEqual([res.body.added, res.body.unplaced, res.body.place.name], [7, 0, 'Death Toll']);
+  const made = await db.get(`SELECT type, game, user_id FROM locations WHERE id = ?`, [res.body.place.id]);
+  assert.deepStrictEqual(made, { type: 'Deck Box', game: 'mtg', user_id: other });
+  assert.strictEqual((await db.get(`SELECT COUNT(*) AS n FROM collection WHERE location_id = ?`, [res.body.place.id])).n, 7);
+  const undone = await undoBatch(other, res.body.batch_id);
+  assert.strictEqual(undone.restored, 7);
+  assert.strictEqual(await db.get(`SELECT id FROM locations WHERE id = ?`, [res.body.place.id]), undefined, 'the box goes too');
+  assert.strictEqual((await db.get(`SELECT COUNT(*) AS n FROM collection WHERE user_id = ?`, [other])).n, 7);
 
   // --- refusals
   res = await call(doImport, { body: { file: 'DeathToll_DSC', mode: 'collection', location_id: box.id }, user: other });

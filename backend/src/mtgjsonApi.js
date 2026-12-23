@@ -85,6 +85,7 @@ const trimCard = (c) => ({
   number: c.number != null ? String(c.number) : '',
   scryfallId: (c.identifiers && c.identifiers.scryfallId) || null,
   language: c.language || 'English',
+  types: Array.isArray(c.types) ? c.types : null,
 });
 
 // One deck, trimmed to what an import reads, or null when the index does not list

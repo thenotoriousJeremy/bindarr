@@ -1235,7 +1235,7 @@ place go through `utils/mixedGames.js`.
 |-----------|------|
 | `Login` | Auth screen (login/register) |
 | `Dashboard` | Collection value, net-worth trends, distributions, milestones |
-| `AddCards` | The older Search & Add page, and where a ready-made deck is opened |
+| `AddCards` | The older Search & Add page |
 | `add/ScanPage` | "Scan with the camera" (`/scan`). Keeps the session (`add/useScanSession`, its rules in `utils/scanSession.js`): the cards that went in, the questions still open and the box they go to |
 | `CameraScanner` | The scanner on that page: camera (`scanner/useCameraStream`), in-browser corner detection + dewarp and POST `/api/scan-match` (`scanner/useScanPipeline`), what a match means (`scanner/scanDecision`), the picker (`scanner/WhichCard`) and the Camera panel. Stays mounted, camera on, when the game changes |
 | `GameMenu` | The game the app is in, as the name at the top of every page, with the menu that switches it; `GamesDialog` picks which are shown |
@@ -1247,6 +1247,7 @@ place go through `utils/mixedGames.js`.
 | `add/NumberRun` | "Type a run of numbers" (`/numbers/pokemon/sv03.5`): the numbers typed against one set (`utils/numberRun.js`), sent one at a time (`add/useNumberRun.js`), and the list of what went in (`add/AddedList`, kept by `add/useAdding.js` here and on the scanner) |
 | `add/SlabPage` | "A graded slab" (`/slab`): what PSA says of a certificate number (`GET /api/collection/cert/:certNumber`) or a card found by hand, shown as the slab it is (`add/SlabCard`) before it goes in. `add/LabelScanner` reads the code on a label, where the browser can |
 | `add/ImportPage` | "Bring in a list" (`/import`): a file or pasted text (`add/ImportStart`), what the server found in it and the lines that need an answer (`add/ImportCheck`, `add/ImportAsks`), a CSV's columns where nobody knows them (`add/ColumnMapper`) and what became of it (`add/ImportDone`). The answers and the counts are `utils/collectionImport.js` |
+| `add/PreconPage` | "A ready-made deck" (`/precons/BloodRites_LCC`): MTGJSON's decks by name or set (`GET /api/precons`), one of them with what it is worth (`add/PreconDeck`, `/precons/deck`, `/precons/worth`), and what became of it (`add/PreconDone`) |
 | `SetPicker` | The field that finds a set by name or code, the ones collected first. On the Sets page and the one above |
 | `AccountMenu` | The round button in the header: the tabs not on the bar, settings, the server for its admin, help |
 | `HeaderMenu` | What those two and `GameMenu` are made of: a menu under its button, a sheet on a phone |

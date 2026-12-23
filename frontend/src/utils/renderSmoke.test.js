@@ -200,6 +200,7 @@ const VIEWS = {
   'add/NumberRun': { active: true, onChanged: noop, onOpenSet: noop, showToast: noop, onShowCopy: noop, onProposeTrade: noop, onViewTrade: noop },
   'add/SlabPage': { active: true, onChanged: noop, showToast: noop, onShowCopy: noop, onProposeTrade: noop, onViewTrade: noop },
   'add/ImportPage': { active: true, onChanged: noop, showToast: noop },
+  'add/PreconPage': { active: true, onChanged: noop, showToast: noop },
   FindPage: { active: true, statsTrigger: 0, showToast: noop, nav: {}, onProposeTrade: noop, onViewTrade: noop },
   CollectionList: { statsTrigger: 0, onUpdate: noop, showToast: noop, selectedCardFilter: '', setSelectedCardFilter: noop, onNavigate: noop, setSelectedLocationId: noop, setFocusEntryId: noop },
   LocationManager: { statsTrigger: 0, onUpdate: noop, showToast: noop, selectedLocationId: null, setSelectedLocationId: noop, focusEntryId: null, setFocusEntryId: noop },

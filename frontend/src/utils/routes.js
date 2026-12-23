@@ -27,6 +27,7 @@ export const TAB_PATHS = {
   numbers: 'numbers',
   slab: 'slab',
   import: 'import',
+  precons: 'precons',
 };
 
 // Where a tab used to be. Such an address still opens it, and becomes the one it has now
@@ -44,6 +45,8 @@ const PARAM_PATTERNS = {
   lists: [/^\d+$/],
   sets: SET_SEGMENTS,
   numbers: SET_SEGMENTS,
+  // MTGJSON's name of a ready-made deck: DeathToll_DSC.
+  precons: [/^[\p{L}\p{N}_-]{1,200}$/u],
 };
 // How many of a tab's segments are required.
 const PARAM_REQUIRED = { sets: 2, numbers: 2 };

@@ -71,6 +71,8 @@ The first search in a game fetches the names of all its cards, which takes a few
 
 **A file or a pasted list.** What another app exported, or a list as you'd write it. You see what was found before any of it goes in, and only the lines that aren't clear are asked about. See [Importing and exporting](#importing-and-exporting).
 
+**A ready-made deck.** For Magic: preconstructed decks, bundles and Secret Lair drops, found by their name or their set's. You see what is in one, what it is worth and how many of its cards you have, then choose whether it goes in as cards, as a deck, or both, and whether it gets a deck box in Storage. Undo takes all of it back.
+
 **Set checklists.** Under **Sets**, every card of a set has − and + (and every finish does, with **Count every printing** on). + adds a Near Mint copy in the set's language; − sends one copy to the trash, with Undo. Select cards to add one of each, or press **Add all missing** to add every card (or printing) you don't have yet.
 
 **Lists and the wishlist.** **Got it** on a list item adds the copies still wanted, in the item's language and minimum condition. A wishlist card you now have enough of leaves the list; Undo puts both back.

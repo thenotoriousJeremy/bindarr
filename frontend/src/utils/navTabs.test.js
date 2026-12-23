@@ -48,6 +48,7 @@ test('a page that is no tab itself belongs to one', () => {
   assert.equal(tabOf('scan'), 'collection');
   assert.equal(tabOf('slab'), 'collection');
   assert.equal(tabOf('import'), 'collection');
+  assert.equal(tabOf('precons'), 'collection');
   assert.equal(tabOf('sets'), 'sets');
   assert.equal(tabOf('settings'), 'settings');
 });

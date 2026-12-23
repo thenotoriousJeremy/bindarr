@@ -40,7 +40,7 @@ const CATALOGUE_RETRY_MS = 10000;
 const cataloguePending = (res) => res.headers?.get('X-Catalogue-Pending') === '1';
 
 // `startRapid` counts the times rapid entry was asked for from elsewhere.
-function CardSearch({ startRapid = 0, onAddSuccess, onDataChanged, showToast, setActiveTab }) {
+function CardSearch({ startRapid = 0, onAddSuccess, showToast, setActiveTab }) {
   const { t } = useT();
   const [query, setQuery] = useState('');
   const [numberQuery, setNumberQuery] = useState('');
@@ -743,7 +743,7 @@ function CardSearch({ startRapid = 0, onAddSuccess, onDataChanged, showToast, se
 
       {game === 'riftbound' && <RiotNotice style={{ margin: '0 0 1rem' }} />}
 
-      <PreconMatches game={game} search={preconSearch} showToast={showToast} onImported={onDataChanged || onAddSuccess} />
+      <PreconMatches game={game} search={preconSearch} />
 
       {/* Loading state */}
       {/* Only when there is nothing to show: a new search over existing results

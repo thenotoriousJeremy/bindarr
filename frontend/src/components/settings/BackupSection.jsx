@@ -6,13 +6,11 @@ import { fullBackup, restoreBackup } from '../../utils/fullBackup';
 import { goToTab } from '../../utils/router';
 import { preconGames } from '../../utils/games';
 import { saveFile } from '../../utils/saveFile';
-import PreconImportModal from '../PreconImportModal';
 
 // Backups, and the collection as a file for another app or a spreadsheet.
 export default function BackupSection({ showToast, onDataChanged }) {
   const { t } = useT();
   const dataChanged = () => { if (onDataChanged) onDataChanged(); };
-  const [showPrecons, setShowPrecons] = useState(false);
 
   const handleFullBackup = async () => {
     try {
@@ -74,7 +72,6 @@ export default function BackupSection({ showToast, onDataChanged }) {
 
   return (
     <>
-      {showPrecons && <PreconImportModal onClose={() => setShowPrecons(false)} showToast={showToast} onImported={dataChanged} />}
       <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderBottom: '1px solid var(--border-glass)', paddingBottom: '0.75rem' }}>
           <Database size={20} style={{ color: 'var(--accent-red)' }} />
@@ -137,13 +134,13 @@ export default function BackupSection({ showToast, onDataChanged }) {
           {preconGames().length > 0 && (
             <button
               type="button"
-              onClick={() => setShowPrecons(true)}
+              onClick={() => goToTab('precons')}
               className="btn btn-secondary"
               title={t('precon.hint')}
               style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}
             >
               <PackageOpen size={14} />
-              <span>{t('precon.open')}</span>
+              <span>{t('precon.pageTitle')}</span>
             </button>
           )}
         </div>

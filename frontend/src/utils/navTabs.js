@@ -35,5 +35,5 @@ export function toggleTab(user, tab) {
 }
 
 // The tab a page belongs to: its own, or Cards for the pages that are part of it.
-const PART_OF = { lists: 'collection', 'add-cards': 'collection', scan: 'collection', numbers: 'collection', slab: 'collection', import: 'collection' };
+const PART_OF = { lists: 'collection', 'add-cards': 'collection', scan: 'collection', numbers: 'collection', slab: 'collection', import: 'collection', precons: 'collection' };
 export const tabOf = (page) => PART_OF[page] || page;

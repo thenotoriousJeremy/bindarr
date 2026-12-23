@@ -58,6 +58,7 @@ const ScanPage = lazyWithReload(() => import('./components/add/ScanPage'));
 const NumberRun = lazyWithReload(() => import('./components/add/NumberRun'));
 const SlabPage = lazyWithReload(() => import('./components/add/SlabPage'));
 const ImportPage = lazyWithReload(() => import('./components/add/ImportPage'));
+const PreconPage = lazyWithReload(() => import('./components/add/PreconPage'));
 const TransferManager = lazyWithReload(() => import('./components/transfers/TransferManager'));
 const Help = lazyWithReload(() => import('./components/help/Help'));
 
@@ -192,7 +193,6 @@ function App() {
   const [focusEntryId, setFocusEntryId] = useState(null);
   const [selectedCardFilter, setSelectedCardFilter] = useState('');
   // A way to add cards picked from the header, for AddCards to open on.
-  const [addLaunch, setAddLaunch] = useState(null);
   // Which page of Help is open (components/help/Help.jsx), or null.
   const [help, setHelp] = useState(null);
   const [transferLaunch, setTransferLaunch] = useState(null);
@@ -257,7 +257,6 @@ function App() {
     setActiveTab('dashboard');
     setMountedTabs(['dashboard']);
     setFocusSet(null);
-    setAddLaunch(null);
     setHelp(null);
     setTransferLaunch(null);
     setTransferHistoryFocus(null);
@@ -316,10 +315,8 @@ function App() {
       goTab('numbers');
       return;
     }
-    setAddLaunch({ way });
-    goTab('add-cards');
+    if (way === 'precon') goTab('precons');
   });
-  const clearAddLaunch = useCallback(() => setAddLaunch(null), []);
   const scanNav = useStableHandlers({
     leave: () => leaveFor('collection'),
     done: () => goTab('collection'),
@@ -792,7 +789,7 @@ function App() {
       case 'dashboard':
         return <Dashboard active={active} statsTrigger={statsTrigger} onNavigate={goTab} onOpenSet={openSet} setSelectedLocationId={setSelectedLocationId} setFocusEntryId={setFocusEntryId} onUpdate={triggerRefresh} showToast={showToast} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'add-cards':
-        return <AddCards onAddSuccess={triggerRefresh} onDataChanged={handleDataChanged} showToast={showToast} setActiveTab={goTab} addLaunch={addLaunch} onAddLaunchHandled={clearAddLaunch} />;
+        return <AddCards onAddSuccess={triggerRefresh} onDataChanged={handleDataChanged} showToast={showToast} setActiveTab={goTab} />;
       case 'collection':
         return (
           <CollectionList
@@ -861,6 +858,8 @@ function App() {
         return <SlabPage active={active} offline={offline && !deviceMode} onChanged={triggerRefresh} showToast={showToast} onShowCopy={cardNav.showCopy} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'import':
         return <ImportPage active={active} offline={offline && !deviceMode} onChanged={handleDataChanged} showToast={showToast} />;
+      case 'precons':
+        return <PreconPage active={active} offline={offline && !deviceMode} onChanged={handleDataChanged} showToast={showToast} />;
       case 'settings':
         return <Settings active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={handleUpdateUser} showToast={showToast} onLeaveDevice={handleLeaveDevice} onDataChanged={handleDataChanged} />;
       case 'admin':

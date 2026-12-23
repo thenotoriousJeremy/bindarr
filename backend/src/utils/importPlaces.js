@@ -63,12 +63,20 @@ async function make(userId, name, copies) {
   const type = said || (/binder|album/i.test(name) || items.some(item => /^page\b/i.test(item.place_page || '')) ? 'Binder' : 'Box');
   const { count, capacity } = defaultCompartmentPlan(type);
   const games = new Set(copies.map(c => c.entry.game));
+  return newContainer(userId, {
+    name, type, game: games.size === 1 ? [...games][0] : 'any',
+    count: Math.max(count, Math.ceil(copies.length / capacity)), capacity,
+  });
+}
+
+// A container that keeps its cards in the order they go in, inside the caller's transaction.
+async function newContainer(userId, { name, type, game, count, capacity }) {
   const { lastID } = await db.run(
     `INSERT INTO locations (name, type, sort_order, foil_sorting, rule_type, game, user_id)
      VALUES (?, ?, 'custom', 'normals_first', 'any', ?, ?)`,
-    [name, type, games.size === 1 ? [...games][0] : 'any', userId]
+    [name, type, game, userId]
   );
-  await db.createCompartments(lastID, Math.min(MAX_COMPARTMENTS, Math.max(count, Math.ceil(copies.length / capacity))), capacity);
+  await db.createCompartments(lastID, Math.min(MAX_COMPARTMENTS, count), capacity);
   return lastID;
 }
 
@@ -121,4 +129,4 @@ async function placeImport(userId, copies, { place, makePlaces = false }) {
   return out;
 }
 
-module.exports = { placeNamed, placesNamed, placeImport, MAKE_MAX };
+module.exports = { placeNamed, placesNamed, placeImport, newContainer, MAKE_MAX };

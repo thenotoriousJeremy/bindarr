@@ -155,3 +155,14 @@ test('what became of a list, with the way back', async () => {
   assert.equal(draw({ ...answer, count: 0, wishlisted: 2, batch_id: null }), '2 cards went on your Wishlist. All my cards', 'a wanted card is no copy to take back');
   assert.equal(draw({ undone: 8 }), 'Import undone: 8 copies removed.');
 });
+
+// A ready-made deck (components/add/PreconPage.jsx): what became of it. What is asked
+// before that comes with the server's answers, which no render test waits for.
+test('what became of a ready-made deck', async () => {
+  const { default: PreconDone } = await load('/src/components/add/PreconDone.jsx');
+  const draw = (done) => plain(render(PreconDone, { done, busy: false, onUndo: noop, onOpen: noop, onSeeAll: noop }));
+  const done = { name: 'Death Toll', added: 7, unplaced: 1, place: { id: 3, name: 'Death Toll' }, deck: { id: 9, name: 'Death Toll' }, batch_id: 'b', unresolved: [{ name: 'Demonic Covenant', set: 'DSC', number: '19', count: 1, board: 'mainBoard' }] };
+  assert.match(draw(done), /^Death Toll is in Added 7 cards to your collection\. 1 card did not fit .* deck box of their own\. 1 card could not be found .*: 1 Demonic Covenant \(DSC 19\) Undo Open the deck$/);
+  assert.match(draw({ ...done, deck: null }), /Undo All my cards$/, 'no deck to open');
+  assert.equal(draw({ undone: true, name: 'Death Toll' }), 'Death Toll was taken out again');
+});

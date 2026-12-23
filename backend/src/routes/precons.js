@@ -3,9 +3,13 @@
 // GET  /api/precons?q=&type=&set=&limit=   the deck index, filtered; `type` takes
 //                                          any MTGJSON deck type, or 'secret-lair'
 // GET  /api/precons/deck?file=<fileName>   one deck's card list, for a preview
-// POST /api/precons/import                 { file, mode, location_id?, deck_name? }
+// GET  /api/precons/worth?file=<fileName>  what it is worth today, and how many of its
+//                                          cards the user has. Apart, because it may
+//                                          have to look every card up first.
+// POST /api/precons/import                 { file, mode, location_id?, deck_box?, deck_name? }
 //      mode 'collection' adds every copy to the collection (optionally filed into
-//      a storage location), 'deck' builds a deck from it, 'both' does both.
+//      a storage location, or with deck_box into a new deck box), 'deck' builds a
+//      deck from it, 'both' does both. The copies are one history batch, batch_id.
 //
 // Cards are resolved by their Scryfall id through scryfallApi — the same bulk
 // identifier lookup the ManaBox import uses, 75 cards a request — and cached like
@@ -16,10 +20,15 @@ const db = require('../db');
 const mtgjsonApi = require('../mtgjsonApi');
 const scryfallApi = require('../scryfallApi');
 const languages = require('../utils/languages');
-const { importLimiter } = require('../middleware/auth');
+const { importLimiter, searchLimiter } = require('../middleware/auth');
 const { placeCopies } = require('../utils/collectionHelpers');
 const { rebalanceCompartments } = require('../utils/compartmentSort');
 const { route } = require('../utils/route');
+const { copyValue, valuationOf } = require('../utils/priceHelpers');
+const { defaultPricePaid } = require('../utils/importPipeline');
+const { newContainer } = require('../utils/importPlaces');
+const { newBatchId, recordEvents } = require('../utils/collectionHistory');
+const { fold } = require('../../../shared/cardFind.mjs');
 
 const router = express.Router();
 
@@ -37,12 +46,17 @@ const FILE_NAME = /^[\p{L}\p{N}_-]{1,200}$/u;
 const SCRYFALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function filterDecks(list, { q = '', type = '', set = '', limit = 100 } = {}) {
-  const term = String(q).trim().toLowerCase();
+  // Every word, in the deck's name or its set's: "ixalan", "caverns blood", "dandan".
+  const words = fold(q).split(/\s+/).filter(Boolean);
+  const fits = (d) => {
+    const text = fold(`${d.name} ${d.set_name || ''}`);
+    return words.every(w => text.includes(w) || d.code.toLowerCase() === w);
+  };
   const code = String(set).trim().toUpperCase();
   const out = (list || []).filter(d =>
     (!type || (type === SECRET_LAIR ? isSecretLair(d) : d.type === type))
     && (!code || d.code === code)
-    && (!term || d.name.toLowerCase().includes(term) || d.code.toLowerCase() === term));
+    && fits(d));
   // Newest first: the deck someone just opened is the one they are looking for.
   out.sort((a, b) => String(b.releaseDate || '').localeCompare(String(a.releaseDate || '')) || a.name.localeCompare(b.name));
   return { total: out.length, decks: out.slice(0, limit) };
@@ -55,6 +69,40 @@ function typeCounts(list) {
     { type: SECRET_LAIR, count: (list || []).filter(isSecretLair).length },
     ...[...counts].map(([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count || a.type.localeCompare(b.type)),
   ];
+}
+
+// Code -> name of Magic's sets, as far as they were ever listed.
+async function setNames() {
+  const rows = await db.all(`SELECT id, name FROM sets WHERE game = 'mtg'`);
+  return new Map(rows.map(r => [r.id.replace(/^mtg-/, '').toUpperCase(), r.name]));
+}
+
+// How many copies are creatures, lands and the rest, or null where the file doesn't say.
+function kindsOf(entries) {
+  const kinds = { creatures: 0, spells: 0, lands: 0 };
+  for (const e of entries) {
+    if (!e.types) return null;
+    kinds[e.types.includes('Land') ? 'lands' : e.types.includes('Creature') ? 'creatures' : 'spells'] += e.count;
+  }
+  return kinds;
+}
+
+// The card a deck is shown by: its commander, else the first that is no basic land.
+const BASICS = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'wastes']);
+const isBasic = (name) => BASICS.has(String(name).toLowerCase().replace(/^snow-covered /, ''));
+function coverOf(entries) {
+  const e = entries.find(x => x.scryfallId && SCRYFALL_ID.test(x.scryfallId) && !isBasic(x.name));
+  if (!e) return null;
+  const id = e.scryfallId.toLowerCase();
+  return { id: `mtg-${id}`, name: e.name, game: 'mtg', image_url: `https://cards.scryfall.io/normal/front/${id[0]}/${id[1]}/${id}.jpg` };
+}
+
+const printingOf = (e) => (e.isEtched ? 'Etched' : e.isFoil ? 'Holofoil' : 'Normal');
+
+// The cached cards of these ids, by id.
+async function cardsById(ids) {
+  const rows = await db.all(`SELECT * FROM card_cache WHERE id IN (SELECT value FROM json_each(?))`, [JSON.stringify([...new Set(ids)])]);
+  return new Map(rows.map(r => [r.id, r]));
 }
 
 // Every card a deck imports, one entry per board line.
@@ -73,7 +121,8 @@ router.get('/', async (req, res) => {
   try {
     const { decks, meta } = await mtgjsonApi.listDecks();
     const limit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 100));
-    const { total, decks: page } = filterDecks(decks, {
+    const names = await setNames();
+    const { total, decks: page } = filterDecks(decks.map(d => ({ ...d, set_name: names.get(d.code) || null })), {
       q: req.query.q || '', type: req.query.type || '', set: req.query.set || '', limit,
     });
     res.json({ total, decks: page, types: typeCounts(decks), version: (meta && meta.version) || null });
@@ -90,7 +139,10 @@ router.get('/deck', async (req, res) => {
     const deck = await mtgjsonApi.getDeck(file);
     if (!deck) return res.status(404).json({ error: 'MTGJSON lists no such deck.' });
     const entries = deckEntries(deck);
-    res.json({ ...deck, copies: entries.reduce((n, e) => n + e.count, 0) });
+    res.json({
+      ...deck, set_name: (await setNames()).get(deck.code) || null, copies: entries.reduce((n, e) => n + e.count, 0),
+      kinds: kindsOf(entries), cover: coverOf(entries),
+    });
   } catch (error) {
     console.error(`Loading MTGJSON deck ${file} failed:`, error.message);
     upstreamError(res, 'this deck');
@@ -138,13 +190,49 @@ async function resolveEntries(entries) {
   return out;
 }
 
+router.get('/worth', searchLimiter, route('Failed to value this deck', async (req, res) => {
+  const file = String(req.query.file || '');
+  if (!FILE_NAME.test(file)) return res.status(400).json({ error: 'A precon file name is required.' });
+  let deck;
+  try {
+    deck = await mtgjsonApi.getDeck(file);
+  } catch (error) {
+    console.error(`Loading MTGJSON deck ${file} failed:`, error.message);
+    return upstreamError(res, 'this deck');
+  }
+  if (!deck) return res.status(404).json({ error: 'MTGJSON lists no such deck.' });
+  const entries = deckEntries(deck);
+  const resolved = await resolveEntries(entries);
+  const cards = await cardsById([...resolved.values()]);
+  const valuation = valuationOf(req.user);
+  let worth = 0;
+  let unpriced = 0;
+  for (const e of entries) {
+    const card = cards.get(resolved.get(e));
+    const value = card ? copyValue({ ...card, printing: printingOf(e), condition: 'Near Mint', market_value: null }, valuation) || 0 : 0;
+    worth += value * e.count;
+    if (!value) unpriced += e.count;
+  }
+  // By name: another printing of a card is that card. Basic lands say nothing.
+  const names = [...new Set(entries.filter(e => !isBasic(e.name)).map(e => e.name.toLowerCase()))];
+  const { n } = await db.get(
+    `SELECT COUNT(DISTINCT LOWER(cc.name)) AS n FROM collection c JOIN card_cache cc ON cc.id = c.card_id
+      WHERE c.user_id = ? AND c.list_type = 'collection' AND cc.game = 'mtg'
+        AND LOWER(cc.name) IN (SELECT value FROM json_each(?))`,
+    [req.user.id, JSON.stringify(names)]
+  );
+  res.json({ worth: worth ? Math.round(worth * 100) / 100 : null, currency: 'USD', unpriced, have: n });
+}));
+
 router.post('/import', importLimiter, route('Precon import failed', async (req, res) => {
-  const { file, mode = 'collection', location_id: locationId = null, deck_name: deckName = '' } = req.body || {};
+  const { file, mode = 'collection', deck_box: deckBox = false, deck_name: deckName = '' } = req.body || {};
   if (!['collection', 'deck', 'both'].includes(mode)) {
     return res.status(400).json({ error: "mode must be 'collection', 'deck' or 'both'." });
   }
   if (!FILE_NAME.test(String(file || ''))) return res.status(400).json({ error: 'A precon file name is required.' });
   const toCollection = mode !== 'deck';
+  const boxed = toCollection && deckBox === true;
+  let locationId = (!boxed && req.body.location_id) || null;
   const toDeck = mode !== 'collection';
 
   if (toCollection && locationId) {
@@ -180,6 +268,10 @@ router.post('/import', importLimiter, route('Precon import failed', async (req, 
   let added = 0;
   let unplaced = 0;
   let deckId = null;
+  let place = null;
+  const batchId = newBatchId();
+  const cards = await cardsById([...resolved.values()]);
+  const valuation = valuationOf(req.user);
   const name = String(deckName || '').trim().slice(0, 100) || deck.name;
   await db.withTransaction(async () => {
     if (toCollection) {
@@ -189,25 +281,40 @@ router.post('/import', importLimiter, route('Precon import failed', async (req, 
       for (const e of entries) {
         const cardId = resolved.get(e);
         if (!cardId) continue;
-        const printing = e.isFoil || e.isEtched ? 'Holofoil' : 'Normal';
+        const printing = printingOf(e);
         const language = languages.toName(e.language);
-        for (let i = 0; i < e.count; i++) copies.push({ card_id: cardId, printing, language });
+        // Its day's value, as for any copy added without a price.
+        const paid = defaultPricePaid(req.user, cards.get(cardId) || {}, { printing, condition: 'Near Mint' }, valuation);
+        for (let i = 0; i < e.count; i++) copies.push({ card_id: cardId, printing, language, paid });
       }
+      if (boxed) {
+        locationId = await newContainer(req.user.id, { name, type: 'Deck Box', game: 'mtg', count: 1, capacity: Math.max(60, copies.length) });
+        place = { id: locationId, name };
+      }
+      const events = [];
       const { placements, plan } = await placeCopies({ locationId, userId: req.user.id, copies });
       for (let i = 0; i < copies.length; i++) {
         const spot = placements[i];
         const compartmentId = spot.compartment_id || null;
         if (locationId && !compartmentId) unplaced++;
-        await db.run(
+        const { lastID } = await db.run(
           `INSERT INTO collection
              (card_id, user_id, quantity, condition, printing, language, purchase_price,
               location_id, compartment_id, position, list_type, game)
-           VALUES (?, ?, 1, 'Near Mint', ?, ?, 0, ?, ?, ?, 'collection', 'mtg')`,
-          [copies[i].card_id, req.user.id, copies[i].printing, copies[i].language,
+           VALUES (?, ?, 1, 'Near Mint', ?, ?, ?, ?, ?, ?, 'collection', 'mtg')`,
+          [copies[i].card_id, req.user.id, copies[i].printing, copies[i].language, copies[i].paid,
             compartmentId ? (spot.location_id || locationId) : null, compartmentId, compartmentId ? spot.position : 0]
         );
+        events.push({
+          entry_id: lastID, card_id: copies[i].card_id, event: 'added',
+          changes: {
+            created: [null, true], printing: [null, copies[i].printing], condition: [null, 'Near Mint'], purchase_price: [null, copies[i].paid],
+            ...(place ? { made_place: [null, place.id] } : {}),
+          },
+        });
         added++;
       }
+      await recordEvents(req.user.id, events, { batchId });
       // Each compartment is renumbered by its own container's order: one a copy
       // overflowed into used to be re-sorted by the scheme of the container the
       // import was filed to.
@@ -250,6 +357,8 @@ router.post('/import', importLimiter, route('Precon import failed', async (req, 
     added,
     unplaced,
     deck: deckId ? { id: deckId, name } : null,
+    place,
+    batch_id: added ? batchId : null,
     unresolved,
     message: `Imported ${deck.name}.${skipped}`,
   });

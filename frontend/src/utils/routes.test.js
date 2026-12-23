@@ -60,6 +60,10 @@ test('a run of numbers is typed against a set, addressed as on the Sets page', (
   assert.equal(parseRoute('/scan/pokemon'), null);
   assert.deepEqual(parseRoute('/slab'), { tab: 'slab', param: null });
   assert.deepEqual(parseRoute('/import'), { tab: 'import', param: null });
+  assert.deepEqual(parseRoute('/precons'), { tab: 'precons', param: null });
+  const deck = routePath('precons', 'DandânDeck_SLD');
+  assert.deepEqual(parseRoute(deck), { tab: 'precons', param: 'DandânDeck_SLD' });
+  assert.equal(parseRoute('/precons/a%2Fb'), null);
 });
 
 test('a search keeps its line in the query string', () => {

@@ -3,7 +3,7 @@ import { currentPath, forgetSubViews, navigate, navigateUp } from './router.js';
 import { parseFindParam, parseRoute, routePath } from './routes.js';
 
 // What is open in these tabs is of one game, but for a list or a container of any.
-const OF_ONE_GAME = ['sets', 'deckbuilder', 'lists', 'storage', 'find', 'numbers'];
+const OF_ONE_GAME = ['sets', 'deckbuilder', 'lists', 'storage', 'find', 'numbers', 'precons'];
 const CAN_BE_OF_ANY = ['lists', 'storage'];
 export const forgetOpened = () => forgetSubViews(OF_ONE_GAME);
 

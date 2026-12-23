@@ -1035,6 +1035,7 @@ module.exports = {
   importedBefore,
   looseChosen,
   completeCards,
+  defaultPricePaid,
   readImportFile,
   normalizeItem,
   statedCopies,
