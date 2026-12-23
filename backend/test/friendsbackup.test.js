@@ -232,6 +232,24 @@ async function testWhatAFileCannotDo() {
   assert.strictEqual((await profileOf(eve)).public_key, kept.public_key);
   assert.strictEqual((await linkOf(eve, dora)).status, 'friends');
 
+  // On only because everybody's is: the file's friends come, whoever added it meanwhile, and
+  // without any in the file it stays on.
+  const given = { it: gamma, id: await user(gamma, 'given'), name: 'given' };
+  await gamma.profile.turnOn(given.id, 'given', { byServer: true });
+  const alone = structuredClone(file);
+  const lone = gamma.keys.newKeys();
+  Object.assign(alone.data.friends.profile, { public_key: lone.publicKey, secret_key: lone.secretKey });
+  alone.data.friends.links = [];
+  await restore(given, alone);
+  let now = await profileOf(given);
+  assert.deepStrictEqual([now.public_key, now.enabled, now.by_server], [lone.publicKey, 1, 1]);
+  await gamma.people.ask(dora.id, given.id);
+  assert.strictEqual((await restore(given, file)).friends, 1);
+  now = await profileOf(given);
+  assert.deepStrictEqual([now.enabled, now.by_server], [0, 0], 'its owner says from where it goes on');
+  assert.strictEqual(await linkOf(dora, given), undefined);
+  await gamma.db.run(`DELETE FROM users WHERE id = ?`, [given.id]);
+
   // Turned on but never used: the file's friends are the better ones.
   const unused = await person(gamma, 'unused');
   assert.strictEqual((await restore(unused, file)).friends, 1);

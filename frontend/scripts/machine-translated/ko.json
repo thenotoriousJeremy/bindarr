@@ -3072,7 +3072,7 @@
   "friends.intro.here": "357748e6:edb58804",
   "friends.addedYou": "29c241de:3033e606",
   "friends.keep": "1aacb54c:565339bc",
-  "friends.nobodyHere": "00c541ae:8b0d6c6c",
+  "friends.nobodyHere": "ec184c2d:75b356a4",
   "friends.openHere": "f13b458f:53516621",
   "friends.openHereHint": "5a9c3935:1754bb4b",
   "friends.welcome": "01c239ef:19d0d1b5",
@@ -3098,5 +3098,8 @@
   "notify.sendHere": "d1b44e0f:42821f63",
   "notify.eventsWishlist": "0c9f2722:edc279c6",
   "notify.eventsFriends": "78417e71:5e9adc13",
-  "notify.groupsHint": "28a2e9e2:f56ab6d3"
+  "notify.groupsHint": "28a2e9e2:f56ab6d3",
+  "friends.byServer": "41e35038:fda49bbc",
+  "admin.friendsMembers": "d209d89e:f64edec0",
+  "admin.friendsMembersHint": "b44d3258:d3ce80b4"
 }

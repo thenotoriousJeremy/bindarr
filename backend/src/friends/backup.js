@@ -7,7 +7,9 @@
 //
 // It arrives turned off. Friends follow the newest copy of an account (friends/messages.js),
 // so one restored somewhere just to look at it would otherwise take them away from the one
-// its owner uses. Turning Friends on there is what says "from now on, here".
+// its owner uses. Turning Friends on there is what says "from now on, here". Without friends
+// there is nobody to take away, and an account that is on because all of them here are
+// (friends/members.js) stays on.
 'use strict';
 
 const db = require('../db');
@@ -45,7 +47,7 @@ async function dump(userId, now = Date.now()) {
   );
   return {
     profile: {
-      public_key: profile.public_key, secret_key: profile.secret_key, log_id: profile.log_id, name: profile.name,
+      enabled: profile.enabled, public_key: profile.public_key, secret_key: profile.secret_key, log_id: profile.log_id, name: profile.name,
       listed: profile.listed, open_here: profile.open_here, games: gamesOf(profile), share_trades: profile.share_trades,
       ask_over: profile.ask_over, ask_currency: profile.ask_currency, carries: profile.carries, opens: opensOf(profile),
     },
@@ -150,22 +152,30 @@ async function restore(userId, saved, now = Date.now()) {
   // than the file, and some of them may have been removed since on purpose.
   if (own && own.public_key === profile.public_key) return {};
   if (await db.get(`SELECT 1 FROM friend_profiles WHERE public_key = ?`, [profile.public_key])) return {};
+  // An account nobody has chosen anything for (friends/members.js) gives way to the one in
+  // the file. A member who added it knows it by a key that goes now, and can add it again.
+  if (own && own.by_server) {
+    await db.run(`DELETE FROM friend_links WHERE public_key = ? AND status <> 'blocked'`, [own.public_key]);
+  } else if (own && await db.get(`SELECT 1 FROM friend_links WHERE user_id = ? AND status NOT IN ('leaving', 'following')`, [userId])) {
+    return { friends_kept: true };
+  }
   if (own) {
-    if (await db.get(`SELECT 1 FROM friend_links WHERE user_id = ? AND status NOT IN ('leaving', 'following')`, [userId])) return { friends_kept: true };
     await db.run(`DELETE FROM friend_posts WHERE user_id = ?`, [userId]);
     await db.run(`DELETE FROM friend_links WHERE user_id = ?`, [userId]);
     await db.run(`DELETE FROM friend_invites WHERE user_id = ?`, [userId]);
     await db.run(`DELETE FROM friend_profiles WHERE user_id = ?`, [userId]);
   }
+  const stays = !!(own && own.by_server && own.enabled) && profile.enabled !== 0
+    && !(Array.isArray(links) && links.some(link => link && ['asked', 'friends'].includes(link.status)));
   const games = Array.isArray(profile.games) ? JSON.stringify(profile.games.filter(isGame)) : null;
   await db.run(
     `INSERT INTO friend_profiles (user_id, enabled, name, public_key, secret_key, log_id, event_cursor, listed, open_here, games, share_trades,
-                                  ask_over, ask_currency, carries, opens, created_at)
-     VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [userId, cleanName(profile.name) || '?', profile.public_key, profile.secret_key, newLogId(isLogId(profile.log_id) ? profile.log_id : null),
+                                  ask_over, ask_currency, carries, opens, by_server, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [userId, flag(stays), cleanName(profile.name) || '?', profile.public_key, profile.secret_key, newLogId(isLogId(profile.log_id) ? profile.log_id : null),
       await lastEventId(), flag(profile.listed), flag(profile.open_here), games, flag(profile.share_trades), amount(profile.ask_over),
       /^[A-Z]{3}$/.test(String(profile.ask_currency)) ? profile.ask_currency : 'USD', flag(profile.carries),
-      JSON.stringify(opensOf({ opens: JSON.stringify(Array.isArray(profile.opens) ? profile.opens : []) })), now]
+      JSON.stringify(opensOf({ opens: JSON.stringify(Array.isArray(profile.opens) ? profile.opens : []) })), flag(stays), now]
   );
   const friends = await restoreLinks(userId, links, profile.public_key, now);
   const seq = await restoreTrades(userId, trades, await restorePosts(userId, posts, now), now);

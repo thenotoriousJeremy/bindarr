@@ -22,6 +22,7 @@ const REGISTRATION_ENABLED = process.env.ALLOW_REGISTRATION === 'true';
 // the phone app can tell it is talking to an older server than it was built for.
 const APP_VERSION = require('../../package.json').version;
 const { route } = require('../utils/route');
+const { meetQuietly } = require('../friends/members');
 
 // --- Claiming a fresh install -------------------------------------------------
 //
@@ -325,6 +326,7 @@ router.get('/oidc/callback', authLimiter, async (req, res) => {
         `, [finalUsername, lockedHash, role, shareToken, 0, sub]);
 
         await db.seedStarterLocations(result.lastID);
+        await meetQuietly();
         user = await db.get(`SELECT * FROM users WHERE id = ?`, [result.lastID]);
       } else {
         return frontendRedirect({ oidc_error: 'no_account' });
@@ -532,6 +534,7 @@ router.post('/register', authLimiter, route('Failed to register', async (req, re
   `, [cleanUsername, passwordHash, 'member', shareToken, 0]);
   // A binder and a box to put the first card in, as every new account gets.
   await db.seedStarterLocations(result.lastID);
+  await meetQuietly();
 
   const token = await generateSession(result.lastID);
 

@@ -592,8 +592,52 @@ async function testQueriesUseTheirIndexes() {
   }
 }
 
-// An account that has not turned Friends on is never looked at.
+// On a server with several members, all of them are there to add without having done anything,
+// and each of them, or an admin for everybody, can turn that off.
+async function testMembersFindEachOther() {
+  const own = await net.server('members', { address: null });
+  const members = require('../src/friends/members');   // of the server loaded last
+  const { db, people: folk, profile, composer } = own;
+  const state = async (id) => { const p = await profile.profileOf(id); return p ? [p.enabled, p.by_server] : null; };
+  const admins = (value) => db.run(`UPDATE app_settings SET friends_members = ? WHERE id = 1`, [value]).then(members.meet);
+
+  const [kim] = [await user(own, 'kim')];
+  await members.meet();
+  assert.strictEqual(await state(kim), null, 'alone, there is nobody to find');
+  await add(own, kim, await card(own, 'Before'));
+  const [lee, max, off] = [await user(own, 'lee@example.com'), await user(own, 'max'), await user(own, 'off')];
+  await turnOn(own, off, 'Off');
+  await profile.turnOff(off);
+  await members.meet();
+  assert.deepStrictEqual([await state(kim), await state(lee), await state(max)], [[1, 1], [1, 1], [1, 1]]);
+  assert.deepStrictEqual(await state(off), [0, 0], 'whoever turned it off stays off');
+  assert.deepStrictEqual((await folk.directory(kim)).map(p => [p.name, p.open]), [['lee', 1], ['max', 1]], 'no address of anybody\'s is shown');
+  assert.strictEqual((await folk.ask(kim, lee)).status, 'friends');
+  await composer.compose(kim, { finish: true });
+  assert.deepStrictEqual(await reads(own, lee), [], 'nothing from before is posted');
+  await add(own, kim, await card(own, 'After'));
+  await composer.compose(kim, { finish: true });
+  assert.deepStrictEqual(await reads(own, lee), ['kim added 1: After']);
+
+  // The admin's switch: off again for who has not used it, and nobody is listed or added.
+  await profile.save(kim, { by_server: 0 });
+  await admins(0);
+  assert.deepStrictEqual([await state(kim), await state(lee), await state(max)], [[1, 0], [1, 1], [0, 1]], 'a friend made is a friend kept');
+  assert.deepStrictEqual(await folk.directory(kim), []);
+  await assert.rejects(folk.ask(kim, max), /does not have Friends on/);
+  const nia = await user(own, 'nia');
+  await members.meet();
+  assert.strictEqual(await state(nia), null);
+  await profile.save(max, { name: 'Maxine' });
+  await admins(1);
+  assert.deepStrictEqual([await state(max), await state(nia), await state(off)], [[1, 1], [1, 1], [0, 0]]);
+  assert.deepStrictEqual((await folk.directory(kim)).map(p => p.name), ['Maxine', 'nia'], 'under the name they had');
+  await Promise.all([members.meet(), members.meet()]);
+}
+
+// An account that does not have Friends on is never looked at.
 async function testNobodyElsePaysForIt() {
+  await it.db.run(`UPDATE app_settings SET friends_members = 0 WHERE id = 1`);
   const zoe = await user(it, 'zoe');
   const watch = require('../src/friends/watch');
   let told = 0;
@@ -614,6 +658,6 @@ async function testNobodyElsePaysForIt() {
     testFriendRequests, testAddedWithoutAsking, testASittingIsOnePost, testAPostSaysNothingPrivate, testWhatIsNeverPosted, testNothingFromBeforeTurningItOn,
     testAPostFollowsItsCopies, testAnUndoneAddTakesThePostBack, testAskingBeforeADearCard, testTheLimitIsInItsOwnCurrency,
     testDraftsAndDeleting, testWishlistMatches, testReactions, testNewReactionsAreNews, testMuteHideReportBlockRemove, testOneAccountCannotTouchAnothers,
-    testDeletingAnAccountTakesItsFriendsDataWithIt, testPagesAndPurge, testQueriesUseTheirIndexes, testNobodyElsePaysForIt,
+    testDeletingAnAccountTakesItsFriendsDataWithIt, testPagesAndPurge, testQueriesUseTheirIndexes, testNobodyElsePaysForIt, testMembersFindEachOther,
   ]);
 })();

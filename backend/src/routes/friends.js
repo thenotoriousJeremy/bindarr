@@ -16,6 +16,7 @@ const { mine, visit } = require('../friends/visit');
 const sync = require('../friends/sync');
 const { mode, ownAddress } = require('../friends/address');
 const { cleanName, cleanText } = require('../friends/cards');
+const { membersMeet } = require('../friends/members');
 const follow = require('../friends/follow');
 const { changed, ownLink } = require('../friends/links');
 const { answersAt } = require('../friends/transport');
@@ -66,7 +67,7 @@ router.use((req, res, next) => {
 });
 
 const settingsOf = (profile) => ({
-  enabled: !!profile.enabled, name: profile.name, listed: !!profile.listed, open_here: !!profile.open_here, games: profiles.gamesOf(profile),
+  enabled: !!profile.enabled, name: profile.name, listed: !!profile.listed, open_here: !!profile.open_here, by_server: !!profile.by_server, games: profiles.gamesOf(profile),
   share_trades: !!profile.share_trades, ask_over: profile.ask_over, ask_currency: profile.ask_currency, carries: !!profile.carries,
   opens: shelf.opensOf(profile),
 });
@@ -87,7 +88,7 @@ async function overview(userId) {
     await db.get(`SELECT COUNT(*) AS open FROM friend_invites WHERE user_id = ? AND expires_at > ?`, [userId, Date.now()]),
   ];
   return {
-    mode: mode(), address, profile: settingsOf(profile), friends, waiting, invites: invites.open, follow: await follow.state(userId),
+    mode: mode(), address, members: await membersMeet(), profile: settingsOf(profile), friends, waiting, invites: invites.open, follow: await follow.state(userId),
     ...(profile.carries ? { holding: await mail.holding(userId) } : {}),
   };
 }
@@ -142,7 +143,8 @@ router.put('/profile', route(async (req) => {
   } else if (!before) {
     throw new Refused('Turn on Friends first.', 409, 'friends_off');
   }
-  await profiles.save(userId, changes);
+  // Whatever was chosen, its owner knows about it now, and it is theirs to decide.
+  await profiles.save(userId, { ...changes, by_server: 0 });
   if (body.enabled === false && on) await profiles.turnOff(userId);
   if (body.enabled !== undefined) changed(userId);
   return overview(userId);
