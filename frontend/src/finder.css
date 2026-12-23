@@ -186,6 +186,10 @@
   cursor: pointer;
 }
 
+.finder-link > svg {
+  vertical-align: -0.2em;
+}
+
 .finder-chips {
   display: flex;
   align-items: center;

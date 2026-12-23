@@ -1,17 +1,19 @@
-import { useDeferredValue, useMemo } from 'react';
-import { AlertTriangle, X } from 'lucide-react';
+import { useDeferredValue, useMemo, useState } from 'react';
+import { AlertTriangle, SlidersHorizontal, X } from 'lucide-react';
 import { getFoilOverlayClass, getPrintingBadgeLabel, getPrintingBadgeStyle } from '../../utils/cardPrinting';
-import { conditionLabel, printingLabel } from '../../utils/cardOptions';
 import { getCardRarityBorder, getRarityBadgeLabel, getRarityBadgeStyle } from '../../utils/cardRarity';
 import { sortCardsByOrder } from '../../utils/cardSort';
 import { LEGACY_GAME } from '../../utils/games';
 import { useMixedGames } from '../../utils/mixedGames';
 import { useT } from '../../utils/i18n';
-import { cardLocationLabel, gradeText, itemCollator, itemKey, itemLabel, matchesItemFilters } from '../../utils/transferView';
+import { itemDetails, worthOf } from '../../utils/tradeView';
+import { useFx } from '../../utils/useFx';
+import { cardLocationLabel, itemCollator, itemKey, itemLabel, matchesItemFilters } from '../../utils/transferView';
 import CardImage from '../CardImage';
 import MixedBar from '../MixedBar';
 import TransferField from './TransferField';
 import VirtualRows from './VirtualRows';
+import { TradeLine } from './parts';
 
 const SORT_CRITERIA = {
   'name-asc': [{ by: 'name', dir: 'asc' }],
@@ -79,70 +81,6 @@ function ItemThumb({ item }) {
   );
 }
 
-function SelectedStrip({ items, selected, isRequest, onPick, onShowDetails }) {
-  const { t } = useT();
-  return (
-    <div className="glass-panel" style={{ padding: '0.65rem' }}>
-      <div style={{ color: 'var(--text-strong)', fontSize: '0.82rem', fontWeight: 700, marginBottom: '0.45rem' }}>
-        {t('transfer.selectedItems')}
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '0.4rem', maxHeight: '10rem', overflowY: 'auto' }}>
-        {items.map((item) => {
-          const key = itemKey(item);
-          const label = itemLabel(item) || t('transfer.unknownItem');
-          const details = item.type === 'card'
-            ? [
-              item.set_name,
-              item.number && `#${item.number}`,
-              item.printing && item.printing !== 'Normal' && printingLabel(t, item.printing, item.game),
-              !isRequest && cardLocationLabel(item, t),
-            ].filter(Boolean).join(' · ')
-            : [item.sealed_type, item.origin_product_name].filter(Boolean).join(' · ');
-          return (
-            <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0, padding: '0.35rem', borderRadius: 'var(--radius-sm)', background: 'var(--surface-2)' }}>
-              <button
-                type="button"
-                aria-label={t('transfer.viewDetails', { item: label })}
-                onClick={() => onShowDetails(item)}
-                style={{ ...plainButton, position: 'relative', width: '2.5rem', height: '3.5rem', flex: '0 0 auto', overflow: 'hidden', borderRadius: 'var(--radius-sm)', background: 'var(--bg-secondary)' }}
-              >
-                {item.type === 'card'
-                  ? <CardImage card={item} alt="" loading="lazy" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  : item.image_url
-                    ? <img src={item.image_url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-                    : null}
-              </button>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <button
-                  type="button"
-                  aria-label={t('transfer.viewDetails', { item: label })}
-                  onClick={() => onShowDetails(item)}
-                  style={{ ...plainButton, ...ellipsis, display: 'block', width: '100%', color: 'var(--text-strong)', fontSize: '0.78rem', fontWeight: 700 }}
-                >
-                  {t('transfer.quantityTimes', { count: selected[key]?.quantity || 1, item: label })}
-                </button>
-                <span style={{ ...ellipsis, display: 'block', color: 'var(--text-secondary)', fontSize: '0.7rem' }}>
-                  {details || t('transfer.allItems')}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="btn btn-secondary btn-icon-only"
-                aria-label={t('transfer.removeSelected', { item: label })}
-                title={t('transfer.removeSelected', { item: label })}
-                onClick={() => onPick(item, false)}
-                style={{ width: '1.8rem', height: '1.8rem', padding: 0, flex: '0 0 auto' }}
-              >
-                <X size={13} />
-              </button>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 // One side of a proposal: your own items to offer, or (isRequest) the other
 // member's items to ask for. Filters belong to the caller, so they survive a
 // switch between the composer's pages.
@@ -157,12 +95,15 @@ export default function ItemPicker({
   isRequest = false,
   locationOptions = [],
   setsList = NO_SETS,
+  searchText,
   emptyText,
   onShowDetails,
   onToggleSealedTrade,
   sealedTradeBusy = false,
 }) {
   const { t } = useT();
+  const { show, currency } = useFx();
+  const [filtering, setFiltering] = useState(filters.type !== 'all' || !!filters.location);
   // Sorted once per inventory and order, not per key press: filtering keeps the
   // order. The list follows the box a render later, so typing never waits on it.
   const sorted = useMemo(() => sortItems(items, filters.sort, t, setsList), [items, filters.sort, t, setsList]);
@@ -176,20 +117,34 @@ export default function ItemPicker({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
       {selectedItems.length > 0 && (
-        <SelectedStrip items={selectedItems} selected={selected} isRequest={isRequest} onPick={onPick} onShowDetails={onShowDetails} />
+        <ul className="trade-chosen" aria-label={t('transfer.selectedItems')}>
+          {selectedItems.map((item) => {
+            const label = itemLabel(item) || t('transfer.unknownItem');
+            return (
+              <TradeLine key={itemKey(item)} item={{ ...item, quantity: selected[itemKey(item)].quantity }}
+                more={[item.type === 'card' && !isRequest && cardLocationLabel(item, t)]} onOpen={() => onShowDetails(item)}>
+                <button type="button" className="finder-tool" aria-label={t('transfer.removeSelected', { item: label })} title={t('transfer.removeSelected', { item: label })} onClick={() => onPick(item, false)}>
+                  <X size={17} aria-hidden="true" />
+                </button>
+              </TradeLine>
+            );
+          })}
+        </ul>
       )}
       {bar && <MixedBar {...bar} sentence="transfer.mixed" />}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.65rem' }}>
-        <TransferField id={`${idPrefix}-search`} label={t('transfer.searchItems')}>
-          <input
-            id={`${idPrefix}-search`}
-            className="input-control"
-            type="search"
-            value={filters.query}
-            placeholder={t('transfer.searchItems')}
-            onChange={event => updateFilter('query', event.target.value)}
-          />
-        </TransferField>
+      <div className="trade-search">
+        <input
+          id={`${idPrefix}-search`}
+          className="input-control"
+          type="search"
+          value={filters.query}
+          placeholder={searchText}
+          aria-label={searchText}
+          onChange={event => updateFilter('query', event.target.value)}
+        />
+        <button type="button" className="finder-chip" aria-expanded={filtering} onClick={() => setFiltering(!filtering)}><SlidersHorizontal size={15} aria-hidden="true" /> {t('trades.filter')}</button>
+      </div>
+      {filtering && <div className="trade-filters">
         <TransferField id={`${idPrefix}-type`} label={t('transfer.filterType')}>
           <select id={`${idPrefix}-type`} className="select-control" value={filters.type} onChange={event => updateFilter('type', event.target.value)}>
             <option value="all">{t('transfer.allItems')}</option>
@@ -215,7 +170,7 @@ export default function ItemPicker({
             {!isRequest && <option value="location-asc">{t('transfer.sortLocation')}</option>}
           </select>
         </TransferField>
-      </div>
+      </div>}
       <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
         {t('transfer.selectedCount', { count: Object.keys(selected).length })}
         {filteredItems.length > 0 && <span role="status">{` · ${t('transfer.shownCount', { count: filteredItems.length })}`}</span>}
@@ -230,7 +185,7 @@ export default function ItemPicker({
           keyOf={itemKey}
           resetKey={applied}
           label={t('transfer.shownCount', { count: filteredItems.length })}
-          columns="repeat(auto-fill, minmax(260px, 1fr))"
+          columns="repeat(auto-fill, minmax(min(260px, 100%), 1fr))"
           gap="0.65rem"
           style={{ maxHeight: '24rem', padding: '0.1rem' }}
           renderItem={(item, index) => {
@@ -238,6 +193,8 @@ export default function ItemPicker({
             const checked = Boolean(selected[key]);
             const label = itemLabel(item);
             const isCard = item.type === 'card';
+            const worth = worthOf(item, currency);
+            const copies = isCard ? Number(item.quantity) || 1 : 1;
             const heldByDeck = isCard ? Number(item.checked_out_qty) || 0 : 0;
             return (
               <article key={key} data-index={index} role="listitem" aria-setsize={filteredItems.length} aria-posinset={index + 1}
@@ -270,27 +227,13 @@ export default function ItemPicker({
                   >
                     {label}
                   </button>
-                  <span style={detailLine}>
-                    {isCard
-                      ? [item.set_name, item.number && `#${item.number}`].filter(Boolean).join(' · ')
-                      : [item.sealed_type, item.origin_product_name && t('transfer.fromProduct', { product: item.origin_product_name })].filter(Boolean).join(' · ')}
-                  </span>
                   {/* Wraps: a condition cut off at "Moderately…" is no use in a trade. */}
-                  {isCard && (
-                    <span style={{ ...detailLine, whiteSpace: 'normal' }}>
-                      {[
-                        item.printing && `${t('transfer.printing')}: ${printingLabel(t, item.printing, item.game)}`,
-                        gradeText(item) || (item.condition && conditionLabel(t, item.condition)),
-                        item.language,
-                      ].filter(Boolean).join(' · ')}
-                    </span>
-                  )}
-                  {isCard && !isRequest && (
-                    <span style={detailLine}>{t('transfer.location')}: {cardLocationLabel(item, t)}</span>
-                  )}
-                  {isCard && (
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                      {t('transfer.availableQuantity', { count: Number(item.quantity) || 1 })}
+                  <span style={{ ...detailLine, whiteSpace: 'normal' }}>
+                    {[...itemDetails(t, item), isCard && !isRequest && cardLocationLabel(item, t)].filter(Boolean).join(' · ')}
+                  </span>
+                  {(worth || copies > 1) && (
+                    <span style={{ color: 'var(--text-primary)', fontSize: '0.85rem' }}>
+                      {[worth && show(worth.amount, worth.currency).text, copies > 1 && t('transfer.availableQuantity', { count: copies })].filter(Boolean).join(' · ')}
                     </span>
                   )}
                   {heldByDeck > 0 && !isRequest && (
@@ -298,14 +241,14 @@ export default function ItemPicker({
                       <AlertTriangle size={12} aria-hidden="true" /> {t('transfer.heldByDeck', { count: heldByDeck })}
                     </span>
                   )}
-                  {isCard && checked && (
+                  {copies > 1 && checked && (
                     <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
                       {t('transfer.quantity')}
                       <input
                         type="number"
                         className="input-control"
                         min="1"
-                        max={Number(item.quantity) || 1}
+                        max={copies}
                         value={selected[key].quantity}
                         onChange={event => onQuantity(item, event.target.value)}
                         style={{ width: '4.5rem', padding: '0.45rem 0.55rem' }}

@@ -1,5 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import { ArrowLeftRight, Newspaper, SlidersHorizontal, UserPlus, Users } from 'lucide-react';
+import { setTabParam, useTabParam } from '../../utils/router';
 import { useApi } from '../../utils/useApi';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
@@ -34,7 +35,9 @@ function Friends({ active = true, user, onUpdate, showToast }) {
   const { t } = useT();
   const { news, unread, held, requests, reactions, trades } = useFriendsStatus();
   const { data, error, refetch, mutate } = useApi('/api/friends', undefined, { enabled: active, deps: [news] });
-  const [view, setView] = useState('feed');
+  // Which view is part of the address (/friends/trades), so Trades can lead to one.
+  const view = useTabParam('friends') || 'feed';
+  const setView = (key) => setTabParam('friends', key === 'feed' ? null : key);
   const [who, setWho] = useState('');         // whose posts the feed shows
   const [visiting, setVisiting] = useState(null);   // { friend, tab, box } of the friend whose page is open
   const [trading, setTrading] = useState(null);     // what TradeDialog is open with

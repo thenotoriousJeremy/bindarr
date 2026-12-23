@@ -55,76 +55,92 @@ before(async () => { renderer = await startRenderer(); });
 after(async () => { await renderer?.close(); });
 
 test('the Trades area renders with trading on, off and on a phone', async () => {
-  const { default: TransferManager } = await load('/src/components/transfers/TransferManager.jsx');
-  const on = render(TransferManager, { user: ME, showToast: noop, onUpdateUser: noop, deviceMode: false });
-  assert.match(on, /id="transfer-tab-new"/);
-  assert.match(on, /id="transfer-tab-offers"/);
-  assert.match(on, /id="transfer-tab-history"/);
+  const { default: TradesPage } = await load('/src/components/transfers/TradesPage.jsx');
+  const props = { user: ME, showToast: noop, onUpdateUser: noop, deviceMode: false };
+  const on = render(TradesPage, props);
+  for (const name of ['Open', 'Finished', 'Sales', 'New trade']) assert.ok(buttons(on).includes(name), name);
   assert.doesNotMatch(on, /Turn on trade offers/);
-  assert.match(on, /Record a past trade/);
-
   for (const flag of [false, 0]) {
-    const off = render(TransferManager, { user: { ...ME, trades_enabled: flag }, showToast: noop, onUpdateUser: noop, deviceMode: false });
+    const off = render(TradesPage, { ...props, user: { ...ME, trades_enabled: flag } });
     assert.match(off, /Trading with other members is off/);
-    assert.match(off, /<button[^>]*>Turn on trade offers<\/button>/);
-    assert.doesNotMatch(off, /Record a past trade/, 'recording a trade with a member needs trading on');
-    assert.match(off, /id="transfer-tab-offers"/, 'offers stay readable');
+    assert.ok(buttons(off).includes('Turn on trade offers'));
   }
-  assert.doesNotMatch(render(TransferManager, { user: { ...ME, trades_enabled: 1 }, showToast: noop, deviceMode: false }), /Turn on trade offers/, 'an older 0/1 profile reads the same');
-
-  const phone = render(TransferManager, { user: ME, showToast: noop, deviceMode: true });
-  assert.doesNotMatch(phone, /id="transfer-tab-offers"/, 'no members on a phone');
-  assert.doesNotMatch(phone, /Turn on trade offers/);
-  assert.doesNotMatch(phone, /Bindarr Users/);
-  assert.match(phone, /Record an external deal/);
+  assert.doesNotMatch(render(TradesPage, { ...props, user: { ...ME, trades_enabled: 1 } }), /Turn on trade offers/, 'an older 0/1 profile reads the same');
+  const phone = render(TradesPage, { ...props, deviceMode: true });
+  assert.doesNotMatch(phone, /Turn on trade offers|Waiting for you/, 'no members on a phone');
+  assert.match(phone, /No trades open/);
 });
 
-test('pending offers: every answer while trading is on, only saying no while it is off', async () => {
-  const { default: PendingOffers } = await load('/src/components/transfers/PendingOffers.jsx');
-  const props = { list: list([INCOMING, OUTGOING]), incoming: [INCOMING], outgoing: [OUTGOING], me: 1, busy: false, onRespond: noop, onCounter: noop, locateCard: () => null };
-  const on = render(PendingOffers, { ...props, canTrade: true, canDecline: true });
-  assert.match(on, /From misty/);
-  assert.match(on, /To brock/);
-  assert.deepEqual(buttons(on), ['Accept', 'Counter', 'Reject', 'Cancel proposal']);
-  assert.match(on, /\$2\.50/, 'your own cost, formatted');
-  assert.doesNotMatch(on, /role="note"/);
+const DATA = {
+  transfers: list([INCOMING, OUTGOING]), historical: list([]), cards: [card(1, { is_trade: 1, price_trend: 3, price_currency: 'USD' })],
+  users: [{ id: 2, username: 'misty', trades: 6 }], contacts: [{ id: 4, name: 'Gary', deals: 1 }], inventoryLoading: false,
+};
+const PAST = {
+  id: 5, creator_id: 2, creator_username: 'misty', recipient_id: 1, recipient_username: 'ash', status: 'pending_confirmation',
+  completed_at: '2026-03-01', created_at: '2026-11-02 10:00:00', items: [{ id: 1, from_user_id: 1, card_id: 'x', quantity: 2, item_snapshot: { name: 'Eevee' } }],
+};
 
-  const off = render(PendingOffers, { ...props, canTrade: false, canDecline: true });
-  assert.deepEqual(buttons(off), ['Reject', 'Cancel proposal'], 'decline what was sent, withdraw what you sent');
-  assert.match(off, /Turn on trade offers to accept or counter this offer/);
+test('what is open: whose turn it is, what for, the trade binder and people', async () => {
+  const { default: OpenTrades } = await load('/src/components/transfers/OpenTrades.jsx');
+  const priced = { ...INCOMING, items: [snapshotItem(1, 2, { value: 5, value_currency: 'USD' }), snapshotItem(2, 1, { value: 4.5, value_currency: 'USD' })] };
+  const draw = (extra = {}) => render(OpenTrades, { data: DATA, pending: { incoming: [priced], outgoing: [OUTGOING] }, me: 1, access: ON, busy: false, on: {}, ...extra }).replace(/<!-- -->/g, '');
+  const html = draw();
+  assert.match(html, /misty wants your Card 2/);
+  assert.match(html, /For Card 1\. You(&#x27;|')d be \$0\.50 ahead/);
+  assert.match(html, /Your gift to brock: Card 3/);
+  assert.deepEqual(buttons(html).slice(0, 3), ['Look', 'Your gift to brock: Card 3Sent Nov 2', 'Take it back'], 'your own opens by its words');
+  assert.match(html, /2 cards, worth \$6\.00\. Seen by misty\./);
+  assert.match(html, /6 trades with you/);
+  assert.match(html, /Not on Bindarr · 1 trade with you/);
 
-  const failed = render(PendingOffers, { ...props, list: list([], { loaded: false, error: { body: { code: 'trades_disabled', error: 'x' } } }), canTrade: true, canDecline: true });
-  assert.match(failed, /Trading is turned off/);
+  const past = { data: { ...DATA, historical: list([PAST, { ...PAST, id: 6, creator_id: 1, recipient_id: 2, recipient_username: 'misty' }]) }, pending: { incoming: [], outgoing: [] } };
+  assert.deepEqual(buttons(draw(past)).slice(0, 2), ['Look', 'Take it back']);
+  const off = draw({ ...past, access: OFF });
+  assert.deepEqual(buttons(off).slice(0, 2), ['Decline record', 'Take it back'], 'confirming needs trading on, saying no does not');
+  assert.match(off, /Turn on trade offers to confirm this trade/);
+  const refused = draw({ data: { ...DATA, transfers: list([], { loaded: false, error: { body: { code: 'trades_disabled', error: 'x' } } }) } });
+  assert.match(refused, /Trading is turned off/);
 });
 
-test('an offer from a deleted member can still be rejected, and a snapshot names its sender', async () => {
-  const { default: TransferCard } = await load('/src/components/transfers/TransferCard.jsx');
-  const orphan = { ...INCOMING, proposer_id: null, proposer_username: null, proposer_name: 'dawn' };
-  const html = render(TransferCard, { transfer: orphan, me: 1, canTrade: true, canDecline: true, onRespond: noop, onCounter: noop });
-  assert.match(html, /From dawn/);
-  assert.deepEqual(buttons(html), ['Reject'], 'nothing to trade with, but it can be cleared away');
-  const graded = { ...OUTGOING, items: [snapshotItem(3, 1, { item_snapshot: { name: 'Charizard', grader: 'PSA', grade: 10, condition: 'Near Mint' } })] };
-  assert.match(render(TransferCard, { transfer: graded, me: 1, onRespond: noop }), /PSA 10/);
+test('an offer: both sides, who is ahead, and every answer while trading is on', async () => {
+  const { default: OfferPage } = await load('/src/components/transfers/OfferPage.jsx');
+  const draw = (offer, access = ON) => render(OfferPage, { offer, me: 1, access, busy: false, onRespond: noop, onCounter: noop, onShowDetails: noop, locateCard: () => null }).replace(/<!-- -->/g, '');
+  const acts = (html) => buttons(html).filter(text => ['Accept', 'Change it', 'Decline', 'Take it back'].includes(text));
+  const html = draw(INCOMING);
+  assert.match(html, /Offer from misty/);
+  assert.deepEqual(acts(html), ['Accept', 'Change it', 'Decline']);
+  assert.match(html, /Paid \$2\.50/, 'your own cost, formatted');
+  assert.match(html, /2 items have no price/);
+  const off = draw(INCOMING, OFF);
+  assert.deepEqual(acts(off), ['Decline']);
+  assert.match(off, /Turn on trade offers to accept or change this offer/);
+  assert.deepEqual(acts(draw(OUTGOING)), ['Take it back']);
+  const oneSided = draw({ ...INCOMING, items: [snapshotItem(1, 2)] });
+  assert.deepEqual(acts(oneSided), ['Change it', 'Decline'], 'nothing was asked for: it has to be answered');
+  const orphan = draw({ ...INCOMING, proposer_id: null, proposer_username: null, proposer_name: 'dawn' });
+  assert.match(orphan, /Offer from dawn/);
+  assert.deepEqual(acts(orphan), ['Decline'], 'nobody to trade with, but it can be cleared away');
+  assert.match(draw(null), /isn(&#x27;|')t open anymore/);
+  const slab = draw({ ...OUTGOING, items: [snapshotItem(3, 1, { item_snapshot: { name: 'Charizard', grader: 'PSA', grade: 10, condition: 'Near Mint' } })] });
+  assert.match(slab, /PSA 10/);
 });
 
 test('history pages each list, and a deleted member keeps their name', async () => {
   const { default: TransferHistory } = await load('/src/components/transfers/TransferHistory.jsx');
   const closed = { ...INCOMING, id: 12, status: 'accepted', proposer_id: null, proposer_username: 'gone', completed_at: '2026-11-03 10:00:00' };
   const trade = {
-    id: 5, creator_id: 1, creator_username: 'ash', recipient_id: 2, recipient_username: 'misty', status: 'pending_confirmation',
+    id: 5, creator_id: 1, creator_username: 'ash', recipient_id: 2, recipient_username: 'misty', status: 'confirmed',
     completed_at: '2026-03-01', items: [{ id: 1, from_user_id: 1, card_id: 'x', quantity: 2, item_snapshot: { name: 'Eevee' } }],
   };
   const deal = {
     id: 7, contact_name: 'Gary', transaction_type: 'trade', created_at: '2026-11-04 09:00:00',
     items: [{ id: 1, direction: 'given', purchase_cost: 1234.5, item_snapshot: { name: 'Snorlax' } }],
   };
-  const handlers = { onRecordPastTrade: noop, onReviewPastTrade: noop, onDeclinePastTrade: noop, onCancelPastTrade: noop };
   const html = render(TransferHistory, {
-    me: 1, access: ON, busy: false, target: null,
+    me: 1, access: ON, target: null,
     transfers: list([closed], { cursor: 'next' }), historical: list([trade], { cursor: 'more' }), external: list([deal], { cursor: 'deeper' }),
-    ...handlers,
   });
-  assert.match(html, /Negotiation with gone/);
+  assert.match(html, /Trade with gone/);
   assert.match(html, /Past trade with misty/);
   assert.match(html, /Mar 1, 2026/);
   assert.match(html, /2× Eevee/);
@@ -132,22 +148,15 @@ test('history pages each list, and a deleted member keeps their name', async () 
   assert.match(html, /\$1,234\.50/);
   assert.equal((html.match(/>Load more</g) || []).length, 3, 'one per list with a page after it');
 
-  // A record sent to me awaiting my confirmation, and one of mine awaiting theirs.
-  const sentToMe = { ...trade, id: 6, creator_id: 2, creator_username: 'misty', recipient_id: 1, recipient_username: 'ash' };
-  const pastTrades = list([sentToMe, trade]);
-  const trading = buttons(render(TransferHistory, { me: 1, access: ON, busy: false, target: null, transfers: list([]), historical: pastTrades, external: list([]), ...handlers }));
-  assert.deepEqual(trading, ['Record a past trade', 'Review and confirm', 'Cancel proposal']);
-  const offHtml = render(TransferHistory, { me: 1, access: OFF, busy: false, target: null, transfers: list([]), historical: pastTrades, external: list([]), ...handlers });
-  assert.deepEqual(buttons(offHtml), ['Decline record', 'Cancel proposal'], 'confirming needs trading on; declining and cancelling do not');
-  assert.match(offHtml, /Turn on trade offers to confirm this trade/);
+  const open = render(TransferHistory, { me: 1, access: ON, target: null, transfers: list([]), historical: list([PAST]), external: list([]) });
+  assert.doesNotMatch(open, /Past trade with misty/, 'one still to be confirmed is not finished');
 
   const phone = render(TransferHistory, {
-    me: 1, access: DEVICE, busy: false, target: null,
+    me: 1, access: DEVICE, target: null,
     transfers: list([]), historical: list([]), external: list([deal]),
-    ...handlers,
   });
-  assert.doesNotMatch(phone, /Transfer history/);
-  assert.match(phone, /External deal history/);
+  assert.doesNotMatch(phone, /With people on this Bindarr/);
+  assert.match(phone, /With people who aren(&#x27;|')t on Bindarr/);
   assert.doesNotMatch(phone, />Load more</);
 });
 
@@ -171,19 +180,19 @@ test('the item picker draws its items, filters and deck warning', async () => {
   // checked-out deck holds as the quantity on offer.
   const marked = render(ItemPicker, {
     idPrefix: 'transfer-request', isRequest: true,
-    items: [card(5, { grader: 'PSA', grade: 9, quantity: 1 })],
+    items: [card(5, { grader: 'PSA', grade: 9, quantity: 3 })],
     selected: {}, filters: { query: '', type: 'all', location: '', sort: 'name-asc' },
     onPick: noop, onQuantity: noop, onFiltersChange: noop, onShowDetails: noop, emptyText: 'Nothing',
   });
   assert.match(marked, /PSA 9/);
   assert.doesNotMatch(marked, /Near Mint/);
-  assert.match(marked, /1 available/);
+  assert.match(marked, /3 available/);
 });
 
 test('the composer offers only contacts when trading is off', async () => {
   const { default: TransferComposer } = await load('/src/components/transfers/TransferComposer.jsx');
   const composer = {
-    state: { recipient: 'contact:4', type: 'trade', giftDirection: 'given', offered: {}, requested: {}, received: [], message: '', countering: null, addingContact: false, newContactName: '', notice: '' },
+    state: { recipient: 'contact:4', type: 'trade', giftDirection: 'given', offered: {}, requested: {}, received: [], message: '', countering: null, addingContact: false, newContactName: '' },
     patch: noop, reset: noop, setRecipient: noop, pickOffered: noop, pickRequested: noop, setOfferedQuantity: noop, setRequestedQuantity: noop, setReceived: noop,
   };
   const props = {
@@ -194,22 +203,23 @@ test('the composer offers only contacts when trading is off', async () => {
   const off = render(TransferComposer, { ...props, access: OFF });
   assert.doesNotMatch(off, /misty/);
   assert.match(off, /Gary/);
-  assert.match(off, /Received/);
+  assert.match(off, /You get/);
   assert.doesNotMatch(off, /Mark for trade/);
   const on = render(TransferComposer, { ...props, access: ON, composer: { ...composer, state: { ...composer.state, recipient: 'user:2', type: 'gift' } } });
   assert.match(on, /misty/);
-  assert.match(on, /New proposal/);
+  assert.match(on, /Trade with misty/);
+  assert.match(on, /Send to misty/);
 });
 
 test('the composer records a sale: to a contact, a typed name or nobody, never a member', async () => {
   const { default: TransferComposer } = await load('/src/components/transfers/TransferComposer.jsx');
   const state = {
     recipient: '', type: 'sale', giftDirection: 'given', offered: { 'card:1': { type: 'card', id: 1, quantity: 1 } }, requested: {}, received: [],
-    message: '', countering: null, addingContact: false, newContactName: '', notice: '',
+    message: '', countering: null, addingContact: false, newContactName: '',
     buyerName: '', salePricing: 'each', saleTotal: '', salePrices: { 'card:1': '12' },
   };
   const composer = {
-    state, patch: noop, reset: noop, setRecipient: noop, setType: noop, setSalePrice: noop, pickOffered: noop, pickRequested: noop,
+    state, patch: noop, reset: noop, setRecipient: noop, setKind: noop, setSalePrice: noop, pickOffered: noop, pickRequested: noop,
     setOfferedQuantity: noop, setRequestedQuantity: noop, setReceived: noop,
   };
   const props = {
@@ -225,7 +235,7 @@ test('the composer records a sale: to a contact, a typed name or nobody, never a
   assert.match(html, /Gary/);
   assert.doesNotMatch(html, /misty/, 'a sale is never to a member');
   assert.match(html, /Buyer.{1,6}s name \(optional\)/, 'no contact: a name can be typed');
-  assert.doesNotMatch(html, />Received</, 'a sale receives nothing');
+  assert.doesNotMatch(html, /You get/, 'a sale receives nothing');
   assert.match(html, /aria-label="Price for Card 1"/);
   assert.match(html, /Proceeds \$12\.00 · Cost \$0\.00 · Gain \+\$12\.00/);
   assert.match(html, /1 copy has no price paid/);
@@ -242,30 +252,22 @@ test('the composer records a sale: to a contact, a typed name or nobody, never a
   assert.doesNotMatch(submit(toGary), /disabled/);
 });
 
-test('a sale in the deal history: what it fetched, the gain, and what came back', async () => {
-  const { ExternalDealHistory } = await load('/src/components/transfers/ExternalDeals.jsx');
-  const sale = {
-    id: 9, contact_name: '', transaction_type: 'sale', sale_total: 20.5, created_at: '2026-11-04 09:00:00',
-    sale: { sold: 2, proceeds: 17.5, cost: 2, gain: 15.5, unknown_cost: 1, returned: 1 },
-    items: [
-      { id: 1, direction: 'given', item_type: 'card', quantity: 1, purchase_cost: 2, sale_price: 12, returned: false, item_snapshot: { name: 'Snorlax' } },
-      { id: 2, direction: 'given', item_type: 'card', quantity: 1, purchase_cost: null, sale_price: 5.5, returned: false, item_snapshot: { name: 'Eevee' } },
-      { id: 3, direction: 'given', item_type: 'card', quantity: 1, purchase_cost: 1, sale_price: 3, returned: true, item_snapshot: { name: 'Ditto' } },
-    ],
-  };
-  // Adjacent text, as it reads: react-dom marks the joins with empty comments.
-  const text = (props) => render(ExternalDealHistory, props).replace(/<!-- -->/g, '');
-  const html = text({ list: list([sale]), expandedIds: new Set(['9']), onToggle: noop });
-  assert.match(html, /No buyer named · Sale/);
-  assert.match(html, /Sold for \$17\.50 · Gain \+\$15\.50/, 'what is still sold, without opening it');
-  assert.match(html, /Sold: Snorlax/);
-  assert.match(html, /\$12\.00, paid \$2\.00/);
-  assert.match(html, /\$5\.50, no price paid/);
-  assert.match(html, /Brought back: Ditto/);
-  assert.match(html, /1 copy had no price paid, so its whole sale price counts as gain\./);
-  assert.match(html, /1 copy was brought back since, and is not counted\./);
-  const toShop = text({ list: list([{ ...sale, contact_name: 'Card Shop' }]), expandedIds: new Set(), onToggle: noop });
-  assert.match(toShop, /Card Shop · Sale/);
+test('sales: what each fetched, the profit, and what came back', async () => {
+  const { default: SalesList } = await load('/src/components/transfers/SalesList.jsx');
+  const sold = (id, name, extra) => ({ id, direction: 'given', item_type: 'card', quantity: 1, purchase_cost: 2, sale_price: 12, returned: false, source_collection_id: null, item_snapshot: { card_id: name, name }, ...extra });
+  const sale = { id: 9, contact_name: '', transaction_type: 'sale', created_at: '2026-11-04 09:00:00', items: [
+    sold(1, 'Snorlax'), sold(2, 'Snorlax'), sold(3, 'Eevee', { purchase_cost: null, sale_price: 5.5 }), sold(4, 'Ditto', { returned: true }),
+  ] };
+  const html = render(SalesList, { list: list([sale, { ...sale, id: 10, contact_name: 'Card Shop' }], { cursor: 'more' }), target: null });
+  const rows = [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].slice(1).map(m => [...m[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].slice(2).map(cell => cell[1].replace(/<[^>]+>/g, '')));
+  assert.equal(rows.length, 6);
+  assert.deepEqual(rows[0], ['–', '$24.00', '$4.00', '+$20.00'], 'two copies of one thing are one row');
+  assert.deepEqual(rows[1], ['–', '$5.50', '–', '+$5.50'], 'no price paid');
+  assert.deepEqual(rows[5], ['Card Shop', '$12.00', '$2.00', '–'], 'brought back: no profit');
+  assert.match(html, /2× Snorlax/);
+  assert.match(html, /Brought back, so not counted/);
+  assert.match(html, />Load more</);
+  assert.match(render(SalesList, { list: list([]), target: null }), /Nothing sold yet/);
 });
 
 test('the past-trade dialog renders to record and to review', async () => {

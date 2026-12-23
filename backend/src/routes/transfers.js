@@ -18,6 +18,7 @@ const express = require('express');
 const db = require('../db');
 const { withTransaction } = require('../db');
 const { splitPrice } = require('../utils/splitPrice');
+const { copyValue, valuationOf } = require('../utils/priceHelpers');
 const { OWNED_UNIT_WHERE, getOwnedUnit } = require('../utils/sealedOwnership');
 const T = require('../utils/transferAssets');
 const { recordEvents } = require('../utils/collectionHistory');
@@ -67,9 +68,27 @@ async function loadPendingTransfer(id, userId, role, message) {
 
 // --- Reading ---------------------------------------------------------------------
 
+const PRICE_COLUMNS = `price_currency, price_trend, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_etched`;
+
+// What the cards on open offers are worth to the viewer today, by the card and the finish
+// each snapshot names. Returns (snapshot) => { value, value_currency }, null without a price.
+async function offerValues(viewerId, cardIds) {
+  const prices = new Map();
+  for (const part of T.chunks(cardIds)) {
+    const rows = await db.all(`SELECT id, ${PRICE_COLUMNS} FROM card_cache WHERE id IN (${T.holes(part)})`, part);
+    for (const row of rows) prices.set(row.id, row);
+  }
+  const valuation = valuationOf(cardIds.length ? await db.get('SELECT value_by_condition, condition_factors FROM users WHERE id = ?', [viewerId]) : null);
+  return (snapshot) => {
+    const row = prices.get(snapshot.card_id);
+    const value = row ? copyValue({ ...row, ...snapshot }, valuation) : null;
+    return { value: value || null, value_currency: value ? row.price_currency || 'USD' : null };
+  };
+}
+
 // The offers with their items and the viewer's deck warnings, in a fixed number of
 // queries however many offers there are (this used to be a query per offer, and
-// another per card for the warnings).
+// another per card for the warnings). A card on an open offer says what it is worth.
 async function hydrateTransfers(transfers, viewerId) {
   if (transfers.length === 0) return [];
   const items = [];
@@ -89,12 +108,15 @@ async function hydrateTransfers(transfers, viewerId) {
   // side would cost a checked-out deck of theirs.
   const outgoing = new Map();
   const cardIds = new Set();
+  const pricedIds = new Set();
   for (const transfer of transfers) {
     if (transfer.status !== 'pending') continue;
     const cards = new Map();
     for (const item of byTransfer.get(transfer.id) || []) {
-      if (item.item_type !== 'card' || item.from_user_id !== viewerId) continue;
+      if (item.item_type !== 'card') continue;
       const snapshot = JSON.parse(item.item_snapshot);
+      if (snapshot.card_id) pricedIds.add(snapshot.card_id);
+      if (item.from_user_id !== viewerId) continue;
       const card = cards.get(snapshot.card_id) || { name: snapshot.name, quantity: 0 };
       card.quantity += item.quantity;
       cards.set(snapshot.card_id, card);
@@ -103,10 +125,14 @@ async function hydrateTransfers(transfers, viewerId) {
     if (cards.size) outgoing.set(transfer.id, cards);
   }
   const state = cardIds.size ? await T.deckState(viewerId, [...cardIds]) : null;
+  const worth = await offerValues(viewerId, [...pricedIds]);
 
   return transfers.map(transfer => ({
     ...transfer,
-    items: (byTransfer.get(transfer.id) || []).map(item => hydrateItem(item, transfer, viewerId)),
+    items: (byTransfer.get(transfer.id) || []).map((item) => {
+      const line = hydrateItem(item, transfer, viewerId);
+      return transfer.status === 'pending' && item.item_type === 'card' ? { ...line, ...worth(line.item_snapshot) } : line;
+    }),
     deck_warnings: outgoing.has(transfer.id) ? T.warningsFor(state, viewerId, outgoing.get(transfer.id)) : [],
   }));
 }
@@ -355,25 +381,36 @@ async function acceptTransfer(transferId, userId) {
 // --- Routes ------------------------------------------------------------------------------
 
 // The members the caller can trade with: everyone else who turned trading on.
+// Each says how often the two have traded (offers accepted and trades recorded after the
+// fact) and how many cards they marked for trade.
 router.get('/transfers/users', T.tradeRoute('Failed to retrieve members', async (req, res) => {
   await T.assertTradesEnabled(req.user.id);
   const users = await db.all(
-    `SELECT id, username FROM users WHERE id != ? AND trades_enabled = 1 ORDER BY username COLLATE NOCASE`,
-    [req.user.id]
+    `SELECT u.id, u.username,
+            (SELECT COUNT(*) FROM user_transfers t WHERE t.status = 'accepted'
+                AND ((t.proposer_id = ? AND t.recipient_id = u.id) OR (t.proposer_id = u.id AND t.recipient_id = ?)))
+            + (SELECT COUNT(*) FROM historical_trades h WHERE h.status = 'confirmed'
+                AND ((h.creator_id = ? AND h.recipient_id = u.id) OR (h.creator_id = u.id AND h.recipient_id = ?))) AS trades,
+            (SELECT COALESCE(SUM(c.quantity), 0) FROM collection c
+              WHERE c.user_id = u.id AND c.list_type = 'collection' AND c.is_trade = 1) AS for_trade
+       FROM users u WHERE u.id != ? AND u.trades_enabled = 1 ORDER BY u.username COLLATE NOCASE`,
+    Array(5).fill(req.user.id)
   );
   res.json({ users });
 }));
 
 // What a member marked for trade: what an offer to them may ask for. Copies a
-// checked-out deck holds are not on offer, so `quantity` is the free copies. Never
-// the cost basis.
+// checked-out deck holds are not on offer, so `quantity` is the free copies. What each
+// is worth is by the caller's own way of valuing (`price_trend`, as the collection's rows
+// say it). Never the cost basis, nor a value its owner typed.
 router.get('/transfers/marked/:userId', T.tradeRoute('Failed to retrieve trade-marked items', async (req, res) => {
   await T.assertTradesEnabled(req.user.id);
   const userId = T.positiveInt(req.params.userId, 'userId');
   await T.tradingMember(userId);
   const rows = await db.all(
     `SELECT c.id AS entry_id, c.card_id, c.quantity, c.condition, c.printing, c.language,
-            c.grader, c.grade,
+            c.grader, c.grade, c.proxy, cc.price_currency,
+            cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched,
             cc.name, cc.printed_name, cc.set_name, cc.number, cc.rarity, cc.image_url, cc.game
        FROM collection c JOIN card_cache cc ON cc.id = c.card_id
       WHERE c.user_id = ? AND c.list_type = 'collection' AND c.is_trade = 1
@@ -381,8 +418,13 @@ router.get('/transfers/marked/:userId', T.tradeRoute('Failed to retrieve trade-m
     [userId]
   );
   const holdings = await T.deckHoldings(rows.map(row => row.entry_id));
+  const valuation = valuationOf(await db.get('SELECT value_by_condition, condition_factors FROM users WHERE id = ?', [req.user.id]));
   const cards = rows
-    .map(row => ({ ...row, quantity: row.quantity - (holdings.get(row.entry_id)?.held || 0) }))
+    .map(({ price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_etched, ...row }) => ({
+      ...row,
+      quantity: row.quantity - (holdings.get(row.entry_id)?.held || 0),
+      price_trend: copyValue({ ...row, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_etched }, valuation) || null,
+    }))
     .filter(row => row.quantity > 0);
   const sealed = await db.all(
     `SELECT u.id AS unit_id, p.product_id, p.product_name, p.set_name, p.sealed_type,

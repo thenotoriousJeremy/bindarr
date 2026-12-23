@@ -7,13 +7,12 @@ import { useCurrentGame } from '../../utils/currentGame';
 import { printingLabel } from '../../utils/cardOptions';
 import { displayName } from '../../utils/languages';
 import { priceText } from '../../utils/formatPrice';
-import { formatCount, joinNames } from '../../utils/translate';
+import { some } from '../../utils/tradeView';
+import { navigate } from '../../utils/router';
+import { routePath } from '../../utils/routes';
 import { shortDay } from '../../utils/valueTimeline';
 import { usePhone } from '../../utils/useMediaQuery';
 import { useT } from '../../utils/i18n';
-
-// A few names, and that there are more.
-const some = (names, t) => (names.length > 3 ? t('home.andMore', { names: names.slice(0, 2).join(', '), n: formatCount(names.length - 2) }) : joinNames(names));
 
 // What there is to do with the cards (GET /api/stats/todo): put some away, answer an
 // offer, look at the ones whose price moved this week. A line for what there is only.
@@ -37,7 +36,7 @@ export default function Todo({ data, nav, onOpen }) {
       key: 'offer', Icon: Handshake,
       title: offers.count === 1 && offer ? t(offer.type === 'gift' ? 'home.gift' : 'home.offer', { name: offer.from }) : t('home.offers', { count: offers.count }),
       about: offers.count === 1 && offer && (forWhat[0] && forWhat[1] ? t('home.offerFor', { gives: forWhat[0], wants: forWhat[1] }) : forWhat[0] || forWhat[1]),
-      go: t('home.look'), onGo: () => nav.goTab('trades'),
+      go: t('home.look'), onGo: () => (offers.count === 1 && offer ? navigate(routePath('trades', `offers/${offer.id}`)) : nav.goTab('trades')),
     },
     first && {
       key: 'moved', Icon: TrendingUp, title: t('home.moved', { count: moved.count }),

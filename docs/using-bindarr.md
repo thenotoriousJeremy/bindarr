@@ -103,7 +103,7 @@ On a stack, **For trade** is a count ("2 of 4") with − and +, Favorite marks e
 
 **Undo.** Every edit, bulk or single, can be undone from its toast. Undo puts each field back unless that copy has been changed again since. A card's popup shows its history under **History**.
 
-**Selling.** **Sell** (in a card's popup, beside a stack's groups, in the selection bar and in Storage) records a sale: the copies leave your collection, and the sale is kept under **Trades** with an optional buyer. Give one total, which is split across the copies by what each is worth, or a price for each. **Realized Gain** on Home is what your sales fetched less what the copies cost; a copy sold with no price paid counts in full. Undo, or restoring the copies from the trash, takes them back out of the sale.
+**Selling.** **Sell** (in a card's popup, beside a stack's groups, in the selection bar and in Storage) records a sale: the copies leave your collection, and the sale is kept under **Trades → Sales** with an optional buyer, what it fetched, what you had paid and the profit. Give one total, which is split across the copies by what each is worth, or a price for each. **Realized Gain** on Home is what your sales fetched less what the copies cost; a copy sold with no price paid counts in full. Undo, or restoring the copies from the trash, takes them back out of the sale.
 
 **Tags.** The **+** beside **Tags** at the side of Cards makes a tag, and is where tags are renamed, recoloured and deleted. Pressing a tag shows its cards. Tag cards from a card's popup or with **Edit…**. A tag can be shared: with sharing on (Settings), it gets a public link listing just those cards.
 
@@ -182,7 +182,11 @@ Magic and Lorcana sealed prices are off by default: turn them on under **People 
 
 ## Trades and gifts
 
-Under **Trades**, offer cards or sealed units to another member as a gift or a trade, then accept, decline, counter or cancel. Each member opts in under **Settings**. Trades with people outside Bindarr can be recorded too; they move the cards in or out of your collection. So can sales: choose **Sale** under **New**, or use **Sell** in the collection (see [Selling](#managing-your-collection)).
+**Trades** opens with what waits for your answer and what waits for theirs. Each offer says what they want, what for, and how far ahead or behind you would be by today's prices, and **Look** opens it with both sides in full: accept it, change it and send it back, or decline. An offer of yours can be taken back until it is answered. Prices are the ones you see everywhere else in Bindarr. When a card has none, the page says so instead of calling the trade fair.
+
+**New trade** is one form for all of it. Choose who with, then a swap, a gift or a sale, then the cards. Somebody on your Bindarr gets it as an offer, and nothing moves until they say yes (each member turns trade offers on under **Settings**). For somebody who isn't on Bindarr it is written down as done: what you give leaves your collection and what you get joins it. A trade with a member that has already happened can be written down too, and they confirm it.
+
+Beside the offers is **your trade binder**, the cards you marked for trade, and **People**, everyone you trade with. Press a name to start a trade with them. **Finished** keeps the trades that are over, and **Sales** what you sold (see [Selling](#managing-your-collection)).
 
 A trade can hold cards of several games: the pickers show those of the game you're in, and **Everything** shows the rest. They show how many items match. They draw only the ones on screen, so your browser's own page search finds only those: use the search box above the list.
 

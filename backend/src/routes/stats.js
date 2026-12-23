@@ -637,7 +637,7 @@ router.get('/stats/todo', route('Failed to look up what there is to do', async (
   if (newest) {
     const items = await db.all('SELECT from_user_id, item_snapshot FROM user_transfer_items WHERE transfer_id = ? ORDER BY id', [newest.id]);
     const names = (theirs) => [...new Set(items.filter(item => (item.from_user_id === me) !== theirs).map(item => JSON.parse(item.item_snapshot).name))].filter(Boolean);
-    latest = { from: newest.proposer_name, type: newest.transfer_type, gives: names(true), wants: names(false) };
+    latest = { id: newest.id, from: newest.proposer_name, type: newest.transfer_type, gives: names(true), wants: names(false) };
   }
 
   res.json({

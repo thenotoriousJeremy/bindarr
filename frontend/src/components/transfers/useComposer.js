@@ -3,8 +3,8 @@ import { LEGACY_GAME } from '../../utils/games';
 import { counterSelections } from '../../utils/transferSelection';
 import { itemKey } from '../../utils/transferView';
 
-// What the "New" page's form holds. Kept above the form (TransferManager owns
-// it) because the Offers page starts a counter in it and a card's "Propose
+// What the form for a new trade holds. Kept above the form (TradesPage owns
+// it) because an offer's page starts a counter in it and a card's "Propose
 // trade" starts an offer in it.
 //
 //   recipient      'user:<id>' or 'contact:<id>' (utils/transferView parseRecipient);
@@ -20,7 +20,7 @@ import { itemKey } from '../../utils/transferView';
 //                  the text typed for each offered item, by its key)
 const EMPTY = Object.freeze({
   recipient: '',
-  type: 'gift',
+  type: 'trade',
   giftDirection: 'given',
   offered: {},
   requested: {},
@@ -30,7 +30,6 @@ const EMPTY = Object.freeze({
   game: null,
   addingContact: false,
   newContactName: '',
-  notice: '',
   buyerName: '',
   salePricing: 'total',
   saleTotal: '',
@@ -86,13 +85,19 @@ export function useComposer() {
     // for trade means nothing for the next.
     setRecipient: (value) => patch(current => (value === current.recipient
       ? { addingContact: false }
-      : { recipient: value, requested: {}, received: [], addingContact: false })),
-    // A sale is with a contact or nobody, never a member: choosing it lets a member
-    // chosen before go.
-    setType: (type) => patch(current => ({
-      type,
-      ...(type === 'sale' && current.recipient.startsWith('user:') ? { recipient: '', requested: {} } : {}),
+      : {
+        recipient: value, requested: {}, received: [], addingContact: false,
+        ...(value.startsWith('user:') ? { giftDirection: 'given' } : {}),
+      })),
+    // trade | sale | fromMe | toMe, the last two a gift. A sale is with a contact or
+    // nobody, never a member: choosing it lets a member chosen before go.
+    setKind: (kind) => patch(current => ({
+      type: kind === 'trade' || kind === 'sale' ? kind : 'gift',
+      giftDirection: kind === 'toMe' ? 'received' : 'given',
+      ...(kind === 'sale' && current.recipient.startsWith('user:') ? { recipient: '', requested: {} } : {}),
     })),
+    // From somebody's name, or "Record a sale": a form of its own, empty but for that.
+    begin: (changes) => setState({ ...EMPTY, ...changes }),
     setSalePrice: (key, text) => patch(current => ({ salePrices: { ...current.salePrices, [key]: text } })),
     pickOffered: pick('offered'),
     pickRequested: pick('requested'),

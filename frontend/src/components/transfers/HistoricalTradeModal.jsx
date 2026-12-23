@@ -215,6 +215,7 @@ export default function HistoricalTradeModal({
   users,
   cards,
   trade,
+  withUser,
   onClose,
   onCreate,
   onConfirm,
@@ -222,7 +223,7 @@ export default function HistoricalTradeModal({
 }) {
   const { t, locale } = useT();
   const me = user?.id ?? null;
-  const [recipientId, setRecipientId] = useState('');
+  const [recipientId, setRecipientId] = useState(withUser ? String(withUser) : '');
   const [completedAt, setCompletedAt] = useState(todayUtc);
   const [message, setMessage] = useState('');
   const [givenItems, setGivenItems] = useState([]);

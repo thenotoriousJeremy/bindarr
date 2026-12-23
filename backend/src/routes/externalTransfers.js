@@ -25,7 +25,7 @@ const { convert, pickUnit } = require('../utils/fx');
 const fxRates = require('../fxRates');
 const { trashEntries } = require('../utils/collectionTrash');
 const { recordEvents } = require('../utils/collectionHistory');
-const { saleSummary, backInCollectionSql, cents, money } = require('../utils/sales');
+const { realizedGains, saleSummary, backInCollectionSql, cents, money } = require('../utils/sales');
 const { resolveCardForAdd } = require('./collection/add');
 const { AddCardError, CONDITIONS, PRINTINGS } = require('./collection/shared');
 const T = require('../utils/transferAssets');
@@ -491,7 +491,9 @@ async function hydrateTransactions(transactions, userId) {
 
 router.get('/transfers/external/contacts', T.tradeRoute('Failed to retrieve contacts', async (req, res) => {
   const contacts = await db.all(
-    `SELECT id, name, created_at FROM external_contacts WHERE user_id = ? ORDER BY name COLLATE NOCASE`,
+    `SELECT c.id, c.name, c.created_at,
+            (SELECT COUNT(*) FROM external_transactions t WHERE t.user_id = c.user_id AND t.contact_id = c.id) AS deals
+       FROM external_contacts c WHERE c.user_id = ? ORDER BY c.name COLLATE NOCASE`,
     [req.user.id]
   );
   res.json({ contacts });
@@ -535,14 +537,28 @@ router.delete('/transfers/external/contacts/:id', T.tradeRoute('Failed to delete
 
 // The member's deals, newest first, paged (utils/transferAssets readPage). A deal is
 // settled the moment it is recorded, so there is nothing open to carry on page one.
+// `type=sale` asks for the sales only, `type=deal` for the trades and gifts.
 router.get('/transfers/external', T.tradeRoute('Failed to retrieve the outside deals', async (req, res) => {
   const { limit, cursor } = T.readPage(req.query, T.idCursor.parse);
+  const { type } = req.query;
+  if (type !== undefined && type !== 'sale' && type !== 'deal') throw T.invalid('type must be sale or deal');
+  const only = !type ? '' : `AND transaction_type ${type === 'sale' ? '=' : '<>'} 'sale'`;
   const rows = await db.all(
-    `${TRANSACTION_SELECT} WHERE user_id = ? ${cursor ? 'AND id < ?' : ''} ORDER BY id DESC LIMIT ?`,
+    `${TRANSACTION_SELECT} WHERE user_id = ? ${only} ${cursor ? 'AND id < ?' : ''} ORDER BY id DESC LIMIT ?`,
     [req.user.id, ...(cursor ? [cursor.id] : []), limit + 1]
   );
   const { page, nextCursor } = T.pageOf(rows, limit, T.idCursor.make);
   res.json({ transactions: await hydrateTransactions(page, req.user.id), next_cursor: nextCursor });
+}));
+
+// The sales in a line: how many there are, and what those since `since` (a UTC time;
+// without it, all of them) fetched and gained. A copy brought back is not counted.
+router.get('/transfers/external/sales', T.tradeRoute('Failed to add up the sales', async (req, res) => {
+  const { since } = req.query;
+  if (since !== undefined && Number.isNaN(Date.parse(since))) throw T.invalid('since must be a time');
+  const { sales } = await db.get(`SELECT COUNT(*) AS sales FROM external_transactions WHERE user_id = ? AND transaction_type = 'sale'`, [req.user.id]);
+  const { sold, proceeds, gain } = await realizedGains(req.user.id, [], { since: since && new Date(since).toISOString().slice(0, 19).replace('T', ' ') });
+  res.json({ sales, sold, proceeds, gain });
 }));
 
 // Record a deal. `trash_batch` names the given cards' trash batch, for an Undo

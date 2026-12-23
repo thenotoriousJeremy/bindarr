@@ -34,9 +34,6 @@ export function tradeAccess({ deviceMode = false, tradesEnabled = false } = {}) 
   };
 }
 
-// The Trades area's pages. A phone on its own has no offers to answer.
-export const transferPages = (access) => (access.members ? ['new', 'offers', 'history'] : ['new', 'history']);
-
 // The "Propose trade" shortcuts on a card or a sealed unit start an offer to a
 // member. Off on a phone; on a server they stay while trading is off, and lead
 // to the Trades area, which says how to turn it on.

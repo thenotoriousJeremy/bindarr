@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiErrorText } from '../../utils/apiError';
 import { useT } from '../../utils/i18n';
 import { groupTransferHistory } from '../../utils/transferHistory';
-import { calendarDateText, otherParty, sameUser } from '../../utils/transferView';
+import { calendarDateText, otherParty, sameUser, transferRole } from '../../utils/transferView';
 import { ExternalDealHistory } from './ExternalDeals';
 import LoadMore from './LoadMore';
 import TransferCard from './TransferCard';
@@ -30,6 +30,7 @@ function NegotiationGroup({ group, me, open, onToggle }) {
     return t(sameUser(item.from_user_id, me) ? 'transfer.youOfferedItem' : 'transfer.theyOfferedItem', { item: name });
   });
   const rootId = String(group.root.id);
+  const gift = group.root.transfer_type === 'gift';
   return (
     <details
       id={`transfer-history-${rootId}`}
@@ -39,51 +40,25 @@ function NegotiationGroup({ group, me, open, onToggle }) {
       style={{ padding: '0.75rem' }}
     >
       <summary style={{ cursor: 'pointer', color: 'var(--text-strong)' }}>
-        <strong>{t('transfer.negotiationWith', { user: partner })}</strong>
+        <strong>{t(gift ? transferRole(group.root, me) === 'incoming' ? 'trades.giftFrom' : 'trades.giftTo' : 'trades.tradeWith', { name: partner })}</strong>
         <span style={{ marginLeft: '0.5rem', ...muted }}>{t(`transfer.status.${outcome.status}`)}</span>
         <span style={{ display: 'block', marginTop: '0.3rem', fontSize: '0.85rem', ...muted }}>{summary.join(' · ')}</span>
       </summary>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginTop: '0.75rem' }}>
-        {group.transfers.map(transfer => <TransferCard key={transfer.id} transfer={transfer} me={me} readOnly />)}
+        {group.transfers.map(transfer => <TransferCard key={transfer.id} transfer={transfer} me={me} />)}
       </div>
     </details>
   );
 }
 
-// A trade recorded after the fact, which the other member confirms or declines.
-// Confirming moves cards, so it needs trading on (`canTrade`); declining a
-// record sent to you and cancelling your own stay allowed with it off
-// (`canDecline`), from the row itself since there is nothing to review.
-function PastTradeRow({ trade, me, canTrade, canDecline, busy, onReview, onDecline, onCancel }) {
+// A trade written down after the fact, which both have said yes to.
+function PastTradeRow({ trade, me }) {
   const { t, locale } = useT();
-  const isCreator = sameUser(trade.creator_id, me);
   const party = otherParty(trade, me, 'creator', 'recipient');
-  const awaiting = trade.status === 'pending_confirmation';
-  const canReview = awaiting && !isCreator && canTrade && party.id != null;
-  const canDeclineHere = awaiting && !isCreator && !canReview && canDecline;
-  const canCancel = awaiting && isCreator && canDecline;
   return (
     <article id={`historical-trade-${trade.id}`} className="glass-panel" style={{ padding: '0.85rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-        <div>
-          <strong style={{ color: 'var(--text-strong)' }}>{t('historical.tradeWith', { user: party.name || t('transfer.unknownUser') })}</strong>
-          <span style={{ marginLeft: '0.5rem', fontSize: '0.84rem', ...muted }}>
-            {t(`historical.status.${trade.status}`)} · {calendarDateText(trade.completed_at, locale)}
-          </span>
-        </div>
-        {canReview && (
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onReview(trade)}>{t('historical.review')}</button>
-        )}
-        {canDeclineHere && (
-          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => onDecline(trade)}>{t('historical.reject')}</button>
-        )}
-        {canCancel && (
-          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => onCancel(trade)}>{t('transfer.cancel')}</button>
-        )}
-      </div>
-      {awaiting && !isCreator && !canTrade && canDecline && (
-        <p role="note" style={{ margin: '0.45rem 0 0', fontSize: '0.85rem', ...muted }}>{t('historical.confirmNeedsTrading')}</p>
-      )}
+      <strong style={{ color: 'var(--text-strong)' }}>{t('historical.tradeWith', { user: party.name || t('transfer.unknownUser') })}</strong>
+      <span style={{ marginLeft: '0.5rem', fontSize: '0.84rem', ...muted }}>{calendarDateText(trade.completed_at, locale)}</span>
       {trade.message && <p style={{ margin: '0.45rem 0', ...muted }}>{trade.message}</p>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.35rem 1rem', marginTop: '0.45rem' }}>
         {(trade.items || []).map((item) => {
@@ -112,29 +87,26 @@ const toggleIn = (setter) => (id, open) => setter((current) => {
   return next;
 });
 
-// The History page: finished negotiations with members and the trades recorded
+// The page of finished trades: finished negotiations with members and the trades recorded
 // with them (both left out on a phone, which has no members), then deals
 // recorded with people outside Bindarr. Each list pages on its own.
 // `target` ({ kind, id, nonce }) is an item a card's provenance link asked for,
-// already loaded by TransferManager: it is opened and scrolled to.
+// already loaded by TradesPage: it is opened and scrolled to.
 export default function TransferHistory({
   me,
   access,
   transfers,
   historical,
   external,
-  busy,
   target,
-  onRecordPastTrade,
-  onReviewPastTrade,
-  onDeclinePastTrade,
-  onCancelPastTrade,
 }) {
   const { t } = useT();
   const [openGroups, setOpenGroups] = useState(() => new Set());
   const [openDeals, setOpenDeals] = useState(() => new Set());
   const [scrollTo, setScrollTo] = useState(null);
-  const groups = useMemo(() => groupTransferHistory(transfers.items), [transfers.items]);
+  // One still waiting for an answer is among the open ones, with all that was said.
+  const groups = useMemo(() => groupTransferHistory(transfers.items).filter(group => group.transfers.every(item => item.status !== 'pending')), [transfers.items]);
+  const past = historical.items.filter(trade => trade.status !== 'pending_confirmation');
 
   const handledTarget = useRef(null);
   useEffect(() => {
@@ -161,7 +133,7 @@ export default function TransferHistory({
   }, [scrollTo]);
 
   const memberHistoryEmpty = transfers.loaded && historical.loaded
-    && groups.length === 0 && historical.items.length === 0
+    && groups.length === 0 && past.length === 0
     && transfers.cursor == null && historical.cursor == null;
 
   return (
@@ -169,10 +141,7 @@ export default function TransferHistory({
       {access.members && (
         <section style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-            <h3 style={{ margin: 0, color: 'var(--text-strong)' }}>{t('transfer.history')}</h3>
-            {access.canTrade && (
-              <button type="button" className="btn btn-primary" onClick={onRecordPastTrade}>{t('historical.openForm')}</button>
-            )}
+            <h3 style={{ margin: 0, color: 'var(--text-strong)' }}>{t('trades.finishedHere')}</h3>
           </div>
           <LoadError list={transfers} fallbackKey="transfer.errLoad" />
           {waiting(transfers) ? <p style={muted}>{t('common.loading')}</p> : groups.map(group => (
@@ -185,21 +154,15 @@ export default function TransferHistory({
             />
           ))}
           <LoadMore list={transfers} />
-          {(historical.items.length > 0 || !historical.loaded) && (
+          {(past.length > 0 || !historical.loaded) && (
             <h4 style={{ margin: '0.4rem 0 0', color: 'var(--text-strong)' }}>{t('historical.title')}</h4>
           )}
           <LoadError list={historical} fallbackKey="historical.errLoad" />
-          {waiting(historical) ? <p style={muted}>{t('common.loading')}</p> : historical.items.map(trade => (
+          {waiting(historical) ? <p style={muted}>{t('common.loading')}</p> : past.map(trade => (
             <PastTradeRow
               key={`past-${trade.id}`}
               trade={trade}
               me={me}
-              canTrade={access.canTrade}
-              canDecline={access.canDecline}
-              busy={busy}
-              onReview={onReviewPastTrade}
-              onDecline={onDeclinePastTrade}
-              onCancel={onCancelPastTrade}
             />
           ))}
           <LoadMore list={historical} />

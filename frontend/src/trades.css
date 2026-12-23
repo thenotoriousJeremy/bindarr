@@ -1,0 +1,454 @@
+/* Trades (components/transfers/): what is open, an offer, a new one, and sales. It shares
+   its head with the page of cards (cards.css) and its panels and rows with Home (home.css). */
+
+.trades-page,
+.trade-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+.trades-page .cards-head,
+.trades-page .sets-back {
+  margin: 0;
+}
+
+.trades-page .sets-back {
+  align-self: flex-start;
+}
+
+.trades-lists {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: center;
+  gap: 0.4rem;
+}
+
+.trades-lists .finder-chip {
+  min-height: 36px;
+  border-radius: 18px;
+}
+
+.trades-lists .finder-chip span {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-columns.trades-columns {
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+}
+
+.trades-start h2 {
+  margin-bottom: 0.3rem;
+}
+
+.trades-start p {
+  margin: 0 0 0.6rem;
+  color: var(--text-secondary);
+}
+
+/* ---------------------------------------------------------------- the open ones */
+
+.trade-face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-strong);
+  font-weight: 700;
+}
+
+/* Over .home-row's rule for a row's spans: here only the words take what is left. */
+.home-row > span.trade-face,
+.home-row > span.trade-swap {
+  flex: none;
+}
+
+.trade-row > .trade-says {
+  min-width: 8rem;
+}
+
+.trade-row > button.trade-says {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.trade-row > button.trade-says:hover b {
+  text-decoration: underline;
+}
+
+.trade-swap,
+.trade-pics {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.trade-pics {
+  gap: 0.25rem;
+}
+
+.home-row .trade-pics small {
+  display: inline;
+  color: var(--text-secondary);
+}
+
+.trade-pic {
+  flex: none;
+  width: 34px;
+  aspect-ratio: 5 / 7;
+  border-radius: 3px;
+  background: var(--surface-2);
+  object-fit: cover;
+}
+
+.trade-pic.is-sealed {
+  object-fit: contain;
+}
+
+.trades-best {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0.8rem 0 0.6rem;
+}
+
+.trades-best img {
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  border-radius: 5px;
+  object-fit: cover;
+}
+
+.trade-person > button:first-child {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.trade-person > button:first-child > span:last-child {
+  min-width: 0;
+}
+
+.trade-person > button:first-child:hover b {
+  text-decoration: underline;
+}
+
+/* ---------------------------------------------------------------- the two sides */
+
+.trade-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  align-items: start;
+  gap: 1.2rem;
+}
+
+.trade-side {
+  min-width: 0;
+  padding: 1rem 1.2rem;
+}
+
+.trade-side > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.6rem;
+}
+
+.trade-side h2 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 1.15rem;
+}
+
+.trade-side > header b {
+  color: var(--text-strong);
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.trade-side ul,
+.trade-chosen {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trade-line {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 60px;
+  padding: 0.4rem 0;
+}
+
+.trade-line + .trade-line {
+  border-top: 1px solid var(--border-glass);
+}
+
+.trade-line > :nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.trade-line > button:nth-child(2) {
+  cursor: pointer;
+}
+
+.trade-line > button:nth-child(2):hover b {
+  text-decoration: underline;
+}
+
+.trade-line :is(b, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.trade-line b {
+  color: var(--text-strong);
+}
+
+.trade-line small {
+  color: var(--text-secondary);
+}
+
+.trade-price {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.trade-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1rem 1.2rem;
+}
+
+.trade-foot :is(p, blockquote) {
+  margin: 0;
+}
+
+.trade-foot blockquote {
+  padding-inline-start: 0.8rem;
+  border-inline-start: 3px solid var(--border-glass-hover);
+  overflow-wrap: anywhere;
+}
+
+.trade-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.trade-warn {
+  color: var(--accent-yellow);
+}
+
+.trade-warn svg {
+  vertical-align: -0.2em;
+}
+
+.trade-balance p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.trade-balance b {
+  color: var(--text-strong);
+}
+
+.trade-balance > div {
+  position: relative;
+  height: 6px;
+  margin: 0.6rem 8px;
+  border-radius: 3px;
+  background: var(--surface-3);
+}
+
+.trade-balance i {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--bg-primary);
+  border-radius: 50%;
+  background: var(--text-strong);
+  transform: translate(-50%, -50%);
+}
+
+.trade-balance small {
+  color: var(--text-secondary);
+}
+
+/* ---------------------------------------------------------------- a new one */
+
+.trade-who {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.trade-who > .form-group {
+  max-width: 26rem;
+}
+
+.trade-newperson,
+.trade-search {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.trade-newperson {
+  max-width: 26rem;
+}
+
+.trade-newperson .input-control,
+.trade-search .input-control {
+  flex: 1;
+  min-width: 0;
+}
+
+.trade-search .finder-chip {
+  min-height: 42px;
+  border-radius: 21px;
+}
+
+.trade-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.trade-kinds .finder-chip {
+  min-height: 38px;
+  border-radius: 19px;
+}
+
+.trade-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.65rem;
+}
+
+.trade-original summary {
+  color: var(--text-strong);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.trade-original .trade-sides {
+  margin-top: 0.8rem;
+}
+
+/* ---------------------------------------------------------------- finished and sold */
+
+.trade-step {
+  padding: 0.85rem 1rem;
+}
+
+.trade-step > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.6rem;
+  color: var(--text-secondary);
+}
+
+.trade-step > header b {
+  color: var(--text-strong);
+}
+
+.trade-step > p {
+  margin: 0.5rem 0 0;
+  color: var(--text-secondary);
+}
+
+.trade-sales tr.is-back {
+  color: var(--text-secondary);
+  text-decoration: line-through;
+}
+
+.trade-sales tr.is-back .trash-card span {
+  display: inline-block;
+}
+
+.trade-sales tr.is-asked {
+  background: var(--surface-2);
+}
+
+.trade-sales .trash-card .trade-pic {
+  width: 36px;
+}
+
+@media (max-width: 1000px) {
+  .home-columns.trades-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  /* The name and the button beside each other, the lists under them. */
+  .trades-page > .cards-head {
+    flex-wrap: wrap;
+  }
+
+  .trades-page > .cards-head:has(.trades-lists) > .cards-title {
+    display: contents;
+  }
+
+  .trades-page > .cards-head .cards-tools {
+    margin-inline-start: auto;
+  }
+
+  .trades-page > .cards-head :is(.trades-lists, p) {
+    order: 1;
+    flex-basis: 100%;
+    margin: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .trade-balance b {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .trade-foot .trade-acts > .btn {
+    flex: 1 1 auto;
+  }
+
+  .trade-row .finder-link {
+    white-space: nowrap;
+  }
+}

@@ -145,6 +145,9 @@ export function counterOfferedItems(transfer, me) {
       grade: snapshot.grade,
       sealed_type: snapshot.sealed_type,
       origin_product_name: snapshot.origin_product_name,
+      market_value: snapshot.market_value,
+      market_value_source: snapshot.market_value_source,
+      ...(type === 'card' ? { value: item.value, value_currency: item.value_currency } : {}),
       explicit: true,
     });
   }
@@ -279,3 +282,12 @@ export function receivedFromText(t, row, { outside = false } = {}) {
 // Whichever of the two a sealed purchase or unit carries: GET
 // /api/sealed/purchases and /units send both sets of fields, null when unused.
 export const provenanceText = (t, row) => receivedFromText(t, row) || receivedFromText(t, row, { outside: true });
+
+// A warning that accepting may leave a checked-out deck short: rebuilt from its
+// numbers, so it reads in the interface language.
+export function deckWarningText(t, warning) {
+  if (warning.copies_short != null && warning.card_name) {
+    return t('transfer.deckShort', { count: Number(warning.copies_short), card: warning.card_name });
+  }
+  return warning.message || '';
+}

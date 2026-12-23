@@ -1,18 +1,24 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Coins, Plus } from 'lucide-react';
 import { isDeviceMode } from '../../apiBase';
 import { apiErrorText } from '../../utils/apiError';
 import { useT } from '../../utils/i18n';
 import { isAbortError, sendJson } from '../../utils/request';
-import { transferPages } from '../../utils/tradeAccess';
+import { navigate, navigateUp, setTabParam, useTabParam } from '../../utils/router';
+import { routePath } from '../../utils/routes';
+import { openTrades, tradesPage } from '../../utils/tradeView';
+import { formatCount } from '../../utils/translate';
 import {
-  composerSaleRequest, locationOptions as listLocations, ownOfferItems, parseRecipient, pendingTransfers, sameUser,
+  composerSaleRequest, costText, locationOptions as listLocations, ownOfferItems, parseRecipient, pendingTransfers, sameUser,
 } from '../../utils/transferView';
 import { undoToast } from '../../utils/undo';
 import { useAdoptGame } from '../../utils/useAdoptGame';
 import { useStableCallback } from '../../utils/useStableCallback';
 import HistoricalTradeModal from './HistoricalTradeModal';
 import ItemDetailsModal from './ItemDetailsModal';
-import PendingOffers from './PendingOffers';
+import OfferPage from './OfferPage';
+import OpenTrades from './OpenTrades';
+import SalesList from './SalesList';
 import TradesOptIn from './TradesOptIn';
 import TransferComposer from './TransferComposer';
 import TransferHistory from './TransferHistory';
@@ -20,12 +26,12 @@ import { useComposer } from './useComposer';
 import { useTransfers } from './useTransfers';
 
 const RESPONSE_TOASTS = { accept: 'transfer.accepted', reject: 'transfer.rejected', cancel: 'transfer.cancelled' };
-const TAB_LABELS = { new: 'transfer.newTab', offers: 'transfer.offersTab', history: 'transfer.historyTab' };
+const LISTS = { open: 'trades.open', finished: 'trades.finished', sales: 'trades.sales' };
+const go = (page) => navigate(routePath('trades', page === 'open' ? null : page));
 
-// The Trades page: offers and gifts between members, deals recorded with people
-// outside Bindarr, and the history of both. Data and
-// writes live in useTransfers, the form's state in useComposer; the pages are
-// TransferComposer, PendingOffers and TransferHistory.
+// The Trades page: what is open with whom, what is finished, what was sold, an offer on a
+// page of its own (/trades/offers/12) and the form for a new trade (/trades/new). The
+// address says which. Data and writes live in useTransfers, the form's state in useComposer.
 //
 // On a phone in device mode only the external deals exist (utils/tradeAccess).
 // On a server, trading with members is opt-in: until the member turns it on
@@ -35,7 +41,7 @@ const TAB_LABELS = { new: 'transfer.newTab', offers: 'transfer.offersTab', histo
 // comes from a card's or sealed unit's "Propose trade"; historyFocus
 // ({ requestId, type: 'internal' | 'historical' | 'external', id }) from a
 // card's provenance link. Each is acknowledged through its callback.
-export default function TransferManager({
+function TradesPage({
   user,
   active = true,
   statsTrigger,
@@ -48,20 +54,20 @@ export default function TransferManager({
   onInitialOfferHandled,
   onHistoryFocusHandled,
 }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const data = useTransfers({ user, active, statsTrigger, deviceMode });
   const { access, me } = data;
   const composer = useComposer();
-  const pages = transferPages(access);
-  const [activePage, setActivePage] = useState('new');
-  const shownPage = pages.includes(activePage) ? activePage : 'new';
+  const { page, id: offerId } = tradesPage(useTabParam('trades'));
+  // Something to know about what was just written down, said where it is shown.
+  const [notice, setNotice] = useState(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [enabling, setEnabling] = useState(false);
   const [detailItem, setDetailItem] = useState(null);
   const [pastTradeModal, setPastTradeModal] = useState(null);
   const [historyTarget, setHistoryTarget] = useState(null);
-  useAdoptGame(active && shownPage === 'new', composer.state.game, 'trade');
+  useAdoptGame(active && page === 'new', composer.state.game, 'trade');
 
   const ownItems = useMemo(() => ownOfferItems(data.cards, data.sealed), [data.cards, data.sealed]);
   const ownItemsByKey = useMemo(() => new Map(ownItems.map(item => [`${item.type}:${item.id}`, item])), [ownItems]);
@@ -101,6 +107,9 @@ export default function TransferManager({
     }
   };
 
+  // The form is done with: the list its trade is in takes its place, so Back skips it.
+  const done = (list) => setTabParam('trades', list === 'open' ? null : list, { replace: true });
+
   const enableTrades = async () => {
     setEnabling(true);
     setError('');
@@ -131,14 +140,14 @@ export default function TransferManager({
           showToast,
           t,
           onDone: () => {
-            data.external.refresh();
+            data.refreshSales();
             data.reloadInventory();
             onCollectionChanged?.();
           },
         }));
         composer.reset();
-        if (result?.warnings?.length) composer.patch({ notice: t('transfer.external.deckWarning') });
-        setActivePage('history');
+        setNotice(result?.warnings?.length ? { page: 'sales', text: t('transfer.external.deckWarning') } : null);
+        done('sales');
         onCollectionChanged?.();
       });
     }
@@ -156,8 +165,8 @@ export default function TransferManager({
         // still be put right there; the record of the deal stays either way.
         showToast?.(t(result?.trash_batch ? 'transfer.external.savedTrash' : 'transfer.external.saved'));
         composer.reset();
-        if (result?.warnings?.length) composer.patch({ notice: t('transfer.external.deckWarning') });
-        setActivePage('history');
+        setNotice(result?.warnings?.length ? { page: 'finished', text: t('transfer.external.deckWarning') } : null);
+        done('finished');
         onCollectionChanged?.();
       });
     }
@@ -174,20 +183,31 @@ export default function TransferManager({
       else await data.propose(body);
       showToast?.(t(countering ? 'transfer.counterSent' : 'transfer.proposalSent'));
       composer.reset();
-      setActivePage('offers');
+      done('open');
     });
   };
 
   const respond = (transfer, action) => run('transfer.errAction', async () => {
     await data.respond(transfer, action);
     showToast?.(t(RESPONSE_TOASTS[action]));
+    if (offerId === transfer.id) navigateUp('/trades');
     if (action === 'accept') onCollectionChanged?.();
   });
+
+  // The form, as it was left, unless it was for something else: a counter or a sale.
+  const start = (changes = {}) => {
+    const { countering, type } = composer.state;
+    const selling = changes.type === 'sale';
+    if (countering || (type === 'sale') !== selling) composer.begin(changes);
+    else if (changes.recipient) composer.setRecipient(changes.recipient);
+    setError('');
+    go('new');
+  };
 
   const startCounter = (transfer) => {
     composer.startCounter(transfer, ownItemsByKey);
     setError('');
-    setActivePage('new');
+    go('new');
   };
 
   // The past-trade dialog shows its own refusals. One saying trading is off
@@ -232,7 +252,7 @@ export default function TransferManager({
     if (item) {
       composer.startOffer(type, type === 'sealed' ? item.id : item.entry_id, item.game);
       setError('');
-      setActivePage('new');
+      setTabParam('trades', 'new');
     } else {
       showToast?.(t(type === 'sealed' ? 'transfer.sealedUnavailable' : 'transfer.cardUnavailable'));
     }
@@ -246,14 +266,16 @@ export default function TransferManager({
   }, [initialOffer, inventoryLoading, takeOffer]);
 
   // A card's provenance link: find the record, loading older pages of its list
-  // until it turns up, then show it on the History page.
+  // until it turns up, then show it where it is: a sale among the sales, anything else among
+  // what is finished.
   const handledFocus = useRef(null);
   const takeFocus = useStableCallback(async (focus) => {
-    setActivePage('history');
     const matches = item => String(item.id) === String(focus.id);
-    const list = { internal: data.transfers, historical: data.historical, external: data.external }[focus.type];
-    const found = list && (focus.type === 'external' || access.members) ? await list.find(matches) : null;
+    const lists = { internal: [data.transfers], historical: [data.historical], external: [data.deals, data.sales] }[focus.type] || [];
+    const all = focus.type === 'external' || access.members ? await Promise.all(lists.map(list => list.find(matches))) : [];
+    const found = all.find(Boolean);
     if (handledFocus.current !== focus.requestId) return;
+    setTabParam('trades', all[1] ? 'sales' : 'finished');
     if (found) setHistoryTarget({ kind: focus.type, id: found.id, nonce: focus.requestId });
     else setError(t('transfer.historyUnavailable'));
     onHistoryFocusHandled?.(focus.requestId);
@@ -271,70 +293,61 @@ export default function TransferManager({
   const usersError = access.canTrade && data.usersError?.body?.code !== 'trades_disabled' ? data.usersError : null;
   const loadError = data.inventoryError || usersError;
 
-  const handleTabKeyDown = (event) => {
-    const currentIndex = pages.indexOf(shownPage);
-    let nextIndex;
-    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % pages.length;
-    else if (event.key === 'ArrowLeft') nextIndex = (currentIndex + pages.length - 1) % pages.length;
-    else if (event.key === 'Home') nextIndex = 0;
-    else if (event.key === 'End') nextIndex = pages.length - 1;
-    else return;
-    event.preventDefault();
-    const nextPage = pages[nextIndex];
-    setActivePage(nextPage);
-    document.getElementById(`transfer-tab-${nextPage}`)?.focus();
+  const offer = page === 'offer' ? [...pending.incoming, ...pending.outgoing].find(item => item.id === offerId) : null;
+  const { you, them } = openTrades(pending, data.historical.items, me);
+  const counts = { open: you.length + them.length };
+  const listed = page in LISTS;
+  const money = (amount) => costText(amount, locale);
+  const { sold } = data;
+  // What a row of the page may do.
+  const on = {
+    look: (id) => go(`offers/${id}`),
+    respond,
+    start: () => start(),
+    tradeWith: (recipient) => start({ recipient }),
+    reviewPast: (trade) => setPastTradeModal({ mode: 'review', trade }),
+    declinePast: declinePastTrade,
+    cancelPast: cancelPastTrade,
+    savePerson: (person, name) => (person ? data.renameContact(person, name) : data.addContact(name)),
+    removePerson: (person) => run('transfer.external.errContact', async () => {
+      await data.removeContact(person);
+      if (composer.state.recipient === `contact:${person.id}`) composer.setRecipient('');
+    }),
   };
 
-  const counts = { offers: pending.incoming.length + pending.outgoing.length };
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', padding: '1rem' }}>
-      <header>
-        <h2 style={{ color: 'var(--text-strong)', margin: 0 }}>{t('transfer.title')}</h2>
-        <p style={{ color: 'var(--text-secondary)', margin: '0.35rem 0 0' }}>{t(access.members ? 'transfer.subtitle' : 'transfer.subtitleDevice')}</p>
-      </header>
-
-      {access.needsOptIn && <TradesOptIn onEnable={enableTrades} busy={enabling} />}
-
-      {error && <div role="alert" className="glass-panel" style={{ padding: '0.75rem', color: 'var(--accent-red)' }}>{error}</div>}
-      {!error && loadError && (
-        <div role="alert" className="glass-panel" style={{ padding: '0.75rem', color: 'var(--accent-red)' }}>
-          {apiErrorText(t, loadError.body, 'transfer.errLoad')}
+    <div className="trades-page">
+      {listed && (
+        <div className="cards-head">
+          <div className="cards-title">
+            <h2>{t('nav.trades')}</h2>
+            <div className="trades-lists" role="group" aria-label={t('nav.trades')}>
+              {Object.entries(LISTS).map(([key, label]) => (
+                <button key={key} type="button" className="finder-chip" aria-pressed={page === key} onClick={() => go(key)}>
+                  {t(label)}{counts[key] > 0 && <span>{formatCount(counts[key])}</span>}
+                </button>
+              ))}
+            </div>
+            {page === 'sales' && sold?.sales > 0 && <p>{t(sold.gain < 0 ? 'trades.soldLoss' : 'trades.soldGain', { sold: money(sold.proceeds), gain: money(Math.abs(sold.gain)) })}</p>}
+          </div>
+          <div className="cards-tools">
+            {page === 'sales'
+              ? <button type="button" className="btn btn-primary" onClick={() => start({ type: 'sale' })}><Coins size={16} aria-hidden="true" /> {t('trades.recordSale')}</button>
+              : <button type="button" className="btn btn-primary" onClick={() => start()}><Plus size={16} aria-hidden="true" /> {t('trades.new')}</button>}
+          </div>
         </div>
       )}
 
-      <div role="tablist" aria-label={t('transfer.title')} tabIndex={0} onKeyDown={handleTabKeyDown}
-        style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', borderBottom: '1px solid var(--border-glass)', paddingBottom: '0.65rem' }}>
-        {pages.map(page => (
-          <button
-            key={page}
-            type="button"
-            role="tab"
-            id={`transfer-tab-${page}`}
-            aria-selected={shownPage === page}
-            aria-controls={`transfer-panel-${page}`}
-            tabIndex={shownPage === page ? 0 : -1}
-            className={`btn ${shownPage === page ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setActivePage(page)}
-            style={{ whiteSpace: 'nowrap', paddingInline: 'clamp(0.75rem, 3.5vw, 1.25rem)' }}
-          >
-            {t(TAB_LABELS[page])}
-            {counts[page] > 0 && <span style={{ marginLeft: '0.4rem', opacity: 0.8 }}>{counts[page]}</span>}
-          </button>
-        ))}
-      </div>
+      {access.needsOptIn && page !== 'sales' && <TradesOptIn onEnable={enableTrades} busy={enabling} />}
+      {(error || loadError) && <div role="alert" className="glass-panel home-panel home-down">{error || apiErrorText(t, loadError.body, 'transfer.errLoad')}</div>}
+      {notice?.page === page && <div role="status" className="glass-panel home-panel">{notice.text}</div>}
 
-      <div id="transfer-panel-new" role="tabpanel" aria-labelledby="transfer-tab-new" tabIndex={0} hidden={shownPage !== 'new'}
-        style={{ display: shownPage === 'new' ? 'flex' : 'none', flexDirection: 'column', gap: '1rem' }}>
-        {access.canTrade && !composer.state.countering && (
-          <div className="glass-panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', padding: '0.85rem 1rem' }}>
-            <div>
-              <strong style={{ color: 'var(--text-strong)' }}>{t('historical.shortcutTitle')}</strong>
-              <div style={{ color: 'var(--text-secondary)', fontSize: '0.84rem' }}>{t('historical.shortcutHint')}</div>
-            </div>
-            <button type="button" className="btn btn-secondary" onClick={() => setPastTradeModal({ mode: 'create' })}>{t('historical.openForm')}</button>
-          </div>
-        )}
+      {page === 'open' && <OpenTrades data={data} pending={pending} me={me} access={access} busy={saving} on={on} />}
+      {page === 'offer' && (
+        <OfferPage offer={offer} loading={access.members && !data.transfers.loaded && !data.transfers.error} me={me} access={access} busy={saving}
+          onRespond={respond} onCounter={startCounter} locateCard={locateCard} onShowDetails={setDetailItem} />
+      )}
+      {page === 'new' && (
         <TransferComposer
           composer={composer}
           access={access}
@@ -351,52 +364,17 @@ export default function TransferManager({
           onToggleSealedTrade={unit => run('transfer.errAction', () => data.toggleSealedTrade(unit))}
           onShowDetails={setDetailItem}
           locateCard={locateCard}
+          onAlready={() => setPastTradeModal({ mode: 'create', with: parseRecipient(composer.state.recipient).id })}
         />
-      </div>
-
-      {pages.includes('offers') && (
-        <div id="transfer-panel-offers" role="tabpanel" aria-labelledby="transfer-tab-offers" tabIndex={0} hidden={shownPage !== 'offers'}
-          style={{ display: shownPage === 'offers' ? 'flex' : 'none', flexDirection: 'column', gap: '1rem' }}>
-          {shownPage === 'offers' && (
-            <PendingOffers
-              list={data.transfers}
-              incoming={pending.incoming}
-              outgoing={pending.outgoing}
-              me={me}
-              canTrade={access.canTrade}
-              canDecline={access.canDecline}
-              busy={saving}
-              onRespond={respond}
-              onCounter={startCounter}
-              locateCard={locateCard}
-            />
-          )}
-        </div>
       )}
-
-      <div id="transfer-panel-history" role="tabpanel" aria-labelledby="transfer-tab-history" tabIndex={0} hidden={shownPage !== 'history'}
-        style={{ display: shownPage === 'history' ? 'flex' : 'none', flexDirection: 'column', gap: '1rem' }}>
-        {shownPage === 'history' && (
-          <TransferHistory
-            me={me}
-            access={access}
-            transfers={data.transfers}
-            historical={data.historical}
-            external={data.external}
-            busy={saving}
-            target={historyTarget}
-            onRecordPastTrade={() => setPastTradeModal({ mode: 'create' })}
-            onReviewPastTrade={trade => setPastTradeModal({ mode: 'review', trade })}
-            onDeclinePastTrade={declinePastTrade}
-            onCancelPastTrade={cancelPastTrade}
-          />
-        )}
-      </div>
+      {page === 'finished' && <TransferHistory me={me} access={access} transfers={data.transfers} historical={data.historical} external={data.deals} target={historyTarget} />}
+      {page === 'sales' && <SalesList list={data.sales} target={historyTarget} />}
 
       {pastTradeModal && access.canTrade && (
         <HistoricalTradeModal
           mode={pastTradeModal.mode}
           trade={pastTradeModal.trade}
+          withUser={pastTradeModal.with}
           user={user}
           users={data.users}
           cards={data.cards}
@@ -404,6 +382,7 @@ export default function TransferManager({
           onCreate={inDialog(async (payload) => {
             await data.recordPastTrade(payload);
             showToast?.(t('historical.submitted'));
+            done('open');
           })}
           onConfirm={inDialog(async (tradeId, items) => {
             await data.confirmPastTrade(tradeId, items);
@@ -420,3 +399,6 @@ export default function TransferManager({
     </div>
   );
 }
+
+// Memoized: App re-renders on every toast, and its props here are stable.
+export default memo(TradesPage);

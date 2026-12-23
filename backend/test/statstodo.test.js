@@ -93,7 +93,7 @@ async function main() {
   await offer(ana, me, 'pending', [[ana, 'Charizard'], [ana, 'Charizard'], [me, 'up']]);
   await offer(ana, me, 'rejected', [[ana, 'Mew']]);
   await offer(me, ana, 'pending', [[me, 'down']]);
-  assert.deepStrictEqual((await get('/stats/todo')).body.offers, { count: 1, latest: { from: 'ana', type: 'trade', gives: ['Charizard'], wants: ['up'] } });
+  assert.deepStrictEqual((await get('/stats/todo')).body.offers, { count: 1, latest: { id: 1, from: 'ana', type: 'trade', gives: ['Charizard'], wants: ['up'] } });
 
   // Another currency and no rate: each card in its own.
   await card('euro', 'lorcana', 8, 4);

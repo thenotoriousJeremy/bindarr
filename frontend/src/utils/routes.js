@@ -48,6 +48,9 @@ const PARAM_PATTERNS = {
 };
 // What the page of cards can be on: the wishlist, a tag... (utils/cardsView.js parseScope).
 const CARDS_PARAM = /^(unsorted|for-trade|favorites|wishlist|trash|(lists|tags|views)\/\d+)$/;
+// Trades: a list other than the open ones, the form for a new one, or an offer.
+const TRADES_PARAM = /^(finished|sales|new|offers\/\d+)$/;
+const WHOLE_PARAMS = { collection: CARDS_PARAM, trades: TRADES_PARAM, friends: /^(trades|people|settings)$/ };
 // How many of a tab's segments are required.
 const PARAM_REQUIRED = { sets: 2, numbers: 2 };
 
@@ -98,7 +101,7 @@ export function parseRoute(path) {
   if (tab === 'find') return parts.length > 1 ? null : { tab, param: findParam(parseFindParam(/\?([^#]*)/.exec(path)?.[1])) };
   if (parts.length === 1) return { tab, param: null };
   const rest = parts.slice(1);
-  if (tab === 'collection') return CARDS_PARAM.test(rest.join('/')) ? { tab, param: rest.join('/') } : null;
+  if (WHOLE_PARAMS[tab]) return WHOLE_PARAMS[tab].test(rest.join('/')) ? { tab, param: rest.join('/') } : null;
   const patterns = PARAM_PATTERNS[tab];
   if (!patterns || rest.length > patterns.length || rest.length < (PARAM_REQUIRED[tab] || 1)) return null;
   return rest.every((seg, i) => patterns[i].test(seg)) ? { tab, param: rest.join('/') } : null;
@@ -116,7 +119,7 @@ export function routePath(tab, param = null) {
     const query = param && typeof param === 'object' ? findParam(param) : param;
     return query ? `${base}?${query}` : base;
   }
-  if (param == null || param === '' || !(PARAM_PATTERNS[tab] || tab === 'collection')) return base;
+  if (param == null || param === '' || !(PARAM_PATTERNS[tab] || WHOLE_PARAMS[tab])) return base;
   const parts = Array.isArray(param) ? param.filter(p => p != null && p !== '') : String(param).split('/');
   return `${base}/${parts.map(p => encodeURIComponent(String(p))).join('/')}`;
 }

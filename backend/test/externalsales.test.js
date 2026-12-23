@@ -323,6 +323,36 @@ async function main() {
     assert.deepStrictEqual(nobody.summary.realized, { sold: 0, proceeds: 0, cost: 0, gain: 0, unknownCost: 0 });
     console.log('PASS: the dashboard and net worth report the realized gain, by game, in the currency asked for');
 
+    // --- the sales on their own, and in a line -----------------------------------------
+    const gone = await copyOf(other, { price: 1 });
+    await expect(request(other, 'POST', '/api/transfers/external/contacts', { name: 'Gary' }), 201, 'their contact');
+    const gary = (await expect(request(other, 'GET', '/api/transfers/external/contacts'), 200, 'contacts')).contacts[0];
+    assert.strictEqual(gary.deals, 0);
+    const none = { sales: 0, sold: 0, proceeds: 0, gain: 0 };
+    assert.deepStrictEqual(await expect(request(other, 'GET', '/api/transfers/external/sales'), 200, 'nothing sold'), none);
+    await expect(request(other, 'POST', '/api/transfers/external', { transaction_type: 'gift', contact_id: gary.id, given_items: [card(gone)] }), 201, 'a gift');
+    const [old, late] = [await copyOf(other, { price: 5, paid: 2 }), await copyOf(other, { price: 5, paid: 1 })];
+    const sold = [];
+    for (const id of [old, late]) {
+      sold.push(await expect(request(other, 'POST', '/api/transfers/external', { transaction_type: 'sale', contact_id: gary.id, given_items: [card(id, { sale_price: 6 })] }), 201, 'a sale'));
+    }
+    await db.run("UPDATE external_transactions SET completed_at = '2020-06-01 12:00:00' WHERE id = ?", [sold[0].transaction.id]);
+    const types = async (query) => (await expect(request(other, 'GET', `/api/transfers/external${query}`), 200, query)).transactions.map(deal => deal.transaction_type);
+    assert.deepStrictEqual(await types(''), ['sale', 'sale', 'gift']);
+    assert.deepStrictEqual(await types('?type=sale'), ['sale', 'sale']);
+    assert.deepStrictEqual(await types('?type=deal'), ['gift']);
+    const firstPage = await expect(request(other, 'GET', '/api/transfers/external?type=sale&limit=1'), 200, 'a page of sales');
+    assert.deepStrictEqual(await types(`?type=sale&limit=1&cursor=${firstPage.next_cursor}`), ['sale']);
+    await expect(request(other, 'GET', '/api/transfers/external?type=constructor'), 400, 'an unknown type');
+    assert.deepStrictEqual(await expect(request(other, 'GET', '/api/transfers/external/sales'), 200, 'all of them'), { sales: 2, sold: 2, proceeds: 12, gain: 9 });
+    assert.deepStrictEqual(await expect(request(other, 'GET', '/api/transfers/external/sales?since=2021-01-01T00:00:00.000Z'), 200, 'since a day'),
+      { sales: 2, sold: 1, proceeds: 6, gain: 5 }, 'every sale is counted, the money only from then on');
+    await expect(request(other, 'GET', '/api/transfers/external/sales?since=soon'), 400, 'no time');
+    await expect(request(other, 'POST', `/api/collection/trash/${sold[1].trash_batch}/restore`), 200, 'taken back');
+    assert.strictEqual((await expect(request(other, 'GET', '/api/transfers/external/sales?since=2021-01-01T00:00:00.000Z'), 200, 'after')).proceeds, 0);
+    assert.strictEqual((await expect(request(other, 'GET', '/api/transfers/external/contacts'), 200, 'contacts')).contacts[0].deals, 3, 'how many deals there were with somebody');
+    console.log('PASS: sales can be asked for on their own, and added up since a day');
+
     // --- the account backup carries the sales -------------------------------------------
     const ownRealized = (await expect(request(owner, 'GET', '/api/stats?currency=USD'), 200, 'before')).summary.realized;
     const file = await expect(request(owner, 'GET', '/api/backup'), 200, 'the backup');

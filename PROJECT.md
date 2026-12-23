@@ -255,9 +255,9 @@ if `card_cache` gains a writer other than `cacheNormalizedCards`;
 | `/api/settings` | settings.js | App-wide settings (read any; write requires admin) |
 | `/api/notifications` | notifications.js | Per-user notification channels (Discord/ntfy/webhook/Apprise; URL and token write-only, reported as `has_url`/`has_token`), `channels/:id/test`, price-move thresholds (`PUT /prefs`) |
 | `/api/shared` | shared.js | Public, read-only collection view by `share_token` (no auth); `?list=trade` the copies for trade, `?list=wishlist` the owner's default Wishlist in the same row shape |
-| `/api` | transfers.js | Trades and gifts between members: `/transfers` (list, propose), `/transfers/:id/counter`, `accept`, `reject`, `cancel`; `/transfers/users` (members who trade), `/transfers/marked/:userId` (what a member marked for trade), `/transfers/sealed/:unitId/trade`. Opt-in per member (`users.trades_enabled`); refused to API keys; at accept the offered copies must be unchanged and not held by a checked-out deck; 501 on the phone |
+| `/api` | transfers.js | Trades and gifts between members: `/transfers` (list, propose), `/transfers/:id/counter`, `accept`, `reject`, `cancel`; `/transfers/users` (members who trade, with their trades with the reader and how much they have for trade), `/transfers/marked/:userId` (what a member marked for trade, with what each is worth), `/transfers/sealed/:unitId/trade`. Opt-in per member (`users.trades_enabled`); refused to API keys; a card on an open offer carries `value`, what it is worth to the reader; at accept the offered copies must be unchanged and not held by a checked-out deck; 501 on the phone |
 | `/api` | historicalTrades.js | Trades made before Bindarr, recorded by one member and confirmed or declined by the other (`/transfers/history`, `:id/confirm`, `:id/reject`) |
-| `/api` | externalTransfers.js | Deals with people outside Bindarr, one account's own record (`/transfers/external`, `/transfers/external/contacts`), sales among them (`transaction_type: 'sale'`: given copies only, an optional buyer, one `sale_total` split by each copy's value or a `sale_price` on each); runs on the phone too |
+| `/api` | externalTransfers.js | Deals with people outside Bindarr, one account's own record (`/transfers/external`, `/transfers/external/contacts`), sales among them (`transaction_type: 'sale'`: given copies only, an optional buyer, one `sale_total` split by each copy's value or a `sale_price` on each). `?type=sale` or `deal` lists one kind, and `/transfers/external/sales?since=` adds the sales up; runs on the phone too |
 | `/api` | backup.js | `GET /backup` (the whole account as one JSON file, outside deals included), `POST /backup/restore` (replace the account's contents from one; ids renumbered, card data only ever added; provenance pointing at another account's history is dropped) |
 | `/api/friends` | friends.js | The Friends page: `summary` (the tab's numbers, the only thing polled), the overview, `feed` (its first page also has the new reactions to one's own posts), `posts/:id`, reactions, `people` (add, accept, mute, remove, block, call now), `invites` (friend codes), `profile`, `draft` (the post being gathered), `people/:id/shelf` and `shelf` (what a friend, or the account itself, shows: a friend elsewhere is asked over the network, and the answer says `waiting` until theirs is here), `shares` (post a container), `trades` (ask, answer, cancel, complete), `DELETE posts` and `DELETE feed`, `directory`, `reports` (admins). Refuses API keys |
 | `/api/friend-exchange` | friendExchange.js | Public: one sealed message in, one back (`friends/exchange.js`). The same router answers alone on `FRIENDS_PORT` (`friends/listener.js`) |
@@ -1221,7 +1221,7 @@ code-split view components. `/share/:token` renders the public view without auth
 
 Each tab has a path, and the deck, list and storage tabs carry what is open in
 them: `/`, `/add`, `/cards`, `/sets/:game/:set[/:lang]`,
-`/storage/:locationId`, `/decks/:id`, `/lists/:id`, `/trades`, `/notes`,
+`/storage/:locationId`, `/decks/:id`, `/trades`, `/trades/offers/:id`, `/notes`,
 `/sealed`, `/settings`, `/admin` (`utils/routes.js`, which also sends old
 addresses on). The trash stays a modal.
 The URL is the source of truth: `utils/router.js` is a small store over the
@@ -1280,6 +1280,7 @@ place go through `utils/mixedGames.js`.
 | `HeaderMenu` | What those two and `GameMenu` are made of: a menu under its button, a sheet on a phone |
 | `help/Help` | Help and the list of keys (`utils/useShortcuts.js` has the keys themselves) |
 | `CardInspectorModal` | Card detail: pricing, types, printing/rarity, location |
+| `transfers/TradesPage` | The Trades tab: what is open (`OpenTrades`, with `TradeBinder` and `People`), what is finished (`TransferHistory`), `SalesList`, one offer (`OfferPage`) and the form for a new trade or a counter (`TransferComposer`). The address says which (`TRADES_PARAM`); data and writes are in `useTransfers`, what an offer comes to in `utils/tradeView.js` |
 | `cards/CardsPage` | The Cards tab: beside what it shows, everything it can show (`CardsSide`, a sheet on a phone): all copies, those not put away, for trade or favorite, a list, a tag, a saved view, the trash. The address says which (`/cards/lists/7`, `utils/routes.js` `CARDS_PARAM`) |
 | `cards/CopyList` | Copies as pictures, a list or a table: filters, sorting, saved views (`utils/cardsView.js`), selecting and bulk actions |
 | `cards/ListPage` | A list or the wishlist: which printing, condition, how many and up to what price, beside the price now; buying, copying, "Got it" |

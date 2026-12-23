@@ -57,7 +57,7 @@ const NumberRun = lazyWithReload(() => import('./components/add/NumberRun'));
 const SlabPage = lazyWithReload(() => import('./components/add/SlabPage'));
 const ImportPage = lazyWithReload(() => import('./components/add/ImportPage'));
 const PreconPage = lazyWithReload(() => import('./components/add/PreconPage'));
-const TransferManager = lazyWithReload(() => import('./components/transfers/TransferManager'));
+const TradesPage = lazyWithReload(() => import('./components/transfers/TradesPage'));
 const Help = lazyWithReload(() => import('./components/help/Help'));
 const Friends = lazyWithReload(() => import('./components/friends/Friends'));
 
@@ -815,7 +815,7 @@ function App() {
         return <DeckBuilder active={active} statsTrigger={statsTrigger} onUpdate={triggerRefresh} showToast={showToast} />;
       case 'trades':
         return (
-          <TransferManager
+          <TradesPage
             active={active}
             statsTrigger={statsTrigger}
             user={user}
