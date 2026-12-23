@@ -33,8 +33,8 @@ export default function DeckOverview({ decks, loading, loadFailed, onRetry, busy
         </div>
         <div className="cards-tools">
           {mine.length > 1 && (
-            <button type="button" className="finder-chip" aria-pressed={open} onClick={() => { setFinding(!open); if (open) setFind({ ...find, term: '', status: 'all' }); }}>
-              <Search size={15} aria-hidden="true" /> {t('deck.findSort')}
+            <button type="button" className="finder-chip" aria-pressed={open} aria-label={t('deck.findSort')} onClick={() => { setFinding(!open); if (open) setFind({ ...find, term: '', status: 'all' }); }}>
+              <Search size={15} aria-hidden="true" /> <span className="decks-wide">{t('deck.findSort')}</span>
             </button>
           )}
           <button type="button" className="finder-chip decks-wide" onClick={onPaste}><Copy size={15} aria-hidden="true" /> {t('deck.pasteList')}</button>
