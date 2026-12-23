@@ -26,7 +26,7 @@ export default function DeckTile({ deck, showGame, onOpen, onReturn, onWant, bus
   const statusText = status === 'short' ? t('deck.status.short', { count: deck.short_count })
     : status === 'out' && deck.checked_out_at
       ? t('deck.status.outSince', { date: new Date(deck.checked_out_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }) })
-      : t(`deck.status.${status}`);
+      : status && t(`deck.status.${status}`);
   const done = status === 'short' ? total - deck.short_count : status === 'unfinished' ? total : null;
 
   return (
@@ -38,7 +38,7 @@ export default function DeckTile({ deck, showGame, onOpen, onReturn, onWant, bus
       <p>{about}</p>
       {done != null && <span className="home-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (Math.max(0, done) / target) * 100)}%` }} /></span>}
       <div className="deck-tile-foot">
-        <span className={`deck-status deck-status--${status}`}><Icon size={16} aria-hidden="true" /> {statusText}</span>
+        {status && <span className={`deck-status deck-status--${status}`}><Icon size={16} aria-hidden="true" /> {statusText}</span>}
         {status === 'short' && (
           <button type="button" className="finder-link" onClick={() => onWant(deck.id)}>
             <Heart size={15} aria-hidden="true" /> {short ? t('deck.wantThemFor', { price: short }) : t('deck.wantThem')}

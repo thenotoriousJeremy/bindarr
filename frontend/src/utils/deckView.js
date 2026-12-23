@@ -4,9 +4,11 @@ import { cardGroup, groupOrder, locationCollator } from '../components/deck/deck
 import { displayName } from './languages.js';
 
 // Where a deck of the overview stands, worked out from what is owned: 'out',
-// 'short', 'unfinished', 'rules' (it breaks one) or 'ready'.
+// 'short', 'unfinished', 'rules' (it breaks one) or 'ready'. null if the server
+// is older than the app and does not say what is short.
 export function deckStatus(deck) {
   if (deck.checked_out) return 'out';
+  if (deck.short_count === undefined) return null;
   if (deck.short_count > 0) return 'short';
   const total = deck.total_cards || 0;
   const { size } = rulesFor(deck.game || 'pokemon', deck.format);

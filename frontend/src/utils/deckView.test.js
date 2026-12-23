@@ -9,6 +9,7 @@ test('where a deck stands', () => {
   assert.equal(deckStatus({ ...deck, total_cards: 41 }), 'unfinished');
   assert.equal(deckStatus({ ...deck, rule_problems: 1 }), 'rules');
   assert.equal(deckStatus({ ...deck, short_count: 2, checked_out: 1 }), 'out');
+  assert.equal(deckStatus({ ...deck, short_count: undefined }), null);
 });
 
 test('decks are found, filtered and sorted', () => {
