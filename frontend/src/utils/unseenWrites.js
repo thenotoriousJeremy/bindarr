@@ -11,13 +11,15 @@ import { isWriteMethod } from './offline.js';
 // refetched: it is on screen and keeps its own state.
 
 // Writes that change nothing another tab shows: signing in or out, a scan
-// match, a placement suggestion, an export, a test notification.
+// match, a placement suggestion, an export, a test notification, and everything
+// about friends, which only the Friends page shows.
 const READ_ONLY_WRITES = [
   /^\/api\/auth\//,
   /^\/api\/scan-match(\/|$)/,
   /^\/api\/locations\/[^/]+\/recommend(-batch)?$/,
   /^\/api\/export(\/|$)/,
   /^\/api\/notifications\/channels\/[^/]+\/test$/,
+  /^\/api\/friends(\/|$)/,
 ];
 
 // Whether an answered request changed data another tab may be showing.

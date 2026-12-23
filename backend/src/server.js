@@ -26,6 +26,7 @@ const { runPriceSweeps, requestStop: stopPriceSweeps } = require('./utils/priceS
 const { createShutdown, whenTrue } = require('./utils/shutdown');
 const { serveFrontend } = require('./utils/staticCache');
 const { sendFileAt } = require('./utils/sendFileAt');
+const { IMAGE_HOSTS } = require('./utils/imageHosts');
 
 // Say the provider deprecation out loud at boot, to the installs it applies to.
 //
@@ -46,6 +47,7 @@ async function warnIfProviderSunsetting() {
 
 // The routers themselves are listed once, in routes/mounts.js (mounted below).
 const notify = require('./notify');
+const friends = require('./friends');
 const { authenticateToken } = require('./middleware/auth');
 const { startHttps, selfSignedTls, viaSelfSignedTls } = require('./utils/tls');
 const { PWA_FILES, setPwaHeaders } = require('./utils/serviceWorkerHeaders');
@@ -160,24 +162,9 @@ app.use(helmet({
       // Every request the page itself makes is to this server; provider APIs are
       // called server-side, so no key or API host ever appears here.
       connectSrc: ["'self'"],
-      // Card art, set symbols and logos, straight from each provider's CDN (the
-      // URLs are whatever the provider's API returned):
-      //   pokemontcg.io      images.pokemontcg.io, and images.scrydex.com for its newer sets
-      //   TCGdex             assets.tcgdex.net
-      //   Scryfall           cards.scryfall.io, svgs.scryfall.io (set icons), and
-      //                      c1/img.scryfall.com, still in rows cached years ago
-      //   Lorcast            cards.lorcast.io
-      //   pokemontcgapi.com  media.rarebit.app
-      //   Riftbound          cmsassets.rgpub.io
-      //   TCGCSV / TCGplayer sealed products tcgplayer-cdn.tcgplayer.com
+      // Card art, set symbols and logos, from each provider's CDN (utils/imageHosts.js).
       // data: and blob: are the scanner's captures and previews.
-      imgSrc: [
-        "'self'", 'data:', 'blob:',
-        'https://images.pokemontcg.io', 'https://images.scrydex.com', 'https://assets.tcgdex.net',
-        'https://cards.scryfall.io', 'https://svgs.scryfall.io', 'https://c1.scryfall.com', 'https://img.scryfall.com',
-        'https://cards.lorcast.io', 'https://media.rarebit.app', 'https://cmsassets.rgpub.io',
-        'https://tcgplayer-cdn.tcgplayer.com'
-      ],
+      imgSrc: ["'self'", 'data:', 'blob:', ...IMAGE_HOSTS],
       // The webfonts are self-hosted (frontend/src/fonts.css, files in
       // public/fonts), so neither styles nor fonts come from another origin.
       // 'unsafe-inline' because React renders a few <style> blocks (the scanner and
@@ -451,6 +438,12 @@ const scheduler = createScheduler({
       run: () => require('./utils/collectionTrash').purgeExpiredTrash(),
     },
     {
+      // Friends' posts past their 90 days, unused friend codes (friends/feed.js).
+      name: 'friends-purge',
+      every: () => 24 * HOUR,
+      run: () => friends.purge(),
+    },
+    {
       // BACKUP_INTERVAL_HOURS (default 24; 0 disables). backup.js explains where
       // the first period is counted from.
       name: 'backup',
@@ -461,16 +454,17 @@ const scheduler = createScheduler({
   ],
 });
 
-// The HTTP and (optional) HTTPS listeners, assigned at the bottom of this file.
+// The HTTP and (optional) HTTPS and friends listeners, assigned at the bottom of this file.
 let httpServer = null;
 let httpsServer = null;
+let friendsServer = null;
 
 // SIGTERM (docker stop) and SIGINT (Ctrl+C) stop the listeners and the job
 // timers, give running work a bounded few seconds to reach a safe point, close
 // the database and exit 0; a second signal exits at once. utils/shutdown.js has
 // the sequence and the reasons.
 const shutdown = createShutdown({
-  servers: () => [httpServer, httpsServer],
+  servers: () => [httpServer, httpsServer, friendsServer],
   stopJobs: () => {
     scheduler.stop();
     // Between two sweeps, not mid-sweep; a catalog build after its in-flight
@@ -479,6 +473,7 @@ const shutdown = createShutdown({
     shuttingDown = true;
     require('./catalog').stop();
     notify.stop();
+    friends.stop();
   },
   pendingWork: () => {
     const catalog = require('./catalog');
@@ -561,6 +556,9 @@ const dbInit = db.initDb()
 dbInit.then(async () => {
   dbReady = true;
   console.log('Database tables verified/created successfully.');
+  // Ahead of the set lists below, whose first download takes minutes: a card added
+  // meanwhile is noticed too.
+  friends.start().catch(err => console.error('Friends could not start:', err));
 
   try {
     await startupTasks();
@@ -783,6 +781,11 @@ if (metrics.prometheusEnabled) {
     console.error(`Prometheus metrics listener failed on port ${prometheusPort}:`, error);
   });
 }
+
+friendsServer = require('./friends/listener').listen({
+  isReady: () => dbReady,
+  taken: [PORT, process.env.HTTPS_PORT, metrics.prometheusEnabled ? process.env.PROMETHEUS_PORT || 9100 : null].filter(Boolean),
+});
 
 // A fresh install's owner account is claimed with a one-time setup code
 // (routes/auth.js). It goes to the log once the database can say no account

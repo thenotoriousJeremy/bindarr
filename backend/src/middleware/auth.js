@@ -240,7 +240,31 @@ const shareLimiter = rateLimit({
   message: { error: 'Too many requests. Please try again in a minute.' }
 });
 
+// Friends' servers calling in (routes/friendExchange.js). No account either, so per
+// address: a friend calls every few minutes and asks a handful of times at most when
+// there is a lot to catch up on. Everybody behind one address, or behind a proxy this
+// server was not told about (TRUST_PROXY), shares it, so there is room for that.
+const friendExchangeLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 240,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests. Please try again in a minute.' }
+});
+
+// The things in Friends that make this server call an address a member gave it: using
+// a friend code, trying a friend again, checking this server's own. Unthrottled, that
+// is a way to have the server knock on doors for you.
+const friendCallLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 40,
+  keyGenerator: perUserKey,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many tries. Please wait a few minutes and try again.', code: 'rate_limited' }
+});
+
 module.exports = {
   authenticateToken, requireAdmin, authLimiter, loginLimiter, passwordLimiter, searchLimiter, importLimiter,
-  importPreviewLimiter, artUploadLimiter, shareLimiter, trustProxySetting
+  importPreviewLimiter, artUploadLimiter, shareLimiter, friendExchangeLimiter, friendCallLimiter, trustProxySetting
 };

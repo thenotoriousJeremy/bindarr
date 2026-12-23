@@ -86,6 +86,7 @@ async function testLaunchRunsEveryStep() {
 
   await embedded.start();
   await until('the trash purge', async () => (await state('trash_purged_at')) !== null);
+  await until('the friends purge', async () => (await state('friends_purged_at')) !== null);
 
   assert.deepStrictEqual(logged.filter(l => /^Device .* failed/.test(l)), [], 'no upkeep step failed');
   const ids = (await db.all(`SELECT entry_id FROM collection_trash ORDER BY entry_id`)).map(r => r.entry_id);

@@ -6,7 +6,13 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+### Added
+- **Friends: see what your friends add to their collections, and show them what you add.** It's a tab of its own, off until you turn it on. The cards you add are gathered into one post, sent 15 minutes after the last one, with **Post now** and **Don't post** until then. Imports are never posted. What you paid, what a card is worth, where you keep it and its notes are never sent. Posts with a card from your Wishlist are marked, friends can react to a post, new posts and reactions are counted on the tab, and **Ask me before posting a card** holds back cards worth more than an amount you choose. [docs/friends.md](docs/friends.md) has the details (`/api/friends`).
+- **Friends on other servers and on phones, with nothing in between.** Send a friend code as a link or a QR code, and your Bindarr and theirs swap posts directly, encrypted. Only one of the two has to be reachable from outside. If neither is, a friend you both have can hold the posts for you, without being able to read them. It works in the phone app without a server too, and a full backup brings your friends along to another server or phone.
+- **Settings for whoever runs the server:** `FRIENDS=local` keeps friends to the accounts on it, `FRIENDS=off` removes the tab, and `FRIENDS_PORT` opens a port that answers friends' servers and nothing else. Posts that members report are listed in Admin.
+
 ### Changed
+- **A card's history also lists trades and gifts, cards from imported precons, and an add that was undone.** These were missing from it.
 - **The games shown, the default game and the currency follow your account** ([#220](https://github.com/thenotoriousJeremy/bindarr/issues/220)). They were kept in the browser, so another device, or a browser that clears its storage, started from the defaults again. The first sign-in after the update saves what that browser has.
 - **Members are told who can add a card's picture** ([#218](https://github.com/thenotoriousJeremy/bindarr/issues/218)). A card with no picture says an admin can add one, where the button used to be missing without a word.
 

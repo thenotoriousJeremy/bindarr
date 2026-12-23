@@ -3,7 +3,7 @@
 // so they are not here; an unpinned tab stays reachable under the bar's More
 // menu. The SPA's utils/navTabs.js holds the same list with the defaults and the
 // ordering; this side only checks what is stored.
-const OPTIONAL_NAV_TABS = ['add-cards', 'sets', 'storage', 'deckbuilder', 'lists', 'notes', 'sealed'];
+const OPTIONAL_NAV_TABS = ['add-cards', 'sets', 'storage', 'deckbuilder', 'lists', 'notes', 'sealed', 'friends'];
 
 // What to store for a PUT body's nav_tabs. null (or '') resets to the default
 // set; an array keeps the known tabs once each, in the canonical order, so an
