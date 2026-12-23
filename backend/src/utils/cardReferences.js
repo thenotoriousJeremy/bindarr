@@ -20,7 +20,7 @@
 
 const db = require('../db');
 
-const DESCRIBING_ROWS = ['price_history', 'tcgplayer_product', 'notification_price_state', 'custom_cards'];
+const DESCRIBING_ROWS = ['price_history', 'tcgplayer_product', 'notification_price_state', 'notification_target_state', 'custom_cards'];
 
 // Columns holding a card id, and columns holding JSON with card ids somewhere in it.
 const CARD_ID_COLUMNS = {
@@ -37,6 +37,7 @@ const CARD_ID_COLUMNS = {
   // Only for a backup: taking a card back from the live database takes its price
   // alert state with it (DESCRIBING_ROWS).
   notification_price_state: ['card_id'],
+  notification_target_state: ['card_id'],
   // The card-id migration's journal, which its undo reads.
   pokemon_id_migration_log: ['old_id', 'new_id'],
   pokemon_id_migration_undo: ['old_id', 'new_id', 'ref'],

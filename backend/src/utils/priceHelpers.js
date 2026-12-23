@@ -267,8 +267,9 @@ async function markPricesSwept(game) {
 // sweep prices the cards held and the cards in decks, and these: price alerts
 // watch wanted cards too (notify.js), and since wanted cards left the collection
 // for the Lists feature's wishlists (WEB-03) nothing else would keep their prices
-// and price history moving.
-const WISHLIST_CARDS_SQL = `SELECT wi.card_id FROM card_list_items wi JOIN card_lists wl ON wl.id = wi.list_id WHERE wl.kind = 'wishlist'`;
+// and price history moving. A card on any other list counts once it has a most they'd
+// pay, which is a promise to watch its price.
+const WISHLIST_CARDS_SQL = `SELECT wi.card_id FROM card_list_items wi JOIN card_lists wl ON wl.id = wi.list_id WHERE wl.kind = 'wishlist' OR wi.price_max IS NOT NULL`;
 
 module.exports = {
   parseSqliteUtc,

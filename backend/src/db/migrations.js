@@ -499,9 +499,15 @@ async function createCoreTables(addColumns) {
   await addColumns('set_data_gaps', { tries: 'INTEGER' });
   await create(
     'notification_channels', 'idx_notification_channels_user', 'notification_prefs', 'notification_price_state',
-    'notification_log', 'idx_notification_log_queue', 'idx_notification_log_dedupe',
+    'notification_target_state', 'notification_log', 'idx_notification_log_queue', 'idx_notification_log_dedupe',
     'binder_artwork', 'idx_binder_artwork_user', 'binder_art_layers', 'idx_binder_art_layers_user'
   );
+  // A channel from before these two groups gets them if it was sent price moves. One
+  // that was switched to server problems only stays that way.
+  const groups = await addColumns('notification_channels', {
+    events_wishlist: 'INTEGER NOT NULL DEFAULT 1', events_friends: 'INTEGER NOT NULL DEFAULT 1',
+  });
+  for (const column of groups) await run(`UPDATE notification_channels SET ${column} = events_price`);
 }
 
 // The price sweeps' clocks and settings, and the tables their providers cache in.

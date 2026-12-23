@@ -8,6 +8,7 @@
 
 const db = require('../db');
 const backgroundWork = require('../utils/backgroundWork');
+const notices = require('../utils/socialNotices');
 const contact = require('./contact');
 const keys = require('./keys');
 const { mode, ownAddress } = require('./address');
@@ -45,12 +46,14 @@ const hereOnly = () => new Refused('Friends on other servers are turned off here
 
 // --- Two accounts on this server ------------------------------------------------
 
+// `a` is the one doing it, so `b` is told.
 async function befriend(a, b) {
   const link = await db.withTransaction(async () => {
     const mine = await makeLink({ userId: a.user_id, publicKey: b.public_key, localUserId: b.user_id, status: 'friends', name: b.name });
     const theirs = await makeLink({ userId: b.user_id, publicKey: a.public_key, localUserId: a.user_id, status: 'friends', name: a.name });
     await backfill(mine);
     await backfill(theirs);
+    await notices.friendAdded(theirs);
     return mine;
   });
   return link;
@@ -68,7 +71,8 @@ async function ask(userId, otherId) {
     if (!(await hasRoom(userId))) throw full();
     if (mine && mine.status === 'asking') return befriend(profile, other);
     if (!theirs || theirs.status !== 'blocked') {
-      await makeLink({ userId: other.user_id, publicKey: profile.public_key, localUserId: userId, status: 'asking', name: profile.name });
+      const request = await makeLink({ userId: other.user_id, publicKey: profile.public_key, localUserId: userId, status: 'asking', name: profile.name });
+      await notices.friendRequest(request);
     }
     return makeLink({ userId, publicKey: other.public_key, localUserId: other.user_id, status: 'asked', name: other.name });
   });

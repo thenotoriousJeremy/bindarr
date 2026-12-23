@@ -1071,7 +1071,7 @@
   "riftbound.power": "848e9656:848e9656",
   "riftbound.artist": "c1678ee7:50d7336a",
   "notify.title": "f7205df4:78801183",
-  "notify.intro": "8528db18:e53c9384",
+  "notify.intro": "6d58a37a:8ee29674",
   "notify.type.discord": "053bc658:053bc658",
   "notify.type.ntfy": "1d8ada3e:1d8ada3e",
   "notify.type.webhook": "4814f62c:4814f62c",
@@ -3315,5 +3315,9 @@
   "putAway.inOrder": "cbaeaac4:302bfe88",
   "putAway.reviewHint": "8d94c030:98cbefa1",
   "putAway.allText": "c19877e8:5f1d1d79",
-  "putAway.allYes": "f7f94fd8:10858f57"
+  "putAway.allYes": "f7f94fd8:10858f57",
+  "notify.sendHere": "fceed127:42821f63",
+  "notify.eventsWishlist": "34d9d80a:edc279c6",
+  "notify.eventsFriends": "5892bd7b:5e9adc13",
+  "notify.groupsHint": "d2efa269:f56ab6d3"
 }

@@ -22,6 +22,7 @@ const { copyValue, valuationOf } = require('../utils/priceHelpers');
 const { OWNED_UNIT_WHERE, getOwnedUnit } = require('../utils/sealedOwnership');
 const T = require('../utils/transferAssets');
 const { recordEvents } = require('../utils/collectionHistory');
+const notices = require('../utils/socialNotices');
 
 const router = express.Router();
 router.use('/transfers', T.refuseApiKeys);
@@ -374,6 +375,7 @@ async function acceptTransfer(transferId, userId) {
       [transferId]
     );
     if (settled.changes !== 1) throw T.notPending();
+    await notices.memberTrade(transferId, 'accepted');
     return warnings.filter(warning => warning.user_id === userId);
   });
 }
@@ -480,10 +482,14 @@ router.post('/transfers', T.tradeRoute('Failed to create the offer', async (req,
   const offeredItems = T.parseItems(req.body?.offered_items, 'offered_items', { required: true });
   const requestedItems = T.parseItems(req.body?.requested_items ?? [], 'requested_items');
   const message = T.readMessage(req.body?.message);
-  const transferId = await withTransaction(() => createTransfer({
-    proposerId: req.user.id, recipientId, transferType: req.body?.transfer_type,
-    offeredItems, requestedItems, message,
-  }));
+  const transferId = await withTransaction(async () => {
+    const id = await createTransfer({
+      proposerId: req.user.id, recipientId, transferType: req.body?.transfer_type,
+      offeredItems, requestedItems, message,
+    });
+    await notices.memberTrade(id, 'offered');
+    return id;
+  });
   res.status(201).json({ transfer: await transferById(transferId, req.user.id) });
 }));
 
@@ -512,7 +518,7 @@ router.post('/transfers/:id/counter', T.tradeRoute('Failed to create the counter
       [original.id]
     );
     if (settled.changes !== 1) throw T.notPending();
-    return createTransfer({
+    const id = await createTransfer({
       proposerId: req.user.id,
       recipientId: original.proposer_id,
       transferType: 'trade',
@@ -522,6 +528,8 @@ router.post('/transfers/:id/counter', T.tradeRoute('Failed to create the counter
       message,
       allowedRequestedItems,
     });
+    await notices.memberTrade(id, 'countered');
+    return id;
   });
   res.status(201).json({ transfer: await transferById(counterId, req.user.id) });
 }));
@@ -545,6 +553,7 @@ function settleRoute(role, status, refusal, done, failure) {
         [status, id]
       );
       if (updated.changes !== 1) throw T.notPending();
+      await notices.memberTrade(id, status === 'rejected' ? 'declined' : status);
     });
     res.json({ message: done });
   });

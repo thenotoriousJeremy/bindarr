@@ -103,4 +103,4 @@ async function refreshWants(userId) {
   return true;
 }
 
-module.exports = { versionOf, matcherFor, stored, refreshWants };
+module.exports = { MAX_SHOWN, versionOf, matcherFor, stored, refreshWants };

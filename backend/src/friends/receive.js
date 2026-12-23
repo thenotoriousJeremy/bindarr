@@ -8,6 +8,7 @@
 'use strict';
 
 const db = require('../db');
+const notices = require('../utils/socialNotices');
 const keys = require('./keys');
 const { cleanAddress } = require('./address');
 const { cleanName } = require('./cards');
@@ -33,10 +34,12 @@ async function letIn(profile, envelope, message, now) {
       `DELETE FROM friend_invites WHERE hash = ? AND user_id = ? AND expires_at > ?`, [envelope.i, profile.user_id, now]
     );
     if (!spent.changes) return null;
-    return makeLink({
+    const link = await makeLink({
       userId: profile.user_id, publicKey: envelope.from, status: 'friends', name: cleanName(message.name) || NAMELESS,
       address: cleanAddress(message.address), carries: message.carries, clock: writtenAt(message, now), now,
     });
+    await notices.friendAdded(link);
+    return link;
   });
 }
 
