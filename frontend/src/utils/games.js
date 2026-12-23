@@ -63,8 +63,10 @@ const KEY = 'hidden_games';
 // catalogue), and "never hidden" can no longer mean "shown" for those.
 const SHOWN_KEY = 'shown_games';
 const ALL = GAMES.map(g => g.value);
-// What a browser that has decided nothing shows: every game but the ones the
-// registry starts off. An install upgraded to a release that adds a game does not
+// The games the member has cards of, as the server last said (utils/uiPrefs.js).
+const OWNED_KEY = 'owned_games';
+// What an empty collection shows: every game but the ones the registry starts off.
+// Once there are cards, the games they are of take their place. An install upgraded to a release that adds a game does not
 // suddenly grow its tabs, filters and pickers; the setup wizard and Settings ->
 // Preferences say the others exist and switch them on.
 export const DEFAULT_GAMES = GAMES.filter(g => g.defaultEnabled !== false).map(g => g.value);
@@ -80,15 +82,18 @@ const readRaw = (key) => {
 const readList = (key) => readRaw(key).filter(g => ALL.includes(g));
 const readHidden = () => readList(KEY);
 const readShown = () => readList(SHOWN_KEY);
+const readOwned = () => readList(OWNED_KEY);
 
-// Enabled games, in GAMES order: switched on by choice, or on by default and not
-// switched off. Hiding every game would leave an app with nothing in it, so a
-// state with none shown falls back to the defaults.
+// Enabled games, in GAMES order: switched on by choice, or on by default (the games
+// with cards in the collection) and not switched off. Hiding every game would leave
+// an app with nothing in it, so a state with none shown falls back to the registry's
+// defaults, without those switched off where that leaves any.
 export function enabledGames() {
   const hidden = readHidden();
   const chosen = readShown();
-  const shown = ALL.filter(g => chosen.includes(g) || (DEFAULT_GAMES.includes(g) && !hidden.includes(g)));
-  return shown.length ? shown : (DEFAULT_GAMES.length ? DEFAULT_GAMES : ALL);
+  const owned = readOwned();
+  const on = (defaults) => ALL.filter(g => chosen.includes(g) || (defaults.includes(g) && !hidden.includes(g)));
+  return [on(owned.length ? owned : DEFAULT_GAMES), on(DEFAULT_GAMES), DEFAULT_GAMES].find(list => list.length) || ALL;
 }
 
 export const isGameEnabled = (game) => enabledGames().includes(String(game || '').toLowerCase());
@@ -104,17 +109,38 @@ const listeners = new Set();
 export const subscribeGames = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 export const tellGamesChanged = () => listeners.forEach(fn => fn());
 
+// The account's word on which games it has cards of, or undefined from a server that
+// does not say. The caller tells the listeners.
+export function setOwnedGames(games) {
+  if (Array.isArray(games)) localStorage.setItem(OWNED_KEY, JSON.stringify(games));
+  else localStorage.removeItem(OWNED_KEY);
+}
 
-// Persist the choice. Refuses to hide the last visible game.
+// The same after cards were added: a game that came in with them is shown from now on.
+// None goes away until the next start, so the first card of one game does not take the
+// others from under somebody still adding, nor does trashing a game's last card.
+export function addOwnedGames(games) {
+  if (!Array.isArray(games)) return;
+  const before = enabledGames();
+  const hidden = readHidden();
+  if (!games.some(g => ALL.includes(g) && !before.includes(g) && !hidden.includes(g))) return;
+  setOwnedGames([...new Set([...before, ...games])]);
+  tellGamesChanged();
+}
+
+// Persist the choice. Refuses to hide the last visible game. The games left on are
+// written down as chosen too: whoever changes the list has seen all of it, and those
+// must not go off later for having no cards.
 export function setGameEnabled(game, enabled) {
   if (!ALL.includes(game)) return false;
   // Read unfiltered: the account's choice for a game this build leaves out
   // (Riftbound in the store app) has to survive the write.
   const hidden = new Set(readRaw(KEY));
   const shown = new Set(readRaw(SHOWN_KEY));
-  if (enabled) { hidden.delete(game); shown.add(game); } else { hidden.add(game); shown.delete(game); }
-  const visible = ALL.filter(g => shown.has(g) || (DEFAULT_GAMES.includes(g) && !hidden.has(g)));
+  const visible = enabledGames().filter(g => g !== game);
+  if (enabled) visible.push(game); else { hidden.add(game); shown.delete(game); }
   if (!visible.length) return false;
+  visible.forEach(g => { hidden.delete(g); shown.add(g); });
   localStorage.setItem(KEY, JSON.stringify([...hidden]));
   localStorage.setItem(SHOWN_KEY, JSON.stringify([...shown]));
   tellGamesChanged();

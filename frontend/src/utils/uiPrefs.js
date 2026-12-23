@@ -6,7 +6,7 @@
 // they are read synchronously while rendering. This copies the account's choices
 // into it at sign-in and sends changes back. A server older than this sends no
 // ui_prefs at all, and then nothing here does anything.
-import { enabledGames, tellGamesChanged } from './games.js';
+import { enabledGames, setOwnedGames, tellGamesChanged } from './games.js';
 import { getCurrency, SYMBOLS } from './formatPrice.js';
 import { rereadLook, toChoice } from './look.js';
 import { sendJson } from './request.js';
@@ -73,6 +73,7 @@ export function applyUiPrefs(user, scope = '') {
   // No owner yet: these were chosen before preferences followed the account.
   if (previous !== null && previous !== owner) Object.values(KEYS).forEach(k => localStorage.removeItem(k));
   localStorage.setItem(OWNER_KEY, owner);
+  setOwnedGames(user.owned_games); // what is shown until they choose
 
   const server = user.ui_prefs || {};
   // Hidden and shown are one choice: a server holding either decides both.

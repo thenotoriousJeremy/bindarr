@@ -59,6 +59,17 @@ async function main() {
 
   assert.strictEqual(await me(alice), null, 'never chosen');
 
+  // The games with cards in the collection, each member's own: shown until they choose.
+  const owned = async (token) => (await call(token, 'GET', '/api/auth/me')).json.user.owned_games;
+  assert.deepStrictEqual(await owned(alice), []);
+  const { id: aliceId } = await db.get(`SELECT id FROM users WHERE username = 'alice'`);
+  for (const [id, game, list] of [['mtg-1', 'mtg', 'collection'], ['mtg-1', 'mtg', 'collection'], ['fab-1', 'fab', 'collection'], ['base1-4', 'pokemon', 'wishlist']]) {
+    await db.run(`INSERT OR IGNORE INTO card_cache (id, name, game) VALUES (?, ?, ?)`, [id, id, game]);
+    await db.run(`INSERT INTO collection (user_id, card_id, game, list_type) VALUES (?, ?, ?, ?)`, [aliceId, id, game, list]);
+  }
+  assert.deepStrictEqual((await owned(alice)).sort(), ['fab', 'mtg']);
+  assert.deepStrictEqual(await owned(bob), []);
+
   // The look: a whole choice, of looks there are.
   const look = { mode: 'game', plain: 'device', one: 'lcars', games: { mtg: 'dark' } };
   assert.strictEqual((await save(alice, { look })).status, 200);
@@ -79,6 +90,7 @@ async function main() {
   assert.deepStrictEqual(await me(alice), saved, 'and GET /me says the same');
   const login = await call('', 'POST', '/api/auth/login', { username: 'alice', password: 'alice-password-1' });
   assert.deepStrictEqual(login.json.user.ui_prefs, saved, 'as does a sign-in');
+  assert.deepStrictEqual(login.json.user.owned_games.sort(), ['fab', 'mtg']);
   r = await call(alice, 'PUT', '/api/auth/settings', { share_locations: true });
   assert.deepStrictEqual(r.json.user.ui_prefs, saved, 'another setting leaves them alone');
   for (const currency of CURRENCIES) assert.strictEqual((await save(alice, { currency })).status, 200, currency);

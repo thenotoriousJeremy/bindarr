@@ -6,6 +6,8 @@ const { hashPassword, checkPassword, generateSession, revokeSessions, hashApiKey
 const oidc = require('../utils/oidc');
 const { parseNavTabs, readNavTabs } = require('../utils/navTabs');
 const { parseUiPrefs, readUiPrefs, mergeUiPrefs } = require('../utils/uiPrefs');
+const { OWNED_SQL } = require('../utils/collectionMetrics');
+const { LEGACY_GAME } = require('../utils/games');
 const { valuationOf, readConditionFactors, CONDITIONS } = require('../../../shared/copyAttributes.mjs');
 const { GRADED_PRICE_PROVIDERS, isGradedPriceProvider, readGradedPriceProvider } = require('../../../shared/gradedPriceProviders.mjs');
 
@@ -379,7 +381,7 @@ router.post('/oidc/exchange', authLimiter, route('Login failed', async (req, res
     return res.status(400).json({ error: 'This sign-in link is invalid or has expired. Please try again.' });
   }
   const token = await generateSession(user.id);
-  res.json({ message: 'Login successful', token, user: sessionUser(user) });
+  res.json({ message: 'Login successful', token, user: await sessionUser(user) });
 }));
 
 // The user object the client is handed -- by every sign-in path, GET /me and a
@@ -387,7 +389,7 @@ router.post('/oidc/exchange', authLimiter, route('Login failed', async (req, res
 // so it carries no secret: the provider keys and the API key are reported as set
 // or not, never their values. The keys are write-only from the client's side, and
 // the API key has its own on-demand read (GET /api-key).
-function sessionUser(user) {
+async function sessionUser(user) {
   return {
     id: user.id,
     username: user.username,
@@ -410,6 +412,9 @@ function sessionUser(user) {
     // (utils/uiPrefs.js), so every device on the account shows the same, right
     // from the first frame after sign-in. null: never chosen.
     ui_prefs: readUiPrefs(user.ui_prefs),
+    // The games this member has cards of, which are the ones shown until they
+    // choose (the SPA's utils/games.js).
+    owned_games: await ownedGames(user.id),
     // Whether this member trades with other members (routes/transfers.js). Opt-in:
     // off, they are not listed to anyone and cannot be sent an offer.
     trades_enabled: !!user.trades_enabled,
@@ -418,6 +423,11 @@ function sessionUser(user) {
     // price paid is given that day's value. On unless turned off.
     ...valuationSettings(user),
   };
+}
+
+async function ownedGames(userId) {
+  const rows = await db.all(`SELECT DISTINCT c.game FROM collection c WHERE c.user_id = ? AND ${OWNED_SQL}`, [userId]);
+  return [...new Set(rows.map(row => row.game || LEGACY_GAME))];
 }
 
 function valuationSettings(user) {
@@ -479,7 +489,7 @@ router.post('/bootstrap', authLimiter, route('Failed to create the owner account
   res.status(201).json({
     message: 'Setup complete',
     token,
-    user: sessionUser({ id: result.lastID, username: OWNER_USERNAME, role: 'admin', share_token: shareToken, share_enabled: 0, share_locations: 0 })
+    user: await sessionUser({ id: result.lastID, username: OWNER_USERNAME, role: 'admin', share_token: shareToken, share_enabled: 0, share_locations: 0 })
   });
 }));
 
@@ -528,7 +538,7 @@ router.post('/register', authLimiter, route('Failed to register', async (req, re
   res.status(201).json({
     message: 'Registration successful',
     token,
-    user: sessionUser({ id: result.lastID, username: cleanUsername, role: 'member', share_token: shareToken, share_enabled: 0, share_locations: 0 })
+    user: await sessionUser({ id: result.lastID, username: cleanUsername, role: 'member', share_token: shareToken, share_enabled: 0, share_locations: 0 })
   });
 }));
 
@@ -554,7 +564,7 @@ router.post('/login', loginLimiter, route('Login failed', async (req, res) => {
   res.json({
     message: 'Login successful',
     token,
-    user: sessionUser(user)
+    user: await sessionUser(user)
   });
 }));
 
@@ -577,7 +587,7 @@ router.post('/logout', authenticateToken, route('Logout failed', async (req, res
 router.get('/me', authenticateToken, route('Failed to load your profile', async (req, res) => {
   const row = await db.get(`SELECT trades_enabled FROM users WHERE id = ?`, [req.user.id]);
   const user = { ...req.user, trades_enabled: row ? row.trades_enabled : 0 };
-  res.json({ user: { id: req.user.id, ...sessionUser(user), oidc_sub: req.user.oidc_sub } });
+  res.json({ user: { id: req.user.id, ...(await sessionUser(user)), oidc_sub: req.user.oidc_sub } });
 }));
 
 // The API key used to be readable again here, which meant storing it as-is: a
@@ -761,7 +771,7 @@ router.put('/settings', authenticateToken, passwordLimiter, route('Failed to upd
   const updatedUser = await db.get(`SELECT id, username, role, share_token, share_enabled, share_locations, tcg_api_key, psa_api_token, graded_price_api_key, pokeinvest_api_key, graded_price_provider, api_key, nav_tabs, ui_prefs, trades_enabled, value_by_condition, condition_factors, default_price_paid FROM users WHERE id = ?`, [req.user.id]);
   res.json({
     message: 'Settings updated successfully',
-    user: sessionUser(updatedUser)
+    user: await sessionUser(updatedUser)
   });
 }));
 
