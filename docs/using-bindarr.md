@@ -190,14 +190,18 @@ Imported lists keep their sideboard. Bindarr reads `Sideboard`, `//SIDEBOARD`, `
 
 ## Binders and boxes
 
-Create containers in **Storage**: binders by page and pocket (up to 12 pockets per page), boxes by row and divider. A new binder keeps each card in its pocket; a new box sorts by name.
+**Storage** shows every binder and box: how full it is, what it is worth and how it is kept. Press one to open it. **New binder or box** makes another: what it is, its name and size, how it stays sorted and what goes in it, on one form. A new binder keeps each card in its pocket.
 
-- **One game or several:** a new container takes only cards of the game you're in. **Let other games in**, when you create it or later in **Container Settings**, opens it to all of them; cards of the other games are faint in it then, and each keeps its place.
-- **Pockets or sorting:** a binder either keeps each card in its pocket or sorts automatically. Keeping pockets (what new binders do): a new card takes the next empty pocket, and nothing already filed moves. Sorting: cards stay in the order you choose, so a new card can move others to another pocket. Choose when you create the binder, or later in **Container Settings**; binders made before this choice stay as they were.
-- **Arrange by hand:** in a binder that keeps pockets, drag cards from Unsorted into pockets, between pockets (an occupied pocket swaps), or back to Unsorted. On a phone, turn on **Arrange** and tap the card, then the pocket.
-- **File cards:** one button on the Unsorted list files into the open container. It says how many cards and where, then either shows you where each card goes, one at a time, or files them all at once, and remembers which you chose.
+- **Put them away:** cards in no container are counted at the top. **Put them away** goes through them one at a time and shows the page and pocket, or the row and the cards on either side. Press **It's in** once the card is there, **Skip**, or **Put it somewhere else**. **Put all away at once** files the rest without asking, and can be undone. **Look through them** lists them instead.
+- **A binder** opens two pages at a time, or one: **Binder menu** has that, all cards at once, its settings, artwork and lock. In a binder that keeps a pocket for each number of a set, an empty pocket says which card it waits for.
+- **A box** shows every row as a strip, colored by type, with its sets marked. Press a set, or drag along a row, and its cards are below, side by side. **Box menu** has **Flip through**, to go through them as you would in the box.
+
+- **One game or several:** a new container takes only cards of the game you're in. **Let other games in**, when you create it or later in **Settings**, in its menu, opens it to all of them; cards of the other games are faint in it then, and each keeps its place.
+- **Pockets or sorting:** a binder either keeps each card in its pocket or sorts automatically. Keeping pockets (what new binders do): a new card takes the next empty pocket, and nothing already filed moves. Sorting: cards stay in the order you choose, so a new card can move others to another pocket. Choose when you create the binder, or later in **Settings**, in its menu; binders made before this choice stay as they were.
+- **Arrange by hand:** in a binder that keeps pockets, press **Arrange**, then drag cards that aren't put away into pockets, between pockets (an occupied pocket swaps), or back out. On a phone, tap the card, then the pocket.
+- **Into this one:** **Not put away**, on an open container, lists those cards beside it. **Put them away** there files the ones that fit into this container, one at a time or all at once, and remembers which you chose.
 - **Pages and rows:** the menu button on a binder page or box row holds what you can do to it: add pages beside it, rename it, choose which cards go in it, change its size, lock it, move or remove it. A small lock marks a locked page.
-- **Import a box from ManaBox:** the upload button beside **Create Container** turns a ManaBox `.txt` export into a box, filing the cards you already have in Unsorted.
+- **Import a box from ManaBox:** **Import from ManaBox** turns a ManaBox `.txt` export into a box, filing the cards you have that aren't put away.
 - **Binder artwork:** open a page and choose **Artwork** to lay your own picture across its pockets. **Print** produces the inserts at real size, with cut marks. Print at 100% with *Fit to page* off, and check the 50 mm test line.
 
 Deleted cards stay in the **Trash**, at the side of Cards, for 30 days, and restoring one puts it back in its old pocket.

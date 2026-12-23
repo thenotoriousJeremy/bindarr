@@ -1035,4 +1035,12 @@ button.pocket-kept {
   .new-kinds {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+
+  .new-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .new-fields :is(.new-name, .new-sort) {
+    grid-column: 1 / -1;
+  }
 }
