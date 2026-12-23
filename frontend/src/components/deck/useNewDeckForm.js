@@ -15,7 +15,7 @@ export function useNewDeckForm() {
   const [showImportDecklistArea, setShowImportDecklistArea] = useState(false);
 
   // The app's game. In All games the dialog asks (pickNewDeckGame, null otherwise).
-  const [newDeckGame, pickNewDeckGame] = useOneGame();
+  const [newDeckGame, pickNewDeckGame] = useOneGame('decks');
   // A new deck's format, size and any-printing setting are the game's until chosen
   // here, and what was chosen for one game is not another's.
   const [chosen, setChosen] = useState({});

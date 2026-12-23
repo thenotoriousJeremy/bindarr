@@ -15,7 +15,7 @@ const DEMO = !!import.meta.env.VITE_DEMO;
 // changes; the scanner is only there while the page is shown, and with it the camera.
 // onLeave closes it on a phone, where it fills the screen, and onDone leads to the cards.
 function ScanPage({ active = true, offline = false, onChanged, onLeave, onDone, showToast, onShowCopy, onProposeTrade, onViewTrade }) {
-  const [game, pickGame] = useOneGame();
+  const [game, pickGame] = useOneGame('scan');
   // The boxes are read again each time the page is come back to.
   const [visit, setVisit] = useState(0);
   const [wasActive, setWasActive] = useState(active);

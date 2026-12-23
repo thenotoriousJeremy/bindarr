@@ -299,6 +299,7 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
     sort: (next) => { setSort(next); refocus(); },
     retry: () => { ask(); refocus(); },
     scan: () => go(nav.scan),
+    create: (name) => go(() => nav.createCard(name)),
     change: ({ added }) => openCard({ entries: added, edit: true }),
     scroll: () => { if (phone) input.current?.blur(); },
   };

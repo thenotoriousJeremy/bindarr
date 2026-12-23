@@ -5,6 +5,7 @@ import SelectionBar, { SelectHead } from '../SelectionBar';
 import { useListAction } from '../useListAction';
 import SetTile from './SetTile';
 import { useOneSet } from './useOneSet';
+import { gameInfo } from '../../utils/games';
 import { failureText } from '../../utils/apiError';
 import { currencyTotals, listAsText } from '../../utils/listText';
 import { priceText } from '../../utils/formatPrice';
@@ -105,13 +106,14 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
   };
   const addMany = async (mode) => { if (await one.addMany(mode, { selected: selected || new Set(), variants }) && mode === 'selected') setSelected(null); };
 
+  const priced = gameInfo(data.game)?.features?.prices !== false;
   const none = missing.length === 0;
   const buyLabel = t('sets.buyN', { count: summary.missing });
   const outside = [
     { key: 'copy', label: t('sets.copyList'), Icon: Copy, onSelect: copyList, disabled: !shown.length },
     { key: 'want', label: t('sets.wantAll'), Icon: Heart, onSelect: wantAll, disabled: none },
-    { key: 'buy', label: buyLabel, Icon: ExternalLink, onSelect: buy, disabled: none },
-  ];
+    priced && { key: 'buy', label: buyLabel, Icon: ExternalLink, onSelect: buy, disabled: none },
+  ].filter(Boolean);
   const more = [
     { key: 'select', label: t('collection.select'), Icon: ListChecks, onSelect: () => setSelected(new Set()) },
     { key: 'add', label: t('addFlow.addAllMissing'), Icon: CopyPlus, onSelect: () => addMany('missing'), disabled: none || !!adding, title: t(variants ? 'addFlow.addAllMissingPrintingsHint' : 'addFlow.addAllMissingHint') },
@@ -130,7 +132,7 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
           {!phone && <>
             <button type="button" className="finder-chip" onClick={copyList} disabled={!shown.length} title={t('sets.copyListHint')}><Copy size={16} aria-hidden="true" /> {t('sets.copyList')}</button>
             <button type="button" className="finder-chip" onClick={wantAll} disabled={none} title={t('sets.wantAllHint')}><Heart size={16} aria-hidden="true" /> {t('sets.wantAll')}</button>
-            {!none && <button type="button" className="btn btn-primary" onClick={buy} title={t('sets.buyMissing')}><ExternalLink size={16} aria-hidden="true" /> {buyLabel}</button>}
+            {priced && !none && <button type="button" className="btn btn-primary" onClick={buy} title={t('sets.buyMissing')}><ExternalLink size={16} aria-hidden="true" /> {buyLabel}</button>}
           </>}
           <MenuButton label={t('sets.moreActions')} buttonClassName="finder-tool" groups={phone ? [{ items: outside }, { items: more }] : [{ items: more }]}><Ellipsis size={20} aria-hidden="true" /></MenuButton>
         </div>
@@ -139,7 +141,7 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
       <div className="set-progress">
         <b>{t('home.ofSet', { owned: formatCount(summary.owned), total: formatCount(summary.total) })}</b>
         <span className="home-bar" role="img" aria-label={`${summary.percent}%`}><i style={{ width: `${summary.percent}%` }} /></span>
-        <span title={parts.length > 1 ? t('fx.subtotals', { list: parts.map(p => priceText(p.amount, p.currency)).join(' · ') }) : undefined}>{finish}</span>
+        <span title={parts.length > 1 ? t('fx.subtotals', { list: parts.map(p => priceText(p.amount, p.currency)).join(' · ') }) : undefined}>{(priced || none) && finish}</span>
       </div>
       {/* Home and the list of sets count to the number printed on the cards while a set was
           never opened; this lists every card, so it says where a difference comes from. */}

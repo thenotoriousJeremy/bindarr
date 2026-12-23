@@ -49,6 +49,7 @@ const KEYS = {
   restore_too_many_cards: 'apiError.restoreTooManyCards',
   restore_claimed_units: 'apiError.restoreClaimedUnits',
   api_key_shown_once: 'apiError.apiKeyShownOnce',
+  card_in_use: 'customCard.errInUse',
   // Trades and gifts between members (routes/transfers.js) and deals recorded
   // with people outside Bindarr. The generic codes (not_found, invalid,
   // server_error) are worded for any route that answers with them.

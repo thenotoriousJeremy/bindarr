@@ -20,7 +20,7 @@
 
 const db = require('../db');
 
-const DESCRIBING_ROWS = ['price_history', 'tcgplayer_product', 'notification_price_state'];
+const DESCRIBING_ROWS = ['price_history', 'tcgplayer_product', 'notification_price_state', 'custom_cards'];
 
 // Columns holding a card id, and columns holding JSON with card ids somewhere in it.
 const CARD_ID_COLUMNS = {
@@ -56,6 +56,7 @@ const CARD_JSON_COLUMNS = {
 const NOT_REFERENCES = {
   price_history: ['card_id'],
   tcgplayer_product: ['card_id'],
+  custom_cards: ['card_id'],
   set_listings: ['card_ids'],
   tcgcsv_cache: ['results_json'],
 };

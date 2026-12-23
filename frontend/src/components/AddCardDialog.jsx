@@ -17,6 +17,7 @@ import { resolveCardPrice } from '../utils/resolveCardPrice';
 import { addedUndo, undoToast } from '../utils/undo';
 import { apiErrorText } from '../utils/apiError';
 import { sendJson } from '../utils/request';
+import { gameInfo } from '../utils/games';
 import { usePrinting } from '../utils/usePrinting';
 import { loadStoredUser } from '../utils/storedUser';
 import { useT } from '../utils/i18n';
@@ -138,7 +139,7 @@ export default function AddCardDialog({ card, start = {}, box = null, onWrong, o
               {' '}({shown.set_name}
               {/* Code only where the set name isn't readable to an English speaker. */}
               {!isEnglish(shown.language) && setCode(shown) ? ` / ${setCode(shown)}` : ''}
-              {' • '}#{shown.number})
+              {shown.number ? ` • #${shown.number}` : ''})
             </p>
             {onWrong && <button type="button" className="finder-link" onClick={onWrong}>{t('scan.notThisOne')}</button>}
           </div>
@@ -154,8 +155,10 @@ export default function AddCardDialog({ card, start = {}, box = null, onWrong, o
             <Maximize2 size={11} aria-hidden="true" />
           </button>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('search.tcgMarketPrice', { printing: printingLabel(t, finish, game) })}</div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--accent-yellow)' }}><Price value={resolveCardPrice(shown, finish)} currency={shown.price_currency} /></div>
+            {gameInfo(game)?.features?.prices !== false && (<>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('search.tcgMarketPrice', { printing: printingLabel(t, finish, game) })}</div>
+              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--accent-yellow)' }}><Price value={resolveCardPrice(shown, finish)} currency={shown.price_currency} /></div>
+            </>)}
             {shown.rarity && <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('search.rarityLabel')} <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{shown.rarity}</span></div>}
           </div>
         </div>

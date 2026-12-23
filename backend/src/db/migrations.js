@@ -485,7 +485,7 @@ async function createCoreTables(addColumns) {
     'set_listings', 'psa_cert', 'decks', 'deck_cards', 'notes',
     'sealed_purchases', 'idx_sealed_purchases_user', 'sealed_units', 'idx_sealed_units_purchase',
     'sealed_templates', 'sealed_template_components', 'idx_sealed_template_components_template',
-    'card_lists', 'card_list_items', 'idx_card_lists_user'
+    'card_lists', 'card_list_items', 'idx_card_lists_user', 'custom_cards'
   );
   // Each user's default Wishlist: the list the heart on a card adds to. Made on
   // first use (routes/lists.js), at most one per user -- enforced here, so two

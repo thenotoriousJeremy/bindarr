@@ -138,6 +138,13 @@ router.get('/backup', route('Backup failed', async (req, res) => {
     ...sealedComponents.map(c => c.card_id).filter(Boolean),
     ...listItems.map(i => i.card_id),
   ])];
+  // The custom cards this account typed in go too, held or not: no provider can
+  // give them back. `mine` rather than the creator's id, which only means
+  // something on this install.
+  const made = await db.all(`SELECT card_id FROM custom_cards WHERE created_by = ?`, [uid]);
+  for (const { card_id } of made) if (!cardIds.includes(card_id)) cardIds.push(card_id);
+  const customCards = (await rowsWhereIn('custom_cards', 'card_id', cardIds))
+    .map(r => ({ card_id: r.card_id, created_at: r.created_at, mine: r.created_by === uid }));
   const cards = await rowsWhereIn('card_cache', 'id', cardIds);
   const priceHistory = await rowsWhereIn('price_history', 'card_id', cardIds);
   const products = await rowsWhereIn('tcgplayer_product', 'card_id', cardIds);
@@ -157,7 +164,7 @@ router.get('/backup', route('Backup failed', async (req, res) => {
       card_lists: lists, card_list_items: listItems,
       external_contacts: contacts, external_transactions: deals, external_transaction_items: dealItems,
       tags, collection_tags: collectionTags, saved_views: savedViews, collection_events: events,
-      card_cache: cards, price_history: priceHistory, tcgplayer_product: products,
+      card_cache: cards, price_history: priceHistory, tcgplayer_product: products, custom_cards: customCards,
       friends: req.user.via_api_key ? null : await friendsBackup.dump(uid),   // holds the account's key
     },
   });
@@ -302,6 +309,16 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
     for (const row of trusted ? list('tcgplayer_product') : []) {
       if (row && row.card_id) await insert(shape.tcgplayer_product, row, {}, 'INSERT OR IGNORE');
     }
+
+    // Who made each custom card, and the sets they are in.
+    for (const row of trusted ? list('custom_cards') : []) {
+      if (!row || !(await cardKnown(row.card_id))) continue;
+      await db.run(`INSERT OR IGNORE INTO custom_cards (card_id, created_by, created_at) VALUES (?, ?, ?)`,
+        [row.card_id, row.mine ? uid : null, row.created_at]);
+    }
+    const customSets = new Set((trusted ? list('card_cache') : [])
+      .filter(c => c && c.game === 'custom' && c.set_id).map(c => c.set_id));
+    for (const setId of customSets) await require('../customApi').syncSet(setId);
 
     // Then out with this account's own rows. Compartments and their filing rules
     // go with their locations (ON DELETE CASCADE); deck cards with their decks;

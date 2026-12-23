@@ -6,7 +6,7 @@
 // starts in the game used last, which follows the account (`default_game`, see
 // utils/uiPrefs.js), or in All games if this browser was left in that.
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
-import { defaultGame, enabledGames, isGameEnabled, showGamePicker, subscribeGames } from './games.js';
+import { LEGACY_GAME, defaultGame, enabledGames, hasFeature, isGameEnabled, showGamePicker, subscribeGames } from './games.js';
 
 const TAB_KEY = 'current_game';
 const LAST_KEY = 'default_game';
@@ -107,12 +107,15 @@ export const useLastGame = () => useSyncExternalStore(subscribe, lastGame, lastG
 
 // For a page that needs one game: the app's, or in All games the one picked on the page,
 // to begin with the last one used. The second of the pair picks it, and is null where
-// there is nothing to pick (components/GameChips.jsx).
-export function useOneGame() {
+// there is nothing to pick (components/GameChips.jsx). With a `feature` (shared/games.json)
+// it is a game that has it: custom cards have no decks, and in that game the page asks.
+export function useOneGame(feature) {
   const current = useCurrentGame();
   const last = useLastGame();
   const [picked, setPicked] = useState(null);
-  return current ? [current, null] : [isGameEnabled(picked) ? picked : last, setPicked];
+  const fits = (game) => isGameEnabled(game) && (!feature || hasFeature(game, feature));
+  if (current && fits(current)) return [current, null];
+  return [[picked, last].find(fits) || enabledGames().find(fits) || LEGACY_GAME, setPicked];
 }
 
 // How often the game was changed from the menu. A page about one game is keyed on it.

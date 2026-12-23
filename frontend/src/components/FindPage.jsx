@@ -342,7 +342,7 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
   const keys = (e) => cardKeys(e, picked || !canPick ? {} : { choose: (id) => { const card = loaded.current.cards.get(id); if (card) pick(new Map([[id, card]])); } });
   const pickView = (v) => { setView(v); localStorage.setItem(VIEW_KEY, v); };
   const onLine = (line) => go({ q: line });
-  const on = { line: onLine, retry: askAgain, scan: nav.scan };
+  const on = { line: onLine, retry: askAgain, scan: nav.scan, create: nav.createCard };
   const totals = answer?.totals;
   const orders = ['best', 'new', 'cheap', 'dear', 'name', ...(where === 'mine' ? ['added'] : [])];
 

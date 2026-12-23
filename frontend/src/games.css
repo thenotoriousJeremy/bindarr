@@ -15,6 +15,7 @@
 [data-game="fab"] { --game-bg: #0f0909; --game-ink: #fbf1e3; --game-edge: inset 0 0 #0f0909; }
 [data-game="swu"] { --game-bg: #060c16; --game-ink: #dcefff; --game-edge: inset 0 -2px #2d5e86; }
 [data-game="gundam"] { --game-bg: #ffffff; --game-ink: #131c26; --game-edge: inset 0 -2px #131c26; --game-strip: linear-gradient(90deg, #1b4fb3 0 58%, #c92a2a 58% 76%, #f2c018 76% 84%, #131c26 84%); }
+[data-game="custom"] { --game-bg: #3d4654; --game-ink: #ffffff; --game-edge: inset 0 -2px #8b97a8; --game-strip: #8b97a8; }
 
 /* ---------------------------------------------------------------- the name at the top */
 

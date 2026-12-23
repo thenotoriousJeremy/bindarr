@@ -5,6 +5,7 @@ import {
   MapPin, Maximize2, MoreHorizontal, Minus, Pencil, Plus, Search, Star, Swords, Tag, Trash2, TrendingDown, TrendingUp, X,
 } from 'lucide-react';
 import AddCardDialog from '../AddCardDialog';
+import CustomCardActions from '../CustomCardActions';
 import AddToDeckSelect from '../AddToDeckSelect';
 import AddToListSelect from '../AddToListSelect';
 import CardImage from '../CardImage';
@@ -28,7 +29,7 @@ import { apiErrorText } from '../../utils/apiError';
 import { COPY_FLAGS, conditionLabel, printingLabel } from '../../utils/cardOptions';
 import { pickCopies, reachOf } from '../../utils/copyForm';
 import { placeOfCopy, placeText } from '../../utils/finder';
-import { gameOfCard } from '../../utils/games';
+import { gameInfo, gameOfCard } from '../../utils/games';
 import { displayName, setReference } from '../../utils/languages';
 import { cardmarketUrl, searchUrl, tcgplayerUrl } from '../../utils/marketplaceLinks';
 import { openModals } from '../../utils/modalBehavior';
@@ -129,7 +130,13 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
   const flipped = back && !!shown.image_url_back;
   // No id: contributed art is front art, and must not cover the back.
   const face = flipped ? { name: shown.name, game: shown.game, image_url: shown.image_url_back } : shown;
-  const art = useCardArt(shown, { showToast, onChanged });
+  // A custom card's details, its picture too, are its creator's to change.
+  const has = (feature) => gameInfo(game)?.features?.[feature] !== false;
+  const customId = game === 'custom' ? shown.card_id || shown.id : null;
+  const { data: custom } = useApi(customId && `/api/custom-cards/${encodeURIComponent(customId)}`);
+  const art = useCardArt(shown, { showToast, onChanged, mayEdit: !!customId && custom?.id === customId && !!custom.can_edit });
+  // Nobody prices one: the tab is for what was paid and a value set on the copy.
+  const tabs = TABS.filter(key => key === 'details' || !customId || (key === 'prices' && owned));
 
   const press = useStableCallback((e) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat && !/^Arrow/.test(e.key)) return;
@@ -207,8 +214,8 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
   const more = [
     { items: [
       owned && { key: 'sell', label: t('sale.sellCard'), Icon: HandCoins, onSelect: () => open('sell', { pool: ids }) },
-      owned && { key: 'graded', label: t('panel.nowGraded'), Icon: Award, onSelect: () => change(null, { start: { grader: 'PSA' } }), disabled: !full },
-      owned && { key: 'printing', label: t('scan.changePrinting'), Icon: Layers, onSelect: () => open('printing', { pool: ids }) },
+      owned && has('grading') && { key: 'graded', label: t('panel.nowGraded'), Icon: Award, onSelect: () => change(null, { start: { grader: 'PSA' } }), disabled: !full },
+      owned && !customId && { key: 'printing', label: t('scan.changePrinting'), Icon: Layers, onSelect: () => open('printing', { pool: ids }) },
       owned && { key: 'history', label: t('history.title'), Icon: History, onSelect: () => open('history') },
     ].filter(Boolean) },
     { items: [
@@ -222,7 +229,7 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
   const reach = reachOf(which, pool, ids);
   const reached = pickCopies(known.filter(row => reach.ids.includes(row.entry_id)), reach.count || reach.ids.length).map(row => row.entry_id);
   const ask = (label) => <WhichCopies label={label} pool={pool.length} all={ids.length} value={which} onChange={setWhich} />;
-  const at = tab || (owned ? 'prices' : 'printings');
+  const at = tabs.includes(tab) ? tab : customId ? 'details' : owned ? 'prices' : 'printings';
 
   return (
     <>
@@ -312,18 +319,20 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
             <ArrowLeftRight size={18} aria-hidden="true" />{t('panel.trade')}
           </MenuButton>
         )}
-        {owned && <span className="card-act"><Swords size={18} aria-hidden="true" />{t('panel.deck')}<AddToDeckSelect onAdd={addToDeck} label={t('deck.addToDeck')} /></span>}
+        {owned && has('decks') && <span className="card-act"><Swords size={18} aria-hidden="true" />{t('panel.deck')}<AddToDeckSelect onAdd={addToDeck} label={t('deck.addToDeck')} /></span>}
         <span className="card-act"><ListChecks size={18} aria-hidden="true" />{t('panel.list')}<AddToListSelect cardIds={[shown.card_id || shown.id]} game={game} showToast={showToast} /></span>
         {more.length > 0 && <MenuButton label={t('panel.more')} buttonClassName="card-act" groups={more}><MoreHorizontal size={18} aria-hidden="true" />{t('panel.more')}</MenuButton>}
       </div>
 
       <div className="card-tabs" role="group" aria-label={t('panel.about')}>
-        {TABS.map(key => <button key={key} type="button" className="finder-chip" aria-pressed={at === key} onClick={() => onTab(key)}>{t(`panel.${key}`)}</button>)}
+        {tabs.map(key => <button key={key} type="button" className="finder-chip" aria-pressed={at === key} onClick={() => onTab(key)}>{t(`panel.${key}`)}</button>)}
       </div>
       <div className="card-tab">
         {at === 'prices' && <CardPrices card={shown} price={price} rows={full} />}
         {at === 'printings' && <CardPrintings card={shown} owned={owned} onAdd={(one) => open('add', { card: { ...one, game } })} onWrong={() => open('printing', { pool: ids })} showToast={showToast} />}
         {at === 'details' && <CardDetails card={shown} rows={full} onViewTrade={onViewTrade && ((trade) => { onViewTrade(trade); if (!beside) onClose(); })} />}
+        {/* The panel has the card as it was opened, so it closes and the page reads it again. */}
+        {customId && at === 'details' && <CustomCardActions cardId={customId} showToast={showToast} onChanged={() => { onChanged(); onClose(); }} />}
       </div>
 
       {/* At the end of the page: the panel beside the cards has a stacking order of its own. */}

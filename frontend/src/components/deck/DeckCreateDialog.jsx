@@ -94,7 +94,7 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
 
         <form onSubmit={handleCreateDeck} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
 
-          {pickNewDeckGame && <GameChips value={newDeckGame} onChange={pickNewDeckGame} />}
+          {pickNewDeckGame && <GameChips feature="decks" value={newDeckGame} onChange={pickNewDeckGame} />}
 
           {/* Format & Target Size Row */}
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: '0.75rem' }}>

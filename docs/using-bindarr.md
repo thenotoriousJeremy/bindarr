@@ -84,6 +84,16 @@ The first search in a game fetches the names of all its cards, which takes a few
 
 **Lists and the wishlist.** They are at the side of **Cards** (on a phone, press the page's name). For each card, choose this printing or any, the worst condition you'd take, how many you want and the most you'd pay (**Up to**): a price at or under it turns green. **Add cards** searches without leaving the list, **Buy on TCGplayer** takes what is missing there, and the **…** menu copies the list as text. Your price limits are not part of a shared wishlist. **Got it** adds the copies still wanted, in the item's language and minimum condition. A wishlist card you now have enough of leaves the list; Undo puts both back.
 
+## Custom cards
+
+For cards no catalogue has, such as a discontinued game (Altered) or the 1999 Digimon Digi-Battle and D-Tector cards. Switch **Custom cards** on under **Settings → Preferences**, then choose **+ Add → A card no list has**: name and set name, plus collector number, rarity, type, language and a picture if you like. A set is just the name you type, and **Sets** shows how much of it you own.
+
+Custom cards go into collections, storage, lists, tags, sharing and trades like any other. They have no prices (you can still record what you paid and your own value), no camera scanning and no decks.
+
+Everyone on the server can find and collect a custom card. Only whoever created it, or an admin, can edit it, change its picture or delete it, and it can't be deleted while anyone still has it in a collection, list or the trash. Pictures can't be uploaded on a phone running without a server.
+
+A full backup carries the card details (an admin's restore brings them back), but not the pictures: those are files in the server's `card-art` folder, so back up the whole data directory to keep them. Bindarr's own CSV and JSON import custom cards back only where those cards already exist.
+
 ## Managing your collection
 
 **One page for all of it.** **Cards** has everything you keep about cards at its side: all of them, the ones not put away, for trade and favorites, then your lists, tags and saved views, and the trash. On a phone, press the page's name to choose. Each has an address of its own to keep.

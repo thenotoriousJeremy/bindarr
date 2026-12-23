@@ -30,7 +30,8 @@ function isAdmin() {
   }
 }
 
-export function useCardArt(card, { showToast, onChanged }) {
+// `mayEdit`: a custom card's creator may change its picture too (the server agrees).
+export function useCardArt(card, { showToast, onChanged, mayEdit = false }) {
   const { t } = useT();
   const index = useCardArtIndex();
   const [busy, setBusy] = useState(false);
@@ -42,11 +43,13 @@ export function useCardArt(card, { showToast, onChanged }) {
   if (!cardId || isDeviceMode()) return { items: [] };
 
   const hasCustom = index.has(cardId);
-  const canEdit = isAdmin();
+  const canEdit = isAdmin() || mayEdit;
+  // A custom card is on this server only: its picture is no use upstream.
+  const customCard = String(cardId).startsWith('custom-');
   // Contributing only downloads the public art and opens an issue, so members
   // keep it. With nothing to contribute and no edit rights, a card with no
   // picture says who can add one: silence reads as a removed feature.
-  if (!canEdit && !hasCustom) return { items: [], note: hasProviderArt ? undefined : t('art.adminOnly') };
+  if (!canEdit && !hasCustom) return { items: [], note: hasProviderArt || customCard ? undefined : t('art.adminOnly') };
 
   const pick = () => {
     const input = document.createElement('input');
@@ -138,7 +141,7 @@ export function useCardArt(card, { showToast, onChanged }) {
   return {
     items: [
       canEdit && { key: 'art', label: t(hasCustom || hasProviderArt ? 'art.replace' : 'art.add'), Icon: hasCustom || hasProviderArt ? Upload : ImagePlus, onSelect: pick, disabled: busy },
-      hasCustom && { key: 'share', label: t('art.contribute'), Icon: Share2, onSelect: onContribute, disabled: busy },
+      hasCustom && !customCard && { key: 'share', label: t('art.contribute'), Icon: Share2, onSelect: onContribute, disabled: busy },
       hasCustom && canEdit && { key: 'unart', label: t('art.remove'), Icon: Trash2, onSelect: onRemove, disabled: busy, danger: true },
     ].filter(Boolean),
   };

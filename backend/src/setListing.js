@@ -313,6 +313,17 @@ async function listCatalogue(game, setId) {
   };
 }
 
+// --- Custom cards: card_cache is the whole catalogue (customApi.js) ----------------
+
+const customId = (setId) => String(setId || '').trim().toLowerCase();
+
+async function listCustom(setId) {
+  const cards = await require('./customApi').getCardsBySet(customId(setId));
+  if (!cards.length) return null;
+  const total = cards.length;
+  return { ids: cards.map(c => c.id), set: { id: customId(setId), name: cards[0].set_name, total, printed_total: total }, source: 'custom' };
+}
+
 // --- Registry ---------------------------------------------------------------------
 
 const LISTERS = {
@@ -320,6 +331,7 @@ const LISTERS = {
   pokemon: listPokemon,
   lorcana: listLorcana,
   riftbound: listRiftbound,
+  custom: listCustom,
 };
 for (const { value } of games.GAMES) {
   if (isCatalogueGame(value)) LISTERS[value] = (setId) => listCatalogue(value, setId);
@@ -333,6 +345,7 @@ function listingKey(game, setId, lang) {
   if (game === 'lorcana') return { setId: lorcanaId(setId), lang: 'en' };
   if (game === 'riftbound') return { setId: riftboundId(setId), lang: 'en' };
   if (isCatalogueGame(game)) return { setId: catalogueId(game, setId), lang: 'en' };
+  if (game === 'custom') return { setId: customId(setId), lang: 'en' };
   return { setId: String(setId || '').trim(), lang: languages.toCode(lang) };
 }
 

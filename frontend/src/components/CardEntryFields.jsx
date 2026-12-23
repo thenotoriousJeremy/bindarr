@@ -1,5 +1,6 @@
 import { CONDITIONS, COPY_FLAGS, getPrintings, getLanguageNamesForGame, GRADERS, GRADES, conditionLabel, printingLabel } from '../utils/cardOptions';
 import { useT } from '../utils/i18n';
+import { gameInfo } from '../utils/games';
 
 // The most copies one add or edit may ask for. Mirrors the server's bound
 // (backend/src/utils/requestBounds.js), which refuses anything past it.
@@ -28,8 +29,8 @@ export default function CardEntryFields({
   const printings = getPrintings(game);
   const gameLanguages = getLanguageNamesForGame(game);
   // Grading is opt-in per caller: absent handlers means the caller does not do
-  // grading, so the fields are simply not rendered.
-  const grading = !!onGrader;
+  // grading, so the fields are simply not rendered. Nor for a game nobody grades.
+  const grading = !!onGrader && gameInfo(game)?.features?.grading !== false;
   const graded = grading && grader !== 'Raw';
 
   const isMixed = (field) => mixed.includes(field);

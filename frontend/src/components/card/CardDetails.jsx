@@ -71,7 +71,7 @@ export default function CardDetails({ card, rows, onViewTrade }) {
       <dl className="card-facts">
         {fact(t('panel.english'), translatedName(card))}
         {fact(t('panel.rarity'), card.rarity)}
-        {fact(t('panel.type'), kinds.length || card.game !== 'mtg' ? [riftbound && card.supertype, ...kinds].filter(Boolean).join(', ') : t('inspector.colorless'))}
+        {fact(t('panel.type'), kinds.length || card.game !== 'mtg' ? [riftbound && card.supertype, ...new Set(kinds)].filter(Boolean).join(', ') : t('inspector.colorless'))}
         {riftbound && stats && fact(t('panel.numbers'), ['energy', 'might', 'power'].filter(k => stats[k] != null).map(k => `${t(`riftbound.${k}`)} ${stats[k]}`).join(', '))}
         {fact(t('panel.set'), card.set_name)}
         {fact(t('card.language'), owned.length ? once(owned.map(row => row.language)).join(', ') : card.language)}

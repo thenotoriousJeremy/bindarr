@@ -104,6 +104,7 @@ const listeners = new Set();
 export const subscribeGames = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 export const tellGamesChanged = () => listeners.forEach(fn => fn());
 
+
 // Persist the choice. Refuses to hide the last visible game.
 export function setGameEnabled(game, enabled) {
   if (!ALL.includes(game)) return false;

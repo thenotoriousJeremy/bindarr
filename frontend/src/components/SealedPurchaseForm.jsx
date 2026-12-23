@@ -16,7 +16,7 @@ import SealedTemplateEditor from './SealedTemplateEditor';
 export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToast }) {
   const { t } = useT();
   const editing = !!initial?.id;
-  const [newGame, pickGame] = useOneGame();
+  const [newGame, pickGame] = useOneGame('prices');
   const game = initial?.game || newGame;
   const [product, setProduct] = useState(initial ? {
     product_id: initial.product_id, name: initial.product_name,
@@ -79,7 +79,7 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
     <div className="glass-panel" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
       {/* A product found is of the game it was found in; a name typed in is of any. */}
       {!editing && pickGame && (
-        <GameChips value={game} onChange={(value) => { pickGame(value); setProduct(chosen => (chosen?.product_id ? null : chosen)); }} />
+        <GameChips feature="prices" value={game} onChange={(value) => { pickGame(value); setProduct(chosen => (chosen?.product_id ? null : chosen)); }} />
       )}
       {!editing && <SealedCatalogPicker game={game} onPick={setProduct} />}
       {editing && <div style={{ fontWeight: 600, color: 'var(--text-strong)' }}>{initial.product_name}</div>}

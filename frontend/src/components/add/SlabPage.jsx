@@ -43,7 +43,7 @@ const canReadLabels = () => typeof window !== 'undefined' && 'BarcodeDetector' i
 function SlabPage({ active = true, offline = false, onChanged, showToast, onShowCopy, onProposeTrade, onViewTrade }) {
   const { t } = useT();
   const phone = usePhone();
-  const [here, pickGame] = useOneGame();
+  const [here, pickGame] = useOneGame('grading');
   const [grader, setGrader] = useState('PSA');
   const [text, setText] = useState('');
   const [slab, setSlab] = useState(null);
@@ -176,7 +176,7 @@ function SlabPage({ active = true, offline = false, onChanged, showToast, onShow
   return (
     <div className="add-page slab-page">
       <div className="add-head"><h2>{t('slab.title')}</h2></div>
-      {pickGame && <GameChips value={game} onChange={(g) => { pickGame(g); show(null); }} />}
+      {pickGame && <GameChips feature="grading" value={game} onChange={(g) => { pickGame(g); show(null); }} />}
 
       <div className="add-columns">
         <form className="glass-panel add-panel slab-ask" onSubmit={submit}>

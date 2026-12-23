@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Check, CloudOff, ScanLine, Undo2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CloudOff, PenLine, ScanLine, Undo2, X } from 'lucide-react';
 import FinderRow from './FinderRow';
 import { chipText, examplesFor, foundNothing, withoutChip, withoutName } from '../../utils/finder';
 import { syntaxErrorText } from '../../utils/scryfallSyntax';
@@ -129,7 +129,8 @@ export function Nothing({ answer, offline, game, scope = 'all', on }) {
     <div className="finder-none">
       <h3>{t(`finder.none.${title}`, { game: gameLabel(game, true), line: answer.q.trim() })}</h3>
       <p>{others ? t('finder.none.others', { count: others }) : t(offline ? 'finder.none.offline' : answer.chips.length ? 'finder.none.filters' : 'finder.none.try')}</p>
-      {!offline && !others && <button type="button" className="btn btn-secondary" onClick={on.scan}><ScanLine size={16} aria-hidden="true" /> {t('finder.none.scan')}</button>}
+      {!offline && !others && game === 'custom' && <button type="button" className="btn btn-primary" onClick={() => on.create(answer.words.join(' '))}><PenLine size={16} aria-hidden="true" /> {t('customCard.createTitle')}</button>}
+      {!offline && !others && game !== 'custom' && <button type="button" className="btn btn-secondary" onClick={on.scan}><ScanLine size={16} aria-hidden="true" /> {t('finder.none.scan')}</button>}
     </div>
   );
 }

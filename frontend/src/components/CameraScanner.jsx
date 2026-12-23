@@ -234,7 +234,7 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
   return (
     <section className="scan-page" aria-label={t('addMenu.scan')}>
       <div className="scan-camera">
-        {pickGame && <GameChips value={game} onChange={pickGame} />}
+        {pickGame && <GameChips feature="scan" value={game} onChange={pickGame} />}
         <div className="scan-view">
           {cameraActive ? (
             <>

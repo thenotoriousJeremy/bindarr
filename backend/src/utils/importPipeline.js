@@ -324,6 +324,16 @@ async function resolveOne(item, user, setsFor) {
     if (card) return { cardId: card.id };
   }
 
+  // A custom card exists only on the instance it was typed into (and wherever
+  // someone typed the same one): the very same set, number and name, or nothing.
+  if (game === 'custom' && (id || item.set_name || item.set_id || item.set_code)) {
+    const same = await require('../customApi').findCard({
+      set_name: item.set_name, set_id: item.set_id || item.set_code, name: item.name,
+      number: item.collector_number || item.number,
+    });
+    return same ? { cardId: same.id } : { reason: 'not_found' };
+  }
+
   const number = String(item.collector_number || item.number || '').split('/')[0].trim();
   const set = item.set_code || item.set_id || item.set_name;
   // A number that has its set in it needs no other word for that.

@@ -15,6 +15,7 @@
 | Disney Lorcana | [Lorcast](https://lorcast.com) | Lorcast |
 | Riftbound | [RiftCodex](https://riftcodex.com) | TCGplayer via TCGCSV |
 | Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited, Gundam | TCGplayer's catalogue via TCGCSV | TCGplayer via TCGCSV |
+| Custom cards | [Typed in by you](using-bindarr.md#custom-cards) | None |
 
 Card details are cached in the database. Riftbound and the TCGplayer-catalogue games download nothing until someone on the server uses them. [PRIVACY.md](../PRIVACY.md) lists exactly what each service receives.
 

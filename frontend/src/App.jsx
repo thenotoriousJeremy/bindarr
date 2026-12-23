@@ -59,6 +59,7 @@ const ImportPage = lazyWithReload(() => import('./components/add/ImportPage'));
 const PreconPage = lazyWithReload(() => import('./components/add/PreconPage'));
 const TradesPage = lazyWithReload(() => import('./components/transfers/TradesPage'));
 const Help = lazyWithReload(() => import('./components/help/Help'));
+const NewCustomCard = lazyWithReload(() => import('./components/NewCustomCard'));
 const Friends = lazyWithReload(() => import('./components/friends/Friends'));
 
 // The tabs that stay as they are when the game changes: they are about no one game, or see
@@ -301,6 +302,7 @@ function App() {
 
   // The header's "+ Add" (AddMenu.jsx) and the search box's camera.
   const finderRef = useRef(null);
+  const [newCard, setNewCard] = useState(null); // the custom card being made: { name }
   const addBy = useStableCallback(way => {
     if (way === 'find') { finderRef.current?.focus(); return; }
     if (['sealed', 'scan', 'slab', 'import'].includes(way)) { goTab(way); return; }
@@ -312,6 +314,7 @@ function App() {
       return;
     }
     if (way === 'precon') goTab('precons');
+    if (way === 'custom') setNewCard({ name: '' });
   });
   const scanNav = useStableHandlers({
     leave: () => leaveFor('collection'),
@@ -351,6 +354,7 @@ function App() {
     showCopy: (card) => { setSelectedLocationId(card.location_id || 'unsorted'); setFocusEntryId(card.entry_id || card.id); goTab('storage'); },
     scan: () => addBy('scan'),
     importList: () => addBy('import'),
+    createCard: (name) => setNewCard({ name }),
     find: () => addBy('find'),
   });
   // The line whose results are on screen: the box shows it.
@@ -927,6 +931,11 @@ function App() {
       {help && (
         <Suspense fallback={null}>
           <Help page={help} onPage={setHelp} onClose={() => setHelp(null)} showToast={showToast} tabs={bar.length} admin={showAdmin} />
+        </Suspense>
+      )}
+      {newCard && (
+        <Suspense fallback={null}>
+          <NewCustomCard name={newCard.name} onClose={() => setNewCard(null)} onChanged={triggerRefresh} showToast={showToast} />
         </Suspense>
       )}
       <Toast toast={toast} onDismiss={dismissToast} />
