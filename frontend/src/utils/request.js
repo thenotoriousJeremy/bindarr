@@ -8,6 +8,8 @@
 // requests running. LatestRequest answers the first and third; QueryCore adds
 // the second, plus optimistic edits that roll back on failure.
 
+import { waiting } from './waiting.js';
+
 export const isAbortError = (err) => err?.name === 'AbortError';
 
 export class ApiError extends Error {
@@ -19,12 +21,14 @@ export class ApiError extends Error {
 }
 
 // fetch → JSON, throwing ApiError (with the server's { error } as the message)
-// on a non-2xx. Returns the Response too, for callers that read headers.
+// on a non-2xx. Returns the Response too, for callers that read headers. What was changed
+// without a connection and is not sent yet is on the answer (utils/waiting.js).
 export async function fetchJson(url, { signal, fetchImpl = fetch, ...init } = {}) {
   const res = await fetchImpl(url, { ...init, signal });
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, body);
-  return { data: body, res };
+  const read = !init.method || init.method === 'GET';
+  return { data: read ? waiting.remember(url, body, res) : body, res };
 }
 
 // A write with a JSON body: fetchJson with the body serialised and its

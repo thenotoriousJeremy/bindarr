@@ -145,8 +145,9 @@ export function useTabParam(tab) {
 //   enabled  - false on public share pages, which the router leaves alone
 //   signedIn - whether the app (not the login screen) is showing
 //   showTab  - App's tab switch (it saves the scroll offset of the tab it leaves)
+//   onLost   - says that an address is none of the app's, on Home
 //   onAdd    - opens the menu of ways to add cards, for the address that page had
-export function useRouteSync({ enabled, signedIn, activeTab, showTab, onAdd }) {
+export function useRouteSync({ enabled, signedIn, activeTab, showTab, onAdd, onLost }) {
   const path = useRoutePath();
   const wasSignedIn = useRef(signedIn);
   const expired = useRef(false);
@@ -187,7 +188,7 @@ export function useRouteSync({ enabled, signedIn, activeTab, showTab, onAdd }) {
   useLayoutEffect(() => {
     if (!enabled || !signedIn) return;
     const route = parseRoute(path);
-    if (!route) { navigate('/', { replace: true }); return; }
+    if (!route) { navigate('/', { replace: true }); onLost(); return; }
     // An address the page had before, or one typed with a slash too many.
     const own = routePath(route.tab, route.param);
     if (own !== path) navigate(own, { replace: true });

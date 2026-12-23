@@ -17,6 +17,7 @@
 const express = require('express');
 const db = require('../db');
 const { withTransaction } = require('../db');
+const { trashThing } = require('../utils/thingTrash');
 const cardApi = require('../utils/cardApi');
 const games = require('../utils/games');
 const { splitPrice } = require('../utils/splitPrice');
@@ -540,9 +541,9 @@ router.put('/transfers/external/contacts/:id', T.tradeRoute('Failed to update th
 // The deals keep the name the contact had then (contact_name_snapshot).
 router.delete('/transfers/external/contacts/:id', T.tradeRoute('Failed to delete the contact', async (req, res) => {
   const id = T.positiveInt(req.params.id, 'contact id');
-  const result = await db.run(`DELETE FROM external_contacts WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-  if (!result.changes) throw T.notFound('Contact not found');
-  res.json({ message: 'Contact deleted' });
+  const batch = await trashThing('person', id, req.user.id);
+  if (!batch) throw T.notFound('Contact not found');
+  res.json({ message: 'Contact deleted', trash_batch: batch });
 }));
 
 // The member's deals, newest first, paged (utils/transferAssets readPage). A deal is

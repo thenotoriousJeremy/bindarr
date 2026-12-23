@@ -59,7 +59,7 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
       setShowCreateModal(false);
       fetchDecks();
     } catch (err) {
-      showToast(failureText(t, err, 'deck.errCreate'));
+      showToast(failureText(t, err, 'deck.errCreate'), { error: true });
     }
   };
 
@@ -72,7 +72,7 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
       setNewDeckImportFormat('manabox');
       if (!newDeckName.trim()) setNewDeckName(file.name.replace(/\.txt$/i, ''));
     };
-    reader.onerror = () => showToast(t('settings.errReadFile'));
+    reader.onerror = () => showToast(t('settings.errReadFile'), { error: true });
     reader.readAsText(file);
     event.target.value = '';
   };

@@ -22,7 +22,7 @@ export default function NavTabsSettings({ user, onUpdateUser, showToast }) {
       const ui_prefs = await saveUiPrefs(user, { hidden_tabs: toggleTab(user, tab) });
       if (ui_prefs) onUpdateUser({ ...user, ui_prefs });
     } catch (err) {
-      showToast(apiErrorText(t, err.body, 'prefs.errSave'));
+      showToast(apiErrorText(t, err.body, 'prefs.errSave'), { error: true });
     } finally {
       setSaving(false);
     }

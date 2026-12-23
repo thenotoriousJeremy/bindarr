@@ -20,13 +20,13 @@ export default function WishlistHeart({ card, showToast, variant = 'overlay', co
     e.stopPropagation();
     if (on) {
       const ok = await store.remove(card.id);
-      if (showToast) showToast(ok ? t('wishlist.removed', { name }) : t('wishlist.errUpdate'));
+      if (showToast) showToast(ok ? t('wishlist.removed', { name }) : t('wishlist.errUpdate'), ok ? { onAction: () => store.add([card.id]) } : { error: true });
       return;
     }
     const { added, already, error } = await store.add([card.id]);
     if (!showToast) return;
     if (added || already) showToast(t('wishlist.added', { name }));
-    else showToast(error || t('wishlist.errUpdate'));
+    else showToast(error || t('wishlist.errUpdate'), { error: true });
   };
   const label = t(on ? 'wishlist.removeOne' : 'wishlist.addOne');
 

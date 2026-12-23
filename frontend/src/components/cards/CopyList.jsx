@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpDown, LayoutGrid, List, ListFilter, MousePointerClick, Table2, X } from 'lucide-react';
+import { ArrowUpDown, LayoutGrid, List, ListFilter, MousePointerClick, Table2 } from 'lucide-react';
 import VirtualGrid from '../VirtualGrid';
 import CardPanel from '../card/CardPanel';
 import { SelectHead } from '../SelectionBar';
 import CollectionTable from '../CollectionTable';
-import Modal from '../Modal';
 import CardsHead from './CardsHead';
 import CopyBar from './CopyBar';
-import CopyFilters from './CopyFilters';
+import FilterList, { FilterChips } from './FilterList';
 import { CollectionRow, CollectionTile } from './CopyTile';
 import { SORT_KEYS, copiesIn, describeCopies, filterCopies, filtersOn, inScope, sortCopies, stackOptionsOf } from '../../utils/cardsView';
 import { cardKeys, focusCard } from '../../utils/cardKeys';
 import { spareCopyIds, stackCollectionRows } from '../../utils/stackTiles';
+import { chipsOf, listFilters } from '../../utils/cardFilters';
 import { readColumns, sortRows } from '../../utils/collectionTable';
 import { compileCollectionFilter } from '../../utils/scryfallSyntax';
 import { placeOfCopy, placeText, stackPlaceNote } from '../../utils/finder';
@@ -27,7 +27,7 @@ import { useMultiSelect } from '../../utils/useMultiSelect';
 import { useStableCallback } from '../../utils/useStableCallback';
 import { bulkResultText } from '../../utils/bulkResult';
 import { exportCopies } from '../../utils/exportCopies';
-import { historyUndo, undoFor, undoToast } from '../../utils/undo';
+import { historyUndo, undoFor, trashUndo, undoToast } from '../../utils/undo';
 import { isOffline } from '../../utils/offline';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
@@ -85,6 +85,7 @@ export default function CopyList({
     ? `${t('fx.convertedTotal', { currency: total.currency, date: total.date })} · ${t('fx.subtotals', { list: total.subtotals.map(x => priceText(x.amount, x.currency)).join(' · ') })}`
     : undefined;
   const on = filtersOn(view);
+  const chips = useMemo(() => (on > 0 ? chipsOf(t, listFilters(t, { view, rows: here, places, tags, game }), view) : []), [on, t, view, here, places, tags, game]);
   const count = copiesIn(rows);
 
   // ---------------------------------------------------------------- choosing several
@@ -112,18 +113,10 @@ export default function CopyList({
 
   // ---------------------------------------------------------------- one copy, or one stack
 
-  // The last copy taken off a row: it, or (a stacked row) one or all of them, asked
-  // rather than guessed. Off the page at once, and put back if the server refuses.
+  // A row taken off the page, with every copy stacked in it: one fewer is what its −
+  // is for. Off the page at once, and put back if the server refuses.
   const remove = async (item, name) => {
-    const members = idsOf(item);
-    let ids = [item.entry_id];
-    if (members.length > 1) {
-      const every = window.confirm(t('stack.confirmDeleteAll', { count: members.length, name }));
-      if (!every && !window.confirm(t('collection.confirmDeleteCard', { name }))) return false;
-      if (every) ids = members;
-    } else if (!window.confirm(t('collection.confirmDeleteCard', { name }))) {
-      return false;
-    }
+    const ids = idsOf(item);
     try {
       let data = {};
       const gone = new Set(ids);
@@ -136,12 +129,12 @@ export default function CopyList({
         }
       );
       showToast(ids.length > 1 ? t('stack.deletedAll', { count: ids.length, name }) : t('collection.cardRemoved', { name }),
-        undoToast(data?.trash_batch && { kind: 'trash', batch: data.trash_batch }, { showToast, t, onDone: refresh }));
+        undoToast(trashUndo(data), { showToast, t, onDone: refresh }));
       onUpdate();
-      return ids.length === members.length;
+      return true;
     } catch (err) {
       console.error(err);
-      showToast(t(err.status ? 'collection.errDelete' : 'common.errBackend'));
+      showToast(t(err.status ? 'collection.errDelete' : 'common.errBackend'), { error: true });
       return false;
     }
   };
@@ -178,7 +171,7 @@ export default function CopyList({
       refresh();
     } catch (err) {
       console.error(err);
-      showToast(apiErrorText(t, err.body, 'bulkEdit.errApply'));
+      showToast(apiErrorText(t, err.body, 'bulkEdit.errApply'), { error: true });
     }
   });
   const setRowQuantity = useStableCallback(async (item, quantity) => {
@@ -186,12 +179,12 @@ export default function CopyList({
       // A new copy is made from the one that looks like most of the stack.
       const target = item.stack?.dominantId || item.entry_id;
       const { data } = await sendJson(`/api/collection/${target}`, 'PUT', { quantity, stack_entry_ids: idsOf(item) });
-      const undo = data.trash_batch ? { kind: 'trash', batch: data.trash_batch } : historyUndo({ history_batch: data.added_batch });
+      const undo = trashUndo(data) || historyUndo({ history_batch: data.added_batch });
       showToast(t(data.unplaced_copies ? 'stack.addedOneUnsorted' : 'inspector.entryUpdated'), undoToast(undo, { showToast, t, onDone: refresh }));
       refresh();
     } catch (err) {
       console.error(err);
-      showToast(apiErrorText(t, err.body, 'inspector.errUpdateGeneric'));
+      showToast(apiErrorText(t, err.body, 'inspector.errUpdateGeneric'), { error: true });
     }
   });
 
@@ -203,7 +196,7 @@ export default function CopyList({
       refresh();
     } catch (err) {
       console.error(err);
-      showToast(apiErrorText(t, err.body, 'bulk.errAction'));
+      showToast(apiErrorText(t, err.body, 'bulk.errAction'), { error: true });
     }
   });
 
@@ -260,7 +253,7 @@ export default function CopyList({
       more: of(item => countBy(item, 1)),
       fewer: of(item => countBy(item, -1)),
       trash: of((item) => {
-        if (selectMode) { if (selectedIds.size) picks.runBulk('delete', null, t('bulk.confirmDelete', { count: selectedIds.size })); return; }
+        if (selectMode) { if (selectedIds.size) picks.runBulk('delete', null); return; }
         const at = tiles.indexOf(item);
         const next = tiles[at + 1] || tiles[at - 1];
         remove(item, getCardDisplayName(item.name, item.language, item.printed_name)).then((gone) => { if (gone && next) focusCard(next.entry_id); });
@@ -317,17 +310,17 @@ export default function CopyList({
     </button>
   );
   const filter = (
-    <button type="button" className="finder-chip" aria-pressed={on > 0 || (filtering && !phone)} aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>
+    <button type="button" className="finder-chip" aria-pressed={on > 0 || (filtering && !phone)} aria-expanded={filtering} data-filters="" onClick={() => setFiltering(!filtering)}>
       <ListFilter size={16} aria-hidden="true" /> {t('cards.filter')}{on > 0 && <b>{formatCount(on)}</b>}
     </button>
   );
   const asks = (on > 0 || changed) && (
     <div className="cards-asked">
-      {on > 0 && <button type="button" className="finder-link" onClick={clear}>{t('collection.clearFilters')}</button>}
+      <FilterChips chips={chips} set={set} />
       {save}
+      {chips.length > 1 && <button type="button" className="finder-link" onClick={clear}>{t('collection.clearFilters')}</button>}
     </div>
   );
-  const filters = <CopyFilters view={view} set={set} rows={all} places={places} tags={tags} game={game} syntax={syntax} />;
   const about = !loading && here.length > 0 && (
     <span title={converted}>
       {on > 0
@@ -356,28 +349,14 @@ export default function CopyList({
       )}
 
       {phone && kind === 'unsorted' && extra && <div className="cards-below">{extra}</div>}
-      {!filtering && asks}
+      {filtering && (
+        <FilterList
+          view={view} set={set} clear={clear} rows={here} places={places} tags={tags} game={game} syntax={syntax} on={on} count={count} phone={phone} about={about}
+          tools={<div className="find-tools">{look}{!selectMode && choose}</div>} onClose={() => setFiltering(false)}
+        />
+      )}
+      {asks}
       {syntax?.error && !filtering && <p role="alert" className="cards-bad">{t('cards.badSearch')}</p>}
-      {filtering && !phone && (
-        <section className="glass-panel cards-filter-panel" aria-label={t('cards.filter')}>
-          {filters}
-          {asks}
-        </section>
-      )}
-      {filtering && phone && (
-        <Modal onClose={() => setFiltering(false)} label={t('cards.filter')} overlayClassName="modal-overlay modal-overlay--sheet" className="add-sheet find-sheet">
-          <div className="add-sheet-head">
-            <h2>{t('cards.filter')}</h2>
-            <button type="button" className="finder-tool" onClick={() => setFiltering(false)} aria-label={t('common.close')}><X size={20} aria-hidden="true" /></button>
-          </div>
-          <div className="find-sheet-body">
-            <div className="find-tools">{look}{!selectMode && choose}</div>
-            {filters}
-            {asks}
-          </div>
-          <button type="button" className="btn btn-primary" onClick={() => setFiltering(false)}>{t('cards.showN', { count })}</button>
-        </Modal>
-      )}
 
       {selectMode && (
         <CopyBar picks={picks} rows={all} places={places} game={game} stamp={stamp} showToast={showToast} onChanged={() => { refresh(); reloadTags(); }} />

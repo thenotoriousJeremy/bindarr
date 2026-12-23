@@ -49,6 +49,7 @@ async function warnIfProviderSunsetting() {
 const notify = require('./notify');
 const friends = require('./friends');
 const { authenticateToken } = require('./middleware/auth');
+const { sentOnce, purgeSentChanges } = require('./middleware/sentOnce');
 const { startHttps, selfSignedTls, viaSelfSignedTls } = require('./utils/tls');
 const { PWA_FILES, setPwaHeaders } = require('./utils/serviceWorkerHeaders');
 
@@ -438,10 +439,16 @@ const scheduler = createScheduler({
       run: () => db.run(`DELETE FROM sessions WHERE expires_at <= DATETIME('now')`),
     },
     {
-      // Deleted cards past their 30 days in the trash (utils/collectionTrash.js).
+      // What has been in the trash for 30 days (utils/trash.js).
       name: 'trash-purge',
       every: () => 24 * HOUR,
-      run: () => require('./utils/collectionTrash').purgeExpiredTrash(),
+      run: () => require('./utils/trash').purgeExpired(),
+    },
+    {
+      // The keys of changes sent long ago (middleware/sentOnce.js).
+      name: 'sent-changes-purge',
+      every: () => 24 * HOUR,
+      run: () => purgeSentChanges(),
     },
     {
       // Friends' posts past their 90 days, unused friend codes (friends/feed.js).
@@ -662,6 +669,8 @@ mountApi({ public: true });
 // on its way to notes, so it ran authenticateToken — and its sessions⋈users
 // SELECT — four times per request.
 app.use('/api', authenticateToken);
+// A change the client sends again, not knowing whether it arrived, is made once.
+app.use('/api', sentOnce);
 app.use(BIG_BODY_PATHS, express.json({ limit: '15mb' }));
 // A restore is counted against the import budget BEFORE its body is read, so the
 // limiter, not the parser, is what turns away the twenty-first upload of the hour.

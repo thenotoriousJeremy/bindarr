@@ -54,7 +54,7 @@ export default function CopyBar({ picks, rows, places, here = null, game, stamp,
     { key: 'edit', label: t('pick.edit'), Icon: Pencil, main: true, onSelect: () => setDialog('edit') },
     { key: 'sell', label: t('pick.sell'), Icon: Coins, onSelect: () => setDialog('sell') },
     { key: 'export', label: t('cards.export'), Icon: Download, title: t('cards.exportHint'), onSelect: () => exportCopies(ids, { showToast, t }) },
-    { key: 'delete', label: t('bulk.delete'), Icon: Trash2, danger: true, onSelect: () => runBulk('delete', null, t('bulk.confirmDelete', { count: ids.length })) },
+    { key: 'delete', label: t('bulk.delete'), Icon: Trash2, danger: true, onSelect: () => runBulk('delete', null) },
     units.length > 0 && { key: 'pack', label: t('pick.fromPack'), Icon: PackageOpen, rare: true, onSelect: () => setDialog('pack') },
   ];
 

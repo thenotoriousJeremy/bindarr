@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { ArrowLeftRight, Ban, Bell, BellOff, Newspaper, Pencil, RefreshCw, UserMinus, UserPlus } from 'lucide-react';
 import { sendJson } from '../../utils/request';
+import { ask, askText } from '../../utils/ask';
 import { useT } from '../../utils/i18n';
 import { fillParts } from '../../utils/translate';
 import { isOffline } from '../../utils/offline';
@@ -70,8 +71,8 @@ export default function FriendList({ data, active, refetch, act, onBlock, onVisi
   const url = (friend, what = '') => `/api/friends/people/${friend.id}${what}`;
   const edit = (friend, changes, said) => act(() => sendJson(url(friend), 'PUT', changes), said, { name: friend.name });
   const drop = (friend, said) => act(() => sendJson(url(friend), 'DELETE'), said, { name: friend.name });
-  const rename = (friend) => {
-    const name = window.prompt(t('friends.renamePrompt', { name: friend.own_name }), friend.nickname || friend.own_name);
+  const rename = async (friend) => {
+    const name = await askText({ title: t('friends.renamePrompt', { name: friend.own_name }), label: t('friends.renameLabel'), value: friend.nickname || friend.own_name, optional: true, yes: t('common.save') });
     if (name !== null) edit(friend, { nickname: name.trim() === friend.own_name ? '' : name });
   };
   const call = async (friend) => {
@@ -86,8 +87,8 @@ export default function FriendList({ data, active, refetch, act, onBlock, onVisi
       ? { key: 'mute', label: t('friends.unmute'), Icon: Bell, run: () => edit(friend, { muted: false }, 'friends.nowUnmuted') }
       : { key: 'mute', label: t('friends.mute'), Icon: BellOff, run: () => edit(friend, { muted: true }, 'friends.nowMuted') },
     friend.address && { key: 'call', label: t('friends.call'), Icon: RefreshCw, run: () => call(friend) },
-    { key: 'remove', label: t('friends.remove'), Icon: UserMinus, danger: true, run: () => {
-      if (window.confirm(t('friends.confirmRemove', { name: friend.name }))) drop(friend, 'friends.removed');
+    { key: 'remove', label: t('friends.remove'), Icon: UserMinus, danger: true, run: async () => {
+      if (await ask({ title: t('friends.askRemove', { name: friend.name }), text: t('friends.askRemoveText'), yes: t('common.remove') })) drop(friend, 'friends.removed');
     } },
     { key: 'block', label: t('friends.block'), Icon: Ban, danger: true, run: () => onBlock(friend) },
   ];

@@ -243,7 +243,7 @@ export function useCameraStream({ showToast, t, onBeforeOpen }) {
       await track.applyConstraints({ advanced: [{ torch: next }] });
       setIsTorchOn(next);
     } catch (err) {
-      showToast(t('scan.errTorch', { error: err.name || err.message || t('scan.unknownError') }));
+      showToast(t('scan.errTorch', { error: err.name || err.message || t('scan.unknownError') }), { error: true });
     }
   };
 
@@ -356,7 +356,7 @@ export function useCameraStream({ showToast, t, onBeforeOpen }) {
       localStorage.setItem(CAMERA_KEY, deviceId);
     } catch (err) {
       console.warn('Camera switch failed:', err);
-      showToast(t('scan.errCameraSwitch', { error: err?.name || err?.message || t('scan.unknownError') }));
+      showToast(t('scan.errCameraSwitch', { error: err?.name || err?.message || t('scan.unknownError') }), { error: true });
       // Don't leave the preview dead: go back to whatever the browser picks.
       try { next = await openCamera(null); } catch (e) { console.error('Error reopening camera:', e); }
     }

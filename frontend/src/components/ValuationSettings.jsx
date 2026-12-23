@@ -40,7 +40,7 @@ export default function ValuationSettings({ user, onUpdateUser, showToast, onCha
       onChanged?.();
       return true;
     } catch (err) {
-      showToast(apiErrorText(t, err?.body, 'valuation.errSave'));
+      showToast(apiErrorText(t, err?.body, 'valuation.errSave'), { error: true });
       return false;
     } finally {
       setSaving(false);
@@ -50,7 +50,7 @@ export default function ValuationSettings({ user, onUpdateUser, showToast, onCha
   const saveShares = () => {
     const shares = sharesFromBoxes(boxes);
     if (!shares) {
-      showToast(t('valuation.errPercent'));
+      showToast(t('valuation.errPercent'), { error: true });
       return;
     }
     save({ condition_factors: shares });

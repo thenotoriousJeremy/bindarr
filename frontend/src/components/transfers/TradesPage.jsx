@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Coins, Plus } from 'lucide-react';
 import { isDeviceMode } from '../../apiBase';
 import { apiErrorText } from '../../utils/apiError';
+import { trashUndo, undoToast } from '../../utils/undo';
 import { useT } from '../../utils/i18n';
 import { isAbortError, sendJson } from '../../utils/request';
 import { navigate, navigateUp, setTabParam, useTabParam } from '../../utils/router';
@@ -11,7 +12,6 @@ import { formatCount } from '../../utils/translate';
 import {
   composerSaleRequest, costText, locationOptions as listLocations, ownOfferItems, parseRecipient, pendingTransfers, sameUser,
 } from '../../utils/transferView';
-import { undoToast } from '../../utils/undo';
 import { useAdoptGame } from '../../utils/useAdoptGame';
 import { useStableCallback } from '../../utils/useStableCallback';
 import HistoricalTradeModal from './HistoricalTradeModal';
@@ -310,7 +310,8 @@ function TradesPage({
     cancelPast: cancelPastTrade,
     savePerson: (person, name) => (person ? data.renameContact(person, name) : data.addContact(name)),
     removePerson: (person) => run('transfer.external.errContact', async () => {
-      await data.removeContact(person);
+      const undo = trashUndo(await data.removeContact(person));
+      showToast(t('toast.deleted', { name: person.name }), undoToast(undo, { showToast, t, onDone: data.readContacts }));
       if (composer.state.recipient === `contact:${person.id}`) composer.setRecipient('');
     }),
   };

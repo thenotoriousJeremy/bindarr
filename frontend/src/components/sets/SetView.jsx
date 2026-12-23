@@ -100,9 +100,9 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
   };
   const wantAll = async () => {
     const { added, already, failed, error: why } = await wishlist.add(missing.map(card => card.id));
-    if (added && failed.length) showToast(t('wishlist.addedSomeFailed', { count: added, failed: failed.length }));
+    if (added && failed.length) showToast(t('wishlist.addedSomeFailed', { count: added, failed: failed.length }), { error: true });
     else if (added) showToast(t('wishlist.addedMany', { count: added }));
-    else showToast(already ? t('wishlist.alreadyAll') : why || t('wishlist.errUpdate'));
+    else showToast(already ? t('wishlist.alreadyAll') : why || t('wishlist.errUpdate'), { error: !already });
   };
   const addMany = async (mode) => { if (await one.addMany(mode, { selected: selected || new Set(), variants }) && mode === 'selected') setSelected(null); };
 

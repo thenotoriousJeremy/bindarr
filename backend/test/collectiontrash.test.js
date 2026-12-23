@@ -247,16 +247,12 @@ async function main() {
   assert.deepStrictEqual([back.compartment_id, back.position], [binder.comps[2], 7000]);
   console.log('PASS: a move to Unsorted can be undone, by its owner only');
 
-  // --- dry run before shrinking a container ------------------------------------------------
-  res = await call(alice, 'GET', `/api/locations/${binder.locId}/shrink-preview?count=1`);
-  assert.deepStrictEqual(res.body, { wouldMove: 2, pagesRemoved: 2 }, 'pages 2 and 3 hold two copies');
-  res = await call(alice, 'GET', `/api/locations/${binder.locId}/shrink-preview?count=3`);
-  assert.deepStrictEqual(res.body, { wouldMove: 0, pagesRemoved: 0 });
-  res = await call(bob, 'GET', `/api/locations/${binder.locId}/shrink-preview?count=1`);
-  assert.strictEqual(res.status, 404);
-  res = await call(alice, 'GET', `/api/locations/${binder.locId}/shrink-preview?count=0`);
-  assert.strictEqual(res.status, 400);
-  console.log('PASS: shrink preview counts the copies that would move');
+  // --- cutting a container down (thingtrash.test.js has the way back) -----------------------
+  res = await call(alice, 'POST', `/api/locations/${binder.locId}/shrink`, { count: 3 });
+  assert.deepStrictEqual(res.body, { removed: 0, moved: 0, trash_batch: null });
+  res = await call(alice, 'POST', `/api/locations/${binder.locId}/shrink`, { count: 1 });
+  assert.deepStrictEqual([res.body.removed, res.body.moved], [2, 2], 'pages 2 and 3 held two copies');
+  console.log('PASS: cutting a container down says how many copies moved');
 }
 
 main()

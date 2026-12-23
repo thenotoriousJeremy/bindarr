@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs';
 import { contrastRatio, parseHex, composite, themeTokens } from './contrast.js';
 
 import { GAMES } from './games.js';
+import LOOKS from '../../../shared/looks.json' with { type: 'json' };
 
-const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../looks.css', import.meta.url), 'utf8');
 const gamesCss = readFileSync(new URL('../games.css', import.meta.url), 'utf8');
 const themes = themeTokens(css);
 // WCAG AA for normal-size text.
@@ -23,9 +24,16 @@ test('composite paints rgba over its backdrop', () => {
   assert.deepEqual(composite('#102030', [0, 0, 0]), [16, 32, 48]);
 });
 
-test('every theme block is found', () => {
-  for (const name of ['default', 'light', 'pokemon', 'mtg', 'lorcana', 'lcars']) {
-    assert.ok(themes[name], `missing theme ${name}`);
+test('every look has its block, and every game a look', () => {
+  assert.deepEqual(Object.keys(themes).sort(), [...LOOKS].sort());
+  // Custom cards are of no one game: they stay plain, with a tint.
+  for (const { value } of GAMES) assert.equal(LOOKS.includes(value), value !== 'custom', value);
+});
+
+test('every look gives the same values, so none is left with another one\'s', () => {
+  const want = Object.keys(themes.light).filter(key => !key.startsWith('ground-') && key !== 'strip-rare').sort();
+  for (const [name, vars] of Object.entries(themes)) {
+    assert.deepEqual(Object.keys(vars).filter(key => !key.startsWith('ground-') && key !== 'strip-rare').sort(), want, name);
   }
 });
 
@@ -40,23 +48,41 @@ test('every game has colors, and its name is readable on them', () => {
   }
 });
 
-// Muted and secondary text sit on the page, on solid panels and on glass panels.
+// What is written, and on what. A fill is a color, or a gradient that starts and ends in
+// one (a cut corner); the plain looks' own accent is a game's, checked below.
+const PAIRS = [
+  ...['text-primary', 'text-secondary', 'text-muted', 'accent-red', 'accent-blue', 'accent-yellow', 'accent-green'].map(ink => [ink, 'bg-primary']),
+  ...['panel-ink', 'panel-ink-2', 'panel-accent-red', 'panel-accent-blue', 'panel-accent-yellow', 'panel-accent-green'].map(ink => [ink, 'bg-secondary']),
+  ['head-ink', 'head-bg'], ['nav-ink', 'nav-bg'], ['tab-on-ink', 'tab-on-bg'], ['side-on-ink', 'side-on-bg'], ['badge-ink', 'badge-bg'],
+  ['btn-ink', 'btn-fill'], ['btn2-ink', 'btn2-fill'], ['chip-ink', 'chip-fill'], ['chip-on-ink', 'chip-on-fill'], ['field-ink', 'field-fill'], ['field-hint', 'field-fill'],
+  ['text-on-accent', 'accent-red'], ['on-blue', 'accent-blue'], ['on-green', 'accent-green'],
+  ['panel-text-on-accent', 'panel-accent-red'], ['panel-on-blue', 'panel-accent-blue'], ['panel-on-green', 'panel-accent-green'],
+];
+const plain = (value) => (/^var\(--tint/.test(value) ? null : /#[0-9a-f]{6}/i.exec(value)?.[0]);
 for (const [name, vars] of Object.entries(themes)) {
-  for (const fg of ['text-primary', 'text-secondary', 'text-muted']) {
-    test(`${name}: --${fg} is at least ${AA}:1 on every background`, () => {
-      // A theme that leaves a token to :root inherits it.
-      const pick = (key) => vars[key] ?? themes.default[key];
-      const page = parseHex(pick('bg-primary'));
-      const backgrounds = {
-        'bg-primary': page,
-        'bg-secondary': parseHex(pick('bg-secondary')),
-        'bg-glass over bg-primary': composite(pick('bg-glass'), page),
-      };
-      for (const [bgName, bg] of Object.entries(backgrounds)) {
-        assert.ok(bg, `${name}: unreadable --${bgName}`);
-        const ratio = contrastRatio(parseHex(pick(fg)), bg);
-        assert.ok(ratio >= AA, `${name}: --${fg} ${pick(fg)} on ${bgName} is ${ratio.toFixed(2)}:1`);
-      }
-    });
-  }
+  test(`${name}: everything written is at least ${AA}:1`, () => {
+    for (const [ink, ground] of PAIRS) {
+      assert.ok(vars[ink] && vars[ground], `${name}: no --${ink} or --${ground}`);
+      // A see-through one lets the page show.
+      const on = vars[ground] === 'transparent' || vars[ground] === 'none' ? vars['bg-primary'] : vars[ground];
+      const [a, b] = [plain(vars[ink]), plain(on)];
+      if (/^var\(--tint/.test(vars[ink]) || /^var\(--tint/.test(on)) continue;
+      assert.ok(a && b, `${name}: unreadable --${ink} ${vars[ink]} or --${ground} ${on}`);
+      const ratio = contrastRatio(a, b);
+      assert.ok(ratio >= AA, `${name}: --${ink} ${a} on --${ground} ${b} is ${ratio.toFixed(2)}:1`);
+    }
+  });
 }
+
+test('a plain look\'s touch of each game is readable, and so is what is on it', () => {
+  for (const look of ['light', 'dark']) {
+    for (const game of ['', ...GAMES.map(g => g.value)]) {
+      const rule = css.split('\n').find(line => line.startsWith(`:root[data-theme="${look}"]${game && `[data-tint="${game}"]`}`) && line.includes('--tint: '));
+      const [tint, ink] = [/--tint: (#[0-9a-f]{6})/.exec(rule)?.[1], /--tint-ink: (#[0-9a-f]{6})/.exec(rule)?.[1]];
+      assert.ok(tint && ink, `${look} ${game}`);
+      for (const [a, b] of [[tint, themes[look]['bg-primary']], [tint, themes[look]['bg-secondary']], [ink, tint]]) {
+        assert.ok(contrastRatio(a, b) >= AA, `${look} ${game}: ${a} on ${b}`);
+      }
+    }
+  }
+});

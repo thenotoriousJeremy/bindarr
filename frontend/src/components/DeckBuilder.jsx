@@ -10,9 +10,10 @@ import { useTabParam, setTabParam } from '../utils/router';
 import { useAdoptGame } from '../utils/useAdoptGame';
 import Modal from './Modal';
 import CardImage from './CardImage';
+import GoneThing from './GoneThing';
 import { useT } from '../utils/i18n';
 import { rulesFor, copyLimit, isOutsideDeck, isSideboard } from '../utils/deckRules';
-import { deckCardUndo, undoToast } from '../utils/undo';
+import { deckCardUndo, trashUndo, undoToast } from '../utils/undo';
 import { failureText } from '../utils/apiError';
 import { fetchJson, sendJson } from '../utils/request';
 import { deckCountByName } from './deck/deckHelpers';
@@ -40,6 +41,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   // link all open it; the list's clicks and the close button only change the URL.
   const deckParam = useTabParam('deckbuilder');
   const openDeck = (id) => setTabParam('deckbuilder', id);
+  const [gone, setGone] = useState(null); // the address names a deck that is not there
   
   // Deck View & Display Modes
   const [cardDisplayMode, setCardDisplayMode] = useState('list'); // 'list' | 'grid'
@@ -127,7 +129,8 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   };
 
   // Waits for the deck list, which carries the checkout status loadDeckDetails
-  // merges in. A deck that will not load (deleted, someone else's) closes again.
+  // merges in. A deck that is not there (deleted, someone else's) says so
+  // and offers it back from the trash; one that will not load closes again.
   useEffect(() => {
     if (!decksLoaded) return;
     if (deckParam == null) {
@@ -144,8 +147,10 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     setAddBoard('main');
     setSearchQuery('');
     setSearchResults([]);
+    setGone(null);
     loadDeckDetails(Number(deckParam)).then(ok => {
-      if (!ok) setTabParam('deckbuilder', null, { replace: true });
+      if (ok === null) setGone(deckParam);
+      else if (!ok) setTabParam('deckbuilder', null, { replace: true });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deckParam, decksLoaded]);
@@ -159,7 +164,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       setLoadFailed(false);
     } catch (err) {
       setLoadFailed(true);
-      showToast(failureText(t, err, 'deck.errLoadDecks'));
+      showToast(failureText(t, err, 'deck.errLoadDecks'), { error: true });
     } finally {
       setLoading(false);
       setDecksLoaded(true);
@@ -178,7 +183,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       // Accepting any printing (or not) changes which copies count as owned.
       if (!!deckDraft.any_printing !== !!activeDeck.any_printing) await loadDeckDetails(activeDeck.id);
     } catch (err) {
-      showToast(failureText(t, err, 'deck.errSave'));
+      showToast(failureText(t, err, 'deck.errSave'), { error: true });
     }
   };
 
@@ -198,7 +203,8 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       setViewMode('detail');
       return true;
     } catch (err) {
-      showToast(failureText(t, err, 'deck.errLoadDetails'));
+      if (err.status === 404) return null;
+      showToast(failureText(t, err, 'deck.errLoadDetails'), { error: true });
       return false;
     } finally {
       setLoading(false);
@@ -219,7 +225,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       if (done) showToast(done);
       await loadDeckDetails(activeDeck.id);
     } catch (err) {
-      showToast(failureText(t, err, failed));
+      showToast(failureText(t, err, failed), { error: true });
     } finally {
       setSavingCard(false);
     }
@@ -255,7 +261,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     const card = deckRow(cardId, board);
     if (card && newQty > card.quantity) {
       if (copiesInDeck(cardId) - card.quantity + newQty > (card.owned_qty || 0)) {
-        showToast(t('deck.errOwnedLimit', { count: card.owned_qty, name: displayName(card) }));
+        showToast(t('deck.errOwnedLimit', { count: card.owned_qty, name: displayName(card) }), { error: true });
         return;
       }
 
@@ -297,19 +303,17 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       showToast(t('deck.cardRemoved'), undoToast(undo, { showToast, t, onDone: () => loadDeckDetails(deckId) }));
       loadDeckDetails(deckId);
     } catch (err) {
-      showToast(failureText(t, err, 'loc.errRemoveCard'));
+      showToast(failureText(t, err, 'loc.errRemoveCard'), { error: true });
     }
   };
 
   const handleDeleteDeck = async (deckId, name) => {
-    if (!window.confirm(t('deck.confirmDelete', { name }))) return;
-
     try {
-      await sendJson(`/api/decks/${deckId}`, 'DELETE');
-      showToast(t('deck.deleted'));
+      const { data } = await sendJson(`/api/decks/${deckId}`, 'DELETE');
+      showToast(t('toast.deleted', { name }), undoToast(trashUndo(data), { showToast, t, onDone: () => fetchDecks({ quiet: true }) }));
       fetchDecks();
     } catch (err) {
-      showToast(failureText(t, err, 'deck.errDelete'));
+      showToast(failureText(t, err, 'deck.errDelete'), { error: true });
     }
   };
 
@@ -329,9 +333,9 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       }
     } catch (err) {
       // Magic's box takes Scryfall syntax; a query it cannot use says why.
-      if (err.status === 400 && err.body?.code) showToast(syntaxErrorText(t, err.body));
-      else if (err.status === 429) showToast(t('deck.errRateLimit'));
-      else { console.error(err); showToast(t('deck.errSearch')); }
+      if (err.status === 400 && err.body?.code) showToast(syntaxErrorText(t, err.body), { error: true });
+      else if (err.status === 429) showToast(t('deck.errRateLimit'), { error: true });
+      else { console.error(err); showToast(t('deck.errSearch'), { error: true }); }
     } finally {
       setSearching(false);
     }
@@ -363,9 +367,9 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     } catch (err) {
       const details = err.body?.details || [];
       if (details.length > 0) {
-        showToast(t('deck.errCheckout', { detail: details[0], extra: details.length > 1 ? t('deck.andMore', { count: details.length - 1 }) : '' }));
+        showToast(t('deck.errCheckout', { detail: details[0], extra: details.length > 1 ? t('deck.andMore', { count: details.length - 1 }) : '' }), { error: true });
       } else {
-        showToast(failureText(t, err, 'deck.errCheckoutGeneric'));
+        showToast(failureText(t, err, 'deck.errCheckoutGeneric'), { error: true });
       }
     } finally {
       setCheckingOut(false);
@@ -390,7 +394,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       notifyChanged(true);
       openGuide('checkin', targetDeck.id, locations);
     } catch (err) {
-      showToast(failureText(t, err, 'deck.errReturn'));
+      showToast(failureText(t, err, 'deck.errReturn'), { error: true });
     } finally {
       setCheckingOut(false);
     }
@@ -413,14 +417,14 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       notifyChanged(true);
       showToast(t(checkoutMode === 'checkout' ? 'deck.checkoutCanceled' : 'deck.returnCanceled'));
     } catch (err) {
-      showToast(failureText(t, err, 'deck.errUndo'));
+      showToast(failureText(t, err, 'deck.errUndo'), { error: true });
     }
   };
 
   // --- DRAW SIMULATOR LOGIC ---
   const startSimulator = () => {
     if (!activeDeck || activeDeck.cards.length === 0) {
-      showToast(t('deck.errEmptyDeck'));
+      showToast(t('deck.errEmptyDeck'), { error: true });
       return;
     }
 
@@ -462,7 +466,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     // Deck is laid out as [hand][prizes][rest]; hand grows by drawing from rest.
     const nextIndex = prizeCards.length + hand.length;
     if (nextIndex >= simulatorDeck.length) {
-      showToast(t('deck.errNoCardsLeft'));
+      showToast(t('deck.errNoCardsLeft'), { error: true });
       return;
     }
     setHand([...hand, simulatorDeck[nextIndex]]);
@@ -482,6 +486,14 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     ? t('deck.errSingleton', { name: displayName(card) })
     : t('deck.errCopyLimit', { count: limitFor(card), name: displayName(card) }));
 
+  if (gone && gone === deckParam) {
+    return (
+      <GoneThing
+        kind="deck" id={gone} all={t('deck.backToDecks')} showToast={showToast}
+        onAll={() => openDeck(null)} onBack={async () => { await fetchDecks({ quiet: true }); if (await loadDeckDetails(Number(gone))) setGone(null); }}
+      />
+    );
+  }
 
   return (
     <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>

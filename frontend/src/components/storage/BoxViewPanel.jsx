@@ -3,6 +3,7 @@ import BoxMap from '../BoxMap';
 import PageMenu from './PageMenu';
 import PageState from './PageState';
 import { displayName } from '../../utils/languages';
+import { askText } from '../../utils/ask';
 import { useT } from '../../utils/i18n';
 
 // A box's row layout: the row picker and the row's menu,
@@ -25,7 +26,7 @@ export default function BoxViewPanel({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-      <div key={activeComp.id} className="row-flash" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', background: 'rgba(0,0,0,0.1)', padding: '0.4rem 0.6rem', borderRadius: 'var(--radius-sm)', flexWrap: 'wrap' }}>
+      <div key={activeComp.id} className="row-flash" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', background: 'var(--surface-2)', padding: '0.4rem 0.6rem', borderRadius: 'var(--radius-sm)', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <button type="button" className="btn btn-secondary btn-icon-only" disabled={activeCompIdx <= 0} onClick={() => setActiveCompartmentId(compartments[activeCompIdx - 1]?.id)} aria-label={t('loc.prevRow')} title={t('loc.prevRow')} style={{ width: '24px', height: '24px', padding: 0 }}>
             &larr;
@@ -56,8 +57,8 @@ export default function BoxViewPanel({
             kind="row"
             compartment={activeComp}
             containerLocked={!!selectedLoc.locked}
-            onRename={() => {
-              const newLabel = window.prompt(t('loc.promptRename', { name: activeComp.display_label }), activeComp.label || '');
+            onRename={async () => {
+              const newLabel = await askText({ title: t('loc.promptRename', { name: activeComp.display_label }), label: t('loc.renameLabel'), value: activeComp.label || '', optional: true, yes: t('common.save') });
               if (newLabel !== null) handleRenameCompartment(activeComp.id, newLabel);
             }}
             onEditRules={openCompartmentRules}

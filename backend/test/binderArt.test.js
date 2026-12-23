@@ -199,7 +199,10 @@ async function main() {
   const cleared = await send(port, 'DELETE', `/api/compartments/${page1}/binder-art`, { user: alice });
   assert.strictEqual(cleared.status, 200);
   assert.strictEqual((await send(port, 'GET', `/api/locations/${binder}/binder-art`, { user: alice })).body.layers.length, 0);
-  assert.strictEqual(fs.existsSync(path.join(tmpDir, 'binder-art', String(alice), String(second.body.artwork.id))), false);
+  const secondFile = path.join(tmpDir, 'binder-art', String(alice), String(second.body.artwork.id));
+  assert.strictEqual(fs.existsSync(secondFile), true, 'kept while the trash has it');
+  await require('../src/utils/trash').forget(alice, cleared.body.trash_batch);
+  assert.strictEqual(fs.existsSync(secondFile), false, 'and gone with it');
 
   // Deleting the page drops its layer with it.
   const third = await send(port, 'POST', '/api/binder-art', { user: alice, body: png, type: 'image/png' });

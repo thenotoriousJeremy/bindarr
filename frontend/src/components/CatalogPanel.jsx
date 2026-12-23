@@ -32,7 +32,7 @@ const POLL_MS = 1000;
 const H3 = { color: 'var(--text-strong)', fontSize: '1.1rem', margin: 0, borderBottom: '1px solid var(--border-glass)', paddingBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' };
 const H4 = { margin: 0, fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-strong)', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' };
 const SUB = { background: 'rgba(255, 71, 71, 0.03)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-sm)', padding: '0.85rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' };
-const INNER = { background: 'rgba(0, 0, 0, 0.18)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-sm)', padding: '0.75rem 0.9rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' };
+const INNER = { background: 'var(--surface-2)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-sm)', padding: '0.75rem 0.9rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' };
 const HINT = { color: 'var(--text-secondary)', fontSize: '0.8rem', margin: 0, lineHeight: 1.45 };
 const NOTE = { color: 'var(--text-muted)', fontSize: '0.75rem', margin: 0, lineHeight: 1.4 };
 const ROW = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' };
@@ -43,9 +43,9 @@ function pct(a, b) {
   return Math.min(100, Math.round((a / b) * 100));
 }
 
-function Bar({ value, tone = 'var(--type-grass)' }) {
+function Bar({ value, tone = 'var(--accent-green)' }) {
   return (
-    <div style={{ height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
+    <div style={{ height: 6, borderRadius: 3, background: 'var(--surface-2)', overflow: 'hidden' }}>
       <div style={{ width: `${Math.max(0, Math.min(100, value))}%`, height: '100%', background: tone, transition: 'width 0.3s' }} />
     </div>
   );
@@ -88,11 +88,11 @@ function EngineCard({ engine, onDownload, busy }) {
   return (
     <Step
       n="1"
-      icon={<Cpu size={16} style={{ color: 'var(--accent-red)' }} />}
+      icon={<Cpu size={16} style={{ color: 'var(--accent-blue)' }} />}
       title={t('catalog.scanEngine')}
       status={missing.length ? t('catalog.requiredNotInstalled')
         : outdated.length ? t('catalog.updateAvailable') : t('catalog.installed')}
-      tone={missing.length || outdated.length ? 'var(--accent-yellow)' : 'var(--type-grass)'}
+      tone={missing.length || outdated.length ? 'var(--accent-yellow)' : 'var(--accent-green)'}
     >
       <div style={ROW}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', flex: '1 1 20rem' }}>
@@ -103,7 +103,7 @@ function EngineCard({ engine, onDownload, busy }) {
           <p style={NOTE}>
             {t('catalog.engineLicense', { spdx: engine.license?.spdx || '' })}{' '}
             {(engine.license?.urls || []).map((u, i) => (
-              <a key={u} href={u} target="_blank" rel="noreferrer" style={{ color: 'var(--accent-blue, #60a5fa)' }}>
+              <a key={u} href={u} target="_blank" rel="noreferrer" style={{ color: 'var(--accent-blue)' }}>
                 {i === 0 ? 'cornelius' : 'milo'}
               </a>
             )).reduce((acc, el) => acc.length ? [...acc, ', ', el] : [el], [])}
@@ -143,11 +143,11 @@ function ReleaseCatalogsCard({ releases, onInstall, onRemove, busy, enginePresen
   return (
     <Step
       n="2"
-      icon={<Download size={16} style={{ color: 'var(--accent-red)' }} />}
+      icon={<Download size={16} style={{ color: 'var(--accent-blue)' }} />}
       title={t('catalog.releasesTitle')}
       status={!releases.published ? t('catalog.releasesUnavailable')
         : have ? t('catalog.nInstalled', { count: have }) : t('catalog.fastestWay')}
-      tone={!releases.published ? 'var(--accent-yellow)' : have ? 'var(--type-grass)' : 'var(--accent-blue, #60a5fa)'}
+      tone={!releases.published ? 'var(--accent-yellow)' : have ? 'var(--accent-green)' : 'var(--accent-blue)'}
     >
       <p style={HINT}>{t('catalog.releasesDesc')}</p>
       {/* No list at all is the state before the first weekly build, not an error. */}
@@ -198,7 +198,7 @@ function ReleaseCatalogsCard({ releases, onInstall, onRemove, busy, enginePresen
                         </span>
                       )}
                       {c.installed && !c.disabled && c.upToDate !== false && (
-                        <span style={{ color: 'var(--type-grass)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <span style={{ color: 'var(--accent-green)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                           <Check size={14} /> {t('catalog.installed')}
                         </span>
                       )}
@@ -224,7 +224,7 @@ function ReleaseCatalogsCard({ releases, onInstall, onRemove, busy, enginePresen
             <span>{t('catalog.downloadingWithName', { name: job.name || job.key })}</span>
             <span>{size(job.done || 0)} / {size(job.total || 0)}</span>
           </div>
-          <Bar value={pct(job.done, job.total) ?? 0} tone="var(--accent-blue, #60a5fa)" />
+          <Bar value={pct(job.done, job.total) ?? 0} tone="var(--accent-blue)" />
         </div>
       )}
       {failed && <p style={{ ...NOTE, color: 'var(--accent-red)' }}>{t('catalog.releasesFailed', { message: failed.message })}</p>}
@@ -253,10 +253,10 @@ function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, produ
   return (
     <Step
       n={n}
-      icon={<Download size={16} style={{ color: 'var(--accent-red)' }} />}
+      icon={<Download size={16} style={{ color: 'var(--accent-blue)' }} />}
       title={t('catalog.readyMadeTitle')}
       status={have ? t('catalog.nInstalled', { count: have }) : t('catalog.fastestWay')}
-      tone={have ? 'var(--type-grass)' : 'var(--accent-blue, #60a5fa)'}
+      tone={have ? 'var(--accent-green)' : 'var(--accent-blue)'}
     >
       <p style={HINT}>
         {t('catalog.readyMadeDesc')}
@@ -293,7 +293,7 @@ function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, produ
                 <td className="hide-mobile">{c.snapshot}</td>
                 <td style={{ textAlign: 'right' }}>
                   {c.present
-                    ? <span style={{ color: 'var(--type-grass)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}><Check size={14} /> {t('catalog.installed')}</span>
+                    ? <span style={{ color: 'var(--accent-green)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}><Check size={14} /> {t('catalog.installed')}</span>
                     : (
                       <button type="button" className="btn btn-primary btn-sm" disabled={busy}
                         onClick={() => onDownload(`catalog:${c.game}`)}
@@ -320,7 +320,7 @@ function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, produ
         <div style={ROW}>
           <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-strong)' }}>
             {t('catalog.productMapTitle')}
-            <span style={{ fontWeight: 500, color: mapRows ? 'var(--type-grass)' : 'var(--text-secondary)' }}>
+            <span style={{ fontWeight: 500, color: mapRows ? 'var(--accent-green)' : 'var(--text-secondary)' }}>
               {' · '}{mapJob ? t('catalog.productMapBuilding') : mapRows ? t('catalog.productMapMapped', { count: num(mapRows) }) : t('catalog.productMapNotBuilt')}
             </span>
           </span>
@@ -350,7 +350,7 @@ function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, produ
               <span>{mapJob.phase === 'groups' ? t('catalog.listingSets') : mapJob.message || t('catalog.readingSets')}</span>
               <span>{t('catalog.productMapCardsCount', { done: mapJob.done, total: mapJob.total || '?', cards: num(mapJob.rows) })}</span>
             </div>
-            <Bar value={pct(mapJob.done, mapJob.total) ?? 0} tone="var(--accent-blue, #60a5fa)" />
+            <Bar value={pct(mapJob.done, mapJob.total) ?? 0} tone="var(--accent-blue)" />
           </>
         )}
         {!mapJob && productMap?.last?.phase === 'error' && (
@@ -393,7 +393,7 @@ function BuildPicker({ game, lang, disabled, onBuild, showToast, label }) {
     ]).then(([tree, sc]) => {
       setSets(tree);
       setCounts(sc?.sets || null);
-    }).catch(() => showToast?.(t('catalog.errListSets')))
+    }).catch(() => showToast?.(t('catalog.errListSets'), { error: true }))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -502,7 +502,7 @@ function OtherLanguages({ disabled, onBuild, showToast }) {
     fetch('/api/admin/catalogs/languages?game=pokemon')
       .then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
       .then(j => setLangs(j.languages || []))
-      .catch(e => { setError(e.message); showToast?.(t('catalog.errListLangs')); });
+      .catch(e => { setError(e.message); showToast?.(t('catalog.errListLangs'), { error: true }); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -541,7 +541,7 @@ function OtherLanguages({ disabled, onBuild, showToast }) {
                         {l.claimed ? <span style={{ color: 'var(--text-muted)' }}> · {pct(l.withArt, l.claimed)}%</span> : null}
                       </td>
                       <td className="hide-mobile">{num(l.sets)}</td>
-                      <td style={{ color: l.built ? 'var(--type-grass)' : 'var(--text-secondary)' }}>
+                      <td style={{ color: l.built ? 'var(--accent-green)' : 'var(--text-secondary)' }}>
                         {l.built ? t('catalog.nIndexed', { count: num(l.built.rows) }) : t('catalog.productMapNotBuilt')}
                       </td>
                       <td style={{ textAlign: 'right' }}>
@@ -630,7 +630,7 @@ export default function CatalogPanel({ showToast }) {
         if (e.ok) setEngine(await e.json());
       } catch { /* the panel still lists catalogs without it */ }
     } catch (e) {
-      showToast?.(t('catalog.errLoadCatalogs', { message: e.message }));
+      showToast?.(t('catalog.errLoadCatalogs', { message: e.message }), { error: true });
     } finally {
       setLoading(false);
     }
@@ -701,23 +701,23 @@ export default function CatalogPanel({ showToast }) {
         body: JSON.stringify({ keys }),
       });
       const j = await r.json();
-      if (!r.ok) return showToast?.(j.error || t('catalog.errStartDownloadGeneric'));
+      if (!r.ok) return showToast?.(j.error || t('catalog.errStartDownloadGeneric'), { error: true });
       setReleases(prev => ({ ...(prev || {}), progress: j.progress }));
     } catch (e) {
-      showToast?.(t('catalog.errStartDownload', { message: e.message }));
+      showToast?.(t('catalog.errStartDownload', { message: e.message }), { error: true });
     }
   };
 
   const removeRelease = async (c) => {
-    if (!window.confirm(t('catalog.confirmRemoveCatalog', { game: gameLabel(c.game), lang: c.lang }))) return;
     try {
       const r = await fetch(`/api/admin/catalog-releases/${encodeURIComponent(c.key)}`, { method: 'DELETE' });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) return showToast?.(j.error || t('catalog.errRemoveCatalog'));
+      if (!r.ok) return showToast?.(j.error || t('catalog.errRemoveCatalog'), { error: true });
+      showToast?.(t('catalog.removed', { game: gameLabel(c.game), lang: c.lang }));
       loadReleases();
       load();
     } catch (e) {
-      showToast?.(e.message);
+      showToast?.(e.message, { error: true });
     }
   };
 
@@ -729,10 +729,10 @@ export default function CatalogPanel({ showToast }) {
         body: JSON.stringify({ what }),
       });
       const j = await r.json();
-      if (!r.ok) return showToast?.(j.error || t('catalog.errStartDownloadGeneric'));
+      if (!r.ok) return showToast?.(j.error || t('catalog.errStartDownloadGeneric'), { error: true });
       setEngine(prev => ({ ...(prev || {}), progress: j.progress }));
     } catch (e) {
-      showToast?.(t('catalog.errStartDownload', { message: e.message }));
+      showToast?.(t('catalog.errStartDownload', { message: e.message }), { error: true });
     }
   };
 
@@ -747,13 +747,13 @@ export default function CatalogPanel({ showToast }) {
         body: JSON.stringify({ game }),
       });
       const j = await r.json();
-      if (!r.ok) return showToast?.(j.error || t('catalog.errStartProductMapGeneric'));
+      if (!r.ok) return showToast?.(j.error || t('catalog.errStartProductMapGeneric'), { error: true });
       setEngine(prev => ({
         ...(prev || {}),
         productMaps: { ...(prev?.productMaps || {}), [game]: { ...(prev?.productMaps?.[game] || {}), progress: j.progress } },
       }));
     } catch (e) {
-      showToast?.(t('catalog.errStartProductMap', { message: e.message }));
+      showToast?.(t('catalog.errStartProductMap', { message: e.message }), { error: true });
     }
   };
 
@@ -767,10 +767,10 @@ export default function CatalogPanel({ showToast }) {
         body: JSON.stringify({ game, lang, sets }),
       });
       const j = await r.json();
-      if (!r.ok) return showToast?.(j.error || t('catalog.errStartBuildGeneric'));
+      if (!r.ok) return showToast?.(j.error || t('catalog.errStartBuildGeneric'), { error: true });
       setProgress(j.progress);
     } catch (e) {
-      showToast?.(t('catalog.errStartBuild', { message: e.message }));
+      showToast?.(t('catalog.errStartBuild', { message: e.message }), { error: true });
     }
   };
 
@@ -779,11 +779,11 @@ export default function CatalogPanel({ showToast }) {
       const r = await fetch('/api/admin/catalogs/stop', { method: 'POST' });
       const j = await r.json().catch(() => ({}));
       // A refusal is not progress: storing its body showed the build as stopped.
-      if (!r.ok) return showToast?.(t('catalog.errStop', { message: j.error || `HTTP ${r.status}` }));
+      if (!r.ok) return showToast?.(t('catalog.errStop', { message: j.error || `HTTP ${r.status}` }), { error: true });
       setProgress(j.progress);
       showToast?.(t('catalog.stoppingToast'));
     } catch (e) {
-      showToast?.(t('catalog.errStop', { message: e.message }));
+      showToast?.(t('catalog.errStop', { message: e.message }), { error: true });
     }
   };
 
@@ -819,7 +819,7 @@ export default function CatalogPanel({ showToast }) {
             {gameLabel(c.game)}
             <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}> · {c.lang}</span>
           </span>
-          <span style={{ fontSize: '0.8rem', color: c.built ? 'var(--type-grass)' : 'var(--text-secondary)' }}>
+          <span style={{ fontSize: '0.8rem', color: c.built ? 'var(--accent-green)' : 'var(--text-secondary)' }}>
             {c.built ? t('catalog.nIndexed', { count: num(indexed) }) : c.published ? t('catalog.readyMadeInUse') : t('catalog.productMapNotBuilt')}
           </span>
           {warn && <AlertTriangle size={14} color="var(--accent-yellow)" />}
@@ -898,7 +898,7 @@ export default function CatalogPanel({ showToast }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <h3 style={H3}>
-        <Database size={18} style={{ color: 'var(--accent-red)' }} />
+        <Database size={18} style={{ color: 'var(--accent-blue)' }} />
         {t('catalog.title')}
       </h3>
       <p style={HINT}>
@@ -944,7 +944,7 @@ export default function CatalogPanel({ showToast }) {
             <span>{engine.progress.phase === 'error' ? engine.progress.message : t('catalog.downloadingWithName', { name: engine.progress.name })}</span>
             <span>{mb(engine.progress.done)} / {mb(engine.progress.total)}</span>
           </div>
-          <Bar value={pct(engine.progress.done, engine.progress.total) ?? 0} tone="var(--accent-blue, #60a5fa)" />
+          <Bar value={pct(engine.progress.done, engine.progress.total) ?? 0} tone="var(--accent-blue)" />
         </div>
       )}
 
@@ -953,7 +953,7 @@ export default function CatalogPanel({ showToast }) {
           visual class from the two above it. */}
       <Step
         n="3"
-        icon={<Database size={16} style={{ color: 'var(--accent-red)' }} />}
+        icon={<Database size={16} style={{ color: 'var(--accent-blue)' }} />}
         title={t('catalog.buildYourOwn')}
         status={t('catalog.buildYourOwnStatus')}
       >
@@ -966,7 +966,7 @@ export default function CatalogPanel({ showToast }) {
             fetch it before it can show anything. A local catalog is keyed by
             card_cache ids, so the same step is a primary-key read. */}
         <div style={{ ...INNER, flexDirection: 'row', alignItems: 'flex-start', gap: '0.5rem' }}>
-          <Zap size={15} style={{ color: 'var(--accent-blue, #60a5fa)', flexShrink: 0, marginTop: '0.1rem' }} />
+          <Zap size={15} style={{ color: 'var(--accent-blue)', flexShrink: 0, marginTop: '0.1rem' }} />
           <p style={{ ...HINT, flex: 1 }}>
             <strong style={{ color: 'var(--text-strong)' }}>{t('catalog.speedTitle')}</strong>{' '}
             {t('catalog.speedDesc')}
@@ -988,7 +988,7 @@ export default function CatalogPanel({ showToast }) {
               <span>{phaseLabel}{running.message ? ` · ${running.message}` : ''}</span>
               <span>{running.done}/{running.total || '?'}</span>
             </div>
-            <Bar value={pct(running.done, running.total) ?? 0} tone="var(--accent-red)" />
+            <Bar value={pct(running.done, running.total) ?? 0} tone="var(--accent-blue)" />
           </div>
         )}
 
@@ -996,7 +996,7 @@ export default function CatalogPanel({ showToast }) {
           <p style={{ ...HINT, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
             {last.phase === 'error'
               ? <><AlertTriangle size={15} color="var(--accent-red)" /> {t('catalog.lastBuildFailed', { message: last.message })}</>
-              : <><Check size={15} color="var(--type-grass)" /> {gameLabel(last.game)} · {last.lang}: {last.message}</>}
+              : <><Check size={15} color="var(--accent-green)" /> {gameLabel(last.game)} · {last.lang}: {last.message}</>}
           </p>
         )}
 

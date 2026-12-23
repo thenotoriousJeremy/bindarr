@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../db');
+const { trashThing } = require('../utils/thingTrash');
 const notify = require('../notify');
 const { checkUrl, allowPrivate, needsLookup } = require('../utils/notifyGuard');
 const { CHANNEL_TYPES } = require('../utils/notifyPayloads');
@@ -188,8 +189,7 @@ router.put('/channels/:id', route('Failed to update notification channel', async
 router.delete('/channels/:id', route('Failed to delete notification channel', async (req, res) => {
   const ch = await ownChannel(req);
   if (!ch) return res.status(404).json({ error: 'Channel not found' });
-  await db.run(`DELETE FROM notification_channels WHERE id = ? AND user_id = ?`, [ch.id, req.user.id]);
-  res.json({ message: 'Channel deleted' });
+  res.json({ message: 'Channel deleted', trash_batch: await trashThing('channel', ch.id, req.user.id) });
 }));
 
 // A few test sends a minute per user (underLimit, above). The button is the one

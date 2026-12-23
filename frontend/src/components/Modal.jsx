@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useBackGuard } from '../utils/useBackGuard';
+import { ask } from '../utils/ask';
 import { useT } from '../utils/i18n';
 import { FOCUSABLE_SELECTOR, trapTabTarget, closeDecision, openModals as open } from '../utils/modalBehavior';
 
@@ -39,7 +40,7 @@ function onKeyDown(e) {
 // `overlayStyle` styles the full-screen backdrop (`.modal-overlay` supplies
 // the safe-area padding); `className`/`style` style the dialog panel.
 export default function Modal({
-  onClose, label, labelledBy, dirty = false, closeOnBackdrop = true, backGuard = true,
+  onClose, label, labelledBy, describedBy, dirty = false, closeOnBackdrop = true, backGuard = true,
   overlayClassName = 'modal-overlay', overlayStyle, className, style, children,
 }) {
   const { t } = useT();
@@ -51,10 +52,10 @@ export default function Modal({
 
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const request = (source) => {
+  const request = async (source) => {
     const decision = closeDecision({ source, dirty, closeOnBackdrop });
     if (decision === 'ignore') return;
-    if (decision === 'confirm' && !window.confirm(t('common.discardChanges'))) return;
+    if (decision === 'confirm' && !await ask({ title: t('ask.discard'), text: t('ask.discardText'), yes: t('ask.discardYes'), no: t('ask.discardNo') })) return;
     onCloseRef.current && onCloseRef.current();
   };
   const requestRef = useRef(request);
@@ -104,6 +105,7 @@ export default function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
+        aria-describedby={describedBy}
         aria-label={labelledBy ? undefined : label}
         tabIndex={-1}
         className={className ? `modal-dialog ${className}` : 'modal-dialog'}

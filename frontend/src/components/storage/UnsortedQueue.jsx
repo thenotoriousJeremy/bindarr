@@ -190,7 +190,7 @@ export default function UnsortedQueue({
                   display: 'flex',
                   flexDirection: 'column',
                   background: isHighlighted ? 'rgba(255, 71, 71, 0.12)' : 'rgba(255, 255, 255, 0.03)',
-                  border: isHighlighted ? '2px solid var(--accent-red)' : '1px solid var(--border-glass)',
+                  border: isHighlighted ? '2px solid var(--accent-blue)' : '1px solid var(--border-glass)',
                   borderRadius: 'var(--radius-sm)',
                   padding: '0.35rem',
                   position: 'relative',
@@ -215,7 +215,7 @@ export default function UnsortedQueue({
                   
                   {/* Selected / Picked checkmark badge */}
                   {isHighlighted && (
-                    <div style={{ position: 'absolute', top: '4px', right: '4px', zIndex: 20, width: '20px', height: '20px', borderRadius: '50%', background: 'var(--accent-red)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-strong)', fontSize: '0.75rem', fontWeight: 900 }}>
+                    <div style={{ position: 'absolute', top: '4px', right: '4px', zIndex: 20, width: '20px', height: '20px', borderRadius: '50%', background: 'var(--accent-blue)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--on-blue)', fontSize: '0.75rem', fontWeight: 900 }}>
                       ✓
                     </div>
                   )}
@@ -310,7 +310,7 @@ export default function UnsortedQueue({
                   fontSize: '0.72rem',
                   padding: '0.4rem',
                   background: isHighlighted ? 'rgba(255,71,71,0.18)' : 'rgba(255, 255, 255, 0.02)',
-                  border: isHighlighted ? '2px solid var(--accent-red)' : '1px solid var(--border-glass)',
+                  border: isHighlighted ? '2px solid var(--accent-blue)' : '1px solid var(--border-glass)',
                   borderRadius: 'var(--radius-sm)',
                   cursor: 'pointer',
                   userSelect: 'none',

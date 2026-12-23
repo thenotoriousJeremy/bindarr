@@ -106,6 +106,9 @@ async function seedAlice() {
   await ok(await req('DELETE', `/api/collection/${doomed}`, { as: alice }), 'alice delete 3');
   const trash = await ok(await req('GET', '/api/collection/trash', { as: alice }), 'alice trash');
   ids.batchA = trash.batches[0].batch_id || trash.batches[0].id;
+  const doomedNote = await ok(await req('POST', '/api/notes', { as: alice, body: { title: 'gone' } }), 'alice note 2');
+  ids.noteBatchA = (await ok(await req('DELETE', `/api/notes/${doomedNote.note?.id ?? doomedNote.id}`, { as: alice }), 'alice deletes it')).trash_batch;
+  assert.ok(ids.noteBatchA);
 }
 
 async function seedBob() {
@@ -141,6 +144,7 @@ async function aliceSnapshot() {
     listItems: await db.all(`SELECT i.* FROM card_list_items i JOIN card_lists l ON l.id = i.list_id WHERE l.user_id = ? ORDER BY i.id`, [uid]),
     channels: await db.all(`SELECT * FROM notification_channels WHERE user_id = ? ORDER BY id`, [uid]),
     trash: await db.all(`SELECT * FROM collection_trash WHERE user_id = ? ORDER BY entry_id`, [uid]),
+    trashItems: await db.all(`SELECT * FROM trash_items WHERE user_id = ? ORDER BY batch_id`, [uid]),
     sessions: (await db.get(`SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?`, [uid])).n,
   };
 }
@@ -397,6 +401,9 @@ async function runTests() {
     const trash = await req('GET', '/api/collection/trash', { as: bob });
     assert.strictEqual(trash.status, 200);
     assert.deepStrictEqual(trash.json.batches, [], "Bob's trash lists Alice's batch");
+    assert.deepStrictEqual(trash.json.items, [], "nor her note");
+    refused(await req('POST', `/api/collection/trash/${ids.noteBatchA}/restore`, { as: bob }), 'restore her note');
+    refused(await req('DELETE', `/api/collection/trash/${ids.noteBatchA}`, { as: bob }), 'delete her note for good');
     refused(await req('POST', `/api/collection/trash/${ids.batchA}/restore`, { as: bob }), 'restore her trash batch');
     refused(await req('DELETE', `/api/collection/trash/${ids.batchA}`, { as: bob }), 'delete her trash batch');
     const emptied = await req('DELETE', '/api/collection/trash', { as: bob });

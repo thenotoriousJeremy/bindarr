@@ -20,6 +20,10 @@ const KEYS = {
   rate_limited: 'apiError.rateLimited',
   provider_unavailable: 'apiError.providerUnavailable',
   page_locked: 'apiError.pageLocked',
+  resort_changed: 'apiError.resortChanged',
+  trash_place_gone: 'apiError.trashPlaceGone',
+  trash_page_gone: 'apiError.trashPageGone',
+  trash_art_taken: 'apiError.trashArtTaken',
   binder_locked: 'apiError.binderLocked',
   location_name_taken: 'apiError.locationNameTaken',
   last_compartment: 'apiError.lastCompartment',
@@ -113,6 +117,10 @@ const KEYS = {
   friend_code_used: 'apiError.friendCodeUsed',
   // The PWA answers a write made offline itself (utils/offline.js).
   offline: 'offline.writeBlocked',
+  // utils/waiting.js, and the server's word on a change that was sent twice.
+  not_sent_yet: 'apiError.notSentYet',
+  too_late: 'apiError.tooLate',
+  change_running: 'apiError.notSentYet',
 };
 
 // What a sentence needs that a body carries beside `params` rather than in it.

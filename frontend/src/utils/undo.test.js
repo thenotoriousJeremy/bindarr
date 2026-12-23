@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { undoFor, placementUndo, deckCardUndo, addedUndo, runUndo, undoResult, undoToast, parseSqliteUtc, daysLeft } from './undo.js';
+import { undoFor, placementUndo, deckCardUndo, addedUndo, runUndo, undoResult, undoToast, parseSqliteUtc, daysLeft, resortUndo, trashCount, trashUndo, undoSaid } from './undo.js';
 
 test('a delete offers its trash batch back, other bulk actions offer nothing', () => {
   assert.deepEqual(undoFor('delete', null, { trash_batch: 'b-1' }), { kind: 'trash', batch: 'b-1' });
@@ -113,4 +113,33 @@ test('trash timestamps are UTC and count down in whole days', () => {
   assert.equal(daysLeft('2026-11-08 06:00:00', now), 1, 'part of a day left is a day');
   assert.equal(daysLeft('2026-11-01 00:00:00', now), 0, 'never negative');
   assert.equal(daysLeft(null, now), 0);
+});
+
+test('a deck or a list from the trash is named, and a refusal says why', () => {
+  const t = (key, values) => `${key}${values ? ` ${JSON.stringify(values)}` : ''}`;
+  const undo = trashUndo({ trash_batch: 'b1' });
+  assert.deepEqual(undo, { kind: 'trash', batch: 'b1' });
+  assert.equal(trashUndo({}), null);
+  assert.deepEqual(undoSaid(t, undo, { ok: true, data: { restored: 1, item: { kind: 'deck', id: 3, name: 'Burn' } } }), ['undo.itemBack {"name":"Burn"}']);
+  const [why, options] = undoSaid(t, undo, { ok: false, data: { code: 'trash_place_gone', error: 'x' } });
+  assert.match(why, /^apiError\.trashPlaceGone/);
+  assert.equal(options.error, true);
+  assert.match(undoSaid(t, undo, { ok: false, data: { error: 'Internal' } })[0], /^undo\.failed/, "a server's own words are not for a person");
+});
+
+test('a re-sort goes back with every copy it moved', () => {
+  const placed = [
+    { entry: { entry_id: 5 }, was: { compartment_id: 1, position: 2000 }, recommended: { compartment_id: 2, position: 1000 } },
+    { entry: { entry_id: 6 }, was: { compartment_id: 1, position: 1000 }, recommended: null },
+  ];
+  assert.deepEqual(resortUndo(9, placed), { kind: 'resort', location: 9, copies: [
+    { id: 5, was: { compartment_id: 1, position: 2000 }, now: { compartment_id: 2, position: 1000 } },
+    { id: 6, was: { compartment_id: 1, position: 1000 }, now: { compartment_id: null, position: 0 } },
+  ] });
+  assert.equal(resortUndo(9, [{ entry: { entry_id: 5 }, recommended: null }]), null, 'an older server does not say where they were');
+});
+
+test('the trash counts copies one by one and the rest as things', () => {
+  assert.equal(trashCount({ batches: [{ count: 3 }, { count: 1 }], items: [{}, {}] }), 6);
+  assert.equal(trashCount(null), null);
 });

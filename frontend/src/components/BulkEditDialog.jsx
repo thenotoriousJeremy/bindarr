@@ -59,7 +59,7 @@ export default function BulkEditDialog({ rows, onClose, onApplied, showToast }) 
       onClose();
     } catch (err) {
       console.error(err);
-      showToast(apiErrorText(t, err.body, 'bulkEdit.errApply'));
+      showToast(apiErrorText(t, err.body, 'bulkEdit.errApply'), { error: true });
       setBusy(false);
     }
   };

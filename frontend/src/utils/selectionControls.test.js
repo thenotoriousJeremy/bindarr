@@ -113,3 +113,18 @@ test('the table prices one copy, and each cell and card can be reached by key', 
   assert.match(html, /home-down">−/, 'a loss has its sign before the amount');
   assert.doesNotMatch(html, /\$-/);
 });
+
+test('the filter list opens beside the cards on what is on, and says what each is set to', async () => {
+  const { default: FilterList, FilterChips } = await vite.ssrLoadModule('/src/components/cards/FilterList.jsx');
+  const { readView } = await vite.ssrLoadModule('/src/utils/cardsView.js');
+  const rows = [{ entry_id: 1, name: 'Mew', game: 'pokemon', set_name: '151', rarity: 'Rare', quantity: 2, condition: 'Near Mint', printing: 'Normal', language: 'English' }];
+  const view = readView({ rarityFilter: ['Rare'] });
+  const draw = (props) => renderToString(h(FilterList, { view, set: noop, clear: noop, rows, places: [], tags: [], game: 'pokemon', on: 1, count: 2, onClose: noop, ...props }));
+  const html = draw();
+  assert.match(html, /aria-current="true"><span>Rarity<\/span><b>Rare<\/b>/);
+  assert.match(html, /<h3>Rarity<\/h3>.*checked=""\/><span>Rare<\/span><span class="find-choice-n">2</);
+  assert.match(html, /Clear filters<.*Show 2 cards</);
+
+  const chips = [{ id: 'rarity|Rare', of: 'Rarity', label: 'Rare', text: 'Rare', off: {} }];
+  assert.match(renderToString(h(FilterChips, { chips, set: noop })), /aria-label="Rarity: Rare\. Remove"/);
+});

@@ -51,7 +51,7 @@ export default function ContainerPages({ location, compartments, cards, artByPag
 
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '1rem', background: 'rgba(0,0,0,0.1)', padding: '0.4rem', borderRadius: 'var(--radius-sm)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '1rem', background: 'var(--surface-2)', padding: '0.4rem', borderRadius: 'var(--radius-sm)' }}>
         <button
           type="button"
           className="btn btn-secondary"

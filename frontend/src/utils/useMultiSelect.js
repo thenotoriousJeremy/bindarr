@@ -104,12 +104,11 @@ export function useMultiSelect({ showToast, onChanged, guard, membersOf } = {}) 
   const { handlers: pressHandlers, fired: longPressFired } = useLongPress(arm);
 
   // Runs one bulk action against every selected entry via the bulk endpoint.
-  const runBulk = async (action, value, confirmMsg) => {
+  const runBulk = async (action, value) => {
     const blocked = guard && guard();
     if (blocked) { showToast(blocked); return; }
     const ids = Array.from(selectedIds);
     if (ids.length === 0) { showToast(t('bulk.noneSelected')); return; }
-    if (confirmMsg && !window.confirm(confirmMsg)) return;
     try {
       const res = await fetch('/api/collection/bulk', {
         method: 'POST',
@@ -127,11 +126,11 @@ export function useMultiSelect({ showToast, onChanged, guard, membersOf } = {}) 
         clearSelection();
         onChanged && onChanged({ ids, action, value });
       } else {
-        showToast(apiErrorText(t, data, 'bulk.errAction'));
+        showToast(apiErrorText(t, data, 'bulk.errAction'), { error: true });
       }
     } catch (err) {
       console.error(err);
-      showToast(t('bulk.errActionGeneric'));
+      showToast(t('bulk.errActionGeneric'), { error: true });
     }
   };
 

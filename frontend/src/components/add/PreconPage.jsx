@@ -81,7 +81,7 @@ function PreconPage({ active = true, offline = false, onChanged, showToast }) {
     }
     setBusy(false);
     onChanged();
-    if (ok) setDone({ undone: true, name: done.name }); else showToast(t('undo.failed'));
+    if (ok) setDone({ undone: true, name: done.name }); else showToast(t('undo.failed'), { error: true });
   };
 
   if (DEMO) return <DemoNotice />;

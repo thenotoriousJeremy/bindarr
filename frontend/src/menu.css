@@ -414,5 +414,5 @@ button.account-button {
 .tabs-choice input {
   width: 18px;
   height: 18px;
-  accent-color: var(--accent-red);
+  accent-color: var(--accent-blue);
 }

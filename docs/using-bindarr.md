@@ -60,9 +60,9 @@ The box shows how it read the line, and a press on a part takes it out. A word t
 
 **+** adds one copy: Near Mint, in the finish the card comes in, or as the line says (`gengar lp reverse`). **Change** in the message that follows opens the copy to edit it. **−** takes one out. Pressing a card opens it.
 
-**See all** opens the results page, with filters by set, rarity and price, three views, and a link of its own to keep. **Wanted** there looks through your wishlist.
+**See all** opens the results page, with filters by set, rarity and price, three views, and a link of its own to keep. **Save as a view** puts the search beside your cards, on all your devices. **Wanted** there looks through your wishlist.
 
-The first search in a game fetches the names of all its cards, which takes a few seconds; the box searches what is already there meanwhile. Without a connection it searches your own cards.
+The first search in a game fetches the names of all its cards, which takes a few seconds; the box searches what is already there meanwhile. Without a connection it searches [your own cards](#without-a-connection).
 
 ## Adding cards
 
@@ -86,7 +86,7 @@ The first search in a game fetches the names of all its cards, which takes a few
 
 ## Custom cards
 
-For cards no catalogue has, such as a discontinued game (Altered) or the 1999 Digimon Digi-Battle and D-Tector cards. Switch **Custom cards** on under **Settings → Preferences**, then choose **+ Add → A card no list has**: name and set name, plus collector number, rarity, type, language and a picture if you like. A set is just the name you type, and **Sets** shows how much of it you own.
+For cards no catalogue has, such as a discontinued game (Altered) or the 1999 Digimon Digi-Battle and D-Tector cards. Switch **Custom cards** on under **Settings → Games**, then choose **+ Add → A card no list has**: name and set name, plus collector number, rarity, type, language and a picture if you like. A set is just the name you type, and **Sets** shows how much of it you own.
 
 Custom cards go into collections, storage, lists, tags, sharing and trades like any other. They have no prices (you can still record what you paid and your own value), no camera scanning and no decks.
 
@@ -122,11 +122,11 @@ Under them are its prices and what your copies gained, every printing with how m
 
 **Tags.** The **+** beside **Tags** at the side of Cards makes a tag, and is where tags are renamed, recoloured and deleted. Pressing a tag shows its cards. Tag cards from an opened card or with **Edit**. A tag can be shared: with sharing on (Settings), it gets a public link listing just those cards.
 
-**Views.** Gallery, list or **table**. In the table you press a cell to change it: finish, condition, container, quantity, price paid, notes. Press a heading to sort. **Columns** chooses what it shows, and **Export these** saves the cards you are looking at. Prices in it are for one copy. Cards remembers its filters, sort and view. With a filter on, **Save** gives it a name and a place at the side; saved views sync between your devices.
+**Views.** Gallery, list or **table**. In the table you press a cell to change it: finish, condition, container, quantity, price paid, notes. Press a heading to sort. **Columns** chooses what it shows, and **Export these** saves the cards you are looking at. Prices in it are for one copy. Cards remembers its filters, sort and view. With a filter on, **Save as a view** gives it a name and a place at the side; saved views sync between your devices.
 
 **Keys.** On a page of cards the arrows go from card to card, Enter opens one and Space selects it. In your own cards `+` and `−` add or take away a copy, and Delete moves the card to the trash. `?` lists every key.
 
-**Finding cards.** Filters include tags, flags, price paid, gain, date added, in a deck or in none, and at least N copies. Sorts include condition, price paid and gain. The search box also takes search terms, in every game:
+**Finding cards.** **Filter** opens one list with everything your cards can be narrowed down by. Type in it: `foil`, `over $20`, the name of a set, a tag or a binder, and Enter takes the first answer. Or open a filter in the list to see its values, with how many of your cards have each. What is on shows as chips above the cards, and pressing a chip takes it off. Sorts include condition, price paid and gain. The same box also takes search terms, in every game:
 
 | Term | Finds |
 | --- | --- |
@@ -141,6 +141,22 @@ Under them are its prices and what your copies gained, every printing with how m
 Terms combine (`cond<nm is:trade`), `-` negates one (`-is:graded`), and `or` and parentheses work as on Scryfall. Magic's own Scryfall terms (`t:creature c:g cmc<=3`) still work for Magic cards.
 
 **Value.** A copy is valued at its finish's market price. By default a played copy is worth a share of the Near Mint price (Lightly Played 85%, Moderately Played 75%, Heavily Played 60%, Damaged 40%), and a proxy is worth nothing. A card added without a price paid is recorded at that day's value, so its gain starts at zero. **Settings → Valuation** turns either off and sets how much each condition takes off the Near Mint price.
+
+### When you delete something
+
+It's gone at once, and the message at the bottom has **Undo** for 12 seconds. After that it's in **Cards → Trash** for 30 days: cards, and also decks, lists, notes, tags, saved views, containers, pages, sealed purchases, people you trade with, notification channels and binder artwork. **Put back** returns it with everything that was in it. Cards go back to their slot, unless you've put them somewhere else since. If another list or container took its name meanwhile, it comes back with a 2 behind it.
+
+Bindarr asks first only where there's no way back: deleting from the trash, putting a backup back, deleting an account, and making new share links or keys.
+
+### Without a connection
+
+At a show with no signal, or with your server switched off, go on as usual. Bindarr shows the cards, decks and containers this device last loaded, and keeps the changes you make: one more or one fewer of a card you have, moving cards to a container, condition, finish, notes and tags, trade and favorite, deleting copies, the counts in a deck, and the wishlist.
+
+The bar under the tabs says how many are waiting. Press it to see them and take any of them back. They are sent in the order you made them as soon as your server answers, each exactly once, even if the connection breaks off in the middle. If something can't be done any more, because the card was deleted on another device or the binder is full, it stays on that list with the reason.
+
+What has to wait: prices, cards you don't have yet, trades, moving a card by hand within a container, and deleting decks or containers. Bindarr says so and changes nothing.
+
+Waiting changes are kept in that browser or app only. Log out, and they are sent when you log in there again; clear the browser's data, and they are gone. Open the pages you'll want once before you leave. The phone app connected to a server keeps your changes too, but shows your cards only as long as it stays open.
 
 ## Importing and exporting
 
@@ -209,7 +225,9 @@ A trade can hold cards of several games: the pickers show those of the game you'
 
 ## Settings
 
-**Preferences** (language, tabs, theme, currency, card types) come first. The list of sections beside the page, or the **Sections** button on a phone, jumps to the rest, and each has its own address, for example `/settings#backup`.
+**Look** comes first. Every game has a look of its own, and Bindarr changes to it with the game you're in: **Match the game**. Any game can have another game's look, or a plain one. **Keep it plain** is light, dark or like your device, with a touch of the game's color, and **One look for all** is one of the thirteen, whichever game you're in. All games is always plain, unless you chose one look for all. The look follows your account. The size of the text, **Less movement** and the language are below it, and belong to the device.
+
+**Games** and **Prices** (the currency, and how cards are valued) come next. The list of sections beside the page, or the **Sections** button on a phone, jumps to the rest, and each has its own address, for example `/settings#backup`.
 
 ## Friends
 

@@ -30,7 +30,7 @@ export default function TagPicker({ tags, value, onChange, onCreate, label, show
       setName('');
       onChange([...chosen, tag.id]);
     } else if (showToast) {
-      showToast(apiErrorText(t, error, 'tags.errCreate'));
+      showToast(apiErrorText(t, error, 'tags.errCreate'), { error: true });
     }
   };
 

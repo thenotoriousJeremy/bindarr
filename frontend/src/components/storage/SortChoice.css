@@ -26,7 +26,7 @@
   color: var(--text-primary);
 }
 .sort-choice-option.is-checked {
-  border-color: var(--accent-red);
+  border-color: var(--accent-blue);
   background: var(--surface-2);
 }
 .sort-choice-option input {

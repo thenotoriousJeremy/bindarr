@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import CustomCardForm from './CustomCardForm';
 import { useT } from '../utils/i18n';
-import { apiErrorText } from '../utils/apiError';
+import { failureText } from '../utils/apiError';
+import { ask } from '../utils/ask';
 import { useApi } from '../utils/useApi';
 import { sendJson } from '../utils/request';
 
@@ -17,13 +18,13 @@ export default function CustomCardActions({ cardId, onChanged, showToast }) {
   if (!card || card.id !== cardId || !card.can_edit) return null;
 
   const remove = async () => {
-    if (!window.confirm(t('customCard.confirmDelete', { name: card.name }))) return;
+    if (!await ask({ title: t('customCard.confirmDelete', { name: card.name }), yes: t('customCard.delete') })) return;
     try {
       await sendJson(`/api/custom-cards/${encodeURIComponent(cardId)}`, 'DELETE');
       showToast?.(t('customCard.deleted'));
       onChanged?.(null);
     } catch (err) {
-      showToast?.(apiErrorText(t, err.body, 'customCard.errDelete'));
+      showToast?.(failureText(t, err, 'customCard.errDelete'), { error: true });
     }
   };
 

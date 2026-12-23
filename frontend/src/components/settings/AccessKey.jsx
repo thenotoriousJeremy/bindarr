@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ask } from '../../utils/ask';
 import { useT } from '../../utils/i18n';
 import { fetchJson } from '../../utils/request';
 
@@ -21,8 +22,8 @@ export default function AccessKey({ user, onUpdateUser, showToast, origin }) {
   // from this component's state, once: it is never in the user object App stores,
   // and the server cannot show it again.
   const handleAccessKey = async (action) => {
-    if (action === 'create' && hasAccessKey && !window.confirm(t('settings.accessConfirmRotate'))) return;
-    if (action === 'revoke' && !window.confirm(t('settings.accessConfirmRevoke'))) return;
+    if (action === 'create' && hasAccessKey && !await ask({ title: t('settings.askNewKey'), text: t('settings.askNewKeyText'), yes: t('settings.askNewKeyYes'), no: t('settings.askNewKeyNo') })) return;
+    if (action === 'revoke' && !await ask({ title: t('settings.askKeyOff'), text: t('settings.askKeyOffText'), yes: t('settings.askKeyOffYes'), no: t('settings.askKeyOffNo') })) return;
     setAccessKeyLoading(true);
     try {
       const { data } = await fetchJson('/api/auth/api-key', { method: action === 'revoke' ? 'DELETE' : 'POST' });
@@ -32,7 +33,7 @@ export default function AccessKey({ user, onUpdateUser, showToast, origin }) {
       showToast(t(action === 'revoke' ? 'settings.accessRevoked' : 'settings.accessCreated'));
     } catch (err) {
       console.error(err);
-      showToast(err.body?.error || t('settings.errAccessKey'));
+      showToast(err.body?.error || t('settings.errAccessKey'), { error: true });
     } finally {
       setAccessKeyLoading(false);
     }

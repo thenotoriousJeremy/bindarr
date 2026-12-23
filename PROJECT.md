@@ -33,6 +33,7 @@ backend/
                            schema.js (CREATE statements), migrations.js (initDb, addColumns)
     scheduler.js           Background jobs on clocks kept in job_runs, checked every 15 minutes
     middleware/auth.js     authenticateToken (session lookup), requireAdmin, rate limiters
+    middleware/sentOnce.js a change sent again under the same X-Bindarr-Change key is made once
     routes/
       auth.js              register / login / logout / me / per-user settings
       collection.js        collection CRUD, locations & compartments, sorting, scan-match, stats, import/export
@@ -1153,6 +1154,8 @@ always refused.
 | `collection` | One row per physical copy (`quantity` is 1; `splitStackedRows` splits any older stacked row at boot): `id` (entry_id), `user_id`, `card_id`→card_cache, `quantity`, `condition`, `printing` (CHECK list in `shared/copyAttributes.mjs` PRINTINGS; which of them a game has is its registry `printings` kind), `language`, flags `signed`/`altered`/`misprint`/`proxy`, `purchase_price`, `location_id`, `compartment_id`, `position`, `list_type` (always `collection`: a wanted card is an item on the user's default Wishlist, see `card_lists`; the `wishlist` rows older releases wrote are moved there at boot by `utils/wishlistMigration.js`, and readers still count only `collection` as owned, `utils/collectionMetrics.OWNED_SQL`), `is_trade`, `game`, `added_at`; acquisition provenance (`sealed_unit_id`, `acquired_via_transfer_item_id`, `acquired_via_historical_trade_item_id`, `acquired_via_external_item_id`, each SET NULL so deleting the history keeps the card); per-copy grading (`grader`, `grade`, `cert_number`) and per-copy value (`market_value`, `market_value_source`, `market_value_at`) |
 | `tags` / `collection_tags` | A user's own labels (`name`, `color`, `shared` for the public share link's `?list=tag`) and which copies carry them. Keyed on the copy, so a trashed copy takes its tags with it and a restore brings them back. Set through the edit engine (`tags_add`/`tags_remove`), managed at `/api/tags` |
 | `collection_events` | Each copy's history (`utils/collectionHistory.js`): `entry_id` (no foreign key: the history outlives the copy), `event` (`added`, `edited`, `moved`, `deleted`, `restored`, `sold`, `undone`...), `changes` JSON `{ field: [before, after] }`, `batch_id` (one action), `undone_at` |
+| `trash_items` | Anything deleted that is not a copy (`utils/thingTrash.js`): one row per delete, `kind`, `item_id`, `name`, `card_count`, and `rows_json`, the deleted row with every row that hung on it, found through the schema's foreign keys. `utils/trash.js` puts it and `collection_trash` (copies) behind one `/api/collection/trash`. Purged after 30 days |
+| `sent_changes` | Changes a client sent under a key of its own (`X-Bindarr-Change`, `middleware/sentOnce.js`): `user_id`, `change_key`, and the answer each got (`status`, `answer_json`; NULL while unfinished). The same key again gets that answer instead of a second effect; with `X-Bindarr-Take-Back` it is never made, or the client learns that it was. Purged after 90 days |
 | `saved_views` | Named collection views: `name`, `config` (the screen's own JSON), `position`. `/api/views` |
 | `card_lists` / `card_list_items` | Wishlists, buylists, "missing" lists (`kind`, optional `game`, `deck_id`); one item per wanted card (`quantity_wanted`, `any_printing`, `condition_min`, `language`, `notes`), owned/missing worked out against `collection` on read (`utils/listOwnership.js`). `is_default` marks each user's default Wishlist: the hearts, Collection › Wishlist and the public wishlist link all read it, and every request that still says `list_type: 'wishlist'` (older apps, files and trash) lands on it (`utils/defaultWishlist.js`) |
 | `user_transfers` | A trade or gift proposed between two members: `proposer_id`, `recipient_id` (SET NULL when an account is deleted; `proposer_name`/`recipient_name` keep the names), `transfer_type` (`gift`/`trade`), `status` (`pending`, `accepted`, `rejected`, `cancelled`, `countered`), `response_to_transfer_id` (the offer a counter answers) |
@@ -1223,7 +1226,7 @@ Each tab has a path, and the deck, list and storage tabs carry what is open in
 them: `/`, `/add`, `/cards`, `/sets/:game/:set[/:lang]`,
 `/storage/:locationId`, `/decks/:id`, `/trades`, `/trades/offers/:id`, `/notes`,
 `/sealed`, `/settings`, `/admin` (`utils/routes.js`, which also sends old
-addresses on). The trash stays a modal.
+addresses on). The trash is `/cards/trash`.
 The URL is the source of truth: `utils/router.js` is a small store over the
 History API (no react-router), `useRouteSync` in `App.jsx` shows the tab the URL
 names, and the components read their sub-view with `useTabParam`. A reload or a
@@ -1281,8 +1284,9 @@ place go through `utils/mixedGames.js`.
 | `help/Help` | Help and the list of keys (`utils/useShortcuts.js` has the keys themselves) |
 | `card/CardPanel` | One card, opened: beside the page on Cards, at the page's edge elsewhere, a sheet on a phone. Its copies by kind and place (`useCopies` reads and changes them, through `POST /api/collection/edit`), `CardPrices`, `CardPrintings`, `CardDetails`, and `CopyForm`, which changes one copy, some or all (`utils/copyForm.js`) |
 | `transfers/TradesPage` | The Trades tab: what is open (`OpenTrades`, with `TradeBinder` and `People`), what is finished (`TransferHistory`), `SalesList`, one offer (`OfferPage`) and the form for a new trade or a counter (`TransferComposer`). The address says which (`TRADES_PARAM`); data and writes are in `useTransfers`, what an offer comes to in `utils/tradeView.js` |
-| `cards/CardsPage` | The Cards tab: beside what it shows, everything it can show (`CardsSide`, a sheet on a phone): all copies, those not put away, for trade or favorite, a list, a tag, a saved view, the trash. The address says which (`/cards/lists/7`, `utils/routes.js` `CARDS_PARAM`) |
+| `cards/CardsPage` | The Cards tab: beside what it shows, everything it can show (`CardsSide`, a sheet on a phone): all copies, those not put away, for trade or favorite, a list, a tag, a saved view, the trash. A saved view whose `config` is `{ find }` is a search, and opens `/find`. The address says which (`/cards/lists/7`, `utils/routes.js` `CARDS_PARAM`) |
 | `cards/CopyList` | Copies as pictures, a list or a table: filters, sorting, saved views (`utils/cardsView.js`), selecting and bulk actions |
+| `cards/FilterList` | Every filter in one list to type in or look through, and the chips of what is on. `utils/cardFilters.js` says what there is, with counts, and what typed words mean; a new filter goes in `FILTERS` (`cardsView.js`) and in `listFilters` there |
 | `cards/ListPage` | A list or the wishlist: which printing, condition, how many and up to what price, beside the price now; buying, copying, "Got it" |
 | `finder/AddFinder` | The search box in a dialog, to put cards on a list |
 | `LocationManager` | The Storage screen: puts together the parts below and the hooks in `components/storage/` |

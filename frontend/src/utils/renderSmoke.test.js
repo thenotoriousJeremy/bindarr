@@ -150,7 +150,7 @@ test('the name at the top is the game, and the app\'s own when there is only one
   assert.match(await inGame('mtg', [], header), /<button[^>]*class="game-button"[^>]*aria-label="Game: Magic\. Change game"[^>]*aria-haspopup="menu"/);
   assert.match(await inGame('', [], header), /aria-label="Game: All games\. Change game"/);
   const one = await inGame('pokemon', ['mtg', 'lorcana', 'riftbound'], header);
-  assert.match(one, /class="logo-text">Bind<span>arr<\/span>/);
+  assert.match(one, /class="logo-text">Bindarr/);
   assert.doesNotMatch(one, /game-button/);
 });
 
@@ -197,7 +197,7 @@ test('the shared Toast component never renders an object', async () => {
   assert.match(render(Toast, { toast: 'Plain string' }), /Plain string/);
   assert.match(render(Toast, { toast: { message: 'From an object', id: 3 } }), /From an object/);
   assert.match(render(Toast, { toast: { error: 'From a server body' } }), /From a server body/);
-  assert.match(render(Toast, { toast: { message: 'Held', onAction: noop, duration: 12000 } }), /animation-duration:12000ms/, 'its fade is as long as it is shown');
+  assert.match(render(Toast, { toast: { message: 'Did not save', error: true } }), /toast-error.*Did not save.*toast-close/, 'what did not work can be closed');
   assert.doesNotMatch(render(Toast, { toast: null }), TOAST_PILL);
 });
 

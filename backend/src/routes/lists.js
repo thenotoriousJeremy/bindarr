@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../db');
+const { trashThing } = require('../utils/thingTrash');
 const cardApi = require('../utils/cardApi');
 const games = require('../utils/games');
 const { defaultList, ensureDefaultList } = require('../utils/defaultWishlist');
@@ -269,9 +270,9 @@ router.put('/lists/:id', route('Failed to update list', async (req, res) => {
 }));
 
 router.delete('/lists/:id', route('Failed to delete list', async (req, res) => {
-  const result = await db.run(`DELETE FROM card_lists WHERE id = ? AND user_id = ?`, [req.params.id, req.user.id]);
-  if (result.changes === 0) return res.status(404).json({ error: 'List not found' });
-  res.json({ message: 'List deleted' });
+  const batch = await trashThing('list', req.params.id, req.user.id);
+  if (!batch) return res.status(404).json({ error: 'List not found' });
+  res.json({ message: 'List deleted', trash_batch: batch });
 }));
 
 // --- Items ---

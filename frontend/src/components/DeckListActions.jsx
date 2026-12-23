@@ -31,13 +31,13 @@ export default function DeckListActions({ deck, showToast, onCollectionChanged }
     try {
       const res = await fetch(`/api/decks/${deck.id}/missing-list`, { method: 'POST' });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast(data.error || t('lists.errMissing')); return; }
+      if (!res.ok) { showToast(data.error || t('lists.errMissing'), { error: true }); return; }
       showToast(data.copies > 0
         ? t('lists.missingBuilt', { count: data.copies })
         : t('lists.missingNone'));
     } catch (err) {
       console.error(err);
-      showToast(t('lists.errMissing'));
+      showToast(t('lists.errMissing'), { error: true });
     } finally {
       setBusy(false);
     }
@@ -52,13 +52,13 @@ export default function DeckListActions({ deck, showToast, onCollectionChanged }
         body: JSON.stringify({ location_id: locationId ? parseInt(locationId, 10) : null }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast(data.error || t('lists.errCollect')); return; }
+      if (!res.ok) { showToast(data.error || t('lists.errCollect'), { error: true }); return; }
       showToast(t('lists.collected', { count: data.copies }));
       setCollectOpen(false);
       onCollectionChanged && onCollectionChanged();
     } catch (err) {
       console.error(err);
-      showToast(t('lists.errCollect'));
+      showToast(t('lists.errCollect'), { error: true });
     } finally {
       setBusy(false);
     }

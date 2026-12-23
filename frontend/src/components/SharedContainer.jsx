@@ -17,11 +17,6 @@ function SharedContainer({ shareToken, containerId }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const urlTheme = new URLSearchParams(window.location.search).get('theme');
-    if (urlTheme) document.documentElement.setAttribute('data-theme', urlTheme);
-  }, []);
-
-  useEffect(() => {
     const fetchContainer = async () => {
       try {
         setLoading(true);
@@ -69,7 +64,7 @@ function SharedContainer({ shareToken, containerId }) {
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{error}</p>
           <a href="/" style={{
             display: 'inline-block', marginTop: '1.5rem', padding: '0.5rem 1.5rem',
-            backgroundColor: 'var(--accent-red)', color: 'var(--text-strong)',
+            backgroundColor: 'var(--accent-blue)', color: 'var(--on-blue)',
             textDecoration: 'none', fontWeight: 700, borderRadius: 'var(--radius-sm)', boxShadow: 'var(--shadow-accent)'
           }}>
             {t('shared.goToBindarr')}

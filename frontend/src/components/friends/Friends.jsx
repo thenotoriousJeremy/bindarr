@@ -4,6 +4,7 @@ import { setTabParam, useTabParam } from '../../utils/router';
 import { useApi } from '../../utils/useApi';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
+import { ask } from '../../utils/ask';
 import { useT } from '../../utils/i18n';
 import { useStableCallback } from '../../utils/useStableCallback';
 import { friendsStatus } from '../../utils/friendsStatus';
@@ -92,7 +93,7 @@ function Friends({ active = true, user, onUpdate, showToast }) {
       if (said) showToast(t(said, vars));
       return answer || {};
     } catch (err) {
-      showToast(apiErrorText(t, err.body, 'friends.errAction'));
+      showToast(apiErrorText(t, err.body, 'friends.errAction'), { error: true });
       return null;
     } finally {
       refetch();
@@ -108,12 +109,12 @@ function Friends({ active = true, user, onUpdate, showToast }) {
       friendsStatus.check();
       return true;
     } catch (err) {
-      showToast(apiErrorText(t, err.body, 'friends.errAction'));
+      showToast(apiErrorText(t, err.body, 'friends.errAction'), { error: true });
       return false;
     }
   });
 
-  const block = useStableCallback((friend) => window.confirm(t('friends.confirmBlock', { name: friend.name }))
+  const block = useStableCallback(async (friend) => await ask({ title: t('friends.askBlock', { name: friend.name }), text: t('friends.askBlockText'), yes: t('friends.block') })
     && act(() => sendJson(`/api/friends/people/${friend.id}/block`, 'POST'), 'friends.nowBlocked', { name: friend.name }));
 
   if (!data) {
@@ -169,7 +170,7 @@ function Friends({ active = true, user, onUpdate, showToast }) {
           <p>{t('friends.elsewhere')}</p>
           <button
             type="button" className="btn btn-secondary"
-            onClick={() => window.confirm(t('friends.confirmTakeOver')) && act(() => sendJson('/api/friends/take-over', 'POST'), 'friends.tookOver')}
+            onClick={async () => await ask({ title: t('friends.askTakeOver'), text: t('friends.askTakeOverText'), yes: t('friends.takeOver'), safe: true }) && act(() => sendJson('/api/friends/take-over', 'POST'), 'friends.tookOver')}
           >
             {t('friends.takeOver')}
           </button>

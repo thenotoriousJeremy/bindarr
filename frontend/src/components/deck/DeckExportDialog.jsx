@@ -27,7 +27,7 @@ export default function DeckExportDialog({ activeDeck, deckRules, exportFormat, 
     const text = handleExportDeckText();
     navigator.clipboard.writeText(text)
       .then(() => showToast(t('deck.copied')))
-      .catch(() => showToast(t('deck.errCopy')));
+      .catch(() => showToast(t('deck.errCopy'), { error: true }));
   };
 
   // Open TCGplayer Mass Entry with the buylist already filled in (its `c` link

@@ -1,6 +1,7 @@
 import { memo, useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, Package, ChevronDown, ChevronUp, Unlock, Lock, Trash2, X, Pencil, RefreshCw, Link2, Share2, Search, SlidersHorizontal, LayoutGrid, List, MousePointerClick, ArrowLeftRight } from 'lucide-react';
+import { trashUndo, undoToast } from '../utils/undo';
 import { useT } from '../utils/i18n';
 import { LEGACY_GAME, gameLabel } from '../utils/games';
 import { useCurrentGame, useIsShown } from '../utils/currentGame';
@@ -69,7 +70,7 @@ function LinkCardsPanel({ unit, purchase, refreshKey, showToast, onLinked }) {
           .sort((a, b) => new Date(b.added_at) - new Date(a.added_at));
         setCollectionCards(rows);
       })
-      .catch(err => { if (!isAbortError(err)) showToast?.(t('sealed.errLoadCards')); })
+      .catch(err => { if (!isAbortError(err)) showToast?.(t('sealed.errLoadCards'), { error: true }); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -133,7 +134,7 @@ function LinkSourcePanel({ purchase, refreshKey, showToast, onSaved }) {
     let live = true;
     fetchJson('/api/sealed/units?opened=1')
       .then(({ data }) => { if (live) setUnits(data.units || []); })
-      .catch(err => { if (live) showToast?.(failureText(t, err, 'sealed.errLoad')); })
+      .catch(err => { if (live) showToast?.(failureText(t, err, 'sealed.errLoad'), { error: true }); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [showToast, t, refreshKey]);
@@ -149,7 +150,7 @@ function LinkSourcePanel({ purchase, refreshKey, showToast, onSaved }) {
         : t('sealed.sourcePriceAllocated', { price: priceText(data.unit_price) }));
       onSaved?.();
     } catch (err) {
-      showToast?.(failureText(t, err, 'sealed.errSave'));
+      showToast?.(failureText(t, err, 'sealed.errSave'), { error: true });
     } finally {
       setSaving(false);
     }
@@ -218,7 +219,7 @@ function LinkedCardsPanel({ unitId, expectedCards, refreshKey, showToast, onChan
       load();
       onChanged?.();
     } catch (err) {
-      showToast?.(failureText(t, err, 'sealed.errSave'));
+      showToast?.(failureText(t, err, 'sealed.errSave'), { error: true });
     }
   };
 
@@ -231,7 +232,7 @@ function LinkedCardsPanel({ unitId, expectedCards, refreshKey, showToast, onChan
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
       {shownExpectedCards > 0 && (
-        <div style={{ fontSize: '0.75rem', color: shownLinkedCount >= shownExpectedCards ? 'var(--type-grass)' : 'var(--text-secondary)' }}>
+        <div style={{ fontSize: '0.75rem', color: shownLinkedCount >= shownExpectedCards ? 'var(--accent-green)' : 'var(--text-secondary)' }}>
           {t('sealed.cardProgress', { linked: shownLinkedCount, expected: shownExpectedCards })}
         </div>
       )}
@@ -297,7 +298,7 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
       .catch(err => {
         if (isAbortError(err) || !req.isLatest()) return;
         setUnitsError(true);
-        showToast?.(t('sealed.errLoad'));
+        showToast?.(t('sealed.errLoad'), { error: true });
       });
   };
 
@@ -320,7 +321,7 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
     try {
       ({ data } = await sendJson(`/api/sealed/units/${unit.id}/open`, 'PUT', { opened: opening }));
     } catch (err) {
-      showToast?.(failureText(t, err, 'sealed.errSave'));
+      showToast?.(failureText(t, err, 'sealed.errSave'), { error: true });
       return;
     }
     loadUnits();
@@ -344,7 +345,7 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
       onChanged?.();
       showToast?.(t('sealed.markedOpen', { count: Number(data.opened) || 0 }));
     } catch (err) {
-      showToast?.(failureText(t, err, 'sealed.errSave'));
+      showToast?.(failureText(t, err, 'sealed.errSave'), { error: true });
     } finally {
       setOpeningAll(false);
     }
@@ -356,19 +357,19 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
       await sendJson(`/api/sealed/purchases/${purchase.id}`, 'PUT', { available_to_all: !purchase.available_to_all });
       onChanged?.();
     } catch (err) {
-      showToast?.(failureText(t, err, 'sealed.errSave'));
+      showToast?.(failureText(t, err, 'sealed.errSave'), { error: true });
     } finally {
       setSavingAvailability(false);
     }
   };
 
   const remove = async () => {
-    if (!window.confirm(t('sealed.confirmDelete'))) return;
     try {
-      await sendJson(`/api/sealed/purchases/${purchase.id}`, 'DELETE');
+      const { data } = await sendJson(`/api/sealed/purchases/${purchase.id}`, 'DELETE');
+      showToast?.(t('toast.deleted', { name: purchase.product_name }), undoToast(trashUndo(data), { showToast, t, onDone: onChanged }));
       onChanged?.();
     } catch (err) {
-      showToast?.(failureText(t, err, 'sealed.errDelete'));
+      showToast?.(failureText(t, err, 'sealed.errDelete'), { error: true });
     }
   };
 
@@ -379,7 +380,7 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
       showToast?.(t('sealed.valueRefreshed'));
       onChanged?.();
     } catch (err) {
-      showToast?.(failureText(t, err, 'sealed.errRefresh'));
+      showToast?.(failureText(t, err, 'sealed.errRefresh'), { error: true });
     } finally {
       setRefreshingValue(false);
     }
@@ -463,7 +464,7 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
             <div key={u.id} style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', padding: '0.4rem 0', borderBottom: i < units.length - 1 ? '1px solid var(--border-subtle)' : undefined }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', flexWrap: 'wrap' }}>
                 <span style={{ color: 'var(--text-secondary)', width: '4.5rem' }}>{t('sealed.unitLabel', { n: u.unit_number || i + 1 })}</span>
-                <span style={{ color: u.opened_at ? 'var(--type-fire)' : 'var(--type-grass)', flex: '1 1 5rem' }}>
+                <span style={{ color: u.opened_at ? 'var(--accent-red)' : 'var(--accent-green)', flex: '1 1 5rem' }}>
                   {u.opened_at ? t('sealed.opened') : t('sealed.sealed')}
                 </span>
                 {u.claimed_by_username && (
@@ -472,7 +473,7 @@ function PurchaseCard({ purchase, refreshTrigger, onChanged, onEdit, showToast, 
                   </span>
                 )}
                 {u.expected_cards > 0 && (
-                  <span style={{ color: u.linked_cards >= u.expected_cards ? 'var(--type-grass)' : 'var(--text-secondary)' }}>
+                  <span style={{ color: u.linked_cards >= u.expected_cards ? 'var(--accent-green)' : 'var(--text-secondary)' }}>
                     {t('sealed.cardProgress', { linked: u.linked_cards || 0, expected: u.expected_cards })}
                   </span>
                 )}
@@ -716,7 +717,7 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
   const loading = purchasesQuery.data === undefined && !purchasesQuery.error;
   const load = purchasesQuery.refetch;
   useEffect(() => {
-    if (purchasesQuery.error) showToast?.(t('sealed.errLoad'));
+    if (purchasesQuery.error) showToast?.(t('sealed.errLoad'), { error: true });
   // eslint-disable-next-line react-hooks/exhaustive-deps -- toast once per failure
   }, [purchasesQuery.error]);
 
@@ -813,7 +814,7 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
       showToast?.(t('sealed.sharingUpdated', { count: Number(data.updated) || 0 }));
       load();
     } catch (err) {
-      showToast?.(failureText(t, err, 'sealed.errSave'));
+      showToast?.(failureText(t, err, 'sealed.errSave'), { error: true });
     } finally {
       setSavingSharing(false);
     }
@@ -881,7 +882,7 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
             <SlidersHorizontal size={15} />
             {t('collection.filters')}
             {activeFilterCount > 0 && (
-              <span style={{ background: 'var(--accent-red)', color: 'var(--text-strong)', fontSize: '0.65rem', fontWeight: 900, borderRadius: '999px', padding: '1px 7px', minWidth: '18px', textAlign: 'center' }}>
+              <span style={{ background: 'var(--accent-blue)', color: 'var(--on-blue)', fontSize: '0.65rem', fontWeight: 900, borderRadius: '999px', padding: '1px 7px', minWidth: '18px', textAlign: 'center' }}>
                 {activeFilterCount}
               </span>
             )}

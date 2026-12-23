@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { evictedText } from '../../utils/storageQueries';
 import { failureText } from '../../utils/apiError';
-import { ApiError, fetchJson, sendJson } from '../../utils/request';
+import { ApiError, sendJson } from '../../utils/request';
+import { trashUndo, undoToast } from '../../utils/undo';
 import { useT } from '../../utils/i18n';
 
 // What can be done to one row or page: add, move, rename, resize, lock, remove,
@@ -37,7 +38,7 @@ export default function useCompartmentActions({
         if (created.idx) setActivePageIndex(created.idx - 1);
       }
     } catch (err) {
-      showToast(failureText(t, err, 'loc.errAddCompartment'));
+      showToast(failureText(t, err, 'loc.errAddCompartment'), { error: true });
     }
   };
 
@@ -54,7 +55,7 @@ export default function useCompartmentActions({
       await Promise.all([fetchLocations(), fetchCompartments(activeLocationId)]);
     } catch (err) {
       if ((err.body?.error || '').toLowerCase().includes('do not match the destination binder rules')) showToast(t('loc.moveRuleMismatch'));
-      else showToast(failureText(t, err, 'loc.errMove'));
+      else showToast(failureText(t, err, 'loc.errMove'), { error: true });
     }
   };
 
@@ -71,7 +72,7 @@ export default function useCompartmentActions({
       await sendJson(`/api/compartments/${compartmentId}/reorder`, 'PATCH', body);
       showToast(t('loc.compartmentMoved'));
       await Promise.all([fetchCompartments(selectedLoc.id), fetchLocations()]);
-    } catch (err) { showToast(failureText(t, err, 'loc.errMove')); }
+    } catch (err) { showToast(failureText(t, err, 'loc.errMove'), { error: true }); }
   };
 
   const handleRemoveCompartment = async (compartmentId) => {
@@ -80,12 +81,13 @@ export default function useCompartmentActions({
       showToast(t('loc.lockedRemove'));
       return;
     }
-    if (!window.confirm(t('loc.confirmRemoveCompartment'))) return;
     try {
-      await fetchJson(`/api/compartments/${compartmentId}`, { method: 'DELETE' });
-      showToast(t('loc.compartmentRemoved'));
+      const { data } = await sendJson(`/api/compartments/${compartmentId}`, 'DELETE');
+      showToast(t('loc.compartmentRemoved'), undoToast(trashUndo(data), {
+        showToast, t, onDone: async () => { await Promise.all([fetchCompartments(activeLocationId), refreshAll()]); notifyChanged(); }
+      }));
       await Promise.all([fetchCompartments(activeLocationId), fetchLocations()]);
-    } catch (err) { showToast(failureText(t, err, 'loc.errRemoveCompartment')); }
+    } catch (err) { showToast(failureText(t, err, 'loc.errRemoveCompartment'), { error: true }); }
   };
 
   // Lock/unlock a row/page: filing skips locked ones (existing cards stay).
@@ -101,7 +103,7 @@ export default function useCompartmentActions({
       showToast(t(locked ? 'loc.rowLocked' : 'loc.rowUnlocked'));
       await fetchCompartments(activeLocationId);
     } catch (err) {
-      showToast(failureText(t, err, 'loc.errLock'));
+      showToast(failureText(t, err, 'loc.errLock'), { error: true });
     }
   };
 
@@ -113,9 +115,9 @@ export default function useCompartmentActions({
     try {
       // A refusal is shown and the pages are read again, so the old name comes back.
       await sendJson(`/api/compartments/${compartmentId}`, 'PATCH', { label })
-        .catch((err) => { if (!(err instanceof ApiError)) throw err; showToast(failureText(t, err, 'loc.errRename')); });
+        .catch((err) => { if (!(err instanceof ApiError)) throw err; showToast(failureText(t, err, 'loc.errRename'), { error: true }); });
       await fetchCompartments(activeLocationId);
-    } catch (err) { showToast(failureText(t, err, 'loc.errRename')); }
+    } catch (err) { showToast(failureText(t, err, 'loc.errRename'), { error: true }); }
   };
 
   const handleSetCapacity = async (compartmentId, capacity, forceUpdateAll = false) => {
@@ -130,9 +132,9 @@ export default function useCompartmentActions({
     const updateAll = forceUpdateAll || false;
     try {
       await sendJson(`/api/compartments/${compartmentId}${updateAll ? '?updateAll=true' : ''}`, 'PATCH', { capacity })
-        .catch((err) => { if (!(err instanceof ApiError)) throw err; showToast(failureText(t, err, 'loc.errResize')); });
+        .catch((err) => { if (!(err instanceof ApiError)) throw err; showToast(failureText(t, err, 'loc.errResize'), { error: true }); });
       await fetchCompartments(activeLocationId);
-    } catch (err) { showToast(failureText(t, err, 'loc.errResize')); }
+    } catch (err) { showToast(failureText(t, err, 'loc.errResize'), { error: true }); }
   };
 
   const openCompartmentRules = (comp) => {
@@ -158,7 +160,7 @@ export default function useCompartmentActions({
       await refreshAll();
       notifyChanged();
     } catch (err) {
-      showToast(failureText(t, err, 'loc.errRowRules'));
+      showToast(failureText(t, err, 'loc.errRowRules'), { error: true });
     }
   };
 

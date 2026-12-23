@@ -90,7 +90,7 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
         <div style={{ display: 'flex', gap: '0.4rem' }}>
           {STEPS.map((s, i) => (
             <div key={s} style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-              <div style={{ height: '4px', borderRadius: '2px', background: i <= step ? 'var(--accent-red)' : 'var(--border-glass)' }} />
+              <div style={{ height: '4px', borderRadius: '2px', background: i <= step ? 'var(--accent-blue)' : 'var(--border-glass)' }} />
               <span style={{ fontSize: '0.75rem', color: i === step ? 'var(--text-strong)' : 'var(--text-muted)', fontWeight: i === step ? 800 : 600 }}>{i + 1}. {t(`container.step.${s}`)}</span>
             </div>
           ))}
@@ -108,7 +108,7 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
                 style={{
                   textAlign: 'left', cursor: 'pointer', padding: '0.7rem', borderRadius: 'var(--radius-sm)',
                   background: type === meta.type ? 'rgba(255,71,71,0.12)' : 'rgba(0,0,0,0.2)',
-                  border: `1px solid ${type === meta.type ? 'var(--accent-red)' : 'var(--border-glass)'}`,
+                  border: `1px solid ${type === meta.type ? 'var(--accent-blue)' : 'var(--border-glass)'}`,
                   color: 'inherit', display: 'flex', flexDirection: 'column', gap: '0.35rem'
                 }}
               >

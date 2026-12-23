@@ -20,7 +20,7 @@ export default function NewList({ game, onMade, onClose, showToast }) {
       const { data } = await sendJson('/api/lists', 'POST', { name: name.trim(), game: game || currentGame() || null });
       onMade(data);
     } catch (err) {
-      showToast(failureText(t, err, 'lists.errCreate'));
+      showToast(failureText(t, err, 'lists.errCreate'), { error: true });
       setBusy(false);
     }
   };

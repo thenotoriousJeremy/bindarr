@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useSyncExternalStore, Suspense } from 'react';
 import Login from './components/Login';
 import Logo from './components/Logo';
+import Ask from './components/Ask';
 import Toast from './components/Toast';
 import AccountMenu from './components/AccountMenu';
 import AddMenu from './components/AddMenu';
+import OfflineBar from './components/OfflineBar';
 import GameMenu from './components/GameMenu';
 import Finder from './components/finder/Finder';
 import { showToast as pushToast, dismissToast, getToast, subscribeToast } from './utils/toast';
@@ -27,6 +29,7 @@ import { readOidcCode } from './utils/webOidc';
 import { clearOfflineData, isOffline, isWriteMethod, noteApiResponse, noteApiUnreachable, offlineWriteResponse, setWriteBlockedText, subscribeOffline } from './utils/offline';
 import { lazyWithReload } from './utils/lazyWithReload';
 import { isDataWrite, noteWrite, takeUnseenWrites } from './utils/unseenWrites';
+import { startWaiting, waiting } from './utils/waiting';
 import { useNameDictionaries } from './utils/useNameDictionaries';
 import { splitTabs, tabOf } from './utils/navTabs';
 import { NAV_TAB_META } from './utils/navTabMeta';
@@ -126,13 +129,6 @@ window.fetch = function (input, options = {}) {
   const isApi = url.startsWith('/api/') && !isDeviceMode();
   const method = options.method || (input && input.method);
   const write = isApi && isWriteMethod(method);
-  // Read-only while offline (utils/offline.js): refuse the write up front with a
-  // message the view can show, rather than a network error it can only guess at.
-  if (write && isOffline()) {
-    window.dispatchEvent(new Event('bindarr_offline_write'));
-    return Promise.resolve(offlineWriteResponse());
-  }
-
   const token = localStorage.getItem('bindarr_token');
   const finalOptions = { ...options };
   if (token && url.startsWith('/api/') && !isPublicOrAuthRoute) {
@@ -141,7 +137,7 @@ window.fetch = function (input, options = {}) {
       'Authorization': `Bearer ${token}`
     };
   }
-  return originalFetch(input, finalOptions).then(response => {
+  const answered = (response) => {
     if (isApi) noteApiResponse(response);
     // An accepted write the other tabs may not hear about (utils/unseenWrites).
     if (isDataWrite(method, url, response.ok)) noteWrite();
@@ -153,17 +149,51 @@ window.fetch = function (input, options = {}) {
       });
     }
     return response;
-  }, err => {
+  };
+  const failed = (err) => {
     // A request the page cancelled itself (a newer one replaced it, its view
     // closed) says nothing about the server: marking it unreachable flashed the
     // offline banner and refused writes until the next answer came in.
     if (!isApi || isAbortError(err)) throw err;
     noteApiUnreachable();
+    // A read this page has had before is better than nothing (utils/waiting.js).
+    const known = write ? null : waiting.recalled('GET', url);
+    if (known) return known;
     if (!write) throw err;
     window.dispatchEvent(new Event('bindarr_offline_write'));
     return offlineWriteResponse();
+  };
+  const go = () => {
+    // Without a connection the rest is refused before it is sent (utils/offline.js), with
+    // a message the view can show rather than a network error it can only guess at.
+    if (write && isOffline()) {
+      window.dispatchEvent(new Event('bindarr_offline_write'));
+      return offlineWriteResponse();
+    }
+    return originalFetch(input, finalOptions).then(answered, failed);
+  };
+  if (!isApi || !token || isPublicOrAuthRoute || typeof input !== 'string') return write ? Promise.resolve(go()) : go();
+  // Changes that can wait for the connection do (utils/waiting.js).
+  if (!write) {
+    const known = waiting.early(method, url);
+    return known ? Promise.resolve(known) : go();
+  }
+  return waiting.handle(method, url, finalOptions).then(kept => {
+    if (!kept) return go();
+    if (isDataWrite(method, url, kept.ok)) noteWrite();
+    return kept;
   });
 };
+
+startWaiting({
+  server: getServerUrl,
+  offline: isOffline,
+  unreachable: noteApiUnreachable,
+  send: (url, options = {}) => originalFetch(url, {
+    ...options,
+    headers: { ...options.headers, Authorization: `Bearer ${localStorage.getItem('bindarr_token')}` },
+  }).then(response => { noteApiResponse(response); return response; }),
+});
 
 // bindarr://oidc links already acted on. Module-level, not state: getLaunchUrl
 // keeps returning the link that cold-started the app for its whole lifetime, and
@@ -373,10 +403,11 @@ function App() {
     return /^\d+$/.test(id || '') ? id : null;
   });
 
-  useRouteSync({ enabled: !shareToken, signedIn: !!(token && user), activeTab, showTab, onAdd: () => addMenuRef.current?.open() });
+  useRouteSync({ enabled: !shareToken, signedIn: !!(token && user), activeTab, showTab, onAdd: () => addMenuRef.current?.open(), onLost: () => showToast(t('gone.lost')) });
 
   // showToast(message) for a note; showToast(message, { onAction, actionLabel })
-  // adds a button (Undo by default) and keeps the toast up long enough to use it.
+  // adds a button (Undo by default) and keeps the toast up long enough to use it;
+  // { error: true } is for what did not work, and stays until it is closed.
   // Stable identity: the tabs are memoized and receive it as a prop.
   const showToast = useCallback((message, options) => pushToast(message, options), []);
 
@@ -446,7 +477,7 @@ function App() {
       })
       .catch(err => {
         console.error('OIDC exchange failed:', err);
-        showToast(t('login.errOidcFailed'));
+        showToast(t('login.errOidcFailed'), { error: true });
       });
   }, [t, showToast, applyAccountPrefs]);
 
@@ -498,7 +529,7 @@ function App() {
         })
         .catch(err => {
           console.error('OIDC native exchange failed:', err);
-          showToast(t('login.errOidcFailed'));
+          showToast(t('login.errOidcFailed'), { error: true });
         });
     };
 
@@ -538,15 +569,6 @@ function App() {
     return () => { active = false; };
   }, [token, user, applyAccountPrefs]);
 
-  useEffect(() => {
-    if (toast) {
-      const timer = setTimeout(() => {
-        dismissToast(toast.id);
-      }, toast.duration || (toast.onAction ? 6000 : 2500));
-      return () => clearTimeout(timer);
-    }
-  }, [toast]);
-
   // Fit the tabs by measuring, not by breakpoint. How much room they need depends on
   // Android's system font scale (the WebView honours it), the language and how many there
   // are — no media query can see any of that. Each pass starts with every label, so
@@ -567,7 +589,8 @@ function App() {
     window.addEventListener('resize', check);
     // Web fonts change label widths after first paint.
     document.fonts?.ready.then(check).catch(() => {});
-    return () => window.removeEventListener('resize', check);
+    document.fonts?.addEventListener?.('loadingdone', check); // another look's
+    return () => { window.removeEventListener('resize', check); document.fonts?.removeEventListener?.('loadingdone', check); };
   }, [token, user, activeTab, tabsShown, t]);
 
   // The header stays in sight, so anything else that sticks to the top, or is
@@ -722,6 +745,7 @@ function App() {
   });
 
   const handleLogout = () => {
+    const notSent = waiting.items().filter(one => !one.refused).length;
     // Revoke token on server asynchronously
     fetch('/api/auth/logout', { method: 'POST' }).catch(err => console.error(err));
 
@@ -729,10 +753,11 @@ function App() {
     setUser(null);
     localStorage.removeItem('bindarr_token');
     localStorage.removeItem('bindarr_user');
-    // The last account's collection must not stay readable offline.
+    // The last account's collection must not stay readable offline. Changes it has not
+    // sent stay, and go when it signs in here again.
     clearOfflineData();
     resetTabs();
-    showToast(t('toast.loggedOut'));
+    showToast(notSent ? t('waiting.loggedOut', { count: notSent }) : t('toast.loggedOut'));
   };
 
   const handleUpdateUser = useStableCallback((updatedUser) => {
@@ -772,6 +797,7 @@ function App() {
     return (
       <>
         <Login onLoginSuccess={handleLoginSuccess} />
+        <Ask />
         <Toast toast={toast} onDismiss={dismissToast} />
       </>
     );
@@ -888,9 +914,6 @@ function App() {
         />
       </header>
 
-      {offline && !isDeviceMode() && (
-        <div className="offline-banner" role="status">{t('offline.banner')}</div>
-      )}
 
       {/* Each tab has its name as aria-label and title too: where the names do not fit,
           only the open tab's is drawn (navRef's check above). */}
@@ -907,6 +930,8 @@ function App() {
           );
         })}
       </nav>
+
+      {!deviceMode && <OfflineBar offline={offline} onChanged={triggerRefresh} />}
 
       {/* Main Content Area */}
       <main style={{ flex: 1 }}>
@@ -938,6 +963,7 @@ function App() {
           <NewCustomCard name={newCard.name} onClose={() => setNewCard(null)} onChanged={triggerRefresh} showToast={showToast} />
         </Suspense>
       )}
+      <Ask />
       <Toast toast={toast} onDismiss={dismissToast} />
     </div>
   );

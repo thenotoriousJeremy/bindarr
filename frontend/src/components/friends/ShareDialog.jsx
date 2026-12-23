@@ -28,7 +28,7 @@ export default function ShareDialog({ location = null, onShared, onClose, showTo
       onShared?.();
       onClose();
     } catch (err) {
-      showToast(apiErrorText(t, err.body, 'friends.errAction'));
+      showToast(apiErrorText(t, err.body, 'friends.errAction'), { error: true });
       setSending(false);
     }
   };

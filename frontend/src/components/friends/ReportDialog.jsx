@@ -26,7 +26,7 @@ export default function ReportDialog({ post, onReported, onBlock, onClose, showT
       onReported(post);
       onClose();
     } catch (err) {
-      showToast(apiErrorText(t, err.body, 'friends.errAction'));
+      showToast(apiErrorText(t, err.body, 'friends.errAction'), { error: true });
       setSending(false);
     }
   };

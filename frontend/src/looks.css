@@ -1,0 +1,1821 @@
+/* The thirteen looks: each one's colors, type, corners and edges. A look only gives values;
+   shapes.css draws with them, and nothing in either moves or renames anything. Which look
+   is on is utils/look.js: `data-theme` on <html>, and `data-tint`, the game, for the plain
+   ones. The names it had before (--bg-primary, --accent-red...) mean what they say in
+   index.css. --accent-red is what went wrong or down, --accent-blue what is chosen,
+   --accent-yellow a star or a note, --accent-green what is right or up.
+   contrast.test.js reads the blocks. [data-look] is a small drawing of one, in Settings. */
+
+/* ---------------------------------------------------------------- Field kit: Pokémon */
+
+:root[data-theme="pokemon"],
+[data-look="pokemon"] {
+  --font-main: 'M PLUS Rounded 1c', 'Arial Rounded MT Bold', system-ui, sans-serif;
+  --font-head: 'M PLUS Rounded 1c', 'Arial Rounded MT Bold', system-ui, sans-serif;
+  --head-weight: 800;
+  --head-case: none;
+  --head-space: 0;
+  --text-weight: 500;
+  --look-size: 1;
+
+  --bg-primary: #e9f0f7;
+  --bg-secondary: #ffffff;
+  --bg-glass: #ffffff;
+  --bg-gradient: radial-gradient(#c3d2e2 1.3px, transparent 1.6px);
+  --ground-size: 22px 22px;
+  --border-glass: #c9d5e2;
+  --border-glass-hover: #1b2233;
+  --text-primary: #1b2233;
+  --text-secondary: #47536b;
+  --text-muted: #47536b;
+  --text-strong: #1b2233;
+  --accent-red: #b0201a;
+  --accent-blue: #1d5fbf;
+  --accent-yellow: #8a5a00;
+  --accent-green: #0b6b36;
+  --text-on-accent: #ffffff;
+  --on-blue: #ffffff;
+  --on-green: #ffffff;
+  --surface-1: rgba(27, 34, 51, 0.04);
+  --surface-2: rgba(27, 34, 51, 0.08);
+  --surface-3: rgba(27, 34, 51, 0.13);
+
+  /* on a panel */
+  --panel-ink: #1b2233;
+  --panel-edge: #c9d5e2;
+  --panel-ink-2: #47536b;
+  --panel-accent-red: #b0201a;
+  --panel-accent-blue: #1d5fbf;
+  --panel-accent-yellow: #8a5a00;
+  --panel-accent-green: #0b6b36;
+  --panel-text-on-accent: #ffffff;
+  --panel-on-blue: #ffffff;
+  --panel-on-green: #ffffff;
+  --panel-surface-1: rgba(27, 34, 51, 0.04);
+  --panel-surface-2: rgba(27, 34, 51, 0.08);
+  --panel-surface-3: rgba(27, 34, 51, 0.13);
+  --panel-fill: #ffffff;
+  --panel-line: 2.5px solid #1b2233;
+  --panel-shadow: none;
+  --radius-sm: 12px;
+  --radius-md: 20px;
+  --radius-lg: 20px;
+
+  /* the top */
+  --head-bg: #c4122f;
+  --head-ink: #ffffff;
+  --head-line: 3px solid #1b2233;
+  --head-shadow: none;
+  --nav-bg: #ffffff;
+  --nav-ink: #1b2233;
+  --nav-line: 3px solid #1b2233;
+  --tab-on-bg: #1b2233;
+  --tab-on-ink: #ffffff;
+  --tab-on-glow: none;
+  --tab-clip: none;
+  --tab-radius: 999px;
+  --tab-height: 36px;
+  --tab-weight: 700;
+  --tab-font: inherit;
+  --tab-case: none;
+  --tab-pad: 16px;
+  --tab-size: 0.95rem;
+  --tab-edge: 0 solid transparent;
+
+  /* what is pressed and typed in */
+  --btn-fill: #ffd23f;
+  --btn-ink: #1b2233;
+  --btn-line: 2.5px solid #1b2233;
+  --btn-shadow: 0 3px 0 #1b2233;
+  --btn2-fill: #ffffff;
+  --btn2-ink: #1b2233;
+  --btn2-line: 2.5px solid #1b2233;
+  --btn2-shadow: 0 3px 0 #1b2233;
+  --chip-fill: #ffffff;
+  --chip-ink: #1b2233;
+  --chip-line: 2px solid #1b2233;
+  --chip-shadow: none;
+  --chip-on-fill: #cbe1fb;
+  --chip-on-ink: #1b2233;
+  --chip-on-line: 2px solid #1b2233;
+  --chip-on-shadow: none;
+  --field-fill: #ffffff;
+  --field-ink: #1b2233;
+  --field-line: 2.5px solid #1b2233;
+  --field-shadow: none;
+  --field-hint: #5a6780;
+  --input-bg: #ffffff;
+  --input-bg-focus: #ffffff;
+  --btn-radius: 999px;
+  --btn-weight: 800;
+  --btn-case: none;
+  --btn-font: inherit;
+  --chip-radius: 999px;
+  --field-radius: 999px;
+  --area-radius: 14px;
+  --side-on-bg: #1b2233;
+  --side-on-ink: #ffffff;
+  --side-radius: 999px;
+  --badge-bg: #1d5fbf;
+  --badge-ink: #ffffff;
+  --track: #d6e0ea;
+  --bar: #1d5fbf;
+
+  /* what a card is mounted on */
+  --tile-fill: #ffffff;
+  --tile-line: 2.5px solid #1b2233;
+  --tile-radius: 18px;
+  --tile-shadow: 0 4px 0 #1b2233;
+  --tile-pad: 9px 9px 11px;
+  --tile-ink: #1b2233;
+  --tile-ink-2: #47536b;
+
+  /* the mark at the top, in the header's ink */
+  --logo-cover: #ffffff;
+  --logo-spine: #ffffff;
+  --logo-page-left: #c4122f;
+  --logo-page-right: #c4122f;
+  --logo-ring-stroke: #c4122f;
+  --logo-ring-inner: #ffffff;
+  --switch-track-off: #d6e0ea;
+  --switch-knob: #ffffff;
+  --strip-rare: #64748b;
+  --shadow-glow: 0 10px 30px rgba(20, 20, 30, 0.18);
+  color-scheme: light;
+}
+
+/* ---------------------------------------------------------------- Old library: Magic */
+
+:root[data-theme="mtg"],
+[data-look="mtg"] {
+  --font-main: 'Alegreya Sans', 'Gill Sans', Calibri, sans-serif;
+  --font-head: Alegreya, 'Palatino Linotype', Georgia, serif;
+  --head-weight: 700;
+  --head-case: none;
+  --head-space: 0;
+  --text-weight: 400;
+  --look-size: 1.07;
+
+  --bg-primary: #efe5cf;
+  --bg-secondary: #f8f0dd;
+  --bg-glass: #f8f0dd;
+  --bg-gradient: repeating-linear-gradient(0deg, rgba(120, 90, 40, .06) 0 1px, transparent 1px 5px);
+  --border-glass: #c9b48a;
+  --border-glass-hover: #8a7350;
+  --text-primary: #2a2018;
+  --text-secondary: #5f4b31;
+  --text-muted: #5f4b31;
+  --text-strong: #2a2018;
+  --accent-red: #8c2f20;
+  --accent-blue: #8c2f20;
+  --accent-yellow: #6e4c0c;
+  --accent-green: #2f5d2a;
+  --text-on-accent: #ffffff;
+  --on-blue: #ffffff;
+  --on-green: #ffffff;
+  --surface-1: rgba(42, 32, 24, 0.04);
+  --surface-2: rgba(42, 32, 24, 0.08);
+  --surface-3: rgba(42, 32, 24, 0.13);
+
+  /* on a panel */
+  --panel-ink: #2a2018;
+  --panel-edge: #c9b48a;
+  --panel-ink-2: #5f4b31;
+  --panel-accent-red: #8c2f20;
+  --panel-accent-blue: #8c2f20;
+  --panel-accent-yellow: #6e4c0c;
+  --panel-accent-green: #2f5d2a;
+  --panel-text-on-accent: #ffffff;
+  --panel-on-blue: #ffffff;
+  --panel-on-green: #ffffff;
+  --panel-surface-1: rgba(42, 32, 24, 0.04);
+  --panel-surface-2: rgba(42, 32, 24, 0.08);
+  --panel-surface-3: rgba(42, 32, 24, 0.13);
+  --panel-fill: #f8f0dd;
+  --panel-line: 1px solid #a98f60;
+  --panel-shadow: inset 0 0 0 4px #f8f0dd, inset 0 0 0 5px #d8c69d;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+
+  /* the top */
+  --head-bg: #2b1a12;
+  --head-ink: #f2dfb4;
+  --head-line: 0 solid transparent;
+  --head-shadow: inset 0 -2px 0 #2b1a12, inset 0 -3px 0 #b8934e, inset 0 -6px 0 #2b1a12, inset 0 -7px 0 #b8934e;
+  --nav-bg: #3a261a;
+  --nav-ink: #ebd8ae;
+  --nav-line: 0 solid transparent;
+  --tab-on-bg: #8c2f20;
+  --tab-on-ink: #fff3da;
+  --tab-on-glow: none;
+  --tab-clip: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 8px), 0 100%);
+  --tab-radius: 0;
+  --tab-height: 44px;
+  --tab-weight: 700;
+  --tab-font: inherit;
+  --tab-case: none;
+  --tab-pad: 18px;
+  --tab-size: 1.0625rem;
+  --tab-edge: 0 solid transparent;
+
+  /* what is pressed and typed in */
+  --btn-fill: #8c2f20;
+  --btn-ink: #fff3da;
+  --btn-line: 1px solid #b8934e;
+  --btn-shadow: none;
+  --btn2-fill: transparent;
+  --btn2-ink: #2a2018;
+  --btn2-line: 1px solid #8a7350;
+  --btn2-shadow: none;
+  --chip-fill: transparent;
+  --chip-ink: #2a2018;
+  --chip-line: 1px solid #8a7350;
+  --chip-shadow: none;
+  --chip-on-fill: #2b1a12;
+  --chip-on-ink: #f2dfb4;
+  --chip-on-line: 1px solid #2b1a12;
+  --chip-on-shadow: none;
+  --field-fill: #fbf5e6;
+  --field-ink: #2a2018;
+  --field-line: 1px solid #b8934e;
+  --field-shadow: none;
+  --field-hint: #6a5538;
+  --input-bg: #fbf5e6;
+  --input-bg-focus: #fbf5e6;
+  --btn-radius: 2px;
+  --btn-weight: 700;
+  --btn-case: none;
+  --btn-font: inherit;
+  --chip-radius: 2px;
+  --field-radius: 2px;
+  --area-radius: 2px;
+  --side-on-bg: #2b1a12;
+  --side-on-ink: #f2dfb4;
+  --side-radius: 2px;
+  --badge-bg: #2b1a12;
+  --badge-ink: #f2dfb4;
+  --track: #d8c69d;
+  --bar: #8c2f20;
+
+  /* what a card is mounted on */
+  --tile-fill: none;
+  --tile-line: 0;
+  --tile-radius: 0;
+  --tile-shadow: none;
+  --tile-pad: 0;
+  --tile-ink: #2a2018;
+  --tile-ink-2: #5f4b31;
+
+  /* the mark at the top, in the header's ink */
+  --logo-cover: #f2dfb4;
+  --logo-spine: #f2dfb4;
+  --logo-page-left: #2b1a12;
+  --logo-page-right: #2b1a12;
+  --logo-ring-stroke: #2b1a12;
+  --logo-ring-inner: #f2dfb4;
+  --switch-track-off: #d8c69d;
+  --switch-knob: #ffffff;
+  --strip-rare: #64748b;
+  --shadow-glow: 0 10px 30px rgba(20, 20, 30, 0.18);
+  color-scheme: light;
+}
+
+/* ---------------------------------------------------------------- Ink and gilt: Lorcana */
+
+:root[data-theme="lorcana"],
+[data-look="lorcana"] {
+  --font-main: Mulish, 'Segoe UI', system-ui, sans-serif;
+  --font-head: Marcellus, 'Palatino Linotype', Georgia, serif;
+  --head-weight: 400;
+  --head-case: none;
+  --head-space: 0;
+  --text-weight: 500;
+  --look-size: 1;
+
+  --bg-primary: #1b1440;
+  --bg-secondary: #271d5a;
+  --bg-glass: #271d5a;
+  --bg-gradient: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='760' height='760' viewBox='0 0 760 760' fill='none' stroke='%238D7440' stroke-width='1' opacity='.55'%3E%3Ccircle cx='380' cy='380' r='90'%3E%3C/circle%3E%3Ccircle cx='449' cy='438' r='5' fill='%231B1440'%3E%3C/circle%3E%3Ccircle cx='380' cy='380' r='150'%3E%3C/circle%3E%3Ccircle cx='239' cy='329' r='7' fill='%231B1440'%3E%3C/circle%3E%3Ccircle cx='380' cy='380' r='215'%3E%3C/circle%3E%3Ccircle cx='248' cy='549' r='4' fill='%231B1440'%3E%3C/circle%3E%3Ccircle cx='380' cy='380' r='290'%3E%3C/circle%3E%3Ccircle cx='440' cy='664' r='9' fill='%231B1440'%3E%3C/circle%3E%3Ccircle cx='380' cy='380' r='372'%3E%3C/circle%3E%3Ccircle cx='52' cy='555' r='6' fill='%231B1440'%3E%3C/circle%3E%3Ccircle cx='380' cy='380' r='22'%3E%3C/circle%3E%3Cpath d='M380 330v-24M380 430v24M330 380h-24M430 380h24M345 345l-17-17M415 345l17-17M345 415l-17 17M415 415l17 17'%3E%3C/path%3E%3C/svg%3E");
+  --ground-at: right -240px top 60px;
+  --ground-repeat: no-repeat;
+  --border-glass: #43367f;
+  --border-glass-hover: #8d7440;
+  --text-primary: #f5efff;
+  --text-secondary: #c8bcee;
+  --text-muted: #c8bcee;
+  --text-strong: #f5efff;
+  --accent-red: #ffb3c1;
+  --accent-blue: #f0d596;
+  --accent-yellow: #f0d596;
+  --accent-green: #8fe3b0;
+  --text-on-accent: #101014;
+  --on-blue: #101014;
+  --on-green: #101014;
+  --surface-1: rgba(245, 239, 255, 0.04);
+  --surface-2: rgba(245, 239, 255, 0.08);
+  --surface-3: rgba(245, 239, 255, 0.13);
+
+  /* on a panel */
+  --panel-ink: #f5efff;
+  --panel-edge: #43367f;
+  --panel-ink-2: #c8bcee;
+  --panel-accent-red: #ffb3c1;
+  --panel-accent-blue: #f0d596;
+  --panel-accent-yellow: #f0d596;
+  --panel-accent-green: #8fe3b0;
+  --panel-text-on-accent: #101014;
+  --panel-on-blue: #101014;
+  --panel-on-green: #101014;
+  --panel-surface-1: rgba(245, 239, 255, 0.04);
+  --panel-surface-2: rgba(245, 239, 255, 0.08);
+  --panel-surface-3: rgba(245, 239, 255, 0.13);
+  --panel-fill: #271d5a;
+  --panel-line: 1px solid #5b4ba3;
+  --panel-shadow: none;
+  --radius-sm: 12px;
+  --radius-md: 22px;
+  --radius-lg: 22px;
+
+  /* the top */
+  --head-bg: #130d31;
+  --head-ink: #f0d596;
+  --head-line: 1px solid #8d7440;
+  --head-shadow: none;
+  --nav-bg: #1b1440;
+  --nav-ink: #c8bcee;
+  --nav-line: 1px solid #43367f;
+  --tab-on-bg: transparent;
+  --tab-on-ink: #f0d596;
+  --tab-on-glow: inset 0 -2px 0 #f0d596;
+  --tab-clip: none;
+  --tab-radius: 0;
+  --tab-height: 44px;
+  --tab-weight: 700;
+  --tab-font: inherit;
+  --tab-case: none;
+  --tab-pad: 16px;
+  --tab-size: 0.95rem;
+  --tab-edge: 0 solid transparent;
+
+  /* what is pressed and typed in */
+  --btn-fill: #f0d596;
+  --btn-ink: #1b1440;
+  --btn-line: 0 solid transparent;
+  --btn-shadow: none;
+  --btn2-fill: transparent;
+  --btn2-ink: #f5efff;
+  --btn2-line: 1px solid #7a69c2;
+  --btn2-shadow: none;
+  --chip-fill: #2a2060;
+  --chip-ink: #ede6ff;
+  --chip-line: 1px solid #5b4ba3;
+  --chip-shadow: none;
+  --chip-on-fill: #f0d596;
+  --chip-on-ink: #1b1440;
+  --chip-on-line: 1px solid #f0d596;
+  --chip-on-shadow: none;
+  --field-fill: #2a2060;
+  --field-ink: #f5efff;
+  --field-line: 1px solid #7a69c2;
+  --field-shadow: none;
+  --field-hint: #c8bcee;
+  --input-bg: #2a2060;
+  --input-bg-focus: #2a2060;
+  --btn-radius: 999px;
+  --btn-weight: 800;
+  --btn-case: none;
+  --btn-font: inherit;
+  --chip-radius: 999px;
+  --field-radius: 999px;
+  --area-radius: 14px;
+  --side-on-bg: #33276f;
+  --side-on-ink: #f0d596;
+  --side-radius: 999px;
+  --badge-bg: #f0d596;
+  --badge-ink: #1b1440;
+  --track: #43367f;
+  --bar: #f0d596;
+
+  /* what a card is mounted on */
+  --tile-fill: #271d5a;
+  --tile-line: 1px solid #8d7440;
+  --tile-radius: 50% 50% 12px 12px / 64px 64px 12px 12px;
+  --tile-shadow: none;
+  --tile-pad: 30px 14px 14px;
+  --tile-ink: #f5efff;
+  --tile-ink-2: #c8bcee;
+
+  /* the mark at the top, in the header's ink */
+  --logo-cover: #f0d596;
+  --logo-spine: #f0d596;
+  --logo-page-left: #130d31;
+  --logo-page-right: #130d31;
+  --logo-ring-stroke: #130d31;
+  --logo-ring-inner: #f0d596;
+  --switch-track-off: #43367f;
+  --switch-knob: #ffffff;
+  --shadow-glow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+/* ---------------------------------------------------------------- Hexplate: Riftbound */
+
+:root[data-theme="riftbound"],
+[data-look="riftbound"] {
+  --font-main: Saira, 'Segoe UI', system-ui, sans-serif;
+  --font-head: 'Saira Condensed', 'Arial Narrow', sans-serif;
+  --head-weight: 700;
+  --head-case: uppercase;
+  --head-space: .01em;
+  --text-weight: 400;
+  --look-size: 1;
+
+  --bg-primary: #0f4048;
+  --bg-secondary: #16505a;
+  --bg-glass: #16505a;
+  --bg-gradient: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='520' viewBox='0 0 640 520' fill='none' stroke='%233B8590' stroke-width='2' opacity='.5'%3E%3Cpath d='M550 166L470 212L390 166L390 74L470 28L550 74Z'%3E%3C/path%3E%3Cpath d='M390 166L310 212L230 166L230 74L310 28L390 74Z'%3E%3C/path%3E%3Cpath d='M470 304L390 350L310 304L310 212L390 166L470 212Z'%3E%3C/path%3E%3Cpath d='M630 304L550 350L470 304L470 212L550 166L630 212Z'%3E%3C/path%3E%3Cpath d='M550 442L470 488L390 442L390 350L470 304L550 350Z'%3E%3C/path%3E%3Cpath d='M524 151L470 182L416 151L416 89L470 58L524 89Z'%3E%3C/path%3E%3Cpath d='M444 289L390 320L336 289L336 227L390 196L444 227Z'%3E%3C/path%3E%3Cpath d='M585 278L550 298L515 278L515 238L550 218L585 238Z'%3E%3C/path%3E%3C/svg%3E");
+  --ground-at: right -60px top 96px;
+  --ground-repeat: no-repeat;
+  --border-glass: #2c6b75;
+  --border-glass-hover: #4e98a1;
+  --text-primary: #effcf8;
+  --text-secondary: #b7deda;
+  --text-muted: #b7deda;
+  --text-strong: #effcf8;
+  --accent-red: #ffc0b3;
+  --accent-blue: #ffb547;
+  --accent-yellow: #ffb547;
+  --accent-green: #9bf0c0;
+  --text-on-accent: #101014;
+  --on-blue: #101014;
+  --on-green: #101014;
+  --surface-1: rgba(239, 252, 248, 0.04);
+  --surface-2: rgba(239, 252, 248, 0.08);
+  --surface-3: rgba(239, 252, 248, 0.13);
+
+  /* on a panel */
+  --panel-ink: #effcf8;
+  --panel-edge: #2c6b75;
+  --panel-ink-2: #b7deda;
+  --panel-accent-red: #ffc0b3;
+  --panel-accent-blue: #ffb547;
+  --panel-accent-yellow: #ffb547;
+  --panel-accent-green: #9bf0c0;
+  --panel-text-on-accent: #101014;
+  --panel-on-blue: #101014;
+  --panel-on-green: #101014;
+  --panel-surface-1: rgba(239, 252, 248, 0.04);
+  --panel-surface-2: rgba(239, 252, 248, 0.08);
+  --panel-surface-3: rgba(239, 252, 248, 0.13);
+  --panel-fill: linear-gradient(135deg, transparent 16px, #16505a 16.5px) left / 51% 100% no-repeat, linear-gradient(-45deg, transparent 16px, #16505a 16.5px) right / 51% 100% no-repeat;
+  --panel-line: 0 solid transparent;
+  --panel-shadow: none;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+
+  /* the top */
+  --head-bg: #08262c;
+  --head-ink: #effcf8;
+  --head-line: 3px solid #ffb547;
+  --head-shadow: none;
+  --nav-bg: #0b333a;
+  --nav-ink: #d3f0ec;
+  --nav-line: 0 solid transparent;
+  --tab-on-bg: #ffb547;
+  --tab-on-ink: #08262c;
+  --tab-on-glow: none;
+  --tab-clip: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  --tab-radius: 0;
+  --tab-height: 42px;
+  --tab-weight: 700;
+  --tab-font: 'Saira Condensed', 'Arial Narrow', sans-serif;
+  --tab-case: uppercase;
+  --tab-pad: 22px;
+  --tab-size: 1.0625rem;
+  --tab-edge: 0 solid transparent;
+
+  /* what is pressed and typed in */
+  --btn-fill: linear-gradient(135deg, transparent 9px, #ffb547 9.5px) left / 51% 100% no-repeat, linear-gradient(-45deg, transparent 9px, #ffb547 9.5px) right / 51% 100% no-repeat;
+  --btn-ink: #08262c;
+  --btn-line: 0 solid transparent;
+  --btn-shadow: none;
+  --btn2-fill: linear-gradient(135deg, transparent 9px, #1b5a64 9.5px) left / 51% 100% no-repeat, linear-gradient(-45deg, transparent 9px, #1b5a64 9.5px) right / 51% 100% no-repeat;
+  --btn2-ink: #effcf8;
+  --btn2-line: 0 solid transparent;
+  --btn2-shadow: none;
+  --chip-fill: linear-gradient(135deg, transparent 7px, #1b5a64 7.5px) left / 51% 100% no-repeat, linear-gradient(-45deg, transparent 7px, #1b5a64 7.5px) right / 51% 100% no-repeat;
+  --chip-ink: #effcf8;
+  --chip-line: 0 solid transparent;
+  --chip-shadow: none;
+  --chip-on-fill: linear-gradient(135deg, transparent 7px, #effcf8 7.5px) left / 51% 100% no-repeat, linear-gradient(-45deg, transparent 7px, #effcf8 7.5px) right / 51% 100% no-repeat;
+  --chip-on-ink: #08262c;
+  --chip-on-line: 0 solid transparent;
+  --chip-on-shadow: none;
+  --field-fill: linear-gradient(135deg, transparent 11px, #164e57 11.5px) left / 51% 100% no-repeat, linear-gradient(-45deg, transparent 11px, #164e57 11.5px) right / 51% 100% no-repeat;
+  --field-ink: #effcf8;
+  --field-line: 0 solid transparent;
+  --field-shadow: none;
+  --field-hint: #b7deda;
+  --input-bg: #164e57;
+  --input-bg-focus: #164e57;
+  --btn-radius: 0;
+  --btn-weight: 700;
+  --btn-case: uppercase;
+  --btn-font: inherit;
+  --chip-radius: 0;
+  --field-radius: 0;
+  --area-radius: 0px;
+  --side-on-bg: #effcf8;
+  --side-on-ink: #08262c;
+  --side-radius: 0;
+  --badge-bg: #ffb547;
+  --badge-ink: #08262c;
+  --track: #0b333a;
+  --bar: #ffb547;
+
+  /* what a card is mounted on */
+  --tile-fill: linear-gradient(135deg, transparent 14px, #16505a 14.5px) left / 51% 100% no-repeat, linear-gradient(-45deg, transparent 14px, #16505a 14.5px) right / 51% 100% no-repeat;
+  --tile-line: 0;
+  --tile-radius: 0;
+  --tile-shadow: none;
+  --tile-pad: 11px 11px 12px;
+  --tile-ink: #effcf8;
+  --tile-ink-2: #b7deda;
+
+  /* the mark at the top, in the header's ink */
+  --logo-cover: #effcf8;
+  --logo-spine: #effcf8;
+  --logo-page-left: #08262c;
+  --logo-page-right: #08262c;
+  --logo-ring-stroke: #08262c;
+  --logo-ring-inner: #effcf8;
+  --switch-track-off: #0b333a;
+  --switch-knob: #ffffff;
+  --shadow-glow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+/* ---------------------------------------------------------------- Carved stone: Yu-Gi-Oh! */
+
+:root[data-theme="yugioh"],
+[data-look="yugioh"] {
+  --font-main: Cabin, 'Trebuchet MS', sans-serif;
+  --font-head: Cinzel, 'Palatino Linotype', Georgia, serif;
+  --head-weight: 800;
+  --head-case: none;
+  --head-space: 0;
+  --text-weight: 500;
+  --look-size: 1;
+
+  --bg-primary: #d2b075;
+  --bg-secondary: #dfc289;
+  --bg-glass: #dfc289;
+  --bg-gradient: linear-gradient(rgba(84, 54, 12, .2) 1.5px, transparent 1.5px), linear-gradient(90deg, rgba(84, 54, 12, .13) 1.5px, transparent 1.5px);
+  --ground-size: 184px 92px;
+  --border-glass: #a8864a;
+  --border-glass-hover: #5e431a;
+  --text-primary: #2a1b0a;
+  --text-secondary: #4c3413;
+  --text-muted: #4c3413;
+  --text-strong: #2a1b0a;
+  --accent-red: #7c1a10;
+  --accent-blue: #1b2c6b;
+  --accent-yellow: #5b3a02;
+  --accent-green: #214e1c;
+  --text-on-accent: #ffffff;
+  --on-blue: #ffffff;
+  --on-green: #ffffff;
+  --surface-1: rgba(42, 27, 10, 0.04);
+  --surface-2: rgba(42, 27, 10, 0.08);
+  --surface-3: rgba(42, 27, 10, 0.13);
+
+  /* on a panel */
+  --panel-ink: #2a1b0a;
+  --panel-edge: #a8864a;
+  --panel-ink-2: #4c3413;
+  --panel-accent-red: #7c1a10;
+  --panel-accent-blue: #1b2c6b;
+  --panel-accent-yellow: #5b3a02;
+  --panel-accent-green: #214e1c;
+  --panel-text-on-accent: #ffffff;
+  --panel-on-blue: #ffffff;
+  --panel-on-green: #ffffff;
+  --panel-surface-1: rgba(42, 27, 10, 0.04);
+  --panel-surface-2: rgba(42, 27, 10, 0.08);
+  --panel-surface-3: rgba(42, 27, 10, 0.13);
+  --panel-fill: #dfc289;
+  --panel-line: 0 solid transparent;
+  --panel-shadow: inset 3px 3px 0 rgba(84, 54, 12, .4), inset -3px -3px 0 rgba(255, 244, 214, .8);
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+
+  /* the top */
+  --head-bg: #1b2c6b;
+  --head-ink: #f7d98a;
+  --head-line: 5px solid #c79a3b;
+  --head-shadow: none;
+  --nav-bg: #14225a;
+  --nav-ink: #f1dda4;
+  --nav-line: 2px solid #0c163d;
+  --tab-on-bg: #f0c75e;
+  --tab-on-ink: #14163a;
+  --tab-on-glow: none;
+  --tab-clip: polygon(12px 0, calc(100% - 12px) 0, 100% 100%, 0 100%);
+  --tab-radius: 0;
+  --tab-height: 42px;
+  --tab-weight: 700;
+  --tab-font: inherit;
+  --tab-case: none;
+  --tab-pad: 22px;
+  --tab-size: 0.95rem;
+  --tab-edge: 0 solid transparent;
+
+  /* what is pressed and typed in */
+  --btn-fill: #f0c75e;
+  --btn-ink: #14163a;
+  --btn-line: 0 solid transparent;
+  --btn-shadow: inset 2px 2px 0 rgba(255, 246, 214, .9), inset -2px -2px 0 rgba(120, 78, 10, .65);
+  --btn2-fill: #e3c892;
+  --btn2-ink: #2a1b0a;
+  --btn2-line: 0 solid transparent;
+  --btn2-shadow: inset 2px 2px 0 rgba(255, 246, 220, .9), inset -2px -2px 0 rgba(84, 54, 12, .5);
+  --chip-fill: #e3c892;
+  --chip-ink: #2a1b0a;
+  --chip-line: 0 solid transparent;
+  --chip-shadow: inset 1.5px 1.5px 0 rgba(255, 246, 220, .9), inset -1.5px -1.5px 0 rgba(84, 54, 12, .5);
+  --chip-on-fill: #1b2c6b;
+  --chip-on-ink: #f7d98a;
+  --chip-on-line: 0 solid transparent;
+  --chip-on-shadow: inset 0 0 0 1.5px #c79a3b;
+  --field-fill: #f3e2bc;
+  --field-ink: #2a1b0a;
+  --field-line: 0 solid transparent;
+  --field-shadow: inset 3px 3px 0 rgba(84, 54, 12, .42), inset -2px -2px 0 rgba(255, 250, 230, .9);
+  --field-hint: #5a421d;
+  --input-bg: #f3e2bc;
+  --input-bg-focus: #f3e2bc;
+  --btn-radius: 0;
+  --btn-weight: 700;
+  --btn-case: none;
+  --btn-font: inherit;
+  --chip-radius: 0;
+  --field-radius: 0;
+  --area-radius: 0px;
+  --side-on-bg: #1b2c6b;
+  --side-on-ink: #f7d98a;
+  --side-radius: 0;
+  --badge-bg: #1b2c6b;
+  --badge-ink: #f7d98a;
+  --track: #b99557;
+  --bar: #1b2c6b;
+
+  /* what a card is mounted on */
+  --tile-fill: #e6cd99;
+  --tile-line: 0;
+  --tile-radius: 0;
+  --tile-shadow: inset 2.5px 2.5px 0 rgba(255, 248, 226, .95), inset -2.5px -2.5px 0 rgba(84, 54, 12, .42), 0 4px 0 rgba(84, 54, 12, .5);
+  --tile-pad: 13px;
+  --tile-ink: #2a1b0a;
+  --tile-ink-2: #4c3413;
+
+  /* the mark at the top, in the header's ink */
+  --logo-cover: #f7d98a;
+  --logo-spine: #f7d98a;
+  --logo-page-left: #1b2c6b;
+  --logo-page-right: #1b2c6b;
+  --logo-ring-stroke: #1b2c6b;
+  --logo-ring-inner: #f7d98a;
+  --switch-track-off: #b99557;
+  --switch-knob: #ffffff;
+  --strip-rare: #64748b;
+  --shadow-glow: 0 10px 30px rgba(20, 20, 30, 0.18);
+  color-scheme: light;
+}
+
+/* ---------------------------------------------------------------- Ship's log: One Piece */
+
+:root[data-theme="onepiece"],
+[data-look="onepiece"] {
+  --font-main: 'Zilla Slab', Rockwell, Georgia, serif;
+  --font-head: 'Alfa Slab One', Rockwell, Georgia, serif;
+  --head-weight: 400;
+  --head-case: none;
+  --head-space: 0;
+  --text-weight: 500;
+  --look-size: 1;
+
+  --bg-primary: #17628f;
+  --bg-secondary: #fbf0d2;
+  --bg-glass: #fbf0d2;
+  --bg-gradient: radial-gradient(circle at 50% 100%, transparent 17px, rgba(255, 255, 255, .13) 18px, rgba(255, 255, 255, .13) 19px, transparent 20px);
+  --ground-size: 46px 23px;
+  --border-glass: #4b90b8;
+  --border-glass-hover: #3b2411;
+  --text-primary: #ffffff;
+  --text-secondary: #dceef9;
+  --text-muted: #dceef9;
+  --text-strong: #ffffff;
+  --accent-red: #ffd9d0;
+  --accent-blue: #ffd24a;
+  --accent-yellow: #ffd24a;
+  --accent-green: #c9f2c2;
+  --text-on-accent: #101014;
+  --on-blue: #101014;
+  --on-green: #101014;
+  --surface-1: rgba(255, 255, 255, 0.04);
+  --surface-2: rgba(255, 255, 255, 0.08);
+  --surface-3: rgba(255, 255, 255, 0.13);
+
+  /* on a panel */
+  --panel-ink: #3b2411;
+  --panel-edge: #d3bb8a;
+  --panel-ink-2: #644424;
+  --panel-accent-red: #a32717;
+  --panel-accent-blue: #b8321f;
+  --panel-accent-yellow: #6e4300;
+  --panel-accent-green: #23591f;
+  --panel-text-on-accent: #ffffff;
+  --panel-on-blue: #ffffff;
+  --panel-on-green: #ffffff;
+  --panel-surface-1: rgba(59, 36, 17, 0.04);
+  --panel-surface-2: rgba(59, 36, 17, 0.08);
+  --panel-surface-3: rgba(59, 36, 17, 0.13);
+  --panel-fill: #fbf0d2;
+  --panel-line: 2px solid #3b2411;
+  --panel-shadow: none;
+  --radius-sm: 4px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+
+  /* the top */
+  --head-bg: #f6e4b8;
+  --head-ink: #3b2411;
+  --head-line: 6px solid #b8321f;
+  --head-shadow: none;
+  --nav-bg: #eacf93;
+  --nav-ink: #3b2411;
+  --nav-line: 2px solid #3b2411;
+  --tab-on-bg: #3b2411;
+  --tab-on-ink: #f6e4b8;
+  --tab-on-glow: none;
+  --tab-clip: none;
+  --tab-radius: 0;
+  --tab-height: 42px;
+  --tab-weight: 700;
+  --tab-font: inherit;
+  --tab-case: none;
+  --tab-pad: 18px;
+  --tab-size: 1rem;
+  --tab-edge: 0 solid transparent;
+
+  /* what is pressed and typed in */
+  --btn-fill: #b8321f;
+  --btn-ink: #ffffff;
+  --btn-line: 2px solid #3b2411;
+  --btn-shadow: none;
+  --btn2-fill: #f6e4b8;
+  --btn2-ink: #3b2411;
+  --btn2-line: 2px solid #3b2411;
+  --btn2-shadow: none;
+  --chip-fill: #f6e4b8;
+  --chip-ink: #3b2411;
+  --chip-line: 2px solid #3b2411;
+  --chip-shadow: none;
+  --chip-on-fill: #ffd24a;
+  --chip-on-ink: #3b2411;
+  --chip-on-line: 2px solid #3b2411;
+  --chip-on-shadow: none;
+  --field-fill: #fffaec;
+  --field-ink: #3b2411;
+  --field-line: 2px solid #3b2411;
+  --field-shadow: none;
+  --field-hint: #6b4b2a;
+  --input-bg: #fffaec;
+  --input-bg-focus: #fffaec;
+  --btn-radius: 4px;
+  --btn-weight: 700;
+  --btn-case: none;
+  --btn-font: inherit;
+  --chip-radius: 4px;
+  --field-radius: 4px;
+  --area-radius: 4px;
+  --side-on-bg: #ffd24a;
+  --side-on-ink: #3b2411;
+  --side-radius: 4px;
+  --badge-bg: #b8321f;
+  --badge-ink: #ffffff;
+  --track: #d9bf82;
+  --bar: #b8321f;
+
+  /* what a card is mounted on */
+  --tile-fill: radial-gradient(circle at 50% 11px, #b8321f 4px, #3b2411 4.5px 5.5px, transparent 6px), #fbf0d2;
+  --tile-line: 0;
+  --tile-radius: 0;
+  --tile-shadow: 0 3px 0 rgba(20, 40, 60, .45);
+  --tile-pad: 20px 13px 10px;
+  --tile-ink: #3b2411;
+  --tile-ink-2: #644424;
+
+  /* the mark at the top, in the header's ink */
+  --logo-cover: #3b2411;
+  --logo-spine: #3b2411;
+  --logo-page-left: #f6e4b8;
+  --logo-page-right: #f6e4b8;
+  --logo-ring-stroke: #f6e4b8;
+  --logo-ring-inner: #3b2411;
+  --switch-track-off: #d9bf82;
+  --switch-knob: #ffffff;
+  --shadow-glow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  color-scheme: light;
+}
+
+/* ---------------------------------------------------------------- LCD: Digimon */
+
+:root[data-theme="digimon"],
+[data-look="digimon"] {
+  --font-main: DotGothic16, 'Courier New', monospace;
+  --font-head: Silkscreen, 'Courier New', monospace;
+  --head-weight: 700;
+  --head-case: none;
+  --head-space: 0;
+  --text-weight: 400;
+  --look-size: 1.05;
+
+  --bg-primary: #c5d0b6;
+  --bg-secondary: #dbe4cd;
+  --bg-glass: #dbe4cd;
+  --bg-gradient: linear-gradient(rgba(23, 37, 26, .055) 1px, transparent 1px), linear-gradient(90deg, rgba(23, 37, 26, .055) 1px, transparent 1px);
+  --ground-size: 4px 4px;
+  --border-glass: #8fa082;
+  --border-glass-hover: #17251a;
+  --text-primary: #17251a;
+  --text-secondary: #354634;
+  --text-muted: #354634;
+  --text-strong: #17251a;
+  --accent-red: #8e1b0e;
+  --accent-blue: #1c49b4;
+  --accent-yellow: #5c3d00;
+  --accent-green: #0e5028;
+  --text-on-accent: #ffffff;
+  --on-blue: #ffffff;
+  --on-green: #ffffff;
+  --surface-1: rgba(23, 37, 26, 0.04);
+  --surface-2: rgba(23, 37, 26, 0.08);
+  --surface-3: rgba(23, 37, 26, 0.13);
+
+  /* on a panel */
+  --panel-ink: #17251a;
+  --panel-edge: #8fa082;
+  --panel-ink-2: #354634;
+  --panel-accent-red: #8e1b0e;
+  --panel-accent-blue: #1f4fbf;
+  --panel-accent-yellow: #5c3d00;
+  --panel-accent-green: #0e5028;
+  --panel-text-on-accent: #ffffff;
+  --panel-on-blue: #ffffff;
+  --panel-on-green: #ffffff;
+  --panel-surface-1: rgba(23, 37, 26, 0.04);
+  --panel-surface-2: rgba(23, 37, 26, 0.08);
+  --panel-surface-3: rgba(23, 37, 26, 0.13);
+  --panel-fill: #dbe4cd;
+  --panel-line: 3px solid #17251a;
+  --panel-shadow: none;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+
+  /* the top */
+  --head-bg: #1f4fbf;
+  --head-ink: #ffffff;
+  --head-line: 4px solid #17251a;
+  --head-shadow: none;
+  --nav-bg: #17251a;
+  --nav-ink: #d6e0c8;
+  --nav-line: 0 solid transparent;
+  --tab-on-bg: #c5d0b6;
+  --tab-on-ink: #17251a;
+  --tab-on-glow: none;
+  --tab-clip: none;
+  --tab-radius: 0;
+  --tab-height: 40px;
+  --tab-weight: 400;
+  --tab-font: inherit;
+  --tab-case: none;
+  --tab-pad: 16px;
+  --tab-size: 1rem;
+  --tab-edge: 0 solid transparent;
+
+  /* what is pressed and typed in */
+  --btn-fill: #ff9a2e;
+  --btn-ink: #17251a;
+  --btn-line: 3px solid #17251a;
+  --btn-shadow: inset -3px -3px 0 rgba(23, 37, 26, .28);
+  --btn2-fill: #e6eddb;
+  --btn2-ink: #17251a;
+  --btn2-line: 3px solid #17251a;
+  --btn2-shadow: inset -3px -3px 0 rgba(23, 37, 26, .16);
+  --chip-fill: #e6eddb;
+  --chip-ink: #17251a;
+  --chip-line: 2px solid #17251a;
+  --chip-shadow: none;
+  --chip-on-fill: #17251a;
+  --chip-on-ink: #e6eddb;
+  --chip-on-line: 2px solid #17251a;
+  --chip-on-shadow: none;
+  --field-fill: #e6eddb;
+  --field-ink: #17251a;
+  --field-line: 3px solid #17251a;
+  --field-shadow: none;
+  --field-hint: #41533f;
+  --input-bg: #e6eddb;
+  --input-bg-focus: #e6eddb;
+  --btn-radius: 0;
+  --btn-weight: 400;
+  --btn-case: none;
+  --btn-font: inherit;
+  --chip-radius: 0;
+  --field-radius: 0;
+  --area-radius: 0px;
+  --side-on-bg: #17251a;
+  --side-on-ink: #e6eddb;
+  --side-radius: 0;
+  --badge-bg: #1f4fbf;
+  --badge-ink: #ffffff;
+  --track: #a5b396;
+  --bar: #1f4fbf;
+
+  /* what a card is mounted on */
+  --tile-fill: #dbe4cd;
+  --tile-line: 3px solid #17251a;
+  --tile-radius: 0;
+  --tile-shadow: none;
+  --tile-pad: 8px;
+  --tile-ink: #17251a;
+  --tile-ink-2: #354634;
+
+  /* the mark at the top, in the header's ink */
+  --logo-cover: #ffffff;
+  --logo-spine: #ffffff;
+  --logo-page-left: #1f4fbf;
+  --logo-page-right: #1f4fbf;
+  --logo-ring-stroke: #1f4fbf;
+  --logo-ring-inner: #ffffff;
+  --switch-track-off: #a5b396;
+  --switch-knob: #ffffff;
+  --strip-rare: #64748b;
+  --shadow-glow: 0 10px 30px rgba(20, 20, 30, 0.18);
+  color-scheme: light;
+}
+
+/* ---------------------------------------------------------------- Fight card: Flesh and Blood */
+
+:root[data-theme="fab"],
+[data-look="fab"] {
+  --font-main: Barlow, 'Arial Narrow', Arial, sans-serif;
+  --font-head: Anton, Impact, 'Arial Narrow', sans-serif;
+  --head-weight: 400;
+  --head-case: uppercase;
+  --head-space: 0;
+  --text-weight: 500;
+  --look-size: 1;
+
+  --bg-primary: #6a1318;
+  --bg-secondary: #150c0c;
+  --bg-glass: #150c0c;
+  --bg-gradient: linear-gradient(115deg, transparent 58%, rgba(0, 0, 0, .24) 58.1%);
+  --border-glass: #97434a;
+  --border-glass-hover: #fbf1e3;
+  --text-primary: #fbf1e3;
+  --text-secondary: #efc9be;
+  --text-muted: #efc9be;
+  --text-strong: #fbf1e3;
+  --accent-red: #ffc4ba;
+  --accent-blue: #fbf1e3;
+  --accent-yellow: #ffd98a;
+  --accent-green: #a6e8b4;
+  --text-on-accent: #101014;
+  --on-blue: #101014;
+  --on-green: #101014;
+  --surface-1: rgba(251, 241, 227, 0.04);
+  --surface-2: rgba(251, 241, 227, 0.08);
+  --surface-3: rgba(251, 241, 227, 0.13);
+
+  /* on a panel */
+  --panel-ink: #fbf1e3;
+  --panel-edge: #97434a;
+  --panel-ink-2: #e3bdb3;
+  --panel-accent-red: #ffc4ba;
+  --panel-accent-blue: #fbf1e3;
+  --panel-accent-yellow: #ffd98a;
+  --panel-accent-green: #a6e8b4;
+  --panel-text-on-accent: #101014;
+  --panel-on-blue: #101014;
+  --panel-on-green: #101014;
+  --panel-surface-1: rgba(251, 241, 227, 0.04);
+  --panel-surface-2: rgba(251, 241, 227, 0.08);
+  --panel-surface-3: rgba(251, 241, 227, 0.13);
+  --panel-fill: #150c0c;
+  --panel-line: 0 solid transparent;
+  --panel-shadow: none;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+
+  /* the top */
+  --head-bg: #0f0909;
+  --head-ink: #fbf1e3;
+  --head-line: 0 solid transparent;
+  --head-shadow: none;
+  --nav-bg: #fbf1e3;
+  --nav-ink: #0f0909;
+  --nav-line: 0 solid transparent;
+  --tab-on-bg: #0f0909;
+  --tab-on-ink: #fbf1e3;
+  --tab-on-glow: none;
+  --tab-clip: none;
+  --tab-radius: 0;
+  --tab-height: 44px;
+  --tab-weight: 400;
+  --tab-font: Anton, Impact, 'Arial Narrow', sans-serif;
+  --tab-case: uppercase;
+  --tab-pad: 18px;
+  --tab-size: 1.125rem;
+  --tab-edge: 0 solid transparent;
+
+  /* what is pressed and typed in */
+  --btn-fill: #fbf1e3;
+  --btn-ink: #0f0909;
+  --btn-line: 0 solid transparent;
+  --btn-shadow: none;
+  --btn2-fill: transparent;
+  --btn2-ink: #fbf1e3;
+  --btn2-line: 2px solid #fbf1e3;
+  --btn2-shadow: none;
+  --chip-fill: #0f0909;
+  --chip-ink: #fbf1e3;
+  --chip-line: 2px solid #0f0909;
+  --chip-shadow: none;
+  --chip-on-fill: #fbf1e3;
+  --chip-on-ink: #0f0909;
+  --chip-on-line: 2px solid #fbf1e3;
+  --chip-on-shadow: none;
+  --field-fill: #fbf1e3;
+  --field-ink: #0f0909;
+  --field-line: 0 solid transparent;
+  --field-shadow: none;
+  --field-hint: #5b4742;
+  --input-bg: #fbf1e3;
+  --input-bg-focus: #fbf1e3;
+  --btn-radius: 0;
+  --btn-weight: 400;
+  --btn-case: uppercase;
+  --btn-font: Anton, Impact, 'Arial Narrow', sans-serif;
+  --chip-radius: 0;
+  --field-radius: 0;
+  --area-radius: 0px;
+  --side-on-bg: #fbf1e3;
+  --side-on-ink: #0f0909;
+  --side-radius: 0;
+  --badge-bg: #fbf1e3;
+  --badge-ink: #0f0909;
+  --track: #3f0b0f;
+  --bar: #fbf1e3;
+
+  /* what a card is mounted on */
+  --tile-fill: #0f0909;
+  --tile-line: 0;
+  --tile-radius: 0;
+  --tile-shadow: none;
+  --tile-pad: 0 0 11px;
+  --tile-ink: #fbf1e3;
+  --tile-ink-2: #e3bdb3;
+
+  /* the mark at the top, in the header's ink */
+  --logo-cover: #fbf1e3;
+  --logo-spine: #fbf1e3;
+  --logo-page-left: #0f0909;
+  --logo-page-right: #0f0909;
+  --logo-ring-stroke: #0f0909;
+  --logo-ring-inner: #fbf1e3;
+  --switch-track-off: #3f0b0f;
+  --switch-knob: #ffffff;
+  --shadow-glow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  color-scheme: light;
+}
+
+/* ---------------------------------------------------------------- Flight deck: Star Wars: Unlimited */
+
+:root[data-theme="swu"],
+[data-look="swu"] {
+  --font-main: B612, Verdana, sans-serif;
+  --font-head: B612, Verdana, sans-serif;
+  --head-weight: 400;
+  --head-case: none;
+  --head-space: 0;
+  --text-weight: 400;
+  --look-size: 0.94;
+
+  --bg-primary: #060c16;
+  --bg-secondary: #0a1524;
+  --bg-glass: #0a1524;
+  --bg-gradient: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='410' viewBox='0 0 800 410' fill='none' stroke='%231F4E75' stroke-width='1' opacity='1'%3E%3Cpath d='M280 400A120 120 0 0 1 520 400'%3E%3C/path%3E%3Cpath d='M200 400A200 200 0 0 1 600 400'%3E%3C/path%3E%3Cpath d='M120 400A280 280 0 0 1 680 400'%3E%3C/path%3E%3Cpath d='M40 400A360 360 0 0 1 760 400'%3E%3C/path%3E%3Cpath d='M60 400L28 400'%3E%3C/path%3E%3Cpath d='M72 312L41 304'%3E%3C/path%3E%3Cpath d='M106 230L78 214'%3E%3C/path%3E%3Cpath d='M160 160L137 137'%3E%3C/path%3E%3Cpath d='M230 106L214 78'%3E%3C/path%3E%3Cpath d='M312 72L304 41'%3E%3C/path%3E%3Cpath d='M400 60L400 28'%3E%3C/path%3E%3Cpath d='M488 72L496 41'%3E%3C/path%3E%3Cpath d='M570 106L586 78'%3E%3C/path%3E%3Cpath d='M640 160L663 137'%3E%3C/path%3E%3Cpath d='M694 230L722 214'%3E%3C/path%3E%3Cpath d='M728 312L759 304'%3E%3C/path%3E%3Cpath d='M740 400L772 400'%3E%3C/path%3E%3Cpath d='M400 400L640 190M0 400H800'%3E%3C/path%3E%3C/svg%3E");
+  --ground-at: right -120px bottom 0;
+  --ground-repeat: no-repeat;
+  --border-glass: #1f456a;
+  --border-glass-hover: #57c7ff;
+  --text-primary: #dcefff;
+  --text-secondary: #a2cbe6;
+  --text-muted: #a2cbe6;
+  --text-strong: #dcefff;
+  --accent-red: #ff9d8a;
+  --accent-blue: #57c7ff;
+  --accent-yellow: #ffc247;
+  --accent-green: #6ceb99;
+  --text-on-accent: #101014;
+  --on-blue: #101014;
+  --on-green: #101014;
+  --surface-1: rgba(220, 239, 255, 0.04);
+  --surface-2: rgba(220, 239, 255, 0.08);
+  --surface-3: rgba(220, 239, 255, 0.13);
+
+  /* on a panel */
+  --panel-ink: #dcefff;
+  --panel-edge: #1f456a;
+  --panel-ink-2: #a2cbe6;
+  --panel-accent-red: #ff9d8a;
+  --panel-accent-blue: #57c7ff;
+  --panel-accent-yellow: #ffc247;
+  --panel-accent-green: #6ceb99;
+  --panel-text-on-accent: #101014;
+  --panel-on-blue: #101014;
+  --panel-on-green: #101014;
+  --panel-surface-1: rgba(220, 239, 255, 0.04);
+  --panel-surface-2: rgba(220, 239, 255, 0.08);
+  --panel-surface-3: rgba(220, 239, 255, 0.13);
+  --panel-fill: #0a1524;
+  --panel-line: 1px solid #2d5e86;
+  --panel-shadow: none;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+
+  /* the top */
+  --head-bg: #060c16;
+  --head-ink: #dcefff;
+  --head-line: 1px solid #2d5e86;
+  --head-shadow: none;
+  --nav-bg: #060c16;
+  --nav-ink: #a2cbe6;
+  --nav-line: 1px solid #2d5e86;
+  --tab-on-bg: #57c7ff;
+  --tab-on-ink: #060c16;
+  --tab-on-glow: none;
+  --tab-clip: none;
+  --tab-radius: 0;
+  --tab-height: 40px;
+  --tab-weight: 400;
+  --tab-font: inherit;
+  --tab-case: none;
+  --tab-pad: 18px;
+  --tab-size: 0.875rem;
+  --tab-edge: 1px solid #2d5e86;
+
+  /* what is pressed and typed in */
+  --btn-fill: #ffc247;
+  --btn-ink: #060c16;
+  --btn-line: 1px solid #ffc247;
+  --btn-shadow: none;
+  --btn2-fill: transparent;
+  --btn2-ink: #dcefff;
+  --btn2-line: 1px solid #3f7faf;
+  --btn2-shadow: none;
+  --chip-fill: transparent;
+  --chip-ink: #c6e4f8;
+  --chip-line: 1px solid #2d5e86;
+  --chip-shadow: none;
+  --chip-on-fill: transparent;
+  --chip-on-ink: #6ceb99;
+  --chip-on-line: 1px solid #6ceb99;
+  --chip-on-shadow: none;
+  --field-fill: #060c16;
+  --field-ink: #dcefff;
+  --field-line: 1px solid #57c7ff;
+  --field-shadow: none;
+  --field-hint: #a2cbe6;
+  --input-bg: #060c16;
+  --input-bg-focus: #060c16;
+  --btn-radius: 0;
+  --btn-weight: 700;
+  --btn-case: none;
+  --btn-font: inherit;
+  --chip-radius: 0;
+  --field-radius: 0;
+  --area-radius: 0px;
+  --side-on-bg: #0f2036;
+  --side-on-ink: #57c7ff;
+  --side-radius: 0;
+  --badge-bg: #ffc247;
+  --badge-ink: #060c16;
+  --track: #16304c;
+  --bar: #57c7ff;
+
+  /* what a card is mounted on */
+  --tile-fill: linear-gradient(#57c7ff, #57c7ff) left top / 16px 1px no-repeat, linear-gradient(#57c7ff, #57c7ff) left top / 1px 16px no-repeat, linear-gradient(#57c7ff, #57c7ff) right top / 16px 1px no-repeat, linear-gradient(#57c7ff, #57c7ff) right top / 1px 16px no-repeat, linear-gradient(#57c7ff, #57c7ff) left bottom / 16px 1px no-repeat, linear-gradient(#57c7ff, #57c7ff) left bottom / 1px 16px no-repeat, linear-gradient(#57c7ff, #57c7ff) right bottom / 16px 1px no-repeat, linear-gradient(#57c7ff, #57c7ff) right bottom / 1px 16px no-repeat;
+  --tile-line: 0;
+  --tile-radius: 0;
+  --tile-shadow: none;
+  --tile-pad: 11px;
+  --tile-ink: #dcefff;
+  --tile-ink-2: #a2cbe6;
+
+  /* the mark at the top, in the header's ink */
+  --logo-cover: #dcefff;
+  --logo-spine: #dcefff;
+  --logo-page-left: #060c16;
+  --logo-page-right: #060c16;
+  --logo-ring-stroke: #060c16;
+  --logo-ring-inner: #dcefff;
+  --switch-track-off: #16304c;
+  --switch-knob: #ffffff;
+  --shadow-glow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+/* ---------------------------------------------------------------- Kit manual: Gundam */
+
+:root[data-theme="gundam"],
+[data-look="gundam"] {
+  --font-main: 'IBM Plex Sans Condensed', 'Arial Narrow', Arial, sans-serif;
+  --font-head: 'IBM Plex Sans Condensed', 'Arial Narrow', Arial, sans-serif;
+  --head-weight: 700;
+  --head-case: none;
+  --head-space: 0;
+  --text-weight: 500;
+  --look-size: 1.03;
+
+  --bg-primary: #e3e7eb;
+  --bg-secondary: #ffffff;
+  --bg-glass: #ffffff;
+  --bg-gradient: linear-gradient(#cdd5dc 1px, transparent 1px), linear-gradient(90deg, #cdd5dc 1px, transparent 1px);
+  --ground-size: 24px 24px;
+  --border-glass: #a9b4bf;
+  --border-glass-hover: #131c26;
+  --text-primary: #131c26;
+  --text-secondary: #3f4c5a;
+  --text-muted: #3f4c5a;
+  --text-strong: #131c26;
+  --accent-red: #b22222;
+  --accent-blue: #1b4fb3;
+  --accent-yellow: #7a5600;
+  --accent-green: #1c6b34;
+  --text-on-accent: #ffffff;
+  --on-blue: #ffffff;
+  --on-green: #ffffff;
+  --surface-1: rgba(19, 28, 38, 0.04);
+  --surface-2: rgba(19, 28, 38, 0.08);
+  --surface-3: rgba(19, 28, 38, 0.13);
+
+  /* on a panel */
+  --panel-ink: #131c26;
+  --panel-edge: #a9b4bf;
+  --panel-ink-2: #3f4c5a;
+  --panel-accent-red: #b22222;
+  --panel-accent-blue: #1b4fb3;
+  --panel-accent-yellow: #7a5600;
+  --panel-accent-green: #1c6b34;
+  --panel-text-on-accent: #ffffff;
+  --panel-on-blue: #ffffff;
+  --panel-on-green: #ffffff;
+  --panel-surface-1: rgba(19, 28, 38, 0.04);
+  --panel-surface-2: rgba(19, 28, 38, 0.08);
+  --panel-surface-3: rgba(19, 28, 38, 0.13);
+  --panel-fill: #ffffff;
+  --panel-line: 1.5px solid #131c26;
+  --panel-shadow: none;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+
+  /* the top */
+  --head-bg: #ffffff;
+  --head-ink: #131c26;
+  --head-line: 1.5px solid #131c26;
+  --head-shadow: none;
+  --nav-bg: #ffffff;
+  --nav-ink: #131c26;
+  --nav-line: 1.5px solid #131c26;
+  --tab-on-bg: #1b4fb3;
+  --tab-on-ink: #ffffff;
+  --tab-on-glow: none;
+  --tab-clip: none;
+  --tab-radius: 0;
+  --tab-height: 40px;
+  --tab-weight: 700;
+  --tab-font: inherit;
+  --tab-case: none;
+  --tab-pad: 16px;
+  --tab-size: 1rem;
+  --tab-edge: 1px solid #a9b4bf;
+
+  /* what is pressed and typed in */
+  --btn-fill: #c92a2a;
+  --btn-ink: #ffffff;
+  --btn-line: 1.5px solid #131c26;
+  --btn-shadow: none;
+  --btn2-fill: #ffffff;
+  --btn2-ink: #131c26;
+  --btn2-line: 1.5px solid #131c26;
+  --btn2-shadow: none;
+  --chip-fill: #ffffff;
+  --chip-ink: #131c26;
+  --chip-line: 1.5px solid #131c26;
+  --chip-shadow: none;
+  --chip-on-fill: #f2c018;
+  --chip-on-ink: #131c26;
+  --chip-on-line: 1.5px solid #131c26;
+  --chip-on-shadow: none;
+  --field-fill: #f3f5f7;
+  --field-ink: #131c26;
+  --field-line: 1.5px solid #131c26;
+  --field-shadow: none;
+  --field-hint: #4c5967;
+  --input-bg: #f3f5f7;
+  --input-bg-focus: #f3f5f7;
+  --btn-radius: 0;
+  --btn-weight: 700;
+  --btn-case: none;
+  --btn-font: inherit;
+  --chip-radius: 0;
+  --field-radius: 0;
+  --area-radius: 0px;
+  --side-on-bg: #1b4fb3;
+  --side-on-ink: #ffffff;
+  --side-radius: 0;
+  --badge-bg: #1b4fb3;
+  --badge-ink: #ffffff;
+  --track: #c9d1d8;
+  --bar: #1b4fb3;
+
+  /* what a card is mounted on */
+  --tile-fill: #ffffff;
+  --tile-line: 1.5px solid #131c26;
+  --tile-radius: 0;
+  --tile-shadow: none;
+  --tile-pad: 14px 14px 10px;
+  --tile-ink: #131c26;
+  --tile-ink-2: #3f4c5a;
+
+  /* the mark at the top, in the header's ink */
+  --logo-cover: #131c26;
+  --logo-spine: #131c26;
+  --logo-page-left: #ffffff;
+  --logo-page-right: #ffffff;
+  --logo-ring-stroke: #ffffff;
+  --logo-ring-inner: #131c26;
+  --switch-track-off: #c9d1d8;
+  --switch-knob: #ffffff;
+  --strip-rare: #64748b;
+  --shadow-glow: 0 10px 30px rgba(20, 20, 30, 0.18);
+  color-scheme: light;
+}
+
+/* ---------------------------------------------------------------- Plain light */
+
+:root[data-theme="light"],
+[data-look="light"] {
+  --font-main: Inter, 'Segoe UI', system-ui, sans-serif;
+  --font-head: 'Space Grotesk', Inter, system-ui, sans-serif;
+  --head-weight: 700;
+  --head-case: none;
+  --head-space: 0;
+  --text-weight: 400;
+  --look-size: 0.97;
+
+  --bg-primary: #f6f6f4;
+  --bg-secondary: #ffffff;
+  --bg-glass: #ffffff;
+  --bg-gradient: none;
+  --border-glass: #deddd8;
+  --border-glass-hover: #bdbcb5;
+  --text-primary: #1b1b19;
+  --text-secondary: #5b5b56;
+  --text-muted: #5b5b56;
+  --text-strong: #1b1b19;
+  --accent-red: #b0201a;
+  --accent-blue: var(--tint);
+  --accent-yellow: #7a5200;
+  --accent-green: #1c6b34;
+  --text-on-accent: #ffffff;
+  --on-blue: var(--tint-ink);
+  --on-green: #ffffff;
+  --surface-1: rgba(27, 27, 25, 0.04);
+  --surface-2: rgba(27, 27, 25, 0.08);
+  --surface-3: rgba(27, 27, 25, 0.13);
+
+  /* on a panel */
+  --panel-ink: #1b1b19;
+  --panel-edge: #deddd8;
+  --panel-ink-2: #5b5b56;
+  --panel-accent-red: #b0201a;
+  --panel-accent-blue: var(--tint);
+  --panel-accent-yellow: #7a5200;
+  --panel-accent-green: #1c6b34;
+  --panel-text-on-accent: #ffffff;
+  --panel-on-blue: var(--tint-ink);
+  --panel-on-green: #ffffff;
+  --panel-surface-1: rgba(27, 27, 25, 0.04);
+  --panel-surface-2: rgba(27, 27, 25, 0.08);
+  --panel-surface-3: rgba(27, 27, 25, 0.13);
+  --panel-fill: #ffffff;
+  --panel-line: 1px solid #deddd8;
+  --panel-shadow: none;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 14px;
+
+  /* the top */
+  --head-bg: #ffffff;
+  --head-ink: #1b1b19;
+  --head-line: 0 solid transparent;
+  --head-shadow: none;
+  --nav-bg: #ffffff;
+  --nav-ink: #5b5b56;
+  --nav-line: 1px solid #deddd8;
+  --tab-on-bg: transparent;
+  --tab-on-ink: #1b1b19;
+  --tab-on-glow: inset 0 -2px 0 var(--tint);
+  --tab-clip: none;
+  --tab-radius: 0;
+  --tab-height: 42px;
+  --tab-weight: 600;
+  --tab-font: inherit;
+  --tab-case: none;
+  --tab-pad: 12px;
+  --tab-size: 0.95rem;
+  --tab-edge: 0 solid transparent;
+
+  /* what is pressed and typed in */
+  --btn-fill: var(--tint);
+  --btn-ink: var(--tint-ink);
+  --btn-line: 0 solid transparent;
+  --btn-shadow: none;
+  --btn2-fill: #ffffff;
+  --btn2-ink: #1b1b19;
+  --btn2-line: 1px solid #cfcec8;
+  --btn2-shadow: none;
+  --chip-fill: #ffffff;
+  --chip-ink: #1b1b19;
+  --chip-line: 1px solid #cfcec8;
+  --chip-shadow: none;
+  --chip-on-fill: #1b1b19;
+  --chip-on-ink: #ffffff;
+  --chip-on-line: 1px solid #1b1b19;
+  --chip-on-shadow: none;
+  --field-fill: #f1f0ed;
+  --field-ink: #1b1b19;
+  --field-line: 1px solid #d3d2cc;
+  --field-shadow: none;
+  --field-hint: #5f5f59;
+  --input-bg: #f1f0ed;
+  --input-bg-focus: #f1f0ed;
+  --btn-radius: 10px;
+  --btn-weight: 600;
+  --btn-case: none;
+  --btn-font: inherit;
+  --chip-radius: 8px;
+  --field-radius: 10px;
+  --area-radius: 10px;
+  --side-on-bg: #e7e6e1;
+  --side-on-ink: #1b1b19;
+  --side-radius: 8px;
+  --badge-bg: #1b1b19;
+  --badge-ink: #ffffff;
+  --track: #e2e1dc;
+  --bar: var(--tint);
+
+  /* what a card is mounted on */
+  --tile-fill: none;
+  --tile-line: 0;
+  --tile-radius: 0;
+  --tile-shadow: none;
+  --tile-pad: 0;
+  --tile-ink: #1b1b19;
+  --tile-ink-2: #5b5b56;
+
+  /* the mark at the top, in the header's ink */
+  --logo-cover: #1b1b19;
+  --logo-spine: #1b1b19;
+  --logo-page-left: #ffffff;
+  --logo-page-right: #ffffff;
+  --logo-ring-stroke: #ffffff;
+  --logo-ring-inner: #1b1b19;
+  --switch-track-off: #e2e1dc;
+  --switch-knob: #ffffff;
+  --strip-rare: #64748b;
+  --shadow-glow: 0 10px 30px rgba(20, 20, 30, 0.18);
+  color-scheme: light;
+}
+
+/* ---------------------------------------------------------------- Plain dark */
+
+:root,
+:root[data-theme="dark"],
+[data-look="dark"] {
+  --font-main: Inter, 'Segoe UI', system-ui, sans-serif;
+  --font-head: 'Space Grotesk', Inter, system-ui, sans-serif;
+  --head-weight: 700;
+  --head-case: none;
+  --head-space: 0;
+  --text-weight: 400;
+  --look-size: 0.97;
+
+  --bg-primary: #17181a;
+  --bg-secondary: #1e2022;
+  --bg-glass: #1e2022;
+  --bg-gradient: none;
+  --border-glass: #303336;
+  --border-glass-hover: #4a4e52;
+  --text-primary: #edede9;
+  --text-secondary: #abada9;
+  --text-muted: #abada9;
+  --text-strong: #edede9;
+  --accent-red: #ff9c95;
+  --accent-blue: var(--tint);
+  --accent-yellow: #f1c469;
+  --accent-green: #7fd79b;
+  --text-on-accent: #101014;
+  --on-blue: var(--tint-ink);
+  --on-green: #101014;
+  --surface-1: rgba(237, 237, 233, 0.04);
+  --surface-2: rgba(237, 237, 233, 0.08);
+  --surface-3: rgba(237, 237, 233, 0.13);
+
+  /* on a panel */
+  --panel-ink: #edede9;
+  --panel-edge: #303336;
+  --panel-ink-2: #abada9;
+  --panel-accent-red: #ff9c95;
+  --panel-accent-blue: var(--tint);
+  --panel-accent-yellow: #f1c469;
+  --panel-accent-green: #7fd79b;
+  --panel-text-on-accent: #101014;
+  --panel-on-blue: var(--tint-ink);
+  --panel-on-green: #101014;
+  --panel-surface-1: rgba(237, 237, 233, 0.04);
+  --panel-surface-2: rgba(237, 237, 233, 0.08);
+  --panel-surface-3: rgba(237, 237, 233, 0.13);
+  --panel-fill: #1e2022;
+  --panel-line: 1px solid #34383b;
+  --panel-shadow: none;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 14px;
+
+  /* the top */
+  --head-bg: #1e2022;
+  --head-ink: #edede9;
+  --head-line: 0 solid transparent;
+  --head-shadow: none;
+  --nav-bg: #1e2022;
+  --nav-ink: #abada9;
+  --nav-line: 1px solid #303336;
+  --tab-on-bg: transparent;
+  --tab-on-ink: #edede9;
+  --tab-on-glow: inset 0 -2px 0 var(--tint);
+  --tab-clip: none;
+  --tab-radius: 0;
+  --tab-height: 42px;
+  --tab-weight: 600;
+  --tab-font: inherit;
+  --tab-case: none;
+  --tab-pad: 12px;
+  --tab-size: 0.95rem;
+  --tab-edge: 0 solid transparent;
+
+  /* what is pressed and typed in */
+  --btn-fill: var(--tint);
+  --btn-ink: var(--tint-ink);
+  --btn-line: 0 solid transparent;
+  --btn-shadow: none;
+  --btn2-fill: #26292b;
+  --btn2-ink: #edede9;
+  --btn2-line: 1px solid #43474b;
+  --btn2-shadow: none;
+  --chip-fill: #26292b;
+  --chip-ink: #edede9;
+  --chip-line: 1px solid #43474b;
+  --chip-shadow: none;
+  --chip-on-fill: #edede9;
+  --chip-on-ink: #17181a;
+  --chip-on-line: 1px solid #edede9;
+  --chip-on-shadow: none;
+  --field-fill: #2a2d30;
+  --field-ink: #edede9;
+  --field-line: 1px solid #43474b;
+  --field-shadow: none;
+  --field-hint: #b0b2ae;
+  --input-bg: #2a2d30;
+  --input-bg-focus: #2a2d30;
+  --btn-radius: 10px;
+  --btn-weight: 700;
+  --btn-case: none;
+  --btn-font: inherit;
+  --chip-radius: 8px;
+  --field-radius: 10px;
+  --area-radius: 10px;
+  --side-on-bg: #303437;
+  --side-on-ink: #edede9;
+  --side-radius: 8px;
+  --badge-bg: #edede9;
+  --badge-ink: #17181a;
+  --track: #3a3e42;
+  --bar: var(--tint);
+
+  /* what a card is mounted on */
+  --tile-fill: none;
+  --tile-line: 0;
+  --tile-radius: 0;
+  --tile-shadow: none;
+  --tile-pad: 0;
+  --tile-ink: #edede9;
+  --tile-ink-2: #abada9;
+
+  /* the mark at the top, in the header's ink */
+  --logo-cover: #edede9;
+  --logo-spine: #edede9;
+  --logo-page-left: #1e2022;
+  --logo-page-right: #1e2022;
+  --logo-ring-stroke: #1e2022;
+  --logo-ring-inner: #edede9;
+  --switch-track-off: #3a3e42;
+  --switch-knob: #ffffff;
+  --shadow-glow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+/* ---------------------------------------------------------------- LCARS */
+
+:root[data-theme="lcars"],
+[data-look="lcars"] {
+  --font-main: Antonio, 'Arial Narrow', sans-serif;
+  --font-head: Antonio, 'Arial Narrow', sans-serif;
+  --head-weight: 700;
+  --head-case: uppercase;
+  --head-space: 0;
+  --text-weight: 500;
+  --look-size: 1.08;
+
+  --bg-primary: #000000;
+  --bg-secondary: #0d0d16;
+  --bg-glass: #0d0d16;
+  --bg-gradient: none;
+  --border-glass: #333355;
+  --border-glass-hover: #ff9900;
+  --text-primary: #ffd9a8;
+  --text-secondary: #cfc3f5;
+  --text-muted: #cfc3f5;
+  --text-strong: #ffd9a8;
+  --accent-red: #ff9c8a;
+  --accent-blue: #ff9900;
+  --accent-yellow: #ffcc66;
+  --accent-green: #99ffcc;
+  --text-on-accent: #101014;
+  --on-blue: #101014;
+  --on-green: #101014;
+  --surface-1: rgba(255, 217, 168, 0.04);
+  --surface-2: rgba(255, 217, 168, 0.08);
+  --surface-3: rgba(255, 217, 168, 0.13);
+
+  /* on a panel */
+  --panel-ink: #ffd9a8;
+  --panel-edge: #333355;
+  --panel-ink-2: #cfc3f5;
+  --panel-accent-red: #ff9c8a;
+  --panel-accent-blue: #ff9900;
+  --panel-accent-yellow: #ffcc66;
+  --panel-accent-green: #99ffcc;
+  --panel-text-on-accent: #101014;
+  --panel-on-blue: #101014;
+  --panel-on-green: #101014;
+  --panel-surface-1: rgba(255, 217, 168, 0.04);
+  --panel-surface-2: rgba(255, 217, 168, 0.08);
+  --panel-surface-3: rgba(255, 217, 168, 0.13);
+  --panel-fill: #0d0d16;
+  --panel-line: 2px solid #333355;
+  --panel-shadow: none;
+  --radius-sm: 12px;
+  --radius-md: 20px;
+  --radius-lg: 20px;
+
+  /* the top */
+  --head-bg: #000000;
+  --head-ink: #ff9900;
+  --head-line: 0 solid transparent;
+  --head-shadow: none;
+  --nav-bg: #cc99cc;
+  --nav-ink: #000000;
+  --nav-line: 0 solid transparent;
+  --tab-on-bg: #ffcc66;
+  --tab-on-ink: #000000;
+  --tab-on-glow: none;
+  --tab-clip: none;
+  --tab-radius: 0;
+  --tab-height: 42px;
+  --tab-weight: 700;
+  --tab-font: inherit;
+  --tab-case: uppercase;
+  --tab-pad: 16px;
+  --tab-size: 1.125rem;
+  --tab-edge: 0 solid transparent;
+
+  /* what is pressed and typed in */
+  --btn-fill: #ff9900;
+  --btn-ink: #000000;
+  --btn-line: 0 solid transparent;
+  --btn-shadow: none;
+  --btn2-fill: #9999ff;
+  --btn2-ink: #000000;
+  --btn2-line: 0 solid transparent;
+  --btn2-shadow: none;
+  --chip-fill: #333355;
+  --chip-ink: #e6dfff;
+  --chip-line: 0 solid transparent;
+  --chip-shadow: none;
+  --chip-on-fill: #ffcc66;
+  --chip-on-ink: #000000;
+  --chip-on-line: 0 solid transparent;
+  --chip-on-shadow: none;
+  --field-fill: #1a1a2e;
+  --field-ink: #ffd9a8;
+  --field-line: 0 solid transparent;
+  --field-shadow: none;
+  --field-hint: #cfc3f5;
+  --input-bg: #1a1a2e;
+  --input-bg-focus: #1a1a2e;
+  --btn-radius: 999px;
+  --btn-weight: 700;
+  --btn-case: uppercase;
+  --btn-font: inherit;
+  --chip-radius: 999px;
+  --field-radius: 999px;
+  --area-radius: 14px;
+  --side-on-bg: #cc99cc;
+  --side-on-ink: #000000;
+  --side-radius: 999px;
+  --badge-bg: #9999ff;
+  --badge-ink: #000000;
+  --track: #333355;
+  --bar: #ff9900;
+
+  /* what a card is mounted on */
+  --tile-fill: none;
+  --tile-line: 0;
+  --tile-radius: 0;
+  --tile-shadow: none;
+  --tile-pad: 0;
+  --tile-ink: #ffd9a8;
+  --tile-ink-2: #cfc3f5;
+
+  /* the mark at the top, in the header's ink */
+  --logo-cover: #ff9900;
+  --logo-spine: #ff9900;
+  --logo-page-left: #000000;
+  --logo-page-right: #000000;
+  --logo-ring-stroke: #000000;
+  --logo-ring-inner: #ff9900;
+  --switch-track-off: #333355;
+  --switch-knob: #ffffff;
+  --shadow-glow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+/* ------------------------------------------------------------ the plain looks' touch of the game */
+
+:root { --tint: #edede9; --tint-ink: #17181a; }
+:root[data-theme="light"], [data-look="light"] { --tint: #1b1b19; --tint-ink: #ffffff; }
+:root[data-theme="light"][data-tint="pokemon"] { --tint: #c4122f; --tint-ink: #ffffff; }
+:root[data-theme="light"][data-tint="mtg"] { --tint: #8c5a1e; --tint-ink: #ffffff; }
+:root[data-theme="light"][data-tint="lorcana"] { --tint: #5b3fa8; --tint-ink: #ffffff; }
+:root[data-theme="light"][data-tint="riftbound"] { --tint: #0f6b70; --tint-ink: #ffffff; }
+:root[data-theme="light"][data-tint="yugioh"] { --tint: #1b2c6b; --tint-ink: #ffffff; }
+:root[data-theme="light"][data-tint="onepiece"] { --tint: #17628f; --tint-ink: #ffffff; }
+:root[data-theme="light"][data-tint="digimon"] { --tint: #1f4fbf; --tint-ink: #ffffff; }
+:root[data-theme="light"][data-tint="fab"] { --tint: #8a1a20; --tint-ink: #ffffff; }
+:root[data-theme="light"][data-tint="swu"] { --tint: #1a5f8a; --tint-ink: #ffffff; }
+:root[data-theme="light"][data-tint="gundam"] { --tint: #1b4fb3; --tint-ink: #ffffff; }
+:root[data-theme="light"][data-tint="custom"] { --tint: #3d4654; --tint-ink: #ffffff; }
+:root[data-theme="dark"], [data-look="dark"] { --tint: #edede9; --tint-ink: #17181a; }
+:root[data-theme="dark"][data-tint="pokemon"] { --tint: #ff6b7e; --tint-ink: #17181a; }
+:root[data-theme="dark"][data-tint="mtg"] { --tint: #e0b15a; --tint-ink: #17181a; }
+:root[data-theme="dark"][data-tint="lorcana"] { --tint: #bba3ff; --tint-ink: #17181a; }
+:root[data-theme="dark"][data-tint="riftbound"] { --tint: #5fd0cb; --tint-ink: #17181a; }
+:root[data-theme="dark"][data-tint="yugioh"] { --tint: #9db2ff; --tint-ink: #17181a; }
+:root[data-theme="dark"][data-tint="onepiece"] { --tint: #6fbfea; --tint-ink: #17181a; }
+:root[data-theme="dark"][data-tint="digimon"] { --tint: #8fb4ff; --tint-ink: #17181a; }
+:root[data-theme="dark"][data-tint="fab"] { --tint: #ff8a80; --tint-ink: #17181a; }
+:root[data-theme="dark"][data-tint="swu"] { --tint: #57c7ff; --tint-ink: #17181a; }
+:root[data-theme="dark"][data-tint="gundam"] { --tint: #8fb0ff; --tint-ink: #17181a; }
+:root[data-theme="dark"][data-tint="custom"] { --tint: #b4bfce; --tint-ink: #17181a; }

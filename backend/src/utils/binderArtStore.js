@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const db = require('../db');
+const { artworkInTrash, onArtworkGone } = require('./thingTrash');
 const { Refusal } = require('./route');
 
 // Binder artwork files, kept beside the database like card art so they ride the
@@ -127,14 +128,16 @@ async function layersForLocation(locationId, ownerId) {
   return rows.map(presentLayer);
 }
 
-// Drop an artwork no layer uses any more, row and file.
+// Drop an artwork no layer uses any more, on a page or in the trash: row and file.
 async function dropIfUnused(userId, artworkId) {
   if (!artworkId) return;
   const used = await db.get(`SELECT 1 FROM binder_art_layers WHERE artwork_id = ? LIMIT 1`, [artworkId]);
-  if (used) return;
+  if (used || await artworkInTrash(artworkId)) return;
   await db.run(`DELETE FROM binder_artwork WHERE id = ? AND user_id = ?`, [artworkId, userId]);
   remove(userId, artworkId);
 }
+
+onArtworkGone(dropIfUnused);
 
 module.exports = {
   prepare, write, resolve, remove, removeUser, presentLayer, layersForLocation, dropIfUnused,

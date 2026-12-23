@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchJson } from '../../utils/request';
 import { loadCollectionPages } from '../../utils/collectionPages';
+import { waiting } from '../../utils/waiting';
 import { askAgain } from '../../utils/finder';
 import { openOffline } from '../../utils/finderOffline';
 
@@ -48,16 +49,16 @@ export const askServer = async (url, signal) => (await fetchJson(url, { signal }
 
 // The user's own cards while the server cannot be reached: the pages of the collection
 // CopyList loads, which the service worker keeps. Read once, opened once per game,
-// and all again after each time offline.
+// and all again after a change made meanwhile (utils/waiting.js) or a time offline.
 const COLLECTION = '/api/collection?list_type=collection&fields=grid';
 export function useOwnCards(offline) {
   const kept = useRef(null);
   useEffect(() => { if (!offline) kept.current = null; }, [offline]);
   return useCallback(async (game) => {
-    if (!kept.current) {
+    if (!kept.current || kept.current.version !== waiting.getVersion()) {
       const named = (url) => fetchJson(url).then(r => r.data, () => null);
       const read = Promise.all([loadCollectionPages(COLLECTION), named('/api/locations'), named('/api/tags')]);
-      kept.current = { read, games: new Map() };
+      kept.current = { read, games: new Map(), version: waiting.getVersion() };
       read.catch(() => { kept.current = null; });
     }
     const { read, games } = kept.current;

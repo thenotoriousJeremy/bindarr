@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSensor, useSensors, MouseSensor } from '@dnd-kit/core';
-import { undoToast, placementUndo } from '../../utils/undo';
+import { trashUndo, undoToast, placementUndo } from '../../utils/undo';
 import { failureText } from '../../utils/apiError';
 import { fetchJson, sendJson } from '../../utils/request';
 import { useT } from '../../utils/i18n';
@@ -28,7 +28,7 @@ export default function useCardMoves({
       if (data?.container_full) { showToast(t('apiError.compartmentFull')); return; }
       showToast(t('loc.cardMoved'));
       await refreshCards({ compartments: [from, compartmentId], entries: [entryId] });
-    } catch (err) { showToast(failureText(t, err, 'loc.errMove')); }
+    } catch (err) { showToast(failureText(t, err, 'loc.errMove'), { error: true }); }
   };
 
   // --- Manual tap-to-place (Arrange) ---
@@ -69,7 +69,7 @@ export default function useCardMoves({
         fetchLocations(),
       ]);
       notifyChanged();
-    } catch (err) { showToast(failureText(t, err, 'loc.errPlace')); }
+    } catch (err) { showToast(failureText(t, err, 'loc.errPlace'), { error: true }); }
   };
 
   // --- Drag-and-drop filing ---
@@ -101,7 +101,7 @@ export default function useCardMoves({
       setPickedEntryId(null);
       await Promise.all([refreshCards({ compartments: [card?.compartment_id], entries: [entryId] }), fetchLocations()]);
       notifyChanged();
-    } catch (err) { showToast(failureText(t, err, 'loc.errPlace')); }
+    } catch (err) { showToast(failureText(t, err, 'loc.errPlace'), { error: true }); }
   };
 
   const handleDragEnd = ({ active, over }) => {
@@ -122,17 +122,16 @@ export default function useCardMoves({
       showToast(t('loc.lockedDeleteCards'));
       return;
     }
-    if (!window.confirm(t('loc.confirmRemoveCard'))) return;
     const from = allCards.find(c => c.entry_id === entryId)?.compartment_id;
     try {
       const { data } = await fetchJson(`/api/collection/${entryId}`, { method: 'DELETE' });
-      showToast(t('loc.cardRemoved'), undoToast(data?.trash_batch && { kind: 'trash', batch: data.trash_batch }, {
+      showToast(t('loc.cardRemoved'), undoToast(trashUndo(data), {
         showToast, t, onDone: async () => { await refreshAll(); notifyChanged(); }
       }));
       await Promise.all([refreshCards({ compartments: [from], entries: [entryId] }), fetchLocations()]);
       notifyChanged();
     } catch (err) {
-      showToast(failureText(t, err, 'loc.errRemoveCard'));
+      showToast(failureText(t, err, 'loc.errRemoveCard'), { error: true });
     }
   };
 

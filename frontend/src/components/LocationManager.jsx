@@ -183,7 +183,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
     gameDraft, setGameDraft, openContainerSettings, saveContainerSettings,
   } = useContainerSettings({
     selectedLoc, isBinderType, compartments, showToast, fetchCompartments, fetchLocations,
-    handleUpdateLocationFields, startResort,
+    handleUpdateLocationFields, startResort, refreshAll, notifyChanged,
   });
 
   useContainerRouting({

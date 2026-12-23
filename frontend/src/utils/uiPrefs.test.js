@@ -9,6 +9,8 @@ globalThis.localStorage = {
   removeItem: (k) => store.delete(k),
   clear: () => store.clear(),
 };
+globalThis.window = { location: { pathname: '/', search: '' } };
+globalThis.document = { documentElement: { setAttribute() {}, removeAttribute() {} } };
 // The store-distributed app, which leaves Riftbound out of GAMES.
 globalThis.Capacitor = { isNativePlatform: () => true };
 
@@ -22,15 +24,23 @@ const list = (key) => JSON.parse(store.get(key));
 
 beforeEach(() => store.clear());
 
+test('the look follows the account, and a theme from before 2.0 is offered to it', () => {
+  store.set('theme', 'light');
+  const { look } = applyUiPrefs(ash({ currency: 'EUR' })).push;
+  assert.deepEqual([look.mode, look.plain], ['plain', 'light']);
+  const theirs = { mode: 'one', plain: 'device', one: 'swu', games: {} };
+  assert.equal(applyUiPrefs(ash({ look: theirs, currency: 'EUR' })).push, null);
+  assert.deepEqual(storedPrefs(['look']), { look: theirs });
+});
+
 test('the account\'s choices win, and applying them again changes nothing', () => {
   store.set('bindarr_currency', 'GBP');
-  store.set('theme', 'light');
   const user = ash({ hidden_games: ['mtg'], shown_games: ['onepiece'], default_game: 'onepiece', currency: 'EUR' });
   assert.deepEqual(applyUiPrefs(user), { gamesChanged: true, currencyChanged: true, push: null });
   assert.equal(getCurrency(), 'EUR');
   assert.equal(defaultGame(), 'onepiece');
   assert.ok(!enabledGames().includes('mtg') && enabledGames().includes('onepiece'));
-  assert.equal(store.get('theme'), 'light');
+  assert.equal(store.has('look'), false, 'nobody chose one');
   assert.deepEqual(applyUiPrefs(user), { gamesChanged: false, currencyChanged: false, push: null });
 });
 

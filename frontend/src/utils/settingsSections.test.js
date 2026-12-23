@@ -12,10 +12,10 @@ let renderer;
 before(async () => { renderer = await startRenderer(); });
 after(async () => { await renderer?.close(); });
 
-test('preferences come first, with and without a server', () => {
+test('the look comes first, with and without a server', () => {
   for (const deviceMode of [false, true]) {
     const ids = sectionIds(deviceMode);
-    assert.equal(ids[0], 'preferences');
+    assert.equal(ids[0], 'look');
     for (const id of ids) assert.ok(en[SECTION_TITLES[id]], `a title for ${id}`);
   }
   const device = sectionIds(true);
@@ -26,6 +26,9 @@ test('a hash names a section only if the page has it', () => {
   assert.equal(sectionFromHash('#backup', sectionIds(false)), 'backup');
   assert.equal(sectionFromHash('#password', sectionIds(true)), null);
   assert.equal(sectionFromHash('', sectionIds(false)), null);
+  // Addresses from before 2.0.
+  assert.equal(sectionFromHash('#preferences', sectionIds(false)), 'look');
+  assert.equal(sectionFromHash('#valuation', sectionIds(true)), 'prices');
 });
 
 test('the current section is the last to pass the line, or the last at the end', () => {
@@ -43,7 +46,7 @@ test('Settings links to each section, in the order it draws them', async () => {
   const ids = sectionIds(false);
   assert.deepEqual([...html.matchAll(/<a href="#([a-z]+)"/g)].map(m => m[1]), ids);
   assert.deepEqual([...html.matchAll(/data-section="([a-z]+)"/g)].map(m => m[1]), ids);
-  assert.match(html, /<a href="#preferences" aria-current="location"/);
+  assert.match(html, /<a href="#look" aria-current="location"/);
   assert.match(html, /<nav[^>]*aria-label="Sections"/);
 });
 
@@ -63,7 +66,7 @@ test('no text in Settings is set smaller than 12px', () => {
 
 test('a share link gives way to its Copy button on a narrow screen', async () => {
   const { default: Sharing } = await renderer.load('/src/components/settings/SharingSection.jsx');
-  const html = renderer.render(Sharing, { user: { id: 1, share_enabled: 1, share_token: 'abc' }, onUpdateUser() {}, showToast() {}, origin: 'https://cards.example', theme: 'dark' });
+  const html = renderer.render(Sharing, { user: { id: 1, share_enabled: 1, share_token: 'abc' }, onUpdateUser() {}, showToast() {}, origin: 'https://cards.example' });
   const links = html.match(/<input type="text"[^>]*>/g);
   assert.equal(links.length, 3);
   for (const input of links) assert.match(input, /min-width:0/, 'or the page is wider than a phone');

@@ -28,7 +28,7 @@ export function ShelfState({ friend, shown, error, refetch, showToast }) {
     );
   }
   const again = async () => {
-    try { await sendJson(`/api/friends/people/${friend.id}/call`, 'POST'); } catch (err) { showToast(apiErrorText(t, err.body, 'friends.errAction')); }
+    try { await sendJson(`/api/friends/people/${friend.id}/call`, 'POST'); } catch (err) { showToast(apiErrorText(t, err.body, 'friends.errAction'), { error: true }); }
     refetch();
   };
   return (

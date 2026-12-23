@@ -1,10 +1,11 @@
 // The display preferences that follow the account (users.ui_prefs): which games
-// are shown, the game views open on, the display currency, and the tabs left off
-// the menu. Theme, language and the scanner's settings stay on each device. The
+// are shown, the game views open on, the display currency, the look, and the tabs left
+// off the menu. Language, text size and the scanner's settings stay on each device. The
 // SPA's utils/uiPrefs.js is the other half; the column is NULL until a member has
 // chosen something.
 const { isGame } = require('./games');
 const TABS = require('../../../shared/tabs.json');
+const LOOKS = require('../../../shared/looks.json');
 
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY'];
 
@@ -19,11 +20,22 @@ const listOf = (known) => (v) => (Array.isArray(v) && v.length <= 100 && v.every
   ? [...new Set(v)]
   : null);
 
+// How the app looks (the SPA's utils/look.js): like the game, plain, or one look for
+// everything, and the look of a game that does not have its own.
+function lookOf(v) {
+  if (!isPlainObject(v) || !['game', 'plain', 'one'].includes(v.mode)) return null;
+  const { mode, plain = 'device', one = 'lcars', games = {} } = v;
+  if (!['device', 'light', 'dark'].includes(plain) || !LOOKS.includes(one) || !isPlainObject(games)) return null;
+  if (!Object.entries(games).every(([game, look]) => isGame(game) && LOOKS.includes(look))) return null;
+  return { mode, plain, one, games };
+}
+
 // Each key's check: the value to store, or null when it is not allowed.
 const FIELDS = {
   ...Object.fromEntries(Object.entries(LISTS).map(([key, known]) => [key, listOf(known)])),
   default_game: (v) => (typeof v === 'string' && isGame(v) ? v : null),
   currency: (v) => (CURRENCIES.includes(v) ? v : null),
+  look: lookOf,
 };
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);

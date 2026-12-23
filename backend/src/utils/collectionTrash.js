@@ -431,4 +431,4 @@ async function purgeExpiredTrash(days = TRASH_DAYS) {
   return result.changes;
 }
 
-module.exports = { TRASH_DAYS, trashEntries, placementFor, restoreBatch, listTrash, emptyTrash, purgeExpiredTrash, dependentTables };
+module.exports = { TRASH_DAYS, clearDanglingReferences, referencesOf, trashEntries, placementFor, restoreBatch, listTrash, emptyTrash, purgeExpiredTrash, dependentTables };

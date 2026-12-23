@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiErrorText } from '../../utils/apiError';
-import { isOffline } from '../../utils/offline';
 import { sameCard } from '../../utils/copyForm';
 import { LatestRequest, isAbortError, sendJson } from '../../utils/request';
 import { useStableCallback } from '../../utils/useStableCallback';
@@ -26,8 +25,6 @@ export function useCopies(card, { onChanged, onClose, showToast }) {
 
   const read = async (wanted) => {
     if (!wanted.length) { setRows(null); return; }
-    // What the page behind knows of them, which is all there is without a connection.
-    if (isOffline()) { setRows(card.copies || [card]); return; }
     const req = asked.current.begin();
     try {
       const { data } = await sendJson('/api/collection/lookup', 'POST', { entry_ids: wanted }, { signal: req.signal });
@@ -46,7 +43,8 @@ export function useCopies(card, { onChanged, onClose, showToast }) {
     } catch (err) {
       if (isAbortError(err) || !req.isLatest()) return;
       console.error(err);
-      setRows(now => now || []);
+      // What the page behind knows of them.
+      setRows(now => now || card.copies || []);
     }
   };
   useEffect(() => {
@@ -74,7 +72,7 @@ export function useCopies(card, { onChanged, onClose, showToast }) {
       return true;
     } catch (err) {
       console.error(err);
-      showToast(err.body ? apiErrorText(t, err.body, failure) : t('common.errBackend'));
+      showToast(err.body ? apiErrorText(t, err.body, failure) : t('common.errBackend'), { error: true });
       return false;
     } finally {
       setBusy(false);

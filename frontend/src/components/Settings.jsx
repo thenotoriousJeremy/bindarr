@@ -5,13 +5,14 @@ import { fetchJson } from '../utils/request';
 import { isDeviceMode } from '../apiBase';
 import InstanceSettings from './InstanceSettings';
 import NotificationSettings from './NotificationSettings';
-import ValuationSettings from './ValuationSettings';
 import DeviceSection from './settings/DeviceSection';
 import SharingSection from './settings/SharingSection';
 import PasswordSection from './settings/PasswordSection';
 import KeysSection from './settings/KeysSection';
 import BackupSection from './settings/BackupSection';
-import PreferencesSection from './settings/PreferencesSection';
+import LookSection from './settings/LookSection';
+import GamesSection from './settings/GamesSection';
+import PricesSection from './settings/PricesSection';
 import SectionNav from './settings/SectionNav';
 import { sectionIds } from './settings/sections';
 import { useSectionNav } from './settings/useSectionNav';
@@ -33,9 +34,7 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
 
   // Sharing and the API key both write links to this server.
   const [publicBaseUrl, setPublicBaseUrl] = useState('');
-  // Picked in Preferences, carried by the share links.
-  const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'dark');
-  // Picked in Preferences. Other sections read them while drawing, so a change has to
+  // Picked in Games and in Prices. Other sections read them while drawing, so a change has to
   // redraw the page.
   useShownGames();
 
@@ -55,14 +54,11 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
 
   // Drawn in the order sectionIds gives.
   const sections = {
-    preferences: (
-      <PreferencesSection user={user} onUpdateUser={onUpdateUser} showToast={showToast} deviceMode={deviceMode}
-        theme={theme} setTheme={setTheme} />
-    ),
-    sharing: <SharingSection active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={onUpdateUser} showToast={showToast} origin={origin} theme={theme} />,
+    look: <LookSection user={user} onUpdateUser={onUpdateUser} showToast={showToast} />,
+    games: <GamesSection user={user} onUpdateUser={onUpdateUser} showToast={showToast} />,
+    prices: <PricesSection user={user} onUpdateUser={onUpdateUser} showToast={showToast} onChanged={dataChanged} />,
+    sharing: <SharingSection active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={onUpdateUser} showToast={showToast} origin={origin} />,
     backup: <BackupSection showToast={showToast} onDataChanged={onDataChanged} />,
-    // Valuation: how copies are valued, saved on the account.
-    valuation: <ValuationSettings user={user} onUpdateUser={onUpdateUser} showToast={showToast} onChanged={dataChanged} />,
     // Sent by a server; a phone-only install has none to send them.
     notifications: <NotificationSettings isAdmin={user?.role === 'admin'} showToast={showToast} />,
     password: <PasswordSection showToast={showToast} />,
@@ -78,11 +74,7 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
 
   return (
     <div ref={pageRef} className="settings-page" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      {/* Title Panel */}
-      <div className="glass-panel">
-        <h2 style={{ fontSize: '1.25rem', color: 'var(--text-strong)' }}>{t('settings.title')}</h2>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{t(deviceMode ? 'settings.subtitleDevice' : 'settings.subtitle')}</p>
-      </div>
+      <h2>{t('settings.title')}</h2>
 
       <div className="settings-layout">
         <SectionNav sections={present} current={current} onJump={goTo} />

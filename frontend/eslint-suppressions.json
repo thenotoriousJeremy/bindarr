@@ -41,7 +41,7 @@
   },
   "src/components/Notes.jsx": {
     "no-restricted-syntax": {
-      "count": 5
+      "count": 3
     }
   },
   "src/components/PrintingPicker.jsx": {
@@ -56,7 +56,7 @@
   },
   "src/components/SetupWizard.jsx": {
     "no-restricted-syntax": {
-      "count": 10
+      "count": 9
     }
   },
   "src/components/SharedCollection.jsx": {
@@ -71,7 +71,7 @@
   },
   "src/components/TagManager.jsx": {
     "no-restricted-syntax": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/UnpublishedSetsNotice.jsx": {

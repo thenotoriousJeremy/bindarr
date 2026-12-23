@@ -17,7 +17,7 @@ const PANEL = { borderLeft: '3px solid var(--accent-yellow)', display: 'flex', f
 const HINT = { color: 'var(--text-secondary)', fontSize: '0.8rem', margin: 0, lineHeight: 1.45 };
 const ROW = { display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' };
 const BTN = { display: 'flex', alignItems: 'center', gap: '0.4rem', height: '34px' };
-const STAT = { background: 'rgba(0, 0, 0, 0.18)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-sm)', padding: '0.5rem 0.75rem', minWidth: '9rem' };
+const STAT = { background: 'var(--surface-2)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-sm)', padding: '0.5rem 0.75rem', minWidth: '9rem' };
 
 const providerName = (t, p) => t(`migration.provider.${p}`);
 
@@ -203,38 +203,35 @@ export default function PokemonMigrationBanner({ showToast, onProviderChanged })
       setReport(data);
       setResult(null);
     } catch (err) {
-      showToast(failureText(t, err, 'migration.errPreview'));
+      showToast(failureText(t, err, 'migration.errPreview'), { error: true });
     } finally {
       setBusy(null);
     }
   };
 
   const apply = async () => {
-    const target = providerName(t, report.target_provider);
-    if (!window.confirm(t('migration.confirm', { count: report.counts.migratable, target }))) return;
     setBusy('apply');
     try {
       const { data } = await sendJson(`${API}/apply`, 'POST', { plan_id: report.plan_id });
       setResult(data);
       setReport(null);
-      if (data.run) showToast(t('migration.done', { count: data.run.summary?.ids || 0, file: data.run.backup_file || '' }));
+      if (data.run) showToast(t('migration.done', { count: data.run.summary?.ids || 0, file: data.run.backup_file || '' }), { onAction: () => revert(data.run) });
       await reload();
       onProviderChanged?.();
     } catch (err) {
-      showToast(failureText(t, err, 'migration.errApply'));
+      showToast(failureText(t, err, 'migration.errApply'), { error: true });
     } finally {
       setBusy(null);
     }
   };
 
   const revert = async (run) => {
-    if (!window.confirm(t('migration.confirmUndo', { date: new Date(`${run.applied_at}Z`).toLocaleString(locale) }))) return;
     setBusy('revert');
     try {
       await sendJson(`${API}/revert`, 'POST', { run_id: run.id });
       showToast(t('migration.undone'));
     } catch (err) {
-      showToast(failureText(t, err, 'migration.errUndo'));
+      showToast(failureText(t, err, 'migration.errUndo'), { error: true });
     }
     // Refused or not, the report on screen is about cards that may have moved.
     setResult(null);

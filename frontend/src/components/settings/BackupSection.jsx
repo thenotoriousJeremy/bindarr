@@ -17,13 +17,13 @@ export default function BackupSection({ showToast, onDataChanged }) {
       // eslint-disable-next-line no-restricted-syntax -- a file to save, not JSON to read
       const response = await fetch('/api/backup');
       if (!response.ok) {
-        showToast(t('settings.errExport'));
+        showToast(t('settings.errExport'), { error: true });
         return;
       }
       await saveFile(await response.blob(), `bindarr_backup_${new Date().toISOString().slice(0, 10)}.json`);
     } catch (err) {
       console.error(err);
-      showToast(t('settings.errExportGeneric'));
+      showToast(t('settings.errExportGeneric'), { error: true });
     }
   };
 
@@ -41,7 +41,7 @@ export default function BackupSection({ showToast, onDataChanged }) {
     try {
       backup = fullBackup(await readFileText(file));
     } catch {
-      showToast(t('settings.errReadFile'));
+      showToast(t('settings.errReadFile'), { error: true });
       return;
     }
     if (backup) await restoreBackup(backup, file.name, { t, showToast, done: dataChanged });
@@ -54,7 +54,7 @@ export default function BackupSection({ showToast, onDataChanged }) {
       // eslint-disable-next-line no-restricted-syntax -- a file to save, not JSON to read
       const response = await fetch(`/api/export?format=${format}${app ? `&ecosystem=${encodeURIComponent(app)}` : ''}`);
       if (!response.ok) {
-        showToast(t('settings.errExport'));
+        showToast(t('settings.errExport'), { error: true });
         return;
       }
       const blob = await response.blob();
@@ -66,7 +66,7 @@ export default function BackupSection({ showToast, onDataChanged }) {
       await saveFile(blob, app ? `bindarr_collection_${app}.csv` : `bindarr_collection.${format === 'json' ? 'json' : 'csv'}`);
     } catch (err) {
       console.error(err);
-      showToast(t('settings.errExportGeneric'));
+      showToast(t('settings.errExportGeneric'), { error: true });
     }
   };
 
@@ -74,11 +74,11 @@ export default function BackupSection({ showToast, onDataChanged }) {
     <>
       <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderBottom: '1px solid var(--border-glass)', paddingBottom: '0.75rem' }}>
-          <Database size={20} style={{ color: 'var(--accent-red)' }} />
+          <Database size={20} style={{ color: 'var(--accent-blue)' }} />
           <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem' }}>{t('settings.backupTitle')}</h3>
         </div>
 
-        <div style={{ background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--border-glass)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
+        <div style={{ background: 'var(--surface-1)', border: '1px solid var(--border-glass)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
           {t('settings.backupHint')} {t('settings.fullBackupHint')}
         </div>
 

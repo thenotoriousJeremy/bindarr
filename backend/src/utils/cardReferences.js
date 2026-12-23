@@ -42,6 +42,7 @@ const CARD_ID_COLUMNS = {
 };
 const CARD_JSON_COLUMNS = {
   collection_trash: ['row_json', 'links_json'],
+  trash_items: ['rows_json'],
   collection_events: ['changes'],
   user_transfer_items: ['item_snapshot'],
   historical_trade_items: ['item_snapshot'],
@@ -52,13 +53,14 @@ const CARD_JSON_COLUMNS = {
   saved_views: ['config'],
 };
 // Columns that name cards, or look as if they might, and hold nothing of a user's:
-// what only describes a card, and caches that are fetched again.
+// what only describes a card, caches that are fetched again, and what a client was once told.
 const NOT_REFERENCES = {
   price_history: ['card_id'],
   tcgplayer_product: ['card_id'],
   custom_cards: ['card_id'],
   set_listings: ['card_ids'],
   tcgcsv_cache: ['results_json'],
+  sent_changes: ['answer_json'],
 };
 const quoteName = (name) => `"${String(name).replace(/"/g, '""')}"`;
 // Bound parameters per statement: under the 999 older SQLite allows.

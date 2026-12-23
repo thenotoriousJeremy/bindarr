@@ -314,9 +314,9 @@ export default function DeckList({
                           letterSpacing: '0.05em',
                           padding: '0.1rem 0.45rem',
                           borderRadius: '4px',
-                          background: isMtg ? 'rgba(239,68,68,0.15)' : 'rgba(234,179,8,0.15)',
-                          color: isMtg ? 'var(--accent-red)' : 'var(--accent-yellow)',
-                          border: isMtg ? '1px solid rgba(239,68,68,0.3)' : '1px solid rgba(234,179,8,0.3)',
+                          background: 'var(--surface-2)',
+                          color: 'var(--text-primary)',
+                          border: '1px solid var(--border-glass)',
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '3px'
@@ -388,7 +388,7 @@ export default function DeckList({
                       height: '100%',
                       width: `${percent}%`,
                       background: isComplete
-                        ? 'linear-gradient(90deg, var(--type-grass), var(--accent-green))'
+                        ? 'var(--accent-green)'
                         : 'linear-gradient(90deg, var(--accent-blue), #6366f1)',
                       borderRadius: '3px',
                       transition: 'width 0.3s ease'
@@ -493,9 +493,9 @@ export default function DeckList({
                             fontWeight: 800,
                             padding: '0.15rem 0.45rem',
                             borderRadius: '4px',
-                            background: isMtg ? 'rgba(239,68,68,0.15)' : 'rgba(234,179,8,0.15)',
-                            color: isMtg ? 'var(--accent-red)' : 'var(--accent-yellow)',
-                            border: isMtg ? '1px solid rgba(239,68,68,0.3)' : '1px solid rgba(234,179,8,0.3)',
+                            background: 'var(--surface-2)',
+                            color: 'var(--text-primary)',
+                            border: '1px solid var(--border-glass)',
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '3px'

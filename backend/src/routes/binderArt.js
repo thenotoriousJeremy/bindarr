@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../db');
+const { trashThing } = require('../utils/thingTrash');
 const store = require('../utils/binderArtStore');
 const { sendFileAt } = require('../utils/sendFileAt');
 const { artUploadLimiter } = require('../middleware/auth');
@@ -194,13 +195,11 @@ router.delete('/compartments/:id/binder-art', route('Could not remove that artwo
   const compartmentId = posInt(req.params.id);
   if (!compartmentId) return res.status(404).json({ error: 'Page not found' });
   const layer = await db.get(
-    `SELECT artwork_id FROM binder_art_layers WHERE compartment_id = ? AND user_id = ?`,
+    `SELECT id FROM binder_art_layers WHERE compartment_id = ? AND user_id = ?`,
     [compartmentId, userId]
   );
   if (!layer) return res.status(404).json({ error: 'No artwork on this page' });
-  await db.run(`DELETE FROM binder_art_layers WHERE compartment_id = ? AND user_id = ?`, [compartmentId, userId]);
-  await store.dropIfUnused(userId, layer.artwork_id);
-  res.json({ success: true });
+  res.json({ success: true, trash_batch: await trashThing('artwork', layer.id, userId) });
 }));
 
 module.exports = router;

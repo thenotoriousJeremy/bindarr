@@ -58,7 +58,7 @@ function InstanceSettings({ showToast, deviceMode = false }) {
       applySettings(data);
       showToast(t('admin.settingsUpdated'));
     } catch (err) {
-      showToast(failureText(t, err, 'admin.errSettings'));
+      showToast(failureText(t, err, 'admin.errSettings'), { error: true });
     } finally {
       setSettingsLoading(false);
     }
@@ -70,7 +70,7 @@ function InstanceSettings({ showToast, deviceMode = false }) {
   return (
     <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', minWidth: 0 }}>
       <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem', borderBottom: '1px solid var(--border-glass)', paddingBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-        <Globe size={18} style={{ color: 'var(--accent-red)' }} />
+        <Globe size={18} style={{ color: 'var(--accent-blue)' }} />
         {t(deviceMode ? 'settings.dataSourcesTitle' : 'admin.instanceTitle')}
       </h3>
       <form onSubmit={handleSaveSettings} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>

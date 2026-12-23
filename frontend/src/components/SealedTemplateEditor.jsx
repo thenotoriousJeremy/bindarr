@@ -116,7 +116,7 @@ export default function SealedTemplateEditor({ productId, productName, game, sho
       setCardHasMore(results.length === 60);
     } catch (err) {
       if (isAbortError(err) || !req.isLatest()) return;
-      showToast?.(t('sealed.errCardSearch'));
+      showToast?.(t('sealed.errCardSearch'), { error: true });
     } finally {
       if (req.isLatest()) setCardSearchBusy(false);
     }
@@ -152,7 +152,7 @@ export default function SealedTemplateEditor({ productId, productName, game, sho
 
   const save = async () => {
     if (components.length === 0 && (expectedCards === '' || expectedCards == null)) {
-      showToast?.(t('sealed.errNoComponents')); return;
+      showToast?.(t('sealed.errNoComponents'), { error: true }); return;
     }
     setSaving(true);
     try {
@@ -168,12 +168,12 @@ export default function SealedTemplateEditor({ productId, productName, game, sho
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast?.(data.error || t('sealed.errSave')); return; }
+      if (!res.ok) { showToast?.(data.error || t('sealed.errSave'), { error: true }); return; }
       setExistingId(data.template.id);
       showToast?.(t('sealed.recipeSaved'));
       loadKnownCounts();
     } catch {
-      showToast?.(t('sealed.errSave'));
+      showToast?.(t('sealed.errSave'), { error: true });
     } finally {
       setSaving(false);
     }

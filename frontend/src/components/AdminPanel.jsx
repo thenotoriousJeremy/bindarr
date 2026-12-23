@@ -8,6 +8,7 @@ import InstanceSettings from './InstanceSettings';
 import PokemonMigrationBanner from './PokemonMigrationBanner';
 import { currencySymbol } from '../utils/formatPrice';
 import { saveFile } from '../utils/saveFile';
+import { ask } from '../utils/ask';
 import { useT } from '../utils/i18n';
 
 const formatBytes = (n) => {
@@ -70,9 +71,6 @@ function AdminPanel({ showToast, onRunSetup }) {
 
 
   const handleSeedDatabase = async () => {
-    if (!window.confirm(t('admin.confirmSeed'))) {
-      return;
-    }
     try {
       const res = await fetch('/api/admin/seed-cards', { method: 'POST' });
       if (res.ok) {
@@ -82,11 +80,11 @@ function AdminPanel({ showToast, onRunSetup }) {
         fetchMetrics();
       } else {
         const data = await res.json().catch(() => ({}));
-        showToast(data.error || t('admin.errSeed'));
+        showToast(data.error || t('admin.errSeed'), { error: true });
       }
     } catch (err) {
       console.error(err);
-      showToast(t('admin.errSeedGeneric'));
+      showToast(t('admin.errSeedGeneric'), { error: true });
     }
   };
 
@@ -122,11 +120,11 @@ function AdminPanel({ showToast, onRunSetup }) {
   const handleDownloadBackup = async (file) => {
     try {
       const res = await fetch(`/api/admin/backups/${encodeURIComponent(file)}/download`);
-      if (!res.ok) { showToast(t('admin.errDownload')); return; }
+      if (!res.ok) { showToast(t('admin.errDownload'), { error: true }); return; }
       await saveFile(await res.blob(), file);
     } catch (err) {
       console.error(err);
-      showToast(t('admin.errDownloadGeneric'));
+      showToast(t('admin.errDownloadGeneric'), { error: true });
     }
   };
 
@@ -139,11 +137,11 @@ function AdminPanel({ showToast, onRunSetup }) {
         showToast(t('admin.backupCreated', { file: data.file, size: formatBytes(data.size) }));
         fetchBackups();
       } else {
-        showToast(data.error || t('admin.errBackup'));
+        showToast(data.error || t('admin.errBackup'), { error: true });
       }
     } catch (err) {
       console.error(err);
-      showToast(t('admin.errBackupGeneric'));
+      showToast(t('admin.errBackupGeneric'), { error: true });
     } finally {
       setBackupLoading(false);
     }
@@ -158,11 +156,11 @@ function AdminPanel({ showToast, onRunSetup }) {
         if (!mountedRef.current) return;
         setUsers(data);
       } else {
-        showToast(t('admin.errUserList'));
+        showToast(t('admin.errUserList'), { error: true });
       }
     } catch (err) {
       console.error(err);
-      showToast(t('common.errBackend'));
+      showToast(t('common.errBackend'), { error: true });
     } finally {
       if (mountedRef.current) setLoading(false);
     }
@@ -171,11 +169,11 @@ function AdminPanel({ showToast, onRunSetup }) {
   const handleAddUser = async (e) => {
     e.preventDefault();
     if (newUsername.length < 3) {
-      showToast(t('admin.errUsernameShort', { count: 3 }));
+      showToast(t('admin.errUsernameShort', { count: 3 }), { error: true });
       return;
     }
     if (newPassword.length < 8) {
-      showToast(t('login.errPasswordShort', { count: 8 }));
+      showToast(t('login.errPasswordShort', { count: 8 }), { error: true });
       return;
     }
 
@@ -196,24 +194,20 @@ function AdminPanel({ showToast, onRunSetup }) {
         fetchMetrics();
       } else {
         const data = await response.json();
-        showToast(data.error || t('admin.errCreateUser'));
+        showToast(data.error || t('admin.errCreateUser'), { error: true });
       }
     } catch (err) {
       console.error(err);
-      showToast(t('admin.errCreateUserGeneric'));
+      showToast(t('admin.errCreateUserGeneric'), { error: true });
     } finally {
       setAddLoading(false);
     }
   };
 
-  const handleToggleRole = async (user) => {
+  const handleToggleRole = async (user, back = false) => {
     const nextRole = user.role === 'admin' ? 'member' : 'admin';
     if (user.username === 'admin') {
-      showToast(t('admin.errDemoteRoot'));
-      return;
-    }
-
-    if (!window.confirm(t('admin.confirmRoleChange', { name: user.username, role: nextRole }))) {
+      showToast(t('admin.errDemoteRoot'), { error: true });
       return;
     }
 
@@ -225,15 +219,15 @@ function AdminPanel({ showToast, onRunSetup }) {
       });
 
       if (response.ok) {
-        showToast(t('admin.roleUpdated', { role: nextRole, name: user.username }));
+        showToast(t('admin.roleUpdated', { role: nextRole, name: user.username }), back ? undefined : { onAction: () => handleToggleRole({ ...user, role: nextRole }, true) });
         fetchUsers();
       } else {
         const data = await response.json();
-        showToast(data.error || t('admin.errRoleChange'));
+        showToast(data.error || t('admin.errRoleChange'), { error: true });
       }
     } catch (err) {
       console.error(err);
-      showToast(t('admin.errRoleChangeGeneric'));
+      showToast(t('admin.errRoleChangeGeneric'), { error: true });
     }
   };
 
@@ -241,7 +235,7 @@ function AdminPanel({ showToast, onRunSetup }) {
     e.preventDefault();
     if (!targetUser) return;
     if (updatePassword.length < 8) {
-      showToast(t('login.errPasswordShort', { count: 8 }));
+      showToast(t('login.errPasswordShort', { count: 8 }), { error: true });
       return;
     }
 
@@ -259,11 +253,11 @@ function AdminPanel({ showToast, onRunSetup }) {
         setTargetUser(null);
       } else {
         const data = await response.json();
-        showToast(data.error || t('settings.errPasswordUpdate'));
+        showToast(data.error || t('settings.errPasswordUpdate'), { error: true });
       }
     } catch (err) {
       console.error(err);
-      showToast(t('settings.errPasswordUpdateGeneric'));
+      showToast(t('settings.errPasswordUpdateGeneric'), { error: true });
     } finally {
       setPwdLoading(false);
     }
@@ -271,13 +265,11 @@ function AdminPanel({ showToast, onRunSetup }) {
 
   const handleDeleteUser = async (user) => {
     if (user.username === 'admin') {
-      showToast(t('admin.errDeleteRoot'));
+      showToast(t('admin.errDeleteRoot'), { error: true });
       return;
     }
 
-    if (!window.confirm(t('admin.confirmDeleteUser', { name: user.username }))) {
-      return;
-    }
+    if (!await ask({ title: t('admin.askDelete', { name: user.username }), text: t('admin.askDeleteText'), yes: t('admin.askDeleteYes'), name: user.username })) return;
 
     try {
       const response = await fetch(`/api/admin/users/${user.id}`, {
@@ -290,11 +282,11 @@ function AdminPanel({ showToast, onRunSetup }) {
         fetchMetrics();
       } else {
         const data = await response.json();
-        showToast(data.error || t('admin.errDeleteUser'));
+        showToast(data.error || t('admin.errDeleteUser'), { error: true });
       }
     } catch (err) {
       console.error(err);
-      showToast(t('admin.errDeleteUserGeneric'));
+      showToast(t('admin.errDeleteUserGeneric'), { error: true });
     }
   };
 
@@ -332,8 +324,8 @@ function AdminPanel({ showToast, onRunSetup }) {
             🧪 {t('admin.generateTestCards')}
           </button>
           
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(255,255,255,0.02)', padding: '0.5rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)', height: '34px' }}>
-            <Users size={16} style={{ color: 'var(--accent-red)' }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--surface-1)', padding: '0.5rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)', height: '34px' }}>
+            <Users size={16} style={{ color: 'var(--accent-blue)' }} />
             <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{t('admin.totalTrainers', { count: users.length })}</span>
           </div>
         </div>
@@ -346,7 +338,7 @@ function AdminPanel({ showToast, onRunSetup }) {
         {/* Registration Panel */}
         <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem', borderBottom: '1px solid var(--border-glass)', paddingBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <UserPlus size={18} style={{ color: 'var(--accent-red)' }} />
+            <UserPlus size={18} style={{ color: 'var(--accent-blue)' }} />
             {t('admin.registerTitle')}
           </h3>
           <form onSubmit={handleAddUser} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -406,7 +398,7 @@ function AdminPanel({ showToast, onRunSetup }) {
         <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
             <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <HardDriveDownload size={18} style={{ color: 'var(--accent-red)' }} />
+              <HardDriveDownload size={18} style={{ color: 'var(--accent-blue)' }} />
               {t('admin.backupTitle')}
             </h3>
             <button
@@ -539,7 +531,7 @@ function AdminPanel({ showToast, onRunSetup }) {
                             onClick={() => handleToggleRole(user)}
                             disabled={user.username === 'admin'}
                           >
-                            {user.role === 'admin' ? <ToggleRight size={14} style={{ color: 'var(--accent-red)' }} /> : <ToggleLeft size={14} />}
+                            {user.role === 'admin' ? <ToggleRight size={14} style={{ color: 'var(--accent-blue)' }} /> : <ToggleLeft size={14} />}
                           </button>
                           <button 
                             className="btn btn-secondary btn-icon-only"
