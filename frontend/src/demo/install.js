@@ -45,7 +45,8 @@ window.fetch = (input, opts = {}) => {
 
   const query = new URLSearchParams(url.split('?')[1]);
 
-  if (method === 'GET' && path.startsWith('/api/stats')) return Promise.resolve(json(demoStats(path, query, sample) || {}));
+  if (method === 'GET' && path === '/api/set-completion') return Promise.resolve(json({ error: 'The demo knows the cards of its collection only, not whole sets.' }, 404));
+  if (method === 'GET' && (path.startsWith('/api/stats') || path === '/api/set-completion/started')) return Promise.resolve(json(demoStats(path, query, sample) || {}));
   if (method === 'GET' && routes[path]) return Promise.resolve(json(routes[path]));
   if (method === 'GET' && path.startsWith('/api/find')) return Promise.resolve(json(demoFind(path, query, sample) || {}));
   // Said where + and − are, rather than counting a card that is not kept. The same for a

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { codeOf, matchSets } from './setList.js';
+import { codeOf, collecting, matchSets, setsShown } from './setList.js';
 
 const sets = [
   { id: 'base1', name: 'Base Set', release_date: '1999/01/09' },
@@ -44,4 +44,22 @@ test('a long list is cut, the newest kept', () => {
   const { rest } = matchSets('', { sets: many });
   assert.equal(rest.length, 60);
   assert.equal(rest[0].id, 's199');
+});
+
+test('the Sets page: all of them with what is owned, and the user\'s own the list lacks', () => {
+  const started = [
+    { setId: 'sv10', setName: 'Destined Rivals', lang: 'en', ownedUnique: 10, totalCards: 10, percent: 100, pictures: [] },
+    { setId: 'sv03.5', setName: '151', lang: 'en', ownedUnique: 123, totalCards: 207, percent: 59.4, pictures: ['a.png'] },
+    { setId: 'sv2a', setName: 'ポケモンカード151', lang: 'ja', ownedUnique: 2, totalCards: 210, percent: 1, pictures: [] },
+  ];
+  assert.deepEqual(ids(collecting(started, sets)), ['sv03.5', 'sv2a'], 'not the complete one');
+  assert.equal(collecting(started, sets)[0].year, '2023');
+  const url = 'https://assets.tcgdex.net/univ/base/base1/symbol';
+  assert.equal(setsShown({ sets: [{ ...sets[0], symbol_url: url }] })[0].symbol, `${url}.webp`, 'TCGdex wants a file type');
+  const page = (rest) => ids(setsShown({ mine: started, sets, ...rest }));
+  assert.deepEqual(page({}), ['sv10', 'sv03.5', 'sv01', 'base1', 'sv2a'], 'newest first, the undated last');
+  assert.deepEqual(page({ sort: 'oldest' }), ['base1', 'sv01', 'sv03.5', 'sv10', 'sv2a']);
+  assert.deepEqual(page({ sort: 'percent' }).slice(0, 3), ['sv10', 'sv03.5', 'sv2a']);
+  assert.deepEqual(page({ startedOnly: true }), ['sv10', 'sv03.5', 'sv2a']);
+  assert.deepEqual(page({ typed: 'mew' }), ['sv03.5'], 'by the code printed on the cards');
 });

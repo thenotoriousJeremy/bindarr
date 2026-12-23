@@ -7,6 +7,10 @@
 //   cards from — the dashboard's set-progress list links here with a set id only.
 // GET /api/set-completion/sets[?game=]
 //   The sets the user owns cards from, most-collected first, for the set picker.
+// GET /api/set-completion/started?game=|games=a,b
+//   Those sets with how far along each is, the furthest first, three pictures of the
+//   user's cards in it, and for the first three that are not complete what the missing
+//   cards come to, where the set's list is stored already.
 // POST /api/set-completion/remove { card_id, printing? }
 //   One copy of a card of the set taken away, for the − on the set view, which
 //   knows cards rather than the user's entry ids. Into the trash, so the answer's
@@ -19,6 +23,7 @@ const games = require('../utils/games');
 const { buildCompletion, copiesToRemove } = require('../utils/setCompletion');
 const { trashEntries } = require('../utils/collectionTrash');
 const { PRINTINGS } = require('../../../shared/copyAttributes.mjs');
+const { setCompletionProgress } = require('../utils/setProgress');
 const { route } = require('../utils/route');
 
 const router = express.Router();
@@ -50,6 +55,26 @@ function dominantLanguage(rows) {
   let best = null;
   for (const [lang, n] of counts) if (!best || n > best.n) best = { lang, n };
   return best ? best.lang : 'English';
+}
+
+// The user's copies of a set, and the cards on any of their wishlists (the lists of
+// kind 'wishlist', routes/lists.js: marked, not counted). Pokémon reads every
+// row of the game and lets buildCompletion match the set by id or name, so
+// cards filed under the other provider's numbering of the same set still
+// count; Magic and Lorcana codes are the same everywhere, so SQL narrows them.
+async function copiesOf(userId, game, setId) {
+  const narrow = game === 'pokemon' ? '' : 'AND LOWER(cc.set_id) = LOWER(?)';
+  const params = game === 'pokemon' ? [userId, game] : [userId, game, setId];
+  return {
+    owned: await db.all(
+      `SELECT c.id, c.card_id, c.quantity, c.printing, cc.name, cc.set_id, cc.set_name, cc.number
+         FROM collection c JOIN card_cache cc ON cc.id = c.card_id
+        WHERE c.user_id = ? AND c.list_type = 'collection' AND cc.game = ? ${narrow}`, params),
+    wanted: await db.all(
+      `SELECT i.card_id, cc.name, cc.set_id, cc.set_name, cc.number
+         FROM card_list_items i JOIN card_lists l ON l.id = i.list_id JOIN card_cache cc ON cc.id = i.card_id
+        WHERE l.user_id = ? AND l.kind = 'wishlist' AND cc.game = ? ${narrow}`, params),
+  };
 }
 
 // Display metadata the listing did not carry, from the `sets` table — which keys
@@ -107,25 +132,7 @@ router.get('/', async (req, res) => {
     // TCGplayer's too; Pokémon's comes from the TCGCSV group the listing matched.
     if (game === 'mtg') set.tcgplayer_set_code = String(set.id).toUpperCase();
 
-    // The user's copies, and the cards on any of their wishlists (the lists of
-    // kind 'wishlist', routes/lists.js: marked, not counted). Pokémon reads every
-    // row of the game and lets buildCompletion match the set by id or name, so
-    // cards filed under the other provider's numbering of the same set still
-    // count; Magic and Lorcana codes are the same everywhere, so SQL narrows them.
-    const narrow = game === 'pokemon' ? '' : 'AND LOWER(cc.set_id) = LOWER(?)';
-    const params = game === 'pokemon' ? [req.user.id, game] : [req.user.id, game, set.id];
-    const owned = await db.all(
-      `SELECT c.card_id, c.quantity, c.printing, cc.name, cc.set_id, cc.set_name, cc.number
-         FROM collection c JOIN card_cache cc ON cc.id = c.card_id
-        WHERE c.user_id = ? AND c.list_type = 'collection' AND cc.game = ? ${narrow}`,
-      params
-    );
-    const wanted = await db.all(
-      `SELECT i.card_id, cc.name, cc.set_id, cc.set_name, cc.number
-         FROM card_list_items i JOIN card_lists l ON l.id = i.list_id JOIN card_cache cc ON cc.id = i.card_id
-        WHERE l.user_id = ? AND l.kind = 'wishlist' AND cc.game = ? ${narrow}`,
-      params
-    );
+    const { owned, wanted } = await copiesOf(req.user.id, game, set.id);
 
     res.json({
       game,
@@ -152,6 +159,45 @@ router.get('/', async (req, res) => {
     });
   }
 });
+
+const COLLECTING = 3;
+const PICTURES = 3;
+
+router.get('/started', route('Failed to list your sets', async (req, res) => {
+  const asked = games.asked(req.query);
+  if (!asked) return res.status(400).json({ error: 'Invalid game' });
+  const rows = await db.all(
+    `SELECT c.id, c.card_id, c.quantity, cc.language, cc.name, cc.game, cc.set_name, cc.set_id, cc.number, cc.price_trend, cc.image_url
+       FROM collection c JOIN card_cache cc ON cc.id = c.card_id
+      WHERE c.user_id = ? AND c.list_type = 'collection' AND COALESCE(cc.set_id, '') <> ''
+        ${asked.length ? `AND cc.game IN (${asked.map(() => '?').join(',')})` : ''}
+      ORDER BY cc.price_trend DESC`,
+    [req.user.id, ...asked]
+  );
+  const pictures = new Map();
+  for (const row of rows) {
+    if (!row.image_url) continue;
+    const key = `${row.game}|${row.set_id}`;
+    const shown = pictures.get(key) || pictures.set(key, []).get(key);
+    if (shown.length < PICTURES && !shown.includes(row.image_url)) shown.push(row.image_url);
+  }
+  const sets = (await setCompletionProgress(rows))
+    .filter(set => setListing.supports(set.game))
+    .sort((a, b) => b.percent - a.percent)
+    .map(set => ({ ...set, pictures: pictures.get(`${set.game}|${set.setId}`) || [] }));
+  for (const set of sets.filter(s => s.ownedUnique < s.totalCards).slice(0, COLLECTING)) {
+    const key = setListing.listingKey(set.game, set.setId, set.lang);
+    const stored = await db.get(`SELECT card_ids FROM set_listings WHERE game = ? AND language = ? AND set_id = ?`, [set.game, key.lang, key.setId]);
+    if (!stored) continue;
+    let ids = [];
+    try { ids = JSON.parse(stored.card_ids) || []; } catch { continue; }
+    const about = { id: set.setId, name: set.setName };
+    const { summary } = buildCompletion({ game: set.game, set: about, cards: await cardRows(ids), ...await copiesOf(req.user.id, set.game, set.setId) });
+    set.missing_value = summary.cards.missing_value;
+    set.unpriced_missing = summary.cards.unpriced_missing;
+  }
+  res.json({ sets });
+}));
 
 router.get('/sets', route('Failed to list your sets', async (req, res) => {
   const game = req.query.game ? String(req.query.game).toLowerCase() : null;

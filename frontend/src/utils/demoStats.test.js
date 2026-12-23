@@ -27,6 +27,8 @@ test('the demo\'s numbers of one game are of its cards alone, and add up', () =>
 });
 
 test('its sets have their real sizes', () => {
+  const { sets } = demoStats('/api/set-completion/started', new URLSearchParams({ game: 'mtg' }), sample);
+  assert.ok(sets.length > 0 && sets.every(s => s.game === 'mtg' && s.pictures.length > 0 && s.totalCards > 0));
   const sizes = Object.fromEntries(ask('', { game: 'pokemon' }).setProgress.map(s => [s.setName, s.totalCards]));
   assert.equal(sizes.Fossil, 62);
   assert.ok(!Object.values(sizes).includes(150));

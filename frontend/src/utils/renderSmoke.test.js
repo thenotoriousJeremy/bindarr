@@ -146,7 +146,7 @@ test('the name at the top is the game, and the app\'s own when there is only one
 });
 
 test('a page asks for a game in All games only', async () => {
-  for (const name of ['SetCompletion', 'add/ScanPage', 'add/NumberRun']) {
+  for (const name of ['sets/SetsPage', 'add/ScanPage', 'add/NumberRun']) {
     const { default: Page } = await load(`/src/components/${name}.jsx`);
     const page = () => render(Page, { active: true, statsTrigger: 0, showToast: noop, onAddSuccess: noop });
     assert.match(await inGame('', [], page), /game-chips.*aria-pressed="true">Pokémon</s, name);
@@ -203,7 +203,7 @@ const VIEWS = {
   FindPage: { active: true, statsTrigger: 0, showToast: noop, nav: {}, onProposeTrade: noop, onViewTrade: noop },
   'cards/CardsPage': { active: true, statsTrigger: 0, onUpdate: noop, showToast: noop, nav: {}, onProposeTrade: noop, onViewTrade: noop },
   LocationManager: { statsTrigger: 0, onUpdate: noop, showToast: noop, selectedLocationId: null, setSelectedLocationId: noop, focusEntryId: null, setFocusEntryId: noop },
-  SetCompletion: { focusSet: null, statsTrigger: 0, showToast: noop },
+  'sets/SetsPage': { statsTrigger: 0, nav: {}, onUpdate: noop, showToast: noop },
   DeckBuilder: { showToast: noop, statsTrigger: 0 },
   Notes: { showToast: noop },
   SealedList: { showToast: noop },

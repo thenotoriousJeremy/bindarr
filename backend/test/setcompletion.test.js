@@ -175,6 +175,7 @@ async function testPokemon() {
   const byNum = Object.fromEntries(body.cards.map(c => [c.number, c]));
   assert.strictEqual(byNum['001'].owned, 2, 'copies under the other numbering count');
   assert.deepStrictEqual(byNum['001'].owned_printings, { Normal: 1, 'Reverse Holofoil': 1 });
+  assert.deepStrictEqual([byNum['001'].entry_ids.length, byNum['198'].entry_ids], [2, []], 'the copies, to open them');
   assert.strictEqual(byNum['002'].owned, 1);
   assert.strictEqual(byNum['003'].owned, 0, "another user's copy is not yours");
   assert.strictEqual(byNum['004'].owned, 0);

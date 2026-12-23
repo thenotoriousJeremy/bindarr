@@ -28,6 +28,10 @@ function dashboard(cards, sets) {
   }));
   const sizeOf = ({ id, name, game }) => (sets.find(s => s.game === game && [id, `mtg-${id}`].includes(s.id)) || sets.find(s => s.game === game && s.name === name))?.printed_total;
   const known = cards.filter(card => card.purchase_price > 0);
+  const progress = bySet.filter(sizeOf).map(set => ({
+    game: set.game, lang: 'en', setId: set.id, setName: set.name, ownedUnique: set.owned, totalCards: sizeOf(set), percent: Math.round((set.owned / sizeOf(set)) * 1000) / 10,
+    pictures: cards.filter(card => card.set_id === set.id && card.image_url).sort(most('price_trend')).slice(0, 3).map(card => card.image_url),
+  })).sort(most('percent'));
   return {
     summary: {
       setCount: bySet.length, paid: { cards: total(known, () => 1), worth: cents(total(known, worth)), gain: cents(total(known, worth) - spent) },
@@ -41,9 +45,8 @@ function dashboard(cards, sets) {
     sets: [...bySet].sort(most('value')).slice(0, 8),
     topValuable: [...cards].sort(most('price_trend')).slice(0, 6),
     recentAdditions: [...cards].sort((a, b) => b.added_at.localeCompare(a.added_at)).slice(0, 6),
-    setProgress: bySet.filter(sizeOf).map(set => ({
-      setId: set.id, setName: set.name, ownedUnique: set.owned, totalCards: sizeOf(set), percent: Math.round((set.owned / sizeOf(set)) * 1000) / 10,
-    })).sort(most('percent')).slice(0, 4),
+    setProgress: progress.slice(0, 4),
+    progress,
   };
 }
 
@@ -57,6 +60,7 @@ export function demoStats(path, query, { collection, sets, notes, history }) {
     game, cards: total(own, () => 1), value: cents(total(own, worth)), change: timeline(own).change.price, unsorted: total(own.filter(card => !card.location_id), () => 1),
   })).sort(most('value'));
   if (path === '/api/stats') return dashboard(cards, sets);
+  if (path === '/api/set-completion/started') return { sets: dashboard(cards, sets).progress };
   if (path === '/api/stats/todo') {
     const loose = cards.filter(card => !card.location_id);
     const since = loose.map(card => card.added_at).sort()[0];

@@ -140,8 +140,7 @@ function HomePage({ active = true, statsTrigger, nav, onUpdate, showToast, onPro
                 <button type="button" className="finder-link" onClick={() => nav.goTab('sets')}>{t('home.allSets')} <ArrowRight size={16} aria-hidden="true" /></button>
               </header>
               {collecting.map(set => (
-                // In All games the Sets tab works out which game it is of.
-                <button key={set.setId} type="button" className="home-row home-set" onClick={() => nav.openSet({ setId: set.setId, game: game || null })}>
+                <button key={`${set.game}|${set.setId}`} type="button" className="home-row home-set" onClick={() => nav.openSet(set)}>
                   <span><b>{set.setName}</b><b>{t('home.ofSet', { owned: set.ownedUnique, total: set.totalCards })}</b></span>
                   <span className="home-bar" aria-hidden="true"><i style={{ width: `${set.percent}%` }} /></span>
                   <small>{t('home.toGo', { count: set.totalCards - set.ownedUnique })}</small>

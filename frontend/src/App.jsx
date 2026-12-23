@@ -9,7 +9,7 @@ import Finder from './components/finder/Finder';
 import { showToast as pushToast, dismissToast, getToast, subscribeToast } from './utils/toast';
 import { App as CapacitorApp } from '@capacitor/app';
 import { getTabParam, navigate, useRouteSync, goToSection, goToTab, initialTab, leaveFor, setTabParam, useTabParam } from './utils/router';
-import { parseFindParam, routePath } from './utils/routes';
+import { parseFindParam, routePath, setParam } from './utils/routes';
 import { followAccount, forgetCurrentGame, useCurrentGame, useGameSwitches, useLastGame } from './utils/currentGame';
 import { forgetRecent } from './utils/finder';
 import { useT } from './utils/i18n';
@@ -49,7 +49,7 @@ const SharedContainer = lazyWithReload(() => import('./components/SharedContaine
 const DeckBuilder = lazyWithReload(() => import('./components/DeckBuilder'));
 const Notes = lazyWithReload(() => import('./components/Notes'));
 const SealedList = lazyWithReload(() => import('./components/SealedList'));
-const SetCompletion = lazyWithReload(() => import('./components/SetCompletion'));
+const SetsPage = lazyWithReload(() => import('./components/sets/SetsPage'));
 const FindPage = lazyWithReload(() => import('./components/FindPage'));
 const ScanPage = lazyWithReload(() => import('./components/add/ScanPage'));
 const NumberRun = lazyWithReload(() => import('./components/add/NumberRun'));
@@ -195,9 +195,6 @@ function App() {
   // utils/toast.js holds it, so the login screen and the app draw the same one.
   const toast = useSyncExternalStore(subscribeToast, getToast, getToast);
   const [statsTrigger, setStatsTrigger] = useState(0);
-  // The set the Sets tab should open, from the dashboard's set-progress list. A
-  // new object per click, so reopening the same set still reaches the tab.
-  const [focusSet, setFocusSet] = useState(null);
   // Filters the Cards tab should show its cards by, until it has taken them.
   const [askedCards, setAskedCards] = useState(null);
   const cardsAsked = useCallback(() => setAskedCards(null), []);
@@ -254,7 +251,6 @@ function App() {
     clearApiCache();
     setActiveTab('dashboard');
     setMountedTabs(['dashboard']);
-    setFocusSet(null);
     setHelp(null);
     setTransferLaunch(null);
     setTransferHistoryFocus(null);
@@ -273,7 +269,7 @@ function App() {
   const goTab = useStableCallback((tab) => {
     if (tab !== activeTab) goToTab(tab);
   });
-  const openSet = useCallback((target) => { setFocusSet({ ...target }); goTab('sets'); }, [goTab]);
+  const openSet = useCallback(({ setId, game, lang }) => navigate(routePath('sets', setParam({ game, set: setId, lang }))), []);
   const openTradeComposer = useStableCallback(card => {
     if (!card?.entry_id) return;
     setTransferLaunch({
@@ -808,7 +804,7 @@ function App() {
           />
         );
       case 'sets':
-        return <SetCompletion active={active} focusSet={focusSet} statsTrigger={statsTrigger} showToast={showToast} onUpdate={triggerRefresh} />;
+        return <SetsPage active={active} statsTrigger={statsTrigger} nav={cardNav} showToast={showToast} onUpdate={triggerRefresh} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'deckbuilder':
         return <DeckBuilder active={active} statsTrigger={statsTrigger} onUpdate={triggerRefresh} showToast={showToast} />;
       case 'trades':

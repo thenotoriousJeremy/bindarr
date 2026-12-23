@@ -306,10 +306,6 @@
   border-color: #ef4444;
 }
 
-:root[data-theme="pokemon"] .set-progress-bar-fill {
-  background: linear-gradient(90deg, #ef4444 0%, #facc15 100%);
-}
-
 :root[data-theme="pokemon"] ::-webkit-scrollbar-track { background: #0f070b; }
 :root[data-theme="pokemon"] ::-webkit-scrollbar-thumb { background: #b91c1c; border-color: #0f070b; }
 :root[data-theme="pokemon"] ::-webkit-scrollbar-thumb:hover { background: #ef4444; }
@@ -494,10 +490,6 @@
   border-color: #f59e0b;
 }
 
-:root[data-theme="mtg"] .set-progress-bar-fill {
-  background: linear-gradient(90deg, #ea580c 0%, #f59e0b 100%);
-}
-
 :root[data-theme="mtg"] ::-webkit-scrollbar-track { background: #0a0b10; }
 :root[data-theme="mtg"] ::-webkit-scrollbar-thumb { background: #92400e; border-color: #0a0b10; }
 :root[data-theme="mtg"] ::-webkit-scrollbar-thumb:hover { background: #f59e0b; }
@@ -679,10 +671,6 @@
 :root[data-theme="lorcana"] .tcg-card:hover .tcg-card-inner {
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7), 0 0 20px rgba(168, 85, 247, 0.5), 0 0 10px rgba(251, 191, 36, 0.3);
   border-color: #fbbf24;
-}
-
-:root[data-theme="lorcana"] .set-progress-bar-fill {
-  background: linear-gradient(90deg, #7c3aed 0%, #fbbf24 100%);
 }
 
 :root[data-theme="lorcana"] ::-webkit-scrollbar-track { background: #070514; }
@@ -1684,27 +1672,6 @@ button, input, select, textarea {
   border: 2px solid var(--bg-primary);
   z-index: 10;
   box-shadow: 0 2px 5px rgba(0,0,0,0.3);
-}
-
-.set-progress-header {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.85rem;
-  margin-bottom: 0.35rem;
-  font-weight: 600;
-}
-
-.set-progress-bar-bg {
-  height: 6px;
-  background: rgba(0, 0, 0, 0.3);
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-.set-progress-bar-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--accent-red) 0%, var(--accent-yellow) 100%);
-  border-radius: 3px;
 }
 
 /* Shared card detail popup. Base = desktop two-column; mobile compacts padding,

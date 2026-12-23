@@ -29,6 +29,14 @@ export function filterCards(cards, { show = 'all', variants = false } = {}) {
   return cards || [];
 }
 
+// The orders of a set's cards. The server sends them by number.
+export const SORTS = ['number', 'name', 'price'];
+export function sortCards(cards, sort) {
+  if (sort === 'name') return [...cards].sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === 'price') return [...cards].sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
+  return cards;
+}
+
 // The missing entries as Mass Entry items: one per card, quantity = the finishes
 // still to get. TCGplayer sells every finish of a card under one product (the
 // finish is picked per listing, not per line), so two missing finishes are the

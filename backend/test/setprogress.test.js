@@ -88,6 +88,23 @@ async function main() {
   assert.deepStrictEqual(Object.keys(bySet(await stats({ game: 'mtg' }))).sort(), ['lea', 'mh3']);
   assert.deepStrictEqual(Object.keys(bySet(await stats({ game: 'lorcana' }))), ['lorcana-1']);
 
+  // The Sets page: the same counts, the furthest first, with pictures, and what is
+  // missing priced where the set's list is stored.
+  const started = async (query) => {
+    const page = { statusCode: 200, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
+    await completionRouter.stack.find(l => l.route?.path === '/started').route.stack.at(-1).handle({ query, user: { id: 1 } }, page);
+    return page;
+  };
+  assert.strictEqual((await started({ game: 'chess' })).statusCode, 400);
+  await db.run(`UPDATE card_cache SET image_url = id || '.png', price_trend = 5, price_currency = 'USD' WHERE id LIKE 'mtg-breaker%'`);
+  await db.run(`INSERT INTO card_cache (id, name, set_id, set_name, number, game, language, price_trend, price_currency) VALUES ('mtg-other', 'Other', 'mh3', 'Modern Horizons 3', '7', 'mtg', 'English', 2.5, 'USD')`);
+  await db.run(`INSERT INTO set_listings (game, language, set_id, card_ids) VALUES ('mtg', 'en', 'mh3', '["mtg-breaker-en","mtg-emrakul","mtg-other"]')`);
+  const { sets } = (await started({ game: 'mtg' })).body;
+  assert.deepStrictEqual(sets.map(s => [s.setId, s.game, s.lang, s.ownedUnique, s.totalCards]), [['mh3', 'mtg', 'en', 2, 3], ['lea', 'mtg', 'en', 1, 295]]);
+  assert.deepStrictEqual([sets[0].pictures.sort(), sets[0].missing_value, sets[0].unpriced_missing], [['mtg-breaker-en.png', 'mtg-breaker-ja.png'], { USD: 2.5 }, 0]);
+  assert.strictEqual(sets[1].missing_value, undefined, 'a set never opened has no list to price');
+  assert.deepStrictEqual((await started({ games: 'pokemon,lorcana' })).body.sets.map(s => s.game).sort(), ['lorcana', 'pokemon']);
+
   // Cards sharing a number (#222): two owned are two, and the dashboard agrees with
   // the set page before the set was ever listed and after.
   const prize = [

@@ -155,7 +155,7 @@ and a failure is recorded and retried after an hour.
 | Job | Every | Notes |
 |-----|-------|-------|
 | `sets-refresh` | 7 days | Forced set refresh for all three games, set-cache reload, catalog auto-update. Run (forced) during startup when overdue; otherwise startup only fills empty set tables. The auto-update (`CATALOG_AUTO_UPDATE`) builds every catalog that is behind, the oldest-built first (`catalog.autoUpdates`), each as only the sets it is missing or that grew, within the scope it was built with (recorded in its meta), so no game waits behind another and a scoped catalog stays scoped. |
-| `sets-check` | 1 day | `utils/syncJobs.checkSets`: one set-list request per provider, so a new set appears within a day rather than at the next weekly refresh. `GET /api/sets/tcgplayer-unpublished` lists the TCGplayer groups no Pokémon set matches yet, which Browse shows as a notice. |
+| `sets-check` | 1 day | `utils/syncJobs.checkSets`: one set-list request per provider, so a new set appears within a day rather than at the next weekly refresh. `GET /api/sets/tcgplayer-unpublished` lists the TCGplayer groups no Pokémon set matches yet, which Sets shows as a notice. |
 | `scan-catalog-releases` | 1 day | `catalogReleases.updateInstalled`: one manifest request per installed Bindarr catalog, then only the delta segments it lacks; nothing at all with none installed. Off with `CATALOG_AUTO_UPDATE=0`. |
 | `tcgcsv-sync` | 1 hour | `tcgcsvApi.syncIfUpdated`, whose own gate reads `last-updated.txt` at most daily. A 403 cooldown is not an error. Off with `BINDARR_DISABLE_TCGCSV_SYNC=1`. |
 | `price-sweeps` | 1 hour | `utils/priceSweeps.runPriceSweeps`: one ordered list, sequential, TCGCSV last, single-flight, failures isolated. Each provider's `shouldSweepPrices` gate decides whether it is actually due. |
@@ -238,7 +238,7 @@ if `card_cache` gains a writer other than `cacheNormalizedCards`;
 | `/api/tags` | tags.js | A user's tags: list (with copy counts), create, rename/recolour/share, delete. Which copies carry a tag is set through `/api/collection/edit` |
 | `/api/views` | views.js | Saved collection views: name + the screen's config JSON, in order |
 | `/api` | lists.js | Lists (`/lists` with each list's sums, in all and `by_game`, the default Wishlist at `/lists/default`, buylists, `decks/:id/missing-list`): items CRUD; `lists/:id/items/:itemId/acquire` ("Got it") adds the copies still wanted through `addCardToCollection`, and takes a wishlist item the collection now covers off its list |
-| `/api/set-completion` | setCompletion.js | A set's checklist against the collection (by card, or by finish), `sets`; `remove` sends one copy of a set's card to the trash: one in no container first, then one no checked-out deck holds, then the newest |
+| `/api/set-completion` | setCompletion.js | A set's checklist against the collection (by card, or by finish), `sets`, `started` (how far along each is, `utils/setProgress.js`); `remove` sends one copy of a set's card to the trash: one in no container first, then one no checked-out deck holds, then the newest |
 | `/api/settings` | settings.js | App-wide settings (read any; write requires admin) |
 | `/api/notifications` | notifications.js | Per-user notification channels (Discord/ntfy/webhook/Apprise; URL and token write-only, reported as `has_url`/`has_token`), `channels/:id/test`, price-move thresholds (`PUT /prefs`) |
 | `/api/shared` | shared.js | Public, read-only collection view by `share_token` (no auth); `?list=trade` the copies for trade, `?list=wishlist` the owner's default Wishlist in the same row shape |
@@ -1240,6 +1240,7 @@ place go through `utils/mixedGames.js`.
 |-----------|------|
 | `Login` | Auth screen (login/register) |
 | `home/HomePage` | Home: what the cards are worth (`home/ValueChart`), what there is to do (`home/Todo`), the newest and dearest cards, sets being collected. Its other page, "In numbers" (`/stats`, `home/HomeNumbers`), has what was paid and gained, and bars that open the cards behind them (`nav.showCards(filters)`) |
+| `sets/SetsPage` | The Sets tab: `sets/SetsOverview`, and one set open at `/sets/:game/:set[/:lang]` (`sets/SetView`, its data and counting in `sets/useOneSet`) |
 | `add/ScanPage` | "Scan with the camera" (`/scan`). Keeps the session (`add/useScanSession`, its rules in `utils/scanSession.js`): the cards that went in, the questions still open and the box they go to |
 | `CameraScanner` | The scanner on that page: camera (`scanner/useCameraStream`), in-browser corner detection + dewarp and POST `/api/scan-match` (`scanner/useScanPipeline`), what a match means (`scanner/scanDecision`), the picker (`scanner/WhichCard`) and the Camera panel. Stays mounted, camera on, when the game changes |
 | `GameMenu` | The game the app is in, as the name at the top of every page, with the menu that switches it; `GamesDialog` picks which are shown |

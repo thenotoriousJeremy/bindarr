@@ -25,3 +25,51 @@ export function matchSets(typed, { mine = [], sets = [] } = {}) {
   const rest = pick(sets.map(s => ({ id: s.id, code: codeOf(s.id), name: s.name, other: s.ptcgo_code, year: String(s.release_date || '').slice(0, 4) })).reverse(), SHOWN + OWN_SHOWN);
   return { own, rest: rest.filter(s => !shown.has(s.code)).slice(0, SHOWN) };
 }
+
+// ------------------------------------------------ the Sets page (components/sets/)
+
+// `mine` below is GET /api/set-completion/started's: { setId, setName, lang, ownedUnique,
+// totalCards, percent, pictures }, the furthest along first.
+const year = (s) => String(s?.release_date || '').slice(0, 4);
+// TCGdex names its pictures without a file type and leaves the choice to the asker.
+const symbolOf = (s) => {
+  const url = s?.symbol_url || s?.logo_url || '';
+  return /^https:\/\/assets\.tcgdex\.net\/.*\/(symbol|logo)$/.test(url) ? `${url}.webp` : url;
+};
+// "Scarlet & Violet". Magic's sets come with a kind ("from_the_vault") where the others
+// have a series.
+export const seriesOf = (s) => (s && s.game !== 'mtg' && s.series !== s.name && s.series) || '';
+const byCode = (sets) => new Map(sets.map(s => [codeOf(s.id), s]));
+const asOwn = (m, s) => ({
+  id: m.setId, name: m.setName, lang: m.lang, owned: m.ownedUnique, total: m.totalCards, percent: m.percent, pictures: m.pictures || [],
+  missing_value: m.missing_value, unpriced_missing: m.unpriced_missing,
+  series: seriesOf(s), year: year(s), date: String(s?.release_date || ''), code: codeOf(m.setId), other: s?.ptcgo_code, symbol: symbolOf(s),
+});
+
+// The three sets somebody is closest to finishing.
+export function collecting(mine, sets) {
+  const known = byCode(sets);
+  return mine.filter(m => m.ownedUnique < m.totalCards).slice(0, 3).map(m => asOwn(m, known.get(codeOf(m.setId))));
+}
+
+export const SET_SORTS = ['newest', 'oldest', 'name', 'percent'];
+
+// The page's sets: all of the game's with what is owned of each, and the user's own that
+// the list lacks (another language's), or only those with cards of theirs in them.
+export function setsShown({ mine = [], sets = [], typed = '', sort = 'newest', startedOnly = false }) {
+  const known = byCode(sets);
+  const own = mine.map(m => asOwn(m, known.get(codeOf(m.setId))));
+  const have = new Set(own.map(s => s.code));
+  const rest = startedOnly ? [] : sets.filter(s => !have.has(codeOf(s.id)))
+    .map(s => ({ id: s.id, name: s.name, owned: 0, total: s.printed_total || s.total || 0, percent: 0, year: year(s), date: String(s.release_date || ''), code: codeOf(s.id), other: s.ptcgo_code, symbol: symbolOf(s) }));
+  const line = fold(typed);
+  const all = [...own, ...rest].filter(s => !line || [s.name, s.code, s.other].some(n => fold(n).includes(line)));
+  const newest = (a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name);
+  const orders = {
+    newest,
+    oldest: (a, b) => (!a.date - !b.date) || a.date.localeCompare(b.date) || a.name.localeCompare(b.name),
+    name: (a, b) => a.name.localeCompare(b.name),
+    percent: (a, b) => b.percent - a.percent || newest(a, b),
+  };
+  return all.sort(orders[sort] || newest);
+}

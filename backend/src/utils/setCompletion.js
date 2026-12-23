@@ -126,16 +126,17 @@ function inSet(rows, set, game, slots) {
 
 // The user's copies of this set, by slot (the collector number, unless listed
 // cards share it). `rows` are owned copies (collection rows joined to card_cache:
-// card_id, name, set_id, set_name, number, quantity, printing). A row still on the
+// id, card_id, name, set_id, set_name, number, quantity, printing). A row still on the
 // collection's retired wishlist (list_type
 // 'wishlist', utils/wishlistMigration.js) is no copy and does not count.
 function ownedByNumber(rows, set, game, cards = []) {
   const out = new Map();
   for (const { row: r, key } of inSet(rows, set, game, listedSlots(cards))) {
     if (r.list_type === 'wishlist') continue;
-    const entry = out.get(key) || { quantity: 0, printings: {} };
+    const entry = out.get(key) || { quantity: 0, printings: {}, ids: [] };
     const qty = Math.max(1, parseInt(r.quantity, 10) || 1);
     entry.quantity += qty;
+    if (r.id != null) entry.ids.push(r.id);
     const p = r.printing || 'Normal';
     entry.printings[p] = (entry.printings[p] || 0) + qty;
     out.set(key, entry);
@@ -212,7 +213,7 @@ function buildCompletion({ game, set, cards, owned, wanted = [] }) {
   let hasVariantData = false;
 
   const out = (cards || []).map(card => {
-    const own = bySlot.get(slots.ofCard(card)) || { quantity: 0, printings: {} };
+    const own = bySlot.get(slots.ofCard(card)) || { quantity: 0, printings: {}, ids: [] };
     let variants = [];
     if (withVariants) {
       const listed = knownVariants(card);
@@ -239,6 +240,7 @@ function buildCompletion({ game, set, cards, owned, wanted = [] }) {
       tcgplayer_product_id: card.tcgplayer_product_id || null,
       owned: own.quantity,
       owned_printings: own.printings,
+      entry_ids: own.ids,
       wishlisted: wantedSlots.has(slots.ofCard(card)),
       variants,
       ...briefFields({ ...card, game }),
