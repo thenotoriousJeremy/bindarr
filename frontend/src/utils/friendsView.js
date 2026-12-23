@@ -142,6 +142,24 @@ export function freshFeed(shown, page) {
   return met < 0 ? page : { ...page, posts: [...page.posts, ...shown.posts.slice(met + 1)], next: shown.next };
 }
 
+// The feed as it is drawn: [{ post, more }], where `more` are the same person's other posts
+// of that day, folded under the newest of them so that one busy evening is not the whole
+// page. A post with a card from the reader's Wishlist and a container somebody shared are
+// never folded away. A day is one of the reader's own.
+export function groupPosts(posts) {
+  const groups = new Map();
+  const out = [];
+  for (const post of posts) {
+    const alone = post.wants?.length > 0 || post.kind === 'shared';
+    const key = `${post.mine ? 'me' : post.friend} ${new Date(post.at).toDateString()}`;
+    if (!alone && groups.has(key)) { groups.get(key).more.push(post); continue; }
+    const group = { post, more: [] };
+    if (!alone) groups.set(key, group);
+    out.push(group);
+  }
+  return out;
+}
+
 export const olderFeed = (shown, page) => ({ ...shown, posts: [...shown.posts, ...page.posts], next: page.next });
 
 export const changePost = (feed, id, change) => (

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Cpu, Download, Check, X, Layers, KeyRound, MapPin, Trash2, Pencil,
-  ArrowLeft, ArrowRight, CircleUserRound, Compass, Languages, ListChecks, Plus,
+  ArrowLeft, ArrowRight, CircleUserRound, Compass, Languages, ListChecks, Plus, Users,
 } from 'lucide-react';
 import { GAMES, gameLabel } from '../utils/games';
 import { useShownGames } from '../utils/currentGame';
@@ -11,9 +11,10 @@ import { trashUndo, undoToast } from '../utils/undo';
 import { failureText } from '../utils/apiError';
 import { sendJson } from '../utils/request';
 import { LOCALES, localeName, useT } from '../utils/i18n';
-import { SETUP_STEPS as STEPS, resumeStep, pokemonTcgKeyApplies, keysToSave } from '../utils/setupWizard';
+import { SETUP_STEPS, stepsFor, resumeStep, pokemonTcgKeyApplies, keysToSave } from '../utils/setupWizard';
 import GameChoices from './GameChoices';
 import Modal from './Modal';
+import SetupFriends from './friends/SetupFriends';
 
 // First-run setup.
 //
@@ -59,6 +60,7 @@ const TOUR = [
   [...NAV_TAB_META.sealed, 'setup.tour.sealed'],
   [...NAV_TAB_META.trades, 'setup.tour.trades'],
   [...NAV_TAB_META.notes, 'setup.tour.notes'],
+  [...NAV_TAB_META.friends, 'setup.tour.feed'],
   ['account.menu', CircleUserRound, 'setup.tour.account'],
 ];
 
@@ -70,7 +72,11 @@ const putSettings = (body) => fetch('/api/settings', {
 
 export default function SetupWizard({ user, onUpdateUser, onClose, showToast, initialStep = 0 }) {
   const { t, locale, setLocale } = useT();
-  const [step, setStep] = useState(() => Math.min(Math.max(0, Number(initialStep) || 0), STEPS.length - 1));
+  const [at, setAt] = useState(() => SETUP_STEPS[Math.min(Math.max(0, Number(initialStep) || 0), SETUP_STEPS.length - 1)]);
+  // Friends (GET /api/friends), for its step and whether there is one.
+  const [friends, setFriends] = useState(null);
+  const STEPS = stepsFor(friends?.mode);
+  const step = Math.max(0, STEPS.indexOf(at));
   // Step saves go out one after another, so a quick Next, Next cannot land out of
   // order and leave the server on the earlier step. Finishing joins the same queue.
   const stepSaves = useRef(Promise.resolve());
@@ -136,7 +142,10 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
     .then(s => setPokemonProvider(s?.pokemon_provider || null))
     .catch(() => { /* the keys step leaves the pokemontcg.io box out */ });
 
-  useEffect(() => { load(); loadLocations(); loadProvider(); }, []);
+  const loadFriends = () => sendJson('/api/friends', 'GET').then(({ data }) => setFriends(data))
+    .catch(() => { /* the step says nothing it does not know */ });
+
+  useEffect(() => { load(); loadLocations(); loadProvider(); loadFriends(); }, []);
 
   // Poll while a download runs, from whatever step the user is on: these are tens
   // of megabytes, and a bar that stops moving is the only way to tell a stalled
@@ -196,7 +205,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
   // typed in it, and the server learns which step to reopen at.
   const goTo = async (next) => {
     if (savingKeys || !(await saveKeys())) return;
-    setStep(next);
+    setAt(STEPS[next]);
     saveProgress({ setup_step: STEPS[next] });
   };
 
@@ -582,16 +591,23 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
     </>
   );
 
+  const friendsStep = (
+    <>
+      <Heading icon={<Users size={18} />} title={t('setup.friends.title')} sub={t('setup.friends.sub')} />
+      <SetupFriends data={friends} user={user} onChanged={loadFriends} showToast={showToast} />
+    </>
+  );
+
   const tour = (
     <>
       <Heading icon={<Compass size={18} />} title={t('setup.tour.title')} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
-        {TOUR.map(([title, Icon, text]) => <Tip key={title} icon={<Icon size={15} />} title={t(title)}>{t(text)}</Tip>)}
+        {TOUR.filter(([, , text]) => text !== 'setup.tour.feed' || friends?.mode !== 'off').map(([title, Icon, text]) => <Tip key={title} icon={<Icon size={15} />} title={t(title)}>{t(text)}</Tip>)}
       </div>
     </>
   );
 
-  const content = [language, cardsStep, scanning, keys, storage, tour][step];
+  const content = { language, cards: cardsStep, scanning, keys, storage, friends: friendsStep, tour }[STEPS[step]];
   const last = step === STEPS.length - 1;
 
   return (

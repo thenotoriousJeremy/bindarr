@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   timeText, thumb, showable, cardName, cardDetails, sentenceOf, wantsText, freshFeed, olderFeed, changePost, dropPost, codeInHash, keepCode, takeCode, codeFrom, contactOf,
-  boxCopies, cardKey, nextLook, shelfUrl, tradeLine,
+  groupPosts, boxCopies, cardKey, nextLook, shelfUrl, tradeLine,
 } from './friendsView.js';
 import { translate } from './translate.js';
 
@@ -20,6 +20,20 @@ test('what is asked of a friend, and how often', () => {
   assert.equal(nextLook({ waiting: true, next: null }, 4), 5000);
   assert.equal(nextLook({ waiting: true, next: null }, 5), null, 'an answer from a little earlier will do');
   assert.equal(nextLook({ waiting: false, box: {}, missing: true }, 9), 10000);
+});
+
+test('one person\'s posts of a day are folded under the newest', () => {
+  const at = (day, hour) => new Date(2026, 11, day, hour).getTime();
+  const post = (id, friend, when, extra) => ({ id, friend, at: when, wants: [], kind: 'added', ...extra });
+  const posts = [
+    post(1, 5, at(20, 22)), post(2, 6, at(20, 21)), post(3, 5, at(20, 20)), post(4, 5, at(20, 19), { wants: [{}] }),
+    post(5, 5, at(20, 18), { kind: 'shared' }), post(6, null, at(20, 17), { mine: true }), post(7, 5, at(20, 0)), post(8, 5, at(19, 23)),
+    post(9, null, at(20, 1), { mine: true }),
+  ];
+  const drawn = (list) => groupPosts(list).map(({ post: { id }, more }) => [id, ...more.map(other => other.id)]);
+  assert.deepEqual(drawn(posts), [[1, 3, 7], [2], [4], [5], [6, 9], [8]], 'never one with a Wishlist card, or a container');
+  assert.deepEqual(drawn([posts[3], posts[0]]), [[4], [1]], 'nor is anything folded under those');
+  assert.deepEqual(groupPosts([]), []);
 });
 
 test('a chosen card is one of it, and nothing about where it was', () => {

@@ -198,7 +198,7 @@ router.delete('/people/:id', route((req) => people.remove(req.user.id, idOf(req.
 // Seeing what Jeremy, who makes Bindarr, posts: one way, from a public file.
 router.post('/follow', friendCallLimiter, route(async (req) => {
   await people.profileOn(req.user.id);
-  if (!follow.available()) throw new Refused('Following is turned off here.', 403, 'follow_off');
+  if (!follow.available()) throw new Refused('Following is turned off here.', 403);
   await follow.follow(req.user.id);
   return follow.state(req.user.id);
 }));

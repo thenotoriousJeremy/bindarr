@@ -2,9 +2,10 @@
 
 See what your friends add to their collections, and let them see what you add. Your Bindarr and theirs talk to each other directly. There is no central service in between, and nobody needs an account anywhere else.
 
-It's off until you turn it on in the **Friends** tab. From then on Bindarr opens on the feed, and the tab comes first. Turn the tab off in Settings, under **Tabs**, and it opens on Home again.
+It's off until you turn it on in the **Feed** tab, or in the setup wizard on a new server. From then on Bindarr opens on the feed, and the tab comes first. Turn the tab off in Settings, under **Tabs**, and it opens on Home again.
 
 - [Adding a friend](#adding-a-friend)
+- [Following Jeremy](#following-jeremy)
 - [What gets posted](#what-gets-posted)
 - [Sharing a container](#sharing-a-container)
 - [Looking at a friend's collection](#looking-at-a-friends-collection)
@@ -18,9 +19,9 @@ It's off until you turn it on in the **Friends** tab. From then on Bindarr opens
 
 ## Adding a friend
 
-**On the same server**, everybody with Friends on is listed under **On this server**, in your **Friends** list and under **Add a friend**. Press **Add** and you're friends straight away. They're told who added them, and can remove or block that person.
+**On the same server**, everybody with Friends on is listed under **On this server**, on your feed while you have no friends yet, in your **Friends** list and under **Add a friend**. Press **Add** and you're friends straight away. They're told who added them, and can remove or block that person.
 
-Under **Friends → Settings** you choose this for yourself:
+Under **Feed → Settings** you choose this for yourself:
 
 - **People on this server can add me without asking.** It's on when you turn Friends on. Turn it off and they have to ask, and you accept or decline. If you had Friends on before this setting existed, it starts off.
 - **Let people on this server find me.** Turn it off and you're not in the list at all.
@@ -33,6 +34,12 @@ If only one of you can be reached from outside, that one has to make the code. T
 
 A friend's menu has **Mute**, **Remove friend** and **Block**. When you remove or block somebody, their Bindarr deletes your posts the next time the two are in contact.
 
+## Following Jeremy
+
+Jeremy makes Bindarr. **Follow** shows the cards Jeremy posts in your feed, so there is something in it before you've added anybody. It goes one way: Jeremy doesn't see your cards, or that you follow. It's off until you press it, on the feed, in your **Friends** list or in the setup wizard, and **Unfollow** takes the posts out again.
+
+You can't react to these posts or ask for a trade, and Jeremy doesn't count as one of your friends. Nobody else can be followed for now.
+
 ## What gets posted
 
 - **One post per sitting.** Cards you add are gathered into one post, sent 15 minutes after the last one (after 3 hours at the latest). Until then it's shown as waiting, with **Post now** and **Don't post**.
@@ -43,7 +50,9 @@ A friend's menu has **Mute**, **Remove friend** and **Block**. When you remove o
 
 Posts are kept for 90 days. A new friend gets the ones from that time as well.
 
-Friends can react to a post. New reactions to yours count in the number on the **Friends** tab and are listed at the top of the feed, unless you muted the friend.
+In the feed, posts by the same person on the same day are folded under the newest one. A post with a card from your Wishlist and a shared container always stay visible.
+
+Friends can react to a post. New reactions to yours count in the number on the **Feed** tab and are listed at the top of the feed, unless you muted the friend.
 
 ## Sharing a container
 
@@ -53,7 +62,7 @@ The post keeps the container as it was that day. While the post is there, friend
 
 ## Looking at a friend's collection
 
-A friend's name opens their page: their posts, and what they let friends look at. You choose that for yourself under **Friends → Settings → What friends can look at**: your collection, only what is marked for trade, your containers, your Wishlist. Nothing is ticked until you tick it, and it applies to all your friends.
+A friend's name opens their page: their posts, and what they let friends look at. You choose that for yourself under **Feed → Settings → What friends can look at**: your collection, only what is marked for trade, your containers, your Wishlist. Nothing is ticked until you tick it, and it applies to all your friends.
 
 A friend on your server is there at once. One elsewhere is asked over the network when you open their page, which takes a second or two. If your Bindarr can't call theirs, as with a phone, the answer comes the next time theirs calls yours; for a phone that's while the app is open.
 
@@ -106,7 +115,7 @@ A member can report a post. Admins see it under **People and server → Reported
 
 ## Moving to another server or phone
 
-A [full backup](backups.md#account-backups) brings your friends along. Restore it, open **Friends** and turn it on there; your friends' Bindarrs then follow you to the new address by themselves. The old copy says so, and has a button to switch back.
+A [full backup](backups.md#account-backups) brings your friends along. Restore it, open **Feed** and turn it on there; your friends' Bindarrs then follow you to the new address by themselves. The old copy says so, and has a button to switch back.
 
 The backup file holds the key your friends know you by. Whoever has the file can post as you, so keep it somewhere safe.
 
@@ -116,11 +125,13 @@ The code is in [`backend/src/friends/`](../backend/src/friends), and each file s
 
 **Identity.** Turning Friends on makes an X25519 key pair for the account. The public key is who you are to your friends, which is why your address can change. Messages are sealed with NaCl `box` (tweetnacl, the same code on servers and phones). `keys.js`, `envelope.js`
 
+**Following Jeremy.** The posts are a public file on GitHub, which every server with a follower reads on its own: once for all its accounts, every 6 hours or so, and it's only sent again when it has changed. The request names nobody. What is in the file is checked like any friend's post. `FRIENDS_FOLLOW_URL=off` takes the button away, and so do `FRIENDS=local` and `FRIENDS=off`. `follow.js`
+
 **A friend code** is `bindarr1.<public key>.<one-time secret>.<expiry>.<name>.<address>.<check>`. The secret lets its first user in without a second question; the server keeps only its hash. `codes.js`
 
 **From cards to posts.** Adding a card only notes that the account changed. The composer reads the copies' history from where it last stopped, once per sitting, and builds each post field by field from a fixed list, so a column added to the collection later stays private by default. The same list checks what arrives from others. `watch.js`, `composer.js`, `cards.js`
 
-**The exchange.** `POST /api/friend-exchange` carries the caller's news, and the answer carries the other side's. Every change has a number, and each side says how far it has read. A message that arrives twice changes nothing, and one that got lost is sent again. A call with no news is one request of under 1 KB, and writes nothing on either side. `messages.js`, `exchange.js`, `receive.js`
+**The exchange.** `POST /api/friend-exchange` carries the caller's news, and the answer carries the other side's. Every change has a number, and each side says how far it has read. A message that arrives twice changes nothing, and one that got lost is sent again. A call with no news is one request of under 1 KB, and writes nothing on either side. Longer messages are compressed before they are sealed, and unpacked to 2 MB at most. `messages.js`, `exchange.js`, `receive.js`
 
 **When it calls.** Every 5 minutes or so, and within seconds of news. Of two servers that can both reach each other, only one keeps calling. One that doesn't answer is tried less and less often, down to every 6 hours. `sync.js`, `transport.js`
 
@@ -145,7 +156,7 @@ The code is in [`backend/src/friends/`](../backend/src/friends), and each file s
 
 | | |
 | --- | --- |
-| Friends | 500 per account |
+| Friends | 1,024 per account |
 | Open friend codes | 20 per account, 7 days each |
 | Cards in a post | 250 different ones; the rest are only counted |
 | Trades | 40 different cards and 100 copies a side, 20 unanswered and 1,000 in all from each friend, kept until cleared |
@@ -153,7 +164,7 @@ The code is in [`backend/src/friends/`](../backend/src/friends), and each file s
 | Posts | kept 90 days, at most 500 per friend |
 | Held for others | 200 messages or 10 MB per account, 30 days, only for friends in contact in the last 7 days |
 | Calls to other servers | 4 at once, 20 seconds and 1 MB each, no redirects |
-| Calls from other servers | 240 a minute per address |
+| Calls from other servers | 900 a minute per address |
 
 ### Why not ActivityPub, Bluesky or iroh?
 

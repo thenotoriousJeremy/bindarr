@@ -147,7 +147,7 @@
   cursor: pointer;
 }
 .friend-menu-button:hover { background: var(--surface-3); color: var(--text-strong); }
-.friend-danger,
+.friend-menu-item.friend-danger,
 .friend-danger svg { color: var(--accent-red); }
 
 .friend-cards-box {
@@ -198,22 +198,90 @@ button.friend-cards-box:hover .friend-cards-all { text-decoration: underline; }
 .friend-post-wants { display: flex; gap: 0.45rem; margin: 0; font-size: 0.9rem; }
 .friend-post-wants svg { flex-shrink: 0; margin-top: 0.2rem; color: var(--accent-blue); }
 
-.friend-reactions { display: flex; gap: 0.35rem; }
-.friend-reactions button {
-  min-width: 40px;
-  height: 36px;
-  padding: 0 0.5rem;
+.friend-react {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  padding: 0 0.8rem;
   border: 1px solid var(--border-glass);
   border-radius: 999px;
   background: none;
-  font-size: 1rem;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.friend-react:hover { background: var(--surface-2); color: var(--text-strong); }
+.friend-react.is-given { border-color: var(--accent-blue); background: var(--surface-3); color: var(--text-strong); }
+/* A menu, drawn in <body> (ActionMenu.jsx). */
+.friend-menu {
+  position: fixed;
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 12rem;
+  max-width: calc(100vw - 16px);
+  padding: 0.35rem;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  box-shadow: var(--shadow-glow);
+}
+.friend-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.6rem 0.75rem;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+.friend-menu-item:hover,
+.friend-menu-item:focus-visible { background: var(--surface-2); }
+.friend-menu-item svg { flex-shrink: 0; }
+.friend-menu.friend-react-menu { flex-direction: row; gap: 0.15rem; min-width: 0; width: max-content; padding: 0.3rem; border-radius: 999px; }
+.friend-react-menu button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: none;
+  font-size: 1.35rem;
   line-height: 1;
   cursor: pointer;
-  filter: grayscale(0.7);
-  opacity: 0.75;
 }
-.friend-reactions button:hover { filter: none; opacity: 1; background: var(--surface-2); }
-.friend-reactions button[aria-pressed="true"] { filter: none; opacity: 1; background: var(--surface-3); border-color: var(--accent-blue); }
+.friend-react-menu button:hover,
+.friend-react-menu button:focus-visible { background: var(--surface-3); }
+.friend-react-menu button[aria-checked="true"] { border-color: var(--accent-blue); background: var(--surface-3); }
+
+/* The same person's other posts of a day, tucked under the newest. */
+.friend-fold {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  margin-top: -0.6rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.friend-fold:hover { background: var(--surface-2); color: var(--text-strong); }
+.friend-fold:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.friend-following { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; color: var(--accent-green); }
 
 .friend-reacted { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0; padding: 0; list-style: none; font-size: 0.88rem; color: var(--text-secondary); }
 .friend-older { align-self: center; }
@@ -415,3 +483,10 @@ button.friend-row .friend-row-who > span { display: block; }
   .friend-picked { bottom: calc(5rem + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px))); }
   .friend-filters { flex-wrap: wrap; }
 }
+
+/* The wizard's step (SetupFriends.jsx), in its smaller type. */
+.setup-friends { display: flex; flex-direction: column; align-items: flex-start; gap: 0.9rem; font-size: 0.85rem; }
+.setup-friends > .form-group,
+.setup-friends > .friend-row { width: 100%; margin: 0; box-sizing: border-box; }
+.setup-friends ul { display: flex; flex-direction: column; gap: 0.5rem; margin: 0; padding-left: 1.1rem; line-height: 1.5; color: var(--text-secondary); }
+.setup-friends > p { margin: 0; }

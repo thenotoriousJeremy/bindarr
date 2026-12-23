@@ -1,10 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SETUP_STEPS, resumeStep, pokemonTcgKeyApplies, keysToSave } from './setupWizard.js';
+import { SETUP_STEPS, stepsFor, resumeStep, pokemonTcgKeyApplies, keysToSave } from './setupWizard.js';
 
 test('an unfinished wizard reopens at the step it was closed on', () => {
   assert.equal(resumeStep({ setup_complete: false, setup_step: 'keys' }), SETUP_STEPS.indexOf('keys'));
   assert.equal(resumeStep({ setup_complete: false, setup_step: 'tour' }), SETUP_STEPS.length - 1);
+});
+
+test('the step about friends is left out where the operator turned them off', () => {
+  assert.deepEqual(stepsFor('off'), SETUP_STEPS.filter(step => step !== 'friends'));
+  assert.deepEqual(stepsFor('local'), SETUP_STEPS);
+  assert.deepEqual(stepsFor(undefined), SETUP_STEPS, 'not known yet');
 });
 
 test('a new install, or a step this build does not have, starts at the beginning', () => {

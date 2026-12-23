@@ -103,6 +103,9 @@ developer or any central service.
   your answers, and that you marked the cards as swapped.
 - **What they never receive:** what you paid, what a card is worth, its notes,
   tags and certificate number, and your totals.
+- **If you follow Jeremy,** who makes Bindarr, your server reads a public file on
+  GitHub every few hours. GitHub sees the server's IP address, as with any
+  download. The request doesn't say who follows, and nothing of yours is sent.
 - **On the way** posts are encrypted, so that only that friend's Bindarr can read
   them. Their server sees the IP address yours connects from.
 - **A friend you both have** can hold posts for two friends who can't reach each

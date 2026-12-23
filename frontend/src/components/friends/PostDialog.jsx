@@ -26,7 +26,7 @@ export default function PostDialog({ post, onTrade, onOpenBox, onClose, showToas
   const wanted = cards.filter(card => card.wanted);
   const rest = data ? post.distinct - data.cards.length : 0;   // more than a post can list
 
-  const grid = post.mine ? { mine: true, showToast } : { picked: keys, onPick: toggle, showToast };
+  const grid = post.mine ? { mine: true, showToast } : post.followed ? { showToast } : { picked: keys, onPick: toggle, showToast };
   return (
     <Modal onClose={onClose} labelledBy={title} className="glass-panel friend-dialog">
       <header className="friend-dialog-head">

@@ -1,19 +1,40 @@
 import { useState } from 'react';
-import { Box, Clock, Heart, UserPlus } from 'lucide-react';
+import { Box, ChevronDown, Clock, Heart } from 'lucide-react';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
 import { ask } from '../../utils/ask';
 import { useT } from '../../utils/i18n';
 import { useStableHandlers } from '../../utils/useStableCallback';
 import { useFriendsStatus } from '../../utils/useFriendsStatus';
-import { changePost, clockText, dropPost } from '../../utils/friendsView';
+import { changePost, clockText, dropPost, groupPosts } from '../../utils/friendsView';
 import NewReactions from './NewReactions';
+import Older from './Older';
 import Post, { PostCards } from './Post';
 import PostDialog from './PostDialog';
 import ReportDialog from './ReportDialog';
 import ShareDialog from './ShareDialog';
 import { Sentence } from './parts';
 import { useFeed } from './useFeed';
+import Welcome from './Welcome';
+
+// A post, and behind a button the same person's others of that day.
+function Group({ post, more, self, on }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Post post={post} self={self} on={on} />
+      {more.length > 0 && !open && (
+        <button type="button" className="friend-fold" onClick={() => setOpen(true)}>
+          <ChevronDown size={16} aria-hidden="true" />
+          {t(post.mine ? 'friends.moreThatDayYou' : 'friends.moreThatDay', { count: more.length, name: post.name })}
+          {more.some(other => other.unread) && <span className="friend-post-new">{t('friends.new')}</span>}
+        </button>
+      )}
+      {open && more.map(other => <Post key={other.id} post={other} self={self} on={on} />)}
+    </>
+  );
+}
 
 // Something of one's own that no friend has been sent: the sitting still going on, which
 // posts itself when it is over, or a post that needs its owner's OK first.
@@ -43,11 +64,11 @@ function Waiting({ waiting, act, onOpen }) {
 }
 
 // Why there is nothing to see, which depends on what was asked for.
-function nothing({ who, wanted, friends }) {
+function nothing({ who, wanted }) {
   if (wanted) return 'friends.noMatches';
   if (who === 'mine') return 'friends.noneMine';
   if (who) return 'friends.noneOfTheirs';
-  return friends.length ? 'friends.nonePosted' : 'friends.noFriends';
+  return 'friends.nonePosted';
 }
 
 // The feed: what is waiting to be posted, then everybody's posts, newest first.
@@ -56,7 +77,7 @@ function nothing({ who, wanted, friends }) {
 //   who    whose posts: '' for everybody's, 'mine', or a friend's id
 //   only   nothing but one friend's posts: on that friend's own page (FriendPage)
 //   act    does something and reads the overview again (Friends.jsx)
-export default function Feed({ data, active, who, onWho, only = false, act, onBlock, onAdd, onVisit, onTrade, showToast }) {
+export default function Feed({ data, active, who, onWho, only = false, act, onBlock, onAdded, onVisit, onTrade, showToast }) {
   const { t } = useT();
   const { news } = useFriendsStatus();
   const [onlyWanted, setOnlyWanted] = useState(false);
@@ -64,10 +85,12 @@ export default function Feed({ data, active, who, onWho, only = false, act, onBl
   const [reporting, setReporting] = useState(null);
   const [sharing, setSharing] = useState(false);
   const friends = data.friends.filter(friend => friend.status === 'friends');
-  const friend = friends.some(f => f.id === who) ? who : null;
-  // Without a friend the filters are not there, so neither is on.
-  const mine = who === 'mine' && friends.length > 0;
-  const wanted = onlyWanted && !mine && friends.length > 0;
+  const followed = data.follow?.following ? { id: data.follow.following, name: data.follow.name } : null;
+  const others = followed ? [...friends, followed] : friends;
+  const friend = others.some(f => f.id === who) ? who : null;
+  // Without anybody else's posts the filters are not there, so neither is on.
+  const mine = who === 'mine' && others.length > 0;
+  const wanted = onlyWanted && !mine && others.length > 0;
   const { feed, error, refetch, loadOlder, loadingOlder, optimistic } = useFeed({
     filter: mine ? 'mine' : wanted ? 'matches' : 'all', friend, active, news,
   });
@@ -87,31 +110,35 @@ export default function Feed({ data, active, who, onWho, only = false, act, onBl
       .then(() => showToast(t('friends.hidden'))),
     remove: async (post) => await ask({ title: t('friends.askDelete'), text: t('friends.askDeleteText'), yes: t('friends.askDeleteYes') })
       && change(now => dropPost(now, post.id), () => sendJson(`/api/friends/posts/${post.id}`, 'DELETE')),
+    unfollow: async (post) => { if (await act(() => sendJson('/api/friends/follow', 'DELETE'), 'friends.follow.ended', { name: post.name })) refetch(); },
     mute: async (post) => {
       if (await act(() => sendJson(`/api/friends/people/${post.friend}`, 'PUT', { muted: true }), 'friends.nowMuted', { name: post.name })) refetch();
     },
   });
+  const reread = async () => { await act(() => Promise.resolve({})); refetch(); };
   const actAndRead = async (...what) => { if (await act(...what)) refetch(); };
 
   const posts = feed?.posts || [];
+  const groups = who ? posts.map(post => ({ post, more: [] })) : groupPosts(posts);
   return (
     <>
+      {!only && !friends.length && <Welcome data={data} refetch={reread} onAdded={(friend) => { onAdded(friend); refetch(); }} showToast={showToast} />}
       {!only && data.waiting.map(post => <Waiting key={post.id} waiting={post} act={actAndRead} onOpen={setOpened} />)}
 
-      {friends.length > 0 && !only && (
+      {others.length > 0 && !only && (
         <div className="friend-filters">
           <select className="select-control" value={mine ? 'mine' : friend || ''} aria-label={t('friends.whose')}
             onChange={(e) => onWho(e.target.value === 'mine' ? 'mine' : Number(e.target.value) || '')}>
             <option value="">{t('friends.everyone')}</option>
             <option value="mine">{t('friends.mine')}</option>
-            {friends.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+            {others.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
           </select>
           {!mine && (
             <button type="button" className={`btn ${wanted ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={wanted} onClick={() => setOnlyWanted(!onlyWanted)}>
               <Heart size={15} fill={wanted ? 'currentColor' : 'none'} aria-hidden="true" /> {t('friends.onlyWanted')}
             </button>
           )}
-          <button type="button" className="btn btn-secondary" onClick={() => setSharing(true)}><Box size={15} aria-hidden="true" /> {t('friends.share.button')}</button>
+          {friends.length > 0 && <button type="button" className="btn btn-secondary" onClick={() => setSharing(true)}><Box size={15} aria-hidden="true" /> {t('friends.share.button')}</button>}
         </div>
       )}
 
@@ -121,19 +148,14 @@ export default function Feed({ data, active, who, onWho, only = false, act, onBl
           {apiErrorText(t, error.body, 'friends.errLoad')} <button type="button" className="btn btn-secondary" onClick={refetch}>{t('friends.retry')}</button>
         </p>
       )}
-      {feed && posts.length === 0 && (
+      {feed && posts.length === 0 && others.length > 0 && (
         <div className="friend-empty">
-          <p>{t(nothing({ who: mine ? 'mine' : friend, wanted, friends }))}</p>
-          {!friends.length && <button type="button" className="btn btn-primary" onClick={onAdd}><UserPlus size={16} aria-hidden="true" /> {t('friends.add')}</button>}
+          <p>{t(nothing({ who: mine ? 'mine' : friend, wanted }))}</p>
         </div>
       )}
       {feed?.reacted?.length > 0 && <NewReactions posts={feed.reacted} onOpen={setOpened} />}
-      {posts.map(post => <Post key={post.id} post={post} self={data.profile.name} on={on} />)}
-      {feed?.next && (
-        <button type="button" className="btn btn-secondary friend-older" disabled={loadingOlder} onClick={() => loadOlder().catch(failed)}>
-          {t(loadingOlder ? 'common.loading' : 'transfer.loadMore')}
-        </button>
-      )}
+      {groups.map(({ post, more }) => <Group key={post.id} post={post} more={more} self={data.profile.name} on={on} />)}
+      {feed?.next && <Older next={feed.next} loading={loadingOlder} load={loadOlder} onError={failed} />}
 
       {opened && (
         <PostDialog

@@ -83,7 +83,7 @@ const overview = (now) => ({
     id, name, own_name: name, nickname: null, status: 'friends', here, muted: false, since: now - 60 * DAY,
     ...(here ? {} : { address, carries, problem: null, last: now - last, by_mail: null }),
   })),
-  waiting: [], invites: 0,
+  waiting: [], invites: 0, follow: { name: 'Jeremy', following: null, last: null, problem: false },
 });
 
 let tradesSeen = false;

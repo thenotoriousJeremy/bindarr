@@ -42,7 +42,7 @@ backend/
       settings.js          app-wide settings (admin)
       shared.js            public read-only shared collection by share_token
       admin.js             user management, card seeding
-      friends.js           the Friends page: feed, friends, codes, reactions, reports
+      friends.js           the Feed page: feed, friends, codes, reactions, reports
       friendExchange.js    where friends' Bindarrs call this one (public)
     friends/               The friends feed: what is posted, who gets it, and the exchange with friends on
                            other servers and phones. docs/friends.md explains how the parts fit together
@@ -168,8 +168,9 @@ and a failure is recorded and retried after an hour.
 | `friends-purge` | 1 day | Friends' posts past 90 days, trades cleared from the list that long ago, unused friend codes, mail held too long (`friends/feed.js`). |
 | `backup` | `BACKUP_INTERVAL_HOURS` | First period counted from the newest existing backup, or from first boot on a new database. A stored backup is followed by thinning old prices (below). |
 
-Friends keeps two short timers of its own, for posting a finished sitting
-(`friends/composer.js`) and for calling friends' servers (`friends/sync.js`). Each is
+Friends keeps three short timers of its own, for posting a finished sitting
+(`friends/composer.js`), for calling friends' servers (`friends/sync.js`) and for
+reading the public file of "Follow Jeremy" (`friends/follow.js`). Each is
 one timer set for whatever is due next, and there is none while nothing is. What they
 work from is in the database, so a restart loses nothing.
 
@@ -224,7 +225,7 @@ Authentication is DB-backed session tokens, not JWTs:
 - A bearer token that matches no session is then checked against `users.api_key` — a long-lived read-only credential for external scripts (issue #33). It sets `req.user.via_api_key`, which makes `authenticateToken` refuse any non-GET (403) and `requireAdmin` refuse it outright. No user object the server returns (`/auth/me`, login, settings) carries a key: they report `has_*` flags and provider keys are write-only. The API key itself is stored as a SHA-256, like a session token, and shown once, in the response that creates it; `GET /auth/api-key` answers 410, and a lost key is replaced, not read back. Keys from before the change were hashed in place at boot and keep working. The gate's 401s carry `code: 'session_expired'`; a password change revokes the user's other sessions, an admin reset all of them. Read-only is the whole reason a non-expiring credential is acceptable here; anything that weakens it has to replace it with something scoped.
 - Rate limiters (`authLimiter`, `loginLimiter`, `passwordLimiter`, `searchLimiter`, `importLimiter`, and `importPreviewLimiter` for import previews) protect login and expensive endpoints. Signed-in limits count per account, not per IP, so a household behind one router does not share a budget; sign-in counts failures only; a password change allows ten wrong current passwords per 15 minutes per account. Password hashing is asynchronous (off the event loop), and a lookup of an unknown or SSO-only user still runs one hash, so timing does not reveal which usernames exist. `TRUST_PROXY=true` is read as one hop: Express's `true` would trust the client's whole X-Forwarded-For.
 - Public share links have their own limiter (60 a minute per IP, artwork images exempt) and reuse a built view for 15 seconds, inside `routes/shared.js`.
-- Friends has two: `friendExchangeLimiter` for friends' servers calling in (240 a minute per IP), and `friendCallLimiter` for the actions that make this server call an address a member gave it (40 per 15 minutes per account).
+- Friends has two: `friendExchangeLimiter` for friends' servers calling in (900 a minute per IP), and `friendCallLimiter` for the actions that make this server call an address a member gave it (40 per 15 minutes per account).
 
 Every `/api` router is listed once in `routes/mounts.js`, and `server.js` mounts
 from that table: the public entries, then ONE `app.use('/api', authenticateToken)`
@@ -260,7 +261,7 @@ if `card_cache` gains a writer other than `cacheNormalizedCards`;
 | `/api` | historicalTrades.js | Trades made before Bindarr, recorded by one member and confirmed or declined by the other (`/transfers/history`, `:id/confirm`, `:id/reject`) |
 | `/api` | externalTransfers.js | Deals with people outside Bindarr, one account's own record (`/transfers/external`, `/transfers/external/contacts`), sales among them (`transaction_type: 'sale'`: given copies only, an optional buyer, one `sale_total` split by each copy's value or a `sale_price` on each). `?type=sale` or `deal` lists one kind, and `/transfers/external/sales?since=` adds the sales up; runs on the phone too |
 | `/api` | backup.js | `GET /backup` (the whole account as one JSON file, outside deals included), `POST /backup/restore` (replace the account's contents from one; ids renumbered, card data only ever added; provenance pointing at another account's history is dropped) |
-| `/api/friends` | friends.js | The Friends page: `summary` (the tab's numbers, the only thing polled), the overview, `feed` (its first page also has the new reactions to one's own posts), `posts/:id`, reactions, `people` (add, accept, mute, remove, block, call now), `invites` (friend codes), `profile`, `draft` (the post being gathered), `people/:id/shelf` and `shelf` (what a friend, or the account itself, shows: a friend elsewhere is asked over the network, and the answer says `waiting` until theirs is here), `shares` (post a container), `trades` (ask, answer, cancel, complete), `DELETE posts` and `DELETE feed`, `directory`, `reports` (admins). Refuses API keys |
+| `/api/friends` | friends.js | The Feed page: `summary` (the tab's numbers, the only thing polled), the overview, `feed` (its first page also has the new reactions to one's own posts), `posts/:id`, reactions, `people` (add, accept, mute, remove, block, call now), `invites` (friend codes), `follow` (POST and DELETE: "Follow Jeremy"), `profile`, `draft` (the post being gathered), `people/:id/shelf` and `shelf` (what a friend, or the account itself, shows: a friend elsewhere is asked over the network, and the answer says `waiting` until theirs is here), `shares` (post a container), `trades` (ask, answer, cancel, complete), `DELETE posts` and `DELETE feed`, `directory`, `reports` (admins). Refuses API keys |
 | `/api/friend-exchange` | friendExchange.js | Public: one sealed message in, one back (`friends/exchange.js`). The same router answers alone on `FRIENDS_PORT` (`friends/listener.js`) |
 | `/api/admin` | admin.js | User management, admin-only collection and runtime metrics, card cache seeding, `catalogs` (list / `build` / `stop` / `progress`), DB backups |
 
@@ -1180,7 +1181,7 @@ always refused.
 | `binder_artwork` | A user's uploaded binder picture: `user_id`, `mime`, `width`, `height`, `bytes`. The re-encoded file is `<db dir>/binder-art/<user_id>/<id>` |
 | `binder_art_layers` | One per binder page: `compartment_id` (unique), `artwork_id`, placement in mm (`x_mm`, `y_mm`, `width_mm`, `rotation_deg`), `spread` (continues onto the next page), `mask` (JSON `[{side,row,col}]` of artwork pockets), `pocket_w_mm`/`pocket_h_mm`/`gap_mm`. Never joined to `collection` |
 | `friend_profiles` | One per account that turned Friends on: `enabled`, `name`, its key pair (`public_key`, `secret_key`), what it shares (`games`, `share_trades`, `ask_over`, and `opens`: what friends may look at), `log_id`/`seq` (its run of change numbers) and `event_cursor` (how far its copies' history has been read) |
-| `friend_links` / `friend_invites` | One row per friend from one account's side: `public_key`, `status`, `address`, how far each has read the other; `local_user_id` for a friend on this server. Open friend codes, as hashes |
+| `friend_links` / `friend_invites` | One row per friend from one account's side: `public_key`, `status`, `address`, how far each has read the other; `local_user_id` for a friend on this server. "Follow Jeremy" is a row with `status` `following`, which nothing is sent to. Open friend codes, as hashes |
 | `friend_posts` / `friend_post_entries` | Posts, the account's own (`link_id` NULL) and received ones: `state`, `head` (what the feed shows) and `cards` as JSON. Which copies an own post is about, so a deleted or corrected copy is taken out of it or corrected there |
 | `friend_inbox` / `friend_reactions` | The feed: one row per post and reader (`at`, `seen`, `hidden`, `wants`). One reaction per person per post (`news_for`: its author, until they have seen it) |
 | `friend_trades` | One row per trade request from one account's side: `trade_id` (the same on both), `mine`, `state`, `give`/`want` as JSON, `note`, `answer`, `done`/`their_done` |
@@ -1302,7 +1303,7 @@ place go through `utils/mixedGames.js`.
 | `deck/DeckOut` | Taking a deck out, putting it back, or seeing where it is: a list by place, with the page or row drawn on request |
 | `SortFilterBuilder` | Drag-and-drop sort scheme + filter rule builders |
 | `CatalogPanel` | Scan catalogs: what is built per game/language, coverage against the provider's own totals, build/stop with live progress |
-| `friends/Friends` | The Friends tab: `Feed` and `Post`, `FriendPage` and `Shelf` (a friend's collection), `Trades` and `TradeDialog`, `ShareDialog`, `FriendList`, `AddFriendDialog` (codes and QR), `FriendSettings`; `utils/friendsStatus.js` keeps the tab's number |
+| `friends/Friends` | The Feed tab (its key and address are still `friends`): `Feed`, `Post` and `Older`, `Welcome` and `FollowCard` (a feed without friends), `SetupFriends` (the wizard's step), `FriendPage` and `Shelf` (a friend's collection), `Trades` and `TradeDialog`, `ShareDialog`, `FriendList`, `AddFriendDialog` (codes and QR), `FriendSettings`; `utils/friendsStatus.js` keeps the tab's number |
 | `Settings` | The Settings page: one file per section in `components/settings/`; `settings/sections.js` lists them in page order and feeds the section links (`/settings#backup`) |
 | `AdminPanel`, `SharedCollection` | User admin, public view |
 

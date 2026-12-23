@@ -37,7 +37,7 @@ For anything else (a discontinued game, promos or an old set no catalogue has), 
 - **Lists**: a wishlist and as many lists as you like, with the most you'd pay beside the price now and what the rest would cost.
 - **Sealed product**: track boxes and packs unit by unit, and link opened cards to them.
 - **Trades and gifts** between accounts on the same server.
-- **Friends**: see what your friends add, look around in their collections and ask for trades, on your server or on theirs, with no service in between.
+- **A feed of your friends' cards**: see what your friends add, look around in their collections and ask for trades, on your server or on theirs, with no service in between.
 - **Cards in 11 languages**, and the app in 11 languages.
 - **Multi-user**, with OpenID Connect single sign-on and public share links.
 - **Imports and exports**: ManaBox, Moxfield, Archidekt, TCGplayer and Dragon Shield imports; CSV, JSON, full account backups, and a read-only API.

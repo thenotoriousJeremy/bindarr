@@ -7,6 +7,7 @@ import { fillParts } from '../../utils/translate';
 import { isOffline } from '../../utils/offline';
 import { contactOf } from '../../utils/friendsView';
 import ActionMenu from './ActionMenu';
+import FollowCard from './FollowCard';
 import PeopleHere from './PeopleHere';
 import { Ago, Avatar } from './parts';
 
@@ -121,6 +122,12 @@ export default function FriendList({ data, active, refetch, act, onBlock, onVisi
         {friend => button(t('common.cancel'), () => drop(friend))}
       </Group>
       <PeopleHere friends={data.friends} onAdded={onAdded} showToast={showToast} />
+      {data.follow && (
+        <section>
+          <h3 className="friend-group">{t('friends.follow.title')}</h3>
+          <FollowCard follow={data.follow} onChanged={refetch} showToast={showToast} />
+        </section>
+      )}
       {data.invites > 0 && (
         <p className="friend-hint">
           {t('friends.openCodes', { count: data.invites })} <button type="button" className="friend-link" onClick={() => act(() => sendJson('/api/friends/invites', 'DELETE'), 'friends.codesCancelled')}>{t('friends.cancelCodes')}</button>

@@ -109,6 +109,31 @@ async function main() {
   await it.sync.replan(ann);
   assert.strictEqual(asked.length, sent, 'a post of one\'s own goes nowhere near it');
 
+  // The maintainer's script: real posts of an account, by number, in the form that is read here.
+  const { run } = require('../scripts/follow-feed');
+  const dan = await user(it, 'dan');
+  await turnOn(it, dan, 'Dan');
+  const row = await card(it, 'Opt', { game: 'mtg' });
+  await add(it, dan, row, { purchase_price: 42, notes: 'private' });
+  await it.composer.compose(dan, { finish: true });
+  const said = [];
+  await run(['list', 'dan'], line => said.push(line));
+  assert.strictEqual(said.length, 1, said.join());
+  const number = said[0].split('\t')[0];
+  const file = require('path').join(require('os').tmpdir(), `bindarr-follow-${process.pid}.json`);
+  const fs = require('fs');
+  try {
+    await run(['add', 'dan', file, number, number], () => {});
+    const text = fs.readFileSync(file, 'utf8');
+    const { posts } = JSON.parse(text);
+    assert.deepStrictEqual(posts.map(p => [p.id, p.kind, p.cards.map(c => c.name)]), [[`bindarr-post-${number}`, 'added', ['Opt']]]);
+    assert.doesNotMatch(text, /42|private|purchase/);
+    await assert.rejects(run(['add', 'ann', file, number], () => {}), /not one this account has posted/);
+    await assert.rejects(run(['add', 'dan', file], () => {}), /Usage/);
+    await run(['drop', 'dan', file, number], () => {});
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { v: 1, posts: [] });
+  } finally { fs.rmSync(file, { force: true }); }
+
   // With a backup to another account, which starts empty and reads the file again.
   const saved = await require('../src/friends/backup').dump(ann);
   assert.ok(saved.links.some(link => link.status === 'following'));
