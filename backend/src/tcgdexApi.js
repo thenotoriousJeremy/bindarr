@@ -693,7 +693,7 @@ async function updateCollectionPrices(force = false) {
 // does, sv2a does not), because ids differ only in their language segment. So ask for
 // it once — when a card is actually being kept, or when the price sweep next visits
 // it — and store it in `name`. Display reads printed_name and is unchanged; search
-// reads both columns (see utils/cardSearchSql and CollectionList's filter).
+// reads both columns (see utils/cardSearchSql and CopyList's filter).
 //
 // Cheap on a repeat: the English row caches like any other, and once the name is
 // learned this returns on the second line. Never fatal — a Japan-exclusive card keeps

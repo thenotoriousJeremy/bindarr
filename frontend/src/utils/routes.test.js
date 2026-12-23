@@ -24,8 +24,10 @@ test('every tab round-trips through its path', () => {
 test('sub-views round-trip with their id', () => {
   assert.equal(routePath('deckbuilder', 12), '/decks/12');
   assert.deepEqual(parseRoute('/decks/12'), { tab: 'deckbuilder', param: '12' });
-  assert.equal(routePath('lists', '7'), '/lists/7');
-  assert.deepEqual(parseRoute('/lists/7'), { tab: 'lists', param: '7' });
+  for (const page of ['unsorted', 'for-trade', 'favorites', 'wishlist', 'trash', 'lists/7', 'tags/3', 'views/2']) {
+    assert.equal(routePath('collection', page), `/cards/${page}`);
+    assert.deepEqual(parseRoute(`/cards/${page}`), { tab: 'collection', param: page });
+  }
   assert.equal(routePath('storage', 3), '/storage/3');
   assert.deepEqual(parseRoute('/storage/3'), { tab: 'storage', param: '3' });
   assert.equal(routePath('deckbuilder', null), '/decks');
@@ -96,6 +98,8 @@ test('the address keeps its query for a search only', () => {
 
 test('an old address still opens its page', () => {
   assert.deepEqual(parseRoute('/collection'), { tab: 'collection', param: null });
+  assert.deepEqual(parseRoute('/lists'), { tab: 'collection', param: null });
+  assert.deepEqual(parseRoute('/lists/7'), { tab: 'collection', param: 'lists/7' }, 'a list is on the page of cards');
   const s = memoryStorage();
   rememberIntended('/collection', s);
   assert.equal(takeIntended(s), '/collection', 'also one opened while signed out');
@@ -108,6 +112,7 @@ test('trailing slashes, query and hash do not change the route', () => {
 });
 
 test('non-routes parse to null', () => {
+  for (const path of ['/cards/7', '/cards/lists', '/cards/tags/x', '/cards/trash/2', '/lists/x', '/lists/7/2']) assert.equal(parseRoute(path), null, path);
   for (const p of ['/sets/pokemon', '/sets/Pokemon/sv1', '/sets/pokemon/sv1/ja/x', '/share/abc123', '/nope', '/decks/abc', '/decks/1/2', '/notes/3', '/dashboard', '//evil.example/decks', 'decks', '', null, undefined, '/%E0%A4%A']) {
     assert.equal(parseRoute(p), null, String(p));
   }

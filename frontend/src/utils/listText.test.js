@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filterItems, listAsText, currencyTotals, progressPercent, shownSummary, summaryOf } from './listText.js';
+import { filterItems, listAsText, currencyTotals, inBudget, shownSummary, summaryOf } from './listText.js';
 
 const items = [
   { card_id: 'mtg-a', quantity_wanted: 4, missing: 3, card: { name: 'Lightning Bolt', set_id: 'mtg-m10', number: '146' } },
@@ -44,8 +44,11 @@ test('shownSummary: what a list has of the games shown', () => {
   assert.equal(shownSummary({ summary: list.summary }, () => true), list.summary, 'an older server sends no sums per game');
 });
 
-test('progressPercent: owned over wanted copies', () => {
-  assert.equal(progressPercent({ wanted: 8, owned: 2 }), 25);
-  assert.equal(progressPercent({ wanted: 0, owned: 0 }), 0);
-  assert.equal(progressPercent(null), 0);
+test('inBudget: at or under the most it may cost, in one currency', () => {
+  const money = (amount, currency = 'USD') => ({ amount, currency });
+  assert.equal(inBudget(money(5), money(5)), true);
+  assert.equal(inBudget(money(5.01), money(5)), false);
+  assert.equal(inBudget(money(1, 'EUR'), money(5)), false, 'not brought into one currency, not compared');
+  assert.equal(inBudget(null, money(5)), false, 'no price known');
+  assert.equal(inBudget(money(1), null), false, 'no limit set');
 });

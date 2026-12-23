@@ -8,8 +8,8 @@ import GameMenu from './components/GameMenu';
 import Finder from './components/finder/Finder';
 import { showToast as pushToast, dismissToast, getToast, subscribeToast } from './utils/toast';
 import { App as CapacitorApp } from '@capacitor/app';
-import { getTabParam, useRouteSync, goToSection, goToTab, initialTab, leaveFor, setTabParam, useTabParam } from './utils/router';
-import { parseFindParam } from './utils/routes';
+import { getTabParam, navigate, useRouteSync, goToSection, goToTab, initialTab, leaveFor, setTabParam, useTabParam } from './utils/router';
+import { parseFindParam, routePath } from './utils/routes';
 import { followAccount, forgetCurrentGame, useCurrentGame, useGameSwitches, useLastGame } from './utils/currentGame';
 import { forgetRecent } from './utils/finder';
 import { useT } from './utils/i18n';
@@ -33,14 +33,13 @@ import { NAV_TAB_META } from './utils/navTabMeta';
 import { usePhone } from './utils/useMediaQuery';
 import { useShortcuts } from './utils/useShortcuts';
 import { wishlist } from './utils/wishlist';
-import CollectionViews from './components/CollectionViews';
 import { oidcErrorKey } from './utils/oidcErrors';
 
 // View components are code-split so heavy deps (recharts in the chart views)
 // load on demand instead of in the initial bundle. A view whose chunk an upgrade
 // removed reloads the page once rather than crashing (see utils/chunkReload).
 const Dashboard = lazyWithReload(() => import('./components/Dashboard'));
-const CollectionList = lazyWithReload(() => import('./components/CollectionList'));
+const CardsPage = lazyWithReload(() => import('./components/cards/CardsPage'));
 const LocationManager = lazyWithReload(() => import('./components/LocationManager'));
 const Settings = lazyWithReload(() => import('./components/Settings'));
 const AdminPanel = lazyWithReload(() => import('./components/AdminPanel'));
@@ -48,7 +47,6 @@ const SetupWizard = lazyWithReload(() => import('./components/SetupWizard'));
 const SharedCollection = lazyWithReload(() => import('./components/SharedCollection'));
 const SharedContainer = lazyWithReload(() => import('./components/SharedContainer'));
 const DeckBuilder = lazyWithReload(() => import('./components/DeckBuilder'));
-const Lists = lazyWithReload(() => import('./components/Lists'));
 const Notes = lazyWithReload(() => import('./components/Notes'));
 const SealedList = lazyWithReload(() => import('./components/SealedList'));
 const SetCompletion = lazyWithReload(() => import('./components/SetCompletion'));
@@ -190,7 +188,6 @@ function App() {
   const [setupStep, setSetupStep] = useState(null);
   const [selectedLocationId, setSelectedLocationId] = useState(null);
   const [focusEntryId, setFocusEntryId] = useState(null);
-  const [selectedCardFilter, setSelectedCardFilter] = useState('');
   // Which page of Help is open (components/help/Help.jsx), or null.
   const [help, setHelp] = useState(null);
   const [transferLaunch, setTransferLaunch] = useState(null);
@@ -317,7 +314,7 @@ function App() {
   });
   const scanNav = useStableHandlers({
     leave: () => leaveFor('collection'),
-    done: () => goTab('collection'),
+    done: () => navigate(routePath('collection')),
   });
 
   // The menu: a phone's bar has fewer tabs (utils/navTabs.js), and the account menu the
@@ -341,6 +338,8 @@ function App() {
     // A copy, in the box it is in.
     showCopy: (card) => { setSelectedLocationId(card.location_id || 'unsorted'); setFocusEntryId(card.entry_id || card.id); goTab('storage'); },
     scan: () => addBy('scan'),
+    importList: () => addBy('import'),
+    find: () => addBy('find'),
   });
   // The line whose results are on screen: the box shows it.
   const resultsLine = parseFindParam(useTabParam('find')).q;
@@ -787,22 +786,7 @@ function App() {
       case 'dashboard':
         return <Dashboard active={active} statsTrigger={statsTrigger} onNavigate={goTab} onOpenSet={openSet} setSelectedLocationId={setSelectedLocationId} setFocusEntryId={setFocusEntryId} onUpdate={triggerRefresh} showToast={showToast} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'collection':
-        return (
-          <CollectionList
-            active={active}
-            statsTrigger={statsTrigger}
-            onUpdate={triggerRefresh} 
-            showToast={showToast} 
-            token={token} 
-            selectedCardFilter={selectedCardFilter}
-            setSelectedCardFilter={setSelectedCardFilter}
-            onNavigate={goTab}
-            setSelectedLocationId={setSelectedLocationId}
-            setFocusEntryId={setFocusEntryId}
-            onProposeTrade={proposeCardTrade}
-            onViewTrade={openTradeHistory}
-          />
-        );
+        return <CardsPage active={active} statsTrigger={statsTrigger} onUpdate={triggerRefresh} showToast={showToast} nav={cardNav} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'storage':
         return (
           <LocationManager
@@ -822,8 +806,6 @@ function App() {
         return <SetCompletion active={active} focusSet={focusSet} statsTrigger={statsTrigger} showToast={showToast} onUpdate={triggerRefresh} />;
       case 'deckbuilder':
         return <DeckBuilder active={active} statsTrigger={statsTrigger} onUpdate={triggerRefresh} showToast={showToast} />;
-      case 'lists':
-        return <Lists active={active} statsTrigger={statsTrigger} showToast={showToast} onUpdate={triggerRefresh} />;
       case 'trades':
         return (
           <TransferManager
@@ -915,7 +897,6 @@ function App() {
 
       {/* Main Content Area */}
       <main style={{ flex: 1 }}>
-        {(activeTab === 'collection' || activeTab === 'lists') && <CollectionViews active={activeTab} onSelect={goTab} />}
         {/* One pane per tab opened so far (see mountedTabs). Inactive panes are
             hidden, not unmounted; the active one carries .view-transition, so
             the fade replays on every switch. Each has its own boundary, so a

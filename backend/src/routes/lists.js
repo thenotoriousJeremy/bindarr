@@ -23,6 +23,7 @@ const router = express.Router();
 
 const NAME_MAX = 120;
 const NOTES_MAX = 2000;
+const PRICE_MAX = 1e7;
 
 const cleanText = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 
@@ -63,6 +64,15 @@ function itemFields(body) {
     values.language = body.language ? require('../utils/languages').toName(body.language) : null;
   }
   if (body.notes !== undefined) values.notes = cleanText(body.notes, NOTES_MAX);
+  if (body.price_max !== undefined) {
+    const none = body.price_max === null || body.price_max === '';
+    const price = none ? null : Number(body.price_max);
+    if (!none && !(price > 0 && price <= PRICE_MAX)) return { error: 'price_max must be an amount above 0' };
+    const currency = body.price_max_currency || 'USD';
+    if (!/^[A-Z]{3}$/.test(currency)) return { error: 'Invalid price_max_currency' };
+    values.price_max = price;
+    values.price_max_currency = none ? null : currency;
+  }
   return { values };
 }
 
@@ -119,7 +129,7 @@ async function evaluatedItems(userId, listIds, { itemId = null } = {}) {
   const items = rows.map(r => ({
     id: r.id, list_id: r.list_id, card_id: r.card_id, quantity_wanted: r.quantity_wanted,
     any_printing: r.any_printing, condition_min: r.condition_min, language: r.language,
-    notes: r.notes, added_at: r.added_at,
+    notes: r.notes, added_at: r.added_at, price_max: r.price_max, price_max_currency: r.price_max_currency,
     card: parseCardRow({
       id: r.card_id, name: r.name, printed_name: r.printed_name, supertype: r.supertype,
       subtypes: r.subtypes, types: r.types, rarity: r.rarity, set_id: r.set_id, set_name: r.set_name,
@@ -269,16 +279,20 @@ router.delete('/lists/:id', route('Failed to delete list', async (req, res) => {
 // One card onto a list, merging into the item already there: the quantities
 // add up, capped at the 9999 ceiling, and only the fields that were sent change.
 const mergeItem = (listId, cardId, qty, values) => db.run(
-  `INSERT INTO card_list_items (list_id, card_id, quantity_wanted, any_printing, condition_min, language, notes)
-   VALUES (?, ?, ?, ?, ?, ?, ?)
+  `INSERT INTO card_list_items (list_id, card_id, quantity_wanted, any_printing, condition_min, language, notes, price_max, price_max_currency)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
    ON CONFLICT(list_id, card_id) DO UPDATE SET
      quantity_wanted = MIN(9999, quantity_wanted + excluded.quantity_wanted),
      any_printing = COALESCE(?, any_printing),
      condition_min = CASE WHEN ? THEN excluded.condition_min ELSE condition_min END,
      language = CASE WHEN ? THEN excluded.language ELSE language END,
-     notes = CASE WHEN ? THEN excluded.notes ELSE notes END`,
+     notes = CASE WHEN ? THEN excluded.notes ELSE notes END,
+     price_max_currency = CASE WHEN ? THEN excluded.price_max_currency ELSE price_max_currency END,
+     price_max = CASE WHEN ? THEN excluded.price_max ELSE price_max END`,
   [listId, cardId, qty, values.any_printing ?? 0, values.condition_min ?? null, values.language ?? null, values.notes ?? '',
-    values.any_printing ?? null, 'condition_min' in values ? 1 : 0, 'language' in values ? 1 : 0, 'notes' in values ? 1 : 0]
+    values.price_max ?? null, values.price_max_currency ?? null,
+    values.any_printing ?? null, 'condition_min' in values ? 1 : 0, 'language' in values ? 1 : 0, 'notes' in values ? 1 : 0,
+    'price_max' in values ? 1 : 0, 'price_max' in values ? 1 : 0]
 );
 
 // Many cards at once ({ card_ids: [...] }: the bulk bars, a set's selection),
@@ -438,6 +452,7 @@ router.post('/lists/:id/items/:itemId/acquire', route({ error: 'Failed to add th
         gone = {
           card_id: item.card_id, quantity_wanted: item.quantity_wanted, any_printing: item.any_printing ? 1 : 0,
           condition_min: item.condition_min || null, language: item.language || null, notes: item.notes || '',
+          price_max: item.price_max, price_max_currency: item.price_max_currency,
         };
       }
     }

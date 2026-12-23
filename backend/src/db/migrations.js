@@ -1176,6 +1176,8 @@ async function addCollectionManagement(addColumns) {
   await create('saved_views');
   // The price a sale fetched: per copy sold, and for the deal as a whole.
   await addColumns('external_transactions', { sale_total: 'REAL' });
+  // The most a card on a list may cost, in the currency it was typed in.
+  await addColumns('card_list_items', { price_max: 'REAL', price_max_currency: 'TEXT' });
   await addColumns('external_transaction_items', { sale_price: 'REAL' });
   // CHECK constraints a release widened: a database made before keeps its old one
   // until the table is rebuilt (rebuildTable). After every addColumns call on each.

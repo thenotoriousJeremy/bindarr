@@ -32,7 +32,7 @@ Pokémon, Magic: The Gathering, Disney Lorcana, Riftbound, Yu-Gi-Oh!, One Piece,
 - **Storage**: binders by page and pocket, boxes by row and divider. Drag cards into place, or print your own artwork as pocket inserts.
 - **Prices and value**: market prices, value trends, set completion, graded slab values, and alerts through Discord, ntfy, Apprise or a webhook.
 - **Decks**: build from what you own, check against format rules, and check cards out for play.
-- **Lists**: wishlist, buylists and a deck's missing cards, with what the rest would cost.
+- **Lists**: a wishlist and as many lists as you like, with the most you'd pay beside the price now and what the rest would cost.
 - **Sealed product**: track boxes and packs unit by unit, and link opened cards to them.
 - **Trades and gifts** between accounts on the same server.
 - **Cards in 11 languages**, and the app in 11 languages.

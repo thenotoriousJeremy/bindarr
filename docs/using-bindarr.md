@@ -75,9 +75,11 @@ The first search in a game fetches the names of all its cards, which takes a few
 
 **Set checklists.** Under **Sets**, every card of a set has − and + (and every finish does, with **Count every printing** on). + adds a Near Mint copy in the set's language; − sends one copy to the trash, with Undo. Select cards to add one of each, or press **Add all missing** to add every card (or printing) you don't have yet.
 
-**Lists and the wishlist.** **Got it** on a list item adds the copies still wanted, in the item's language and minimum condition. A wishlist card you now have enough of leaves the list; Undo puts both back.
+**Lists and the wishlist.** They are at the side of **Cards** (on a phone, press the page's name). For each card, choose this printing or any, the worst condition you'd take, how many you want and the most you'd pay (**Up to**): a price at or under it turns green. **Add cards** searches without leaving the list, **Buy on TCGplayer** takes what is missing there, and the **…** menu copies the list as text. Your price limits are not part of a shared wishlist. **Got it** adds the copies still wanted, in the item's language and minimum condition. A wishlist card you now have enough of leaves the list; Undo puts both back.
 
 ## Managing your collection
+
+**One page for all of it.** **Cards** has everything you keep about cards at its side: all of them, the ones not put away, for trade and favorites, then your lists, tags and saved views, and the trash. On a phone, press the page's name to choose. Each has an address of its own to keep.
 
 Bindarr keeps every physical copy as its own entry, and the collection shows copies of the same card as one stack. Slabs and different languages never share a stack. A stack that mixes finishes or conditions says so on its tile: **+1 FOIL**, or **Mix** for conditions.
 
@@ -96,9 +98,9 @@ On a stack, **For trade** is a count ("2 of 4") with − and +, Favorite marks e
 
 **Selling.** **Sell** (in a card's popup, beside a stack's groups, in the selection bar and in Storage) records a sale: the copies leave your collection, and the sale is kept under **Trades** with an optional buyer. Give one total, which is split across the copies by what each is worth, or a price for each. **Realized Gain** on Home is what your sales fetched less what the copies cost; a copy sold with no price paid counts in full. Undo, or restoring the copies from the trash, takes them back out of the sale.
 
-**Tags.** **Tags** at the top of Cards creates, renames, recolours and deletes tags. Tag cards from a card's popup or with **Edit…**. A tag can be shared: with sharing on (Settings), it gets a public link listing just those cards.
+**Tags.** The **+** beside **Tags** at the side of Cards makes a tag, and is where tags are renamed, recoloured and deleted. Pressing a tag shows its cards. Tag cards from a card's popup or with **Edit…**. A tag can be shared: with sharing on (Settings), it gets a public link listing just those cards.
 
-**Views.** Gallery, list or **table**. The table has columns you choose, sorting by any column, and in-place editing of finish, condition, language, quantity and price paid. The screen remembers its search, filters, sort and view; **Save view…** names one, and saved views sync between your devices.
+**Views.** Gallery, list or **table**. The table has columns you choose, sorting by any column, and in-place editing of finish, condition, language, quantity and price paid. Cards remembers its filters, sort and view. With a filter on, **Save** gives it a name and a place at the side; saved views sync between your devices.
 
 **Finding cards.** Filters include tags, flags, price paid, gain, date added, in a deck or in none, and at least N copies. Sorts include condition, price paid and gain. The search box also takes search terms, in every game:
 
@@ -158,7 +160,7 @@ Create containers in **Storage**: binders by page and pocket (up to 12 pockets p
 - **Import a box from ManaBox:** the upload button beside **Create Container** turns a ManaBox `.txt` export into a box, filing the cards you already have in Unsorted.
 - **Binder artwork:** open a page and choose **Artwork** to lay your own picture across its pockets. **Print** produces the inserts at real size, with cut marks. Print at 100% with *Fit to page* off, and check the 50 mm test line.
 
-Deleted cards stay in the trash for 30 days, and restoring one puts it back in its old pocket.
+Deleted cards stay in the **Trash**, at the side of Cards, for 30 days, and restoring one puts it back in its old pocket.
 
 ## Sealed product
 

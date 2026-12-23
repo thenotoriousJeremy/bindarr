@@ -1,0 +1,362 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpDown, LayoutGrid, List, ListFilter, MousePointerClick, Table2, X } from 'lucide-react';
+import VirtualGrid from '../VirtualGrid';
+import CardInspectorModal from '../CardInspectorModal';
+import BulkEditDialog from '../BulkEditDialog';
+import SellCopiesDialog from '../SellCopiesDialog';
+import CollectionTable from '../CollectionTable';
+import Modal from '../Modal';
+import CardsHead from './CardsHead';
+import CopyBar from './CopyBar';
+import CopyFilters from './CopyFilters';
+import { CollectionRow, CollectionTile } from './CopyTile';
+import { SORT_KEYS, copiesIn, describeCopies, filterCopies, filtersOn, inScope, sortCopies, stackOptionsOf } from '../../utils/cardsView';
+import { stackCollectionRows } from '../../utils/stackTiles';
+import { readColumns, sortRows } from '../../utils/collectionTable';
+import { compileCollectionFilter } from '../../utils/scryfallSyntax';
+import { placeOfCopy, placeText, stackPlaceNote } from '../../utils/finder';
+import { getCardDisplayName, hasJapaneseText, translateJapaneseName } from '../../utils/langHelper';
+import { useNameDictionaries } from '../../utils/useNameDictionaries';
+import { priceText } from '../../utils/formatPrice';
+import { formatCount } from '../../utils/translate';
+import { totalPrices } from '../../utils/convertPrice';
+import { useFx } from '../../utils/useFx';
+import { usePhone } from '../../utils/useMediaQuery';
+import { useMultiSelect } from '../../utils/useMultiSelect';
+import { useStableCallback } from '../../utils/useStableCallback';
+import { historyUndo, undoToast } from '../../utils/undo';
+import { LatestRequest, isAbortError, sendJson, fetchJson } from '../../utils/request';
+import { apiErrorText } from '../../utils/apiError';
+import { useT } from '../../utils/i18n';
+
+const VIEWS = [['gallery', 'pictures', LayoutGrid], ['list', 'list', List], ['table', 'table', Table2]];
+const idsOf = (item) => item.member_ids || [item.entry_id];
+
+// The copies the page is on (`scope`), narrowed down and drawn as `view` says
+// (utils/useCardsView.js). `source` is their useApi answer, `rows` those of the games shown.
+export default function CopyList({
+  scope, title, source, whole, rows: everything, view, set, clear, changed, save, places, sets, tags, tagById, onCreateTag, reloadTags,
+  game, stamp, empty, onPick, extra, onUpdate, showToast, onShowCopy, onProposeTrade, onViewTrade,
+}) {
+  const { t } = useT();
+  const phone = usePhone();
+  const { refreshing, refetch, mutate, optimistic } = source;
+  const [inspected, setInspected] = useState(null); // the full row of the card that is open
+  const [filtering, setFiltering] = useState(false);
+  const [dialog, setDialog] = useState(null); // 'edit' or 'sell': the copies chosen
+  const refresh = () => { onUpdate(); refetch(); };
+
+  // ---------------------------------------------------------------- which copies
+
+  const stacks = useMemo(() => stackOptionsOf({ stackCards: view.stackCards, stackByCondition: view.stackByCondition, stackByPrinting: view.stackByPrinting }),
+    [view.stackCards, view.stackByCondition, view.stackByPrinting]);
+  const placeNames = useMemo(() => new Map(places.map(l => [l.id, l.name])), [places]);
+  const placeTypes = useMemo(() => new Map(places.map(l => [l.id, l.type])), [places]);
+  const all = useMemo(() => describeCopies(everything, { stacks, tagById, placeNames }), [everything, stacks, tagById, placeNames]);
+  const { kind, id } = scope;
+  const here = useMemo(() => inScope(all, { kind, id }), [all, kind, id]);
+
+  // The collection's search syntax (cond:lp, is:trade, tag:"Trade box") works in every
+  // game, answered from the loaded rows; null for plain words.
+  const syntax = useMemo(() => compileCollectionFilter(view.searchFilter), [view.searchFilter]);
+  // Japanese words are matched through the English name the dictionaries map them to.
+  const namesReady = useNameDictionaries(hasJapaneseText(view.searchFilter));
+  const rows = useMemo(
+    () => sortCopies(filterCopies(here, view, { all, syntax, english: namesReady ? translateJapaneseName : undefined }), view.sortBy, sets),
+    [here, all, view, syntax, namesReady, sets]
+  );
+  // A tile stands for all the copies in its stack.
+  const stacked = useMemo(() => (view.stackCards ? stackCollectionRows(rows, stacks) : rows), [rows, view.stackCards, stacks]);
+  const tiles = useMemo(() => (view.viewMode === 'table' && view.tableSort ? sortRows(stacked, view.tableSort) : stacked), [stacked, view.viewMode, view.tableSort]);
+
+  // Added up per currency and converted into the one shown; a euro and a dollar are never
+  // added as they stand.
+  const { fx, currency } = useFx();
+  const total = useMemo(
+    () => totalPrices(rows.map(item => ({ amount: (item.price_trend || 0) * (item.quantity || 1), currency: item.price_currency })), currency, fx),
+    [rows, currency, fx]
+  );
+  const worth = total.total != null ? priceText(total.total, total.currency) : total.subtotals.map(x => priceText(x.amount, x.currency)).join(' + ');
+  const converted = total.converted
+    ? `${t('fx.convertedTotal', { currency: total.currency, date: total.date })} · ${t('fx.subtotals', { list: total.subtotals.map(x => priceText(x.amount, x.currency)).join(' · ') })}`
+    : undefined;
+  const on = filtersOn(view);
+  const count = copiesIn(rows);
+
+  // ---------------------------------------------------------------- choosing several
+
+  const membersRef = useRef(new Map());
+  membersRef.current = useMemo(() => new Map(tiles.map(item => [item.entry_id, idsOf(item)])), [tiles]);
+  const membersOf = useCallback((entryId) => membersRef.current.get(entryId) || [entryId], []);
+  const picks = useMultiSelect({
+    showToast,
+    membersOf,
+    onChanged: ({ ids, action }) => {
+      // Gone from the page at once; the refetch onUpdate triggers confirms it.
+      if (action === 'delete') { const gone = new Set(ids); mutate(list => (list || []).filter(r => !gone.has(r.entry_id))); }
+      onUpdate();
+    },
+  });
+  const { selectMode, setSelectMode, selectedIds, setSelectedIds, toggleMany, clearSelection, exitSelectMode, pressHandlers, longPressFired } = picks;
+  const chosenRows = useMemo(() => (dialog === 'edit' ? rows.filter(item => selectedIds.has(item.entry_id)) : []), [dialog, rows, selectedIds]);
+
+  // ---------------------------------------------------------------- one copy, or one stack
+
+  // The last copy taken off a row: it, or (a stacked row) one or all of them, asked
+  // rather than guessed. Off the page at once, and put back if the server refuses.
+  const remove = async (item, name) => {
+    const members = idsOf(item);
+    let ids = [item.entry_id];
+    if (members.length > 1) {
+      const every = window.confirm(t('stack.confirmDeleteAll', { count: members.length, name }));
+      if (!every && !window.confirm(t('collection.confirmDeleteCard', { name }))) return;
+      if (every) ids = members;
+    } else if (!window.confirm(t('collection.confirmDeleteCard', { name }))) {
+      return;
+    }
+    try {
+      let data = {};
+      const gone = new Set(ids);
+      await optimistic(
+        list => (list || []).filter(r => !gone.has(r.entry_id)),
+        async () => {
+          ({ data } = ids.length > 1
+            ? await sendJson('/api/collection/bulk', 'POST', { entry_ids: ids, action: 'delete' })
+            : await sendJson(`/api/collection/${ids[0]}`, 'DELETE'));
+        }
+      );
+      showToast(ids.length > 1 ? t('stack.deletedAll', { count: ids.length, name }) : t('collection.cardRemoved', { name }),
+        undoToast(data?.trash_batch && { kind: 'trash', batch: data.trash_batch }, { showToast, t, onDone: refresh }));
+      onUpdate();
+    } catch (err) {
+      console.error(err);
+      showToast(t(err.status ? 'collection.errDelete' : 'common.errBackend'));
+    }
+  };
+
+  // The rows are slim; the popup edits every field (notes, certificate, price paid), so it
+  // opens on the full one, fetched by id. Opened on the slim one it would save blanks over
+  // them. A stack keeps its own quantity, ids and summary.
+  const asked = useRef(null);
+  if (!asked.current) asked.current = new LatestRequest();
+  useEffect(() => () => asked.current.cancel(), []);
+  const open = async (item) => {
+    const req = asked.current.begin();
+    try {
+      const { data: full } = await fetchJson(`/api/collection/${item.entry_id}`, { signal: req.signal });
+      if (req.isLatest()) setInspected({ ...item, ...full, quantity: item.quantity, ...(item.member_ids ? { member_ids: item.member_ids, stack: item.stack } : {}) });
+    } catch (err) {
+      if (isAbortError(err) || !req.isLatest()) return;
+      console.error(err);
+      showToast(t('collection.errOpenCard'));
+    }
+  };
+
+  // Changed in the table: every copy the row stands for.
+  const editRow = useStableCallback(async (item, changes) => {
+    try {
+      const { data } = await sendJson('/api/collection/edit', 'POST', { entry_ids: idsOf(item), changes });
+      const skipped = Object.entries(data.skipped || {}).map(([reason, n]) => t(`bulkEdit.skipped.${reason}`, { count: n })).join(' ');
+      showToast(`${t('bulkEdit.done', { count: data.affected || 0 })}${skipped ? ` ${skipped}` : ''}`, undoToast(historyUndo(data), { showToast, t, onDone: refresh }));
+      refresh();
+    } catch (err) {
+      console.error(err);
+      showToast(apiErrorText(t, err.body, 'bulkEdit.errApply'));
+    }
+  });
+  const setRowQuantity = useStableCallback(async (item, quantity) => {
+    try {
+      // A new copy is made from the one that looks like most of the stack.
+      const target = item.stack?.dominantId || item.entry_id;
+      const { data } = await sendJson(`/api/collection/${target}`, 'PUT', { quantity, stack_entry_ids: idsOf(item) });
+      const undo = data.trash_batch ? { kind: 'trash', batch: data.trash_batch } : historyUndo({ history_batch: data.added_batch });
+      showToast(t(data.unplaced_copies ? 'stack.addedOneUnsorted' : 'inspector.entryUpdated'), undoToast(undo, { showToast, t, onDone: refresh }));
+      refresh();
+    } catch (err) {
+      console.error(err);
+      showToast(apiErrorText(t, err.body, 'inspector.errUpdateGeneric'));
+    }
+  });
+
+  // One identity each, so that a message, the filters opening or another tile chosen
+  // re-renders no tile it does not change.
+  const setCount = useStableCallback((item, quantity) => {
+    if (quantity > 0) setRowQuantity(item, quantity);
+    else remove(item, getCardDisplayName(item.name, item.language, item.printed_name));
+  });
+  // Where a row is, or the first of its copies: the container, then on a second line where
+  // in it, how many other places there are, and how many copies are not put away.
+  const rowById = useMemo(() => new Map(rows.map(item => [item.entry_id, item])), [rows]);
+  const placeOf = useCallback((item) => {
+    const at = idsOf(item).map(x => rowById.get(x)).filter(Boolean);
+    const placed = at.filter(row => row.location_id != null);
+    if (!placed.length) return placeText(t, null);
+    const [first] = placed;
+    const text = placeText(t, placeOfCopy({ ...first, location_type: placeTypes.get(first.location_id) })).replace(`${first.location_name}, `, `${first.location_name}\n`);
+    const spots = new Set(placed.map(row => `${row.location_id}/${row.compartment_idx}/${row.position}`)).size;
+    return stackPlaceNote(t, text, spots, at.length - placed.length);
+  }, [rowById, placeTypes, t]);
+  // A tap that ended a long press armed the selection and does nothing more.
+  const activate = useStableCallback((item, event) => {
+    if (longPressFired.current) { longPressFired.current = false; return; }
+    if (selectMode) toggleMany(idsOf(item), tiles.map(idsOf), event?.shiftKey);
+    else open(item);
+  });
+  // −/+ on a chosen stack: one copy fewer, or one more.
+  const step = useStableCallback((item, delta) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      const one = delta > 0 ? idsOf(item).find(x => !next.has(x)) : [...idsOf(item)].reverse().find(x => next.has(x));
+      if (one != null && delta > 0) next.add(one);
+      else if (one != null) next.delete(one);
+      return next;
+    });
+  });
+
+  const chosenOf = (item) => idsOf(item).reduce((n, x) => n + (selectedIds.has(x) ? 1 : 0), 0);
+  const renderTile = useCallback((item) => (
+    <CollectionTile key={item.entry_id} item={item} selectedCount={chosenOf(item)} selectMode={selectMode} onActivate={activate} onStep={step} pressHandlers={pressHandlers}
+      tagColors={(item.tag_ids || []).map(x => tagById.get(x)?.color).filter(Boolean).join(',') || null} t={t} />
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- chosenOf reads selectedIds, listed
+  ), [selectedIds, selectMode, activate, step, pressHandlers, tagById, t]);
+  const renderRow = useCallback((item) => (
+    <CollectionRow key={item.entry_id} item={item} selectedCount={chosenOf(item)} place={placeOf(item)} selectMode={selectMode} onActivate={activate} onQuantity={setCount} pressHandlers={pressHandlers} t={t} />
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- chosenOf reads selectedIds, listed
+  ), [selectedIds, selectMode, activate, setCount, placeOf, pressHandlers, t]);
+
+  // A heading pressed: up, then down, then back to the order above.
+  const sortTable = (key) => set({ tableSort: view.tableSort?.key !== key ? { key, dir: 'asc' } : view.tableSort.dir === 'asc' ? { key, dir: 'desc' } : null });
+
+  // ---------------------------------------------------------------- the page
+
+  const loading = !source.data && !source.error;
+  if (!loading && !everything.length) return <>{onPick && <CardsHead title={title} onPick={onPick} />}{empty}</>;
+
+  const sort = (
+    <label className="find-sort cards-sort">
+      <ArrowUpDown size={16} aria-hidden="true" />
+      <select value={view.sortBy} onChange={(e) => set({ sortBy: e.target.value, tableSort: null })} aria-label={t('find.sort')}>
+        {SORT_KEYS.map(key => <option key={key} value={key}>{t(`collection.sort.${key}`)}</option>)}
+      </select>
+    </label>
+  );
+  const look = (
+    <div className="find-views" role="group" aria-label={t('find.view')}>
+      {VIEWS.map(([value, name, Icon]) => (
+        <button key={value} type="button" className="finder-tool" aria-pressed={view.viewMode === value} onClick={() => set({ viewMode: value })} aria-label={t(`find.views.${name}`)} title={t(`find.views.${name}`)}><Icon size={18} aria-hidden="true" /></button>
+      ))}
+    </div>
+  );
+  const choose = (
+    <button type="button" className="finder-chip" aria-pressed={selectMode} title={t('collection.selectHint')}
+      onClick={() => { setFiltering(false); if (selectMode) exitSelectMode(); else setSelectMode(true); }}>
+      <MousePointerClick size={16} aria-hidden="true" /> {t(selectMode ? 'bulk.done' : 'collection.select')}
+    </button>
+  );
+  const asks = (on > 0 || changed) && (
+    <div className="cards-asked">
+      {on > 0 && <button type="button" className="finder-link" onClick={clear}>{t('collection.clearFilters')}</button>}
+      {save}
+    </div>
+  );
+  const filters = <CopyFilters view={view} set={set} rows={all} places={places} tags={tags} game={game} syntax={syntax} />;
+  const about = !loading && here.length > 0 && (
+    <span title={converted}>
+      {on > 0
+        ? t(phone ? 'cards.someOfShort' : 'cards.someOf', { count: copiesIn(here), some: formatCount(count), price: worth })
+        : t(phone ? 'cards.countShort' : 'cards.count', { count, price: worth })}
+      {refreshing && !whole ? ` · ${t('collection.loadingMore')}` : ''}
+    </span>
+  );
+
+  return (
+    <>
+      <CardsHead title={title} about={about} onPick={onPick}>
+        {!(phone && kind === 'unsorted') && extra}
+        <button type="button" className="finder-chip" aria-pressed={on > 0 || (filtering && !phone)} aria-expanded={filtering} onClick={() => setFiltering(!filtering)}>
+          <ListFilter size={16} aria-hidden="true" /> {t('cards.filter')}{on > 0 && <b>{formatCount(on)}</b>}
+        </button>
+        {sort}
+        {!phone && look}
+        {!phone && choose}
+      </CardsHead>
+
+      {phone && kind === 'unsorted' && extra && <div className="cards-below">{extra}</div>}
+      {!filtering && asks}
+      {syntax?.error && !filtering && <p role="alert" className="cards-bad">{t('cards.badSearch')}</p>}
+      {filtering && !phone && (
+        <section className="glass-panel cards-filter-panel" aria-label={t('cards.filter')}>
+          {filters}
+          {asks}
+        </section>
+      )}
+      {filtering && phone && (
+        <Modal onClose={() => setFiltering(false)} label={t('cards.filter')} overlayClassName="modal-overlay modal-overlay--sheet" className="add-sheet find-sheet">
+          <div className="add-sheet-head">
+            <h2>{t('cards.filter')}</h2>
+            <button type="button" className="finder-tool" onClick={() => setFiltering(false)} aria-label={t('common.close')}><X size={20} aria-hidden="true" /></button>
+          </div>
+          <div className="find-sheet-body">
+            <div className="find-tools">{look}{choose}</div>
+            {filters}
+            {asks}
+          </div>
+          <button type="button" className="btn btn-primary" onClick={() => setFiltering(false)}>{t('cards.showN', { count })}</button>
+        </Modal>
+      )}
+
+      {selectMode && (
+        <CopyBar picks={picks} rows={rows} all={all} places={places} game={game} stamp={stamp} showToast={showToast}
+          onEdit={() => setDialog('edit')} onSell={() => setDialog('sell')} onChanged={refresh} />
+      )}
+
+      {loading ? <div key="wait" className="spinner" /> : tiles.length === 0 ? (
+        <div className="cards-none">
+          {on > 0 ? (
+            <><p>{t('cards.noneFit')}</p><button type="button" className="btn btn-secondary" onClick={clear}>{t('collection.clearFilters')}</button></>
+          ) : <p>{t(`cards.none.${kind}`)}</p>}
+        </div>
+      ) : view.viewMode === 'gallery' ? (
+        <VirtualGrid items={tiles} renderItem={renderTile} className="card-grid" />
+      ) : view.viewMode === 'table' ? (
+        <CollectionTable
+          rows={tiles} columns={view.columns} onColumns={(next) => set({ columns: readColumns(next) })} sort={view.tableSort} onSort={sortTable}
+          selectMode={selectMode} selectedIds={selectedIds} onActivate={activate} onEdit={editRow} onQuantity={setRowQuantity} pressHandlers={pressHandlers} tagById={tagById}
+        />
+      ) : (
+        <div className="glass-panel cards-table copy-table">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{t('collection.colCard')}</th>
+                <th scope="col" className="copy-wide">{t('cards.colKind')}</th>
+                <th scope="col" className="copy-wide">{t('cards.colPlace')}</th>
+                <th scope="col" className="cards-num">{t('cards.colEach')}</th>
+                <th scope="col" className="cards-num">{t('trash.colCopies')}</th>
+              </tr>
+            </thead>
+            <VirtualGrid items={tiles} renderItem={renderRow} as="tbody" spacer="rows" spacerColSpan={phone ? 3 : 5} />
+          </table>
+        </div>
+      )}
+
+      <CardInspectorModal
+        card={inspected}
+        onClose={() => setInspected(null)}
+        onUpdate={refresh}
+        showToast={showToast}
+        onViewStorage={(card) => { setInspected(null); onShowCopy(card); }}
+        onProposeTrade={onProposeTrade}
+        onViewTrade={onViewTrade}
+      />
+      {dialog === 'edit' && (
+        <BulkEditDialog rows={chosenRows} locations={places} tags={tags} onCreateTag={onCreateTag} showToast={showToast} onClose={() => setDialog(null)}
+          onApplied={(result) => { if (!result?.undone) clearSelection(); refresh(); reloadTags(); }} />
+      )}
+      {dialog === 'sell' && (
+        <SellCopiesDialog entryIds={[...selectedIds]} showToast={showToast} onClose={() => setDialog(null)}
+          onDone={(result) => { if (!result?.undone) clearSelection(); refresh(); }} />
+      )}
+    </>
+  );
+}

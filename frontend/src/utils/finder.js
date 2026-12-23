@@ -203,11 +203,13 @@ export const placeOfCopy = (row) => (row.location_id == null ? null : {
 });
 
 // The same for a stack, which can be in more than one place.
+export function stackPlaceNote(t, text, places, unplaced) {
+  const said = places > 1 ? t('finder.place.andMore', { place: text, count: places - 1 }) : text;
+  return unplaced > 0 ? `${said} · ${t('finder.place.loose', { count: unplaced })}` : said;
+}
 export function stackPlaceText(t, stack, justAdded = false) {
   const { place, places, unplaced } = stack;
-  let text = placeText(t, place);
-  if (places > 1) text = t('finder.place.andMore', { place: text, count: places - 1 });
-  if (place && unplaced > 0) text = `${text} · ${t('finder.place.loose', { count: unplaced })}`;
+  const text = stackPlaceNote(t, placeText(t, place), places, place && unplaced);
   return justAdded ? t('finder.place.justAdded', { place: text }) : text;
 }
 

@@ -47,7 +47,7 @@ export function useAnswer(key, ask, { stamp = 0, wait = 0 } = {}) {
 export const askServer = async (url, signal) => (await fetchJson(url, { signal })).data;
 
 // The user's own cards while the server cannot be reached: the pages of the collection
-// CollectionList loads, which the service worker keeps. Read once, opened once per game,
+// CopyList loads, which the service worker keeps. Read once, opened once per game,
 // and all again after each time offline.
 const COLLECTION = '/api/collection?list_type=collection&fields=grid';
 export function useOwnCards(offline) {

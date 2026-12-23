@@ -13,7 +13,6 @@ export const TAB_PATHS = {
   sets: 'sets',
   storage: 'storage',
   deckbuilder: 'decks',
-  lists: 'lists',
   notes: 'notes',
   sealed: 'sealed',
   trades: 'trades',
@@ -41,12 +40,13 @@ const SET_SEGMENTS = [/^[a-z]{2,20}$/, /^[^/]{1,60}$/, /^[A-Za-z]{2,3}(-[A-Za-z]
 const PARAM_PATTERNS = {
   storage: [/^\d+$/],
   deckbuilder: [/^\d+$/],
-  lists: [/^\d+$/],
   sets: SET_SEGMENTS,
   numbers: SET_SEGMENTS,
   // MTGJSON's name of a ready-made deck: DeathToll_DSC.
   precons: [/^[\p{L}\p{N}_-]{1,200}$/u],
 };
+// What the page of cards can be on: the wishlist, a tag... (utils/cardsView.js parseScope).
+const CARDS_PARAM = /^(unsorted|for-trade|favorites|wishlist|trash|(lists|tags|views)\/\d+)$/;
 // How many of a tab's segments are required.
 const PARAM_REQUIRED = { sets: 2, numbers: 2 };
 
@@ -88,12 +88,15 @@ export function parseRoute(path) {
   if (parts.length === 0) return { tab: 'dashboard', param: null };
   // Adding cards was a page. Now it is a menu on every one, which Home opens for it.
   if (parts[0] === 'add') return parts.length === 1 ? { tab: 'dashboard', param: null, open: 'add' } : null;
+  // A list was a page of its own, beside the one of cards it is on now.
+  if (parts[0] === 'lists') return parts.length === 1 ? { tab: 'collection', param: null } : parseRoute(`/cards/lists/${parts.slice(1).join('/')}`);
   const tab = TAB_BY_SEGMENT[parts[0]];
   if (!tab || tab === 'dashboard') return null;
   if (tab === 'find') return parts.length > 1 ? null : { tab, param: findParam(parseFindParam(/\?([^#]*)/.exec(path)?.[1])) };
   if (parts.length === 1) return { tab, param: null };
-  const patterns = PARAM_PATTERNS[tab];
   const rest = parts.slice(1);
+  if (tab === 'collection') return CARDS_PARAM.test(rest.join('/')) ? { tab, param: rest.join('/') } : null;
+  const patterns = PARAM_PATTERNS[tab];
   if (!patterns || rest.length > patterns.length || rest.length < (PARAM_REQUIRED[tab] || 1)) return null;
   return rest.every((seg, i) => patterns[i].test(seg)) ? { tab, param: rest.join('/') } : null;
 }
@@ -109,7 +112,7 @@ export function routePath(tab, param = null) {
     const query = param && typeof param === 'object' ? findParam(param) : param;
     return query ? `${base}?${query}` : base;
   }
-  if (param == null || param === '' || !PARAM_PATTERNS[tab]) return base;
+  if (param == null || param === '' || !(PARAM_PATTERNS[tab] || tab === 'collection')) return base;
   const parts = Array.isArray(param) ? param.filter(p => p != null && p !== '') : String(param).split('/');
   return `${base}/${parts.map(p => encodeURIComponent(String(p))).join('/')}`;
 }

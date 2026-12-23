@@ -7,7 +7,8 @@ import { failureText } from '../../utils/apiError';
 import { useCurrentGame } from '../../utils/currentGame';
 import { gameLabel, offersPrecons, preconGames } from '../../utils/games';
 import { useT } from '../../utils/i18n';
-import { goToTab, setTabParam, useTabParam } from '../../utils/router';
+import { goToTab, navigate, setTabParam, useTabParam } from '../../utils/router';
+import { routePath } from '../../utils/routes';
 import { sendJson } from '../../utils/request';
 import { switchGame } from '../../utils/switchGame';
 import { takePrecons } from '../../utils/preconAsk';
@@ -93,7 +94,7 @@ function PreconPage({ active = true, offline = false, onChanged, showToast }) {
           {game && <button type="button" className="btn btn-primary" onClick={() => switchGame(game)}>{t('precon.switch', { game: gameLabel(game, true) })}</button>}
         </section>
       )}
-      {offered && done && <PreconDone done={done} busy={busy} onUndo={undo} onOpen={() => { setTabParam('deckbuilder', done.deck.id); goToTab('deckbuilder'); }} onSeeAll={() => goToTab('collection')} />}
+      {offered && done && <PreconDone done={done} busy={busy} onUndo={undo} onOpen={() => { setTabParam('deckbuilder', done.deck.id); goToTab('deckbuilder'); }} onSeeAll={() => navigate(routePath('collection'))} />}
       {offered && (
         <div className="add-columns">
           {!(phone && file) && (

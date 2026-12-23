@@ -23,7 +23,7 @@ const sharedCharts = () => import('./charts/SharedCharts');
 const SharedSetBars = lazyNamed(sharedCharts, 'SharedSetBars');
 const SharedDonut = lazyNamed(sharedCharts, 'SharedDonut');
 
-// Same Sort By options as the owner's collection view (CollectionList), minus
+// Same Sort By options as the owner's collection view (CopyList), minus
 // the owner-only 'favorite'/'added' notions. 'qty-desc' isn't a card-order
 // scheme so it's handled separately below.
 const SORT_CRITERIA = {

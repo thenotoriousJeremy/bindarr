@@ -3296,22 +3296,6 @@ button, input, select, textarea {
   background: var(--accent-red);
 }
 
-/* Cards | Lists, above both (CollectionViews.jsx). */
-.collection-views {
-  max-width: 280px;
-}
-.collection-views .sub-nav-tab {
-  padding: 0.55rem 0.5rem;
-  gap: 0.4rem;
-  white-space: nowrap;
-}
-@media (max-width: 480px) {
-  .collection-views .sub-nav-tab {
-    font-size: 0.78rem;
-    gap: 0.3rem;
-    padding: 0.5rem 0.25rem;
-  }
-}
 
 /* The collection and sealed lists' top bar: search, then its controls. On a phone
    the fixed-width controls left the search box a few characters wide (#224), so it

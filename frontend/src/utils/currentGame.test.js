@@ -111,10 +111,10 @@ test('opening something of another game goes to that game, but not out of All ga
 test('the menu closes what is open of the other game, and makes a search again', () => {
   navigate('/decks');
   navigate('/decks/12');
-  setTabParam('lists', '3');
+  setTabParam('collection', 'lists/3');
   switchGame('mtg');
   assert.equal(currentPath(), '/decks');
-  assert.equal(getTabParam('lists'), null, 'also where it is not on screen');
+  assert.equal(getTabParam('collection'), null, 'also where it is not on screen');
   assert.equal(currentGame(), 'mtg');
 
   navigate('/find?game=mtg&q=elsa&in=mine');
@@ -124,14 +124,14 @@ test('the menu closes what is open of the other game, and makes a search again',
   assert.equal(currentPath(), '/find?game=lorcana&q=elsa&in=mine', 'All games leaves it');
 
   // A list or a box can hold cards of any game, unless it was made for one.
-  for (const page of ['/storage', '/lists']) {
+  for (const [page, open] of [['/storage', '/storage/5'], ['/cards', '/cards/lists/5']]) {
     navigate(page);
-    navigate(`${page}/5`);
+    navigate(open);
     switchGame('mtg');
-    assert.equal(currentPath(), `${page}/5`);
+    assert.equal(currentPath(), open);
     setShownGame('mtg');
     switchGame('');
-    assert.equal(currentPath(), `${page}/5`, 'All games leaves it');
+    assert.equal(currentPath(), open, 'All games leaves it');
     switchGame('pokemon');
     assert.equal(currentPath(), page);
     setShownGame(null);

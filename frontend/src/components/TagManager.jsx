@@ -10,10 +10,18 @@ import { loadStoredUser } from '../utils/storedUser';
 // set from the collection (the card popup, Edit N copies), so this only manages
 // the tags themselves. A shared tag's copies are on the public share link, at
 // ?list=tag&tag=<id>, when the account's sharing is on (Settings).
-export default function TagManager({ tags, onChanged, onClose, showToast }) {
+export default function TagManager({ tags, onCreate, onChanged, onClose, showToast }) {
   const { t } = useT();
   const [drafts, setDrafts] = useState({});
   const [copied, setCopied] = useState(null);
+  const [fresh, setFresh] = useState('');
+  const add = async (e) => {
+    e.preventDefault();
+    const name = fresh.trim();
+    if (!name) return;
+    const { tag, error } = await onCreate(name, TAG_COLORS[tags.length % TAG_COLORS.length]);
+    if (tag) setFresh(''); else showToast(apiErrorText(t, error, 'tags.errCreate'));
+  };
   const user = loadStoredUser();
   const shareOn = !!(user && user.share_enabled && user.share_token);
 
@@ -100,6 +108,10 @@ export default function TagManager({ tags, onChanged, onClose, showToast }) {
           </div>
         </div>
       ))}
+      <form className="cards-save" onSubmit={add}>
+        <input className="input-control" value={fresh} onChange={(e) => setFresh(e.target.value)} maxLength={40} placeholder={t('tags.newPlaceholder')} aria-label={t('tags.newPlaceholder')} />
+        <button type="submit" className="btn btn-primary" disabled={!fresh.trim()}>{t('tags.add')}</button>
+      </form>
     </Modal>
   );
 }

@@ -248,7 +248,7 @@ export default function CompartmentView({
     : card.checked_out_qty < card.quantity ? t('compartment.partlyOut', { out: card.checked_out_qty, total: card.quantity })
       : t('deck.inPlayShort'));
 
-  // Long-press arms selection (shared gesture, mirrors CollectionList). Coexists
+  // Long-press arms selection (shared gesture, mirrors CopyList). Coexists
   // with the swipe/coverflow touch handlers because a >10px move cancels it. A
   // null onCardLongPress disables arming (selection is optional here).
   const { handlers: pressHandlers, fired: longPressFired } = useLongPress(onCardLongPress);

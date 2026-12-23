@@ -9,7 +9,8 @@ import { cardsIn, gamesOf, importBody, importChoices, leftOut, leftOutFile, look
 import { failureText } from '../../utils/apiError';
 import { fullBackup, restoreBackup } from '../../utils/fullBackup';
 import { gameLabel, isGameEnabled } from '../../utils/games';
-import { goToTab } from '../../utils/router';
+import { navigate } from '../../utils/router';
+import { routePath } from '../../utils/routes';
 import { ApiError, LatestRequest, isAbortError, sendJson } from '../../utils/request';
 import { runUndo } from '../../utils/undo';
 import { saveFile } from '../../utils/saveFile';
@@ -168,7 +169,7 @@ function ImportPage({ active = true, offline = false, onChanged, showToast }) {
 
       {view === 'start' && (
         <>
-          {done && <ImportDone done={done} busy={sending} onUndo={undo} onSave={() => save(done.file)} onSeeAll={() => goToTab('collection')} />}
+          {done && <ImportDone done={done} busy={sending} onUndo={undo} onSave={() => save(done.file)} onSeeAll={() => navigate(routePath('collection'))} />}
           {pickGame && <GameChips value={here} onChange={pickGame} />}
           <ImportStart active={active && !done} game={here} text={text} onText={setText} onTake={take} />
         </>

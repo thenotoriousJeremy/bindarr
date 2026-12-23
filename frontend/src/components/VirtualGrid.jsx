@@ -1,6 +1,11 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { windowRange, trackCount, measureStride, rowOffset } from '../utils/windowing';
 
+// How often in a row the size of the rows may come out different before it is left at
+// that. Rows that are not all of one height give another average with each other slice of
+// them, and that average another slice, without an end.
+const MOST_SIZES = 4;
+
 // The nearest ancestor that scrolls vertically, or null for the page itself.
 // The collection scrolls the window; the Unsorted queue scrolls its own column
 // on a wide screen and the window on a phone, so this is looked up, not assumed.
@@ -28,6 +33,7 @@ const VirtualGrid = forwardRef(function VirtualGrid(
   ref
 ) {
   const elRef = useRef(null);
+  const sizes = useRef(0);
   const [metrics, setMetrics] = useState({ cols: 1, stride: 0 });
   const [view, setView] = useState({ top: 0, bottom: typeof window !== 'undefined' ? window.innerHeight : 800 });
   const count = items.length;
@@ -63,8 +69,11 @@ const VirtualGrid = forwardRef(function VirtualGrid(
     for (let i = 0; i < kids.length; i += cols) tops.push(kids[i].getBoundingClientRect().top);
     const rowGap = parseFloat(cs.rowGap) || 0;
     const stride = measureStride(tops, kids[0] ? kids[0].getBoundingClientRect().height : 0, rowGap);
-    setMetrics(prev => (prev.cols === cols && Math.abs(prev.stride - stride) < 0.5 ? prev : { cols, stride }));
-  }, []);
+    if (metrics.cols === cols && Math.abs(metrics.stride - stride) < 0.5) return;
+    if (metrics.cols === cols && metrics.stride && sizes.current >= MOST_SIZES) return;
+    sizes.current += 1;
+    setMetrics({ cols, stride });
+  }, [metrics]);
 
   // After every commit: the mounted rows may have changed size or columns.
   useLayoutEffect(() => { measure(); });
@@ -82,16 +91,17 @@ const VirtualGrid = forwardRef(function VirtualGrid(
       frame = 0; timer = 0;
       readView();
     };
-    const onScroll = () => {
+    const look = () => {
       if (frame || timer) return;
       frame = requestAnimationFrame(run);
       timer = setTimeout(run, 100);
     };
+    const onScroll = () => { sizes.current = 0; look(); };
     // Capture catches the scroll of any ancestor, whichever one it turns out to be.
     window.addEventListener('scroll', onScroll, { capture: true, passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
     // Also fires when a hidden tab is shown again (0 → real size).
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { measure(); onScroll(); }) : null;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { measure(); look(); }) : null;
     if (ro) ro.observe(el);
     return () => {
       window.removeEventListener('scroll', onScroll, { capture: true });

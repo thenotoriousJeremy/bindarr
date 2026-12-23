@@ -49,24 +49,9 @@
       "count": 15
     }
   },
-  "src/components/CollectionList.jsx": {
-    "no-restricted-syntax": {
-      "count": 4
-    }
-  },
   "src/components/DeckListActions.jsx": {
     "no-restricted-syntax": {
       "count": 3
-    }
-  },
-  "src/components/ExportShownButton.jsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/components/ListDetail.jsx": {
-    "no-restricted-syntax": {
-      "count": 7
     }
   },
   "src/components/Login.jsx": {
@@ -80,11 +65,6 @@
     }
   },
   "src/components/PrintingPicker.jsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/components/SavedViews.jsx": {
     "no-restricted-syntax": {
       "count": 1
     }
@@ -110,11 +90,6 @@
     }
   },
   "src/components/TagManager.jsx": {
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
-  "src/components/TrashModal.jsx": {
     "no-restricted-syntax": {
       "count": 2
     }

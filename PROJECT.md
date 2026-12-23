@@ -596,7 +596,7 @@ it is printed. Real-model accuracy is unmeasured.
 `card_cache.name` is the **searchable** name and `printed_name` is the name **on the
 card**. Display reads `printed_name || name` (`utils/languages.displayName`,
 `langHelper.getCardDisplayName`); search reads both columns (`utils/cardSearchSql`,
-`CollectionList`'s filter); logic that must not split a card across languages — the
+`filterCopies` in `utils/cardsView.js`); logic that must not split a card across languages — the
 four-copy deck rule, CSV export, marketplace links — reads `name` only.
 
 Scryfall hands over both for free. TCGdex publishes one name per language, so
@@ -1252,7 +1252,10 @@ place go through `utils/mixedGames.js`.
 | `HeaderMenu` | What those two and `GameMenu` are made of: a menu under its button, a sheet on a phone |
 | `help/Help` | Help and the list of keys (`utils/useShortcuts.js` has the keys themselves) |
 | `CardInspectorModal` | Card detail: pricing, types, printing/rarity, location |
-| `CollectionList` | Browse/filter/sort the collection; bulk actions |
+| `cards/CardsPage` | The Cards tab: beside what it shows, everything it can show (`CardsSide`, a sheet on a phone): all copies, those not put away, for trade or favorite, a list, a tag, a saved view, the trash. The address says which (`/cards/lists/7`, `utils/routes.js` `CARDS_PARAM`) |
+| `cards/CopyList` | Copies as pictures, a list or a table: filters, sorting, saved views (`utils/cardsView.js`), selecting and bulk actions |
+| `cards/ListPage` | A list or the wishlist: which printing, condition, how many and up to what price, beside the price now; buying, copying, "Got it" |
+| `finder/AddFinder` | The search box in a dialog, to put cards on a list |
 | `LocationManager` | The Storage screen: puts together the parts below and the hooks in `components/storage/` |
 | `storage/use*` | One concern each: `useStorageData` (reads and refreshes), `useContainerView` (page, row, layout), `useContainerRouting` (which container is open, locating a card), `useFiling`, `useCardMoves` (arrange, drag and drop, move, delete), `useCompartmentActions` (a page or row), `useContainerActions`, `useContainerSettings`, `useUnsortedQueue`, `useContainerContents`, `useCardPopup` |
 | `CompartmentView` | Renders one compartment (binder pocket grid or box coverflow); highlights cards by `entry_id`; greys checked-out cards |

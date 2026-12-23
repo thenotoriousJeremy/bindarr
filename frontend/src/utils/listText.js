@@ -1,4 +1,4 @@
-// Client-side helpers for card lists (components/Lists.jsx). Owned and missing
+// Client-side helpers for card lists (components/cards/ListPage.jsx). Owned and missing
 // counts come from the server (backend/src/utils/listOwnership.js); these only
 // filter, total and format what it sent.
 import { setCode } from './languages.js';
@@ -65,7 +65,22 @@ export function shownSummary({ summary, by_game: byGame }, isShown) {
   return sum;
 }
 
-// How far along a list is, 0-100, by copies: owned (capped per item) over wanted.
-export const progressPercent = (summary) => (summary && summary.wanted > 0
-  ? Math.round((summary.owned / summary.wanted) * 100)
-  : 0);
+// Whether a card costs no more now than the most it may. Both are what useFx's show()
+// gives; prices that could not be brought into one currency are not compared.
+export const inBudget = (now, most) => !!now && !!most && now.currency === most.currency && now.amount <= most.amount;
+
+export async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Non-secure contexts (a LAN install over http) have no clipboard API.
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  }
+}

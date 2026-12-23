@@ -148,7 +148,7 @@ const COLLECTION_FULL_COLUMNS = `
         cp.label as compartment_label,
         cp.capacity as compartment_capacity`;
 
-// What CollectionList draws, filters and sorts on. The sealed product's name,
+// What CopyList draws, filters and sorts on. The sealed product's name,
 // store and date stay because the "linked sealed purchase" filter labels its
 // options with them. market_value and the per-printing prices are read only to
 // resolve price_trend, and are dropped from the response afterwards.
@@ -208,7 +208,11 @@ const COLLECTION_GRID_COLUMNS = `
         cc.price_1st_edition,
         cc.price_etched,
         cc.price_currency,
-        cc.game`;
+        cc.game,
+        -- Which pocket or row the copy sits in; the container is known by its id.
+        c.position,
+        cp.idx AS compartment_idx,
+        cp.label AS compartment_label`;
 const GRID_PRICE_INPUTS = ['price_normal', 'price_holofoil', 'price_reverse_holofoil', 'price_1st_edition', 'price_etched'];
 // What Storage draws, files and sorts by: the grid's card columns less the ones
 // only the grid's Scryfall-syntax search and sealed filter read (rules text,
@@ -396,6 +400,7 @@ const listCollection = route('Failed to fetch collection', async (req, res) => {
       JOIN decks d ON d.id = dc.deck_id WHERE d.user_id = ? GROUP BY dc.card_id) dk ON dk.card_id = c.card_id` : ''}
     ${slim ? '' : `LEFT JOIN locations l ON c.location_id = l.id
     LEFT JOIN compartments cp ON c.compartment_id = cp.id`}
+    ${fields === 'grid' ? 'LEFT JOIN compartments cp ON c.compartment_id = cp.id' : ''}
     ${fields === 'storage' ? '' : COLLECTION_SEALED_JOINS}
     ${slim ? '' : COLLECTION_TRADE_JOINS}
     ${filterSql}
@@ -404,6 +409,8 @@ const listCollection = route('Failed to fetch collection', async (req, res) => {
   `;
   const params = [...(deckCounts ? [req.user.id] : []), ...filterParams, ...(paged ? [limit, offset] : [])];
   const rows = await db.all(query, params);
+  // Few pages have a name of their own, and there can be 20,000 rows.
+  if (fields === 'grid') for (const row of rows) if (!row.compartment_label) delete row.compartment_label;
 
   if (paged) {
     const counted = await db.get(

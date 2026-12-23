@@ -1,5 +1,5 @@
-import cardOrder from '../../../shared/cardOrder.json';
-import sortSchemes from '../../../shared/sortSchemes.json';
+import cardOrder from '../../../shared/cardOrder.json' with { type: 'json' };
+import sortSchemes from '../../../shared/sortSchemes.json' with { type: 'json' };
 import { cardSorter, colorCategory, isMtgCard, setRanker, typeCategory } from '../../../shared/cardSort.mjs';
 
 // Ordering collection cards for display: LocationManager, the collection list, the

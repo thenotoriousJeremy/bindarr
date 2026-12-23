@@ -16,6 +16,7 @@ import './add.css' // the ways to add cards: a run of numbers, a list...
 import './scan.css' // the scanner
 import './import.css' // bringing in a list
 import './precon.css' // a ready-made deck
+import './cards.css' // your cards, lists, tags and trash
 
 // Vite raises this for every dynamic import that fails — a view, a locale, the
 // name dictionaries. In a tab left open across an upgrade that is a chunk the

@@ -435,6 +435,8 @@ module.exports = {
       language TEXT,
       notes TEXT DEFAULT '',
       added_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      price_max REAL,
+      price_max_currency TEXT,
       UNIQUE(list_id, card_id),
       FOREIGN KEY(list_id) REFERENCES card_lists(id) ON DELETE CASCADE,
       FOREIGN KEY(card_id) REFERENCES card_cache(id)
