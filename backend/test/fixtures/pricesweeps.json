@@ -903,8 +903,8 @@
   ],
   "events": [],
   "lines": [
-   "warn: TCGCSV HTTP 404 for https://tcgcsv.example.test/bindarr/index.json user-agent=\"Bindarr/1.10.4 (self-hosted TCG collection manager; https://github.com/thenotoriousJeremy/bindarr)\" body={}",
-   "warn: TCGCSV HTTP 404 for https://tcgcsv.example.test/tcgplayer/3/groups user-agent=\"Bindarr/1.10.4 (self-hosted TCG collection manager; https://github.com/thenotoriousJeremy/bindarr)\" body={}",
+   "warn: TCGCSV HTTP 404 for https://tcgcsv.example.test/bindarr/index.json user-agent=\"Bindarr/VERSION (self-hosted TCG collection manager; https://github.com/thenotoriousJeremy/bindarr)\" body={}",
+   "warn: TCGCSV HTTP 404 for https://tcgcsv.example.test/tcgplayer/3/groups user-agent=\"Bindarr/VERSION (self-hosted TCG collection manager; https://github.com/thenotoriousJeremy/bindarr)\" body={}",
    "warn: TCGCSV sync failed (Request failed with status code 404); price update uses the cached data.",
    "warn: Skipping TCGCSV price update: no completed TCGCSV sync cached yet (TCGCSV cache is missing /tcgplayer/3/groups)."
   ],
@@ -1060,8 +1060,8 @@
   ],
   "events": [],
   "lines": [
-   "warn: TCGCSV HTTP 404 for https://tcgcsv.example.test/bindarr/index.json user-agent=\"Bindarr/1.10.4 (self-hosted TCG collection manager; https://github.com/thenotoriousJeremy/bindarr)\" body={}",
-   "warn: TCGCSV HTTP 404 for https://tcgcsv.example.test/tcgplayer/89/groups user-agent=\"Bindarr/1.10.4 (self-hosted TCG collection manager; https://github.com/thenotoriousJeremy/bindarr)\" body={}",
+   "warn: TCGCSV HTTP 404 for https://tcgcsv.example.test/bindarr/index.json user-agent=\"Bindarr/VERSION (self-hosted TCG collection manager; https://github.com/thenotoriousJeremy/bindarr)\" body={}",
+   "warn: TCGCSV HTTP 404 for https://tcgcsv.example.test/tcgplayer/89/groups user-agent=\"Bindarr/VERSION (self-hosted TCG collection manager; https://github.com/thenotoriousJeremy/bindarr)\" body={}",
    "warn: TCGCSV sync failed (Request failed with status code 404); Riftbound price update uses the cached data.",
    "warn: Skipping Riftbound price update: TCGCSV category 89 is not cached yet."
   ],
