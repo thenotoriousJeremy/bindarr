@@ -20,6 +20,7 @@ process.env.SCRYFALL_GAP_SCALE = '0';
 const db = require('../src/db');
 const scryfallApi = require('../src/scryfallApi');
 const statsRouter = require('../src/routes/stats');
+const completionRouter = require('../src/routes/setCompletion');
 
 // Modern Horizons 3 prints "/303" on its cards and has 560 entries counting its
 // showcase and borderless variants; Alpha prints no total at all.
@@ -86,6 +87,35 @@ async function main() {
   // The per-game view keeps to its game.
   assert.deepStrictEqual(Object.keys(bySet(await stats({ game: 'mtg' }))).sort(), ['lea', 'mh3']);
   assert.deepStrictEqual(Object.keys(bySet(await stats({ game: 'lorcana' }))), ['lorcana-1']);
+
+  // Cards sharing a number (#222): two owned are two, and the dashboard agrees with
+  // the set page before the set was ever listed and after.
+  const prize = [
+  ['tcgplayer-513798', 'Mimikyu ex - 004', '004'],
+  ['tcgplayer-515641', 'Basic Lightning Energy - 004', '004'],
+  ['tcgplayer-622938', 'Basic Lightning Energy - 004 (Cosmos Holo)', '004'],
+  ['tcgplayer-648328', 'Budew - 004/131', '004/131'],
+  ['tcgplayer-703841', 'Budew - 004/131 (Cosmos Holo)', '004/131'],
+];
+  await db.run(`INSERT INTO sets (id, name, printed_total, total, game) VALUES ('tcgp-en-pps', 'Prize Pack Series Cards', 5, 5, 'pokemon')`);
+  await db.run(`INSERT INTO card_cache (id, name, set_id, set_name, number, game) VALUES ('tcgdex-en-sv02-097', 'Mimikyu', 'sv02', 'Paldea Evolved', '097', 'pokemon')`);
+  for (const [id, name, number] of prize) {
+    await db.run(`INSERT INTO card_cache (id, name, set_id, set_name, number, game, language) VALUES (?, ?, 'tcgp-en-pps', 'Prize Pack Series Cards', ?, 'pokemon', 'English')`, [id, name, number]);
+  }
+  const add = (id) => db.run(`INSERT INTO collection (card_id, user_id, quantity, list_type, game) VALUES (?, 1, 1, 'collection', 'pokemon')`, [id]);
+  await add('tcgdex-en-sv02-097');
+  assert.strictEqual(bySet(await stats())['tcgp-en-pps'], undefined, 'nothing of the Prize Pack is owned');
+  await add('tcgplayer-648328');
+  await add('tcgplayer-513798');
+  const expected = ['Prize Pack Series Cards', 2, 5];
+  assert.deepStrictEqual(bySet(await stats())['tcgp-en-pps'], expected, 'before a listing');
+
+  const getCompletion = completionRouter.stack.find(l => l.route?.path === '/' && l.route.methods.get).route.stack.at(-1).handle;
+  const page = { statusCode: 200, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
+  await getCompletion({ query: { set: 'tcgp-en-pps', game: 'pokemon' }, user: { id: 1 } }, page);
+  assert.strictEqual(page.statusCode, 200, JSON.stringify(page.body));
+  assert.deepStrictEqual([page.body.summary.cards.owned, page.body.summary.cards.total], [2, 5]);
+  assert.deepStrictEqual(bySet(await stats())['tcgp-en-pps'], expected, 'after a listing');
 }
 
 main()

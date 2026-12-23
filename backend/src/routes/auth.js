@@ -5,6 +5,7 @@ const { authenticateToken, authLimiter, loginLimiter, passwordLimiter } = requir
 const { hashPassword, checkPassword, generateSession, revokeSessions, hashApiKey } = require('../utils/authHelpers');
 const oidc = require('../utils/oidc');
 const { parseNavTabs, readNavTabs } = require('../utils/navTabs');
+const { parseUiPrefs, readUiPrefs, mergeUiPrefs } = require('../utils/uiPrefs');
 const { valuationOf, readConditionFactors, CONDITIONS } = require('../../../shared/copyAttributes.mjs');
 const { GRADED_PRICE_PROVIDERS, isGradedPriceProvider, readGradedPriceProvider } = require('../../../shared/gradedPriceProviders.mjs');
 
@@ -410,6 +411,9 @@ function sessionUser(user) {
     // The nav-bar tabs this user chose (null: the default set). Not a secret, and
     // carried here so the bar is right from the first frame after sign-in.
     nav_tabs: readNavTabs(user.nav_tabs),
+    // Games shown, default game and currency (utils/uiPrefs.js), so every device
+    // on the account shows the same. null: never chosen.
+    ui_prefs: readUiPrefs(user.ui_prefs),
     // Whether this member trades with other members (routes/transfers.js). Opt-in:
     // off, they are not listed to anyone and cannot be sent an offer.
     trades_enabled: !!user.trades_enabled,
@@ -682,6 +686,13 @@ router.put('/settings', authenticateToken, passwordLimiter, async (req, res) => 
     navTabs = parsed.value;
   }
 
+  let uiPrefs;
+  if (req.body.ui_prefs !== undefined) {
+    const parsed = parseUiPrefs(req.body.ui_prefs);
+    if (parsed.error) return res.status(400).json({ error: parsed.error, code: 'invalid_ui_prefs' });
+    uiPrefs = parsed.value;
+  }
+
   // Which service fetches a copy's value: one of their ids, or null for the
   // default again. Anything else is refused rather than stored, since it would
   // only ever read back as the default.
@@ -760,6 +771,15 @@ router.put('/settings', authenticateToken, passwordLimiter, async (req, res) => 
       await db.run(`UPDATE users SET nav_tabs = ? WHERE id = ?`, [navTabs, req.user.id]);
     }
 
+    // Merged per key, so saving one preference keeps the others. Read and write
+    // in one transaction: two devices saving at once must not drop either.
+    if (uiPrefs !== undefined) {
+      await db.withTransaction(async () => {
+        const row = await db.get(`SELECT ui_prefs FROM users WHERE id = ?`, [req.user.id]);
+        await db.run(`UPDATE users SET ui_prefs = ? WHERE id = ?`, [mergeUiPrefs(row.ui_prefs, uiPrefs), req.user.id]);
+      });
+    }
+
     if (value_by_condition !== undefined) {
       await db.run(`UPDATE users SET value_by_condition = ? WHERE id = ?`, [value_by_condition ? 1 : 0, req.user.id]);
     }
@@ -778,7 +798,7 @@ router.put('/settings', authenticateToken, passwordLimiter, async (req, res) => 
 
     // Retrieve updated info: the whole session user, id and trades_enabled included,
     // which is what the app saves in place of the one it had.
-    const updatedUser = await db.get(`SELECT id, username, role, share_token, share_enabled, share_locations, tcg_api_key, psa_api_token, graded_price_api_key, pokeinvest_api_key, graded_price_provider, api_key, nav_tabs, trades_enabled, value_by_condition, condition_factors, default_price_paid FROM users WHERE id = ?`, [req.user.id]);
+    const updatedUser = await db.get(`SELECT id, username, role, share_token, share_enabled, share_locations, tcg_api_key, psa_api_token, graded_price_api_key, pokeinvest_api_key, graded_price_provider, api_key, nav_tabs, ui_prefs, trades_enabled, value_by_condition, condition_factors, default_price_paid FROM users WHERE id = ?`, [req.user.id]);
     res.json({
       message: 'Settings updated successfully',
       user: sessionUser(updatedUser)

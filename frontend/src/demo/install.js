@@ -2,6 +2,7 @@
 // request from captured JSON fixtures so the static GitHub Pages build is a
 // read-only tour of the real UI. Only bundled when VITE_DEMO is set (see
 // main.jsx guard) so production/mobile builds carry none of this.
+import { friendsAnswer } from './friends.js';
 
 // Route = '/api/' + fixture basename with '_' -> '/'. Capture filenames were
 // chosen so this mapping is exact: stats_history -> /api/stats/history,
@@ -31,6 +32,10 @@ window.fetch = (input, opts = {}) => {
   const method = (opts.method || 'GET').toUpperCase();
   const path = (url.replace(/^https?:\/\/[^/]+/, '').split('?')[0].replace(/\/+$/, '')) || '/';
 
+  if (path.startsWith('/api/friends')) {
+    const { body, status } = friendsAnswer(method, path + (url.includes('?') ? url.slice(url.indexOf('?')) : ''), routes['/api/collection']);
+    return Promise.resolve(json(body, status));
+  }
   if (method === 'GET' && routes[path]) return Promise.resolve(json(routes[path]));
 
   if (method === 'POST' && path === '/api/notes') {

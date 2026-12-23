@@ -1,9 +1,10 @@
-import { useState, useEffect, lazy, Suspense, memo } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense, memo } from 'react';
 import { ShieldAlert, Share2, Clipboard, RefreshCw, KeyRound, Check, Database, Download, Upload, Eye, EyeOff, SlidersHorizontal, Info, Bug, Lightbulb, MessagesSquare, ScrollText, Layers, Languages, Smartphone, Server, PackageOpen } from 'lucide-react';
 import GithubIcon from './GithubIcon';
 import { GAMES, enabledGames, setGameEnabled, gameOptions, defaultGame, isGameEnabled, preconGames } from '../utils/games';
 import RiotNotice from './RiotNotice';
 import { CURRENCIES, getCurrency, setCurrency } from '../utils/formatPrice';
+import { saveUiPrefs, storedPrefs } from '../utils/uiPrefs';
 import { LOCALES, localeName, useT } from '../utils/i18n';
 import { apiErrorText } from '../utils/apiError';
 import { backupForUpload } from '../utils/backupUpload';
@@ -154,6 +155,16 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
   const [currency, setCurrencyState] = useState(() => getCurrency());
   const [defaultGameValue, setDefaultGameValue] = useState(() => defaultGame());
   const [shownGames, setShownGames] = useState(() => enabledGames());
+  // The newest stored user, for a save that answers after another change.
+  const userRef = useRef(user);
+  useEffect(() => { userRef.current = user; }, [user]);
+  // Send what was just chosen to the account (utils/uiPrefs). It is already in
+  // this browser, so a failed save keeps it here and only says so.
+  const saveToAccount = (...keys) => {
+    saveUiPrefs(user, storedPrefs(keys))
+      .then(ui_prefs => { if (ui_prefs) onUpdateUser({ ...userRef.current, ui_prefs }); })
+      .catch(err => showToast(apiErrorText(t, err.body, 'prefs.errSave')));
+  };
 
   const [versionInfo, setVersionInfo] = useState(null);
   const [showPrecons, setShowPrecons] = useState(false);
@@ -280,7 +291,12 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
       if (response.ok) {
         const restored = t('settings.restoreOk', { cards: result.cards, locations: result.locations, decks: result.decks });
         // An older backup's wishlist rows are wanted cards: they went on the Wishlist.
-        showToast(result.wishlisted > 0 ? `${restored} ${t('settings.restoreWishlisted', { count: result.wishlisted })}` : restored);
+        showToast([
+          restored,
+          result.wishlisted > 0 && t('settings.restoreWishlisted', { count: result.wishlisted }),
+          result.friends > 0 && t('friends.restored', { count: result.friends }),
+          result.friends_kept && t('friends.restoreKept'),
+        ].filter(Boolean).join(' '));
         dataChanged();
       } else {
         showToast(t('settings.restoreFailed', { error: apiErrorText(t, result, 'settings.unknownError') }));
@@ -1149,6 +1165,10 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
             <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem' }}>{t('prefs.title')}</h3>
           </div>
 
+          {!deviceMode && user?.ui_prefs !== undefined && (
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('prefs.syncHint')}</div>
+          )}
+
           {/* Interface language. The picker only appears once a second locale file
               exists to switch to — dropping one into src/locales is what makes it
               appear — but the call for translators shows either way, since with
@@ -1232,6 +1252,7 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
                 setCurrencyState(val);
                 setCurrency(val);
                 showToast(t('prefs.currencySet', { currency: val }));
+                saveToAccount('currency');
               }}
             >
               {CURRENCIES.map(c => (
@@ -1275,6 +1296,7 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
                         // A hidden game can't stay the default the other views open on.
                         setDefaultGameValue(defaultGame());
                         showToast(t(e.target.checked ? 'prefs.gameShown' : 'prefs.gameHidden', { game: label }));
+                        saveToAccount('hidden_games', 'shown_games');
                       }}
                       style={{ width: '16px', height: '16px', accentColor: 'var(--accent-red)' }}
                     />
@@ -1303,6 +1325,7 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
                 // Game names are brands, so they come from GAMES rather than the
                 // locale file — nobody translates "Magic: The Gathering".
                 showToast(t('prefs.defaultGameSet', { game: GAMES.find(g => g.value === val)?.label || val }));
+                saveToAccount('default_game');
               }}
             >
               {gameOptions().map(g => <option key={g.value} value={g.value}>{g.label}</option>)}

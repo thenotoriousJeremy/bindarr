@@ -458,7 +458,7 @@ async function searchCards({
   const where = ['cc.game = ?'];
   const params = [GAME];
   const parts = [
-    cardSearchSql.nameClause('cc.', cleanName),
+    cardSearchSql.nameClause('cc.', cleanName, GAME),
     cardSearchSql.numberClause('cc.number', cleanNumber),
     setList.length ? require('./utils/setQuery').setSqlFilter(setTokens(setList), 'cc') : null,
     ...filterClauses(filters),

@@ -67,6 +67,12 @@ const TCGCSV_OWNED = new Set([
 function assignment(c, keepPrices) {
   let value = keepPrices && PRICE_COLUMNS.has(c) ? `COALESCE(excluded.${c}, card_cache.${c})` : `excluded.${c}`;
   if (KEEP_KNOWN.has(c)) value = `COALESCE(excluded.${c}, card_cache.${c})`;
+  // A TCGdex card with no art may have borrowed TCGplayer's (pokemonTcgplayer.js);
+  // TCGdex still sends none, which must not blank it again.
+  if (c === 'image_url') {
+    value = `CASE WHEN card_cache.id LIKE 'tcgdex-%'
+      THEN COALESCE(NULLIF(excluded.image_url, ''), card_cache.image_url) ELSE excluded.image_url END`;
+  }
   if (TCGCSV_OWNED.has(c)) {
     value = `CASE WHEN card_cache.price_source IN ${TCGCSV_SOURCES}
       AND COALESCE(excluded.price_source, '') NOT IN ${TCGCSV_SOURCES}

@@ -7,6 +7,7 @@
 - [Binders and boxes](#binders-and-boxes)
 - [Sealed product](#sealed-product)
 - [Trades and gifts](#trades-and-gifts)
+- [Friends](#friends)
 - [API access](#api-access)
 
 ## Adding cards
@@ -109,6 +110,10 @@ Magic and Lorcana sealed prices are off by default: turn them on under **Admin â
 ## Trades and gifts
 
 Under **Add/Remove Cards â†’ Trades & Gifts**, offer cards or sealed units to another member as a gift or a trade, then accept, decline, counter or cancel. Each member opts in under **Settings**. Trades with people outside Bindarr can be recorded too; they move the cards in or out of your collection. So can sales: choose **Sale** under **New**, or use **Sell** in the collection (see [Selling](#managing-your-collection)).
+
+## Friends
+
+The **Friends** tab shows what your friends add to their collections, and shows them what you add. It's off until you turn it on. Friends can be on this server, on a Bindarr of their own, or on a phone. See [Friends](friends.md).
 
 ## API access
 

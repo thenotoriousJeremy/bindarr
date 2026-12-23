@@ -1,4 +1,5 @@
 import { LayoutDashboard, Database, MapPin, Settings, ShieldAlert, Plus, Swords, StickyNote, Package, ListChecks, Library } from 'lucide-react';
+import FriendsIcon from '../components/friends/FriendsIcon';
 
 // Each tab's label key and icon, in one place: the nav bar, its More menu and
 // the header buttons (App.jsx) and the nav-bar setting (NavTabsSettings) all
@@ -13,6 +14,7 @@ export const NAV_TAB_META = {
   lists: ['nav.lists', ListChecks],
   notes: ['nav.notes', StickyNote],
   sealed: ['nav.sealed', Package],
+  friends: ['nav.friends', FriendsIcon],
   settings: ['nav.settings', Settings],
   admin: ['nav.admin', ShieldAlert],
 };

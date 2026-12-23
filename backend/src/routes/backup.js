@@ -45,6 +45,7 @@ const db = require('../db');
 const cardApi = require('../utils/cardApi');
 const { wantCards } = require('../utils/defaultWishlist');
 const { boardOf } = require('../utils/deckBoards');
+const friendsBackup = require('../friends/backup');
 
 const router = express.Router();
 
@@ -157,6 +158,7 @@ router.get('/backup', async (req, res) => {
         external_contacts: contacts, external_transactions: deals, external_transaction_items: dealItems,
         tags, collection_tags: collectionTags, saved_views: savedViews, collection_events: events,
         card_cache: cards, price_history: priceHistory, tcgplayer_product: products,
+        friends: req.user.via_api_key ? null : await friendsBackup.dump(uid),   // holds the account's key
       },
     });
   } catch (error) {
@@ -535,6 +537,7 @@ router.post('/backup/restore', async (req, res) => {
         notes: list('notes').length,
         sealed: purchaseMap.size,
         external_deals: dealMap.size,
+        ...(await friendsBackup.restore(uid, backup.data.friends)),
         ...(fetchedCards ? { fetched_cards: fetchedCards.fetched } : {}),
       });
     });

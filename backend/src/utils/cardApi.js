@@ -102,8 +102,11 @@ async function hydrate(id) {
     return;
   }
   if (!isTcgdexId(id)) return;
-  try { await tcgdexApi.hydrateCard(id); }
-  catch (e) { console.warn(`Could not hydrate ${id}: ${e.message}`); }
+  try {
+    await tcgdexApi.hydrateCard(id);
+    // TCGdex serves some sets with no art at all: borrow TCGplayer's now.
+    await require('../pokemonTcgplayer').fillArtForCard(id);
+  } catch (e) { console.warn(`Could not hydrate ${id}: ${e.message}`); }
 }
 
 // Fetch a card from whichever provider minted its ID. Returns null when that

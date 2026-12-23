@@ -17,6 +17,7 @@ export const TAB_PATHS = {
   lists: 'lists',
   notes: 'notes',
   sealed: 'sealed',
+  friends: 'friends',
   settings: 'settings',
   admin: 'admin',
 };

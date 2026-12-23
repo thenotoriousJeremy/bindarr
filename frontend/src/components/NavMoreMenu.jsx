@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Ellipsis } from 'lucide-react';
 import { useT } from '../utils/i18n';
 import { menuKeyTarget } from '../utils/menuKeys';
+import { FriendsCount } from './friends/FriendsIcon';
 
 // "More" at the end of the nav bar: the tabs the bar is not showing (unpinned
 // in Settings, utils/navTabs moreTabs), so hiding a tab never hides the feature.
@@ -24,6 +25,7 @@ export default function NavMoreMenu({ items, onSelect }) {
   const firstFocus = useRef(0);
   const menuId = `${useId()}-menu`;
   const label = t('nav.more');
+  const dots = <Ellipsis size={18} aria-hidden="true" />;
 
   const openAt = (index) => {
     const r = buttonRef.current.getBoundingClientRect();
@@ -94,7 +96,8 @@ export default function NavMoreMenu({ items, onSelect }) {
         onClick={() => (open ? close(false) : openAt(0))}
         onKeyDown={onButtonKeyDown}
       >
-        <Ellipsis size={18} aria-hidden="true" />
+        {/* What waits under Friends shows here while that tab is in the menu. */}
+        {items.some(({ tab }) => tab === 'friends') ? <FriendsCount>{dots}</FriendsCount> : dots}
         <span className="nav-tab-label">{label}</span>
       </button>
       {open && pos && createPortal(

@@ -64,6 +64,28 @@ assert.strictEqual(pickDeckLineCard(hits, parseDeckLine('4 Island (M10) 234')).i
 assert.strictEqual(pickDeckLineCard(hits, parseDeckLine('4 Island (KTK) 1')).id, 'island-ori', 'an unowned printing falls back');
 assert.strictEqual(pickDeckLineCard([], parseDeckLine('4 Island')), null);
 
+// Riftbound, as Piltover Archive writes a list: a comma where the catalogue has a
+// hyphen, and section headings naming the board.
+const piltover = parseDeckList([
+  'Legend:', '1 Vex, Gloomist', '', 'Champion:', '1 Pyke, Returned', '', 'MainDeck:', '2 Evelynn, Entrancing', '',
+  'Battlefields:', '1 Zaun Warrens', '', 'Runes:', '6 Fury Rune', '', 'Sideboard:', '1 Evelynn, Entrancing',
+].join('\n'));
+assert.deepStrictEqual(piltover.map(l => [l.name, l.board]), [
+  ['Vex, Gloomist', 'main'], ['Pyke, Returned', 'main'], ['Evelynn, Entrancing', 'main'],
+  ['Zaun Warrens', 'main'], ['Fury Rune', 'main'], ['Evelynn, Entrancing', 'side'],
+]);
+const vex = [
+  { id: 'alt', name: 'Vex - Gloomist (Alternate Art)' },
+  { id: 'other', name: 'Vex - Gloomist Disciple' },
+  { id: 'plain', name: 'Vex - Gloomist' },
+];
+assert.strictEqual(pickDeckLineCard(vex, piltover[0], 'riftbound').id, 'plain');
+assert.strictEqual(pickDeckLineCard(vex.slice(0, 2), piltover[0], 'riftbound').id, 'alt', 'only a suffixed printing is owned');
+assert.strictEqual(pickDeckLineCard([{ id: 'comma', name: 'Vex, Gloomist' }], { name: 'Vex - Gloomist' }, 'riftbound').id, 'comma');
+// A Magic comma is part of the name: no other spelling of it is the same card.
+const atraxa = [{ id: 'first', name: 'Atraxa - Praetors\' Voice' }, { id: 'real', name: "Atraxa, Praetors' Voice" }];
+assert.strictEqual(pickDeckLineCard(atraxa, { name: "Atraxa, Praetors' Voice" }, 'mtg').id, 'real');
+
 console.log('deckText self-check passed');
 
 // buylist: only shortfall vs owned, TCGplayer mass-entry lines

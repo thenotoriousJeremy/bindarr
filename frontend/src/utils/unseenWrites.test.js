@@ -20,6 +20,8 @@ test('writes that change nothing a tab shows are left out', () => {
   assert.equal(isDataWrite('POST', '/api/locations/3/recommend-batch'), false);
   assert.equal(isDataWrite('POST', '/api/export'), false);
   assert.equal(isDataWrite('POST', '/api/notifications/channels/1/test'), false);
+  assert.equal(isDataWrite('PUT', '/api/friends/posts/3/reaction'), false);
+  assert.equal(isDataWrite('POST', '/api/friends/seen'), false);
   // Their neighbours do change things.
   assert.equal(isDataWrite('POST', '/api/locations/3/resort'), true);
   assert.equal(isDataWrite('POST', '/api/locations/3/apply-all'), true);

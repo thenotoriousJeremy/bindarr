@@ -863,7 +863,7 @@ function SealedList({ showToast, active = true, statsTrigger, onProposeTrade }) 
       </div>
 
       <div className="glass-panel" style={{ marginBottom: '1rem', padding: '1rem 1.25rem' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto auto', gap: '0.75rem', alignItems: 'flex-end' }}>
+        <div className="search-bar-row search-bar-row--sealed">
           <SealedFilterField label={t('sealed.searchLabel')}>
             <div style={{ position: 'relative' }}>
               <input

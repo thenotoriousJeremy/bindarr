@@ -2,10 +2,10 @@
 //
 // The rates are fetched once per page load (GET /api/fx is public, so a shared
 // collection gets them too) and kept at module level; they change once a day.
-// The display currency stays a localStorage preference (formatPrice.js): it is a
-// per-device display choice like the theme, it works on public share pages with
-// no account to store it on, and it keeps the server's own totals in a currency
-// the client names per request (?currency=) rather than one stored per user.
+// The display currency is read from localStorage (formatPrice.js), which works on
+// public share pages with no account. Signed in, the choice also follows the
+// account (utils/uiPrefs.js). The server's own totals are still in the currency
+// the client names per request (?currency=).
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { getCurrency } from './formatPrice.js';
 import { displayPrice } from './convertPrice.js';

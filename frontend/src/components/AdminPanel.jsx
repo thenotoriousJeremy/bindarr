@@ -3,6 +3,7 @@ import { Shield, UserPlus, Key, Trash2, ToggleLeft, ToggleRight, Search, Users, 
 import AdminMetricsPanel from './AdminMetricsPanel';
 import Modal from './Modal';
 import CatalogPanel from './CatalogPanel';
+import FriendReports from './friends/FriendReports';
 import InstanceSettings from './InstanceSettings';
 import PokemonMigrationBanner from './PokemonMigrationBanner';
 import { currencySymbol } from '../utils/formatPrice';
@@ -574,6 +575,8 @@ function AdminPanel({ showToast, onRunSetup }) {
         metricsLoading={metricsLoading}
         onRefresh={fetchMetrics}
       />
+
+      <FriendReports showToast={showToast} />
 
       {/* Change Password Dialog Overlay */}
       {targetUser && (

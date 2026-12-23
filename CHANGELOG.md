@@ -6,6 +6,23 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+### Added
+- **Friends: see what your friends add to their collections, and show them what you add.** It's a tab of its own, off until you turn it on. The cards you add are gathered into one post, sent 15 minutes after the last one, with **Post now** and **Don't post** until then. Imports are never posted. What you paid, what a card is worth, where you keep it and its notes are never sent. Posts with a card from your Wishlist are marked, friends can react to a post, new posts and reactions are counted on the tab, and **Ask me before posting a card** holds back cards worth more than an amount you choose. [docs/friends.md](docs/friends.md) has the details (`/api/friends`).
+- **Friends on other servers and on phones, with nothing in between.** Send a friend code as a link or a QR code, and your Bindarr and theirs swap posts directly, encrypted. Only one of the two has to be reachable from outside. If neither is, a friend you both have can hold the posts for you, without being able to read them. It works in the phone app without a server too, and a full backup brings your friends along to another server or phone.
+- **Open a friend from their name, share a container, and ask for a trade.** A friend's page has their posts and whatever they let friends look at: their collection, what they have for trade, their containers, their Wishlist. You choose what yours shows, and it's nothing until you do. A binder or box can be posted as it is laid out, with a note. Pick cards anywhere on a friend's page to ask for a trade; they accept, decline or offer something else, and once the cards have changed hands Bindarr can update each side's collection. Posts, the feed and finished trades can be cleared, and a full backup holds your own posts and trades.
+- **Settings for whoever runs the server:** `FRIENDS=local` keeps friends to the accounts on it, `FRIENDS=off` removes the tab, and `FRIENDS_PORT` opens a port that answers friends' servers and nothing else. Posts that members report are listed in Admin.
+
+### Changed
+- **A card's history also lists trades and gifts, cards from imported precons, and an add that was undone.** These were missing from it.
+- **The games shown, the default game and the currency follow your account** ([#220](https://github.com/thenotoriousJeremy/bindarr/issues/220)). They were kept in the browser, so another device, or a browser that clears its storage, started from the defaults again. The first sign-in after the update saves what that browser has.
+- **Members are told who can add a card's picture** ([#218](https://github.com/thenotoriousJeremy/bindarr/issues/218)). A card with no picture says an admin can add one, where the button used to be missing without a word.
+
+### Fixed
+- **Cards that share a collector number are counted separately in a set** ([#222](https://github.com/thenotoriousJeremy/bindarr/issues/222)). In sets such as Prize Pack Series, owning one card marked every other card with its number as owned. The set page, its − button, wishlist marks and the Dashboard's progress now go by the card.
+- **Pokémon sets without pictures get them from TCGplayer** ([#218](https://github.com/thenotoriousJeremy/bindarr/issues/218)): Celebrations: Classic Collection, Shining Fates' Shiny Vault and others TCGdex has no images for. Cards already saved get theirs at the next daily price update, or when you search for them. A failed picture upload now says why.
+- **Riftbound deck imports find cards whose names are written with a comma** ([#211](https://github.com/thenotoriousJeremy/bindarr/issues/211)): "Name, Title" in a list now matches the catalogue's "Name - Title".
+- **The Collection search box has its own row on phones** ([#224](https://github.com/thenotoriousJeremy/bindarr/issues/224)), with the sort and Filters under it, in Cards and in Sealed.
+
 ## [1.10.4] - 2026-12-01
 
 ### Added

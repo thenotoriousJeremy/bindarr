@@ -1,0 +1,206 @@
+import { memo, useEffect, useState } from 'react';
+import { ArrowLeftRight, Newspaper, SlidersHorizontal, UserPlus, Users } from 'lucide-react';
+import { useApi } from '../../utils/useApi';
+import { sendJson } from '../../utils/request';
+import { apiErrorText } from '../../utils/apiError';
+import { useT } from '../../utils/i18n';
+import { useStableCallback } from '../../utils/useStableCallback';
+import { friendsStatus } from '../../utils/friendsStatus';
+import { useFriendsStatus } from '../../utils/useFriendsStatus';
+import { takeCode } from '../../utils/friendsView';
+import AddFriendDialog from './AddFriendDialog';
+import Feed from './Feed';
+import FriendList from './FriendList';
+import FriendPage from './FriendPage';
+import FriendSettings from './FriendSettings';
+import FriendsIntro from './FriendsIntro';
+import TradeDialog from './TradeDialog';
+import Trades from './Trades';
+import './friends.css';
+
+// The Friends page: what friends added to their collections, trades with them, who they are,
+// and what one shares oneself. A friend's name opens a page of their own (FriendPage.jsx). How it works underneath is in docs/friends.md.
+//
+// One overview (GET /api/friends) feeds all of it, and the feed, the trades and a friend's
+// page ask for the rest themselves. They are read again when there is news (utils/friendsStatus.js) and
+// after anything done here.
+const VIEWS = [['feed', Newspaper], ['trades', ArrowLeftRight], ['people', Users], ['settings', SlidersHorizontal]];
+
+// Somebody just asked or called has answered within seconds, or cannot be reached. The
+// server does not wait for that, so the page looks again a few times (seconds apart).
+const LOOK_AGAIN = [1.5, 1.5, 2, 3, 4, 5];
+
+function Friends({ active = true, user, onUpdate, showToast }) {
+  const { t } = useT();
+  const { news, unread, held, requests, reactions, trades } = useFriendsStatus();
+  const { data, error, refetch, mutate } = useApi('/api/friends', undefined, { enabled: active, deps: [news] });
+  const [view, setView] = useState('feed');
+  const [who, setWho] = useState('');         // whose posts the feed shows
+  const [visiting, setVisiting] = useState(null);   // { friend, tab, box } of the friend whose page is open
+  const [trading, setTrading] = useState(null);     // what TradeDialog is open with
+  const [adding, setAdding] = useState(false);
+  const [code, setCode] = useState(null);     // a friend code that came in a link
+  const [looking, setLooking] = useState(null);   // { id, asked, last, step } of a friend to look at again
+  const on = !!data?.profile?.enabled;
+
+  useEffect(() => { if (active) friendsStatus.check({ ifOlderThan: 5000 }); }, [active]);
+
+  // Taken out of the address, so that going back or reloading does not bring it up again. It
+  // is only filled in: a link somebody sent must not make a friend by being opened.
+  useEffect(() => {
+    if (!active) return undefined;
+    const take = () => {
+      const found = takeCode(window.location.hash);
+      if (!found) return;
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+      setCode(found);
+    };
+    take();
+    window.addEventListener('hashchange', take);
+    return () => window.removeEventListener('hashchange', take);
+  }, [active]);
+
+  useEffect(() => {
+    if (!looking) return undefined;
+    const timer = setTimeout(async () => {
+      await refetch();
+      setLooking(now => (now && now.step + 1 < LOOK_AGAIN.length ? { ...now, step: now.step + 1 } : null));
+    }, LOOK_AGAIN[looking.step] * 1000);
+    return () => clearTimeout(timer);
+  }, [looking, refetch]);
+
+  // There is nothing left to wait for once they said yes, or were reached. What they had
+  // for us is here by then, so the numbers on the tabs are read as well.
+  const answered = looking && data?.friends?.find(friend => friend.id === looking.id
+    && (looking.asked ? friend.status === 'friends' : friend.last > looking.last));
+  const greet = (friend) => showToast(t('friends.nowFriends', { name: friend.name }));
+  const found = useStableCallback((friend) => {
+    if (looking.asked) greet(friend);
+    setLooking(null);
+    friendsStatus.check();
+  });
+  useEffect(() => { if (answered) found(answered); }, [answered, found]);
+
+  // Do something, say so, and read everything again. Resolves to the answer, or null when it
+  // did not work, which has been said by then.
+  const act = useStableCallback(async (work, said, vars) => {
+    try {
+      const { data: answer } = await work();
+      if (said) showToast(t(said, vars));
+      return answer || {};
+    } catch (err) {
+      showToast(apiErrorText(t, err.body, 'friends.errAction'));
+      return null;
+    } finally {
+      refetch();
+      friendsStatus.check();
+    }
+  });
+
+  // PUT /profile answers with the new overview.
+  const save = useStableCallback(async (changes) => {
+    try {
+      const { data: next } = await sendJson('/api/friends/profile', 'PUT', changes);
+      mutate(next);
+      friendsStatus.check();
+      return true;
+    } catch (err) {
+      showToast(apiErrorText(t, err.body, 'friends.errAction'));
+      return false;
+    }
+  });
+
+  const block = useStableCallback((friend) => window.confirm(t('friends.confirmBlock', { name: friend.name }))
+    && act(() => sendJson(`/api/friends/people/${friend.id}/block`, 'POST'), 'friends.nowBlocked', { name: friend.name }));
+
+  if (!data) {
+    return error ? (
+      <div className="friends-page">
+        <p role="alert" className="friend-problem">
+          {apiErrorText(t, error.body, 'friends.errLoad')} <button type="button" className="btn btn-secondary" onClick={refetch}>{t('friends.retry')}</button>
+        </p>
+      </div>
+    ) : <div className="spinner" aria-label={t('common.loading')} />;
+  }
+  if (!data.mode || data.mode === 'off') return <div className="friends-page"><p className="friend-empty">{t('apiError.friendsOffHere')}</p></div>;
+  if (!on) return <FriendsIntro data={data} user={user} withCode={!!code} onTurnOn={save} />;
+
+  const closeAdd = () => { setAdding(false); setCode(null); };
+  const added = (friend) => {
+    closeAdd();
+    setView('people');
+    if (friend.status === 'friends') greet(friend);
+    else if (friend.address) setLooking({ id: friend.id, asked: true, last: 0, step: 0 });
+    refetch();
+  };
+  const friendOf = (id) => data.friends.find(friend => friend.id === id && friend.status === 'friends');
+  const visited = visiting && friendOf(visiting.friend);
+  const visit = (where) => { if (friendOf(where.friend)) setVisiting(where); };
+  const trade = (friend, want) => setTrading({ friend, want });
+  // Their request the other way round, to change and send back.
+  const counter = ({ id, friend, name, want, give }) => setTrading({ friend: { id: friend, name }, want, give, insteadOf: id });
+  const show = (key) => { setView(key); setVisiting(null); };
+  const feed = { data, act, onBlock: block, onAdd: () => setAdding(true), onVisit: visit, onTrade: trade };
+  // How much is waiting in a view that is not open.
+  const waiting = { feed: view === 'feed' ? 0 : unread + held + reactions, trades: view === 'trades' ? 0 : trades, people: requests, settings: 0 };
+
+  return (
+    <div className="friends-page">
+      <div className="friends-bar">
+        <div className="sub-nav-tabs" role="group" aria-label={t('nav.friends')}>
+          {VIEWS.map(([key, Icon]) => (
+            <button key={key} type="button" aria-pressed={!visited && view === key} className={`sub-nav-tab${!visited && view === key ? ' active' : ''}`} onClick={() => show(key)}>
+              <Icon size={18} aria-hidden="true" />
+              <span>{t(`friends.view.${key}`)}</span>
+              {waiting[key] > 0 && <span className="tab-count-badge has-unsorted">{waiting[key]}</span>}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
+          <UserPlus size={18} aria-hidden="true" /> <span>{t('friends.add')}</span>
+        </button>
+      </div>
+
+      {data.friends.some(friend => friend.problem === 'elsewhere') && (
+        <div className="friend-notice" role="status">
+          <p>{t('friends.elsewhere')}</p>
+          <button
+            type="button" className="btn btn-secondary"
+            onClick={() => window.confirm(t('friends.confirmTakeOver')) && act(() => sendJson('/api/friends/take-over', 'POST'), 'friends.tookOver')}
+          >
+            {t('friends.takeOver')}
+          </button>
+        </div>
+      )}
+
+      {visited && (
+        <FriendPage
+          key={`${visiting.friend} ${visiting.box || ''}`} friend={visited} start={visiting} active={active} feed={feed}
+          onClose={() => setVisiting(null)} onTrade={trade} showToast={showToast}
+        />
+      )}
+      {!visited && view === 'feed' && <Feed {...feed} active={active} who={who} onWho={setWho} showToast={showToast} />}
+      {!visited && view === 'trades' && (
+        <Trades active={active} act={act} onBlock={block} onVisit={visit} onCounter={counter} onUpdate={onUpdate} showToast={showToast} />
+      )}
+      {!visited && view === 'people' && (
+        <FriendList
+          data={data} active={active} refetch={refetch} act={act} onBlock={block} onVisit={visit} onTrade={trade} onAdd={() => setAdding(true)}
+          onCalled={(friend) => setLooking({ id: friend.id, asked: false, last: friend.last || 0, step: 0 })}
+        />
+      )}
+      {!visited && view === 'settings' && <FriendSettings data={data} onSave={save} act={act} showToast={showToast} />}
+
+      {trading && (
+        <TradeDialog
+          {...trading} onClose={() => setTrading(null)} showToast={showToast}
+          onSent={() => { setTrading(null); show('trades'); refetch(); }}
+        />
+      )}
+
+      {(adding || code) && <AddFriendDialog data={data} code={code} onAdded={added} onClose={closeAdd} onMade={refetch} showToast={showToast} />}
+    </div>
+  );
+}
+
+export default memo(Friends);

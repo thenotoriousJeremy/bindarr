@@ -24,6 +24,8 @@ To restore, copy the file back into the volume with the container stopped.
 
 Each user can export their own account from **Settings → Collection Backup & Data → Export full backup**: cards and where each copy sits, decks, notes, sealed product, and deals with people outside Bindarr. **Import Backup** restores it on this server or another one, replacing what the account holds. It's also how a collection moves from the phone app to a server. Trades between members aren't included: they belong to both accounts.
 
+If you use [Friends](friends.md), the file brings them along too, with your own posts and your trades with them. It then holds the key your friends know you by, and whoever has it can post as you, so keep the file somewhere safe.
+
 ## Lost the admin password
 
 ```bash
