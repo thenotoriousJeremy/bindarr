@@ -10,7 +10,6 @@ import { isOutsideDeck, isSideboard } from '../../utils/deckRules';
 // The analytics plots are code-split (charts/DeckCharts), so recharts is fetched
 // when a deck's stats are first drawn rather than with the deck list.
 const deckCharts = () => import('../charts/DeckCharts');
-const CostCurveBars = lazyNamed(deckCharts, 'CostCurveBars');
 const SupertypeDonut = lazyNamed(deckCharts, 'SupertypeDonut');
 const TypeBars = lazyNamed(deckCharts, 'TypeBars');
 
@@ -20,7 +19,7 @@ const PIE_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4
 const MTG_COLORS = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
 const BASIC_LAND_COLORS = { Plains: 'White', Island: 'Blue', Swamp: 'Black', Mountain: 'Red', Forest: 'Green' };
 
-// The open deck's statistics panels: cost curve, supertype breakdown and the
+// The open deck's charts beyond its cost curve: supertype breakdown and the
 // energy / color distribution, of the main deck. Each panel is drawn only when it
 // has data.
 export default function DeckStats({ activeDeck, deckGame }) {
@@ -40,21 +39,6 @@ export default function DeckStats({ activeDeck, deckGame }) {
       counts[g] = (counts[g] || 0) + c.quantity;
     });
     return Object.keys(counts).map(key => ({ name: deckGroupLabel(t, key), value: counts[key] })).filter(d => d.value > 0);
-  };
-
-  const getManaCurveData = () => {
-    if (!activeDeck) return [];
-    const counts = { '0': 0, '1': 0, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7+': 0 };
-    deckCards.forEach(c => {
-      const val = c.cmc !== undefined && c.cmc !== null
-        ? c.cmc
-        : (c.convertedEnergyCost !== undefined && c.convertedEnergyCost !== null ? c.convertedEnergyCost : null);
-      if (val !== null) {
-        const bucket = val >= 7 ? '7+' : String(Math.floor(val));
-        if (counts[bucket] !== undefined) counts[bucket] += c.quantity;
-      }
-    });
-    return Object.keys(counts).map(cost => ({ cost, count: counts[cost] }));
   };
 
   const getEnergyChartData = () => {
@@ -118,27 +102,12 @@ export default function DeckStats({ activeDeck, deckGame }) {
 
   const supertypeData = getSupertypeChartData();
   const energyData = getEnergyChartData();
-  const manaCurveData = getManaCurveData();
 
   return (
     <>
-      {/* Bar Chart: Mana / Energy Cost Curve */}
-      {manaCurveData.some(d => d.count > 0) && (
-        <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <h3 style={{ fontSize: '0.95rem', color: 'var(--text-strong)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <BarChart2 size={14} style={{ color: 'var(--accent-blue)' }} /> {t('deck.costCurve')}
-          </h3>
-          <div style={{ width: '100%', height: '180px' }}>
-            <Suspense fallback={<ChartFallback />}>
-              <CostCurveBars data={manaCurveData} />
-            </Suspense>
-          </div>
-        </div>
-      )}
-
       {/* Pie Chart: Supertypes */}
       {supertypeData.length > 0 && (
-        <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+        <div className="deck-chart" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
           <h3 style={{ fontSize: '0.95rem', color: 'var(--text-strong)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <BarChart2 size={14} style={{ color: 'var(--accent-blue)' }} /> {t('deck.supertypeBreakdown')}
           </h3>
@@ -161,7 +130,7 @@ export default function DeckStats({ activeDeck, deckGame }) {
 
       {/* Bar Chart: Energy & Types Distribution */}
       {energyData.length > 0 && (
-        <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+        <div className="deck-chart" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
           <h3 style={{ fontSize: '0.95rem', color: 'var(--text-strong)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <BarChart2 size={14} style={{ color: 'var(--accent-yellow)' }} /> {t(deckGame === 'mtg' ? 'deck.colorLandDist' : 'dash.typeDistribution')}
           </h3>

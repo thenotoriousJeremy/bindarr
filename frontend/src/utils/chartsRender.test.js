@@ -36,7 +36,6 @@ test('bars and donuts list every value', async () => {
   assert.match(donut, /Fire: 3/);
   assert.match(donut, /class="chart-legend"/);
   assert.match(await draw('SharedCharts', 'SharedDonut', { data: [{ name: 'Rare', value: 2, fill: 'blue' }], colorKey: 'fill' }), /Rare: 2/);
-  assert.match(await draw('DeckCharts', 'CostCurveBars', { data: [{ cost: '7+', count: 4 }] }), /7\+: 4/);
   assert.match(await draw('DeckCharts', 'TypeBars', { data: [{ name: 'Water', value: 9 }] }), /Water: 9/);
   assert.match(await draw('DeckCharts', 'SupertypeDonut', { data: [{ name: 'Trainer', value: 12 }], colors: ['red'] }), /Trainer: 12/);
 });

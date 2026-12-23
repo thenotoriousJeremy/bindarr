@@ -30,7 +30,9 @@ const RULE_COLUMNS = 'id, name, supertype, subtypes, types, game, oracle_id, ora
 // be is a warning in the deck builder, not a refusal here.
 // Lowering a count always passes: a deck left over a limit (copies sold since, a
 // format changed under it) has to be fixable one click at a time.
-async function validateDeckAddition({ deckId, userId, cardId, newQty, board = 'main', dbClient }) {
+// `allowMissing` lets a deck list cards that are not owned (the deck page does: it
+// marks them as missing); the format's copy limit still holds.
+async function validateDeckAddition({ deckId, userId, cardId, newQty, board = 'main', allowMissing = false, dbClient }) {
   const client = dbClient || db;
   const qty = parseInt(newQty, 10);
   if (!Number.isFinite(qty) || qty < 0) return { ok: false, error: 'Invalid quantity' };
@@ -58,7 +60,7 @@ async function validateDeckAddition({ deckId, userId, cardId, newQty, board = 'm
   const current = deckRows.filter(isRow).reduce((s, r) => s + r.quantity, 0);
   if (qty <= current) return { ok: true };
 
-  const owned = await client.all(
+  const owned = allowMissing ? [] : await client.all(
     `SELECT c.card_id, c.quantity, cc.name, cc.oracle_id
      FROM collection c JOIN card_cache cc ON c.card_id = cc.id
      WHERE c.user_id = ? AND c.list_type = 'collection'
@@ -71,7 +73,7 @@ async function validateDeckAddition({ deckId, userId, cardId, newQty, board = 'm
   const sharing = deckRows
     .filter(r => !isRow(r) && rules.sameCard(card, r, game, anyPrinting))
     .reduce((s, r) => s + r.quantity, 0);
-  if (sharing + qty > ownedQty) {
+  if (!allowMissing && sharing + qty > ownedQty) {
     return { ok: false, error: `You only own ${ownedQty} ${ownedQty === 1 ? 'copy' : 'copies'} of ${card.name}.` };
   }
 

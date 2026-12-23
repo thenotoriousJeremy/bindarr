@@ -1298,8 +1298,8 @@ place go through `utils/mixedGames.js`.
 | `ContainerOverview` | "All cards": a container's cards in physical order, box rows split at dividers, binder pages with their pockets |
 | `CreateContainerModal` | New-container wizard |
 | `BinderArtworkEditor` | Binder artwork: upload, place over a page or spread, choose artwork pockets, print actual-size inserts (canvas pieces + `window.print()`) |
-| `DeckBuilder` | Deck CRUD, composition charts, draw simulator, checkout/return |
-| `CheckoutWizardModal` | Checkout **and** check-in locator (mode prop): grouped by container→page, grid highlight, select-all per page/container/all |
+| `DeckBuilder` | The Decks tab: owns the decks, the open deck and every write. `deck/DeckOverview` (tiles), `deck/DeckPage` (finder, cards, "Is it ready?") and the deck dialogs; what a deck's status, groups and curve are is in `utils/deckView.js`, and the list's own numbers come from `backend/src/utils/deckSummary.js` |
+| `deck/DeckOut` | Taking a deck out, putting it back, or seeing where it is: a list by place, with the page or row drawn on request |
 | `SortFilterBuilder` | Drag-and-drop sort scheme + filter rule builders |
 | `CatalogPanel` | Scan catalogs: what is built per game/language, coverage against the provider's own totals, build/stop with live progress |
 | `friends/Friends` | The Friends tab: `Feed` and `Post`, `FriendPage` and `Shelf` (a friend's collection), `Trades` and `TradeDialog`, `ShareDialog`, `FriendList`, `AddFriendDialog` (codes and QR), `FriendSettings`; `utils/friendsStatus.js` keeps the tab's number |
@@ -1331,7 +1331,7 @@ only `decks.checked_out` changes.
 - `PUT /api/decks/:id/checkout` validates availability (owned minus copies locked by other checked-out decks) and sets the flag.
 - `GET /api/decks/:id/locations` returns, per card, the specific stored copies to pull (`entry_id`, container, compartment display, slot from `position`) plus any `missing` count.
 - `GET /api/collection` annotates each entry with `checked_out_qty` (`checkedOutAllocation` greedily allocates checked-out decks' requirements onto owned entries), so `CompartmentView` greys those copies with an "In Play" badge.
-- `CheckoutWizardModal` renders that payload as a grouped checklist with the compartment grid highlighting the pulled cards; `PUT /api/decks/:id/return` flips the flag and reopens the same modal in reverse (`mode="checkin"`).
+- `deck/DeckOut` renders that payload as a list by place to tick off; nothing is written until it is confirmed (`{ partial: true }` when copies are missing), and `PUT /api/decks/:id/return` follows the same list back.
 
 ---
 

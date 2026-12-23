@@ -1,5 +1,4 @@
-import { X } from 'lucide-react';
-import Modal from '../Modal';
+import DeckDialog from './DeckDialog';
 import { parseDeckList, pickDeckLineCard } from '../../utils/deckText';
 import { useT } from '../../utils/i18n';
 import { fetchJson, sendJson } from '../../utils/request';
@@ -125,81 +124,53 @@ export default function DeckImportDialog({
     }
   };
 
+  const close = () => { setShowImportModal(false); setImportComparison(null); };
+
   return (
-    <Modal onClose={() => { setShowImportModal(false); setImportComparison(null); }} label={t('deck.importTitle')} dirty={!!importText.trim()} closeOnBackdrop={false}
-      className="glass-panel deck-dialog" style={{ maxWidth: '600px', width: '100%', padding: '1.75rem', position: 'relative', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}>
-        <button className="btn btn-secondary btn-icon-only" onClick={() => { setShowImportModal(false); setImportComparison(null); }} aria-label={t('common.close')} style={{ position: 'absolute', top: '1rem', right: '1rem', borderRadius: '50%' }}>
-          <X size={16} />
-        </button>
-        <h3 style={{ fontSize: '1.2rem', color: 'var(--text-strong)', marginBottom: '0.5rem' }}>{t('deck.importTitle')}</h3>
-        <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>{t('deck.pasteDecklistHint')}</p>
-        
-        <textarea
-          className="input-control"
-          style={{ width: '100%', minHeight: '120px', maxHeight: '180px', fontFamily: 'monospace', fontSize: '0.8rem', resize: 'vertical' }}
-          placeholder={t('deck.importPlaceholder')}
-          value={importText}
-          onChange={e => { setImportText(e.target.value); setImportComparison(null); }}
-        />
-        <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0.4rem 0 0' }}>{t('deck.importSectionsHint')}</p>
+    <DeckDialog title={t('deck.importTitle')} onClose={close} dirty={!!importText.trim()}
+      foot={(
+        <>
+          <button type="button" className="btn btn-secondary" onClick={close}>{t('common.cancel')}</button>
+          {!importComparison
+            ? <button type="button" className="btn btn-primary" onClick={handleCompareImport} disabled={!importText.trim() || comparingImport}>{t('deck.compare')}</button>
+            : <button type="button" className="btn btn-primary" onClick={handleImportDeck}>{t('deck.importMatched')}</button>}
+        </>
+      )}>
+      <p className="home-note">{t('deck.pasteDecklistHint')}</p>
+      <textarea
+        className="input-control deck-text"
+        rows={8}
+        placeholder={t('deck.importPlaceholder')}
+        aria-label={t('deck.importTitle')}
+        value={importText}
+        onChange={e => { setImportText(e.target.value); setImportComparison(null); }}
+      />
+      <p className="home-note">{t('deck.importSectionsHint')}</p>
 
-        {/* Comparison results table */}
-        {comparingImport ? (
-          <div style={{ padding: '1.5rem', textAlign: 'center' }}>
-            <div className="spinner" style={{ margin: '0 auto 0.5rem auto' }}></div>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{t('deck.comparing')}</span>
-          </div>
-        ) : importComparison && (
-          <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: 1, overflowY: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              <span>{t('deck.availabilityBreakdown')}</span>
-              <span style={{ color: 'var(--accent-yellow)', fontWeight: 700 }}>
-                {t('deck.fullyOwnedSpecies', { owned: importComparison.filter(i => i.status === 'full').length, total: importComparison.length })}
-              </span>
-            </div>
-            <div style={{ background: 'var(--surface-2)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-sm)', padding: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.4rem', maxHeight: '180px', overflowY: 'auto' }}>
-              {importComparison.map((item, idx) => (
-                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', padding: '0.25rem 0.5rem', background: 'var(--surface-1)', borderRadius: '4px' }}>
-                  <span style={{ color: 'var(--text-strong)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                    {item.rawName}
-                    {item.board === 'side' && (
-                      <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: 'var(--surface-2)', color: 'var(--text-secondary)', border: '1px solid var(--border-glass)' }}>
-                        {t('deck.sideboard')}
-                      </span>
-                    )}
-                  </span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>{t('deck.reqQuantity', { count: item.requestedQty })}</span>
-                    <span style={{
-                      padding: '2px 6px',
-                      borderRadius: '10px',
-                      fontWeight: 700,
-                      fontSize: '0.75rem',
-                      background: item.status === 'full' ? 'rgba(74, 222, 128, 0.15)' : item.status === 'partial' ? 'rgba(234, 179, 8, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                      color: item.status === 'full' ? 'var(--accent-green)' : item.status === 'partial' ? 'var(--accent-yellow)' : 'var(--accent-red)',
-                      border: item.status === 'full' ? '1px solid rgba(74, 222, 128, 0.3)' : item.status === 'partial' ? '1px solid rgba(234, 179, 8, 0.3)' : '1px solid rgba(239, 68, 68, 0.3)'
-                    }}>
-                      {item.status === 'full'
-                        ? t('deck.importOwned', { count: item.ownedQty })
-                        : item.status === 'partial'
-                          ? t('deck.importPartial', { owned: item.ownedQty, requested: item.requestedQty })
-                          : t('deck.importMissing')}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
-          <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => { setShowImportModal(false); setImportComparison(null); }}>{t('common.cancel')}</button>
-          {!importComparison ? (
-            <button className="btn btn-primary" style={{ flex: 1 }} onClick={handleCompareImport} disabled={!importText.trim()}>{t('deck.compare')}</button>
-          ) : (
-            <button className="btn btn-primary" style={{ flex: 1 }} onClick={handleImportDeck}>{t('deck.importMatched')}</button>
-          )}
+      {comparingImport ? (
+        <p className="home-note" role="status">{t('deck.comparing')}</p>
+      ) : importComparison && (
+        <div className="deck-preview">
+          <h3>{t('deck.fullyOwnedSpecies', { owned: importComparison.filter(i => i.status === 'full').length, total: importComparison.length })}</h3>
+          <ul>
+            {importComparison.map((item, idx) => (
+              <li key={idx}>
+                <span>
+                  <b>{item.rawName}</b>
+                  <small>{[t('deck.reqQuantity', { count: item.requestedQty }), item.board === 'side' && t('deck.sideboard')].filter(Boolean).join(', ')}</small>
+                </span>
+                <b className={item.status === 'full' ? undefined : 'deck-need'}>
+                  {item.status === 'full'
+                    ? t('deck.importOwned', { count: item.ownedQty })
+                    : item.status === 'partial'
+                      ? t('deck.importPartial', { owned: item.ownedQty, requested: item.requestedQty })
+                      : t('deck.importMissing')}
+                </b>
+              </li>
+            ))}
+          </ul>
         </div>
-    </Modal>
+      )}
+    </DeckDialog>
   );
 }

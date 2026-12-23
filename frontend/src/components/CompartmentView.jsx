@@ -19,7 +19,7 @@ import { useT } from '../utils/i18n';
 const infoChipStyle = { fontSize: '0.6rem', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', background: 'var(--surface-2)', color: 'var(--text-secondary)', whiteSpace: 'nowrap' };
 
 // A binder pocket that accepts a dragged card. Two components, not one with a
-// conditional hook: CompartmentView also renders inside CheckoutWizardModal,
+// conditional hook: CompartmentView also renders inside deck/DeckOut,
 // which has no DndContext above it, so the hook must not mount there at all.
 function ActiveDroppable({ dropId, dropData, style, children, ...divProps }) {
   const { setNodeRef, isOver } = useDroppable({ id: dropId, data: dropData });

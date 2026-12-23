@@ -7,6 +7,7 @@ const { validateDeckAddition, loadRules } = require('../utils/deckRules');
 const {
   deckAvailability, locationsFor, checkoutDeck, returnDeck, deleteDeck, syncDeckAllocation,
 } = require('../utils/deckAllocation');
+const { deckSummaries, previewList } = require('../utils/deckSummary');
 const scryfallApi = require('../scryfallApi');
 const { parseManaboxText, parseDecklist } = require('../utils/csvMappers');
 const { nameSpellings } = require('../../../shared/decklist.mjs');
@@ -34,7 +35,9 @@ function deckQuantity(raw) {
 // One query per kind of lookup for the whole list, not one per line: matching a
 // lower-cased name cannot use an index, so every line was a scan of card_cache —
 // 8 ms a line at 20,000 cached cards.
-async function resolveDecklistLines(text, game) {
+// With `userId`, a line that names no printing gets one the user owns. `unmatched`
+// collects the names no cached card has.
+async function resolveDecklistLines(text, game, { userId = null, unmatched = [] } = {}) {
   // The name without the set code, collector number and *F* marker an MTG Arena
   // or Moxfield line carries: with them it matched no card.
   const lines = parseDecklist(text).filter(p => p.board && p.quantity > 0);
@@ -65,8 +68,8 @@ async function resolveDecklistLines(text, game) {
     const rows = await db.all(
       `SELECT id, LOWER(name) AS name_key FROM card_cache
         WHERE game = ? AND LOWER(name) IN (${part.map(() => '?').join(', ')})
-        ORDER BY rowid`,
-      [game, ...part]
+        ORDER BY EXISTS (SELECT 1 FROM collection c WHERE c.user_id = ? AND c.card_id = card_cache.id AND c.list_type = 'collection') DESC, rowid`,
+      [game, ...part, userId]
     );
     for (const r of rows) if (!byName.has(r.name_key)) byName.set(r.name_key, r.id);
   }
@@ -87,65 +90,75 @@ async function resolveDecklistLines(text, game) {
     const cardId = printing || spellings(p).map(n => byName.get(n)).find(Boolean)
       || (riftName && byRiftName.get(riftName(p.name)));
     if (cardId) out.push({ cardId, quantity: p.quantity, board: p.board, commander: p.commander });
+    else unmatched.push({ name: p.name, quantity: p.quantity });
   }
   return out;
 }
 
+// A pasted decklist's entries, resolved before anything is written: the deck used to
+// be inserted first and the cards looked up after, so a Scryfall failure left half a
+// deck, and the retry made another.
+async function readList(text, format, game, userId) {
+  const unmatched = [];
+  if (!text || typeof text !== 'string') return { entries: [], unmatched };
+  if (format !== 'manabox' || game !== 'mtg') {
+    return { entries: await resolveDecklistLines(text, game, { userId, unmatched }), unmatched };
+  }
+  // ManaBox identifies a printing by set and collector number, so resolve those
+  // identifiers in batches instead of guessing from a card name shared by many
+  // printings.
+  const items = parseManaboxText(text, { boards: true });
+  const { cards, pairs } = await scryfallApi.bulkFetchByIdentifier(items.map(item => ({
+    ...item,
+    set_id: item.set_code,
+    number: item.collector_number
+  })));
+  await scryfallApi.cacheCards(cards);
+  return { entries: pairs.map(({ row, card }) => ({ cardId: card.id, quantity: row.quantity, board: row.board, commander: row.commander })), unmatched };
+}
+
+// What a pasted list would be as a deck: how much of it is owned, and what the rest
+// costs. Writes nothing to any deck.
+router.post('/preview', route('Failed to read the decklist', async (req, res) => {
+  const { decklist_text, decklist_format = 'plain', game = 'pokemon', any_printing } = req.body || {};
+  const deckGame = games.parseGame(game);
+  if (!deckGame || !games.hasFeature(deckGame, 'decks')) return res.status(400).json({ error: 'Invalid game' });
+  const rules = await loadRules();
+  const anyPrinting = rules.supportsAnyPrinting(deckGame)
+    && (any_printing === undefined ? rules.defaultAnyPrinting(deckGame) : !!any_printing);
+  const { entries, unmatched } = await readList(decklist_text, decklist_format, deckGame, req.user.id);
+  res.json({ ...await previewList(entries, { game: deckGame, anyPrinting, userId: req.user.id }), unmatched });
+}));
+
 // Get User Decks
 router.get('/', route('Failed to retrieve decks', async (req, res) => {
-  const query = `
-    SELECT
-      d.id,
-      d.name,
-      d.description,
-      d.game,
-      d.format,
-      d.category,
-      d.accent_color,
-      d.target_size,
-      d.any_printing,
-      d.created_at,
-      d.checked_out,
-      d.checked_out_at,
-      COUNT(CASE WHEN dc.board = 'main' THEN 1 END) as total_card_types,
-      COALESCE(SUM(CASE WHEN dc.board = 'main' THEN dc.quantity END), 0) as total_cards,
-      COALESCE(SUM(CASE WHEN dc.board = 'side' THEN dc.quantity END), 0) as side_cards
-    FROM decks d
-    LEFT JOIN deck_cards dc ON d.id = dc.deck_id
-    WHERE d.user_id = ?
-    GROUP BY d.id
-    ORDER BY d.created_at DESC
-  `;
-  // total_cards is the main deck, the number its size rule and target are about;
-  // the sideboard is counted apart (side_cards).
-  const rows = await db.all(query, [req.user.id]);
-  // A Magic list may keep its tokens and emblems handy; they are no part of the
-  // deck, so the totals the deck list shows leave them out (#184), by the same
-  // rule the editor and Deck Health use. The LIKE only narrows the rows read.
-  const extras = await db.all(
-    `SELECT dc.deck_id, dc.board, dc.quantity, cc.name, cc.supertype, cc.subtypes, d.game
-     FROM deck_cards dc
-     JOIN decks d ON d.id = dc.deck_id
-     JOIN card_cache cc ON cc.id = dc.card_id
-     WHERE d.user_id = ? AND (cc.subtypes LIKE '%Token%' OR cc.subtypes LIKE '%Emblem%')`,
-    [req.user.id]
-  );
-  if (extras.length) {
-    const rules = await loadRules();
-    const byDeck = new Map(rows.map(r => [r.id, r]));
-    for (const e of extras) {
-      const deck = byDeck.get(e.deck_id);
-      if (!deck || !rules.isOutsideDeck(e, e.game)) continue;
-      if (e.board === 'side') {
-        deck.side_cards -= e.quantity;
-      } else {
-        deck.total_cards -= e.quantity;
-        deck.total_card_types -= 1;
-      }
-    }
-  }
-  res.json(rows);
+  const rows = await db.all(`
+    SELECT id, name, description, game, format, category, accent_color, cover_card_id, target_size,
+           any_printing, created_at, checked_out, checked_out_at
+      FROM decks WHERE user_id = ? ORDER BY created_at DESC
+  `, [req.user.id]);
+  res.json(await deckSummaries(rows, req.user.id));
 }));
+
+// "Make a copy": the deck and its cards again, not checked out. Null when `from`
+// is no deck of the user's.
+function copyDeck(from, name, userId) {
+  return db.withTransaction(async () => {
+    const deck = await db.get(`SELECT * FROM decks WHERE id = ? AND user_id = ?`, [from, userId]);
+    if (!deck) return null;
+    const columns = 'description, game, format, category, accent_color, cover_card_id, target_size, any_printing';
+    const made = await db.run(
+      `INSERT INTO decks (name, ${columns}, user_id) SELECT ?, ${columns}, user_id FROM decks WHERE id = ?`,
+      [String(name || '').trim() || deck.name, deck.id]
+    );
+    await db.run(
+      `INSERT INTO deck_cards (deck_id, card_id, board, quantity, is_commander)
+       SELECT ?, card_id, board, quantity, is_commander FROM deck_cards WHERE deck_id = ? ORDER BY rowid`,
+      [made.lastID, deck.id]
+    );
+    return made.lastID;
+  });
+}
 
 // Create Deck
 router.post('/', route('Failed to create deck', async (req, res) => {
@@ -159,8 +172,15 @@ router.post('/', route('Failed to create deck', async (req, res) => {
     target_size = 60,
     any_printing,
     decklist_text = '',
-    decklist_format = 'plain'
+    decklist_format = 'plain',
+    copy_of
   } = req.body;
+
+  if (copy_of !== undefined) {
+    const id = await copyDeck(copy_of, name, req.user.id);
+    if (!id) return res.status(404).json({ error: 'Deck not found' });
+    return res.status(201).json({ message: 'Deck copied', id });
+  }
 
   if (!name) {
     return res.status(400).json({ error: 'Deck name is required', code: 'deck_name_required' });
@@ -178,29 +198,9 @@ router.post('/', route('Failed to create deck', async (req, res) => {
   const anyPrinting = rules.supportsAnyPrinting(deckGame)
     && (any_printing === undefined ? rules.defaultAnyPrinting(deckGame) : !!any_printing);
 
-  // Optional decklist import, resolved to { cardId, quantity, board, commander }
-  // entries BEFORE anything is written: the deck used to be inserted first and the
-  // cards looked up after, so a Scryfall failure left half a deck, and the retry
-  // made another. A Sideboard section goes to the sideboard and a Commander
-  // section's cards lead the deck (shared/decklist.mjs reads the sections).
-  let deckCards = [];
-  if (decklist_text && typeof decklist_text === 'string') {
-    if (decklist_format === 'manabox' && deckGame === 'mtg') {
-      // ManaBox identifies a printing by set and collector number, so resolve
-      // those identifiers in batches instead of guessing from a card name shared
-      // by many printings.
-      const items = parseManaboxText(decklist_text, { boards: true });
-      const { cards, pairs } = await scryfallApi.bulkFetchByIdentifier(items.map(item => ({
-        ...item,
-        set_id: item.set_code,
-        number: item.collector_number
-      })));
-      await scryfallApi.cacheCards(cards);
-      deckCards = pairs.map(({ row, card }) => ({ cardId: card.id, quantity: row.quantity, board: row.board, commander: row.commander }));
-    } else {
-      deckCards = await resolveDecklistLines(decklist_text, deckGame);
-    }
-  }
+  // Optional decklist import. A Sideboard section goes to the sideboard and a
+  // Commander section's cards lead the deck (shared/decklist.mjs reads the sections).
+  const { entries: deckCards } = await readList(decklist_text, decklist_format, deckGame, req.user.id);
 
   // The deck and its cards together, or neither.
   const newDeckId = await db.withTransaction(async () => {
@@ -251,6 +251,7 @@ router.get('/:id', route('Failed to retrieve deck details', async (req, res) => 
       cc.number,
       cc.image_url,
       cc.price_trend,
+      cc.price_currency,
       cc.cmc,
       cc.color_identity,
       cc.oracle_id,
@@ -308,7 +309,7 @@ router.get('/:id/locations', route('Failed to retrieve card locations', async (r
 // Update Deck Metadata
 router.put('/:id', route('Failed to update deck', async (req, res) => {
   const { id } = req.params;
-  const { name, description = '', format, category, accent_color, target_size, any_printing } = req.body;
+  const { name, description = '', format, category, accent_color, target_size, any_printing, cover_card_id } = req.body;
 
   if (!name || !String(name).trim()) {
     return res.status(400).json({ error: 'Deck name is required', code: 'deck_name_required' });
@@ -331,9 +332,12 @@ router.put('/:id', route('Failed to update deck', async (req, res) => {
     `UPDATE decks
      SET name = ?, description = ?, format = COALESCE(?, format), category = COALESCE(?, category),
          accent_color = COALESCE(?, accent_color), target_size = COALESCE(?, target_size),
-         any_printing = COALESCE(?, any_printing)
+         any_printing = COALESCE(?, any_printing), cover_card_id = CASE WHEN ? THEN ? ELSE cover_card_id END
      WHERE id = ? AND user_id = ?`,
-    [String(name).trim(), description, format, category, accent_color, targetSize, anyPrinting, id, req.user.id]
+    [String(name).trim(), description, format, category, accent_color, targetSize, anyPrinting,
+      // Absent keeps the cover; empty goes back to picking one itself.
+      cover_card_id === undefined ? 0 : 1, typeof cover_card_id === 'string' && cover_card_id ? cover_card_id : null,
+      id, req.user.id]
   );
 
   // Out on the table, a deck that stops accepting other printings gives those
@@ -396,7 +400,9 @@ router.post('/:id/cards', route('Failed to add card to deck', async (req, res) =
   // Enforce deck rules (owned-copy cap + the format's copy limit per name, both
   // counting the card's copies in the other board too). quantity here is the
   // absolute new count for this card in this board, so validate it directly.
-  const check = await validateDeckAddition({ deckId: id, userId: req.user.id, cardId: card_id, newQty: quantity, board });
+  const check = await validateDeckAddition({
+    deckId: id, userId: req.user.id, cardId: card_id, newQty: quantity, board, allowMissing: req.body.allow_missing === true,
+  });
   if (!check.ok) return res.status(400).json({ error: check.error });
 
   // Insert or update quantities
@@ -500,10 +506,11 @@ router.put('/:id/cards/:card_id/commander', route('Failed to update commander', 
 }));
 
 // Checkout Deck (mark as in play). Claims the exact copies the deck takes, all or
-// none: a shortfall is a 400 naming each missing card, and copies claimed by a
-// concurrent checkout are a 409 — never two decks holding one card.
+// none: a shortfall is a 400 naming each missing card (`partial: true` takes what
+// there is), and copies claimed by a concurrent checkout are a 409 — never two
+// decks holding one card.
 router.put('/:id/checkout', route('Failed to checkout deck', async (req, res) => {
-  await checkoutDeck(req.params.id, req.user.id);
+  await checkoutDeck(req.params.id, req.user.id, { partial: req.body?.partial === true });
   res.json({ message: 'Deck checked out successfully' });
 }));
 

@@ -6,18 +6,6 @@ import { useT } from '../../utils/i18n';
 // deck's stats are first drawn instead of with the deck list. Each one fills the
 // sized box its caller wraps it in.
 
-export function CostCurveBars({ data }) {
-  const { t } = useT();
-  return (
-    <BarChart
-      items={data.map(d => ({ name: d.cost, label: d.cost, value: d.count }))}
-      label={t('deck.costCurve')}
-      color="var(--accent-blue)"
-      whole
-    />
-  );
-}
-
 // `colors` is shared with the legend the caller draws beside it.
 export function SupertypeDonut({ data, colors }) {
   const { t } = useT();

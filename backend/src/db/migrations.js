@@ -1046,6 +1046,8 @@ async function addDeckAndContainerColumns(addColumns) {
     category: `TEXT DEFAULT 'Competitive'`,
     accent_color: `TEXT DEFAULT '#eab308'`,
     target_size: 'INTEGER DEFAULT 60',
+    // The card a deck is shown by; none, and one is picked from its cards.
+    cover_card_id: 'TEXT',
   });
 
   // Lock flags: a locked compartment/location is skipped by auto-filing

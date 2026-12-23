@@ -20,6 +20,7 @@ import './import.css' // bringing in a list
 import './precon.css' // a ready-made deck
 import './cards.css' // your cards, lists, tags and trash
 import './home.css' // Home, and its page of numbers
+import './decks.css' // your decks, one of them open, and their dialogs
 import './sets.css' // a game's sets, and one of them open
 import './sealed.css' // sealed products, and one of them open
 import './trades.css' // trades: the open ones, an offer, a new one, sales
