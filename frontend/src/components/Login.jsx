@@ -1,5 +1,5 @@
-import { useState, useEffect, Suspense } from 'react';
-import { User, Lock, ArrowRight, Eye, EyeOff, Server, Shield, Smartphone, KeyRound } from 'lucide-react';
+import { useState, useEffect, useRef, Suspense } from 'react';
+import { User, Lock, ArrowRight, Eye, EyeOff, Server, Shield, Smartphone, KeyRound, Play } from 'lucide-react';
 import { isNative, canRunOnDevice, getServerUrl, setServerUrl, setDeviceMode } from '../apiBase';
 import { useT } from '../utils/i18n';
 import { apiErrorText } from '../utils/apiError';
@@ -7,6 +7,7 @@ import { getOrCreateVerifier, challengeFor } from '../utils/nativeOidc';
 import Logo from './Logo';
 import { oidcErrorKey } from '../utils/oidcErrors';
 import { lazyWithReload } from '../utils/lazyWithReload';
+import { useStableCallback } from '../utils/useStableCallback';
 
 const FriendLinkNotice = lazyWithReload(() => import('./friends/FriendLinkNotice'));
 
@@ -38,6 +39,9 @@ function serverIsOlder(serverVersion, appVersion) {
   if (!server) return true;
   return server[0] < app[0] || (server[0] === app[0] && server[1] < app[1]);
 }
+
+// Set while the page is loaded again to open the demo or the collection on the device.
+const OPEN_NEXT_KEY = 'bindarr_open_next';
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || '';
 
@@ -93,9 +97,18 @@ function Login({ onLoginSuccess }) {
   // Declared first so it runs before the config fetch below: a device mode left
   // selected by an earlier session would otherwise answer that fetch, and the
   // server login after it, from the on-device database.
-  useEffect(() => {
+  // Unless this page was loaded again to open one (openDevice below): then it goes on.
+  const goingOn = useRef(false);
+  const chooseNothing = useStableCallback(() => {
+    if (goingOn.current) return;
     setDeviceMode(false);
-  }, []);
+    const next = sessionStorage.getItem(OPEN_NEXT_KEY);
+    sessionStorage.removeItem(OPEN_NEXT_KEY);
+    if (!next || !canRunOnDevice) return;
+    goingOn.current = true;
+    openDevice({ demo: next === 'demo' });
+  });
+  useEffect(() => { chooseNothing(); }, [chooseNothing]);
 
   useEffect(() => {
     if (!isNative || !oidcEnabled) return;
@@ -219,12 +232,18 @@ function Login({ onLoginSuccess }) {
 
   // Device mode has no account to sign in to: opening the on-device database
   // creates the phone's owner and session on first run and finds them after.
-  const handleUseDevice = async () => {
+  const openDevice = async ({ demo = false } = {}) => {
     setError('');
     setLoading(true);
-    setDeviceMode(true);
+    setDeviceMode(true, { demo });
     try {
-      const { startDevice } = await import('../device/runtime.js');
+      const { startDevice, needsReload } = await import('../device/runtime.js');
+      if (needsReload()) {
+        // This page has the other database open: the next one goes on from here.
+        sessionStorage.setItem(OPEN_NEXT_KEY, demo ? 'demo' : 'device');
+        window.location.reload();
+        return;
+      }
       const { token } = await startDevice();
       const response = await fetch('/api/auth/me');
       const data = await response.json();
@@ -391,7 +410,7 @@ function Login({ onLoginSuccess }) {
             <button
               type="button"
               className="btn btn-primary"
-              onClick={handleUseDevice}
+              onClick={() => openDevice()}
               disabled={loading}
               style={{
                 padding: '0.75rem',
@@ -606,6 +625,16 @@ function Login({ onLoginSuccess }) {
             >
               {t(isRegister ? 'login.signIn' : 'login.signUp')}
             </button>
+          </div>
+        )}
+
+        {canRunOnDevice && (
+          <div className="login-demo">
+            <button type="button" className="btn btn-secondary" onClick={() => openDevice({ demo: true })} disabled={loading}>
+              <Play size={16} aria-hidden="true" />
+              <span>{t('login.demoStart')}</span>
+            </button>
+            <p>{t('login.demoAbout')}</p>
           </div>
         )}
       </div>

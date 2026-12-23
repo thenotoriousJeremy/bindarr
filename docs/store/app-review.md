@@ -1,0 +1,72 @@
+# App review: what to tell Apple and Google
+
+Bindarr connects to a server its user runs, so a reviewer has nothing to sign in to.
+The app therefore has a **demo**: **Try the demo** on the sign-in screen opens the whole
+app on the phone, filled with sample cards. It needs no account and no server. This page
+has the texts to paste. The demo is in versions 2.0 and later.
+
+Before you submit, open the build on a phone, press **Try the demo**, and go through the
+steps below once.
+
+## App Store Connect (TestFlight)
+
+**My Apps → Bindarr → TestFlight → Test Information → Beta App Review Information**
+
+- **Sign-in required**: off. The demo has no sign-in.
+- **Contact information**: your own.
+- **Review notes**: the text below.
+
+For the App Store itself, the same text goes in the version's **App Review Information →
+Notes**, again with **Sign-in required** off.
+
+```text
+Bindarr keeps track of a trading card collection. No account is needed to review it.
+
+HOW TO OPEN IT
+1. Open the app. The sign-in screen appears.
+2. Press "Try the demo" at the bottom of that screen.
+3. The full app opens with sample cards, decks, binders and two sample friends. It is not a video or a read-only tour: everything can be changed. An internet connection is needed for card pictures, search and prices.
+
+WHAT TO TRY
+- Home: what the collection is worth, over time.
+- Cards: open any card for its price history and details.
+- The search box at the top: type "pikachu" and press + to add a card.
+- Decks: open the "Charizard ex" deck.
+- The game's name at the top left: switch to Magic or Lorcana.
+- Storage (in the menu at the top right if there is no tab for it): open "151 Binder" to see its pages.
+- Feed: posts from two sample friends. Trades has a request you can answer. The "..." menu of a post or a friend has Report and Block.
+- Scan (the camera in the search box): the first time, it asks to download the scan data for a game. After that, point the camera at a card. Pictures are read on the device and are not uploaded.
+- "Leave demo" at the top deletes the sample data and goes back to the sign-in screen.
+
+ABOUT THE SIGN-IN SCREEN
+Bindarr is free, open source software that people host themselves. "My server" is for people who already run their own Bindarr server; accounts are made there, and we run no service and hold no accounts. "This device" uses the same app with no server and starts with an empty collection.
+
+A few features only exist when connected to a user's own server and so are not in the demo: public share links, several accounts, and notifications sent by the server.
+```
+
+## The reply to Apple
+
+For the message "Guideline 2.1(a) - Information Needed", in App Store Connect, once a
+build with the demo is uploaded and the notes above are saved:
+
+```text
+Hello,
+
+Thank you for the review. We have added a demonstration mode to the app, in version 2.0.
+
+On the sign-in screen, press "Try the demo". It opens the full app with sample content. No user name or password is needed. The steps, and what to try, are in the Beta App Review Information notes.
+
+The sign-in on that screen is for people who host their own Bindarr server. We do not run a service or hold any accounts, which is why there are no credentials to give you.
+
+Kind regards
+```
+
+## Google Play
+
+**Play Console → Policy and programs → App content → App access**: choose **All or some
+functionality is restricted**, add one instruction named `Demo`, leave the user name and
+password empty, tick that no other information is needed if asked, and paste:
+
+```text
+No account is needed. On the sign-in screen press "Try the demo" at the bottom. The full app opens with sample content, and everything can be changed. "Leave demo" goes back. Signing in to "My server" is only for people who host their own Bindarr server.
+```

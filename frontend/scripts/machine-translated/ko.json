@@ -3098,5 +3098,11 @@
   "notify.sendHere": "d1b44e0f:42821f63",
   "notify.eventsWishlist": "0c9f2722:edc279c6",
   "notify.eventsFriends": "78417e71:5e9adc13",
-  "notify.groupsHint": "28a2e9e2:f56ab6d3"
+  "notify.groupsHint": "28a2e9e2:f56ab6d3",
+  "login.demoStart": "9b1f2b61:6e5fe4ca",
+  "login.demoAbout": "f9879d50:f889f3a3",
+  "demo.ready": "291693ee:ef55cd19",
+  "demo.bar": "42a82504:b9886c08",
+  "demo.leave": "04a0997b:b2348546",
+  "demo.about": "fa788d0d:248fb53d"
 }

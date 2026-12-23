@@ -18,7 +18,7 @@ import { useT } from './utils/i18n';
 import { useStableCallback, useStableHandlers } from './utils/useStableCallback';
 import { clearApiCache } from './utils/useApi';
 import { fetchJson, isAbortError } from './utils/request';
-import { isNative, isDeviceMode, setDeviceMode, getServerUrl } from './apiBase';
+import { isNative, isDemo, isDeviceMode, setDeviceMode, getServerUrl } from './apiBase';
 import { addOwnedGames } from './utils/games';
 import { applyUiPrefs, saveUiPrefs, storedPrefs } from './utils/uiPrefs';
 import { getCurrency } from './utils/formatPrice';
@@ -424,7 +424,7 @@ function App() {
   // Games, the game used last and currency follow the account (utils/uiPrefs). Called
   // with every user a sign-in or GET /me hands over, before it is shown.
   const applyAccountPrefs = useStableCallback(account => {
-    const { gamesChanged, currencyChanged, push } = applyUiPrefs(account, isDeviceMode() ? 'device' : getServerUrl());
+    const { gamesChanged, currencyChanged, push } = applyUiPrefs(account, isDemo() ? 'demo' : isDeviceMode() ? 'device' : getServerUrl());
     followAccount();
     if (currencyChanged) window.dispatchEvent(new CustomEvent('bindarr_currency_change', { detail: getCurrency() }));
     if (gamesChanged || currencyChanged) setPrefsVersion(v => v + 1);
@@ -748,20 +748,24 @@ function App() {
     localStorage.setItem('bindarr_token', newToken);
     saveStoredUser(newUser);
     applyAccountPrefs(newUser);
-    showToast(isDeviceMode() ? t('toast.deviceReady') : t('toast.welcomeBack', { name: newUser.username }));
+    showToast(isDemo() ? t('demo.ready') : isDeviceMode() ? t('toast.deviceReady') : t('toast.welcomeBack', { name: newUser.username }));
     setActiveTab('dashboard');
   };
 
   // Device mode → back to the login screen to pick a server. The collection stays
   // in the on-device database, so choosing "This device" again finds it intact.
   // Stable, like every handler a (memoized) tab receives.
-  const handleLeaveDevice = useStableCallback(() => {
+  const handleLeaveDevice = useStableCallback(async () => {
+    const wasDemo = isDemo();
+    if (wasDemo) await import('./device/runtime.js').then(m => m.removeDemo()).catch(() => {});
     setDeviceMode(false);
     setToken(null);
     setUser(null);
     localStorage.removeItem('bindarr_token');
     localStorage.removeItem('bindarr_user');
     resetTabs();
+    // The demo's database was open in this page, and a page opens only one.
+    if (wasDemo) window.location.reload();
   });
 
   const handleLogout = () => {
@@ -827,6 +831,7 @@ function App() {
   // management have nothing to manage, and its instance settings move into
   // Settings (see InstanceSettings).
   const deviceMode = isDeviceMode();
+  const demo = isDemo();
   const showAdmin = user.role === 'admin' && !deviceMode;
   // "Propose trade" on a card or sealed unit starts an offer to another member,
   // and a phone on its own has none (utils/tradeAccess). Its deals with people
@@ -923,7 +928,7 @@ function App() {
         </div>
 
         <Finder
-          key={prefsVersion} ref={finderRef} owner={`${deviceMode ? 'device' : getServerUrl()}|${user.id}`} offline={offline && !deviceMode}
+          key={prefsVersion} ref={finderRef} owner={`${demo ? 'demo' : deviceMode ? 'device' : getServerUrl()}|${user.id}`} offline={offline && !deviceMode}
           results={activeTab === 'find' ? resultsLine : null} onUpdate={triggerRefresh} showToast={showToast} nav={cardNav}
           onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory}
         />
@@ -952,6 +957,12 @@ function App() {
       </nav>
 
       {!deviceMode && <OfflineBar offline={offline} onChanged={triggerRefresh} />}
+      {demo && (
+        <div className="offline-bar demo-bar" role="note">
+          <span>{t('demo.bar')}</span>
+          <button type="button" onClick={handleLeaveDevice}>{t('demo.leave')}</button>
+        </div>
+      )}
 
       {/* Main Content Area */}
       <main style={{ flex: 1 }}>

@@ -18,10 +18,13 @@ export const isNative = Capacitor.isNativePlatform();
 // one exception is the web dev harness (VITE_DEVICE_WEB=1 npm run dev), which
 // runs the plugin's IndexedDB build so the mode can be exercised in a browser.
 export const canRunOnDevice = isNative || !!import.meta.env.VITE_DEVICE_WEB;
-export const isDeviceMode = () => canRunOnDevice && localStorage.getItem(MODE_KEY) === 'device';
-export const setDeviceMode = (on) => {
+// The demo is device mode over a database of its own that starts with sample cards
+// (backend/src/embedded/demo).
+export const isDemo = () => canRunOnDevice && localStorage.getItem(MODE_KEY) === 'demo';
+export const isDeviceMode = () => isDemo() || (canRunOnDevice && localStorage.getItem(MODE_KEY) === 'device');
+export const setDeviceMode = (on, { demo = false } = {}) => {
   const wasDevice = isDeviceMode();
-  if (on) localStorage.setItem(MODE_KEY, 'device');
+  if (on) localStorage.setItem(MODE_KEY, demo ? 'demo' : 'device');
   else localStorage.removeItem(MODE_KEY);
   // Leaving device mode: the on-device backend's background jobs stop with it
   // (device/runtime.js stopDevice). Only the app ever had them running.

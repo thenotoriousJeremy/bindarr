@@ -13,8 +13,13 @@ import { Capacitor } from '@capacitor/core';
 import { CapacitorSQLite } from '@capacitor-community/sqlite';
 import { createDeviceDriver } from '../utils/deviceSqlite';
 import * as scanAssets from './scanAssets';
+import { isDemo } from '../apiBase';
 
 let booting = null;
+// Which database this page opened, the demo's or the real one, and its driver. A page
+// opens one: the backend holds a single connection for as long as it is loaded.
+let openedDemo = null;
+let driver = null;
 // Set by stopDevice() when the app leaves device mode; the next startDevice()
 // then starts the backend's background jobs again.
 let stopped = false;
@@ -30,7 +35,24 @@ const scanSource = {
   loadCatalog: (game) => scanAssets.loadCatalog(game),
 };
 
+// Set from leaving a demo until its database is deleted, so one that could not be
+// (a price check still writing, the app closed that moment) goes before the next opens.
+const DEMO_LEFT_KEY = 'bindarr_demo_left';
+const DEMO_DB = 'bindarr-demo';
+
+async function deleteLeftDemo(plugin) {
+  const old = createDeviceDriver(plugin, { name: DEMO_DB });
+  try {
+    await old.open();
+    await old.remove();
+    localStorage.removeItem(DEMO_LEFT_KEY);
+  } catch (err) {
+    console.warn('The last demo could not be deleted:', err);
+  }
+}
+
 async function boot() {
+  openedDemo = isDemo();
   const { default: backend } = await import('./generated/backend.js');
   let plugin = CapacitorSQLite;
   // The browser dev harness (see apiBase.js canRunOnDevice). A static env check,
@@ -38,8 +60,10 @@ async function boot() {
   if (import.meta.env.VITE_DEVICE_WEB && !Capacitor.isNativePlatform()) {
     plugin = await (await import('./webStore.js')).createWebSqlitePlugin();
   }
-  backend.setDriver(createDeviceDriver(plugin));
-  const { token } = await backend.start();
+  if (openedDemo && localStorage.getItem(DEMO_LEFT_KEY)) await deleteLeftDemo(plugin);
+  driver = createDeviceDriver(plugin, openedDemo ? { name: DEMO_DB } : {});
+  backend.setDriver(driver);
+  const { token } = await backend.start({ demo: openedDemo });
   // Scanning is optional: a failure to read what is downloaded must not stop the
   // app from opening. The scan tab then offers the download again.
   await scanAssets.initScanAssets(backend.scanAssets).catch(err => console.warn('Scan data check failed:', err));
@@ -56,6 +80,8 @@ async function boot() {
 // is kept rather than retried: the database connection is opened once per page
 // load, so only a relaunch can try it again.
 export function startDevice() {
+  // Never answer for one database out of the other (see needsReload).
+  if (needsReload()) return Promise.reject(new Error('Close the app and open it again.'));
   if (!booting) booting = boot();
   else if (stopped) {
     stopped = false;
@@ -64,6 +90,26 @@ export function startDevice() {
     booting.then(({ backend }) => backend.start()).catch(() => {});
   }
   return booting;
+}
+
+// Whether what is asked for now, the demo or the real collection, is not the one this
+// page opened, so the page has to be loaded again first (Login.jsx).
+export const needsReload = () => !!booting && openedDemo !== isDemo();
+
+// Leaving the demo: its database goes, so the next one starts from the sample cards
+// again. The caller loads the page anew.
+export async function removeDemo() {
+  if (!isDemo()) return;
+  localStorage.setItem(DEMO_LEFT_KEY, '1');
+  try {
+    const { backend } = await startDevice();
+    // Work already running may be a download of minutes: nobody waits for that.
+    await Promise.race([backend.stop(), new Promise(resolve => setTimeout(resolve, 1000))]);
+    await driver.remove();
+    localStorage.removeItem(DEMO_LEFT_KEY);
+  } catch (err) {
+    console.warn('The demo is deleted when the next one opens:', err);
+  }
 }
 
 // Leaving device mode for a server (apiBase.setDeviceMode(false)). The database

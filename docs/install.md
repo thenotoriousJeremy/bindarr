@@ -92,6 +92,7 @@ At sign-in, choose:
 
 - **My server**: connect to a Bindarr server you run.
 - **This device**: run Bindarr inside the app with no server. The collection stays on the phone, so export a full backup from Settings now and then; importing it on a server later moves the collection there. Share links, other accounts, trades between members and notifications need a server. See [MOBILE.md](../MOBILE.md#device-mode-no-server).
+- **Try the demo**: look around with sample cards, with no server and no collection of your own. It's deleted when you leave.
 
 If your server's certificate comes from a private CA, install that CA on the phone first:
 
