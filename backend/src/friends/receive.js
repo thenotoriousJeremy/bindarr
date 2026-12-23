@@ -14,7 +14,7 @@ const { cleanName } = require('./cards');
 const envelopes = require('./envelope');
 const { linkTo, hasRoom, makeLink, forget, changed } = require('./links');
 const { apply, writtenAt } = require('./messages');
-const { profileOf, epochOf } = require('./profile');
+const { profileOf, epochOf, nextSeq } = require('./profile');
 
 const NAMELESS = '?';
 
@@ -49,6 +49,10 @@ async function movedAway(link, since) {
       `UPDATE friend_links SET local_user_id = NULL, log_id = NULL, seq = 0, acked = 0, news_from = ? WHERE id = ?`, [since, link.id]
     );
     await db.run(`DELETE FROM friend_inbox WHERE link_id = ?`, [link.id]);
+    // What was written into their database from here has to be sent to the new one.
+    for (const { id } of await db.all(`SELECT id FROM friend_trades WHERE link_id = ? ORDER BY id`, [link.id])) {
+      await db.run(`UPDATE friend_trades SET seq = ? WHERE id = ?`, [await nextSeq(link.user_id), id]);
+    }
   });
   changed(link.user_id);
 }

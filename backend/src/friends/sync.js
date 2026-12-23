@@ -21,6 +21,8 @@ const { abortAll } = require('./transport');
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const EVERY_MS = 5 * MINUTE;
+const LOOKING_MS = 8 * SECOND;       // to a friend who is looking around here, and can only wait for us
+const LOOKED_MS = 2 * MINUTE;        // which they are for this long after their last question
 const THEIR_TURN_MS = 8 * MINUTE;    // more than their longest wait, so they stay the one who calls
 const BACK_OFF = [1, 2, 5, 15, 60, 180, 360].map(minutes => minutes * MINUTE);
 const AT_ONCE = 4;
@@ -66,7 +68,8 @@ async function visit(id, entry) {
     });
     if (!result.link) plan.delete(id);
     entry.failures = 0;
-    entry.next = Date.now() + (result.more ? SECOND : around(EVERY_MS));
+    const looking = Date.now() - (contact.of(id).lookedAt || 0) < LOOKED_MS;
+    entry.next = Date.now() + (result.more ? SECOND : looking ? LOOKING_MS : around(EVERY_MS));
   } catch (error) {
     if (!running) return;
     // A CallError is about them, and says so on the Friends page. Anything else is ours.

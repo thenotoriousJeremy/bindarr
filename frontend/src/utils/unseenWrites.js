@@ -12,7 +12,8 @@ import { isWriteMethod } from './offline.js';
 
 // Writes that change nothing another tab shows: signing in or out, a scan
 // match, a placement suggestion, an export, a test notification, and everything
-// about friends, which only the Friends page shows.
+// about friends, which only the Friends page shows (recording a trade moves copies, and
+// it calls onUpdate).
 const READ_ONLY_WRITES = [
   /^\/api\/auth\//,
   /^\/api\/scan-match(\/|$)/,

@@ -6,6 +6,7 @@
 //   okAt               when a call of ours last got through
 //   inAt               when they last called here
 //   triedAt            our last call that did not get through
+//   lookedAt           when we last answered a question of theirs (friends/shelf.js)
 //   problem            why it did not (friends/transport.js), or 'elsewhere': it did, and
 //                      they follow a newer copy of this account (friends/messages.js)
 'use strict';

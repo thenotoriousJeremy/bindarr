@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Ban, Bell, BellOff, Newspaper, Pencil, RefreshCw, UserMinus, UserPlus } from 'lucide-react';
+import { ArrowLeftRight, Ban, Bell, BellOff, Newspaper, Pencil, RefreshCw, UserMinus, UserPlus } from 'lucide-react';
 import { sendJson } from '../../utils/request';
 import { useT } from '../../utils/i18n';
 import { fillParts } from '../../utils/translate';
@@ -33,12 +33,12 @@ function Contact({ friend }) {
   return <div className="friend-row-status">{said}</div>;
 }
 
-function Row({ friend, children }) {
+function Row({ friend, onOpen, children }) {
   return (
     <li className="friend-row">
       <Avatar name={friend.name} />
       <div className="friend-row-who">
-        <div className="friend-row-name">{friend.name}{friend.nickname && <span> ({friend.own_name})</span>}</div>
+        <div className="friend-row-name">{onOpen ? <button type="button" className="friend-name" onClick={() => onOpen(friend)}>{friend.name}</button> : friend.name}{friend.nickname && <span> ({friend.own_name})</span>}</div>
         <Contact friend={friend} />
       </div>
       <div className="friend-row-actions">{children}</div>
@@ -46,11 +46,11 @@ function Row({ friend, children }) {
   );
 }
 
-function Group({ title, friends, children }) {
+function Group({ title, friends, onOpen, children }) {
   return friends.length > 0 && (
     <section>
       <h3 className="friend-group">{title}</h3>
-      <ul className="friend-rows">{friends.map(friend => <Row key={friend.id} friend={friend}>{children(friend)}</Row>)}</ul>
+      <ul className="friend-rows">{friends.map(friend => <Row key={friend.id} friend={friend} onOpen={onOpen}>{children(friend)}</Row>)}</ul>
     </section>
   );
 }
@@ -58,7 +58,7 @@ function Group({ title, friends, children }) {
 // Everybody: who asks to be a friend, friends, who has not answered yet, and who is blocked.
 // Read again every half minute while it is open, since how each was last reached changes
 // without there being any news.
-export default function FriendList({ data, active, refetch, act, onBlock, onSeePosts, onAdd, onCalled }) {
+export default function FriendList({ data, active, refetch, act, onBlock, onVisit, onTrade, onAdd, onCalled }) {
   const { t } = useT();
   useEffect(() => {
     if (!active) return undefined;
@@ -79,7 +79,8 @@ export default function FriendList({ data, active, refetch, act, onBlock, onSeeP
   };
 
   const menu = (friend) => [
-    { key: 'posts', label: t('friends.seePosts'), Icon: Newspaper, run: () => onSeePosts(friend) },
+    { key: 'posts', label: t('friends.seePosts'), Icon: Newspaper, run: () => onVisit({ friend: friend.id }) },
+    { key: 'trade', label: t('friends.trade.ask'), Icon: ArrowLeftRight, run: () => onTrade(friend, []) },
     { key: 'rename', label: t('common.rename'), Icon: Pencil, run: () => rename(friend) },
     friend.muted
       ? { key: 'mute', label: t('friends.unmute'), Icon: Bell, run: () => edit(friend, { muted: false }, 'friends.nowUnmuted') }
@@ -103,7 +104,7 @@ export default function FriendList({ data, active, refetch, act, onBlock, onSeeP
           </>
         )}
       </Group>
-      <Group title={t('friends.view.people')} friends={by('friends')}>
+      <Group title={t('friends.view.people')} friends={by('friends')} onOpen={(friend) => onVisit({ friend: friend.id })}>
         {friend => <ActionMenu label={t('friends.friendMenu', { name: friend.name })} items={menu(friend)} />}
       </Group>
       <Group title={t('friends.asked')} friends={by('asked')}>

@@ -38,6 +38,7 @@ export default function FriendReports({ showToast }) {
                 <span>{report.friend_address || t('friends.contact.here')}</span>
               </div>
               {report.reason && <blockquote>{report.reason}</blockquote>}
+              {report.post?.note && <p>{t('friends.reportNote')} “{report.post.note}”</p>}
               {report.post && (
                 <p className="friend-hint">
                   <Sentence post={{ ...report.post, name: report.friend_name }} /> {showable(report.post.cards).map(cardName).join(', ')}

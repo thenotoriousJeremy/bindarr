@@ -168,6 +168,7 @@ async function useCode(userId, pasted, now = Date.now()) {
 // for somebody on this server, and by the next exchange for anybody else, which is what
 // takes this account's posts off their server too.
 async function part(userId, link) {
+  await db.run(`DELETE FROM friend_trades WHERE link_id = ?`, [link.id]);
   if (link.local_user_id) {
     const profile = await profileOf(userId);
     const theirs = profile && await linkTo(link.local_user_id, profile.public_key);
@@ -231,7 +232,10 @@ async function edit(userId, id, { nickname, muted }) {
       await db.run(
         `UPDATE friend_inbox SET hidden = ? WHERE link_id = ? AND hidden = ?`, muted ? [MUTED, link.id, 0] : [0, link.id, MUTED]
       );
-      if (muted) await db.run(`UPDATE friend_reactions SET news_for = NULL WHERE news_for = ? AND who = ?`, [userId, link.public_key]);
+      if (muted) {
+        await db.run(`UPDATE friend_reactions SET news_for = NULL WHERE news_for = ? AND who = ?`, [userId, link.public_key]);
+        await db.run(`UPDATE friend_trades SET news = 0 WHERE user_id = ? AND news = 1 AND link_id = ?`, [userId, link.id]);
+      }
     }
   });
   return ownLink(userId, id);

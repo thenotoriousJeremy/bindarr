@@ -4,7 +4,7 @@
 import { getActiveLocale } from './translate.js';
 import { gameInfo } from './games.js';
 import { displayName, isEnglish, langName } from './languages.js';
-import { printingLabel } from './cardOptions.js';
+import { conditionShort, printingLabel } from './cardOptions.js';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -55,16 +55,20 @@ export const showable = (cards) => (cards || []).filter(card => !card.game || ga
 
 export const cardName = (card) => displayName({ ...card, printed_name: card.printed });
 
-// Set, number, finish, language and grade: what tells one copy of a card from another.
+// Set, number, finish, language, and grade or condition: what tells one copy of a card from
+// another. A post says nothing about condition; what is up for a trade always does.
 export const cardDetails = (t, card) => [
   card.set, card.number && `#${card.number}`, card.printing && printingLabel(t, card.printing, card.game),
-  card.language && !isEnglish(card.language) && langName(card.language), card.grade,
+  card.language && !isEnglish(card.language) && langName(card.language),
+  card.grade || (card.condition && conditionShort(t, card.condition)),
 ].filter(Boolean).join(' · ');
 
 // The sentence over a post: its translation key, and the card it names when it is about one
 // card alone. Who it was is part of the key, because "you" and a name take different verbs
-// in many languages.
+// in many languages. A container somebody showed is named rather than its cards.
 export function sentenceOf({ kind, mine, distinct, cards }) {
+  if (kind === 'shared') return { key: `friends.post.shared.${mine ? 'you' : 'friend'}`, card: null };
+  if (kind === 'trade') return { key: 'friends.post.trade', card: null };   // only in a report
   const verb = ['opened', 'received'].includes(kind) ? kind : 'added';
   const card = (distinct === 1 && showable(cards)[0]) || null;
   return { key: `friends.post.${verb}.${mine ? 'you' : 'friend'}${card ? 'Card' : ''}`, card };
@@ -80,6 +84,52 @@ export function wantsText(t, cards, locale = getActiveLocale()) {
   else if (rest) shown.push(t('friends.moreCount', { count: rest }));
   return formatter(Intl.ListFormat, locale, { style: 'long', type: 'conjunction' }).format(shown);
 }
+
+// --- A friend's cards, and trades --------------------------------------------------
+
+// What makes two cards the same thing to trade.
+export const cardKey = (card) => [card.id, card.printing || '', card.language || '', card.grade || '', card.condition || ''].join('|');
+
+// A card as a trade names it: one of it to begin with, of the `has` its owner has.
+export function tradeLine(card) {
+  const line = { ...card, qty: 1, has: card.qty || 1 };
+  for (const key of ['trade', 'wanted', 'p', 'pos']) delete line[key];
+  return line;
+}
+
+// Trades by who has to do something next: [group, trades], the latest first in each.
+export function tradeGroups(trades) {
+  const groups = { you: [], them: [], over: [] };
+  for (const trade of trades) {
+    const over = ['declined', 'cancelled'].includes(trade.state) || trade.done;
+    groups[over ? 'over' : trade.state === 'open' && trade.mine ? 'them' : 'you'].push(trade);
+  }
+  return Object.entries(groups);
+}
+
+// Where to ask for something on a friend's shelf, or on one's own without a friend. What is
+// not set is left out, so the same question is always the same address.
+export function shelfUrl(friend, ask) {
+  const asked = Object.entries(ask).filter(([, value]) => value !== '' && value !== null && value !== undefined && value !== 0);
+  return `/api/friends/${friend ? `people/${friend}/` : ''}shelf?${new URLSearchParams(asked)}`;
+}
+
+// How long to wait before asking again (milliseconds), after `n` times, or null when what is
+// `shown` will do. With something to show from a little earlier, a few times are enough.
+const LOOKS = [1.5, 1.5, 2, 3, 5];
+export function nextLook(shown, n) {
+  if (!shown.waiting && !shown.missing) return null;
+  const something = shown.refused || shown.opens || shown.box || shown.next !== undefined;
+  if (something && !shown.missing && n >= LOOKS.length) return null;
+  return (shown.problem ? 30 : LOOKS[n] || 10) * 1000;
+}
+
+// A container's cards as CompartmentView draws them.
+export const boxCopies = (cards) => cards.map((card, i) => ({
+  entry_id: i + 1, card_id: card.id, compartment_id: card.p, position: card.pos, quantity: card.qty || 1,
+  name: card.name, printed_name: card.printed, image_url: card.image, game: card.game, set_id: card.set_id, set_name: card.set, number: card.number,
+  rarity: card.rarity, printing: card.printing || 'Normal', language: card.language || 'English', condition: card.condition,
+})).sort((a, b) => a.position - b.position);
 
 // --- The feed's pages ------------------------------------------------------------
 // { posts, next } as GET /api/friends/feed answers, newest first.

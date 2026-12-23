@@ -59,11 +59,16 @@ async function reactionsTo(userId, posts, names) {
   return seen;
 }
 
-const present = (post, names, reacted) => ({
-  id: post.post, at: post.at, mine: post.link_id === null, friend: post.link_id,
-  name: post.link_id === null ? null : names.byId.get(post.link_id) || null,
-  unread: !post.seen, ...parsed(post.head, {}), wants: parsed(post.wants, []), ...reacted,
-});
+// How a container's pages are laid out is only of use to somebody who opens the post.
+const present = (post, names, reacted, { whole = false } = {}) => {
+  const { box, ...head } = parsed(post.head, {});
+  const { pages, ...named } = box || {};
+  return {
+    id: post.post, at: post.at, mine: post.link_id === null, friend: post.link_id,
+    name: post.link_id === null ? null : names.byId.get(post.link_id) || null,
+    unread: !post.seen, ...head, ...(box ? { box: whole ? { ...named, pages } : named } : {}), wants: parsed(post.wants, []), ...reacted,
+  };
+};
 
 // The newest post not seen yet, for markSeen; null when there is none, so that opening the
 // feed again writes nothing.
@@ -134,7 +139,7 @@ async function open(userId, id) {
   const names = await namesFor(userId);
   const reacted = (await reactionsTo(userId, [post], names)).get(post.post);
   return {
-    ...present(post, names, reacted), held: post.state === 'held',
+    ...present(post, names, reacted, { whole: true }), held: post.state === 'held',
     cards: cards.map(card => ({
       ...card,
       ...(!card.image && known.get(card.id) ? { image: known.get(card.id) } : {}),
@@ -184,6 +189,9 @@ async function hide(userId, id) {
   if (!changes) throw gone();
 }
 
+// Everything friends have sent, off this account's feed.
+const clear = (userId) => db.run(`UPDATE friend_inbox SET hidden = 1, seen = 1 WHERE user_id = ? AND link_id IS NOT NULL AND hidden <> 1`, [userId]);
+
 // For the server's admins, with what the post showed, since the post itself can go. The
 // reader does not have to look at it any longer.
 async function report(userId, id, reason) {
@@ -216,7 +224,7 @@ async function markSeen(userId, upTo, reactedTo) {
   }
 }
 
-// For the number on the tab: five index lookups, and no post is read. Nothing counts while
+// For the number on the tab: six index lookups, and no post is read. Nothing counts while
 // Friends is off for the account.
 async function summary(userId) {
   const { on, ...counts } = await db.get(
@@ -224,8 +232,9 @@ async function summary(userId) {
             (SELECT COUNT(*) FROM friend_inbox WHERE user_id = ? AND seen = 0 AND hidden = 0) AS unread,
             (SELECT COUNT(*) FROM friend_links WHERE user_id = ? AND status = 'asking') AS requests,
             (SELECT COUNT(*) FROM friend_posts WHERE user_id = ? AND state IN ('open', 'held') AND state = 'held') AS held,
-            (SELECT COUNT(*) FROM friend_reactions WHERE news_for = ? AND reaction IS NOT NULL) AS reactions`,
-    [userId, userId, userId, userId, userId]
+            (SELECT COUNT(*) FROM friend_reactions WHERE news_for = ? AND reaction IS NOT NULL) AS reactions,
+            (SELECT COUNT(*) FROM friend_trades WHERE user_id = ? AND news = 1) AS trades`,
+    [userId, userId, userId, userId, userId, userId]
   );
   return on ? { on: true, ...counts } : { on: false };
 }
@@ -237,10 +246,11 @@ async function purge(now = Date.now()) {
   const mail = require('./mail');
   await db.withTransaction(async () => {
     await db.run(`DELETE FROM friend_posts WHERE at < ? AND state <> 'open'`, [now - KEEP_MS]);
+    await db.run(`DELETE FROM friend_trades WHERE changed_at < ?`, [now - KEEP_MS]);
     await db.run(`DELETE FROM friend_invites WHERE expires_at < ?`, [now]);
     await db.run(`DELETE FROM friend_mail WHERE at < ?`, [now - mail.KEEP_MS]);
     await db.run(`DELETE FROM friend_links WHERE status = 'leaving' AND created_at < ?`, [now - mail.KEEP_MS]);
   });
 }
 
-module.exports = { page, open, react, hide, report, reports, dropReport, markSeen, summary, purge };
+module.exports = { page, open, react, hide, clear, report, reports, dropReport, markSeen, summary, purge };

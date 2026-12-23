@@ -1,7 +1,9 @@
 import { useState, useRef } from 'react';
-import { Plus, Minus, Trash2, MoreVertical, Settings, RefreshCw, Lock, LayoutGrid, Upload, BookOpen, GalleryHorizontal } from 'lucide-react';
+import { Plus, Minus, Trash2, MoreVertical, Settings, RefreshCw, Lock, LayoutGrid, Upload, BookOpen, GalleryHorizontal, Users } from 'lucide-react';
 import { useT } from '../../utils/i18n';
 import { containerTypeKey } from '../../utils/cardOptions';
+import { useFriendsStatus } from '../../utils/useFriendsStatus';
+import ShareDialog from '../friends/ShareDialog';
 import StorageBulkEdit from './StorageBulkEdit';
 
 // The Storage header: which container is open (and creating/importing one),
@@ -18,6 +20,8 @@ export default function ContainerList({
   const { t } = useT();
   const containerImportInput = useRef(null);
   const [showKebabMenu, setShowKebabMenu] = useState(false);
+  const friends = useFriendsStatus();
+  const [sharing, setSharing] = useState(false);
   // The stored type is English; a type with no key (an older install's) shows as stored.
   const typeName = (type) => {
     const key = containerTypeKey(type);
@@ -158,6 +162,11 @@ export default function ContainerList({
                 <button className="kebab-item" onClick={() => { setShowKebabMenu(false); handleToggleContainerLock(); }} title={t('loc.lockKebabHint')}>
                   <Lock size={14} /> {t(selectedLoc.locked ? 'loc.unlockContainer' : 'loc.lockContainer')}
                 </button>
+                {friends.on && (
+                  <button className="kebab-item" onClick={() => { setShowKebabMenu(false); setSharing(true); }} disabled={(selectedLoc.total_cards || 0) === 0}>
+                    <Users size={14} /> {t('friends.share.fromStorage')}
+                  </button>
+                )}
                 <button className="kebab-item" disabled={!!selectedLoc.locked} onClick={() => {
                   setShowKebabMenu(false);
                   openContainerSettings();
@@ -173,6 +182,8 @@ export default function ContainerList({
           </div>
         )}
       </div>
+
+      {sharing && selectedLoc && <ShareDialog location={selectedLoc} onClose={() => setSharing(false)} showToast={showToast} />}
 
       {storage.selectMode && (
         <div className="glass-panel" style={{ padding: '0.6rem 0.8rem', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', background: 'rgba(255,71,71,0.08)' }}>

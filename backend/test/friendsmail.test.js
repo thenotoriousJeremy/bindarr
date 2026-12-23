@@ -74,6 +74,27 @@ async function testPostsGoThroughAMutualFriend() {
   assert.strictEqual(await held(meg), 0, 'nothing is held once it has been picked up');
 }
 
+// A trade request, its note and the answer travel the same way.
+async function testATradeGoesThroughAMutualFriend() {
+  const all = await three();
+  const { amy, meg, cal } = all;
+  await round(all);
+  const shock = await card(left, 'Shock');
+  await add(left, amy.id, shock);
+  await left.trading.offer(amy.id, (await linkOf(amy, cal)).id, { give: [{ id: shock.id, name: 'Shock', game: 'mtg', condition: 'Near Mint' }], want: [], note: 'A secret present' });
+  await visit(amy, meg);
+  const stored = JSON.stringify([await mid.db.all(`SELECT * FROM friend_mail WHERE user_id = ?`, [meg.id]), await mid.db.all(`SELECT * FROM friend_trades`)]);
+  assert.ok(!/Shock|secret present/.test(stored), 'Meg cannot read it');
+  await visit(cal, meg);
+  const [got] = (await right.trading.list(cal.id)).trades;
+  assert.deepStrictEqual([got.state, got.note, got.want[0].name, got.news], ['open', 'A secret present', 'Shock', true]);
+  await right.trading.answer(cal.id, got.id, true, 'Thank you');
+  await round(all);
+  const [asked] = (await left.trading.list(amy.id)).trades;
+  assert.deepStrictEqual([asked.state, asked.answer], ['accepted', 'Thank you']);
+  assert.strictEqual(await held(meg), 0);
+}
+
 // One code is enough: it goes with the first message, whichever way that travels.
 async function testAFriendCodeUsedThroughAMutualFriend() {
   const all = await three({ met: false });
@@ -239,7 +260,7 @@ async function testNotForFriendsWhoCanBeReached() {
   left = await server('left', { address: null });
   right = await server('right', { address: null });
   await net.run('friendsmail', [
-    testPostsGoThroughAMutualFriend, testAFriendCodeUsedThroughAMutualFriend, testQuietWhenNothingIsNew, testOneSlotForEachPair, testALetterThatCannotBeReadIsInNobodysWay,
+    testPostsGoThroughAMutualFriend, testATradeGoesThroughAMutualFriend, testAFriendCodeUsedThroughAMutualFriend, testQuietWhenNothingIsNew, testOneSlotForEachPair, testALetterThatCannotBeReadIsInNobodysWay,
     testHoldingIsTheMiddleFriendsChoice, testOnlyForPeopleSheKnows, testGoodbyesAndForgottenMail, testNotForFriendsWhoCanBeReached,
   ]);
 })();

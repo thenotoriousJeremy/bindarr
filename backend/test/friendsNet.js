@@ -32,7 +32,7 @@ axios.defaults.adapter = async (config) => {
     throw refuse('ECONNREFUSED');
   }
   const answer = (status, data) => {
-    traffic.push({ to: url.origin, bytes: String(config.data || '').length, status });
+    traffic.push({ to: url.origin, bytes: String(config.data || '').length, back: JSON.stringify(data).length, status });
     return { status, data, headers: {}, config, statusText: '' };
   };
   if (url.pathname !== '/api/friend-exchange') return answer(404, 'no such page');
@@ -59,6 +59,7 @@ async function server(name, { address = `http://${name}.example.com` } = {}) {
     profile: own('friends/profile'), exchange: own('friends/exchange'), mail: own('friends/mail'), sync: own('friends/sync'),
     keys: own('friends/keys'), wants: own('friends/wants'), messages: own('friends/messages'), contact: own('friends/contact'),
     envelope: own('friends/envelope'), history: own('utils/collectionHistory'), trash: own('utils/collectionTrash'), backup: own('routes/backup'),
+    shelf: own('friends/shelf'), share: own('friends/share').share, trading: own('friends/trading'), visit: own('friends/visit').visit,
   };
   if (address) servers.set(address, it);
   else phones.push(it);

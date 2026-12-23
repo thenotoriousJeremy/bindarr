@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Clock, Heart, UserPlus } from 'lucide-react';
+import { Box, Clock, Heart, UserPlus } from 'lucide-react';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
 import { useT } from '../../utils/i18n';
@@ -10,6 +10,7 @@ import NewReactions from './NewReactions';
 import Post, { PostCards } from './Post';
 import PostDialog from './PostDialog';
 import ReportDialog from './ReportDialog';
+import ShareDialog from './ShareDialog';
 import { Sentence } from './parts';
 import { useFeed } from './useFeed';
 
@@ -52,13 +53,15 @@ function nothing({ who, wanted, friends }) {
 //
 //   data   the page's overview (GET /api/friends), for the friends' names and what waits
 //   who    whose posts: '' for everybody's, 'mine', or a friend's id
+//   only   nothing but one friend's posts: on that friend's own page (FriendPage)
 //   act    does something and reads the overview again (Friends.jsx)
-export default function Feed({ data, active, who, onWho, act, onBlock, onAdd, showToast }) {
+export default function Feed({ data, active, who, onWho, only = false, act, onBlock, onAdd, onVisit, onTrade, showToast }) {
   const { t } = useT();
   const { news } = useFriendsStatus();
   const [onlyWanted, setOnlyWanted] = useState(false);
   const [opened, setOpened] = useState(null);
   const [reporting, setReporting] = useState(null);
+  const [sharing, setSharing] = useState(false);
   const friends = data.friends.filter(friend => friend.status === 'friends');
   const friend = friends.some(f => f.id === who) ? who : null;
   // Without a friend the filters are not there, so neither is on.
@@ -74,6 +77,8 @@ export default function Feed({ data, active, who, onWho, act, onBlock, onAdd, sh
   const on = useStableHandlers({
     open: setOpened,
     report: setReporting,
+    visit: only ? undefined : (post) => onVisit({ friend: post.friend }),
+    trade: (post) => onTrade({ id: post.friend, name: post.name }, []),
     react: (post, reaction) => change(
       now => changePost(now, post.id, { reaction }), () => sendJson(`/api/friends/posts/${post.id}/reaction`, 'PUT', { reaction })
     ),
@@ -90,9 +95,9 @@ export default function Feed({ data, active, who, onWho, act, onBlock, onAdd, sh
   const posts = feed?.posts || [];
   return (
     <>
-      {data.waiting.map(post => <Waiting key={post.id} waiting={post} act={actAndRead} onOpen={setOpened} />)}
+      {!only && data.waiting.map(post => <Waiting key={post.id} waiting={post} act={actAndRead} onOpen={setOpened} />)}
 
-      {friends.length > 0 && (
+      {friends.length > 0 && !only && (
         <div className="friend-filters">
           <select className="select-control" value={mine ? 'mine' : friend || ''} aria-label={t('friends.whose')}
             onChange={(e) => onWho(e.target.value === 'mine' ? 'mine' : Number(e.target.value) || '')}>
@@ -105,6 +110,7 @@ export default function Feed({ data, active, who, onWho, act, onBlock, onAdd, sh
               <Heart size={15} fill={wanted ? 'currentColor' : 'none'} aria-hidden="true" /> {t('friends.onlyWanted')}
             </button>
           )}
+          <button type="button" className="btn btn-secondary" onClick={() => setSharing(true)}><Box size={15} aria-hidden="true" /> {t('friends.share.button')}</button>
         </div>
       )}
 
@@ -128,7 +134,14 @@ export default function Feed({ data, active, who, onWho, act, onBlock, onAdd, sh
         </button>
       )}
 
-      {opened && <PostDialog post={opened} onClose={() => setOpened(null)} showToast={showToast} />}
+      {opened && (
+        <PostDialog
+          post={opened} onClose={() => setOpened(null)} showToast={showToast}
+          onTrade={(post, cards) => { setOpened(null); onTrade({ id: post.friend, name: post.name }, cards); }}
+          onOpenBox={(post, box) => { setOpened(null); onVisit({ friend: post.friend, tab: 'storage', box }); }}
+        />
+      )}
+      {sharing && <ShareDialog onClose={() => setSharing(false)} onShared={refetch} showToast={showToast} />}
       {reporting && (
         <ReportDialog
           post={reporting} onClose={() => setReporting(null)} showToast={showToast} onReported={() => refetch()}

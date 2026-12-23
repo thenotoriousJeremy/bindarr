@@ -775,7 +775,7 @@ function App() {
       case 'sealed':
         return <SealedList active={active} statsTrigger={statsTrigger} showToast={showToast} onProposeTrade={proposeSealedTrade} />;
       case 'friends':
-        return <Friends active={active} user={user} showToast={showToast} />;
+        return <Friends active={active} user={user} onUpdate={triggerRefresh} showToast={showToast} />;
       case 'settings':
         return <Settings active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={handleUpdateUser} showToast={showToast} onLeaveDevice={handleLeaveDevice} onDataChanged={handleDataChanged} />;
       case 'admin':

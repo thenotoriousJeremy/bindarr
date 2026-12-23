@@ -155,7 +155,7 @@ for (const [name, props] of Object.entries(VIEWS)) {
 
 // The Friends page (components/friends/), drawn from the demo's made-up friends: what the
 // demo answers has to be what the page can draw.
-const FRIENDS_ON = { active: true, act: noop, onBlock: noop, onAdd: noop, showToast: noop };
+const FRIENDS_ON = { active: true, act: noop, onBlock: noop, onAdd: noop, onVisit: noop, onTrade: noop, showToast: noop };
 const friendCode = 'bindarr1.NRW4lHtZRHiMgnd-VcjpEdNViTmrhs0MCyLfpeeE1Bg.hJfmMV068RcoNm35gtjp4Q.tqtzfg.TWlzdHk.aHR0cDovL2xvY2FsaG9zdDo0MzEw.40U5CF';
 async function friendsDemo(path = '') {
   const { friendsAnswer } = await load('/src/demo/friends.js');
@@ -178,8 +178,10 @@ test('Friends says what is shared before it is turned on', async () => {
 test('Friends draws posts: small pictures, Wishlist matches, and who reacted to one of your own', async () => {
   const { default: Post } = await load('/src/components/friends/Post.jsx');
   const { posts } = await friendsDemo('/feed');
-  const [many, , mine, one] = posts.map(post => render(Post, { post, self: 'demo', on: { open: noop } }));
-  assert.match(many, /<strong>Robin<\/strong> added 8 cards/);
+  const [many, , shared, mine, one] = posts.map(post => render(Post, { post, self: 'demo', on: { open: noop, visit: noop, trade: noop } }));
+  assert.match(many, /<button[^>]*class="friend-name"[^>]*>Robin<\/button> added 8 cards/, 'a name opens its owner');
+  assert.match(shared, />Robin<\/button> is showing <strong>Favourites<\/strong>/);
+  assert.match(shared, /Finally laid out my favourites/);
   assert.match(many, /On your Wishlist: Blastoise ex/);
   assert.match(many, /See all 8 cards/);
   assert.equal(many.match(/<img/g).length, 6, 'only the best few');
@@ -228,7 +230,7 @@ test('Friends lists who asks, who cannot be reached and who is blocked', async (
   const data = await friendsDemo();
   const [robin] = data.friends;
   const html = render(FriendList, {
-    ...FRIENDS_ON, onSeePosts: noop, onCalled: noop, refetch: noop,
+    ...FRIENDS_ON, onCalled: noop, refetch: noop,
     data: { ...data, invites: 2, friends: [
       ...data.friends,
       { ...robin, id: 11, name: 'Gone', problem: 'unreachable' },
@@ -244,11 +246,58 @@ test('Friends lists who asks, who cannot be reached and who is blocked', async (
   assert.match(html.slice(html.indexOf('>Out<')), /^>Out<[^U]*out\.example<\/span><\/div>.*Unblock/, 'nothing about contact with somebody blocked');
 });
 
+test('a friend\'s page, their containers and cards, and choosing cards for a trade', async () => {
+  const { default: CardGrid } = await load('/src/components/friends/CardGrid.jsx');
+  const { default: FriendBox } = await load('/src/components/friends/FriendBox.jsx');
+  const { default: FriendPage } = await load('/src/components/friends/FriendPage.jsx');
+  const { ShelfState } = await load('/src/components/friends/Shelf.jsx');
+  const { cardKey } = await load('/src/utils/friendsView.js');
+  const [robin] = (await friendsDemo()).friends;
+  const { cards } = await friendsDemo('/people/1/shelf?view=cards&of=collection');
+  const grid = render(CardGrid, { cards, picked: new Set([cardKey(cards[0])]), onPick: noop, showToast: noop });
+  assert.equal(grid.match(/class="friend-pick" aria-pressed="true"/g).length, 1);
+  assert.equal(grid.match(/class="friend-pick"/g).length, cards.length);
+  assert.doesNotMatch(render(CardGrid, { cards, mine: true, showToast: noop }), /friend-pick/);
+  const { box, cards: inside } = await friendsDemo('/people/1/shelf?view=box&box=1');
+  const binder = render(FriendBox, { box, cards: inside, showToast: noop });
+  assert.match(binder, /binder-page-container/);
+  assert.match(binder, /Page 1/);
+  const page = render(FriendPage, { friend: robin, start: { friend: 1 }, active: true, feed: { ...FRIENDS_ON, data: await friendsDemo() }, onClose: noop, onTrade: noop, showToast: noop });
+  assert.match(page, /<h2>Robin<\/h2>/);
+  assert.match(page, /Ask for a trade/);
+  const state = (shown) => render(ShelfState, { friend: robin, shown, refetch: noop, showToast: noop });
+  assert.match(state({ waiting: true, callable: true, problem: null }), /Asking (<!-- -->)?Robin/);
+  assert.match(state({ waiting: true, callable: false, problem: null }), /cannot call Robin/);
+  assert.match(state({ waiting: true, callable: true, problem: 'unreachable' }), /not answering[^]*Try again/);
+});
+
+test('Friends draws trades by whose turn it is, and the dialogs to ask and to share', async () => {
+  const { default: TradeDialog } = await load('/src/components/friends/TradeDialog.jsx');
+  const { default: ShareDialog } = await load('/src/components/friends/ShareDialog.jsx');
+  const { default: Trades } = await load('/src/components/friends/Trades.jsx');
+  const { tradeGroups } = await load('/src/utils/friendsView.js');
+  assert.equal(typeof render(Trades, { ...FRIENDS_ON, onCounter: noop }), 'string');
+  const { trades } = await friendsDemo('/trades');
+  assert.deepEqual(tradeGroups(trades).map(([key, list]) => [key, list.length]), [['you', 2], ['them', 0], ['over', 1]]);
+  const [asked] = trades;
+  const friend = { id: asked.friend, name: asked.name };
+  const html = render(TradeDialog, { friend, want: asked.want, give: [], onSent: noop, onClose: noop, showToast: noop });
+  assert.match(html, /Ask Sam for a trade/);
+  assert.equal(html.match(/<li>/g).length, asked.want.length);
+  assert.match(render(TradeDialog, { friend, want: asked.want, insteadOf: 10, onSent: noop, onClose: noop, showToast: noop }), /Offer Sam something else/);
+  const share = render(ShareDialog, { location: { id: 3, name: 'Dragons' }, onClose: noop, showToast: noop });
+  assert.match(share, /Share Dragons/);
+  assert.match(share, /Post it/);
+});
+
 test('Friends settings: what is asked about first, and the address friends call', async () => {
   const { default: FriendSettings } = await load('/src/components/friends/FriendSettings.jsx');
   const data = await friendsDemo();
-  const html = render(FriendSettings, { data, onSave: noop, showToast: noop });
+  const html = render(FriendSettings, { data, onSave: noop, act: noop, showToast: noop });
   assert.match(html, /<option value="over" selected="">/);
+  assert.match(html, /type="checkbox" checked=""\/><span>For trade/);
+  assert.match(html, /type="checkbox"\/><span>Collection/);
+  assert.match(html, /Delete all my posts/);
   assert.match(html, /value="100"/);
   assert.match(html, /https:\/\/demo\.example/);
   const warning = /can only call an address that starts with https/;

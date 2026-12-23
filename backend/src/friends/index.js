@@ -8,6 +8,7 @@ const contact = require('./contact');
 const { answer } = require('./exchange');
 const { purge } = require('./feed');
 const { loadSharing } = require('./profile');
+const shelf = require('./shelf');
 const sync = require('./sync');
 const { setOnPhone } = require('./transport');
 const watch = require('./watch');
@@ -27,6 +28,7 @@ function stop() {
   composer.stop();
   sync.stop();
   contact.clear();
+  shelf.clear();
 }
 
 // The answer to a friend's call, or null for "not found" (routes/friendExchange.js).

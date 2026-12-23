@@ -8,8 +8,8 @@
 // visits, or the tab would appear and vanish again at every start.
 
 const OFF_KEY = 'bindarr_friends_off';
-const NOTHING = { mode: null, on: false, unread: 0, requests: 0, held: 0, reactions: 0, count: 0, news: 0 };
-const COUNTS = ['unread', 'requests', 'held', 'reactions'];
+const NOTHING = { mode: null, on: false, unread: 0, requests: 0, held: 0, reactions: 0, trades: 0, count: 0, news: 0 };
+const COUNTS = ['unread', 'requests', 'held', 'reactions', 'trades'];
 
 // Whether the bar offers a tab at all. `mode` null is "not asked yet".
 export const showsTab = (mode, tab) => tab !== 'friends' || mode !== 'off';

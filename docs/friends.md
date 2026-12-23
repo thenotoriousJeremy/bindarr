@@ -6,7 +6,11 @@ It's off until you turn it on in the **Friends** tab.
 
 - [Adding a friend](#adding-a-friend)
 - [What gets posted](#what-gets-posted)
+- [Sharing a container](#sharing-a-container)
+- [Looking at a friend's collection](#looking-at-a-friends-collection)
+- [Trades](#trades)
 - [What friends see](#what-friends-see)
+- [Clearing it, and keeping it](#clearing-it-and-keeping-it)
 - [Being reachable](#being-reachable)
 - [Running a server](#running-a-server)
 - [Moving to another server or phone](#moving-to-another-server-or-phone)
@@ -34,13 +38,41 @@ Posts are kept for 90 days. A new friend gets the ones from that time as well.
 
 Friends can react to a post. New reactions to yours count in the number on the **Friends** tab and are listed at the top of the feed, unless you muted the friend.
 
+## Sharing a container
+
+**Share a container** above the feed, or **Share with friends** in a container's menu in Storage, posts a binder or box as it is laid out, with a note if you like. Friends page through it as you do.
+
+The post keeps the container as it was that day. While the post is there, friends can also open the container as it is now. Sharing it again replaces the post, and deleting the post closes the container again.
+
+## Looking at a friend's collection
+
+A friend's name opens their page: their posts, and what they let friends look at. You choose that for yourself under **Friends → Settings → What friends can look at**: your collection, only what is marked for trade, your containers, your Wishlist. Nothing is ticked until you tick it, and it applies to all your friends.
+
+A friend on your server is there at once. One elsewhere is asked over the network when you open their page, which takes a second or two. If your Bindarr can't call theirs, as with a phone, the answer comes the next time theirs calls yours; for a phone that's while the app is open.
+
+## Trades
+
+Choose cards on a friend's page, in a post or in a shared container, and press **Ask to trade**. Add what you would give and a note. They accept, decline or offer something else, with a note of their own.
+
+Saying yes moves nothing. Once the cards have changed hands, each of you presses **Cards swapped** on your own side, and Bindarr can then put the cards you gave in the trash and add the ones you got. That's recorded with your other [deals with people outside Bindarr](backups.md#account-backups). Until one of you has done so, either can call it off.
+
+You can name cards the other person hasn't shown you only in the note. If they don't let friends look at their collection, their posts are where you find cards to ask for.
+
 ## What friends see
 
 Your name, when you added, opened or got the cards, and for each card its name, set, number, rarity, picture, finish, language, grade and how many there are.
 
-What you paid, what a card is worth, where it's kept, its notes, tags and cert number, and your totals are never sent. Neither is your Wishlist: posts with a card you want are marked by your own Bindarr after they arrive. Only the person who posted sees who reacted.
+In a container you share, in what you let friends look at and in a trade they also see a card's condition and whether it's marked for trade. For a container that includes its name, its pages or rows and where in it each card is.
+
+What you paid, what a card is worth, its notes, tags and cert number, and your totals are never sent. Where a card is kept is sent only for containers you share or open. Your Wishlist is sent only if you open it: posts with a card you want are marked by your own Bindarr after they arrive. Only the person who posted sees who reacted.
 
 Posts are encrypted on the way. Once delivered they are in your friend's database, where whoever runs that server can read them, as with everything else on it.
+
+## Clearing it, and keeping it
+
+Posts and trades are deleted by themselves after 90 days. Under **Friends → Settings → Clear history**, **Delete all my posts** takes everything you posted off your friends' feeds the next time you are in contact, and **Empty my feed** removes what friends posted from yours. **Clear finished trades** is at the end of the list of trades. None of it changes your collection.
+
+A [full backup](backups.md#account-backups) holds your friends, your settings, your own posts and your trades. What friends posted isn't in it; their Bindarrs send it again.
 
 ## Being reachable
 
@@ -85,6 +117,10 @@ The code is in [`backend/src/friends/`](../backend/src/friends), and each file s
 
 **When it calls.** Every 5 minutes or so, and within seconds of news. Of two servers that can both reach each other, only one keeps calling. One that doesn't answer is tried less and less often, down to every 6 hours. `sync.js`, `transport.js`
 
+**Looking at a friend's collection.** The question goes with a call and the answer comes back with it, so a page of 120 cards is one request. Nothing is sent before somebody looks. An answer is kept in memory for a minute and never written to the database. Whoever is asked decides from their own settings at that moment. `shelf.js`, `visit.js`
+
+**Trades.** One row on each side, sent like a post whenever it changes. If two answers cross, both sides come to the same one. `trades.js`, `trading.js`
+
 **Through a mutual friend.** Each side leaves one sealed message for the other with the friend who holds them, replaced when there is more to say and deleted once it has been picked up. `mail.js`
 
 **Moving.** A restored backup starts a new run of numbers. Friends follow the newest one, and tell an older copy so. `backup.js`
@@ -105,6 +141,8 @@ The code is in [`backend/src/friends/`](../backend/src/friends), and each file s
 | Friends | 500 per account |
 | Open friend codes | 20 per account, 7 days each |
 | Cards in a post | 250 different ones; the rest are only counted |
+| Trades | 40 different cards and 100 copies a side, 20 unanswered per friend, kept 90 days |
+| Looking at a collection | 120 cards a page |
 | Posts | kept 90 days, at most 500 per friend |
 | Held for others | 200 messages or 10 MB per account, 30 days, only for friends in contact in the last 7 days |
 | Calls to other servers | 4 at once, 20 seconds and 1 MB each, no redirects |

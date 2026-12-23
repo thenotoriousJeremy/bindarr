@@ -6,7 +6,8 @@
 // with nothing in it either way, and nothing is written on either side.
 //
 // It goes on for more requests only while there is more to say than one message holds,
-// or mail for mutual friends to hand over (friends/mail.js).
+// mail for mutual friends to hand over (friends/mail.js), or something one of them asked to
+// look at (friends/shelf.js).
 'use strict';
 
 const db = require('../db');
@@ -18,11 +19,13 @@ const mail = require('./mail');
 const { build, changesSince, parting, apply } = require('./messages');
 const { profileOf } = require('./profile');
 const { receive } = require('./receive');
+const shelf = require('./shelf');
 const { post, CallError } = require('./transport');
 
 const MAX_ROUNDS = 8;
 
 const withMail = (parts) => (parts ? { mail: parts } : {});
+const withShelf = (asks, shows) => ({ ...(asks.length ? { asks } : {}), ...(shows.length ? { shows } : {}) });
 const problemOf = (link) => (link.elsewhere ? 'elsewhere' : null);
 
 // Call a friend. Resolves { link, more }: the link as it is afterwards, or null when it
@@ -33,15 +36,18 @@ async function call(owner, friend) {
   const asked = new Set();
   let link = friend;
   let reply = null;
+  let curious = true;   // our questions go along until one goes unanswered
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const profile = round ? await profileOf(owner.user_id) : owner;
     if (!profile || !profile.enabled) return { link, more: false };
     const leaving = link.status === 'leaving';
     const parts = leaving ? null : await mail.parts(profile, link, reply, asked);
     const changes = await changesSince(profile, link, link.acked);
-    if (round && !parts && !changes.items.length && !reply.more) return { link, more: false };
+    const shows = leaving || !reply ? [] : await shelf.answer(profile, link, reply.asks);
+    const asks = leaving || !curious ? [] : shelf.pending(link.id);
+    if (round && !parts && !changes.items.length && !reply.more && !shows.length && !asks.length) return { link, more: false };
 
-    const message = leaving ? parting(profile, link) : await build(profile, link, { address, changes, extra: withMail(parts) });
+    const message = leaving ? parting(profile, link) : await build(profile, link, { address, changes, extra: { ...withMail(parts), ...withShelf(asks, shows) } });
     const { status, body } = await post(link.address, envelopes.seal(profile, link, message));
     if (status === 404) {
       if (leaving) { await forget(link); return { link: null, more: false }; }
@@ -61,6 +67,7 @@ async function call(owner, friend) {
     link = await apply(profile, link.id, answered);
     if (!link) return { link: null, more: false };
     contact.note(link.id, { okAt: Date.now(), problem: problemOf(link) });
+    curious = shelf.take(link.id, answered.shows) > 0 || !asks.length;
     // They did not take what was sent. Sending it again at once would not go better.
     if (changes.items.length && link.acked <= before) return { link, more: false };
     reply = answered;
@@ -83,7 +90,10 @@ async function answer(raw) {
   contact.note(link.id, { inAt: Date.now(), problem: problemOf(link) });
   const parts = await mail.parts(owner, link, message);
   const profile = await profileOf(owner.user_id);   // receiving may have begun a new log
-  const reply = await build(profile, link, { address: await ownAddress(), re: message.id, extra: withMail(parts) });
+  shelf.take(link.id, message.shows);
+  const shows = await shelf.answer(profile, link, message.asks);
+  const extra = { ...withMail(parts), ...withShelf(shelf.pending(link.id), shows) };
+  const reply = await build(profile, link, { address: await ownAddress(), re: message.id, extra });
   return { envelope: envelopes.seal(profile, link, reply), link };
 }
 

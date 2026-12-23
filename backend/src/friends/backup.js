@@ -1,5 +1,5 @@
-// Friends in an account's full backup (routes/backup.js): its key, its friends, and what
-// it has posted. What friends posted stays out; they send it again.
+// Friends in an account's full backup (routes/backup.js): its key, its friends, what it has
+// posted, and its trades with friends. What friends posted stays out; they send it again.
 //
 // The key is what an account is to its friends, so a backup brings them along to another
 // server or phone, and nobody has to be added a second time. It also means that whoever
@@ -13,13 +13,16 @@
 const db = require('../db');
 const keys = require('./keys');
 const { cleanAddress, ownAddress } = require('./address');
-const { KEEP_MS, cleanName, postOfFriend } = require('./cards');
+const { KEEP_MS, cleanName, cleanNote, isPostId, postOfFriend } = require('./cards');
 const { deliverTo } = require('./delivery');
 const { MAX_FRIENDS } = require('./links');
 const { gamesOf, isLogId, lastEventId, newLogId, profileOf } = require('./profile');
+const { opensOf } = require('./shelf');
+const { cleanSide } = require('./trades');
 const { isGame } = require('../utils/games');
 
 const MAX_POSTS = 500;
+const MAX_TRADES = 1000;
 
 async function dump(userId, now = Date.now()) {
   const profile = await profileOf(userId);
@@ -35,21 +38,26 @@ async function dump(userId, now = Date.now()) {
     `SELECT post_id, at, head, cards FROM friend_posts WHERE user_id = ? AND link_id IS NULL AND state = 'live' AND at > ? ORDER BY at`,
     [userId, now - KEEP_MS]
   );
+  const trades = await db.all(
+    `SELECT t.*, l.public_key FROM friend_trades t JOIN friend_links l ON l.id = t.link_id WHERE t.user_id = ? AND t.changed_at > ? ORDER BY t.id`,
+    [userId, now - KEEP_MS]
+  );
   return {
     profile: {
       public_key: profile.public_key, secret_key: profile.secret_key, log_id: profile.log_id, name: profile.name,
       listed: profile.listed, games: gamesOf(profile), share_trades: profile.share_trades,
-      ask_over: profile.ask_over, ask_currency: profile.ask_currency, carries: profile.carries,
+      ask_over: profile.ask_over, ask_currency: profile.ask_currency, carries: profile.carries, opens: opensOf(profile),
     },
     links: links.map(link => ({
       public_key: link.public_key, status: link.status, name: link.name, nickname: link.nickname,
       address: link.local_user_id ? address : link.address, secret: link.secret, muted: link.muted,
       log_id: link.log_id, created_at: link.created_at,
     })),
-    posts: posts.map(({ post_id: id, at, head, cards }) => {
-      const { kind, count, distinct } = JSON.parse(head);
-      return { id, at, kind, count, distinct, cards: JSON.parse(cards) };
-    }),
+    posts: posts.map(({ post_id: id, at, head, cards }) => ({ id, at, ...JSON.parse(head), cards: JSON.parse(cards) })),
+    trades: trades.map(t => ({
+      friend: t.public_key, id: t.trade_id, mine: t.mine, state: t.state, done: t.done, their_done: t.their_done, hidden: t.hidden,
+      at: t.at, changed_at: t.changed_at, note: t.note, answer: t.answer, give: JSON.parse(t.give), want: JSON.parse(t.want),
+    })),
   };
 }
 
@@ -86,6 +94,8 @@ async function restorePosts(userId, posts, now) {
     .sort((a, b) => a.at - b.at);
   let seq = 0;
   for (const { postId, at, head, cards } of read) {
+    // A container is another one here, or none: nobody may be led to it by its old number.
+    if (head.box) delete head.box.id;
     const { changes, lastID } = await db.run(
       `INSERT OR IGNORE INTO friend_posts (user_id, post_id, state, seq, at, head, cards) VALUES (?, ?, 'live', ?, ?, ?, ?)`,
       [userId, postId, seq + 1, at, JSON.stringify(head), JSON.stringify(cards)]
@@ -95,6 +105,27 @@ async function restorePosts(userId, posts, now) {
     await deliverTo({ userId, post: lastID, linkId: null, at, seen: true });
   }
   return seq;
+}
+
+// Its trades, each with its friend's new row. Numbered after the posts, so friends are told
+// where they stand; a friend who has gone further says so when they answer.
+async function restoreTrades(userId, trades, seq, now) {
+  const links = new Map((await db.all(`SELECT id, public_key FROM friend_links WHERE user_id = ? AND status = 'friends'`, [userId])).map(l => [l.public_key, l.id]));
+  const when = (raw) => (Number(raw) > now - KEEP_MS && Number(raw) <= now ? Math.trunc(Number(raw)) : null);
+  let last = seq;
+  for (const t of (Array.isArray(trades) ? trades : []).slice(-MAX_TRADES)) {
+    if (!t || !isPostId(t.id) || !links.has(t.friend) || !['open', 'accepted', 'declined', 'cancelled'].includes(t.state) || !when(t.changed_at)) continue;
+    const [give, want] = [cleanSide(t.give), cleanSide(t.want)];
+    if (!give.length && !want.length) continue;
+    const { changes } = await db.run(
+      `INSERT OR IGNORE INTO friend_trades (user_id, link_id, trade_id, mine, state, seq, done, their_done, hidden, at, changed_at, note, answer, give, want)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [userId, links.get(t.friend), t.id, flag(t.mine), t.state, last + 1, flag(t.done), flag(t.their_done), flag(t.hidden),
+        when(t.at) || when(t.changed_at), when(t.changed_at), cleanNote(t.note) || null, cleanNote(t.answer) || null, JSON.stringify(give), JSON.stringify(want)]
+    );
+    if (changes) last++;
+  }
+  return last;
 }
 
 // Part of the restore's own transaction, once the copies and their history are back.
@@ -108,9 +139,10 @@ async function restore(userId, saved, now = Date.now()) {
     // copies that are gone.
     await db.run(`UPDATE friend_profiles SET event_cursor = ? WHERE user_id = ?`, [await lastEventId(), userId]);
     await db.run(`DELETE FROM friend_posts WHERE user_id = ? AND state IN ('open', 'held')`, [userId]);
+    await db.run(`UPDATE friend_posts SET box = NULL WHERE user_id = ? AND box IS NOT NULL`, [userId]);   // other containers now
     await db.run(`DELETE FROM friend_post_entries WHERE post IN (SELECT id FROM friend_posts WHERE user_id = ? AND link_id IS NULL)`, [userId]);
   }
-  const { profile, links, posts } = saved && typeof saved === 'object' ? saved : {};
+  const { profile, links, posts, trades } = saved && typeof saved === 'object' ? saved : {};
   if (!profile || typeof profile !== 'object' || !keys.isPair(profile.public_key, profile.secret_key)) return {};
   // The same account, put back to how it was. Its friends as they are now are newer
   // than the file, and some of them may have been removed since on purpose.
@@ -126,15 +158,17 @@ async function restore(userId, saved, now = Date.now()) {
   const games = Array.isArray(profile.games) ? JSON.stringify(profile.games.filter(isGame)) : null;
   await db.run(
     `INSERT INTO friend_profiles (user_id, enabled, name, public_key, secret_key, log_id, event_cursor, listed, games, share_trades,
-                                  ask_over, ask_currency, carries, created_at)
-     VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                  ask_over, ask_currency, carries, opens, created_at)
+     VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [userId, cleanName(profile.name) || '?', profile.public_key, profile.secret_key, newLogId(isLogId(profile.log_id) ? profile.log_id : null),
       await lastEventId(), flag(profile.listed), games, flag(profile.share_trades), amount(profile.ask_over),
-      /^[A-Z]{3}$/.test(String(profile.ask_currency)) ? profile.ask_currency : 'USD', flag(profile.carries), now]
+      /^[A-Z]{3}$/.test(String(profile.ask_currency)) ? profile.ask_currency : 'USD', flag(profile.carries),
+      JSON.stringify(opensOf({ opens: JSON.stringify(Array.isArray(profile.opens) ? profile.opens : []) })), now]
   );
-  const seq = await restorePosts(userId, posts, now);
+  const friends = await restoreLinks(userId, links, profile.public_key, now);
+  const seq = await restoreTrades(userId, trades, await restorePosts(userId, posts, now), now);
   await db.run(`UPDATE friend_profiles SET seq = ? WHERE user_id = ?`, [seq, userId]);
-  return { friends: await restoreLinks(userId, links, profile.public_key, now) };
+  return { friends };
 }
 
 module.exports = { dump, restore };
