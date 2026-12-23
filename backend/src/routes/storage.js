@@ -20,6 +20,10 @@ const sortSchemes = require('../../../shared/sortSchemes.json');
 const { route, Refusal } = require('../utils/route');
 const { loadCompartmentOrder, renumberCompartmentOrder } = require('../utils/compartmentOrder');
 const { trashRows, trashThing } = require('../utils/thingTrash');
+const { copyValueSql, valuationOf } = require('../utils/priceHelpers');
+const { roundMoney } = require('../utils/fx');
+const { planPutAway } = require('../utils/putAway');
+const games = require('../utils/games');
 
 const router = express.Router();
 
@@ -71,7 +75,7 @@ async function loadEntries(entryIds, userId) {
   const rows = [];
   for (const part of chunked(entryIds)) {
     rows.push(...await db.all(`
-      SELECT c.id, c.id AS entry_id, c.card_id, c.printing, c.language, c.favorite, c.is_trade, c.list_type, c.added_at,
+      SELECT c.id, c.id AS entry_id, c.card_id, c.quantity, c.condition, c.grader, c.printing, c.language, c.favorite, c.is_trade, c.list_type, c.added_at,
              cc.name, cc.printed_name, cc.set_id, cc.set_name, cc.number, cc.types, cc.subtypes, cc.supertype, cc.rarity, cc.image_url, cc.orientation,
              cc.game, cc.cmc, cc.color_identity,
              cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil
@@ -145,7 +149,63 @@ router.get('/locations', route('Failed to retrieve locations', async (req, res) 
     FROM locations l
     WHERE l.user_id = ?
   `, [req.user.id]);
+
+  // What each one holds, told apart by game and by the currency its prices are quoted in:
+  // the client shows them in the reader's, and amounts of two currencies do not add up.
+  const held = await db.all(`
+    SELECT c.location_id, COALESCE(cc.game, '${games.LEGACY_GAME}') AS game, COALESCE(cc.price_currency, 'USD') AS currency,
+           SUM(COALESCE(c.quantity, 1)) AS copies, SUM(COALESCE(c.quantity, 1) * ${copyValueSql(valuationOf(req.user))}) AS worth
+      FROM collection c JOIN card_cache cc ON cc.id = c.card_id
+     WHERE c.user_id = ? AND c.location_id IS NOT NULL
+     GROUP BY 1, 2, 3
+  `, [req.user.id]);
+  const byId = new Map(locations.map(l => [l.id, Object.assign(l, { copies: 0, games: {}, worth: {} })]));
+  for (const { location_id, game, currency, copies, worth } of held) {
+    const l = byId.get(location_id);
+    if (!l) continue;
+    l.copies += copies;
+    l.games[game] = (l.games[game] || 0) + copies;
+    if (worth > 0) l.worth[currency] = roundMoney((l.worth[currency] || 0) + worth, currency);
+  }
   res.json(locations);
+}));
+
+// The cards a put-away is about: the ones named that are in no container, in the order
+// named, or every such card of the games asked for (?games=), oldest first.
+async function looseEntries(req) {
+  const { entry_ids } = req.body || {};
+  if (entry_ids !== undefined && !Array.isArray(entry_ids)) throw new Refusal(400, 'entry_ids must be a list');
+  const asked = games.asked(req.query);
+  if (!asked) throw new Refusal(400, 'Invalid game');
+  const loose = await db.all(
+    `SELECT c.id FROM collection c JOIN card_cache cc ON cc.id = c.card_id
+      WHERE c.user_id = ? AND c.location_id IS NULL AND c.list_type = 'collection'
+        ${asked.length ? `AND cc.game IN (${asked.map(() => '?').join(',')})` : ''}
+      ORDER BY c.added_at, c.id`, [req.user.id, ...asked]);
+  const isLoose = new Set(loose.map(row => String(row.id)));
+  const ids = entry_ids ? [...new Set(entry_ids.map(String))].filter(id => isLoose.has(id)) : loose.map(row => String(row.id));
+  const entries = await loadEntries(ids, req.user.id);
+  return ids.map(id => entries.get(id)).filter(Boolean);
+}
+
+// 1b. Where the cards that are in no container go, across all of them (utils/putAway).
+router.post('/locations/put-away', route('Failed to work out where the cards go', async (req, res) => {
+  const { places } = await planPutAway(db, req.user.id, await looseEntries(req));
+  res.json({ cards: places, obvious: places.filter(p => p.recommended).length });
+}));
+
+// The same, done: every card with an obvious place is filed there, the rest stay.
+router.post('/locations/put-away/all', route('Failed to put the cards away', async (req, res) => {
+  const result = await db.withTransaction(async () => {
+    const { places, plan } = await planPutAway(db, req.user.id, await looseEntries(req));
+    const placements = places.filter(p => p.recommended).map(({ entry, recommended }) => ({
+      id: entry.entry_id, location_id: recommended.location_id, compartment_id: recommended.compartment_id, position: recommended.position,
+    }));
+    await writePlacements(db, placements, req.user.id);
+    await rebalanceCompartments(db, plan.touched());
+    return { filed: placements.length, total: places.length, entry_ids: placements.map(p => p.id) };
+  });
+  res.json(result);
 }));
 
 const RULE_TYPES = ['any', 'alphabetical_range', 'specific_sets', 'compound'];
@@ -647,15 +707,21 @@ router.delete('/compartments/:id', route('Failed to delete compartment', async (
 // Recommendation endpoints
 router.post('/locations/:id/recommend', route('Failed to compute recommendation', async (req, res) => {
   const { id } = req.params;
-  const { card_id, printing = 'Normal', language = 'English' } = req.body;
+  const { entry_id, card_id, printing = 'Normal', language = 'English' } = req.body;
   const location = await db.get(`SELECT * FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
   if (!location) return res.status(404).json({ error: 'Location not found' });
 
-  const cardMetadata = await db.get(`SELECT name, set_id, set_name, number, types, subtypes, price_trend, price_normal, price_holofoil, price_reverse_holofoil, supertype, rarity, game, cmc, color_identity FROM card_cache WHERE id = ?`, [card_id]);
+  // A copy the user has (entry_id) is placed by everything the container may sort by,
+  // when it was added or whether it is a favorite included.
+  const copy = entry_id != null ? (await loadEntries([entry_id], req.user.id)).get(String(entry_id)) : null;
+  if (entry_id != null && !copy) return res.status(404).json({ error: 'Collection entry not found' });
+  const cardMetadata = copy || await db.get(`SELECT name, set_id, set_name, number, types, subtypes, price_trend, price_normal, price_holofoil, price_reverse_holofoil, supertype, rarity, game, cmc, color_identity FROM card_cache WHERE id = ?`, [card_id]);
   if (!cardMetadata) return res.status(404).json({ error: 'Card not found in cache' });
-  cardMetadata.printing = printing;
-  cardMetadata.language = language;
-  try { cardMetadata.types = JSON.parse(cardMetadata.types || '[]'); } catch { cardMetadata.types = []; }
+  if (!copy) {
+    cardMetadata.printing = printing;
+    cardMetadata.language = language;
+    try { cardMetadata.types = JSON.parse(cardMetadata.types || '[]'); } catch { cardMetadata.types = []; }
+  }
 
   if (!locationAcceptsCard(location, cardMetadata)) {
     return res.json({ rejected: true });
