@@ -45,6 +45,7 @@ export const CollectionTile = memo(function CollectionTile({ item, open, selecte
   return (
     <div
       className={`find-tile copy-tile${open ? ' is-open' : ''}${picked ? ' is-picked' : ''}`}
+      data-card={item.entry_id} data-open=""
       aria-current={open ? 'true' : undefined}
       role="button" tabIndex={0} aria-pressed={selectMode ? (picked && selectedCount < total ? 'mixed' : picked) : undefined}
       onClick={(e) => onActivate(item, e)} onKeyDown={onActivateKey((e) => onActivate(item, e))}
@@ -94,7 +95,7 @@ export const CollectionRow = memo(function CollectionRow({ item, open: isOpen, p
   const where = place.replace('\n', ', ');
   const open = { onClick: (e) => onActivate(item, e), onKeyDown: onActivateKey((e) => onActivate(item, e)), ...pressHandlers(item.entry_id) };
   return (
-    <tr className={selected ? 'on' : isOpen ? 'is-open' : undefined}>
+    <tr data-card={item.entry_id} className={selected ? 'on' : isOpen ? 'is-open' : undefined}>
       <td>
         <div className="copy-card">
           {selectMode && (
@@ -105,7 +106,7 @@ export const CollectionRow = memo(function CollectionRow({ item, open: isOpen, p
             {foilClass && <div className={foilClass} />}
           </div>
           <div>
-            <b role="button" tabIndex={0} {...open}>{name}</b>
+            <b role="button" tabIndex={0} data-open="" {...open}>{name}</b>
             <span>{item.set_name} · #{item.number}</span>
             <span className="copy-more">{finishes}, {kind}</span>
             <span className="copy-more">{where}</span>

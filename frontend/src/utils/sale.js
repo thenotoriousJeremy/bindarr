@@ -63,12 +63,26 @@ export function saleTotals(lines, total = null) {
   return { copies, proceeds: proceeds / 100, cost: cost / 100, gain: (proceeds - cost) / 100, unknownCost };
 }
 
+// How far ahead the copies with a price paid come out, and how many those are: lines as
+// above, each with its price. The others say nothing about it.
+export function gainOnPaid(lines) {
+  let gain = 0;
+  let copies = 0;
+  for (const line of lines) {
+    if (line.cost == null || line.cost === '' || line.price == null) continue;
+    const count = Number(line.copies) || 1;
+    copies += count;
+    gain += (cents(line.price) - cents(line.cost)) * count;
+  }
+  return { gain: gain / 100, copies };
+}
+
 // The request that records a sale (POST /api/transfers/external). `items` are the
 // copies sold as { type, id, quantity }; with `pricing` 'each', `prices` holds the
 // text typed for each, by `${type}:${id}`, and with 'total', `total` the one for the
 // sale. The buyer is a saved contact (contactId), else a name typed for the sale,
-// else nobody. Null while a price it needs is missing or not an amount.
-export function saleRequest({ items, pricing, total, prices = {}, contactId = null, buyerName = '', message = '' }) {
+// else nobody; `soldOn` the day it was made, when that was not today. Null while a price it needs is missing or not an amount.
+export function saleRequest({ items, pricing, total, prices = {}, contactId = null, buyerName = '', message = '', soldOn = '' }) {
   if (!items || items.length === 0) return null;
   const given = [];
   for (const item of items) {
@@ -91,6 +105,7 @@ export function saleRequest({ items, pricing, total, prices = {}, contactId = nu
   else if (name) body.contact_name = name;
   const note = String(message || '').trim();
   if (note) body.message = note;
+  if (soldOn) body.sold_on = soldOn;
   return body;
 }
 

@@ -3,7 +3,7 @@ import { useT } from '../../utils/i18n';
 
 const CTRL = /mac|iphone|ipad/i.test(navigator.platform || '') ? '⌘' : 'Ctrl';
 
-// Only the ones there are (utils/useShortcuts.js, finder/Finder.jsx, card/CardPanel.jsx). A list of several
+// Only the ones there are (utils/useShortcuts.js, utils/cardKeys.js, finder/Finder.jsx, card/CardPanel.jsx). A list of several
 // ways is an "or".
 const keysOf = (tabs) => [
   ['help.keysAnywhere', [
@@ -19,6 +19,13 @@ const keysOf = (tabs) => [
     ['help.keyPrintings', ['→']],
     ['help.keyOpen', ['Enter']],
     ['help.keyLeave', ['Esc']],
+  ]],
+  ['help.keysPage', [
+    ['help.keyMove', ['←', '↑', '↓', '→']],
+    ['help.keyOpen', ['Enter']],
+    ['help.keyPick', ['Space']],
+    ['help.keyCount', ['+'], ['−']],
+    ['help.keyTrash', ['Delete']],
   ]],
   ['help.keysCard', [
     ['help.keyStep', ['←'], ['→']],

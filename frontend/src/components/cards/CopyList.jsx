@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpDown, LayoutGrid, List, ListFilter, MousePointerClick, Table2, X } from 'lucide-react';
 import VirtualGrid from '../VirtualGrid';
 import CardPanel from '../card/CardPanel';
@@ -10,6 +10,7 @@ import CopyBar from './CopyBar';
 import CopyFilters from './CopyFilters';
 import { CollectionRow, CollectionTile } from './CopyTile';
 import { SORT_KEYS, copiesIn, describeCopies, filterCopies, filtersOn, inScope, sortCopies, stackOptionsOf } from '../../utils/cardsView';
+import { cardKeys, focusCard } from '../../utils/cardKeys';
 import { spareCopyIds, stackCollectionRows } from '../../utils/stackTiles';
 import { readColumns, sortRows } from '../../utils/collectionTable';
 import { compileCollectionFilter } from '../../utils/scryfallSyntax';
@@ -24,7 +25,9 @@ import { useFx } from '../../utils/useFx';
 import { useMediaQuery, usePhone } from '../../utils/useMediaQuery';
 import { useMultiSelect } from '../../utils/useMultiSelect';
 import { useStableCallback } from '../../utils/useStableCallback';
-import { historyUndo, undoToast } from '../../utils/undo';
+import { bulkResultText } from '../../utils/bulkResult';
+import { exportCopies } from '../../utils/exportCopies';
+import { historyUndo, undoFor, undoToast } from '../../utils/undo';
 import { isOffline } from '../../utils/offline';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
@@ -116,10 +119,10 @@ export default function CopyList({
     let ids = [item.entry_id];
     if (members.length > 1) {
       const every = window.confirm(t('stack.confirmDeleteAll', { count: members.length, name }));
-      if (!every && !window.confirm(t('collection.confirmDeleteCard', { name }))) return;
+      if (!every && !window.confirm(t('collection.confirmDeleteCard', { name }))) return false;
       if (every) ids = members;
     } else if (!window.confirm(t('collection.confirmDeleteCard', { name }))) {
-      return;
+      return false;
     }
     try {
       let data = {};
@@ -135,9 +138,11 @@ export default function CopyList({
       showToast(ids.length > 1 ? t('stack.deletedAll', { count: ids.length, name }) : t('collection.cardRemoved', { name }),
         undoToast(data?.trash_batch && { kind: 'trash', batch: data.trash_batch }, { showToast, t, onDone: refresh }));
       onUpdate();
+      return ids.length === members.length;
     } catch (err) {
       console.error(err);
       showToast(t(err.status ? 'collection.errDelete' : 'common.errBackend'));
+      return false;
     }
   };
 
@@ -190,6 +195,18 @@ export default function CopyList({
     }
   });
 
+  // Put somewhere else in the table, likewise.
+  const moveRow = useStableCallback(async (item, place) => {
+    try {
+      const { data } = await sendJson('/api/collection/bulk', 'POST', { entry_ids: idsOf(item), action: 'move', value: place });
+      showToast(bulkResultText(t, 'move', place, data), undoToast(undoFor('move', place, data), { showToast, t, onDone: refresh }));
+      refresh();
+    } catch (err) {
+      console.error(err);
+      showToast(apiErrorText(t, err.body, 'bulk.errAction'));
+    }
+  });
+
   // One identity each, so that a message, the filters opening or another tile chosen
   // re-renders no tile it does not change.
   const setCount = useStableCallback((item, quantity) => {
@@ -214,6 +231,42 @@ export default function CopyList({
     if (selectMode) toggleMany(idsOf(item), tiles.map(idsOf), event?.shiftKey);
     else open(item);
   });
+  // A box ticked in the table begins a selection, or adds to it.
+  const pick = useStableCallback((item, event) => {
+    if (!selectMode) { setFiltering(false); setOpened(null); setSelectMode(true); }
+    toggleMany(idsOf(item), tiles.map(idsOf), event?.shiftKey);
+  });
+  // Counted by key, a card can move (the newest first) and be drawn anew: the focus goes along.
+  const followed = useRef(null);
+  useEffect(() => {
+    if (followed.current == null || document.activeElement !== document.body) return;
+    const to = tiles.findIndex(item => idsOf(item).includes(followed.current));
+    followed.current = null;
+    if (to < 0) return;
+    if (!document.querySelector(`.cards-page [data-card="${tiles[to].entry_id}"]`)) gridRef.current?.scrollToIndex(to);
+    focusCard(tiles[to].entry_id);
+  }, [tiles]);
+  const countBy = (item, by) => {
+    if (selectMode) { step(item, by); return; }
+    if (item.grader && item.grader !== 'Raw') return; // a slab is one copy
+    followed.current = item.entry_id;
+    setCount(item, item.quantity + by);
+  };
+  const byKey = (e) => {
+    if (opened) return; // the panel has the arrows
+    const of = (act) => (id) => { const item = tiles.find(one => String(one.entry_id) === id); if (item) act(item); };
+    cardKeys(e, {
+      choose: of(pick),
+      more: of(item => countBy(item, 1)),
+      fewer: of(item => countBy(item, -1)),
+      trash: of((item) => {
+        if (selectMode) { if (selectedIds.size) picks.runBulk('delete', null, t('bulk.confirmDelete', { count: selectedIds.size })); return; }
+        const at = tiles.indexOf(item);
+        const next = tiles[at + 1] || tiles[at - 1];
+        remove(item, getCardDisplayName(item.name, item.language, item.printed_name)).then((gone) => { if (gone && next) focusCard(next.entry_id); });
+      }),
+    });
+  };
   // −/+ on a chosen stack: one copy fewer, or one more.
   const step = useStableCallback((item, delta) => {
     setSelectedIds(prev => {
@@ -330,6 +383,7 @@ export default function CopyList({
         <CopyBar picks={picks} rows={all} places={places} game={game} stamp={stamp} showToast={showToast} onChanged={() => { refresh(); reloadTags(); }} />
       )}
 
+      <div onKeyDownCapture={byKey}>
       {loading ? <div key="wait" className="spinner" /> : tiles.length === 0 ? (
         <div className="cards-none">
           {on > 0 ? (
@@ -340,8 +394,11 @@ export default function CopyList({
         <VirtualGrid ref={gridRef} items={tiles} renderItem={renderTile} className="card-grid" />
       ) : view.viewMode === 'table' ? (
         <CollectionTable
-          rows={tiles} columns={view.columns} onColumns={(next) => set({ columns: readColumns(next) })} sort={view.tableSort} onSort={sortTable}
-          selectMode={selectMode} selectedIds={selectedIds} onActivate={activate} onEdit={editRow} onQuantity={setRowQuantity} pressHandlers={pressHandlers} tagById={tagById}
+          gridRef={gridRef} rows={tiles} places={places} placeOf={placeOf} openId={openId} columns={view.columns} onColumns={(next) => set({ columns: readColumns(next) })} sort={view.tableSort} onSort={sortTable}
+          selectMode={selectMode} selectedIds={selectedIds} onActivate={activate} onPick={pick}
+          onPickAll={(all) => { if (!all) { exitSelectMode(); return; } if (!selectMode) { setFiltering(false); setOpened(null); setSelectMode(true); } pickToo(rows); }}
+          onEdit={editRow} onMove={moveRow} onQuantity={setRowQuantity} onExport={() => exportCopies(rows.map(item => item.entry_id), { showToast, t })}
+          pressHandlers={pressHandlers} tagById={tagById}
         />
       ) : (
         <div className="glass-panel cards-table copy-table">
@@ -359,6 +416,7 @@ export default function CopyList({
           </table>
         </div>
       )}
+      </div>
 
       </div>
       {opened && (

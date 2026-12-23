@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readAmount, saleRequest, saleTotals, signedAmount, splitTotal } from './sale.js';
+import { gainOnPaid, readAmount, saleRequest, saleTotals, signedAmount, splitTotal } from './sale.js';
 
 test('a typed amount is a number from 0 to a billion, to the cent, or nothing', () => {
   assert.equal(readAmount('12'), 12);
@@ -65,4 +65,15 @@ test('a gain reads with its sign', () => {
   assert.equal(signedAmount(15.5, format), '+$15.50');
   assert.equal(signedAmount(-3, format), '−$3.00');
   assert.equal(signedAmount(0, format), '$0.00');
+});
+
+test('how far ahead: only the copies with a price paid and a price got', () => {
+  assert.deepEqual(gainOnPaid([{ price: 5.41, cost: 4 }, { price: 4, cost: '3.10', copies: 2 }, { price: 2.59, cost: null }, { price: null, cost: 9 }]), { gain: 3.21, copies: 3 });
+  assert.deepEqual(gainOnPaid([]), { gain: 0, copies: 0 });
+});
+
+test('a sale made on another day says which', () => {
+  const sale = { items: [{ type: 'card', id: 1 }], pricing: 'total', total: '5' };
+  assert.equal(saleRequest({ ...sale, soldOn: '2026-12-20' }).sold_on, '2026-12-20');
+  assert.ok(!('sold_on' in saleRequest(sale)));
 });

@@ -18,6 +18,7 @@ import { useCardActions } from './finder/useCardActions';
 import { cardRow, copyToAdd, examplesFor, isPriceOn, lineOfName, lineTitle, nameRow, ownRow, resultsUrl, stackPlaceText, toggleFilter } from '../utils/finder';
 import { findParam, parseFindParam } from '../utils/routes';
 import { setTabParam, useTabParam } from '../utils/router';
+import { cardKeys } from '../utils/cardKeys';
 import { useCurrentGame, useLastGame } from '../utils/currentGame';
 import { useAdoptGame } from '../utils/useAdoptGame';
 import { gameLabel, isGameEnabled } from '../utils/games';
@@ -65,8 +66,8 @@ function Tile({ row, onOpen, picked, ...rest }) {
   const { game, chips } = rest;
   const price = priceOf(row, game, chips);
   return (
-    <li className={`find-tile${picked ? ' is-picked' : ''}`}>
-      <button type="button" className="find-tile-open" aria-pressed={picked} onClick={() => onOpen(row)}>
+    <li data-card={card.id} className={`find-tile${picked ? ' is-picked' : ''}`}>
+      <button type="button" data-open="" className="find-tile-open" aria-pressed={picked} onClick={() => onOpen(row)}>
         <CardImage card={card} alt="" loading="lazy" />
         <b>{displayName(card)}</b>
         <span className="find-tile-about">{card.set_name}</span>
@@ -80,8 +81,8 @@ function Tile({ row, onOpen, picked, ...rest }) {
 
 function Line({ row, words, phone, onOpen, picked, ...rest }) {
   return (
-    <li className="find-line">
-      <button type="button" className="find-line-open" aria-pressed={picked} onClick={() => onOpen(row)}><RowBody row={row} words={words} game={rest.game} chips={rest.chips} phone={phone} /></button>
+    <li data-card={row.card.id} className="find-line">
+      <button type="button" data-open="" className="find-line-open" aria-pressed={picked} onClick={() => onOpen(row)}><RowBody row={row} words={words} game={rest.game} chips={rest.chips} phone={phone} /></button>
       <Acts row={row} picked={picked} {...rest} />
     </li>
   );
@@ -92,8 +93,8 @@ function TableRow({ row, onOpen, picked, ...rest }) {
   const { card } = row;
   const price = priceOf(row, rest.game, rest.chips);
   return (
-    <tr>
-      <td><button type="button" className="finder-link" aria-pressed={picked} onClick={() => onOpen(row)}>{displayName(card)}</button></td>
+    <tr data-card={card.id}>
+      <td><button type="button" data-open="" className="finder-link" aria-pressed={picked} onClick={() => onOpen(row)}>{displayName(card)}</button></td>
       <td>{card.set_name}</td>
       <td>{card.number}</td>
       <td>{card.rarity}</td>
@@ -337,6 +338,8 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
     else if (row.entries.length) setOpened({ entries: row.entries });
     else setOpened({ card: { ...row.card, game }, start: (one) => copyToAdd(one, chips, game) });
   };
+  // Space begins picking with the card it is pressed on.
+  const keys = (e) => cardKeys(e, picked || !canPick ? {} : { choose: (id) => { const card = loaded.current.cards.get(id); if (card) pick(new Map([[id, card]])); } });
   const pickView = (v) => { setView(v); localStorage.setItem(VIEW_KEY, v); };
   const onLine = (line) => go({ q: line });
   const on = { line: onLine, retry: askAgain, scan: nav.scan };
@@ -418,11 +421,11 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
         {none ? (
           <Nothing answer={answer} offline={offline} game={game} scope={where} on={on} />
         ) : view === 'table' ? (
-          <div className="find-table"><table>
+          <div className="find-table" onKeyDownCapture={keys}><table>
             <thead><tr>{(answer?.byName ? NAME_COLUMNS : COLUMNS).map(c => <th key={c} scope="col">{t(`find.col.${c}`)}</th>)}</tr></thead>
             <tbody>{rows}</tbody>
           </table></div>
-        ) : <ul className={`find-results find-results--${view}`}>{rows}</ul>}
+        ) : <ul className={`find-results find-results--${view}`} onKeyDownCapture={keys}>{rows}</ul>}
         {more && <button ref={end} type="button" className="btn btn-secondary find-more" onClick={showMore}>{t('find.more')}</button>}
         {game === 'riftbound' && <RiotNotice />}
       </section>

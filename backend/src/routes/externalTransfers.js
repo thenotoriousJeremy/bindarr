@@ -43,6 +43,16 @@ function optionalText(value, label, maxLength) {
   return value.trim() || null;
 }
 
+// The day a sale was made, for one written down later. Null is now. Kept as noon UTC, which
+// is that same day nearly everywhere; tomorrow is allowed, as it is that already in the east.
+function readDay(value, label) {
+  if (value == null || value === '') return null;
+  const day = typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) ? new Date(`${value}T12:00:00Z`) : null;
+  if (!day || Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== value) throw T.invalid(`${label} must be a day, as YYYY-MM-DD`);
+  if (day.getTime() > Date.now() + 36 * 3600 * 1000) throw T.invalid(`${label} is in the future`);
+  return `${value} 12:00:00`;
+}
+
 const nameTaken = () => new T.TransferError(409, 'name_taken', 'A contact with that name already exists');
 
 // A member's contact names are unique, ignoring case (the unique index is on
@@ -252,7 +262,7 @@ async function splitOff(entryId, quantity, userId) {
 // `contactName` instead of contactId: that contact, made if there is none. `also` runs last
 // in the same transaction, with the new entries of the received cards in order.
 async function saveExternalTransaction(user, {
-  contactId, contactName = null, buyerName, type, message, givenItems, receivedItems, rawGiven, saleTotal, also = null,
+  contactId, contactName = null, buyerName, type, message, givenItems, receivedItems, rawGiven, saleTotal, completedAt = null, also = null,
 }) {
   if (!DEAL_TYPES.includes(type)) throw T.invalid(`transaction_type must be one of: ${DEAL_TYPES.join(', ')}`);
   if (type === 'trade' && (!givenItems.length || !receivedItems.length)) {
@@ -332,9 +342,9 @@ async function saveExternalTransaction(user, {
       : null;
     const transaction = await db.run(
       `INSERT INTO external_transactions
-         (user_id, contact_id, contact_name_snapshot, transaction_type, message, sale_total)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [user.id, contact.id, contact.name, type, message, saleTotalFetched]
+         (user_id, contact_id, contact_name_snapshot, transaction_type, message, sale_total, completed_at)
+       VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))`,
+      [user.id, contact.id, contact.name, type, message, saleTotalFetched, completedAt]
     );
     const transactionId = transaction.lastID;
 
@@ -568,6 +578,7 @@ router.get('/transfers/external/sales', T.tradeRoute('Failed to add up the sales
 // optional: contact_id names a saved contact, else contact_name (optional) is kept
 // as typed. It is priced by sale_price on every given item (each copy's price) or
 // by sale_total, split across the copies by what they are worth (readSalePricing).
+// sold_on ('YYYY-MM-DD') is the day it was made, if not today.
 router.post('/transfers/external', T.tradeRoute('Failed to record the outside deal', async (req, res) => {
   const type = req.body?.transaction_type;
   const contactId = type === 'sale' && !present(req.body?.contact_id)
@@ -588,6 +599,7 @@ router.post('/transfers/external', T.tradeRoute('Failed to record the outside de
     receivedItems,
     rawGiven: givenItems.length ? req.body.given_items : [],
     saleTotal: req.body?.sale_total,
+    completedAt: type === 'sale' ? readDay(req.body?.sold_on, 'sold_on') : null,
   });
   const [transaction] = await hydrateTransactions(
     await db.all(`${TRANSACTION_SELECT} WHERE id = ?`, [result.transactionId]),

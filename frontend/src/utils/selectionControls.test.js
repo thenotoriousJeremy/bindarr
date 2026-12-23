@@ -96,3 +96,20 @@ test('the Sealed tab paints Loading, not its empty state, before its first answe
   assert.match(html, />Loading</);
   assert.doesNotMatch(html, /No sealed products yet/);
 });
+
+test('the table prices one copy, and each cell and card can be reached by key', async () => {
+  const { default: CollectionTable } = await vite.ssrLoadModule('/src/components/CollectionTable.jsx');
+  const { DEFAULT_COLUMNS } = await vite.ssrLoadModule('/src/utils/collectionTable.js');
+  const row = { entry_id: 7, card_id: 'a', game: 'pokemon', name: 'Mew ex', set_name: '151', number: '151', printing: 'Holofoil', condition: 'Near Mint', language: 'English', quantity: 1, purchase_price: 5, price_trend: 4.22, price_currency: 'USD' };
+  const html = renderToString(h(CollectionTable, {
+    gridRef: { current: null }, rows: [row], places: [], placeOf: () => 'Main Binder', openId: null, columns: DEFAULT_COLUMNS, onColumns: noop, sort: {}, onSort: noop,
+    selectMode: false, selectedIds: new Set(), onActivate: noop, onPick: noop, onPickAll: noop, onEdit: noop, onMove: noop, onQuantity: noop, onExport: noop,
+    pressHandlers: () => ({}), tagById: new Map(),
+  }));
+  assert.match(html, /Prices are for one copy/);
+  assert.match(html, /<tr[^>]*data-card="7"/);
+  assert.match(html, /data-open=""[^>]*>Mew ex/);
+  for (const cell of ['finish', 'condition', 'container', 'paid']) assert.match(html, new RegExp(`data-cell="${cell}"`));
+  assert.match(html, /home-down">−/, 'a loss has its sign before the amount');
+  assert.doesNotMatch(html, /\$-/);
+});

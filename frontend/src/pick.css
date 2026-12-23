@@ -129,6 +129,11 @@
   }
 }
 
+/* What was done is said above it. (Its `bottom` is animated.) */
+:root:has(.tab-pane:not(.tab-pane-hidden) > .pick-bar) .toast {
+  margin-bottom: 4.5rem;
+}
+
 /* The last cards can be scrolled clear of it. */
 .tab-pane:has(> .pick-bar) {
   padding-bottom: 5rem;
@@ -437,4 +442,269 @@
 .pick-packs span {
   color: var(--text-secondary);
   font-size: 0.875rem;
+}
+
+/* ---------------------------------------------------------------- the table */
+
+.table-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.table-head p {
+  flex: 1 1 220px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+}
+
+.cell-table {
+  padding: 0;
+  overflow-x: auto;
+}
+
+.cell-table table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
+}
+
+.cell-table :is(th, td) {
+  height: 44px;
+  max-width: 11rem;
+  padding: 0 0.15rem;
+  overflow: hidden;
+  border-top: 1px solid var(--border-glass);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell-table thead th {
+  border-top: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.cell-table .cards-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell-table .table-pick {
+  width: 44px;
+  padding-left: 0.8rem;
+}
+
+.cell-table .table-pick input {
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+}
+
+.cell-table button {
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0 0.35rem;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cell-table td > span:first-child {
+  padding-inline: 0.35rem;
+}
+
+.cell-table thead button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-weight: 600;
+}
+
+.cell-table [data-cell] {
+  min-width: 2.5rem;
+}
+
+.cell-table [data-open] {
+  font-weight: 700;
+}
+
+.cell-table :is(.select-control, .input-control) {
+  width: 100%;
+  min-width: 4.5rem;
+  min-height: 34px;
+  padding: 0 0.4rem;
+  font-size: inherit;
+}
+
+.cell-table .cards-num .input-control {
+  text-align: right;
+}
+
+.cell-table tr:is(.on, .is-open) > * {
+  background: var(--surface-3);
+}
+
+.table-tag {
+  margin-right: 0.25rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .cell-table tbody button:hover {
+    border-color: var(--border-glass-hover);
+    background: var(--surface-1);
+  }
+}
+
+/* The name stays while the rest goes by under it. */
+@media (max-width: 768px) {
+  .cell-table .table-pick {
+    padding-left: 0.5rem;
+  }
+
+  .cell-table :is(thead th:nth-child(2), th[scope="row"]) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    max-width: 10rem;
+    background: var(--bg-secondary);
+  }
+}
+
+.table-columns-behind {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+}
+
+.table-columns {
+  position: fixed;
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+  min-width: 210px;
+  margin: 0;
+  padding: 0.6rem 1.1rem 0.8rem;
+  overflow-y: auto;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  color: var(--text-primary);
+}
+
+.table-columns legend {
+  float: left;
+  padding: 0.3rem 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- selling */
+
+.sale-who {
+  grid-template-columns: 3fr 2fr;
+}
+
+.sale-name {
+  grid-column: 1 / -1;
+}
+
+.sale-price {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.sale-price > .add-field {
+  flex: 0 1 190px;
+  margin-left: auto;
+}
+
+.sale-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.sale-mode .finder-chip {
+  min-height: 40px;
+  padding-inline: 1rem;
+  border-radius: 20px;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.sale-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sale-cards li {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--border-glass);
+}
+
+.sale-cards li:last-child {
+  border-bottom: 1px solid var(--border-glass);
+}
+
+.sale-cards img {
+  width: 34px;
+  border-radius: 3px;
+}
+
+.sale-cards li > div:not(.copy-money) {
+  flex: 1;
+  min-width: 0;
+}
+
+.sale-cards span {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+}
+
+.sale-cards .copy-money {
+  flex: 0 0 112px;
+  min-width: 0;
+}
+
+.sale-sum {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+}
+
+.sale-cards .copy-money .input-control {
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  .table-head > p {
+    flex: 1 0 100%;
+  }
 }

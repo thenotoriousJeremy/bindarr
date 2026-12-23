@@ -164,7 +164,11 @@ async function main() {
       contact_id: contact.id,
       given_items: [card(nearMint), card(played), card(proxy)],
       sale_total: 37,
+      sold_on: '2026-02-28',
     }), 201, 'a sale for a total')).transaction;
+    assert.strictEqual(s2.completed_at, '2026-02-28 12:00:00', 'written down later, for the day it was made');
+    assert.ok(s2.created_at > s2.completed_at);
+    assert.ok(Math.abs(Date.parse(`${s1.completed_at}Z`) - Date.now()) < 60000, 'with no day named it is now');
     assert.strictEqual(s2.contact_name, 'Card Shop', 'a saved contact is the buyer');
     assert.deepStrictEqual(salePricesOf(s2), [20, 17, 0], 'Near Mint $10, Lightly Played 85% of it, a proxy nothing');
     assert.strictEqual(s2.sale_total, 37);
@@ -251,6 +255,9 @@ async function main() {
       [{ given_items: [card(keep)], sale_total: 5, contact_id: theirContact.id }, 404, 'someone else\'s contact', 'not_found'],
       [{ given_items: [card(theirs)], sale_total: 5 }, 404, 'someone else\'s copy', 'not_found'],
       [{ given_items: [card(keep)], sale_total: 5, contact_id: 'abc' }, 400, 'a contact id that is not one', 'invalid'],
+      [{ given_items: [card(keep)], sale_total: 5, sold_on: '2026-02-30' }, 400, 'a day there is not', 'invalid'],
+      [{ given_items: [card(keep)], sale_total: 5, sold_on: 'yesterday' }, 400, 'a day in words', 'invalid'],
+      [{ given_items: [card(keep)], sale_total: 5, sold_on: '2999-01-01' }, 400, 'a day to come', 'invalid'],
     ];
     for (const [body, status, label, code] of refusals) await expect(sell(body), status, label, code);
     await expect(request(owner, 'POST', '/api/transfers/external', {

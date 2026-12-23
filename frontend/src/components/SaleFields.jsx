@@ -1,4 +1,3 @@
-import { useId } from 'react';
 import { useT } from '../utils/i18n';
 import { priceText } from '../utils/formatPrice';
 import { saleTotals, signedAmount } from '../utils/sale';
@@ -12,16 +11,9 @@ const MODES = [['total', 'sale.pricingTotal'], ['each', 'sale.pricingEach']];
 // One total split across the copies, or a price for each.
 export function SalePricingMode({ value, onChange, disabled = false }) {
   const { t } = useT();
-  const name = useId();
   return (
-    <div role="radiogroup" aria-label={t('sale.pricing')} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem 1rem' }}>
-      {MODES.map(([mode, key]) => (
-        <label key={mode} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', margin: 0, cursor: disabled ? 'default' : 'pointer', fontSize: '0.85rem', color: 'var(--text-primary)', textTransform: 'none', letterSpacing: 'normal', fontWeight: 500 }}>
-          <input type="radio" name={name} value={mode} checked={value === mode} disabled={disabled}
-            onChange={() => onChange(mode)} style={{ accentColor: 'var(--accent-red)' }} />
-          {t(key)}
-        </label>
-      ))}
+    <div role="group" aria-label={t('sale.pricing')} className="sale-mode">
+      {MODES.map(([mode, key]) => <button key={mode} type="button" className="finder-chip" aria-pressed={value === mode} disabled={disabled} onClick={() => onChange(mode)}>{t(key)}</button>)}
     </div>
   );
 }

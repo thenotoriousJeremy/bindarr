@@ -38,8 +38,8 @@ export default memo(function SetTile({ card, variants, phone, selecting, selecte
   const finishes = variants && card.variants.length > 0;
   const usual = usualFinish(card, card.game);
   return (
-    <li className={`find-tile set-tile${card.owned > 0 ? '' : ' is-missing'}${selected ? ' is-picked' : ''}`}>
-      <button type="button" className="find-tile-open" aria-pressed={selecting ? selected : undefined} onClick={() => onOpen(card)}>
+    <li data-card={card.id} className={`find-tile set-tile${card.owned > 0 ? '' : ' is-missing'}${selected ? ' is-picked' : ''}`}>
+      <button type="button" className="find-tile-open" data-open="" aria-pressed={selecting ? selected : undefined} onClick={() => onOpen(card)}>
         <CardImage card={card} alt="" loading="lazy" draggable={false} />
         {selecting && <PickBox on={selected} />}
         <b>{name}</b>

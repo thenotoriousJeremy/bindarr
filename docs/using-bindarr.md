@@ -108,11 +108,13 @@ Under them are its prices and what your copies gained, every printing with how m
 
 **Undo.** Every edit, bulk or single, can be undone from its toast. Undo puts each field back unless that copy has been changed again since. A card's history is under **More**.
 
-**Selling.** **Sell** (under **More** in an opened card, and in the bar when cards are selected) records a sale: the copies leave your collection, and the sale is kept under **Trades → Sales** with an optional buyer, what it fetched, what you had paid and the profit. Give one total, which is split across the copies by what each is worth, or a price for each. **Realized Gain** on Home is what your sales fetched less what the copies cost; a copy sold with no price paid counts in full. Undo, or restoring the copies from the trash, takes them back out of the sale.
+**Selling.** **Sell** (under **More** in an opened card, and in the bar when cards are selected) records a sale: the copies leave your collection, and the sale is kept under **Trades → Sales** with an optional buyer, the day, what it fetched, what you had paid and the profit. Give one price for all, which is shared out by what each copy is worth, or a price for each. The day is today unless you pick an earlier one. **Realized Gain** on Home is what your sales fetched less what the copies cost; a copy sold with no price paid counts in full. Undo, or restoring the copies from the trash, takes them back out of the sale.
 
 **Tags.** The **+** beside **Tags** at the side of Cards makes a tag, and is where tags are renamed, recoloured and deleted. Pressing a tag shows its cards. Tag cards from an opened card or with **Edit**. A tag can be shared: with sharing on (Settings), it gets a public link listing just those cards.
 
-**Views.** Gallery, list or **table**. The table has columns you choose, sorting by any column, and in-place editing of finish, condition, language, quantity and price paid. Cards remembers its filters, sort and view. With a filter on, **Save** gives it a name and a place at the side; saved views sync between your devices.
+**Views.** Gallery, list or **table**. In the table you press a cell to change it: finish, condition, container, quantity, price paid, notes. Press a heading to sort. **Columns** chooses what it shows, and **Export these** saves the cards you are looking at. Prices in it are for one copy. Cards remembers its filters, sort and view. With a filter on, **Save** gives it a name and a place at the side; saved views sync between your devices.
+
+**Keys.** On a page of cards the arrows go from card to card, Enter opens one and Space selects it. In your own cards `+` and `−` add or take away a copy, and Delete moves the card to the trash. `?` lists every key.
 
 **Finding cards.** Filters include tags, flags, price paid, gain, date added, in a deck or in none, and at least N copies. Sorts include condition, price paid and gain. The search box also takes search terms, in every game:
 

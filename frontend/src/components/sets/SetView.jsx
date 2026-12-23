@@ -18,6 +18,7 @@ import { usePhone } from '../../utils/useMediaQuery';
 import { useMissingValue } from '../../utils/useMissingValue';
 import { useShownTrigger } from '../../utils/useShownTrigger';
 import { useStableCallback } from '../../utils/useStableCallback';
+import { cardKeys } from '../../utils/cardKeys';
 import { useT } from '../../utils/i18n';
 import { useWishlist } from '../../utils/useWishlist';
 
@@ -177,7 +178,7 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
       {list.dialog}
 
       {shown.length === 0 && <p className="find-empty">{t('sets.noCardsShown')}</p>}
-      <ul className="set-cards">
+      <ul className="set-cards" onKeyDownCapture={(e) => cardKeys(e, selected ? {} : { choose: (id) => setSelected(new Set([id])) })}>
         {shown.map(card => (
           <SetTile key={card.id} card={card} variants={variants} phone={phone} selecting={!!selected} selected={!!selected?.has(card.id)}
             onOpen={open} onAdd={one.addOne} onRemove={one.removeOne} showToast={showToast} />

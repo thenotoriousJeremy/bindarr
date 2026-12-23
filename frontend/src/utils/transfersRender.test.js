@@ -244,7 +244,7 @@ test('the composer records a sale: to a contact, a typed name or nobody, never a
 
   const unpriced = render(TransferComposer, { ...props, composer: { ...composer, state: { ...state, salePricing: 'total', salePrices: {} } } });
   assert.match(unpriced, /Sale total/);
-  assert.match(unpriced, /Enter a total, or a price for every copy\./);
+  assert.match(unpriced, /Enter one price for all, or a price for each\./);
   assert.match(submit(unpriced), /disabled=""/);
 
   const toGary = render(TransferComposer, { ...props, composer: { ...composer, state: { ...state, recipient: 'contact:4' } } });

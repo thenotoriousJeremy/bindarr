@@ -4,20 +4,20 @@
 
 const CONDITION_RANK = { 'Near Mint': 0, 'Lightly Played': 1, 'Moderately Played': 2, 'Heavily Played': 3, 'Damaged': 4 };
 
-// What a row is worth and cost in all: a stack's totals, or one copy's own.
-export function rowValue(row) {
-  if (row.stack) return row.stack.value;
-  return (Number(row.price_trend) || 0) * (Number(row.quantity) || 1);
+const count = (row) => Number(row.quantity) || 1;
+
+// What one copy of a row is worth, and was paid, and the difference: of a stack, what its
+// copies come to on average. Copies with no price paid are left out of the last two (null
+// when none has one), so a card never shows its whole worth as a gain.
+export const eachValue = (row) => (row.stack ? row.stack.value / count(row) : Number(row.price_trend) || 0);
+export function eachPaid(row) {
+  if (row.stack) return row.stack.pricedPaid > 0 ? row.stack.paid / row.stack.pricedPaid : null;
+  return Number(row.purchase_price) > 0 ? Number(row.purchase_price) : null;
 }
-export function rowPaid(row) {
-  if (row.stack) return row.stack.paid;
-  return (Number(row.purchase_price) || 0) * (Number(row.quantity) || 1);
-}
-// Value less cost, for rows where a price paid is known; null otherwise, so a
-// card never shows its whole value as "gain" just because nothing was entered.
-export function rowGain(row) {
-  const known = row.stack ? row.stack.pricedPaid > 0 : Number(row.purchase_price) > 0;
-  return known ? rowValue(row) - rowPaid(row) : null;
+export function eachGain(row) {
+  const paid = eachPaid(row);
+  if (paid == null) return null;
+  return (row.stack ? row.stack.pricedValue / row.stack.pricedPaid : eachValue(row)) - paid;
 }
 
 const numberSort = (v) => {
@@ -25,30 +25,33 @@ const numberSort = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 
-// key -> { label (translation key), sort(row) -> comparable, numeric, align }
+// key -> { label (translation key), short (the heading, where shorter), sort(row) -> comparable,
+// align }, in the order they are drawn.
 export const COLUMNS = {
-  card: { label: 'table.card', sort: r => String(r.name || '').toLowerCase() },
+  card: { label: 'table.name', sort: r => String(r.name || '').toLowerCase() },
   set: { label: 'table.set', sort: r => String(r.set_name || '').toLowerCase() },
-  number: { label: 'table.number', sort: r => numberSort(r.number), numeric: true },
+  number: { label: 'table.number', short: 'table.no', sort: r => numberSort(r.number) },
+  finish: { label: 'table.finish', sort: r => String(r.printing || '') },
+  condition: { label: 'card.condition', short: 'table.cond', sort: r => CONDITION_RANK[r.condition] ?? 9 },
+  container: { label: 'table.where', sort: r => String(r.location_name || '').toLowerCase() },
+  qty: { label: 'table.quantity', short: 'table.qty', sort: count, align: 'right' },
+  paid: { label: 'table.paid', sort: eachPaid, align: 'right' },
+  value: { label: 'bulkEdit.worth', sort: eachValue, align: 'right' },
+  gain: { label: 'table.gain', sort: eachGain, align: 'right' },
   rarity: { label: 'table.rarity', sort: r => String(r.rarity || '').toLowerCase() },
-  finish: { label: 'card.printing', sort: r => String(r.printing || '') },
-  condition: { label: 'card.condition', sort: r => CONDITION_RANK[r.condition] ?? 9 },
   language: { label: 'card.language', sort: r => String(r.language || '') },
-  qty: { label: 'table.qty', sort: r => Number(r.quantity) || 1, numeric: true, align: 'right' },
-  value: { label: 'table.value', sort: r => rowValue(r), numeric: true, align: 'right' },
-  paid: { label: 'table.paid', sort: r => rowPaid(r), numeric: true, align: 'right' },
-  gain: { label: 'table.gain', sort: r => rowGain(r), numeric: true, align: 'right' },
-  container: { label: 'table.container', sort: r => String(r.location_name || '').toLowerCase() },
   added: { label: 'inspector.dateAdded', sort: r => String(r.added_at || '') },
   tags: { label: 'tags.title', sort: r => (Array.isArray(r.tag_names) ? r.tag_names.join(',').toLowerCase() : '') },
+  notes: { label: 'table.notes', sort: r => String(r.notes || '').toLowerCase() },
 };
 export const COLUMN_KEYS = Object.keys(COLUMNS);
-export const DEFAULT_COLUMNS = ['card', 'set', 'number', 'finish', 'condition', 'qty', 'value', 'paid', 'gain', 'container'];
+export const DEFAULT_COLUMNS = ['card', 'set', 'number', 'finish', 'condition', 'container', 'qty', 'paid', 'value', 'gain'];
 
-// The columns a saved list names, known ones only, the card always first.
+// The columns a saved list names: known ones only, the card always there, in the order above.
 export function readColumns(list) {
-  const known = (Array.isArray(list) ? list : []).filter(k => COLUMNS[k] && k !== 'card');
-  return known.length ? ['card', ...new Set(known)] : DEFAULT_COLUMNS;
+  const named = new Set(Array.isArray(list) ? list : []);
+  const known = COLUMN_KEYS.filter(key => key !== 'card' && named.has(key));
+  return known.length ? ['card', ...known] : DEFAULT_COLUMNS;
 }
 
 // Rows sorted by one column; a row with no value for it goes last either way.
