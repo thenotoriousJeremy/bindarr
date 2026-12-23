@@ -1,10 +1,13 @@
 // The bulk actions that link copies to the sealed unit they were pulled from, the
 // "link cards" step of sealed product tracking. The checks, the link and the cost
-// allocation it causes are one transaction.
+// allocation it causes are one transaction, recorded as one history batch: spreading
+// the unit's price replaces what was paid for every card in it, the ones linked
+// earlier too, so an Undo has to be able to put all of it back.
 const db = require('../../db');
 const { allocateSealedUnitCost } = require('../../utils/sealedCostAllocation');
 const { unitCardProgress } = require('../../utils/sealedContents');
 const { getOwnedUnit } = require('../../utils/sealedOwnership');
+const { recordEvents, diff, newBatchId } = require('../../utils/collectionHistory');
 const { Refusal } = require('../../utils/route');
 const { conflictingSealedLinks, chunks, holes } = require('./shared');
 const { readTargetId, selectOwned, updateOwned } = require('./bulkRows');
@@ -65,10 +68,42 @@ async function linkCopies(ids, userId, unitId) {
   return rows;
 }
 
+// What linking can change: the link and price of the copies selected or already in
+// the unit, and what the boxes opened out of it cost.
+async function snapshot(ids, userId, unitId) {
+  const columns = `SELECT c.id, c.card_id, c.sealed_unit_id, c.purchase_price FROM collection c`;
+  const copies = await selectOwned(`${columns} WHERE c.id IN (%IDS%) AND c.user_id = ?`, ids, userId);
+  const boxes = [];
+  if (unitId) {
+    copies.push(...await db.all(`${columns} WHERE c.sealed_unit_id = ? AND c.user_id = ?`, [unitId, userId]));
+    boxes.push(...await db.all(`SELECT id, unit_price FROM sealed_purchases WHERE source_unit_id = ? AND user_id = ?`, [unitId, userId]));
+  }
+  return { copies: new Map(copies.map(c => [c.id, c])), boxes: new Map(boxes.map(b => [b.id, b.unit_price])) };
+}
+
+// Run `write`, and record what it changed. Resolves its answer with the batch to undo.
+async function recorded(ids, userId, unitId, write) {
+  const before = await snapshot(ids, userId, unitId);
+  const answer = await write();
+  const after = await snapshot(ids, userId, unitId);
+  const changes = new Map([...before.copies].map(([id, copy]) => [id, diff(copy, after.copies.get(id), ['sealed_unit_id', 'purchase_price'])]));
+  const prices = Object.entries(diff(Object.fromEntries(before.boxes), Object.fromEntries(after.boxes)));
+  // The history is the copies', so the boxes' prices go with one of them.
+  if (prices.length && changes.size) {
+    const [first] = [...changes.entries()].find(([, change]) => Object.keys(change).length) || [...changes.entries()][0];
+    changes.get(first).sealed_prices = Object.fromEntries(prices);
+  }
+  const events = [...changes].filter(([, change]) => Object.keys(change).length)
+    .map(([id, change]) => ({ entry_id: id, card_id: before.copies.get(id).card_id, event: 'edited', changes: change }));
+  const batchId = newBatchId();
+  await recordEvents(userId, events, { batchId });
+  return { ...answer, history_batch: events.length ? batchId : null };
+}
+
 // Link, or unlink with value null, at the price the unit was bought for.
 async function setSealedUnit(ids, value, user) {
   const unitId = readTargetId(value, 'Invalid sealed unit');
-  return db.withTransaction(async () => {
+  return db.withTransaction(() => recorded(ids, user.id, unitId, async () => {
     if (!unitId) {
       const changes = await updateOwned('sealed_unit_id = ?', [null], ids, user.id);
       return { message: `Linked ${changes} card(s) to the sealed unit`, affected: changes };
@@ -80,7 +115,7 @@ async function setSealedUnit(ids, value, user) {
       if (allocation.componentCount === 0) throw new Refusal(400, 'No cards or recipe components are linked to this sealed unit');
     }
     return { message: `Linked ${copiesIn(rows)} card copy/copies; allocated $${Number(unit.unit_price || 0).toFixed(2)} across the opened pack`, affected: rows.length };
-  });
+  }));
 }
 
 // Link and spread a total the request names across the unit's contents.
@@ -89,12 +124,12 @@ async function linkSealedUnit(ids, value, user) {
   const total = Number(value && value.total);
   const method = value && value.method === 'equal' ? 'equal' : 'weighted';
   if (!unitId || !(total >= 0)) throw new Refusal(400, 'Invalid sealed unit or total');
-  return db.withTransaction(async () => {
+  return db.withTransaction(() => recorded(ids, user.id, unitId, async () => {
     await ownedUnit(user.id, unitId);
     const rows = await linkCopies(ids, user.id, unitId);
     const allocation = await allocateSealedUnitCost(unitId, user.id, total, method);
     return { message: `Linked ${allocation.cardCount} card copy/copies; allocated $${total.toFixed(2)} across ${allocation.componentCount} cards and sealed components`, affected: rows.length };
-  });
+  }));
 }
 
 module.exports = { setSealedUnit, linkSealedUnit };
