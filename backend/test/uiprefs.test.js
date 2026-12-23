@@ -59,6 +59,16 @@ async function main() {
 
   assert.strictEqual(await me(alice), null, 'never chosen');
 
+  // The look: a whole choice, of looks there are.
+  const look = { mode: 'game', plain: 'device', one: 'lcars', games: { mtg: 'dark' } };
+  assert.strictEqual((await save(alice, { look })).status, 200);
+  assert.deepStrictEqual((await me(alice)).look, look);
+  for (const bad of ['dark', { mode: 'x' }, { ...look, one: 'nope' }, { ...look, plain: 'grey' }, { ...look, games: { mtg: 'nope' } }, { ...look, games: { chess: 'dark' } }]) {
+    assert.strictEqual((await save(alice, { look: bad })).status, 400, JSON.stringify(bad));
+  }
+  await save(alice, null);
+  assert.strictEqual(await me(alice), null, 'reset');
+
   // Merged per key: saving one setting keeps the others.
   let r = await save(alice, { hidden_games: ['mtg', 'mtg'], shown_games: ['onepiece', 'riftbound'], default_game: 'onepiece' });
   assert.strictEqual(r.status, 200, JSON.stringify(r.json));
@@ -94,6 +104,18 @@ async function main() {
   assert.strictEqual((await db.get(`SELECT share_enabled FROM users WHERE username = 'alice'`)).share_enabled, 0, 'a refused save writes nothing');
   assert.deepStrictEqual(await me(alice), saved);
   console.log('PASS: bad ui_prefs are refused whole');
+
+  // The tabs turned off, by the menu's own names; Home and Cards are not among them.
+  r = await save(alice, { hidden_tabs: ['notes', 'sealed', 'notes'] });
+  assert.deepStrictEqual(r.json.user.ui_prefs, { ...saved, hidden_tabs: ['notes', 'sealed'] });
+  for (const hidden_tabs of [['collection'], ['dashboard'], ['pokemon'], 'notes', [1]]) assert.strictEqual((await save(alice, { hidden_tabs })).status, 400, JSON.stringify(hidden_tabs));
+  assert.deepStrictEqual((await save(alice, { hidden_tabs: [] })).json.user.ui_prefs.hidden_tabs, [], 'none turned off is a choice too');
+  await save(alice, { hidden_tabs: null });
+  // A name this build does not know (a newer one's) is left out when read.
+  await db.run(`UPDATE users SET ui_prefs = ? WHERE username = 'bob'`, [JSON.stringify({ hidden_tabs: ['notes', 'chess'], hidden_games: ['mtg', 'chess'], currency: 'EUR' })]);
+  assert.deepStrictEqual(await me(bob), { hidden_games: ['mtg'], hidden_tabs: ['notes'], currency: 'EUR' });
+  await save(bob, null);
+  console.log('PASS: the tabs left off the menu');
 
   assert.strictEqual(await me(bob), null, 'one member\'s choices are not another\'s');
   await save(bob, { currency: 'JPY' });

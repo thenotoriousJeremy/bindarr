@@ -25,7 +25,7 @@ export function useTags({ deps = [] } = {}) {
     }
   }, [refetch]);
 
-  return { tags, byId, create, reload: refetch, error };
+  return { tags, byId, loaded: !!data, create, reload: refetch, error };
 }
 
 // A tag's chip colours: its own colour as the background, and dark or light text

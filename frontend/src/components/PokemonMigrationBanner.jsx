@@ -1,22 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, RefreshCw, ArrowRight, Undo2 } from 'lucide-react';
 import { useT } from '../utils/i18n';
+import { failureText } from '../utils/apiError';
+import { fetchJson, sendJson } from '../utils/request';
 
 // pokemontcg.io stops serving on 1 March 2027, and every card an install collected
 // from it is keyed by its ids. This is the admin's way off them: a dry run that
 // says what would move and what cannot, a confirmed migrate, and an undo. The
 // backend (pokemonMigration.js) does the work; this only reports and asks.
+// From that date Bindarr has switched provider by itself (pokemontcgShutdown.js),
+// and people whose cards still have the old numbers are told what that means.
 const API = '/api/admin/pokemon-migration';
+const DISMISSED = 'bindarr_pokemontcg_notice_dismissed';
 const POLL_MS = 1500;
 const PANEL = { borderLeft: '3px solid var(--accent-yellow)', display: 'flex', flexDirection: 'column', gap: '0.85rem' };
 const HINT = { color: 'var(--text-secondary)', fontSize: '0.8rem', margin: 0, lineHeight: 1.45 };
 const ROW = { display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' };
 const BTN = { display: 'flex', alignItems: 'center', gap: '0.4rem', height: '34px' };
-const STAT = { background: 'rgba(0, 0, 0, 0.18)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-sm)', padding: '0.5rem 0.75rem', minWidth: '9rem' };
+const STAT = { background: 'var(--surface-2)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-sm)', padding: '0.5rem 0.75rem', minWidth: '9rem' };
 
 const providerName = (t, p) => t(`migration.provider.${p}`);
 
-// Same check CardArtEditor uses: advisory only, the endpoints enforce admin.
+// The closing day in the reader's language. It is a day, not a moment: in local
+// time it would be 28 February west of Greenwich.
+const closingDay = (status, locale) => new Date(`${status.sunset}T00:00:00Z`).toLocaleDateString(locale, { dateStyle: 'long', timeZone: 'UTC' });
+
+// Same check useCardArt uses: advisory only, the endpoints enforce admin.
 function isAdmin() {
   try {
     return JSON.parse(localStorage.getItem('bindarr_user') || 'null')?.role === 'admin';
@@ -25,22 +34,18 @@ function isAdmin() {
   }
 }
 
-async function readJson(res) {
-  return res.json().catch(() => ({}));
-}
-
 function useMigrationStatus(enabled) {
   const [status, setStatus] = useState(null);
+  const [unavailable, setUnavailable] = useState(false); // no admin routes (the phone)
   const live = useRef(true);
   const load = useCallback(async () => {
     if (!enabled) return null;
     try {
-      const res = await fetch(`${API}/status`);
-      if (!res.ok) return null;
-      const data = await res.json();
+      const { data } = await fetchJson(`${API}/status`);
       if (live.current) setStatus(data);
       return data;
-    } catch {
+    } catch (err) {
+      if (err.status === 501 && live.current) setUnavailable(true);
       return null;
     }
   }, [enabled]);
@@ -49,26 +54,69 @@ function useMigrationStatus(enabled) {
     load();
     return () => { live.current = false; };
   }, [load]);
-  return [status, load];
+  return [status, load, unavailable];
 }
 
-// Dashboard: one line for admins while ids are left, pointing at Admin.
-export function PokemonMigrationNotice({ onNavigate }) {
-  const { t } = useT();
-  const [status] = useMigrationStatus(isAdmin());
-  if (!status || !status.pending || status.pending.ids === 0) return null;
+function NoticeLine({ children, action }) {
   return (
     <div className="glass-panel" style={{ ...PANEL, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: '1rem', padding: '0.85rem 1.1rem' }}>
-      <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)', flex: '1 1 16rem' }}>
         <AlertTriangle size={16} style={{ color: 'var(--accent-yellow)', flexShrink: 0 }} />
-        {t('migration.notice', { count: status.pending.ids, date: status.sunset, days: status.days_left })}
+        <span>{children}</span>
       </span>
-      {onNavigate && (
-        <button type="button" className="btn btn-secondary btn-sm" style={BTN} onClick={() => onNavigate('admin')}>
-          {t('migration.review')} <ArrowRight size={14} />
-        </button>
-      )}
+      {action}
     </div>
+  );
+}
+
+// For someone who cannot renumber (a member, or the phone app, which has no admin
+// routes): only once pokemontcg.io has closed, and only with such cards of their own.
+function OwnCardsNotice({ member }) {
+  const { t } = useT();
+  const [notice, setNotice] = useState(null);
+  const [dismissed, setDismissed] = useState(() => {
+    try { return localStorage.getItem(DISMISSED) === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    if (dismissed) return undefined;
+    let live = true;
+    fetchJson('/api/settings/pokemontcg-notice')
+      .then(({ data }) => { if (live) setNotice(data); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [dismissed]);
+  if (dismissed || !notice?.closed || !notice.cards) return null;
+  const dismiss = () => {
+    try { localStorage.setItem(DISMISSED, '1'); } catch { /* private window: hidden until reload */ }
+    setDismissed(true);
+  };
+  return (
+    <NoticeLine action={<button type="button" className="btn btn-secondary btn-sm" style={BTN} onClick={dismiss}>{t('migration.dismiss')}</button>}>
+      {t(member ? 'migration.memberNotice' : 'migration.deviceNotice', { count: notice.cards })}
+      {notice.unpriced > 0 && ` ${t('migration.unpriced', { count: notice.unpriced })}`}
+    </NoticeLine>
+  );
+}
+
+// Home: one line while ids are left. Admins are pointed at Admin.
+export function PokemonMigrationNotice({ onNavigate }) {
+  const { t, locale } = useT();
+  const admin = isAdmin();
+  const [status, , unavailable] = useMigrationStatus(admin);
+  if (!admin) return <OwnCardsNotice member />;
+  if (unavailable) return <OwnCardsNotice />;
+  if (!status || !status.pending || status.pending.ids === 0) return null;
+  return (
+    <NoticeLine action={onNavigate && (
+      <button type="button" className="btn btn-secondary btn-sm" style={BTN} onClick={() => onNavigate('admin')}>
+        {t('migration.review')} <ArrowRight size={14} />
+      </button>
+    )}
+    >
+      {status.closed
+        ? t('migration.noticeClosed', { count: status.pending.ids })
+        : t('migration.notice', { count: status.pending.ids, date: closingDay(status, locale) })}
+    </NoticeLine>
   );
 }
 
@@ -151,66 +199,51 @@ export default function PokemonMigrationBanner({ showToast, onProviderChanged })
   const preview = async () => {
     setBusy('preview');
     try {
-      const res = await fetch(`${API}/preview`);
-      const data = await readJson(res);
-      if (res.ok) { setReport(data); setResult(null); }
-      else showToast(data.error || t('migration.errPreview'));
-    } catch {
-      showToast(t('migration.errPreview'));
+      const { data } = await fetchJson(`${API}/preview`);
+      setReport(data);
+      setResult(null);
+    } catch (err) {
+      showToast(failureText(t, err, 'migration.errPreview'), { error: true });
     } finally {
       setBusy(null);
     }
   };
 
   const apply = async () => {
-    const target = providerName(t, report.target_provider);
-    if (!window.confirm(t('migration.confirm', { count: report.counts.migratable, target }))) return;
     setBusy('apply');
     try {
-      const res = await fetch(`${API}/apply`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan_id: report.plan_id }),
-      });
-      const data = await readJson(res);
-      if (!res.ok) {
-        showToast(data.error || t('migration.errApply'));
-        return;
-      }
+      const { data } = await sendJson(`${API}/apply`, 'POST', { plan_id: report.plan_id });
       setResult(data);
       setReport(null);
-      if (data.run) showToast(t('migration.done', { count: data.run.summary?.ids || 0, file: data.run.backup_file || '' }));
+      if (data.run) showToast(t('migration.done', { count: data.run.summary?.ids || 0, file: data.run.backup_file || '' }), { onAction: () => revert(data.run) });
       await reload();
       onProviderChanged?.();
-    } catch {
-      showToast(t('migration.errApply'));
+    } catch (err) {
+      showToast(failureText(t, err, 'migration.errApply'), { error: true });
     } finally {
       setBusy(null);
     }
   };
 
   const revert = async (run) => {
-    if (!window.confirm(t('migration.confirmUndo', { date: new Date(`${run.applied_at}Z`).toLocaleString(locale) }))) return;
     setBusy('revert');
     try {
-      const res = await fetch(`${API}/revert`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ run_id: run.id }),
-      });
-      const data = await readJson(res);
-      if (!res.ok) showToast(data.error || t('migration.errUndo'));
-      else showToast(t('migration.undone'));
-      setResult(null);
-      setReport(null);
-      await reload();
-      onProviderChanged?.();
-    } catch {
-      showToast(t('migration.errUndo'));
-    } finally {
-      setBusy(null);
+      await sendJson(`${API}/revert`, 'POST', { run_id: run.id });
+      showToast(t('migration.undone'));
+    } catch (err) {
+      showToast(failureText(t, err, 'migration.errUndo'), { error: true });
     }
+    // Refused or not, the report on screen is about cards that may have moved.
+    setResult(null);
+    setReport(null);
+    await reload();
+    onProviderChanged?.();
+    setBusy(null);
   };
 
-  if (!status) return null;
+  if (!status?.pending) return null; // the demo has no answer to this
   const lastRun = (status.runs || []).find(r => !r.reverted_at) || null;
-  if (!status.pending.ids && !following && !lastRun && !report) return null;
+  if (!status.pending.ids && !following && !lastRun && !report && !status.switched_recently) return null;
   const target = providerName(t, status.target_provider);
   const follow = status.follow_up;
 
@@ -218,13 +251,24 @@ export default function PokemonMigrationBanner({ showToast, onProviderChanged })
     <div className="glass-panel" style={PANEL}>
       <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
         <AlertTriangle size={18} style={{ color: 'var(--accent-yellow)' }} />
-        {t('migration.title', { date: status.sunset })}
-        <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent-yellow)' }}>{t('migration.daysLeft', { count: status.days_left })}</span>
+        {status.closed ? t('migration.titleClosed') : t('migration.title', { date: closingDay(status, locale) })}
+        {!status.closed && <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent-yellow)' }}>{t('migration.daysLeft', { count: status.days_left })}</span>}
       </h3>
+
+      {status.switched_at && <p style={HINT}>{t('migration.autoSwitched', { date: new Date(status.switched_at).toLocaleDateString(locale) })}</p>}
 
       {status.pending.ids > 0 ? (
         <>
-          <p style={HINT}>{t('migration.pending', { ids: status.pending.ids, rows: status.pending.collection_rows, users: status.pending.users })}</p>
+          <p style={HINT}>{t(status.closed ? 'migration.pendingAfter' : 'migration.pendingBefore', { ids: status.pending.ids, rows: status.pending.collection_rows, users: status.pending.users })}</p>
+          {status.closed ? (
+            <>
+              <p style={HINT}>
+                {t('migration.stillWorks')}
+                {status.pending.unpriced > 0 && ` ${t('migration.unpriced', { count: status.pending.unpriced })}`}
+              </p>
+              <p style={HINT}>{t('migration.brings')}</p>
+            </>
+          ) : status.configured_provider === 'pokemontcg' && <p style={HINT}>{t('migration.willSwitch', { date: closingDay(status, locale) })}</p>}
           <p style={HINT}>{t('migration.explain', { target })}</p>
           {status.configured_provider !== status.target_provider && <p style={HINT}>{t('migration.switchesProvider', { target })}</p>}
         </>

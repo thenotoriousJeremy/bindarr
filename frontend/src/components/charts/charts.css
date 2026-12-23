@@ -1,0 +1,57 @@
+/* Our own charts (ChartFrame.jsx and the shapes drawn in it). Colours and fonts
+   are the theme's variables, so a new theme reaches them. */
+.chart {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: var(--radius-sm);
+  /* A sideways drag reads values; up and down still scrolls the page. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.chart:focus { outline: none; }
+.chart:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
+
+/* Out of the flow, so the drawing never changes the size it is drawn to. */
+.chart-svg { position: absolute; inset: 0; display: block; overflow: visible; }
+.chart-svg text { fill: var(--text-secondary); font-family: inherit; font-size: 12px; }
+.chart-grid { stroke: var(--border-glass); stroke-width: 1; }
+.chart-cursor { stroke: var(--text-muted); stroke-width: 1; }
+.chart-dot { stroke: var(--bg-secondary); stroke-width: 2; }
+
+.chart-tip {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 100%;
+  padding: 6px 10px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+  color: var(--text-strong);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.chart-tip-title { color: var(--text-secondary); font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; }
+
+/* A donut and the names of its slices under it. */
+.chart-with-legend { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; height: 100%; }
+.chart-with-legend > .chart { flex: 1; }
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+.chart-legend li { display: inline-flex; align-items: center; gap: 0.35rem; }
+.chart-swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; }

@@ -20,13 +20,14 @@ function DividerChips({ cats }) {
   ));
 }
 
-function OverviewTile({ card, slot, selected, onCardClick, starts = EMPTY }) {
+function OverviewTile({ card, slot, selected, onCardClick, opacity, starts = EMPTY }) {
   const { t } = useT();
   const name = displayName(card);
   return (
     <button
       type="button"
       className={`container-overview-tile ${selected ? 'selected' : ''}`}
+      style={{ opacity: selected ? Math.max(opacity, 0.55) : opacity }}
       onClick={() => onCardClick(card)}
       aria-label={name}
       title={t('loc.overviewCardTitle', { name, slot })}
@@ -43,7 +44,7 @@ function OverviewTile({ card, slot, selected, onCardClick, starts = EMPTY }) {
 }
 
 // A box row: its cards in coverflow order, split at the dividers.
-function RowCards({ cards, sortOrder, setsList, tileMin, selectedIds, onCardClick }) {
+function RowCards({ cards, sortOrder, setsList, tileMin, selectedIds, onCardClick, fade }) {
   const { t } = useT();
   const groups = useMemo(() => groupByDividers(cards, sortOrder, setsList), [cards, sortOrder, setsList]);
   return groups.map(group => (
@@ -60,6 +61,7 @@ function RowCards({ cards, sortOrder, setsList, tileMin, selectedIds, onCardClic
             key={card.entry_id}
             card={card}
             slot={group.start + i + 1}
+            opacity={fade(card)}
             selected={!!selectedIds?.has(card.entry_id)}
             onCardClick={onCardClick}
           />
@@ -71,7 +73,7 @@ function RowCards({ cards, sortOrder, setsList, tileMin, selectedIds, onCardClic
 
 // A binder page: its pockets, empty ones included, with a label where a divider
 // starts — the page as it sits in the binder, at overview size.
-function PagePockets({ compartment, cards, location, setsList, tileMin, selectedIds, onCardClick }) {
+function PagePockets({ compartment, cards, location, setsList, tileMin, selectedIds, onCardClick, fade }) {
   const cols = resolvePageColumns(compartment.capacity, location.page_columns);
   const pockets = useMemo(
     () => layoutPockets(cards, compartment.capacity, !!location.allow_stacking),
@@ -85,6 +87,7 @@ function PagePockets({ compartment, cards, location, setsList, tileMin, selected
           key={card.entry_id || `pocket-${i}`}
           card={card}
           slot={i + 1}
+          opacity={fade(card)}
           starts={starts[i]}
           selected={!!selectedIds?.has(card.entry_id)}
           onCardClick={onCardClick}
@@ -108,6 +111,8 @@ export default function ContainerOverview({
   onCardClick,
   // Switch back to the coverflow or page view at this row or page.
   onOpenCompartment,
+  // How much of a card shows, 0 to 1 (CompartmentView).
+  fade = () => 1,
 }) {
   const { t } = useT();
   const isBinder = isBinderType(location.type);
@@ -134,11 +139,11 @@ export default function ContainerOverview({
               </button>
             </div>
             {isBinder ? (
-              <PagePockets compartment={c} cards={cards} location={location} setsList={setsList} tileMin={tileMin} selectedIds={selectedIds} onCardClick={onCardClick} />
+              <PagePockets compartment={c} cards={cards} location={location} setsList={setsList} tileMin={tileMin} selectedIds={selectedIds} onCardClick={onCardClick} fade={fade} />
             ) : cards.length === 0 ? (
               <p className="container-overview-none">{t('compartment.emptyRow')}</p>
             ) : (
-              <RowCards cards={cards} sortOrder={location.sort_order} setsList={setsList} tileMin={tileMin} selectedIds={selectedIds} onCardClick={onCardClick} />
+              <RowCards cards={cards} sortOrder={location.sort_order} setsList={setsList} tileMin={tileMin} selectedIds={selectedIds} onCardClick={onCardClick} fade={fade} />
             )}
           </section>
         );

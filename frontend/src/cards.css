@@ -1,0 +1,958 @@
+/* The Cards page (components/cards/): what there is on the left, and what is open beside
+   it. It shares its two columns and its buttons with the results page (finder.css). */
+
+.cards-page {
+  display: flex;
+  align-items: flex-start;
+  gap: 2rem;
+}
+
+/* ---------------------------------------------------------------- the left column */
+
+.cards-side.find-side {
+  flex-basis: 224px;
+  padding-right: 0;
+}
+
+.cards-side ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards-side section,
+.cards-side section + ul {
+  margin-top: 1rem;
+}
+
+.cards-side h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  margin: 0;
+  padding-left: 0.75rem;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.cards-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: 38px;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 19px;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.92rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cards-entry > svg {
+  flex-shrink: 0;
+}
+
+.cards-entry > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cards-entry-n {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cards-entry[aria-current] {
+  background: var(--surface-3);
+  border-color: var(--border-glass-hover);
+  color: var(--text-strong);
+  font-weight: 700;
+}
+
+.cards-entry[aria-current] .cards-entry-n {
+  color: inherit;
+}
+
+@media (hover: hover) {
+  .cards-entry:hover {
+    background: var(--surface-2);
+  }
+
+  .cards-entry[aria-current]:hover {
+    background: var(--surface-3);
+  }
+}
+
+.cards-dot {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  margin: 0 3px;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: 50%;
+}
+
+/* ---------------------------------------------------------------- the head */
+
+.cards-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.cards-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 0.9rem;
+  min-width: 0;
+}
+
+.cards-title h2 {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.6rem;
+  overflow-wrap: anywhere;
+}
+
+.cards-title h2 button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cards-title h2 svg {
+  flex-shrink: 0;
+}
+
+.cards-title p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.cards-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cards-asked {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin: -0.35rem 0 1rem;
+}
+
+.cards-save {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cards-save .input-control {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+
+.cards-bad {
+  margin: 0.4rem 0 0;
+  color: var(--accent-red);
+  font-size: 0.85rem;
+}
+
+/* ---------------------------------------------------------------- narrowing down */
+
+.filter-chip svg {
+  flex-shrink: 0;
+}
+
+.filter-at {
+  position: relative;
+  z-index: 50;
+}
+
+/* Over the cards, from under the button that opens it. The head has two rows where
+   there is less room. */
+.filter-panel {
+  position: absolute;
+  top: -0.35rem;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 620px);
+  max-height: max(360px, calc(100vh - var(--header-h, 120px) - 8.75rem));
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg-secondary);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+}
+
+@media (max-width: 1100px) {
+  .filter-panel {
+    max-height: max(360px, calc(100vh - var(--header-h, 120px) - 11rem));
+  }
+}
+
+.filter-find {
+  padding: 0.9rem 1rem;
+}
+
+.filter-panel .filter-find {
+  border-bottom: 1px solid var(--border-glass);
+}
+
+.filter-find label {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: var(--text-strong);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.filter-find > div {
+  position: relative;
+}
+
+.filter-find svg {
+  position: absolute;
+  top: 50%;
+  left: 0.85rem;
+  color: var(--text-secondary);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.filter-find .input-control {
+  width: 100%;
+  min-height: 42px;
+  padding-left: 2.6rem;
+}
+
+.filter-panes {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(200px, 5fr) 7fr;
+  min-height: 0;
+}
+
+.filter-panes > * {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.filter-panes .filter-names {
+  padding: 0.6rem;
+  border-right: 1px solid var(--border-glass);
+}
+
+.filter-names h3 {
+  margin: 0.6rem 0.6rem 0.25rem;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.filter-names section:first-child h3 {
+  margin-top: 0.1rem;
+}
+
+.filter-names ul,
+.filter-hits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filter-name,
+.filter-hit {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 32px;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.92rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.filter-name > span,
+.filter-hit > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.filter-name > b {
+  max-width: 55%;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-name > small,
+.filter-hit small {
+  color: var(--text-secondary);
+}
+
+.filter-name svg,
+.filter-hit svg {
+  flex-shrink: 0;
+}
+
+.filter-hit small {
+  display: block;
+  font-size: 0.8rem;
+}
+
+.filter-name[aria-current],
+.filter-hit.is-first {
+  background: var(--surface-3);
+  border-color: var(--border-glass-hover);
+  color: var(--text-strong);
+}
+
+.filter-name[aria-current] {
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .filter-name:hover,
+  .filter-hit:hover {
+    background: var(--surface-2);
+  }
+}
+
+.filter-panel .filter-hits {
+  flex: 1;
+  min-height: 0;
+  padding: 0.6rem;
+  overflow-y: auto;
+}
+
+.filter-values {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.1rem;
+  padding: 0.9rem 1.1rem;
+}
+
+.filter-values h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.1rem;
+}
+
+.filter-values .finder-link {
+  align-self: flex-start;
+}
+
+.filter-values > .add-field {
+  max-width: 12rem;
+  margin-top: 0.5rem;
+}
+
+.filter-values > .input-control {
+  width: 100%;
+  margin-bottom: 0.6rem;
+}
+
+.filter-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.filter-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border-glass);
+}
+
+.filter-sheet .add-sheet-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.filter-sheet .add-sheet-head p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.filter-sheet .filter-find {
+  padding: 0.75rem 0;
+}
+
+.filter-sheet .finder-chips {
+  padding: 0;
+}
+
+.filter-sheet .filter-name,
+.filter-sheet .filter-hit {
+  min-height: 48px;
+  border: 0;
+  border-bottom: 1px solid var(--border-glass);
+  border-radius: 0;
+}
+
+.filter-sheet .filter-names h3 {
+  margin-left: 0;
+}
+
+.filter-sheet .filter-name,
+.filter-sheet .filter-values {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.filter-sheet .find-choice {
+  min-height: 44px;
+}
+
+/* ---------------------------------------------------------------- nothing to show */
+
+.cards-none,
+.cards-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 3rem 1rem;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.cards-none p,
+.cards-empty p,
+.cards-empty h2 {
+  margin: 0;
+}
+
+.cards-none b {
+  color: var(--text-strong);
+}
+
+.cards-empty > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 220px));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.cards-way {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.cards-way span {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+/* ---------------------------------------------------------------- the trash, and lists */
+
+.cards-table {
+  padding: 0;
+  overflow: hidden;
+}
+
+.cards-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cards-table th {
+  padding: 0.7rem 0.9rem;
+  border-bottom: 1px solid var(--border-glass-hover);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.cards-table td {
+  padding: 0.6rem 0.9rem;
+  border-top: 1px solid var(--border-glass);
+}
+
+.cards-table tbody tr:first-child td {
+  border-top: 0;
+}
+
+.cards-table .cards-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cards-row-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
+.trash-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.trash-card img {
+  flex-shrink: 0;
+  width: 34px;
+  height: auto;
+  aspect-ratio: auto 5 / 7;
+  border-radius: 4px;
+}
+
+.trash-card b {
+  display: block;
+  color: var(--text-strong);
+}
+
+.trash-card span {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+/* A deck, a list, a container: its kind's picture where a card has its own. */
+.trash-card .trash-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+/* In the place of a deck or a list that is not there (components/GoneThing.jsx). */
+.gone-thing {
+  max-width: 32rem;
+  margin: 2rem auto;
+  padding: 2rem 1.5rem;
+  text-align: center;
+}
+
+.gone-thing h2 {
+  margin: 0 0 0.5rem;
+}
+
+.gone-thing > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+
+/* ---------------------------------------------------------------- copies as a list */
+
+/* Every row is as high as the others: VirtualGrid draws the ones in sight and leaves the
+   room of the rest, reckoned from these. So no line of text wraps. */
+.copy-table table {
+  table-layout: fixed;
+}
+
+.copy-table tbody td {
+  height: 64px;
+  padding-block: 0;
+}
+
+.copy-table :is(b, span, .copy-wide) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copy-table .copy-wide:nth-child(2) {
+  width: 19%;
+}
+
+.copy-table .copy-wide:nth-child(3) {
+  width: 26%;
+}
+
+.copy-table th:nth-child(4) {
+  width: 104px;
+}
+
+.copy-table th:nth-child(5) {
+  width: 128px;
+}
+
+.copy-table tr.on td {
+  background: var(--surface-3);
+}
+
+.copy-wide span {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+}
+
+.copy-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.copy-card > div:last-child {
+  min-width: 0;
+}
+
+.copy-card b {
+  display: block;
+  color: var(--text-strong);
+  cursor: pointer;
+}
+
+.copy-card span {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.copy-card .copy-more {
+  display: none;
+}
+
+.copy-card input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.copy-picture {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 50px;
+  overflow: hidden;
+  border-radius: 4px;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.copy-picture > * {
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.cards-page .mixed-bar {
+  margin-bottom: 1rem;
+}
+
+.list-notes {
+  margin: 0.9rem 0 0;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+}
+
+.cards-head + .list-notes {
+  margin: -0.4rem 0 1rem;
+}
+
+.list-filters {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.list-buy {
+  font-weight: 700;
+}
+
+.list-good,
+.trash-card .list-good {
+  color: var(--accent-green);
+}
+
+.list-table td:first-child {
+  width: 34%;
+}
+
+.list-table .finder-chip,
+.cards-row-acts .finder-chip {
+  white-space: nowrap;
+}
+
+.trash-card b + span,
+.trash-card span + span {
+  display: block;
+}
+
+.list-table select.list-field {
+  max-width: 11rem;
+}
+
+.list-table td.cards-num span:not(.list-most) {
+  white-space: nowrap;
+  display: block;
+  font-size: 0.8rem;
+}
+
+.list-table tr.faded .trash-card {
+  opacity: 0.55;
+}
+
+/* Plain text until it is pointed at: what can be changed on a list is changed in place. */
+.list-table .list-field {
+  width: auto;
+  min-height: 36px;
+  padding: 0.25rem 0.4rem;
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--text-primary);
+  font-size: 0.92rem;
+}
+
+.list-table .list-field:focus,
+.list-table tr:hover .list-field:not(:disabled) {
+  border-color: var(--border-glass-hover);
+  background-color: var(--surface-2);
+}
+
+.list-table .list-count {
+  width: 4.2rem;
+}
+
+.list-most {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-secondary);
+}
+
+.list-most i {
+  font-style: normal;
+}
+
+.list-most .list-field {
+  width: 5.2rem;
+}
+
+.cards-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.add-finder-rows {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.add-finder .find-line-open {
+  cursor: default;
+}
+
+.add-finder button.find-line-open {
+  cursor: pointer;
+}
+
+.cards-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: min(100%, 460px);
+  padding: 1.25rem;
+  background: var(--bg-secondary);
+}
+
+.cards-dialog p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+@media (min-width: 769px) and (max-width: 999px) {
+  .list-table select.list-field {
+    max-width: 7.5rem;
+  }
+
+  .list-table :is(th, td) {
+    padding-inline: 0.4rem;
+  }
+
+  .list-table td:first-child {
+    width: 30%;
+  }
+}
+
+@media (max-width: 768px) {
+  .cards-head {
+    flex-wrap: nowrap;
+    margin-bottom: 0.75rem;
+  }
+
+  .cards-title {
+    display: block;
+  }
+
+  .cards-title h2 {
+    font-size: 1.25rem;
+  }
+
+  .cards-title p {
+    font-size: 0.9rem;
+  }
+
+  .cards-tools {
+    flex-shrink: 0;
+  }
+
+  .cards-below {
+    margin: -0.25rem 0 0.75rem;
+  }
+
+  .cards-below .finder-chip {
+    justify-content: center;
+    width: 100%;
+  }
+
+  /* The order, as a round button: the list it opens is the phone's own. */
+  .cards-sort {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 40px;
+    border: 1px solid var(--border-glass-hover);
+    border-radius: 20px;
+    background: var(--surface-1);
+    color: var(--text-primary);
+  }
+
+  .cards-sort select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+  }
+
+  .cards-sort:focus-within {
+    outline: 2px solid var(--focus-ring);
+  }
+
+  .cards-entry {
+    min-height: 46px;
+    border-radius: 23px;
+    font-size: 1rem;
+  }
+
+  .cards-empty > div {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+
+  .copy-wide {
+    display: none;
+  }
+
+  .copy-card .copy-more {
+    display: block;
+  }
+
+  .copy-table tbody td {
+    height: 96px;
+  }
+
+  .copy-table th:nth-child(4) {
+    width: 78px;
+  }
+
+  .copy-table th:nth-child(5) {
+    width: 100px;
+  }
+
+  .copy-table .count-stepper button {
+    width: 28px;
+  }
+
+  .cards-table.copy-table td {
+    padding: 0 0.4rem;
+  }
+
+  /* Each row a block: the card, what the headings said, and what can be done. */
+  .cards-table:not(.copy-table) thead {
+    display: none;
+  }
+
+  .cards-table:not(.copy-table) tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 1rem;
+    padding: 0.75rem 0.9rem;
+    border-top: 1px solid var(--border-glass);
+  }
+
+  .cards-table tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .cards-table:not(.copy-table) td {
+    padding: 0;
+    border: 0;
+    font-size: 0.9rem;
+  }
+
+  .cards-table:not(.copy-table) td:first-child {
+    flex: 1 0 100%;
+  }
+
+  .cards-table:not(.copy-table) td:last-child {
+    margin-left: auto;
+  }
+
+  .cards-table td[data-label]::before {
+    content: attr(data-label) ' ';
+    color: var(--text-secondary);
+  }
+}

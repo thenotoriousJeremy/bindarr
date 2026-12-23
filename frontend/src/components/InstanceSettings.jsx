@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { Globe } from 'lucide-react';
 import { useT } from '../utils/i18n';
+import { failureText } from '../utils/apiError';
+import { fetchJson, sendJson } from '../utils/request';
 
 // Instance-wide settings: data providers, price source, refresh cadence. Lives in
 // the Admin panel on a server and in Settings in device mode, where the phone's
@@ -10,9 +12,10 @@ import { useT } from '../utils/i18n';
 // (share links, which nothing can follow to a phone) and pokemontcgapi.com,
 // whose key is server configuration.
 function InstanceSettings({ showToast, deviceMode = false }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const [publicBaseUrl, setPublicBaseUrl] = useState('');
   const [pokemonProvider, setPokemonProvider] = useState('tcgdex');
+  const [pokemontcg, setPokemontcg] = useState({ closed: false, switchedAt: null });
   const [mtgPriceSource, setMtgPriceSource] = useState('tcgplayer');
   const [priceRefreshDays, setPriceRefreshDays] = useState(1);
   const [sealedTcgExtra, setSealedTcgExtra] = useState(false);
@@ -22,6 +25,7 @@ function InstanceSettings({ showToast, deviceMode = false }) {
   const applySettings = (data) => {
     setPublicBaseUrl(data.public_base_url || '');
     setPokemonProvider(data.pokemon_provider || 'tcgdex');
+    setPokemontcg({ closed: !!data.pokemontcg_closed, switchedAt: data.pokemontcg_switched_at || null });
     setMtgPriceSource(data.mtg_price_source || 'tcgplayer');
     setPriceRefreshDays(data.price_refresh_days ?? 1);
     setSealedTcgExtra(!!data.sealed_tcg_extra_enabled);
@@ -31,11 +35,8 @@ function InstanceSettings({ showToast, deviceMode = false }) {
     mountedRef.current = true;
     (async () => {
       try {
-        const response = await fetch('/api/settings');
-        if (response.ok) {
-          const data = await response.json();
-          if (mountedRef.current) applySettings(data);
-        }
+        const { data } = await fetchJson('/api/settings');
+        if (mountedRef.current) applySettings(data);
       } catch (err) {
         console.error(err);
       }
@@ -47,28 +48,17 @@ function InstanceSettings({ showToast, deviceMode = false }) {
     e.preventDefault();
     setSettingsLoading(true);
     try {
-      const response = await fetch('/api/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...(deviceMode ? {} : { public_base_url: publicBaseUrl }),
-          pokemon_provider: pokemonProvider,
-          mtg_price_source: mtgPriceSource,
-          price_refresh_days: Number(priceRefreshDays),
-          sealed_tcg_extra_enabled: sealedTcgExtra,
-        })
+      const { data } = await sendJson('/api/settings', 'PUT', {
+        ...(deviceMode ? {} : { public_base_url: publicBaseUrl }),
+        pokemon_provider: pokemonProvider,
+        mtg_price_source: mtgPriceSource,
+        price_refresh_days: Number(priceRefreshDays),
+        sealed_tcg_extra_enabled: sealedTcgExtra,
       });
-
-      if (response.ok) {
-        applySettings(await response.json());
-        showToast(t('admin.settingsUpdated'));
-      } else {
-        const data = await response.json();
-        showToast(data.error || t('admin.errSettings'));
-      }
+      applySettings(data);
+      showToast(t('admin.settingsUpdated'));
     } catch (err) {
-      console.error(err);
-      showToast(t('admin.errSettingsGeneric'));
+      showToast(failureText(t, err, 'admin.errSettings'), { error: true });
     } finally {
       setSettingsLoading(false);
     }
@@ -80,7 +70,7 @@ function InstanceSettings({ showToast, deviceMode = false }) {
   return (
     <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', minWidth: 0 }}>
       <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem', borderBottom: '1px solid var(--border-glass)', paddingBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-        <Globe size={18} style={{ color: 'var(--accent-red)' }} />
+        <Globe size={18} style={{ color: 'var(--accent-blue)' }} />
         {t(deviceMode ? 'settings.dataSourcesTitle' : 'admin.instanceTitle')}
       </h3>
       <form onSubmit={handleSaveSettings} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -127,7 +117,9 @@ function InstanceSettings({ showToast, deviceMode = false }) {
             {pokemonProvider === 'pokemontcg' && <option value="pokemontcg">{t('admin.providerPokemontcg')}</option>}
           </select>
           <p style={{ margin: '0.4rem 0 0', fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-            {t(pokemonProvider === 'pokemontcgapi' ? 'admin.pokemontcgapiHint' : 'admin.pokemonProviderHint')}
+            {t(pokemonProvider === 'pokemontcgapi' ? 'admin.pokemontcgapiHint'
+              : pokemontcg.closed ? 'admin.pokemonProviderHintClosed' : 'admin.pokemonProviderHintDated')}
+            {pokemontcg.switchedAt && ` ${t('migration.autoSwitched', { date: new Date(pokemontcg.switchedAt).toLocaleDateString(locale) })}`}
           </p>
         </div>
         {/* Which marketplace Magic prices are read from first (#93). Scryfall

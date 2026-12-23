@@ -11,9 +11,11 @@
 // One function per game in LISTERS. Each takes (setId, lang), fetches the set,
 // caches its cards through the provider module and returns
 // { ids, set, source } — `set` being whatever metadata the response carried, or
-// null when the provider has no such set. That is the whole contract: a fourth
-// game is one more entry, and nothing else here needs to know about it.
+// null when the provider has no such set. That is the whole contract: one more
+// game is one more entry, and nothing else here needs to know about it. The games
+// served from TCGplayer's catalogue (shared/games.json) share one.
 const db = require('./db');
+const games = require('./utils/games');
 const languages = require('./utils/languages');
 const pokemonProvider = require('./utils/pokemonProvider');
 const { matcher } = require('./utils/setCatalogueMatch');
@@ -272,6 +274,56 @@ async function listRiftbound(setId) {
   };
 }
 
+// --- Yu-Gi-Oh!, One Piece, Digimon...: TCGplayer's catalogue -----------------------
+
+const isCatalogueGame = (game) => games.get(game)?.provider === 'tcgcsv';
+const catalogueId = (game, setId) => {
+  const id = String(setId || '').trim().toLowerCase();
+  return id.startsWith(`${game}-`) ? id : `${game}-${id}`;
+};
+
+// What the caller is told while a phone is still writing the game's catalogue in the
+// background (tcgcsvGameApi.ensureCatalogue): not "no such set", ask again.
+const CATALOGUE_PENDING = 'CATALOGUE_PENDING';
+
+// Every card of these games is in card_cache once the game is used (tcgcsvGameApi), so
+// a set's listing is a read of it. English only: TCGplayer lists no other language.
+async function listCatalogue(game, setId) {
+  const api = require('./tcgcsvGameApi');
+  const id = catalogueId(game, setId);
+  const catalogue = await api.ensureCatalogue(game);
+  const cards = await db.all(`SELECT id, set_name FROM card_cache WHERE set_id = ? AND game = ? ORDER BY number, id`, [id, game]);
+  if (!cards.length) {
+    if (catalogue && catalogue.pending) throw new Error(CATALOGUE_PENDING);
+    // The category could not be fetched, so nobody knows what the set holds.
+    if (catalogue && catalogue.missing) throw new Error('UPSTREAM_UNAVAILABLE');
+    return null;
+  }
+  const row = await db.get(`SELECT name, release_date, total FROM sets WHERE id = ?`, [id]);
+  return {
+    ids: cards.map(c => c.id),
+    set: {
+      id,
+      name: (row && row.name) || cards[0].set_name || id,
+      release_date: (row && row.release_date) || '',
+      total: (row && row.total) || cards.length,
+      tcgplayer_set_code: await api.tcgplayerAbbreviation(game, id).catch(() => null),
+    },
+    source: 'tcgcsv',
+  };
+}
+
+// --- Custom cards: card_cache is the whole catalogue (customApi.js) ----------------
+
+const customId = (setId) => String(setId || '').trim().toLowerCase();
+
+async function listCustom(setId) {
+  const cards = await require('./customApi').getCardsBySet(customId(setId));
+  if (!cards.length) return null;
+  const total = cards.length;
+  return { ids: cards.map(c => c.id), set: { id: customId(setId), name: cards[0].set_name, total, printed_total: total }, source: 'custom' };
+}
+
 // --- Registry ---------------------------------------------------------------------
 
 const LISTERS = {
@@ -279,7 +331,11 @@ const LISTERS = {
   pokemon: listPokemon,
   lorcana: listLorcana,
   riftbound: listRiftbound,
+  custom: listCustom,
 };
+for (const { value } of games.GAMES) {
+  if (isCatalogueGame(value)) LISTERS[value] = (setId) => listCatalogue(value, setId);
+}
 
 // The key a listing is stored under: the set id as card_cache spells it for that
 // game, and the language it was listed in. Only Pokémon sets differ by language
@@ -288,6 +344,8 @@ function listingKey(game, setId, lang) {
   if (game === 'mtg') return { setId: mtgCode(setId), lang: 'en' };
   if (game === 'lorcana') return { setId: lorcanaId(setId), lang: 'en' };
   if (game === 'riftbound') return { setId: riftboundId(setId), lang: 'en' };
+  if (isCatalogueGame(game)) return { setId: catalogueId(game, setId), lang: 'en' };
+  if (game === 'custom') return { setId: customId(setId), lang: 'en' };
   return { setId: String(setId || '').trim(), lang: languages.toCode(lang) };
 }
 
@@ -299,6 +357,7 @@ async function currentSource(game, lang) {
   if (game === 'lorcana') return 'lorcast';
   if (game === 'riftbound') return 'riftcodex';
   if (game === 'pokemon') return pokemonProvider.providerFor(lang);
+  if (isCatalogueGame(game)) return 'tcgcsv';
   return game;
 }
 
@@ -377,4 +436,10 @@ async function getListing(game, setId, lang, { refresh = false, name = null } = 
 
 const supports = (game) => Object.prototype.hasOwnProperty.call(LISTERS, game);
 
-module.exports = { LISTERS, getListing, listingKey, supports, LISTING_TTL_MS, REFRESH_MIN_AGE_MS };
+// A set whose listing is simply its cached rows: nothing has to be fetched to list it.
+const listedFromCache = (game, setId) => isCatalogueGame(game) || /^tcgp-/i.test(String(setId || ''));
+
+module.exports = {
+  LISTERS, getListing, listingKey, supports, listedFromCache,
+  LISTING_TTL_MS, REFRESH_MIN_AGE_MS, CATALOGUE_PENDING,
+};

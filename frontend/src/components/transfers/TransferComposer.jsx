@@ -1,9 +1,13 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeftRight, Coins, Gift, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, Coins, Gift, RefreshCw } from 'lucide-react';
 import { apiErrorText } from '../../utils/apiError';
+import { useCurrentGame } from '../../utils/currentGame';
 import { currencySymbol } from '../../utils/formatPrice';
 import { useT } from '../../utils/i18n';
 import { fetchJson } from '../../utils/request';
+import { navigateUp } from '../../utils/router';
+import { weigh } from '../../utils/tradeView';
+import { useFx } from '../../utils/useFx';
 import { readAmount } from '../../utils/sale';
 import { useApi } from '../../utils/useApi';
 import {
@@ -14,14 +18,17 @@ import { SalePricingMode, SaleSummary } from '../SaleFields';
 import { ExternalReceivedItems } from './ExternalDeals';
 import ItemPicker from './ItemPicker';
 import TransferField from './TransferField';
+import { Balance, TradeSide } from './parts';
 import { TransferItemRow } from './TransferCard';
 
 const ADD_CONTACT = '__add_external_contact__';
 const hint = { color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '0 0 0.5rem' };
 
-// The "New" page: an offer or counter to a member, or a deal recorded with a
-// contact outside Bindarr. Its state is `composer` (useComposer), owned above
-// it; this draws it and keeps only the pickers' filters.
+// A new trade: an offer or a counter to a member, a swap or a gift written down with
+// somebody outside Bindarr, or a sale. Who with and what kind, then both sides with what
+// they come to. Its state is `composer` (useComposer), owned above it; this draws it and
+// keeps only the pickers' filters. `onAlready` writes down a trade with a member that has
+// happened (HistoricalTradeModal).
 export default function TransferComposer({
   composer,
   access,
@@ -38,8 +45,11 @@ export default function TransferComposer({
   onToggleSealedTrade,
   onShowDetails,
   locateCard,
+  onAlready,
 }) {
   const { t } = useT();
+  const game = useCurrentGame();
+  const { fx, currency } = useFx();
   const { state } = composer;
   const [offerFilters, setOfferFilters] = useState(DEFAULT_PICKER_FILTERS);
   const [requestFilters, setRequestFilters] = useState(DEFAULT_PICKER_FILTERS);
@@ -49,7 +59,7 @@ export default function TransferComposer({
   const countering = state.countering;
   // A sale: copies given for money, to a contact, a name typed for it, or nobody.
   const isSale = !countering && state.type === 'sale';
-  const asksForItems = !isExternal && !isSale && (countering || state.type === 'trade');
+  const asksForItems = !isExternal && !isSale && access.canTrade && (countering || state.type === 'trade');
 
   // What the chosen member marked for trade: the request side's choices. The
   // answer carries whose it is: useApi keeps the last member's answer on screen
@@ -75,8 +85,8 @@ export default function TransferComposer({
     countering: Boolean(countering),
     priced: isSale && composerSaleRequest(state) != null,
   });
-  const showsGiven = isSale || !isExternal || state.type === 'trade' || state.giftDirection === 'given';
-  const showsReceived = !isSale && isExternal && (state.type === 'trade' || state.giftDirection === 'received');
+  const showsGiven = isSale || Boolean(memberId) || countering || state.type === 'trade' || state.giftDirection === 'given';
+  const showsReceived = !isSale && !asksForItems && !memberId && (state.type === 'trade' || state.giftDirection === 'received');
   const originalOffered = countering ? countering.items.filter(item => !sameUser(item.from_user_id, me)) : [];
   const originalRequested = countering ? countering.items.filter(item => sameUser(item.from_user_id, me)) : [];
   const counterParty = countering ? otherParty(countering, me).name : null;
@@ -88,126 +98,120 @@ export default function TransferComposer({
     if (contact) composer.patch({ recipient: `contact:${contact.id}`, requested: {}, received: [], newContactName: '', addingContact: false });
   };
 
-  const title = countering
-    ? t('transfer.countering', { user: counterParty || t('transfer.unknownUser') })
+  // What was chosen on each side, with what is known of it.
+  const chosen = (items, selected) => items.flatMap((item) => {
+    const pick = selected[itemKey(item)];
+    return pick ? [{ ...item, quantity: pick.quantity }] : [];
+  });
+  const sum = weigh({
+    give: showsGiven ? chosen(ownItems, state.offered) : [],
+    get: asksForItems ? chosen(options, state.requested) : showsReceived ? state.received : [],
+  }, currency, fx);
+
+  const member = memberId && users.find(other => String(other.id) === String(memberId));
+  const name = countering ? counterParty || t('transfer.unknownUser')
+    : member?.username || (isExternal && contacts.find(contact => String(contact.id) === String(recipient.id))?.name) || null;
+  const kind = state.type === 'gift' ? (isExternal || !name) && state.giftDirection === 'received' ? 'toMe' : 'fromMe' : state.type;
+  // Only somebody outside Bindarr can be said to have given something: a member offers it.
+  const kinds = [['trade', ArrowLeftRight, 'trades.swap'], ['fromMe', Gift, 'trades.giftFromMe'], !memberId && ['toMe', Gift, 'trades.giftToMe'], ['sale', Coins, 'sale.type']].filter(Boolean);
+  const pickKind = (key) => composer.setKind(key);
+  const title = countering ? t('transfer.countering', { user: name })
     : isSale ? t('sale.formTitle')
-      : isExternal || !access.canTrade ? t('transfer.external.title') : t('transfer.newProposal');
+      : name ? t('trades.tradeWith', { name }) : t('trades.new');
+  const toMember = !isSale && !isExternal && access.canTrade;
 
   return (
-    <form
-      className="glass-panel"
-      onSubmit={(event) => { event.preventDefault(); if (ready) onSubmit(); }}
-      style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}
-    >
-      <div>
-        <h3 style={{ margin: 0, color: 'var(--text-strong)' }}>{title}</h3>
-        {(isSale || isExternal || !access.canTrade) && !countering && (
-          <p style={{ ...hint, margin: '0.35rem 0 0' }}>{t(isSale ? 'sale.formSubtitle' : 'transfer.external.subtitle')}</p>
-        )}
+    <form className="trade-form" onSubmit={(event) => { event.preventDefault(); if (ready) onSubmit(); }}>
+      <button type="button" className="finder-link sets-back" onClick={() => navigateUp('/trades')}><ArrowLeft size={16} aria-hidden="true" /> {t('nav.trades')}</button>
+      <div className="cards-head">
+        <div className="cards-title">
+          <h2>{title}</h2>
+          {!countering && <p>{t(isSale ? 'sale.formSubtitle' : toMember ? 'trades.asOffer' : 'trades.asRecord')}</p>}
+        </div>
+        {countering && <div className="cards-tools"><button type="button" className="btn btn-secondary" onClick={() => { composer.reset(); navigateUp('/trades'); }}>{t('common.cancel')}</button></div>}
       </div>
       {countering && (
-        <section className="glass-panel" aria-label={t('transfer.originalProposal')} style={{ padding: '0.75rem' }}>
-          <h4 style={{ color: 'var(--text-strong)', margin: '0 0 0.6rem' }}>{t('transfer.originalProposal')}</h4>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '1rem' }}>
+        <details className="glass-panel home-panel trade-original">
+          <summary>{t('trades.theirOffer', { name })}</summary>
+          <div className="trade-sides">
             <div>
-              <strong style={{ color: 'var(--text-strong)' }}>{t('transfer.originallyOffered')}</strong>
+              <b>{t('transfer.originallyOffered')}</b>
               {originalOffered.map(item => (
                 <TransferItemRow key={`original-offer-${item.id}`} item={item} me={me} location={locateCard(item)} showCost={false} />
               ))}
             </div>
             <div>
-              <strong style={{ color: 'var(--text-strong)' }}>{t('transfer.originallyRequested')}</strong>
+              <b>{t('transfer.originallyRequested')}</b>
               {originalRequested.length ? originalRequested.map(item => (
                 <TransferItemRow key={`original-request-${item.id}`} item={item} me={me} location={locateCard(item)} showCost={false} />
-              )) : <p style={{ color: 'var(--text-secondary)', margin: '0.45rem 0 0' }}>{t('transfer.noOriginalRequest')}</p>}
+              )) : <p className="home-note">{t('transfer.noOriginalRequest')}</p>}
             </div>
           </div>
-        </section>
+        </details>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.65rem' }}>
-        <TransferField id="transfer-recipient" label={isSale ? t('sale.buyer') : t(access.canTrade ? 'transfer.recipient' : 'transfer.external.contact')}>
-          <select
-            id="transfer-recipient"
-            className="select-control"
-            value={state.recipient}
-            disabled={Boolean(countering)}
-            onChange={(event) => {
-              if (event.target.value === ADD_CONTACT) composer.patch({ addingContact: true });
-              else composer.setRecipient(event.target.value);
-            }}
-            required={!isSale}
-          >
-            <option value="">{isSale ? t('sale.noBuyer') : t(access.canTrade ? 'transfer.chooseUser' : 'transfer.external.chooseContact')}</option>
-            {access.canTrade && !isSale && (
-              <optgroup label={t('transfer.bindarrUsers')}>
-                {users.map(other => <option key={other.id} value={`user:${other.id}`}>{other.username}</option>)}
-              </optgroup>
-            )}
-            {/* A counter's recipient is the member who made the offer, who may
-                have stopped trading since and so be missing from the list. */}
-            {countering && !users.some(other => `user:${other.id}` === state.recipient) && (
-              <option value={state.recipient}>{counterParty || t('transfer.unknownUser')}</option>
-            )}
-            <optgroup label={t('transfer.externalContacts')}>
-              {contacts.map(contact => <option key={contact.id} value={`contact:${contact.id}`}>{contact.name}</option>)}
-              <option value={ADD_CONTACT}>{t('transfer.addExternalContact')}</option>
-            </optgroup>
-          </select>
-        </TransferField>
-        {state.addingContact && (
-          <div style={{ display: 'flex', alignItems: 'end', gap: '0.4rem' }}>
-            <input
-              className="input-control"
-              value={state.newContactName}
-              maxLength={100}
-              placeholder={t('transfer.external.newContact')}
-              aria-label={t('transfer.external.newContact')}
-              onChange={event => composer.patch({ newContactName: event.target.value })}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  addContact();
-                }
+      {!countering && (
+        <div className="glass-panel home-panel trade-who">
+          <TransferField id="transfer-recipient" label={isSale ? t('sale.buyer') : t('trades.withWhom')}>
+            <select
+              id="transfer-recipient"
+              className="select-control"
+              value={state.recipient}
+              onChange={(event) => {
+                if (event.target.value === ADD_CONTACT) composer.patch({ addingContact: true });
+                else composer.setRecipient(event.target.value);
               }}
-            />
-            <button type="button" className="btn btn-secondary" disabled={saving || !state.newContactName.trim()} onClick={addContact}>
-              {t('transfer.external.saveContact')}
-            </button>
+              required={!isSale}
+            >
+              <option value="">{isSale ? t('sale.noBuyer') : t('trades.choosePerson')}</option>
+              {access.canTrade && !isSale && users.length > 0 && (
+                <optgroup label={t('trades.here')}>
+                  {users.map(other => <option key={other.id} value={`user:${other.id}`}>{[other.username, other.for_trade > 0 && t('trades.binderCount', { count: other.for_trade })].filter(Boolean).join(' · ')}</option>)}
+                </optgroup>
+              )}
+              <optgroup label={t('trades.outside')}>
+                {contacts.map(contact => <option key={contact.id} value={`contact:${contact.id}`}>{contact.name}</option>)}
+                <option value={ADD_CONTACT}>{t('trades.someoneElse')}</option>
+              </optgroup>
+            </select>
+          </TransferField>
+          {state.addingContact && (
+            <div className="trade-newperson">
+              <input
+                className="input-control"
+                value={state.newContactName}
+                maxLength={100}
+                placeholder={t('trades.personName')}
+                aria-label={t('trades.personName')}
+                onChange={event => composer.patch({ newContactName: event.target.value })}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    addContact();
+                  }
+                }}
+              />
+              <button type="button" className="btn btn-secondary" disabled={saving || !state.newContactName.trim()} onClick={addContact}>{t('trades.addPerson')}</button>
+            </div>
+          )}
+          {/* Without a saved contact, the buyer can still be named for this sale. */}
+          {isSale && !isExternal && !state.addingContact && (
+            <TransferField id="transfer-buyer-name" label={t('sale.buyerName')}>
+              <input id="transfer-buyer-name" className="input-control" value={state.buyerName} maxLength={100}
+                onChange={event => composer.patch({ buyerName: event.target.value })} />
+            </TransferField>
+          )}
+          <div className="trade-kinds" role="group" aria-label={t('trades.kind')}>
+            {kinds.map(([key, Icon, label]) => (
+              <button key={key} type="button" className="finder-chip" aria-pressed={kind === key} onClick={() => pickKind(key)}><Icon size={15} aria-hidden="true" /> {t(label)}</button>
+            ))}
           </div>
-        )}
-        {/* Without a saved contact, the buyer can still be named for this sale. */}
-        {isSale && !isExternal && !state.addingContact && (
-          <TransferField id="transfer-buyer-name" label={t('sale.buyerName')}>
-            <input id="transfer-buyer-name" className="input-control" value={state.buyerName} maxLength={100}
-              onChange={event => composer.patch({ buyerName: event.target.value })} />
-          </TransferField>
-        )}
-        {!countering && (
-          <TransferField id="transfer-type" label={t('transfer.type')}>
-            <select id="transfer-type" className="select-control" value={state.type} onChange={event => composer.setType(event.target.value)}>
-              <option value="gift">{t('transfer.gift')}</option>
-              <option value="trade">{t('transfer.trade')}</option>
-              <option value="sale">{t('sale.type')}</option>
-            </select>
-          </TransferField>
-        )}
-        {isExternal && !countering && state.type === 'gift' && (
-          <TransferField id="transfer-gift-direction" label={t('transfer.external.giftDirection')}>
-            <select id="transfer-gift-direction" className="select-control" value={state.giftDirection} onChange={event => composer.patch({ giftDirection: event.target.value })}>
-              <option value="given">{t('transfer.external.giftGiven')}</option>
-              <option value="received">{t('transfer.external.giftReceived')}</option>
-            </select>
-          </TransferField>
-        )}
-      </div>
+          {memberId && !isSale && <p className="home-note">{t('trades.alreadyHint')} <button type="button" className="finder-link" onClick={onAlready}>{t('trades.already')}</button></p>}
+        </div>
+      )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
+      <div className="trade-sides">
         {showsGiven && (
-          <section>
-            <h4 style={{ color: 'var(--text-strong)', margin: '0 0 0.25rem' }}>
-              {isSale ? t('sale.itemsSold') : isExternal ? t('transfer.external.given') : t('transfer.offer')}
-            </h4>
-            <p style={hint}>{t(isSale ? 'sale.pickHint' : 'transfer.offerHint')}</p>
+          <TradeSide title={isSale ? t('sale.itemsSold') : t('trades.give')} side={sum.give}>
             <ItemPicker
               idPrefix="transfer-offer"
               items={ownItems}
@@ -218,63 +222,59 @@ export default function TransferComposer({
               onFiltersChange={setOfferFilters}
               locationOptions={locationOptions}
               setsList={setsList}
+              searchText={t('trades.searchMine')}
               emptyText={loading ? t('common.loading') : t('transfer.noInventory')}
               onShowDetails={onShowDetails}
               onToggleSealedTrade={access.canTrade ? onToggleSealedTrade : null}
               sealedTradeBusy={saving}
             />
-          </section>
+          </TradeSide>
         )}
         {asksForItems && (
-          <section>
-            <h4 style={{ color: 'var(--text-strong)', margin: '0 0 0.25rem' }}>{t('transfer.request')}</h4>
-            <p style={hint}>{t(countering ? 'transfer.requestHint' : 'transfer.requestHintInitial')}</p>
-            {memberId && !marked && markedQuery.error && (
-              <div role="alert" style={{ color: 'var(--accent-red)', fontSize: '0.85rem', marginBottom: '0.5rem' }}>
-                {apiErrorText(t, markedQuery.error.body, 'transfer.errLoad')}
-              </div>
+          <TradeSide title={t('trades.get')} side={sum.get}>
+            {memberId && !marked && markedQuery.error && <p role="alert" className="home-down">{apiErrorText(t, markedQuery.error.body, 'transfer.errLoad')}</p>}
+            {!memberId ? <p className="home-note">{t('trades.chooseFirst')}</p> : (
+              <>
+                <ItemPicker
+                  idPrefix="transfer-request"
+                  items={options}
+                  selected={state.requested}
+                  onPick={composer.pickRequested}
+                  onQuantity={composer.setRequestedQuantity}
+                  filters={requestFilters}
+                  onFiltersChange={setRequestFilters}
+                  isRequest
+                  setsList={setsList}
+                  searchText={t('trades.searchTheirs', { name })}
+                  emptyText={markedLoading ? t('common.loading') : t('trades.noneMarked', { name })}
+                  onShowDetails={onShowDetails}
+                />
+                {!countering && !requested.length && <p className="home-note">{t('trades.mayBeEmpty', { name })}</p>}
+              </>
             )}
-            <ItemPicker
-              idPrefix="transfer-request"
-              items={options}
-              selected={state.requested}
-              onPick={composer.pickRequested}
-              onQuantity={composer.setRequestedQuantity}
-              filters={requestFilters}
-              onFiltersChange={setRequestFilters}
-              isRequest
-              setsList={setsList}
-              emptyText={markedLoading ? t('common.loading') : t('transfer.noMarkedItems')}
-              onShowDetails={onShowDetails}
-            />
-          </section>
+          </TradeSide>
         )}
         {showsReceived && (
-          <section>
-            <h4 style={{ color: 'var(--text-strong)', margin: '0 0 0.25rem' }}>{t('transfer.external.received')}</h4>
-            <ExternalReceivedItems items={state.received} onItemsChange={composer.setReceived} disabled={saving || loading} />
-          </section>
+          <TradeSide title={t('trades.get')} side={sum.get}>
+            <ExternalReceivedItems key={game} items={state.received} onItemsChange={composer.setReceived} currency={currency} disabled={saving || loading} />
+          </TradeSide>
         )}
       </div>
 
-      {isSale && <SalePricing composer={composer} offered={offered} ownItems={ownItems} saving={saving} ready={ready} />}
+      {isSale && <div className="glass-panel home-panel"><SalePricing composer={composer} offered={offered} ownItems={ownItems} saving={saving} ready={ready} /></div>}
 
-      <TransferField id="transfer-message" label={t('transfer.message')}>
-        <textarea id="transfer-message" className="input-control" value={state.message} maxLength={1000} rows={2}
-          onChange={event => composer.patch({ message: event.target.value })} placeholder={t('transfer.messagePlaceholder')} />
-      </TransferField>
-      {state.notice && <div role="status" style={{ color: 'var(--accent-yellow)' }}>{state.notice}</div>}
-      <div style={{ display: 'flex', gap: '0.5rem' }}>
-        <button type="submit" className="btn btn-primary" disabled={saving || loading || !ready}>
-          {saving && <RefreshCw size={15} className="spin-animation" />}
-          {!saving && (countering ? <RefreshCw size={15} /> : isSale ? <Coins size={15} /> : state.type === 'gift' ? <Gift size={15} /> : <ArrowLeftRight size={15} />)}
-          {isSale
-            ? saving ? t('sale.saving') : t('sale.save')
-            : isExternal
-              ? saving ? t('transfer.external.saving') : t('transfer.external.save')
-              : countering ? t('transfer.sendCounter') : t('transfer.sendProposal')}
-        </button>
-        {countering && <button type="button" className="btn btn-secondary" onClick={composer.reset}>{t('common.cancel')}</button>}
+      <div className="glass-panel trade-foot">
+        {(countering || state.type === 'trade') && (sum.give.total > 0 || sum.get.total > 0) && <Balance sum={sum} name={name} />}
+        <TransferField id="transfer-message" label={t('transfer.message')}>
+          <textarea id="transfer-message" className="input-control" value={state.message} maxLength={1000} rows={2}
+            onChange={event => composer.patch({ message: event.target.value })} placeholder={t(toMember ? 'trades.messageTo' : 'trades.noteFor')} />
+        </TransferField>
+        <div className="trade-acts">
+          <button type="submit" className="btn btn-primary" disabled={saving || loading || !ready}>
+            {saving ? <RefreshCw size={15} className="spin-animation" /> : isSale ? <Coins size={15} /> : state.type === 'gift' ? <Gift size={15} /> : <ArrowLeftRight size={15} />}
+            {' '}{saving && !toMember ? t('sale.saving') : isSale ? t('sale.save') : !toMember ? t('trades.writeDown') : name ? t('trades.sendTo', { name }) : t('trades.send')}
+          </button>
+        </div>
       </div>
     </form>
   );

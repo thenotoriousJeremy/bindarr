@@ -1,17 +1,19 @@
 import { useState, useEffect, useRef } from 'react';
 import { Search } from 'lucide-react';
 import { useT } from '../utils/i18n';
-import { GAMES } from '../utils/games';
 import { LatestRequest, fetchJson, isAbortError } from '../utils/request';
 
-// Search the TCGplayer/TCGCSV sealed-product catalog (GET /api/sealed/catalog/search)
+// Search a game's TCGplayer/TCGCSV sealed products (GET /api/sealed/catalog/search)
 // for the "pick from catalog" step of adding a purchase. Falls back to a free-text
 // name when nothing in the catalog matches — the product map may not be built yet,
 // or the product may simply not be in TCGplayer's catalogue.
-export default function SealedCatalogPicker({ game, onGameChange, onPick, confirmManual = false }) {
+export default function SealedCatalogPicker({ game, onPick, confirmManual = false }) {
   const { t } = useT();
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState([]);
+  // The products found, and the game they are of: another game's are not shown.
+  const [found, setFound] = useState({ game, products: [] });
+  const results = found.game === game ? found.products : [];
+  const setResults = (products) => setFound({ game, products });
   const [loading, setLoading] = useState(false);
   const [manual, setManual] = useState(false);
   const [manualName, setManualName] = useState('');
@@ -68,11 +70,8 @@ export default function SealedCatalogPicker({ game, onGameChange, onPick, confir
     <div className="form-group">
       <label>{t('sealed.findProduct')}</label>
       <div style={{ display: 'flex', gap: '0.4rem' }}>
-        <select className="select-control" value={game} onChange={(e) => onGameChange(e.target.value)} style={{ maxWidth: '140px' }}>
-          {GAMES.map(g => <option key={g.value} value={g.value}>{g.short}</option>)}
-        </select>
         <input
-          className="input-control" value={query}
+          className="input-control" value={query} style={{ minWidth: 0 }}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } }}
           placeholder={t('sealed.searchPlaceholder')}

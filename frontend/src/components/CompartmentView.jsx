@@ -1,6 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useDroppable, useDraggable } from '@dnd-kit/core';
-import { Lock, Edit3 } from 'lucide-react';
 import { getPrintingBadgeStyle, getPrintingBadgeLabel, getFoilOverlayClass } from '../utils/cardPrinting';
 import { getCardRarityBorder, getRarityBadgeLabel, getRarityBadgeStyle } from '../utils/cardRarity';
 import { priceText } from '../utils/formatPrice';
@@ -12,9 +11,11 @@ import { useLongPress } from '../utils/useLongPress';
 import { pageColumns as resolvePageColumns, layoutPockets } from '../utils/binderLayout';
 import CardImage from './CardImage';
 import BinderArtPiece from './BinderArtPiece';
+import PageMenu from './storage/PageMenu';
+import PageState from './storage/PageState';
 import { useT } from '../utils/i18n';
 
-const infoChipStyle = { fontSize: '0.6rem', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', background: 'rgba(255,255,255,0.08)', color: 'var(--text-secondary)', whiteSpace: 'nowrap' };
+const infoChipStyle = { fontSize: '0.6rem', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', background: 'var(--surface-2)', color: 'var(--text-secondary)', whiteSpace: 'nowrap' };
 
 // A binder pocket that accepts a dragged card. Two components, not one with a
 // conditional hook: CompartmentView also renders inside CheckoutWizardModal,
@@ -101,7 +102,7 @@ export function FocusedCardInfo({ card, slotNumber, moveSelect = null }) {
 
   return (
     <div className="focused-card-info-panel" style={{ marginTop: '0.5rem', height: '96px', overflow: 'hidden' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', background: 'rgba(0,0,0,0.2)', padding: '0.5rem 0.7rem', borderRadius: 'var(--radius-sm)', width: '100%' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', background: 'var(--surface-2)', padding: '0.5rem 0.7rem', borderRadius: 'var(--radius-sm)', width: '100%' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
           <div style={{ minWidth: 0 }}>
             <strong style={{ fontSize: '0.85rem' }}>
@@ -170,8 +171,8 @@ export default function CompartmentView({
   onActiveEntryIdChange = null,
   hideFocusedCardInfo = false,
 
-  // Storage Management Props (can be omitted for read-only view)
-  hideHeader = false,
+  // Storage Management Props (can be omitted for read-only view). A binder page
+  // with onRename gets a header; a box row's header is BoxViewPanel's.
   onRename = null,
   onSetCapacity = null,
   onRemove = null,
@@ -227,9 +228,13 @@ export default function CompartmentView({
   // Binder artwork (binders only): Map of 0-based pocket index to
   // { src, style } for the pockets that show a picture. A card filed in such a
   // pocket still shows as the card; only an empty pocket shows the artwork.
-  artPockets = null
+  artPockets = null,
+  // How much of a card shows, 0 to 1: one of another game than the app's is faint, and
+  // comes forward while it is the one picked.
+  fade = null
 }) {
   const { t } = useT();
+  const opacityOf = (card, picked) => (fade ? Math.max(fade(card), picked ? 0.55 : 0) : 1);
   const isBinder = isBinderType(locationType);
   const isSelected = (entryId) => !!(selectedIds && selectedIds.has(entryId));
   const highlightSet = new Set(highlightEntryIds);
@@ -243,7 +248,7 @@ export default function CompartmentView({
     : card.checked_out_qty < card.quantity ? t('compartment.partlyOut', { out: card.checked_out_qty, total: card.quantity })
       : t('deck.inPlayShort'));
 
-  // Long-press arms selection (shared gesture, mirrors CollectionList). Coexists
+  // Long-press arms selection (shared gesture, mirrors CopyList). Coexists
   // with the swipe/coverflow touch handlers because a >10px move cancels it. A
   // null onCardLongPress disables arming (selection is optional here).
   const { handlers: pressHandlers, fired: longPressFired } = useLongPress(onCardLongPress);
@@ -253,19 +258,7 @@ export default function CompartmentView({
     if (selectMode) { onCardToggle && onCardToggle(entryId); return true; }
     return false;
   };
-  const selectedOutline = { outline: '3px solid var(--accent-red)', outlineOffset: '1px' };
-
-  // How many per-compartment filing rules are set (for the Accepts button label).
-  const compRuleCount = (() => {
-    const cfg = compartment && compartment.rule_config;
-    if (!cfg) return 0;
-    try {
-      const p = typeof cfg === 'string' ? JSON.parse(cfg) : cfg;
-      const rules = Array.isArray(p) ? p : (p.rules || []);
-      return rules.length;
-    } catch { return 0; }
-  })();
-  const acceptsLabel = compRuleCount > 0 ? t('compartment.acceptsCount', { count: compRuleCount }) : t('compartment.accepts');
+  const selectedOutline = { outline: '3px solid var(--accent-blue)', outlineOffset: '1px' };
 
   const recIdx = recommendedSpot ? recommendedSpot.index : -1;
   const cardsWithGhost = [...cards];
@@ -458,7 +451,7 @@ export default function CompartmentView({
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', height: '100%' }}>
         {onRename && (
-          <div className="row-flash" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+          <div className="row-flash page-header">
             {editingLabel ? (
               <input
                 autoFocus
@@ -484,109 +477,24 @@ export default function CompartmentView({
               </span>
             )}
 
-            {onInsertBefore && onInsertAfter && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', marginLeft: 'auto' }}>
-                <button type="button" className="btn btn-secondary" onClick={onInsertBefore} disabled={containerLocked || compartment.locked} title={t('loc.insertBeforePage')} style={{ fontSize: '0.55rem', padding: '0.15rem 0.35rem' }}>
-                  {t('loc.insertBeforePage')}
-                </button>
-                <button type="button" className="btn btn-secondary" onClick={onInsertAfter} disabled={containerLocked || compartment.locked} title={t('loc.insertAfterPage')} style={{ fontSize: '0.55rem', padding: '0.15rem 0.35rem' }}>
-                  {t('loc.insertAfterPage')}
-                </button>
-              </div>
-            )}
-
-            {onReorderBefore && onReorderAfter && reorderTargets.length > 0 && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
-                <select
-                  className="select-control"
-                  value=""
-                  disabled={containerLocked || compartment.locked}
-                  onChange={(e) => {
-                    const targetId = Number(e.target.value);
-                    if (!targetId) return;
-                    onReorderBefore(targetId);
-                    e.target.value = '';
-                  }}
-                  title={t('loc.reorderBeforePage')}
-                  style={{ fontSize: '0.55rem', padding: '0.15rem 0.25rem', minWidth: '110px' }}
-                >
-                  <option value="">{t('loc.reorderBeforePage')}</option>
-                  {reorderTargets.map(page => (
-                    <option key={page.id} value={page.id}>{page.display_label || page.label || t('loc.pageName', { number: page.idx || 1 })}</option>
-                  ))}
-                </select>
-                <select
-                  className="select-control"
-                  value=""
-                  disabled={containerLocked || compartment.locked}
-                  onChange={(e) => {
-                    const targetId = Number(e.target.value);
-                    if (!targetId) return;
-                    onReorderAfter(targetId);
-                    e.target.value = '';
-                  }}
-                  title={t('loc.reorderAfterPage')}
-                  style={{ fontSize: '0.55rem', padding: '0.15rem 0.25rem', minWidth: '110px' }}
-                >
-                  <option value="">{t('loc.reorderAfterPage')}</option>
-                  {reorderTargets.map(page => (
-                    <option key={page.id} value={page.id}>{page.display_label || page.label || t('loc.pageName', { number: page.idx || 1 })}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {onEditRules && (
-              <button type="button" className="btn btn-secondary" onClick={() => onEditRules(compartment)} title={t('compartment.acceptsHintPage')} style={{ fontSize: '0.55rem', padding: '0.15rem 0.4rem', marginLeft: 'auto', ...(compRuleCount > 0 ? { borderColor: 'var(--accent-red)', color: 'var(--text-strong)' } : {}) }}>
-                {acceptsLabel}
-              </button>
-            )}
-
-            {onToggleLock && (
-              <button type="button" className="btn btn-secondary" onClick={onToggleLock} disabled={containerLocked} title={t(containerLocked ? 'compartment.lockContainer' : compartment.locked ? 'compartment.lockedHint' : 'compartment.lockHint')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', fontSize: '0.55rem', padding: '0.15rem 0.4rem', opacity: containerLocked ? 0.5 : 1, ...((compartment.locked || containerLocked) ? { borderColor: 'var(--accent-yellow)', color: 'var(--accent-yellow)' } : {}) }}>
-                <Lock size={11} /> {t(compartment.locked ? 'compartment.locked' : 'compartment.lock')}
-              </button>
-            )}
-
-            {onMoveToLocation && moveTargetLocations.length > 0 && (
-              <select
-                className="select-control"
-                value=""
-                disabled={containerLocked || compartment.locked}
-                onChange={(e) => {
-                  const targetId = Number(e.target.value);
-                  if (!targetId) return;
-                  onMoveToLocation(targetId);
-                  e.target.value = '';
-                }}
-                title={t('loc.movePageToBinder')}
-                style={{ fontSize: '0.55rem', padding: '0.15rem 0.25rem', minWidth: '112px' }}
-              >
-                <option value="">{t('loc.movePageToBinder')}</option>
-                {moveTargetLocations.map(loc => (
-                  <option key={loc.id} value={loc.id}>{loc.name}</option>
-                ))}
-              </select>
-            )}
-
-            {onSetCapacity && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.1rem', fontSize: '0.6rem', color: 'var(--text-muted)' }}>
-                <span>{compartment.count} /</span>
-                <input
-                  type="number" min="1" className="input-control" defaultValue={compartment.capacity}
-                  onBlur={(e) => { const v = parseInt(e.target.value, 10); if (v > 0 && v !== compartment.capacity) onSetCapacity(v); }}
-                  onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
-                  title={t('compartment.changeCapacity')}
-                  style={{ width: '40px', padding: '0 0.1rem', fontSize: '0.65rem', background: 'transparent', border: '1px solid transparent', color: 'inherit', textAlign: 'left' }}
-                />
-              </div>
-            )}
-            
-            {canRemove && onRemove && (
-              <button type="button" className="btn btn-danger btn-icon-only" onClick={onRemove} title={t('compartment.removePage')} aria-label={t('compartment.removePage')} style={{ width: '22px', height: '22px', padding: 0, marginLeft: 'auto' }}>
-                &times;
-              </button>
-            )}
+            <PageState compartment={compartment} containerLocked={containerLocked} />
+            <PageMenu
+              compartment={compartment}
+              containerLocked={containerLocked}
+              canRemove={canRemove}
+              reorderTargets={reorderTargets}
+              moveTargetLocations={moveTargetLocations}
+              onInsertBefore={onInsertBefore}
+              onInsertAfter={onInsertAfter}
+              onRename={() => { setLabelDraft(compartment.label || ''); setEditingLabel(true); }}
+              onEditRules={onEditRules}
+              onSetCapacity={onSetCapacity}
+              onToggleLock={onToggleLock}
+              onReorderBefore={onReorderBefore}
+              onReorderAfter={onReorderAfter}
+              onMoveToLocation={onMoveToLocation}
+              onRemove={onRemove}
+            />
           </div>
         )}
         
@@ -637,6 +545,7 @@ export default function CompartmentView({
                     ...(card.entry_id === currentActiveId ? { border: '2.5px solid var(--accent-yellow)', boxShadow: '0 0 10px rgba(250,204,21,0.5)' } : {}),
                     ...(isSelected(card.entry_id) ? selectedOutline : {}),
                     ...(placementMode && pickedEntryId === card.entry_id ? selectedOutline : {}),
+                    opacity: opacityOf(card, card.entry_id === currentActiveId || isSelected(card.entry_id) || pickedEntryId === card.entry_id),
                     ...(isGrey(card.entry_id) ? { opacity: 0.3, filter: 'grayscale(1) brightness(0.5)' } : {})
                   }}
                   {...pressHandlers(card.entry_id)}
@@ -666,13 +575,13 @@ export default function CompartmentView({
                   )}
                   {(pullMode ? pulledSet.has(card.entry_id) : card.checked_out_qty > 0) && (
                     <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.62)', borderRadius: '4px', zIndex: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
-                      <span style={{ fontSize: '0.5rem', fontWeight: 900, letterSpacing: '0.04em', color: 'var(--text-strong)', background: 'var(--accent-red)', padding: '2px 5px', borderRadius: '4px', transform: 'rotate(-8deg)', textTransform: 'uppercase' }}>
+                      <span style={{ fontSize: '0.5rem', fontWeight: 900, letterSpacing: '0.04em', color: 'var(--text-on-accent)', background: 'var(--accent-red)', padding: '2px 5px', borderRadius: '4px', transform: 'rotate(-8deg)', textTransform: 'uppercase' }}>
                         {outLabel(card)}
                       </span>
                     </div>
                   )}
                   {selectMode && (
-                    <div style={{ position: 'absolute', top: '3px', left: '3px', zIndex: 25, width: '18px', height: '18px', borderRadius: '50%', background: isSelected(card.entry_id) ? 'var(--accent-red)' : 'rgba(0,0,0,0.6)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-strong)', fontSize: '0.65rem', fontWeight: 900 }}>{isSelected(card.entry_id) ? '✓' : ''}</div>
+                    <div style={{ position: 'absolute', top: '3px', left: '3px', zIndex: 25, width: '18px', height: '18px', borderRadius: '50%', background: isSelected(card.entry_id) ? 'var(--accent-blue)' : 'rgba(0,0,0,0.6)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-strong)', fontSize: '0.65rem', fontWeight: 900 }}>{isSelected(card.entry_id) ? '✓' : ''}</div>
                   )}
                   {newDividers.length > 0 && (
                     <div style={{ position: 'absolute', top: 0, left: 0, transform: 'translateY(-100%)', display: 'flex', flexDirection: 'column', gap: '2px', paddingBottom: '2px', zIndex: 20 }}>
@@ -683,7 +592,7 @@ export default function CompartmentView({
                   )}
 
                   {isTarget && (
-                    <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'var(--accent-green)', color: '#000', width: '30px', height: '30px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '1rem', boxShadow: '0 4px 10px rgba(0,0,0,0.5)' }}>✓</div>
+                    <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'var(--accent-green)', color: 'var(--on-green)', width: '30px', height: '30px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '1rem', boxShadow: '0 4px 10px rgba(0,0,0,0.5)' }}>✓</div>
                   )}
                 </DroppablePocket>
               ) : (
@@ -696,7 +605,7 @@ export default function CompartmentView({
                   onClick={placementMode && pickedEntryId ? () => onPlaceSlot(compartment.id, pos, null) : undefined}
                   style={{
                     ...(isTarget ? { borderColor: 'var(--accent-green)', background: 'rgba(34,197,94,0.1)' } : {}),
-                    ...(placementMode && pickedEntryId ? { cursor: 'pointer', borderColor: 'var(--accent-red)', background: 'rgba(255,71,71,0.08)' } : {})
+                    ...(placementMode && pickedEntryId ? { cursor: 'pointer', borderColor: 'var(--accent-blue)', background: 'var(--surface-2)' } : {})
                   }}
                 >
                   {artPockets?.get(i)
@@ -706,7 +615,7 @@ export default function CompartmentView({
                     <div style={{ color: 'var(--accent-green)', fontWeight: 'bold', fontSize: '0.8rem', marginTop: '0.5rem' }}>{t('compartment.pull')}</div>
                   )}
                   {placementMode && pickedEntryId && !isTarget && (
-                    <div style={{ color: 'var(--accent-red)', fontWeight: 'bold', fontSize: '0.7rem', marginTop: '0.4rem' }}>{t('compartment.place')}</div>
+                    <div style={{ color: 'var(--accent-blue)', fontWeight: 'bold', fontSize: '0.7rem', marginTop: '0.4rem' }}>{t('compartment.place')}</div>
                   )}
                 </DroppablePocket>
               );
@@ -835,45 +744,6 @@ export default function CompartmentView({
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%', overflow: 'hidden' }}>
-        {!hideHeader && onRename && (
-          <div className="row-flash" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', background: 'rgba(0,0,0,0.1)', padding: '0.4rem 0.6rem', borderRadius: 'var(--radius-sm)', flexWrap: 'wrap' }}>
-            {editingLabel ? (
-              <input
-                autoFocus
-                className="input-control"
-                value={labelDraft}
-                onChange={(e) => setLabelDraft(e.target.value)}
-                onBlur={() => { if (editingLabel) { setEditingLabel(false); onRename(labelDraft); } }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') { setEditingLabel(false); onRename(labelDraft); }
-                  else if (e.key === 'Escape') { e.preventDefault(); setEditingLabel(false); }
-                }}
-                style={{ padding: '0.15rem 0.4rem', fontSize: '0.8rem', width: '150px' }}
-              />
-            ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <strong onDoubleClick={() => { setLabelDraft(compartment.label || ''); setEditingLabel(true); }} title={t('compartment.renameHint')} style={{ cursor: 'pointer', fontSize: '0.85rem' }}>
-                  {compartment.display_label}
-                </strong>
-                <button type="button" className="btn btn-secondary btn-icon-only" onClick={() => { setLabelDraft(compartment.label || ''); setEditingLabel(true); }} style={{ padding: 0, width: '20px', height: '20px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }} title={t('compartment.renamePageRow')} aria-label={t('compartment.renamePageRow')}>
-                  <Edit3 size={11} />
-                </button>
-              </div>
-            )}
-            {onEditRules && (
-              <button type="button" className="btn btn-secondary" onClick={() => onEditRules(compartment)} title={t('compartment.acceptsHintRow')} style={{ fontSize: '0.6rem', padding: '0.2rem 0.5rem', marginLeft: 'auto', ...(compRuleCount > 0 ? { borderColor: 'var(--accent-red)', color: 'var(--text-strong)' } : {}) }}>
-                {acceptsLabel}
-              </button>
-            )}
-
-            {onToggleLock && (
-              <button type="button" className="btn btn-secondary" onClick={onToggleLock} disabled={containerLocked} title={t(containerLocked ? 'compartment.lockContainerRow' : compartment.locked ? 'compartment.lockedHintRow' : 'compartment.lockHintRow')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', fontSize: '0.6rem', padding: '0.2rem 0.5rem', opacity: containerLocked ? 0.5 : 1, ...((compartment.locked || containerLocked) ? { borderColor: 'var(--accent-yellow)', color: 'var(--accent-yellow)' } : {}) }}>
-                <Lock size={12} /> {t(compartment.locked ? 'compartment.locked' : 'compartment.lock')}
-              </button>
-            )}
-          </div>
-        )}
-
         {renderedCards.length === 0 ? (
           <div className="glass-panel" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontStyle: 'italic', fontSize: '0.8rem' }}>
             {t('compartment.emptyRow')}
@@ -940,7 +810,7 @@ export default function CompartmentView({
                     <div
                       key={card.entry_id}
                       className={`box-coverflow-card ${offset === 0 ? 'active' : ''}`}
-                      style={{ transform, zIndex, opacity: opacity * 0.6, filter, ...highlightStyle, ...(placementMode && pickedEntryId ? { border: '2px solid var(--accent-red)' } : {}) }}
+                      style={{ transform, zIndex, opacity: opacity * 0.6, filter, ...highlightStyle, ...(placementMode && pickedEntryId ? { border: '2px solid var(--accent-blue)' } : {}) }}
                       onClick={() => {
                         if (placementMode && pickedEntryId) { onPlaceSlot(compartment.id, card.__slotNumber, null); return; }
                         setCoverflowActiveIndex(i);
@@ -961,10 +831,10 @@ export default function CompartmentView({
                     <div
                       key={card.entry_id}
                       className={`box-coverflow-card ${offset === 0 ? 'active' : ''}`}
-                      style={{ transform, zIndex, opacity, filter: 'none', background: card.color || 'var(--accent-red)', border: `1px solid ${card.color || 'var(--accent-red)'}`, display: 'flex', flexDirection: 'column', overflow: 'visible' }}
+                      style={{ transform, zIndex, opacity, filter: 'none', background: card.color || 'var(--accent-blue)', border: `1px solid ${card.color || 'var(--accent-blue)'}`, display: 'flex', flexDirection: 'column', overflow: 'visible' }}
                       onClick={() => setCoverflowActiveIndex(i)}
                     >
-                      <div style={{ position: 'absolute', top: '-18px', left: '10px', background: card.color || 'var(--accent-red)', color: 'var(--text-strong)', padding: '2px 12px', borderRadius: '6px 6px 0 0', fontSize: '0.7rem', fontWeight: 'bold', boxShadow: '0 -2px 5px rgba(0,0,0,0.3)', whiteSpace: 'nowrap' }}>
+                      <div style={{ position: 'absolute', top: '-18px', left: '10px', background: card.color || 'var(--accent-blue)', color: card.color ? '#fff' : 'var(--on-blue)', padding: '2px 12px', borderRadius: '6px 6px 0 0', fontSize: '0.7rem', fontWeight: 'bold', boxShadow: '0 -2px 5px rgba(0,0,0,0.3)', whiteSpace: 'nowrap' }}>
                         {card.label}
                       </div>
                       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: '0.5rem', color: 'var(--text-strong)' }}>
@@ -993,7 +863,7 @@ export default function CompartmentView({
                   <div
                     key={card.entry_id}
                     className={`box-coverflow-card ${offset === 0 ? 'active' : ''}`}
-                    style={{ transform, zIndex, opacity, filter, ...highlightStyle, ...getCardRarityBorder(card.rarity), ...(isSelected(card.entry_id) ? selectedOutline : {}), ...(placementMode && pickedEntryId === card.entry_id ? selectedOutline : {}), ...(isGrey(card.entry_id) ? { opacity: opacity * 0.3, filter: 'grayscale(1) brightness(0.5)' } : {}) }}
+                    style={{ transform, zIndex, opacity: opacity * opacityOf(card, offset === 0), filter, ...highlightStyle, ...getCardRarityBorder(card.rarity), ...(isSelected(card.entry_id) ? selectedOutline : {}), ...(placementMode && pickedEntryId === card.entry_id ? selectedOutline : {}), ...(isGrey(card.entry_id) ? { opacity: opacity * 0.3, filter: 'grayscale(1) brightness(0.5)' } : {}) }}
                     {...pressHandlers(card.entry_id)}
                     onClick={() => {
                       if (draggedRef.current) { draggedRef.current = false; return; }
@@ -1019,17 +889,17 @@ export default function CompartmentView({
                     <PrintingBadge printing={card.printing} />
                     {(pullMode ? pulledSet.has(card.entry_id) : card.checked_out_qty > 0) && (
                       <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.62)', borderRadius: '5px', zIndex: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
-                        <span style={{ fontSize: '0.7rem', fontWeight: 900, letterSpacing: '0.04em', color: 'var(--text-strong)', background: 'var(--accent-red)', padding: '3px 8px', borderRadius: '4px', transform: 'rotate(-8deg)', textTransform: 'uppercase' }}>
+                        <span style={{ fontSize: '0.7rem', fontWeight: 900, letterSpacing: '0.04em', color: 'var(--text-on-accent)', background: 'var(--accent-red)', padding: '3px 8px', borderRadius: '4px', transform: 'rotate(-8deg)', textTransform: 'uppercase' }}>
                           {outLabel(card)}
                         </span>
                       </div>
                     )}
                     {selectMode && (
-                      <div style={{ position: 'absolute', top: '4px', left: '4px', zIndex: 25, width: '20px', height: '20px', borderRadius: '50%', background: isSelected(card.entry_id) ? 'var(--accent-red)' : 'rgba(0,0,0,0.6)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-strong)', fontSize: '0.7rem', fontWeight: 900 }}>{isSelected(card.entry_id) ? '✓' : ''}</div>
+                      <div style={{ position: 'absolute', top: '4px', left: '4px', zIndex: 25, width: '20px', height: '20px', borderRadius: '50%', background: isSelected(card.entry_id) ? 'var(--accent-blue)' : 'rgba(0,0,0,0.6)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-strong)', fontSize: '0.7rem', fontWeight: 900 }}>{isSelected(card.entry_id) ? '✓' : ''}</div>
                     )}
                     
                     {isTarget && (
-                      <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'var(--accent-green)', color: '#000', width: '40px', height: '40px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '1.5rem', boxShadow: '0 4px 10px rgba(0,0,0,0.5)' }}>✓</div>
+                      <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'var(--accent-green)', color: 'var(--on-green)', width: '40px', height: '40px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '1.5rem', boxShadow: '0 4px 10px rgba(0,0,0,0.5)' }}>✓</div>
                     )}
                   </div>
                 );

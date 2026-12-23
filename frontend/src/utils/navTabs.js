@@ -1,70 +1,41 @@
-// Which tabs the nav bar shows. Dashboard and Collection always do; the rest
-// are the user's choice, stored on the server as users.nav_tabs (null: the
-// defaults below). An optional tab left off the bar is still one tap away under
-// More (moreTabs), so unpinning a tab never hides the feature. Settings and
-// Admin are not on the bar at all: the header has a button for each (App.jsx).
-// Pure functions, so they run under node:test; App.jsx and Settings use them.
-//
-// Browse (the 'sets' tab), Lists and Sealed live inside Collection as its
-// sub-views (CollectionViews.jsx), so by default they are not tabs of their own.
-// Pinning one adds a tab for it as well; it stays reachable from Collection.
-// Their routes are unchanged (/sets/..., /lists/:id, /sealed), so every old link
-// still opens the same view, now shown under Collection.
+// The menu: which pages are tabs, and where the rest are found. Home and Cards always
+// are; each of the others can be turned off in Settings, which the account remembers
+// (ui_prefs.hidden_tabs). One turned off is in the account menu instead
+// (components/AccountMenu.jsx), with those a phone's bar has no room for, so no page is
+// ever out of reach. Pure functions, so they run under node:test.
+import OPTIONAL_TABS from '../../../shared/tabs.json' with { type: 'json' };
 
-export const ALWAYS_NAV_TABS = ['dashboard', 'collection'];
-export const HEADER_TABS = ['settings', 'admin'];
-export const OPTIONAL_NAV_TABS = ['add-cards', 'sets', 'storage', 'deckbuilder', 'lists', 'notes', 'sealed', 'friends'];
-export const DEFAULT_NAV_TABS = ['add-cards', 'storage', 'deckbuilder', 'notes', 'friends'];
-export const COLLECTION_VIEWS = ['collection', 'sets', 'lists', 'sealed'];
+export { OPTIONAL_TABS };
+export const TABS = ['dashboard', 'collection', ...OPTIONAL_TABS];
 
-const BAR_ORDER = ['dashboard', 'add-cards', 'collection', 'sets', 'storage', 'deckbuilder', 'lists', 'notes', 'sealed', 'friends'];
+const PHONE_BAR = 5;
 
-export const isCollectionView = (tab) => COLLECTION_VIEWS.includes(tab);
-
-// The optional tabs pinned, in bar order. Anything but an array is the default.
-export function pinnedTabs(navTabs) {
-  if (!Array.isArray(navTabs)) return [...DEFAULT_NAV_TABS];
-  return OPTIONAL_NAV_TABS.filter(tab => navTabs.includes(tab));
+// The tabs turned off, in the menu's order.
+export function hiddenTabs(user) {
+  const chosen = user?.ui_prefs?.hidden_tabs;
+  if (Array.isArray(chosen)) return OPTIONAL_TABS.filter(tab => chosen.includes(tab));
+  // Chosen in the menu up to 1.10 (nav_tabs, the tabs left on). Of the pages here it had
+  // these three as tabs from the start; what it says of the others is no choice.
+  if (Array.isArray(user?.nav_tabs)) return ['deckbuilder', 'storage', 'notes'].filter(tab => !user.nav_tabs.includes(tab));
+  return [];
 }
 
-// The tabs the bar shows, in order. A hidden tab that is open anyway (More, a
-// link, Back) shows while it is open, so the bar never loses track of where you
-// are -- unless it is a Collection sub-view, which Collection stands for.
-export function navBarTabs(navTabs, { activeTab = null } = {}) {
-  const pinned = pinnedTabs(navTabs);
-  return BAR_ORDER.filter(tab => {
-    if (ALWAYS_NAV_TABS.includes(tab) || pinned.includes(tab)) return true;
-    return tab === activeTab && !isCollectionView(tab);
-  });
+// { bar, rest }: the tabs on the bar, and the ones the account menu has. `shows` leaves out
+// one the server does not have at all (utils/friendsStatus.js).
+export function splitTabs(user, { phone = false, shows = () => true } = {}) {
+  const hidden = hiddenTabs(user);
+  const there = TABS.filter(shows);
+  const shown = there.filter(tab => !hidden.includes(tab));
+  const bar = phone ? shown.slice(0, PHONE_BAR) : shown;
+  return { bar, rest: there.filter(tab => !bar.includes(tab)) };
 }
 
-// The tabs under More: every optional tab the bar is not showing, in bar order.
-// Collection's sub-views are left out; Collection already leads to them.
-export function moreTabs(barTabs) {
-  return OPTIONAL_NAV_TABS.filter(tab => !barTabs.includes(tab) && !isCollectionView(tab));
+// What is turned off once `tab` is turned off, or on again.
+export function toggleTab(user, tab) {
+  const hidden = hiddenTabs(user);
+  return OPTIONAL_TABS.filter(one => (one === tab ? !hidden.includes(one) : hidden.includes(one)));
 }
 
-// The bar tab drawn as active: the open tab when it is on the bar, otherwise
-// Collection for one of its sub-views. Settings and Admin light their header
-// buttons instead.
-export function litNavTab(activeTab, barTabs) {
-  if (barTabs.includes(activeTab)) return activeTab;
-  return isCollectionView(activeTab) ? 'collection' : activeTab;
-}
-
-// Pin or unpin one tab, keeping bar order. Always tabs cannot be toggled.
-export function toggleNavTab(navTabs, tab) {
-  if (!OPTIONAL_NAV_TABS.includes(tab)) return pinnedTabs(navTabs);
-  const pinned = pinnedTabs(navTabs);
-  const next = pinned.includes(tab) ? pinned.filter(t => t !== tab) : [...pinned, tab];
-  return OPTIONAL_NAV_TABS.filter(t => next.includes(t));
-}
-
-// Where the Collection tab goes when tapped: from inside Collection, its first
-// view (Cards); from elsewhere, back to the sub-view last open there -- unless
-// that view has a tab of its own on the bar, which is where it lives then.
-export function collectionTarget(activeTab, lastView, barTabs = []) {
-  if (isCollectionView(activeTab)) return 'collection';
-  if (!isCollectionView(lastView) || (lastView !== 'collection' && barTabs.includes(lastView))) return 'collection';
-  return lastView;
-}
+// The tab a page belongs to: its own, or Cards for the pages that are part of it.
+const PART_OF = { scan: 'collection', numbers: 'collection', slab: 'collection', import: 'collection', precons: 'collection' };
+export const tabOf = (page) => PART_OF[page] || page;

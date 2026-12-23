@@ -54,7 +54,10 @@ function summarize(tile, item) {
   tally(s.conditions, item.condition || 'Near Mint', n);
   s.paid += (Number(item.purchase_price) || 0) * n;
   s.value += (Number(item.price_trend) || 0) * n;
-  if (Number(item.purchase_price) > 0) s.pricedPaid += n;
+  if (Number(item.purchase_price) > 0) {
+    s.pricedPaid += n;
+    s.pricedValue += (Number(item.price_trend) || 0) * n;
+  }
   if (Number(item.is_trade)) s.trade += n;
   if (Number(item.favorite)) s.favorite += n;
   for (const flag of ['signed', 'altered', 'misprint', 'proxy']) if (Number(item[flag])) s.flags[flag] = (s.flags[flag] || 0) + n;
@@ -73,7 +76,7 @@ export function stackCollectionRows(rows, { byCondition = false, byPrinting = fa
         ...item,
         quantity: 0,
         member_ids: [],
-        stack: { printings: {}, conditions: {}, trade: 0, favorite: 0, flags: {}, mixedPrinting: false, mixedCondition: false, paid: 0, value: 0, pricedPaid: 0 },
+        stack: { printings: {}, conditions: {}, trade: 0, favorite: 0, flags: {}, mixedPrinting: false, mixedCondition: false, paid: 0, value: 0, pricedPaid: 0, pricedValue: 0 },
       };
       tiles.set(key, tile);
     }

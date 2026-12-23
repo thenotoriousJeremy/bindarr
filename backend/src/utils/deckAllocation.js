@@ -15,16 +15,18 @@
 // size: the deck page, the pull list and checkout used to run up to three
 // correlated subqueries per card, each rescanning the collection.
 const db = require('../db');
+const { trashThing } = require('./thingTrash');
 const { loadRules } = require('./deckRules');
 const { compartmentLabel } = require('./compartmentSort');
+const { Refusal } = require('./route');
 
-class DeckAllocationError extends Error {
+class DeckAllocationError extends Refusal {
   constructor(status, message, details, code) {
-    super(message);
-    this.status = status;
-    this.details = details || null;
-    this.code = code; // for the UI to translate (frontend utils/apiError.js)
+    super(status, message, code);
+    this.details = details || undefined;
   }
+
+  get body() { return { ...super.body, details: this.details }; }
 }
 
 async function loadDeckState(deck, userId) {
@@ -235,15 +237,12 @@ function returnDeck(deckId, userId) {
   });
 }
 
-// Delete a deck along with its cards and whatever copies it holds.
-function deleteDeck(deckId, userId) {
-  return db.withTransaction(async () => {
-    const deck = await db.get(`SELECT id FROM decks WHERE id = ? AND user_id = ?`, [deckId, userId]);
-    if (!deck) throw new DeckAllocationError(404, 'Deck not found or unauthorized');
-    await db.run(`DELETE FROM deck_allocations WHERE deck_id = ?`, [deckId]);
-    await db.run(`DELETE FROM deck_cards WHERE deck_id = ?`, [deckId]);
-    await db.run(`DELETE FROM decks WHERE id = ? AND user_id = ?`, [deckId, userId]);
-  });
+// Delete a deck along with its cards, releasing whatever copies it holds. To the trash
+// (utils/thingTrash.js), whose batch it answers.
+async function deleteDeck(deckId, userId) {
+  const batch = await trashThing('deck', deckId, userId);
+  if (!batch) throw new DeckAllocationError(404, 'Deck not found or unauthorized');
+  return batch;
 }
 
 // Bring a checked-out deck's holdings in line with its cards after they change: a

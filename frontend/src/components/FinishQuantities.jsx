@@ -37,7 +37,7 @@ export default function FinishQuantities({ game, counts, onChange, card = null }
             <div key={value} style={{
               display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0,
               padding: '0.35rem 0.45rem', borderRadius: 'var(--radius-sm)',
-              border: `1px solid ${n > 0 ? 'var(--accent-red)' : 'var(--border-glass)'}`,
+              border: `1px solid ${n > 0 ? 'var(--accent-blue)' : 'var(--border-glass)'}`,
               background: n > 0 ? 'var(--surface-1)' : 'transparent',
             }}>
               <div title={name} style={{ fontSize: '0.75rem', fontWeight: 700, color: n > 0 ? 'var(--text-strong)' : 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

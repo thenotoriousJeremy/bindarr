@@ -1,5 +1,6 @@
 const db = require('./db');
-const { parseCardRow, recordPrice, shouldSweepPrices, markPricesSwept, WISHLIST_CARDS_SQL } = require('./utils/priceHelpers');
+const { parseCardRow, recordPrice } = require('./utils/priceHelpers');
+const { runSweep, cardsToPriceSql, priceOneByOne } = require('./utils/priceSweeps');
 const { parseSetList } = require('./utils/setQuery');
 const cardSearchSql = require('./utils/cardSearchSql');
 const { cacheNormalizedCards } = require('./utils/cardCache');
@@ -305,61 +306,40 @@ async function fetchAndCacheSets(force = false) {
 }
 
 async function updateCollectionPrices(force = false) {
-  try {
-    const cards = await db.all(`
-      SELECT DISTINCT c.card_id, cc.id FROM collection c
-      JOIN card_cache cc ON c.card_id = cc.id WHERE cc.game = 'lorcana'
-      UNION
-      SELECT DISTINCT d.card_id, cc.id FROM deck_cards d
-      JOIN card_cache cc ON d.card_id = cc.id WHERE cc.game = 'lorcana'
-      UNION
-      SELECT DISTINCT w.card_id, cc.id FROM (${WISHLIST_CARDS_SQL}) w
-      JOIN card_cache cc ON w.card_id = cc.id WHERE cc.game = 'lorcana'
-    `);
-    if (cards.length === 0) return;
-    if (!force && !(await shouldSweepPrices('lorcana'))) {
-      console.log('Skipping Lorcana price update: already swept within the last 24h.');
-      return;
-    }
-    console.log(`Starting Lorcana price update for ${cards.length} unique cards...`);
-    let priced = 0;
-    let failed = 0;
-    let lastError = null;
-    for (const item of cards) {
-      // Not one answer from the first handful: Lorcast is down, not a few cards
-      // missing. Marking the sweep done would skip a whole interval with nothing
-      // said; the catch below reports it and the next tick tries again.
-      if (!priced && failed >= SWEEP_ABORT_AFTER) break;
-      try {
+  await runSweep({
+    key: 'lorcana',
+    force,
+    source: 'lorcast',
+    notDue: { log: 'Skipping Lorcana price update: already swept within the last 24h.' },
+    failed: (err) => console.error('Error during Lorcana price update:', err.message),
+    prepare: async () => {
+      const cards = await db.all(cardsToPriceSql(alias => `${alias}.card_id, cc.id`, `cc.game = 'lorcana'`));
+      return cards.length ? cards : null;
+    },
+    price: async (cards) => {
+      console.log(`Starting Lorcana price update for ${cards.length} unique cards...`);
+      const { priced } = await priceOneByOne(cards, async (item, got) => {
         const rawId = String(item.card_id).replace(/^lorcana-/, '');
         const resp = await lorcastGetRetried(`/cards/${encodeURIComponent(rawId)}`);
-        if (resp.data) {
-          const card = normalizeCard(resp.data);
-          await db.run(
-            `UPDATE card_cache
-                SET price_trend = ?, price_normal = ?, price_holofoil = ?,
-                    tcgplayer_product_id = ?, price_source = 'lorcast', price_currency = 'USD'
-              WHERE id = ?`,
-            [card.price_trend, card.price_normal, card.price_holofoil, card.tcgplayer_product_id, item.card_id]
-          );
-          if (card.price_trend > 0) await recordPrice(item.card_id, card.price_trend);
-          priced++;
-        }
-      } catch (itemErr) {
-        failed++;
-        lastError = itemErr;
-        console.warn(`Lorcana price refresh failed for ${item.card_id}: ${itemErr.message}`);
-      }
-    }
-    if (!priced && failed) {
-      throw new Error(`every Lorcast price request failed (${failed} of ${cards.length} cards tried): ${lastError.message}`);
-    }
-    await markPricesSwept('lorcana');
-    console.log(`Lorcana price update complete: ${priced} cards refreshed.`);
-  } catch (err) {
-    console.error('Error during Lorcana price update:', err.message);
-    require('./notify').emit({ type: 'price_sweep_failed', source: 'lorcast', error: err.message });
-  }
+        if (!resp.data) return;
+        const card = normalizeCard(resp.data);
+        await db.run(
+          `UPDATE card_cache
+              SET price_trend = ?, price_normal = ?, price_holofoil = ?,
+                  tcgplayer_product_id = ?, price_source = 'lorcast', price_currency = 'USD'
+            WHERE id = ?`,
+          [card.price_trend, card.price_normal, card.price_holofoil, card.tcgplayer_product_id, item.card_id]
+        );
+        if (card.price_trend > 0) await recordPrice(item.card_id, card.price_trend);
+        got();
+      }, {
+        name: 'Lorcast price',
+        abortAfter: SWEEP_ABORT_AFTER,
+        warn: (item, err) => console.warn(`Lorcana price refresh failed for ${item.card_id}: ${err.message}`),
+      });
+      console.log(`Lorcana price update complete: ${priced} cards refreshed.`);
+    },
+  });
 }
 
 module.exports = {

@@ -137,8 +137,18 @@ function sortCards(cards, sortOrder, foilSorting) {
   return [...cards].sort(sorter.comparator(criteria, { foilSorting, setRank }));
 }
 
+// A container of pages of pockets, where a pocket is a place rather than a turn in
+// a queue. Both kinds: a Toploader Binder was once counted a box here, which
+// renumbered its pockets after every add in Custom order.
 function isBinderType(type) {
-  return type === 'Binder';
+  return type === 'Binder' || type === 'Toploader Binder';
+}
+
+// The order a container starts with when none is asked for. Binders keep each card
+// in its pocket ('custom'), since sorting moves cards the owner would then have to
+// move by hand; everything else sorts by name. Existing containers keep theirs.
+function defaultSortOrder(type) {
+  return isBinderType(type) ? 'custom' : 'name-asc';
 }
 
 function compartmentLabel(comp, locationType) {
@@ -608,7 +618,9 @@ class Container {
         compartment_id: best.id,
         position: this.customPosition(best),
         label: `${compartmentLabel(best, location.type)} (in ${location.name})`,
-        reason: 'Manual order — next open slot'
+        reason: 'Manual order — next open slot',
+        // Nothing to file it behind: the walkthrough says which of these it is.
+        next_open: isBinderType(location.type) ? 'pocket' : 'end'
       };
     }
 
@@ -835,8 +847,13 @@ class FilingPlan {
   // label, reason, and the neighbours to file it next to), or null when nowhere has
   // room. When its own container is full, the user's other unlocked containers are
   // tried in id order — each visited once, so two full containers can no longer
-  // send a card back and forth until the stack overflows.
-  async recommend(card) {
+  // send a card back and forth until the stack overflows. With `overflow: false` a
+  // full container has no room, whatever the others have.
+  async recommend(card, { overflow = true } = {}) {
+    if (!overflow) {
+      const rec = this.primary.decide(card);
+      return rec === OVERFLOW ? null : rec;
+    }
     return this.recommendIn(this.primary, card, new Set([this.primary.location.id]));
   }
 
@@ -967,6 +984,16 @@ async function rebalanceCompartment(database, compartmentId, sortOrder, foilSort
 
   if (!cards || cards.length === 0) return;
 
+  // A Custom binder page is a grid the owner arranged pocket by pocket: gaps are
+  // part of it, and filing only ever hands out an empty pocket, so nothing here may
+  // move a card. Renumbering it 1..n turned pockets 1, 5 and 9 into 1, 2 and 3
+  // after any add, and fixed slots pulled a card moved by hand back into its slot.
+  const pocketPage = await dbClient.get(
+    `SELECT l.type FROM compartments cp JOIN locations l ON l.id = cp.location_id WHERE cp.id = ?`,
+    [compartmentId]
+  );
+  if (sortOrder === 'custom' && pocketPage && isBinderType(pocketPage.type)) return;
+
   // On a fixed-slot binder the reserved pages keep their gaps: renumbering them
   // 1..n would slide #23 into slot 1. Pages past the reserved range sort as usual.
   let positions = null;
@@ -984,10 +1011,7 @@ async function rebalanceCompartment(database, compartmentId, sortOrder, foilSort
     }
   }
   if (!positions) {
-    // A Custom binder page is a grid the owner arranged pocket by pocket: gaps are
-    // part of it. Renumbering it 1..n turned pockets 1, 5 and 9 into 1, 2 and 3
-    // after any add. A Custom box row is an order, and is still renumbered.
-    if (sortOrder === 'custom' && loc && isBinderType(loc.type)) return;
+    // A Custom box row is an order, not a grid, so it is renumbered too.
     positions = sortedPagePositions(sortCards(cards, sortOrder, foilSorting), { allowStacking: !!(loc && loc.allow_stacking) });
   }
 
@@ -1073,6 +1097,7 @@ module.exports = {
   sortCards,
   compartmentLabel,
   isBinderType,
+  defaultSortOrder,
   loadCompartments,
   recommendSlot,
   FilingPlan,

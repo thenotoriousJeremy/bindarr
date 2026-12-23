@@ -1,5 +1,6 @@
-// Undo for the actions that have a cheap inverse on the server:
-// - a delete, which moves copies to the trash: restore its batch;
+// Undo for the actions that have an inverse on the server:
+// - a delete, of copies or of anything else, which goes to the trash: restore its batch;
+// - a container put in order again: every copy back where it was;
 // - a move to Unsorted: put each copy back where it was (the bulk endpoint
 //   reports where that was);
 // - removing a card from a deck: add it back at its old quantity;
@@ -9,11 +10,15 @@
 // - an add that just happened (Search & Add's drawer, a list item's "Got it"):
 //   delete the copies it made, and put back the list item it took off its list.
 // Anything else gets no Undo button rather than an inverse that guesses.
+import { apiErrorText } from './apiError.js';
+
+// The way back from the trash, from what a delete answered.
+export const trashUndo = (data) => (data?.trash_batch ? { kind: 'trash', batch: data.trash_batch } : null);
 
 // Which undo a finished action offers, from what the server answered.
 export function undoFor(action, value, data) {
   if (!data) return null;
-  if (action === 'delete' && data.trash_batch) return { kind: 'trash', batch: data.trash_batch };
+  if (action === 'delete') return trashUndo(data);
   if (action === 'move' && !value && Array.isArray(data.previous) && data.previous.length > 0) {
     return { kind: 'placement', placements: data.previous };
   }
@@ -43,6 +48,16 @@ export function placementUndo(card) {
 export function deckCardUndo(deckId, card) {
   if (!deckId || !card || !(card.quantity > 0)) return null;
   return { kind: 'deckCard', deckId, cardId: card.id, quantity: card.quantity, ...(card.board === 'side' ? { board: 'side' } : {}) };
+}
+
+// A container put in order again (POST /locations/:id/resort answers every copy with
+// where it `was` and where it went).
+export function resortUndo(location, placed) {
+  const copies = placed.filter(p => p.was).map(({ entry, was, recommended }) => ({
+    id: entry.entry_id, was,
+    now: { compartment_id: recommended?.compartment_id ?? null, position: recommended?.position ?? 0 },
+  }));
+  return copies.length ? { kind: 'resort', location, copies } : null;
 }
 
 // The copies an add just made (its `ids`), and the list item it took off a list,
@@ -93,6 +108,9 @@ function request(undo) {
   if (undo.kind === 'history') {
     return [`/api/collection/history/${encodeURIComponent(undo.batch)}/undo`, { method: 'POST' }];
   }
+  if (undo.kind === 'resort') {
+    return [`/api/locations/${undo.location}/resort/undo`, { method: 'POST', headers: json, body: JSON.stringify({ copies: undo.copies }) }];
+  }
   if (undo.kind === 'deckCard') {
     const body = { card_id: undo.cardId, quantity: undo.quantity, ...(undo.board ? { board: undo.board } : {}) };
     return [`/api/decks/${undo.deckId}/cards`, { method: 'POST', headers: json, body: JSON.stringify(body) }];
@@ -118,6 +136,10 @@ export async function runUndo(undo, fetchImpl = fetch) {
 export function undoResult(undo, { ok, data }) {
   if (!ok) return { key: 'undo.failed', values: {} };
   if (undo.kind === 'trash') {
+    // It was never sent (utils/waiting.js).
+    if (data.taken_back) return { key: 'undo.done', values: {} };
+    // A page has no name of its own, only its container's.
+    if (data.item) return data.item.name && data.item.kind !== 'page' ? { key: 'undo.itemBack', values: { name: data.item.name } } : { key: 'undo.done', values: {} };
     // A row deleted from the collection's old wishlist is a wanted card: the
     // server puts it back on the Wishlist, not in the collection.
     const wished = Number(data.wishlisted) || 0;
@@ -131,6 +153,7 @@ export function undoResult(undo, { ok, data }) {
   }
   if (undo.kind === 'placement' && data.unplaced > 0) return { key: 'undo.placedSomeUnsorted', values: { count: data.unplaced } };
   if (undo.kind === 'history') {
+    if (data.taken_back) return { key: 'undo.done', values: {} };
     if (data.kept > 0) return { key: 'undo.historyKept', values: { count: data.restored || 0, kept: data.kept } };
     return { key: 'undo.historyRestored', values: { count: data.restored || 0 } };
   }
@@ -140,19 +163,34 @@ export function undoResult(undo, { ok, data }) {
   return { key: 'undo.done', values: {} };
 }
 
+// What an undo achieved, said: [message, options] for showToast. A refusal in the
+// server's words, where it has any this app knows.
+export function undoSaid(t, undo, result) {
+  if (!result.ok) return [apiErrorText(t, result.data?.code ? result.data : {}, 'undo.failed'), { error: true }];
+  const { key, values } = undoResult(undo, result);
+  return [t(key, values)];
+}
+
+// Whether what was done has not reached the server yet (utils/waiting.js).
+const isWaiting = ({ batch, ids }) => (typeof batch === 'string' && batch.startsWith('waiting:')) || !!ids?.some(id => id < 0);
+
 // Toast options for showToast(message, options): an Undo button that runs the
 // undo, reports the result and lets the caller refresh. No undo, no button.
 export function undoToast(undo, { showToast, t, onDone }) {
   if (!undo) return undefined;
   return {
+    ...(isWaiting(undo) ? { kept: true } : {}),
     onAction: async () => {
       const result = await runUndo(undo);
-      const { key, values } = undoResult(undo, result);
-      showToast(t(key, values));
+      showToast(...undoSaid(t, undo, result));
       if (result.ok && onDone) onDone();
     }
   };
 }
+
+// How many things are in the trash (GET /api/collection/trash): copies, and what else
+// was deleted. Undefined until it is known.
+export const trashCount = (data) => data && (data.batches || []).reduce((n, b) => n + b.count, 0) + (data.items || []).length;
 
 // SQLite's CURRENT_TIMESTAMP is UTC without a zone ('2026-11-07 12:00:00').
 export function parseSqliteUtc(ts) {

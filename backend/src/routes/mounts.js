@@ -41,6 +41,8 @@ const API_MOUNTS = [
   // --- behind the authentication gate ---
   // Ahead of the collection router (see the top of this file).
   { path: '/api/collection/trash', router: () => require('./trash'), device: 'mount' },
+  // The search box on every page: answered from memory and the database.
+  { path: '/api/find', router: () => require('./find'), device: 'mount' },
   { path: '/api', router: () => require('./collection'), device: 'mount' },
   { path: '/api', router: () => require('./storage'), device: 'mount' },
   { path: '/api', router: () => require('./stats'), device: 'mount' },
@@ -72,6 +74,8 @@ const API_MOUNTS = [
   // The user's tags and saved collection views: their own data, so the phone too.
   { path: '/api/tags', router: () => require('./tags'), device: 'mount' },
   { path: '/api/views', router: () => require('./views'), device: 'mount' },
+  // Cards typed in by hand: plain SQL, so the phone runs it too.
+  { path: '/api/custom-cards', router: () => require('./customCards'), device: 'mount' },
   { path: '/api/precons', router: () => require('./precons'), device: 'mount' },
   { path: '/api/friends', router: () => require('./friends'), device: 'mount' },
   // Price alerts go out through webhooks and mail relays a server reaches.

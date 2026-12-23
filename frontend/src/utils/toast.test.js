@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeToast, showToast, dismissToast, getToast, subscribeToast } from './toast.js';
+import { normalizeToast, showToast, dismissToast, getToast, subscribeToast, toastTime } from './toast.js';
 
 test('normalizeToast turns whatever a caller has into { message }', () => {
   assert.deepEqual(normalizeToast('Saved'), { id: null, message: 'Saved' });
@@ -24,6 +24,16 @@ test('normalizeToast keeps an action only when it is a function', () => {
     { id: null, message: 'Deleted', onAction: undo, actionLabel: 'Restore' },
   );
   assert.deepEqual(normalizeToast('Deleted', { onAction: 'nope', actionLabel: 'Restore' }), { id: null, message: 'Deleted' });
+  assert.deepEqual(normalizeToast('Switched', { onAction: undo, duration: 12000 }), { id: null, message: 'Switched', onAction: undo, duration: 12000 });
+  assert.deepEqual(normalizeToast('Switched', { duration: -1 }), { id: null, message: 'Switched' });
+});
+
+test('how long a message stays: to read it, to use its button, or until it is closed', () => {
+  assert.equal(toastTime(normalizeToast('Copied')), 4000);
+  assert.equal(toastTime(normalizeToast('Deleted', { onAction: () => {} })), 12000);
+  assert.equal(toastTime(normalizeToast('Did not save', { error: true })), 0);
+  assert.equal(toastTime(normalizeToast('Saved', { error: false })), 4000);
+  assert.equal(toastTime(normalizeToast('Reading', { duration: 9000 })), 9000);
 });
 
 test('the store hands out a fresh id per toast and notifies subscribers', () => {

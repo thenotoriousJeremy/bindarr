@@ -30,7 +30,7 @@ const AUTO_BADGE = {
 
 export function useScanPipeline({
   cameraActive, autoScan, videoRef, buildFramedCanvas,
-  handleCaptureRef, loadingRef, captureBlockedRef, resolvedDupIdRef, t,
+  handleCaptureRef, loadingRef, captureBlockedRef, t,
 }) {
   // What auto-scan is waiting for, shown as a small pill. Without the old
   // countdown ring there is otherwise no feedback at all when it declines to
@@ -242,7 +242,6 @@ export function useScanPipeline({
         if (shouldRearm({ armed: autoArmed.current, emptyFrames: emptyFrames.current, emptyMs, quad: null, capturedQuad: capturedQuad.current })) {
           autoArmed.current = true;
           capturedQuad.current = null;
-          resolvedDupIdRef.current = null;
         }
         lastDrift.current = null;
         lastCorners.current = found.corners ?? null;
@@ -273,7 +272,7 @@ export function useScanPipeline({
       // would only ever scan the first one. And a different PICTURE in the same
       // quad counts too: the next card dropped onto the last one never empties
       // the frame and never moves the quad, and with auto-add on nothing else
-      // re-arms (only the add drawer closing does, and auto-add skips it).
+      // re-arms.
       changedFrames.current = nextChangedFrames(changedFrames.current, {
         sig: found.sig, prevSig: lastSig.current, capturedSig: capturedSig.current,
       });
@@ -281,7 +280,6 @@ export function useScanPipeline({
       if (shouldRearm({ armed: autoArmed.current, emptyFrames: 0, quad: found.quad, capturedQuad: capturedQuad.current, changedFrames: changedFrames.current })) {
         autoArmed.current = true;
         capturedQuad.current = null;
-        resolvedDupIdRef.current = null;
       }
       setDetectQuad({ ...found, quad: smoothed.current });
       tryAutoCapture();

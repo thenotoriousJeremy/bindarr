@@ -1,25 +1,16 @@
-import { X, Upload, Zap, Swords, Gamepad2, FolderPlus, FileText, Layers } from 'lucide-react';
+import { X, Upload, FolderPlus, FileText } from 'lucide-react';
 import Modal from '../Modal';
-import { defaultGame, gameOptions, showGamePicker } from '../../utils/games';
+import GameChips from '../GameChips';
 import { formatNames, defaultTargetSize, supportsAnyPrinting } from '../../utils/deckRules';
 import { useT } from '../../utils/i18n';
-import { apiErrorText } from '../../utils/apiError';
+import { failureText } from '../../utils/apiError';
+import { sendJson } from '../../utils/request';
 import AnyPrintingField from './AnyPrintingField';
 import { DECK_CATEGORIES, DECK_ACCENT_COLORS, deckCategoryLabel } from './deckHelpers';
 
-// How each game's button looks in the new-deck picker. Presentation only: which
-// games exist, and what a deck starts as, come from the registry. A game with no
-// entry still gets a button, just a plain one.
-const GAME_PICKER_LOOK = {
-  pokemon: { Icon: Zap, color: 'var(--accent-yellow)', tint: 'rgba(234, 179, 8, 0.12)', titleKey: 'deck.gamePokemonWithSystem', subKey: 'deck.standard60' },
-  mtg: { Icon: Swords, color: '#ef4444', tint: 'rgba(239, 68, 68, 0.12)', titleKey: 'deck.gameMtgWithSystem', subKey: 'deck.constructedCommander' },
-  lorcana: { Icon: Layers, color: '#a855f7', tint: 'rgba(168, 85, 247, 0.12)', titleKey: 'deck.gameLorcanaWithSystem', subKey: 'deck.standard60' },
-  riftbound: { Icon: Swords, color: '#38bdf8', tint: 'rgba(56, 189, 248, 0.12)', subKey: 'deck.riftboundConstructed' },
-};
-const PLAIN_PICKER_LOOK = { Icon: Gamepad2, color: 'var(--text-strong)', tint: 'rgba(255, 255, 255, 0.08)' };
-
-// The create-deck dialog, with its optional quick decklist import. The form state
-// is DeckBuilder's (useNewDeckForm), passed in as `form`.
+// The create-deck dialog, with its optional quick decklist import. The deck is of the
+// app's game; only in All games is there one to pick. The form state is DeckBuilder's
+// (useNewDeckForm), passed in as `form`.
 export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
   const { t } = useT();
   const {
@@ -32,6 +23,7 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
     newDeckAccentColor, setNewDeckAccentColor,
     newDeckTargetSize, setNewDeckTargetSize,
     newDeckAnyPrinting, setNewDeckAnyPrinting,
+    resetNewDeckSettings,
     newDeckImportText, setNewDeckImportText,
     newDeckImportFormat, setNewDeckImportFormat,
     showImportDecklistArea, setShowImportDecklistArea,
@@ -43,43 +35,31 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
     if (!newDeckName.trim()) return;
 
     try {
-      const response = await fetch('/api/decks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          name: newDeckName, 
-          description: newDeckDesc, 
-          game: newDeckGame,
-          format: newDeckFormat,
-          category: newDeckCategory,
-          accent_color: newDeckAccentColor,
-          target_size: newDeckTargetSize,
-          any_printing: newDeckAnyPrinting,
-          decklist_text: newDeckImportText,
-          decklist_format: newDeckImportFormat
-        })
+      await sendJson('/api/decks', 'POST', {
+        name: newDeckName,
+        description: newDeckDesc,
+        game: newDeckGame,
+        format: newDeckFormat,
+        category: newDeckCategory,
+        accent_color: newDeckAccentColor,
+        target_size: newDeckTargetSize,
+        any_printing: newDeckAnyPrinting,
+        decklist_text: newDeckImportText,
+        decklist_format: newDeckImportFormat
       });
-
-      if (response.ok) {
-        showToast(t('deck.created'));
-        setNewDeckName('');
-        setNewDeckDesc('');
-        pickNewDeckGame(defaultGame());
-        setNewDeckCategory('Competitive');
-        setNewDeckAccentColor('#eab308');
-        setNewDeckImportText('');
-        setNewDeckImportFormat('plain');
-        setShowImportDecklistArea(false);
-        setShowCreateModal(false);
-        fetchDecks();
-      } else {
-        // A known code (no name, say) in the interface language.
-        const body = await response.json().catch(() => null);
-        showToast(apiErrorText(t, body, 'deck.errCreate'));
-      }
+      showToast(t('deck.created'));
+      setNewDeckName('');
+      setNewDeckDesc('');
+      resetNewDeckSettings();
+      setNewDeckCategory('Competitive');
+      setNewDeckAccentColor('#eab308');
+      setNewDeckImportText('');
+      setNewDeckImportFormat('plain');
+      setShowImportDecklistArea(false);
+      setShowCreateModal(false);
+      fetchDecks();
     } catch (err) {
-      console.error(err);
-      showToast(t('deck.errCreateGeneric'));
+      showToast(failureText(t, err, 'deck.errCreate'), { error: true });
     }
   };
 
@@ -92,14 +72,14 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
       setNewDeckImportFormat('manabox');
       if (!newDeckName.trim()) setNewDeckName(file.name.replace(/\.txt$/i, ''));
     };
-    reader.onerror = () => showToast(t('settings.errReadFile'));
+    reader.onerror = () => showToast(t('settings.errReadFile'), { error: true });
     reader.readAsText(file);
     event.target.value = '';
   };
 
   return (
     <Modal onClose={() => setShowCreateModal(false)} label={t('deck.createTitle')} closeOnBackdrop={false}
-      className="glass-panel" style={{ maxWidth: '480px', width: '100%', maxHeight: '90vh', overflowY: 'auto', overscrollBehavior: 'contain', padding: '1.75rem', position: 'relative', border: '1px solid var(--border-glass-hover)' }}>
+      className="glass-panel deck-dialog" style={{ maxWidth: '480px', width: '100%', maxHeight: '90vh', overflowY: 'auto', overscrollBehavior: 'contain', padding: '1.75rem', position: 'relative', border: '1px solid var(--border-glass-hover)' }}>
         <button className="btn btn-secondary btn-icon-only" onClick={() => setShowCreateModal(false)} aria-label={t('common.close')} style={{ position: 'absolute', top: '1rem', right: '1rem', borderRadius: '50%' }}>
           <X size={16} />
         </button>
@@ -112,51 +92,12 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
           {t('deck.createSubtitle')}
         </p>
 
-        <form onSubmit={handleCreateDeck} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem', maxHeight: '80vh', overflowY: 'auto', paddingRight: '0.25rem' }}>
-          
-          {/* Game System Selection — hidden when only one game is shown, in
-              which case newDeckGame already holds it. */}
-          {showGamePicker() && (
-          <div className="form-group">
-            <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-strong)', marginBottom: '0.4rem', display: 'block' }}>{t('deck.gameSystem')}</label>
-            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${gameOptions().length}, 1fr)`, gap: '0.75rem' }}>
-              {gameOptions().map(({ value, label }) => {
-                const look = GAME_PICKER_LOOK[value] || PLAIN_PICKER_LOOK;
-                const on = newDeckGame === value;
-                const { Icon } = look;
-                return (
-                  <button
-                    type="button"
-                    key={value}
-                    aria-pressed={on}
-                    onClick={() => pickNewDeckGame(value)}
-                    style={{
-                      color: 'inherit',
-                      font: 'inherit',
-                      padding: '0.75rem',
-                      borderRadius: 'var(--radius-sm)',
-                      border: on ? `2px solid ${look.color}` : '1px solid var(--border-glass)',
-                      background: on ? look.tint : 'rgba(0, 0, 0, 0.2)',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: '0.3rem',
-                      transition: 'all 0.15s'
-                    }}
-                  >
-                    <Icon size={22} style={{ color: on ? look.color : 'var(--text-muted)' }} />
-                    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: on ? look.color : 'var(--text-secondary)' }}>{look.titleKey ? t(look.titleKey) : label}</span>
-                    {look.subKey && <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{t(look.subKey)}</span>}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          )}
+        <form onSubmit={handleCreateDeck} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+
+          {pickNewDeckGame && <GameChips feature="decks" value={newDeckGame} onChange={pickNewDeckGame} />}
 
           {/* Format & Target Size Row */}
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.75rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: '0.75rem' }}>
             <div className="form-group">
               <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-strong)', marginBottom: '0.3rem', display: 'block' }}>{t('deck.format')}</label>
               <select
@@ -296,7 +237,8 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
                 display: 'flex',
                 alignItems: 'center',
                 gap: '4px',
-                padding: 0
+                padding: 0,
+                minHeight: '28px'
               }}
             >
               <FileText size={14} />
@@ -305,15 +247,12 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
 
             {showImportDecklistArea && (
               <div style={{ marginTop: '0.5rem' }}>
+                {newDeckGame === 'mtg' && (
                 <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '0.5rem' }}>
                   <select
                     className="select-control"
                     value={newDeckImportFormat}
-                    onChange={(e) => {
-                      const format = e.target.value;
-                      setNewDeckImportFormat(format);
-                      if (format === 'manabox') pickNewDeckGame('mtg');
-                    }}
+                    onChange={(e) => setNewDeckImportFormat(e.target.value)}
                     style={{ flex: 1, fontSize: '0.75rem', padding: '0.3rem 0.5rem' }}
                   >
                     <option value="plain">{t('deck.importFormatPlain')}</option>
@@ -326,6 +265,7 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
                     </label>
                   )}
                 </div>
+                )}
                 <textarea
                   className="input-control"
                   style={{ minHeight: '90px', fontFamily: 'monospace', fontSize: '0.8rem', whiteSpace: 'pre' }}
@@ -333,7 +273,7 @@ export default function DeckCreateDialog({ form, showToast, fetchDecks }) {
                   value={newDeckImportText}
                   onChange={(e) => setNewDeckImportText(e.target.value)}
                 />
-                <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.2rem' }}>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.2rem' }}>
                   {t('deck.importOnCreateHint')} {t('deck.importSectionsHint')}
                 </span>
               </div>

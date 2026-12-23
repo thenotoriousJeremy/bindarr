@@ -141,7 +141,7 @@ async function main() {
   const holo = slim.find(r => r.card_id === 'pk-1' && r.printing === 'Holofoil');
   assert.strictEqual(holo.price_trend, 9, 'price_trend is still resolved for the printing');
   for (const key of ['name', 'set_name', 'number', 'image_url', 'rarity', 'game', 'condition', 'grader',
-    'location_id', 'added_at', 'favorite', 'checked_out_qty', 'sealed_unit_id',
+    'location_id', 'compartment_idx', 'position', 'added_at', 'favorite', 'checked_out_qty', 'sealed_unit_id',
     // Scryfall syntax runs over the loaded rows; a Riftbound battlefield is drawn sideways.
     'type_line', 'oracle_text', 'mana_cost', 'power', 'toughness', 'keywords', 'orientation']) {
     assert.ok(key in holo, `grid row keeps ${key}`);
@@ -155,6 +155,11 @@ async function main() {
   for (const key of ['cert_number', 'tcgplayer_url', 'price_holofoil', 'location_name', 'compartment_label', 'sealed_product_notes']) {
     assert.ok(!(key in holo), `grid row drops ${key}`);
   }
+  // The deck builder's "Browse collection" reads the same short form.
+  const { PICKER_FIELDS, ownedCardsUrl } = await import('../../frontend/src/components/deck/ownedCards.js');
+  const picker = await (await get(ownedCardsUrl('pokemon').replace('/api', ''))).json();
+  assert.ok(picker.length > 0);
+  for (const key of PICKER_FIELDS) assert.ok(key in picker[0], `the deck builder's picker needs ${key}`);
   const fullBytes = JSON.stringify(full).length;
   const slimBytes = JSON.stringify(slim).length;
   assert.ok(slimBytes < fullBytes * 0.75, `slim rows are much smaller (${slimBytes} vs ${fullBytes} bytes)`);
@@ -224,6 +229,10 @@ async function main() {
   const fullUnsorted = await (await get('/collection?location_id=none')).json();
   assert.deepStrictEqual(ids(fullUnsorted), ids(unsorted), 'the filter works without the slim columns too');
   assert.ok(storageBytes < JSON.stringify(fullUnsorted).length * 0.6, 'storage rows are much smaller than full ones');
+  // One card's copies, wherever they are.
+  const mine = (await (await get('/collection?fields=storage')).json()).filter(r => r.card_id === one6.card_id);
+  assert.deepStrictEqual(ids(await (await get(`/collection?card_id=${encodeURIComponent(one6.card_id)}&fields=storage`)).json()), ids(mine));
+  assert.deepStrictEqual(await (await get('/collection?card_id=nothing')).json(), []);
   // Combined with paging and the other filters, like any filter.
   const { rows: pagedBox, total: boxTotal } = await pagesOf(`location_id=${box}&fields=storage`, 5);
   assert.strictEqual(boxTotal, filed.length);

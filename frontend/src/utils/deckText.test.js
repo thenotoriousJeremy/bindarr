@@ -27,6 +27,19 @@ assert.deepStrictEqual(parseDeckLine('1 Mewtwo GX'), { qty: 1, name: 'Mewtwo GX'
 assert.deepStrictEqual(parseDeckLine('3 Pikachu V'), { qty: 3, name: 'Pikachu V' }, 'trailing V kept');
 assert.strictEqual(parseDeckLine('not a card line'), null);
 
+// Pokémon TCG Live and TCG Online, as they write a list (and Bindarr used to: SV03.5).
+for (const [line, name, set, number] of [
+  ['4 Charmander MEW 4', 'Charmander', 'MEW', '4'], ['1 Pikachu LOR TG05', 'Pikachu', 'LOR', 'TG05'], ['* 2 Tapu Koko PR-SM 31', 'Tapu Koko', 'PR-SM', '31'],
+  ['8 Basic {R} Energy SVE 2', 'Basic Fire Energy', 'SVE', '2'], ['1 Charizard ex SV03.5 6', 'Charizard ex', 'SV03.5', '6'],
+  ['1 Energy Removal 2 RS 80', 'Energy Removal 2', 'RS', '80'], ['4 Lightning Bolt M10 146', 'Lightning Bolt', 'M10', '146'],
+]) assert.deepStrictEqual(parseDeckLine(line), { qty: Number(/\d+/.exec(line)[0]), name, set, number }, line);
+assert.deepStrictEqual(parseDeckLine('2 Pikachu V 5'), { qty: 2, name: 'Pikachu V' }, 'one letter is no set');
+assert.deepStrictEqual(parseDeckLine('- 2 Sol Ring'), { qty: 2, name: 'Sol Ring' }, 'a bulleted list');
+// One Piece's and Gundam's deck apps leave no space after the count.
+assert.deepStrictEqual(parseDeckLine('4xOP01-025'), { qty: 4, name: 'OP01-025' });
+assert.deepStrictEqual(parseDeckLine('4x Xerneas'), { qty: 4, name: 'Xerneas' });
+assert.strictEqual(parseDeckLine('4Xerneas'), null, 'an x that may be the name\'s is no count');
+
 // Markers and set-prefixed numbers are parsed out of the name, never left on it:
 // "Master Transmuter CON-31" and "Sol Ring 263 *F*" match no card.
 assert.deepStrictEqual(parseDeckLine('1 Master Transmuter (PLST) CON-31'),
@@ -40,6 +53,17 @@ assert.deepStrictEqual(parseDeckLine('1 Mountain (7ED) 339★ *F*'),
   { qty: 1, name: 'Mountain', set: '7ED', number: '339★', foil: true });
 for (const xmage of ['4 [M10:146] Lightning Bolt', '4 Lightning Bolt [M10:146]']) {
   assert.deepStrictEqual(parseDeckLine(xmage), { qty: 4, name: 'Lightning Bolt', set: 'M10', number: '146' }, xmage);
+}
+// TCGplayer's Mass Entry, which a copied buy list is too.
+for (const [line, name, set, number] of [
+  ['4 Lightning Bolt [M10] 146', 'Lightning Bolt', 'M10', '146'], ["2 Laur-Élie's Gift [FDN] 12", "Laur-Élie's Gift", 'FDN', '12'],
+  ['1 Mewtwo GX [SLG] 39', 'Mewtwo GX', 'SLG', '39'], ['1 Lightning Bolt [M10]', 'Lightning Bolt', 'M10', undefined],
+  // Archidekt's categories, and a part of the deck, are in such brackets too.
+  ['1 Sol Ring [Ramp]', 'Sol Ring', undefined, undefined], ['1 Duress [SIDE]', 'Duress', undefined, undefined],
+  ['1 Sol Ring (C21) 263 [EDH]', 'Sol Ring', 'C21', '263'],
+]) {
+  const read = parseDeckLine(line);
+  assert.deepStrictEqual([read.name, read.set, read.number], [name, set, number], line);
 }
 assert.deepStrictEqual(parseDeckLine('1x Sol Ring (c21) 263 [Ramp] ^Have,#37d67a^'),
   { qty: 1, name: 'Sol Ring', set: 'C21', number: '263' }, 'Archidekt tags');
@@ -134,6 +158,12 @@ const pokemonDeck = [
   { id: 'boss', quantity: 1, name: "Boss's Orders", set_id: 'pal', number: '172', supertype: 'Trainer', board: 'side' },
 ];
 assert.deepStrictEqual(read(buildDeckExport(pokemonDeck, 'ptcgl')), written(pokemonDeck, 'ptcgl'), 'ptcgl reads back as the same deck');
+// The code printed on the card, not TCGdex's id for the set, and the number without its zeros.
+const live = buildDeckExport([
+  { quantity: 4, name: 'Charmander', set_id: 'sv03.5', ptcgo_code: 'MEW', number: '004', supertype: 'Pokémon' },
+  { quantity: 1, name: 'Pikachu', set_id: 'swsh11tg', ptcgo_code: 'LOR:TG', number: 'TG05', supertype: 'Pokémon' },
+], 'ptcgl');
+assert.ok(live.includes('4 Charmander MEW 4\n1 Pikachu LOR TG05\n'), live);
 
 // Every way a list marks its sideboard, and a list with none.
 for (const [form, text] of [

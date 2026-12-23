@@ -28,8 +28,7 @@ const THEMES = {
   default: { glow: '#ff4747', ring: '#cbd5e1' },
 };
 
-// The five Magic colours, in WUBRG order, as pips around the emblem. Matches the
-// colours CardInspectorModal already uses for its colour-identity chips.
+// The five Magic colours, in WUBRG order, as pips around the emblem.
 const WUBRG = ['#f8f6d8', '#0e68ab', '#2b2422', '#d3202a', '#00733e'];
 
 // Five pips on a circle, starting at the top and going clockwise.

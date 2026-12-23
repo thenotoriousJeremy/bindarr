@@ -175,9 +175,9 @@ const passwordLimiter = rateLimit({
   message: { error: 'Too many password attempts. Please try again later.' }
 });
 
-// The card search proxies to the external Pokémon TCG API. Bulk scanning fires
-// one search per card, so the ceiling is generous — it exists to stop a logged-
-// in client from hammering the upstream API, not to throttle normal use.
+// The card search proxies to the external Pokémon TCG API. The ceiling is
+// generous — it exists to stop a logged-in client from hammering the upstream
+// API, not to throttle normal use.
 const searchLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 300,
@@ -185,6 +185,18 @@ const searchLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many searches. Please slow down and try again shortly.' }
+});
+
+// The camera scanner asks once for each card laid down, one a second at the very best.
+// The match itself is worked out here: only a card this install has never seen is asked
+// for elsewhere, and only once.
+const scanLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 900,
+  keyGenerator: perUserKey,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many scans. Please slow down and try again shortly.', code: 'rate_limited' }
 });
 
 // An import's preview (POST /import with `preview`), which writes nothing.
@@ -265,6 +277,6 @@ const friendCallLimiter = rateLimit({
 });
 
 module.exports = {
-  authenticateToken, requireAdmin, authLimiter, loginLimiter, passwordLimiter, searchLimiter, importLimiter,
+  authenticateToken, requireAdmin, authLimiter, loginLimiter, passwordLimiter, searchLimiter, scanLimiter, importLimiter,
   importPreviewLimiter, artUploadLimiter, shareLimiter, friendExchangeLimiter, friendCallLimiter, trustProxySetting
 };

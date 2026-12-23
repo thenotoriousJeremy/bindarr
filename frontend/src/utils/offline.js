@@ -1,14 +1,15 @@
-// Offline state for the page, and the read-only rule that goes with it.
+// Offline state for the page, and what is refused meanwhile.
 //
 // "Offline" is either the browser saying so, or the service worker having just
 // answered an API read from its cache because the server could not be reached
 // (a phone on wifi with the server down still reports navigator.onLine). Any
 // API response that came from the network clears the second case.
 //
-// While offline, API writes are refused here, before they are sent, with a
-// 503 { error, code: 'offline' } the calling view shows like any other error.
-// Nothing is queued: a write replayed later against a collection that has
-// moved on is worse than one that plainly did not happen.
+// While offline, the changes that can wait are kept and sent later (utils/waiting.js).
+// Every other write is refused before it is sent, with a 503 { error, code: 'offline' }
+// the calling view shows like any other error: one that depends on what the server
+// knows, replayed against a collection that has moved on, is worse than one that
+// plainly did not happen.
 import { DATA_PREFIX, OFFLINE_HEADER } from './swPolicy.js';
 
 let unreachable = false;

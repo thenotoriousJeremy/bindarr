@@ -4,7 +4,7 @@
 // writes it; routes/importExport.js is the HTTP side.
 const languages = require('./languages');
 const games = require('./games');
-const { readDecklist } = require('../../../shared/decklist.mjs');
+const { readCardLine, readDecklist } = require('../../../shared/decklist.mjs');
 
 const CONDITION_MAP = {
   'near mint': 'Near Mint', 'nm': 'Near Mint', 'near_mint': 'Near Mint',
@@ -45,6 +45,10 @@ const CONDITIONS = Object.entries(CONDITION_MAP)
 // step below Lightly Played, where Cardmarket's (above) is two.
 const TCGPLAYER_SCALE = { played: 'Moderately Played' };
 
+// How a spreadsheet of one's own marks a foil: an x, a yes, or what Excel writes for TRUE
+// where it speaks another language.
+const YES = ['true', '1', 'yes', 'y', 'x', 'ja', 'oui', 'si', 'sim', 'wahr', 'vrai', 'vero', 'verdadero', 'verdadeiro'];
+
 // A finish cell, in collection.printing's vocabulary, or null when unreadable.
 // The column has a CHECK constraint, so the raw "Foil" TCGplayer and Dragon
 // Shield write used to fail the whole import. Magic and Lorcana keep their foil
@@ -61,7 +65,7 @@ function printingFrom(value) {
   if (v === 'promo') return 'Promo';
   if (v.includes('etched')) return 'Etched';
   // CardSphere's F and DeckStats' 1 are foils, as are "Holo" and "Unlimited Holofoil".
-  if (['true', '1', 'yes', 'y', 'f', 'holo', 'premium'].includes(v) || v.endsWith('foil') || v.includes('holo')) return 'Holofoil';
+  if (YES.includes(v) || ['f', 'holo', 'premium'].includes(v) || v.endsWith('foil') || v.includes('holo')) return 'Holofoil';
   return null;
 }
 
@@ -226,6 +230,12 @@ const FIELD_COLUMNS = {
   grader: ['grader', 'gradingcompany'],
   grade: ['grade'],
   cert_number: ['certnumber', 'cert', 'certificationnumber', 'certno'],
+  // The box or binder a copy is in: Bindarr's own "Location Container", Dragon Shield's
+  // folder, and what a person would call such a column.
+  place: ['locationcontainer', 'foldername', 'bindername', 'binder', 'folder', 'container', 'location', 'storage', 'box'],
+  // Bindarr's own again: the page or row, and the pocket on it.
+  place_page: ['sublocationpagerow'],
+  place_slot: ['sublocationslotsection'],
   // Only Bindarr's own: what the owner says a copy is worth. Other apps' "market
   // value" columns are the market's price, which no copy should be pinned to.
   market_value: ['copyvalue'],
@@ -325,8 +335,9 @@ const presetById = (id) => (id && Object.prototype.hasOwnProperty.call(PRESETS, 
 
 // One CSV row -> an import item. `preset` says where to read each field, `game` is
 // a game the request names for rows that say none, `mtgFile` that a column only
-// Magic tools write is in the file.
-function mapRow(row, { preset = PRESETS.generic, game = null, mtgFile = false } = {}) {
+// Magic tools write is in the file, `finishes` that the file has a column for the
+// finish: a blank cell in it means the plain card.
+function mapRow(row, { preset = PRESETS.generic, game = null, mtgFile = false, finishes = false } = {}) {
   const col = columns(row);
   const read = (field) => col(...((preset.columns && preset.columns[field]) || FIELD_COLUMNS[field]));
   // The Scryfall id is the most exact identity a row can carry: card_cache's own
@@ -355,6 +366,7 @@ function mapRow(row, { preset = PRESETS.generic, game = null, mtgFile = false } 
     trade_quantity: preset.allForTrade ? quantity : (trade === undefined ? 0 : parseQuantity(trade)),
     condition: graded.condition,
     printing: (finish !== undefined && printingFrom(finish)) || graded.printing || 'Normal',
+    finish_said: finishes || finish !== undefined || !!graded.printing,
     language: languageFrom(read('language'), preset.languages),
     // Blank is "not said", which an import fills with the owner's default.
     purchase_price: paid === undefined ? null : parsePrice(paid),
@@ -376,6 +388,9 @@ function mapRow(row, { preset = PRESETS.generic, game = null, mtgFile = false } 
     grade: read('grade'),
     cert_number: read('cert_number'),
     market_value: value === undefined ? null : parsePrice(value),
+    place: read('place'),
+    place_page: read('place_page'),
+    place_slot: read('place_slot'),
   };
 }
 
@@ -386,8 +401,9 @@ function mapRow(row, { preset = PRESETS.generic, game = null, mtgFile = false } 
 function mapRows(records, headers, preset, game) {
   const have = new Set((headers || []).map(squash));
   const mtgFile = MTG_ONLY_COLUMNS.some(column => have.has(column));
+  const finishes = ((preset.columns && preset.columns.finish) || FIELD_COLUMNS.finish).some(column => have.has(column));
   return records
-    .map(({ row, cells, raw }) => ({ ...mapRow(cells, { preset, game, mtgFile }), row, raw: raw || cells }))
+    .map(({ row, cells, raw }) => ({ ...mapRow(cells, { preset, game, mtgFile, finishes }), row, raw: raw || cells }))
     .filter(item => item.name || item.card_id || item.set_code || item.set_name || item.collector_number);
 }
 
@@ -505,7 +521,7 @@ function readCsv(text) {
 const MAPPED_HEADER = {
   name: 'Name', set_code: 'Set Code', set_name: 'Set Name', number: 'Collector Number', quantity: 'Quantity',
   condition: 'Condition', finish: 'Finish', language: 'Language', purchase_price: 'Purchase Price',
-  added_at: 'Added At', notes: 'Notes', tags: 'Tags', game: 'Game',
+  added_at: 'Added At', notes: 'Notes', tags: 'Tags', game: 'Game', place: 'Container',
 };
 const MAPPABLE_FIELDS = Object.keys(MAPPED_HEADER);
 
@@ -582,7 +598,7 @@ function parseCsvImport(text, { preset: presetId = null, mapping = null, game = 
     }));
     return {
       ...base, preset: 'mapped', columns: read.value, needsMapping: false,
-      items: mapRows(records, Object.values(MAPPED_HEADER), PRESETS.generic, game),
+      items: mapRows(records, Object.keys(read.value).map(field => MAPPED_HEADER[field]), PRESETS.generic, game),
     };
   }
   const preset = presetById(presetId) || detected || PRESETS.generic;
@@ -600,74 +616,13 @@ function parseCsvImport(text, { preset: presetId = null, mapping = null, game = 
 // default Wishlist, never as copies (utils/importPipeline.js).
 const isWishlistRow = (item) => !!item && squash(item.list_type) === 'wishlist';
 
-// One decklist line -> { quantity, name, set_code, collector_number, foil }, plus
-// `etched: true` for an etched copy, or null for a line that is not a card (a
-// heading, a comment, a blank).
-//
-// The printing forms exporters write, all of which used to leave their tokens
-// stuck to the name ("Master Transmuter CON-31" matches no card):
-//   2 Lightning Bolt (2X2) 117          MTG Arena, Moxfield, ManaBox, Archidekt
-//   1 Sol Ring (C21) 263 *F*            with a foil (*F*) or etched (*E*) marker
-//   1 Master Transmuter (PLST) CON-31   The List: a set-prefixed collector number
-//   1 Blaze (POR) 118†                  Scryfall's own variant marks (†, ★)
-//   4 [M10:146] Lightning Bolt          XMage, before or after the name
-//   4 Pikachu ex SVI 63                 Pokémon TCG Live
-// The front-end twin is frontend/src/utils/deckText.js parseDeckLine.
-//
-// A collector number is whatever follows the set code up to the next space, as
-// long as it has a digit: "263", "12a", "CON-31", "339★". The † and ★ stay on
-// it, because they are Scryfall's: POR 118† is a different printing from POR 118.
-const NUMBER = String.raw`[^\s*()[\]]*\d[^\s*()[\]]*`;
-const XMAGE = new RegExp(String.raw`\[([A-Za-z0-9]{2,6}):(${NUMBER})\]`);
-// Lazy name, end-anchored: the LAST "(SET) NUM" is the printing, so a name with
-// parentheses of its own ("B.F.M. (Big Furry Monster) (UGL) 28") survives. A bare
-// "foil" or "etched" only counts after a printing: Foil is also a card (Prophecy).
-const PAREN = new RegExp(String.raw`^(.*?)\s*\(([A-Za-z0-9]{2,6})\)(?:\s+#?(${NUMBER}))?(?:\s+(foil|etched))?$`, 'i');
-// Anchored on both ends so it never eats a name that ends in an uppercase word
-// ("Pikachu V", "Mewtwo GX").
-const PTCGL = /^(.+?)\s+([A-Z]{2,4})\s+(\d+[a-zA-Z]?)$/;
-
+// One line of a decklist (shared/decklist.mjs readCardLine), in the fields an import
+// item has.
 function parseDecklistLine(line) {
-  // The longest card name is under 150 characters. Bounding the line bounds the
-  // backtracking of the patterns above on a pasted wall of text.
-  if (String(line ?? '').length > 500) return null;
-  const match = String(line ?? '').match(/^\s*(\d+)x?\s+(.+?)\s*$/i);
-  if (!match) return null;
-  let rest = match[2];
-  let set_code;
-  let collector_number;
-
-  // Etched is a foil finish (decks ask only "foil?"), and its own for a collection.
-  let etched = /\*(?:E|etched)\*/i.test(rest);
-  let foil = etched || /\*(?:F|foil)\*/i.test(rest);
-  rest = rest.replace(/\*[^*\s]*\*/g, ' ');
-
-  const xmage = rest.match(XMAGE);
-  if (xmage) {
-    [, set_code, collector_number] = xmage;
-    rest = rest.replace(xmage[0], ' ');
-  }
-  // Archidekt's [Category] and ^Label^ tags name nothing about the card.
-  rest = rest.replace(/\[[^\]]*\]|\^[^^]*\^/g, ' ').replace(/\s+/g, ' ').trim();
-
-  if (!set_code) {
-    const paren = rest.match(PAREN);
-    const ptcgl = !paren && rest.match(PTCGL);
-    if (paren) {
-      [, rest, set_code, collector_number] = paren;
-      foil = foil || !!paren[4];
-      etched = etched || /^etched$/i.test(paren[4] || '');
-    } else if (ptcgl) {
-      [, rest, set_code, collector_number] = ptcgl;
-    }
-  }
-
-  const name = rest
-    .replace(/\s*#\d+[a-zA-Z]?$/, '')       // "#63"
-    .replace(/\s+\d+[a-zA-Z]?$/, '')        // a bare trailing collector number
-    .trim();
-  if (!name) return null;
-  return { quantity: parseInt(match[1], 10), name, set_code, collector_number, foil, ...(etched ? { etched } : {}) };
+  const card = readCardLine(line);
+  if (!card) return null;
+  const { quantity, name, set, number, foil, etched } = card;
+  return { quantity, name, set_code: set, collector_number: number, foil, ...(etched ? { etched } : {}) };
 }
 
 // A decklist's card lines, each with the part of the deck it is in: `board`

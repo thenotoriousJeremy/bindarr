@@ -1,0 +1,1254 @@
+{
+ "pokemon: priced": {
+  "requests": [
+   "pokemontcg.io GET /cards/sv1-1",
+   "pause",
+   "pokemontcg.io GET /cards/sv1-2",
+   "pause",
+   "pokemontcg.io GET /cards/sv1-3"
+  ],
+  "events": [],
+  "lines": [
+   "log: Starting background price update for 3 stale cards...",
+   "log: Querying Pokémon TCG API for card ID: sv1-1",
+   "log: Querying Pokémon TCG API for card ID: sv1-2",
+   "log: Querying Pokémon TCG API for card ID: sv1-3",
+   "log: Background price update complete."
+  ],
+  "cards": [
+   "sv1-1 | Fetched sv1-1 | 2 | 2 |  | pokemontcg | USD | now",
+   "sv1-2 | Fetched sv1-2 | 2 | 2 |  | pokemontcg | USD | now",
+   "sv1-3 | Fetched sv1-3 | 2 | 2 |  | pokemontcg | USD | now",
+   "sv1-4 | Name sv1-4 | 1 |  |  |  | USD | old",
+   "sv1-5 | Name sv1-5 | 1 |  |  |  | USD | now"
+  ],
+  "history": [
+   "sv1-1 | 2 | USD",
+   "sv1-2 | 2 | USD",
+   "sv1-3 | 2 | USD"
+  ],
+  "swept": [
+   "pokemon"
+  ]
+ },
+ "pokemon: one fails": {
+  "requests": [
+   "pokemontcg.io GET /cards/sv1-1",
+   "pause",
+   "pokemontcg.io GET /cards/sv1-2",
+   "pause",
+   "pokemontcg.io GET /cards/sv1-3"
+  ],
+  "events": [],
+  "lines": [
+   "log: Starting background price update for 3 stale cards...",
+   "log: Querying Pokémon TCG API for card ID: sv1-1",
+   "log: Querying Pokémon TCG API for card ID: sv1-2",
+   "error: Failed to update price for card sv1-2: Request failed with status code 404",
+   "log: Querying Pokémon TCG API for card ID: sv1-3",
+   "log: Background price update complete."
+  ],
+  "cards": [
+   "sv1-1 | Fetched sv1-1 | 2 | 2 |  | pokemontcg | USD | now",
+   "sv1-2 | Name sv1-2 | 1 |  |  |  | USD | old",
+   "sv1-3 | Fetched sv1-3 | 2 | 2 |  | pokemontcg | USD | now",
+   "sv1-4 | Name sv1-4 | 1 |  |  |  | USD | old",
+   "sv1-5 | Name sv1-5 | 1 |  |  |  | USD | now"
+  ],
+  "history": [
+   "sv1-1 | 2 | USD",
+   "sv1-3 | 2 | USD"
+  ],
+  "swept": [
+   "pokemon"
+  ]
+ },
+ "pokemon: all fail": {
+  "requests": [
+   "pokemontcg.io GET /cards/sv1-1",
+   "pause",
+   "pokemontcg.io GET /cards/sv1-2",
+   "pause",
+   "pokemontcg.io GET /cards/sv1-3"
+  ],
+  "events": [
+   {
+    "type": "price_sweep_failed",
+    "source": "pokemontcg.io",
+    "error": "every price request failed (3 of 3 cards tried): Request failed with status code 404"
+   }
+  ],
+  "lines": [
+   "log: Starting background price update for 3 stale cards...",
+   "log: Querying Pokémon TCG API for card ID: sv1-1",
+   "error: Failed to update price for card sv1-1: Request failed with status code 404",
+   "log: Querying Pokémon TCG API for card ID: sv1-2",
+   "error: Failed to update price for card sv1-2: Request failed with status code 404",
+   "log: Querying Pokémon TCG API for card ID: sv1-3",
+   "error: Failed to update price for card sv1-3: Request failed with status code 404",
+   "error: Error during background price update: every price request failed (3 of 3 cards tried): Request failed with status code 404"
+  ],
+  "cards": [
+   "sv1-1 | Name sv1-1 | 1 |  |  |  | USD | old",
+   "sv1-2 | Name sv1-2 | 1 |  |  |  | USD | old",
+   "sv1-3 | Name sv1-3 | 1 |  |  |  | USD | old",
+   "sv1-4 | Name sv1-4 | 1 |  |  |  | USD | old",
+   "sv1-5 | Name sv1-5 | 1 |  |  |  | USD | now"
+  ],
+  "history": [],
+  "swept": []
+ },
+ "pokemon: not due": {
+  "requests": [],
+  "events": [],
+  "lines": [
+   "log: Skipping Pokémon price update: already swept within the last 24h."
+  ],
+  "cards": [
+   "sv1-1 | Name sv1-1 | 1 |  |  |  | USD | old",
+   "sv1-2 | Name sv1-2 | 1 |  |  |  | USD | old",
+   "sv1-3 | Name sv1-3 | 1 |  |  |  | USD | old",
+   "sv1-4 | Name sv1-4 | 1 |  |  |  | USD | old",
+   "sv1-5 | Name sv1-5 | 1 |  |  |  | USD | now"
+  ],
+  "history": [],
+  "swept": [
+   "pokemon"
+  ]
+ },
+ "pokemon: not due, forced": {
+  "requests": [
+   "pokemontcg.io GET /cards/sv1-1",
+   "pause",
+   "pokemontcg.io GET /cards/sv1-2",
+   "pause",
+   "pokemontcg.io GET /cards/sv1-3"
+  ],
+  "events": [],
+  "lines": [
+   "log: Starting background price update for 3 stale cards...",
+   "log: Querying Pokémon TCG API for card ID: sv1-1",
+   "log: Querying Pokémon TCG API for card ID: sv1-2",
+   "log: Querying Pokémon TCG API for card ID: sv1-3",
+   "log: Background price update complete."
+  ],
+  "cards": [
+   "sv1-1 | Fetched sv1-1 | 2 | 2 |  | pokemontcg | USD | now",
+   "sv1-2 | Fetched sv1-2 | 2 | 2 |  | pokemontcg | USD | now",
+   "sv1-3 | Fetched sv1-3 | 2 | 2 |  | pokemontcg | USD | now",
+   "sv1-4 | Name sv1-4 | 1 |  |  |  | USD | old",
+   "sv1-5 | Name sv1-5 | 1 |  |  |  | USD | now"
+  ],
+  "history": [
+   "sv1-1 | 2 | USD",
+   "sv1-2 | 2 | USD",
+   "sv1-3 | 2 | USD"
+  ],
+  "swept": [
+   "pokemon"
+  ]
+ },
+ "pokemon: nothing owned": {
+  "requests": [],
+  "events": [],
+  "lines": [
+   "log: Pokémon price update: every owned card is current, nothing to fetch."
+  ],
+  "cards": [],
+  "history": [],
+  "swept": [
+   "pokemon"
+  ]
+ },
+ "pokemon: gives up": {
+  "requests": [
+   "pokemontcg.io GET /cards/sv1-1",
+   "pause",
+   "pokemontcg.io GET /cards/sv1-2",
+   "pause",
+   "pokemontcg.io GET /cards/sv1-3",
+   "pause",
+   "pokemontcg.io GET /cards/sv1-4",
+   "pause",
+   "pokemontcg.io GET /cards/sv1-5"
+  ],
+  "events": [
+   {
+    "type": "price_sweep_failed",
+    "source": "pokemontcg.io",
+    "error": "every price request failed (5 of 8 cards tried): Request failed with status code 404"
+   }
+  ],
+  "lines": [
+   "log: Starting background price update for 8 stale cards...",
+   "log: Querying Pokémon TCG API for card ID: sv1-1",
+   "error: Failed to update price for card sv1-1: Request failed with status code 404",
+   "log: Querying Pokémon TCG API for card ID: sv1-2",
+   "error: Failed to update price for card sv1-2: Request failed with status code 404",
+   "log: Querying Pokémon TCG API for card ID: sv1-3",
+   "error: Failed to update price for card sv1-3: Request failed with status code 404",
+   "log: Querying Pokémon TCG API for card ID: sv1-4",
+   "error: Failed to update price for card sv1-4: Request failed with status code 404",
+   "log: Querying Pokémon TCG API for card ID: sv1-5",
+   "error: Failed to update price for card sv1-5: Request failed with status code 404",
+   "error: Error during background price update: every price request failed (5 of 8 cards tried): Request failed with status code 404"
+  ],
+  "cards": [
+   "sv1-1 | Name sv1-1 | 1 |  |  |  | USD | old",
+   "sv1-2 | Name sv1-2 | 1 |  |  |  | USD | old",
+   "sv1-3 | Name sv1-3 | 1 |  |  |  | USD | old",
+   "sv1-4 | Name sv1-4 | 1 |  |  |  | USD | old",
+   "sv1-5 | Name sv1-5 | 1 |  |  |  | USD | old",
+   "sv1-6 | Name sv1-6 | 1 |  |  |  | USD | old",
+   "sv1-7 | Name sv1-7 | 1 |  |  |  | USD | old",
+   "sv1-8 | Name sv1-8 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": []
+ },
+ "pokemon: all current": {
+  "requests": [],
+  "events": [],
+  "lines": [
+   "log: Pokémon price update: every owned card is current, nothing to fetch."
+  ],
+  "cards": [
+   "sv1-1 | Name sv1-1 | 1 |  |  |  | USD | now"
+  ],
+  "history": [],
+  "swept": [
+   "pokemon"
+  ]
+ },
+ "mtg: priced": {
+  "requests": [
+   "scryfall POST /cards/collection {\"identifiers\":[{\"id\":\"00000000-0000-0000-0000-000000000001\"},{\"id\":\"00000000-0000-0000-0000-000000000002\"},{\"id\":\"00000000-0000-0000-0000-000000000003\"}]}"
+  ],
+  "events": [],
+  "lines": [
+   "log: Starting MTG price update for 3 unique cards...",
+   "log: MTG price update complete: 2 priced, 1 not found on Scryfall."
+  ],
+  "cards": [
+   "mtg-00000000-0000-0000-0000-000000000001 | Magic 1 | 1.5 | 1.5 |  | scryfall | USD | now",
+   "mtg-00000000-0000-0000-0000-000000000002 | Magic 2 | 2.5 | 2.5 |  | scryfall | USD | now",
+   "mtg-00000000-0000-0000-0000-000000000003 | Name mtg-00000000-0000-0000-0000-000000000003 | 1 |  |  |  | USD | old",
+   "mtg-00000000-0000-0000-0000-000000000004 | Name mtg-00000000-0000-0000-0000-000000000004 | 1 |  |  |  | USD | old"
+  ],
+  "history": [
+   "mtg-00000000-0000-0000-0000-000000000001 | 1.5 | USD",
+   "mtg-00000000-0000-0000-0000-000000000002 | 2.5 | USD"
+  ],
+  "swept": [
+   "mtg"
+  ]
+ },
+ "mtg: one fails": {
+  "requests": [
+   "scryfall POST /cards/collection {\"identifiers\":[{\"id\":\"00000000-0000-0000-0000-000000000001\"},{\"id\":\"00000000-0000-0000-0000-000000000002\"},{\"id\":\"00000000-0000-0000-0000-000000000003\"}]}",
+   "scryfall POST /cards/collection {\"identifiers\":[{\"set\":\"abc\",\"collector_number\":\"2\"}]}"
+  ],
+  "events": [],
+  "lines": [
+   "log: Starting MTG price update for 3 unique cards...",
+   "log: MTG price update complete: 2 priced, 1 not found on Scryfall."
+  ],
+  "cards": [
+   "mtg-00000000-0000-0000-0000-000000000001 | Magic 1 | 1.5 | 1.5 |  | scryfall | USD | now",
+   "mtg-00000000-0000-0000-0000-000000000002 | Magic 2 | 2.5 | 2.5 |  | scryfall | USD | now",
+   "mtg-00000000-0000-0000-0000-000000000003 | Name mtg-00000000-0000-0000-0000-000000000003 | 1 |  |  |  | USD | old",
+   "mtg-00000000-0000-0000-0000-000000000004 | Name mtg-00000000-0000-0000-0000-000000000004 | 1 |  |  |  | USD | old",
+   "mtg-00000000-0000-0000-0000-000000000008 | Magic 2 | 2.5 | 2.5 |  | scryfall | USD | now"
+  ],
+  "history": [
+   "mtg-00000000-0000-0000-0000-000000000001 | 1.5 | USD",
+   "mtg-00000000-0000-0000-0000-000000000002 | 2.5 | USD"
+  ],
+  "swept": [
+   "mtg"
+  ]
+ },
+ "mtg: all fail": {
+  "requests": [
+   "scryfall POST /cards/collection {\"identifiers\":[{\"id\":\"00000000-0000-0000-0000-000000000001\"},{\"id\":\"00000000-0000-0000-0000-000000000002\"},{\"id\":\"00000000-0000-0000-0000-000000000003\"}]}"
+  ],
+  "events": [
+   {
+    "type": "price_sweep_failed",
+    "source": "scryfall",
+    "error": "Request failed with status code 404"
+   }
+  ],
+  "lines": [
+   "log: Starting MTG price update for 3 unique cards...",
+   "error: MTG price update failed: Request failed with status code 404"
+  ],
+  "cards": [
+   "mtg-00000000-0000-0000-0000-000000000001 | Name mtg-00000000-0000-0000-0000-000000000001 | 1 |  |  |  | USD | old",
+   "mtg-00000000-0000-0000-0000-000000000002 | Name mtg-00000000-0000-0000-0000-000000000002 | 1 |  |  |  | USD | old",
+   "mtg-00000000-0000-0000-0000-000000000003 | Name mtg-00000000-0000-0000-0000-000000000003 | 1 |  |  |  | USD | old",
+   "mtg-00000000-0000-0000-0000-000000000004 | Name mtg-00000000-0000-0000-0000-000000000004 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": []
+ },
+ "mtg: not due": {
+  "requests": [],
+  "events": [],
+  "lines": [
+   "log: Skipping MTG price update: already swept within the last 24h (Scryfall updates prices daily)."
+  ],
+  "cards": [
+   "mtg-00000000-0000-0000-0000-000000000001 | Name mtg-00000000-0000-0000-0000-000000000001 | 1 |  |  |  | USD | old",
+   "mtg-00000000-0000-0000-0000-000000000002 | Name mtg-00000000-0000-0000-0000-000000000002 | 1 |  |  |  | USD | old",
+   "mtg-00000000-0000-0000-0000-000000000003 | Name mtg-00000000-0000-0000-0000-000000000003 | 1 |  |  |  | USD | old",
+   "mtg-00000000-0000-0000-0000-000000000004 | Name mtg-00000000-0000-0000-0000-000000000004 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": [
+   "mtg"
+  ]
+ },
+ "mtg: not due, forced": {
+  "requests": [
+   "scryfall POST /cards/collection {\"identifiers\":[{\"id\":\"00000000-0000-0000-0000-000000000001\"},{\"id\":\"00000000-0000-0000-0000-000000000002\"},{\"id\":\"00000000-0000-0000-0000-000000000003\"}]}"
+  ],
+  "events": [],
+  "lines": [
+   "log: Starting MTG price update for 3 unique cards...",
+   "log: MTG price update complete: 2 priced, 1 not found on Scryfall."
+  ],
+  "cards": [
+   "mtg-00000000-0000-0000-0000-000000000001 | Magic 1 | 1.5 | 1.5 |  | scryfall | USD | now",
+   "mtg-00000000-0000-0000-0000-000000000002 | Magic 2 | 2.5 | 2.5 |  | scryfall | USD | now",
+   "mtg-00000000-0000-0000-0000-000000000003 | Name mtg-00000000-0000-0000-0000-000000000003 | 1 |  |  |  | USD | old",
+   "mtg-00000000-0000-0000-0000-000000000004 | Name mtg-00000000-0000-0000-0000-000000000004 | 1 |  |  |  | USD | old"
+  ],
+  "history": [
+   "mtg-00000000-0000-0000-0000-000000000001 | 1.5 | USD",
+   "mtg-00000000-0000-0000-0000-000000000002 | 2.5 | USD"
+  ],
+  "swept": [
+   "mtg"
+  ]
+ },
+ "mtg: nothing owned": {
+  "requests": [],
+  "events": [],
+  "lines": [],
+  "cards": [],
+  "history": [],
+  "swept": []
+ },
+ "lorcana: priced": {
+  "requests": [
+   "lorcast GET /cards/crd_1",
+   "lorcast GET /cards/crd_2",
+   "lorcast GET /cards/crd_3"
+  ],
+  "events": [],
+  "lines": [
+   "log: Starting Lorcana price update for 3 unique cards...",
+   "log: Lorcana price update complete: 3 cards refreshed."
+  ],
+  "cards": [
+   "lorcana-crd_1 | Name lorcana-crd_1 | 3.25 | 3.25 |  | lorcast | USD | old",
+   "lorcana-crd_2 | Name lorcana-crd_2 | 3.25 | 3.25 |  | lorcast | USD | old",
+   "lorcana-crd_3 | Name lorcana-crd_3 | 3.25 | 3.25 |  | lorcast | USD | old",
+   "lorcana-crd_4 | Name lorcana-crd_4 | 1 |  |  |  | USD | old"
+  ],
+  "history": [
+   "lorcana-crd_1 | 3.25 | USD",
+   "lorcana-crd_2 | 3.25 | USD",
+   "lorcana-crd_3 | 3.25 | USD"
+  ],
+  "swept": [
+   "lorcana"
+  ]
+ },
+ "lorcana: one fails": {
+  "requests": [
+   "lorcast GET /cards/crd_1",
+   "lorcast GET /cards/crd_2",
+   "lorcast GET /cards/crd_3"
+  ],
+  "events": [],
+  "lines": [
+   "log: Starting Lorcana price update for 3 unique cards...",
+   "warn: Lorcana price refresh failed for lorcana-crd_2: Request failed with status code 404",
+   "log: Lorcana price update complete: 2 cards refreshed."
+  ],
+  "cards": [
+   "lorcana-crd_1 | Name lorcana-crd_1 | 3.25 | 3.25 |  | lorcast | USD | old",
+   "lorcana-crd_2 | Name lorcana-crd_2 | 1 |  |  |  | USD | old",
+   "lorcana-crd_3 | Name lorcana-crd_3 | 3.25 | 3.25 |  | lorcast | USD | old",
+   "lorcana-crd_4 | Name lorcana-crd_4 | 1 |  |  |  | USD | old"
+  ],
+  "history": [
+   "lorcana-crd_1 | 3.25 | USD",
+   "lorcana-crd_3 | 3.25 | USD"
+  ],
+  "swept": [
+   "lorcana"
+  ]
+ },
+ "lorcana: all fail": {
+  "requests": [
+   "lorcast GET /cards/crd_1",
+   "lorcast GET /cards/crd_2",
+   "lorcast GET /cards/crd_3"
+  ],
+  "events": [
+   {
+    "type": "price_sweep_failed",
+    "source": "lorcast",
+    "error": "every Lorcast price request failed (3 of 3 cards tried): Request failed with status code 404"
+   }
+  ],
+  "lines": [
+   "log: Starting Lorcana price update for 3 unique cards...",
+   "warn: Lorcana price refresh failed for lorcana-crd_1: Request failed with status code 404",
+   "warn: Lorcana price refresh failed for lorcana-crd_2: Request failed with status code 404",
+   "warn: Lorcana price refresh failed for lorcana-crd_3: Request failed with status code 404",
+   "error: Error during Lorcana price update: every Lorcast price request failed (3 of 3 cards tried): Request failed with status code 404"
+  ],
+  "cards": [
+   "lorcana-crd_1 | Name lorcana-crd_1 | 1 |  |  |  | USD | old",
+   "lorcana-crd_2 | Name lorcana-crd_2 | 1 |  |  |  | USD | old",
+   "lorcana-crd_3 | Name lorcana-crd_3 | 1 |  |  |  | USD | old",
+   "lorcana-crd_4 | Name lorcana-crd_4 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": []
+ },
+ "lorcana: not due": {
+  "requests": [],
+  "events": [],
+  "lines": [
+   "log: Skipping Lorcana price update: already swept within the last 24h."
+  ],
+  "cards": [
+   "lorcana-crd_1 | Name lorcana-crd_1 | 1 |  |  |  | USD | old",
+   "lorcana-crd_2 | Name lorcana-crd_2 | 1 |  |  |  | USD | old",
+   "lorcana-crd_3 | Name lorcana-crd_3 | 1 |  |  |  | USD | old",
+   "lorcana-crd_4 | Name lorcana-crd_4 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": [
+   "lorcana"
+  ]
+ },
+ "lorcana: not due, forced": {
+  "requests": [
+   "lorcast GET /cards/crd_1",
+   "lorcast GET /cards/crd_2",
+   "lorcast GET /cards/crd_3"
+  ],
+  "events": [],
+  "lines": [
+   "log: Starting Lorcana price update for 3 unique cards...",
+   "log: Lorcana price update complete: 3 cards refreshed."
+  ],
+  "cards": [
+   "lorcana-crd_1 | Name lorcana-crd_1 | 3.25 | 3.25 |  | lorcast | USD | old",
+   "lorcana-crd_2 | Name lorcana-crd_2 | 3.25 | 3.25 |  | lorcast | USD | old",
+   "lorcana-crd_3 | Name lorcana-crd_3 | 3.25 | 3.25 |  | lorcast | USD | old",
+   "lorcana-crd_4 | Name lorcana-crd_4 | 1 |  |  |  | USD | old"
+  ],
+  "history": [
+   "lorcana-crd_1 | 3.25 | USD",
+   "lorcana-crd_2 | 3.25 | USD",
+   "lorcana-crd_3 | 3.25 | USD"
+  ],
+  "swept": [
+   "lorcana"
+  ]
+ },
+ "lorcana: nothing owned": {
+  "requests": [],
+  "events": [],
+  "lines": [],
+  "cards": [],
+  "history": [],
+  "swept": []
+ },
+ "lorcana: gives up": {
+  "requests": [
+   "lorcast GET /cards/crd_1",
+   "lorcast GET /cards/crd_2",
+   "lorcast GET /cards/crd_3",
+   "lorcast GET /cards/crd_4",
+   "lorcast GET /cards/crd_5"
+  ],
+  "events": [
+   {
+    "type": "price_sweep_failed",
+    "source": "lorcast",
+    "error": "every Lorcast price request failed (5 of 8 cards tried): Request failed with status code 404"
+   }
+  ],
+  "lines": [
+   "log: Starting Lorcana price update for 8 unique cards...",
+   "warn: Lorcana price refresh failed for lorcana-crd_1: Request failed with status code 404",
+   "warn: Lorcana price refresh failed for lorcana-crd_2: Request failed with status code 404",
+   "warn: Lorcana price refresh failed for lorcana-crd_3: Request failed with status code 404",
+   "warn: Lorcana price refresh failed for lorcana-crd_4: Request failed with status code 404",
+   "warn: Lorcana price refresh failed for lorcana-crd_5: Request failed with status code 404",
+   "error: Error during Lorcana price update: every Lorcast price request failed (5 of 8 cards tried): Request failed with status code 404"
+  ],
+  "cards": [
+   "lorcana-crd_1 | Name lorcana-crd_1 | 1 |  |  |  | USD | old",
+   "lorcana-crd_2 | Name lorcana-crd_2 | 1 |  |  |  | USD | old",
+   "lorcana-crd_3 | Name lorcana-crd_3 | 1 |  |  |  | USD | old",
+   "lorcana-crd_4 | Name lorcana-crd_4 | 1 |  |  |  | USD | old",
+   "lorcana-crd_5 | Name lorcana-crd_5 | 1 |  |  |  | USD | old",
+   "lorcana-crd_6 | Name lorcana-crd_6 | 1 |  |  |  | USD | old",
+   "lorcana-crd_7 | Name lorcana-crd_7 | 1 |  |  |  | USD | old",
+   "lorcana-crd_8 | Name lorcana-crd_8 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": []
+ },
+ "tcgdex: priced": {
+  "requests": [
+   "tcgdex GET /ja/cards/sv2a-001",
+   "tcgdex GET /ja/cards/sv2a-002",
+   "tcgdex GET /ja/cards/sv2a-003",
+   "tcgdex GET /en/cards/sv2a-001",
+   "tcgdex GET /en/cards/sv2a-002",
+   "tcgdex GET /en/cards/sv2a-003"
+  ],
+  "events": [],
+  "lines": [
+   "log: Starting TCGdex price update for 3 unique cards...",
+   "error: TCGdex card tcgdex-en-sv2a-001 lookup failed: Request failed with status code 404",
+   "error: TCGdex card tcgdex-en-sv2a-002 lookup failed: Request failed with status code 404",
+   "error: TCGdex card tcgdex-en-sv2a-003 lookup failed: Request failed with status code 404",
+   "log: TCGdex price update complete: 3 priced."
+  ],
+  "cards": [
+   "tcgdex-ja-sv2a-001 | カード001 | 4 | 4 |  | tcgdex | EUR | now",
+   "tcgdex-ja-sv2a-002 | カード002 | 4 | 4 |  | tcgdex | EUR | now",
+   "tcgdex-ja-sv2a-003 | カード003 | 4 | 4 |  | tcgdex | EUR | now",
+   "tcgdex-ja-sv2a-004 | Name tcgdex-ja-sv2a-004 | 1 |  |  |  | USD | old"
+  ],
+  "history": [
+   "tcgdex-ja-sv2a-001 | 4 | EUR",
+   "tcgdex-ja-sv2a-002 | 4 | EUR",
+   "tcgdex-ja-sv2a-003 | 4 | EUR"
+  ],
+  "swept": [
+   "tcgdex"
+  ]
+ },
+ "tcgdex: one fails": {
+  "requests": [
+   "tcgdex GET /ja/cards/sv2a-001",
+   "tcgdex GET /ja/cards/sv2a-002",
+   "tcgdex GET /ja/cards/sv2a-003",
+   "tcgdex GET /en/cards/sv2a-001",
+   "tcgdex GET /en/cards/sv2a-003"
+  ],
+  "events": [],
+  "lines": [
+   "log: Starting TCGdex price update for 3 unique cards...",
+   "error: TCGdex card tcgdex-en-sv2a-001 lookup failed: Request failed with status code 404",
+   "error: TCGdex card tcgdex-en-sv2a-003 lookup failed: Request failed with status code 404",
+   "log: TCGdex price update complete: 2 priced."
+  ],
+  "cards": [
+   "tcgdex-ja-sv2a-001 | カード001 | 4 | 4 |  | tcgdex | EUR | now",
+   "tcgdex-ja-sv2a-002 | Name tcgdex-ja-sv2a-002 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-003 | カード003 | 4 | 4 |  | tcgdex | EUR | now",
+   "tcgdex-ja-sv2a-004 | Name tcgdex-ja-sv2a-004 | 1 |  |  |  | USD | old"
+  ],
+  "history": [
+   "tcgdex-ja-sv2a-001 | 4 | EUR",
+   "tcgdex-ja-sv2a-003 | 4 | EUR"
+  ],
+  "swept": [
+   "tcgdex"
+  ]
+ },
+ "tcgdex: all fail": {
+  "requests": [
+   "tcgdex GET /ja/cards/sv2a-001",
+   "tcgdex GET /ja/cards/sv2a-002",
+   "tcgdex GET /ja/cards/sv2a-003"
+  ],
+  "events": [
+   {
+    "type": "price_sweep_failed",
+    "source": "tcgdex",
+    "error": "every TCGdex price request failed (3 cards tried): Request failed with status code 404"
+   }
+  ],
+  "lines": [
+   "log: Starting TCGdex price update for 3 unique cards...",
+   "error: Error during TCGdex price update: every TCGdex price request failed (3 cards tried): Request failed with status code 404"
+  ],
+  "cards": [
+   "tcgdex-ja-sv2a-001 | Name tcgdex-ja-sv2a-001 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-002 | Name tcgdex-ja-sv2a-002 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-003 | Name tcgdex-ja-sv2a-003 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-004 | Name tcgdex-ja-sv2a-004 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": []
+ },
+ "tcgdex: not due": {
+  "requests": [],
+  "events": [],
+  "lines": [
+   "log: Skipping TCGdex price update: already swept within the last 24h."
+  ],
+  "cards": [
+   "tcgdex-ja-sv2a-001 | Name tcgdex-ja-sv2a-001 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-002 | Name tcgdex-ja-sv2a-002 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-003 | Name tcgdex-ja-sv2a-003 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-004 | Name tcgdex-ja-sv2a-004 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": [
+   "tcgdex"
+  ]
+ },
+ "tcgdex: not due, forced": {
+  "requests": [
+   "tcgdex GET /ja/cards/sv2a-001",
+   "tcgdex GET /ja/cards/sv2a-002",
+   "tcgdex GET /ja/cards/sv2a-003",
+   "tcgdex GET /en/cards/sv2a-001",
+   "tcgdex GET /en/cards/sv2a-002",
+   "tcgdex GET /en/cards/sv2a-003"
+  ],
+  "events": [],
+  "lines": [
+   "log: Starting TCGdex price update for 3 unique cards...",
+   "error: TCGdex card tcgdex-en-sv2a-001 lookup failed: Request failed with status code 404",
+   "error: TCGdex card tcgdex-en-sv2a-002 lookup failed: Request failed with status code 404",
+   "error: TCGdex card tcgdex-en-sv2a-003 lookup failed: Request failed with status code 404",
+   "log: TCGdex price update complete: 3 priced."
+  ],
+  "cards": [
+   "tcgdex-ja-sv2a-001 | カード001 | 4 | 4 |  | tcgdex | EUR | now",
+   "tcgdex-ja-sv2a-002 | カード002 | 4 | 4 |  | tcgdex | EUR | now",
+   "tcgdex-ja-sv2a-003 | カード003 | 4 | 4 |  | tcgdex | EUR | now",
+   "tcgdex-ja-sv2a-004 | Name tcgdex-ja-sv2a-004 | 1 |  |  |  | USD | old"
+  ],
+  "history": [
+   "tcgdex-ja-sv2a-001 | 4 | EUR",
+   "tcgdex-ja-sv2a-002 | 4 | EUR",
+   "tcgdex-ja-sv2a-003 | 4 | EUR"
+  ],
+  "swept": [
+   "tcgdex"
+  ]
+ },
+ "tcgdex: nothing owned": {
+  "requests": [],
+  "events": [],
+  "lines": [],
+  "cards": [],
+  "history": [],
+  "swept": []
+ },
+ "tcgdex: gives up": {
+  "requests": [
+   "tcgdex GET /ja/cards/sv2a-010",
+   "tcgdex GET /ja/cards/sv2a-011",
+   "tcgdex GET /ja/cards/sv2a-012",
+   "tcgdex GET /ja/cards/sv2a-013",
+   "tcgdex GET /ja/cards/sv2a-014",
+   "tcgdex GET /ja/cards/sv2a-015",
+   "tcgdex GET /ja/cards/sv2a-016",
+   "tcgdex GET /ja/cards/sv2a-017",
+   "tcgdex GET /ja/cards/sv2a-018",
+   "tcgdex GET /ja/cards/sv2a-019",
+   "tcgdex GET /ja/cards/sv2a-020",
+   "tcgdex GET /ja/cards/sv2a-021"
+  ],
+  "events": [
+   {
+    "type": "price_sweep_failed",
+    "source": "tcgdex",
+    "error": "every TCGdex price request failed (12 cards tried): Request failed with status code 404"
+   }
+  ],
+  "lines": [
+   "log: Starting TCGdex price update for 20 unique cards...",
+   "error: Error during TCGdex price update: every TCGdex price request failed (12 cards tried): Request failed with status code 404"
+  ],
+  "cards": [
+   "tcgdex-ja-sv2a-010 | Name tcgdex-ja-sv2a-010 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-011 | Name tcgdex-ja-sv2a-011 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-012 | Name tcgdex-ja-sv2a-012 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-013 | Name tcgdex-ja-sv2a-013 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-014 | Name tcgdex-ja-sv2a-014 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-015 | Name tcgdex-ja-sv2a-015 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-016 | Name tcgdex-ja-sv2a-016 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-017 | Name tcgdex-ja-sv2a-017 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-018 | Name tcgdex-ja-sv2a-018 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-019 | Name tcgdex-ja-sv2a-019 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-020 | Name tcgdex-ja-sv2a-020 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-021 | Name tcgdex-ja-sv2a-021 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-022 | Name tcgdex-ja-sv2a-022 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-023 | Name tcgdex-ja-sv2a-023 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-024 | Name tcgdex-ja-sv2a-024 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-025 | Name tcgdex-ja-sv2a-025 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-026 | Name tcgdex-ja-sv2a-026 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-027 | Name tcgdex-ja-sv2a-027 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-028 | Name tcgdex-ja-sv2a-028 | 1 |  |  |  | USD | old",
+   "tcgdex-ja-sv2a-029 | Name tcgdex-ja-sv2a-029 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": []
+ },
+ "pokemontcgapi: priced": {
+  "requests": [
+   "pokemontcgapi GET /cards {\"q\":\"id:\\\"a1\\\" OR id:\\\"a2\\\" OR id:\\\"a3\\\"\",\"include\":\"images,prices,translations\",\"limit\":250}"
+  ],
+  "events": [],
+  "lines": [],
+  "cards": [
+   "pokemontcgapi-a1 | Paid a1 | 6 |  |  | pokemontcgapi-tcgplayer | USD | now",
+   "pokemontcgapi-a2 | Paid a2 | 6 |  |  | pokemontcgapi-tcgplayer | USD | now",
+   "pokemontcgapi-a3 | Paid a3 | 6 |  |  | pokemontcgapi-tcgplayer | USD | now",
+   "pokemontcgapi-a4 | Name pokemontcgapi-a4 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a5 | Name pokemontcgapi-a5 | 1 |  |  |  | USD | now"
+  ],
+  "history": [
+   "pokemontcgapi-a1 | 6 | USD",
+   "pokemontcgapi-a2 | 6 | USD",
+   "pokemontcgapi-a3 | 6 | USD"
+  ],
+  "swept": [
+   "pokemontcgapi"
+  ]
+ },
+ "pokemontcgapi: one fails": {
+  "requests": [
+   "pokemontcgapi GET /cards {\"q\":\"id:\\\"a1\\\" OR id:\\\"a2\\\" OR id:\\\"a3\\\"\",\"include\":\"images,prices,translations\",\"limit\":250}"
+  ],
+  "events": [],
+  "lines": [],
+  "cards": [
+   "pokemontcgapi-a1 | Paid a1 | 6 |  |  | pokemontcgapi-tcgplayer | USD | now",
+   "pokemontcgapi-a2 | Paid a2 | 6 |  |  | pokemontcgapi-tcgplayer | USD | now",
+   "pokemontcgapi-a3 | Name pokemontcgapi-a3 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a4 | Name pokemontcgapi-a4 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a5 | Name pokemontcgapi-a5 | 1 |  |  |  | USD | now"
+  ],
+  "history": [
+   "pokemontcgapi-a1 | 6 | USD",
+   "pokemontcgapi-a2 | 6 | USD"
+  ],
+  "swept": [
+   "pokemontcgapi"
+  ]
+ },
+ "pokemontcgapi: all fail": {
+  "requests": [
+   "pokemontcgapi GET /cards {\"q\":\"id:\\\"a1\\\" OR id:\\\"a2\\\" OR id:\\\"a3\\\"\",\"include\":\"images,prices,translations\",\"limit\":250}"
+  ],
+  "events": [
+   {
+    "type": "price_sweep_failed",
+    "source": "pokemontcgapi",
+    "error": "CARD_NOT_FOUND"
+   }
+  ],
+  "lines": [
+   "warn: pokemontcgapi price refresh: CARD_NOT_FOUND"
+  ],
+  "cards": [
+   "pokemontcgapi-a1 | Name pokemontcgapi-a1 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a2 | Name pokemontcgapi-a2 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a3 | Name pokemontcgapi-a3 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a4 | Name pokemontcgapi-a4 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a5 | Name pokemontcgapi-a5 | 1 |  |  |  | USD | now"
+  ],
+  "history": [],
+  "swept": []
+ },
+ "pokemontcgapi: not due": {
+  "requests": [],
+  "events": [],
+  "lines": [],
+  "cards": [
+   "pokemontcgapi-a1 | Name pokemontcgapi-a1 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a2 | Name pokemontcgapi-a2 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a3 | Name pokemontcgapi-a3 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a4 | Name pokemontcgapi-a4 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a5 | Name pokemontcgapi-a5 | 1 |  |  |  | USD | now"
+  ],
+  "history": [],
+  "swept": [
+   "pokemontcgapi"
+  ]
+ },
+ "pokemontcgapi: not due, forced": {
+  "requests": [],
+  "events": [],
+  "lines": [],
+  "cards": [
+   "pokemontcgapi-a1 | Name pokemontcgapi-a1 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a2 | Name pokemontcgapi-a2 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a3 | Name pokemontcgapi-a3 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a4 | Name pokemontcgapi-a4 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a5 | Name pokemontcgapi-a5 | 1 |  |  |  | USD | now"
+  ],
+  "history": [],
+  "swept": [
+   "pokemontcgapi"
+  ]
+ },
+ "pokemontcgapi: nothing owned": {
+  "requests": [],
+  "events": [],
+  "lines": [],
+  "cards": [],
+  "history": [],
+  "swept": [
+   "pokemontcgapi"
+  ]
+ },
+ "pokemontcgapi: another provider configured": {
+  "requests": [],
+  "events": [],
+  "lines": [],
+  "cards": [
+   "pokemontcgapi-a1 | Name pokemontcgapi-a1 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a2 | Name pokemontcgapi-a2 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a3 | Name pokemontcgapi-a3 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a4 | Name pokemontcgapi-a4 | 1 |  |  |  | USD | old",
+   "pokemontcgapi-a5 | Name pokemontcgapi-a5 | 1 |  |  |  | USD | now"
+  ],
+  "history": [],
+  "swept": []
+ },
+ "tcgcsv: priced": {
+  "requests": [
+   "tcgcsv GET /last-updated.txt"
+  ],
+  "events": [],
+  "lines": [
+   "log: TCGCSV data is current at 2026-11-06T20:05:50+0000; skipping full sync.",
+   "log: Starting TCGCSV price update for 3 Pokémon sets (owned)...",
+   "log: TCGCSV price update complete: 2 cards priced.",
+   "log: TCGCSV: no TCGplayer group for 1 set(s): zz9 (English)"
+  ],
+  "cards": [
+   "sv1-1 | Name sv1-1 | 1.5 | 1.5 |  | tcgcsv | USD | old",
+   "sv2-1 | Name sv2-1 | 2.5 | 2.5 |  | tcgcsv | USD | old",
+   "zz9-1 | Name zz9-1 | 1 |  |  |  | USD | old"
+  ],
+  "history": [
+   "sv1-1 | 1.5 | USD",
+   "sv2-1 | 2.5 | USD"
+  ],
+  "swept": [
+   "tcgcsv"
+  ]
+ },
+ "tcgcsv: one fails": {
+  "requests": [
+   "tcgcsv GET /last-updated.txt"
+  ],
+  "events": [],
+  "lines": [
+   "log: TCGCSV data is current at 2026-11-06T20:05:50+0000; skipping full sync.",
+   "log: Starting TCGCSV price update for 3 Pokémon sets (owned)...",
+   "warn: TCGCSV: sv2 (English) failed: TCGCSV cache is missing /tcgplayer/3/2/data",
+   "log: TCGCSV price update complete: 1 cards priced.",
+   "log: TCGCSV: no TCGplayer group for 1 set(s): zz9 (English)"
+  ],
+  "cards": [
+   "sv1-1 | Name sv1-1 | 1.5 | 1.5 |  | tcgcsv | USD | old",
+   "sv2-1 | Name sv2-1 | 1 |  |  |  | USD | old",
+   "zz9-1 | Name zz9-1 | 1 |  |  |  | USD | old"
+  ],
+  "history": [
+   "sv1-1 | 1.5 | USD"
+  ],
+  "swept": [
+   "tcgcsv"
+  ]
+ },
+ "tcgcsv: all fail": {
+  "requests": [
+   "tcgcsv GET /last-updated.txt"
+  ],
+  "events": [],
+  "lines": [
+   "log: TCGCSV data is current at 2026-11-06T20:05:50+0000; skipping full sync.",
+   "log: Starting TCGCSV price update for 3 Pokémon sets (owned)...",
+   "warn: TCGCSV: sv1 (English) failed: TCGCSV cache is missing /tcgplayer/3/1/data",
+   "warn: TCGCSV: sv2 (English) failed: TCGCSV cache is missing /tcgplayer/3/2/data",
+   "warn: Skipping TCGCSV price update: no completed TCGCSV sync cached yet (TCGCSV cache is missing /tcgplayer/3/2/data)."
+  ],
+  "cards": [
+   "sv1-1 | Name sv1-1 | 1 |  |  |  | USD | old",
+   "sv2-1 | Name sv2-1 | 1 |  |  |  | USD | old",
+   "zz9-1 | Name zz9-1 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": []
+ },
+ "tcgcsv: nothing cached": {
+  "requests": [
+   "tcgcsv GET /last-updated.txt",
+   "tcgcsv GET /bindarr/index.json",
+   "tcgcsv GET /tcgplayer/3/groups"
+  ],
+  "events": [],
+  "lines": [
+   "warn: TCGCSV HTTP 404 for https://tcgcsv.example.test/bindarr/index.json user-agent=\"Bindarr/1.10.4 (self-hosted TCG collection manager; https://github.com/thenotoriousJeremy/bindarr)\" body={}",
+   "warn: TCGCSV HTTP 404 for https://tcgcsv.example.test/tcgplayer/3/groups user-agent=\"Bindarr/1.10.4 (self-hosted TCG collection manager; https://github.com/thenotoriousJeremy/bindarr)\" body={}",
+   "warn: TCGCSV sync failed (Request failed with status code 404); price update uses the cached data.",
+   "warn: Skipping TCGCSV price update: no completed TCGCSV sync cached yet (TCGCSV cache is missing /tcgplayer/3/groups)."
+  ],
+  "cards": [
+   "sv1-1 | Name sv1-1 | 1 |  |  |  | USD | old",
+   "sv2-1 | Name sv2-1 | 1 |  |  |  | USD | old",
+   "zz9-1 | Name zz9-1 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": []
+ },
+ "tcgcsv: not due": {
+  "requests": [
+   "tcgcsv GET /last-updated.txt"
+  ],
+  "events": [],
+  "lines": [
+   "log: TCGCSV data is current at 2026-11-06T20:05:50+0000; skipping full sync.",
+   "log: Skipping TCGCSV price update: already swept within the last 24h."
+  ],
+  "cards": [
+   "sv1-1 | Name sv1-1 | 1 |  |  |  | USD | old",
+   "sv2-1 | Name sv2-1 | 1 |  |  |  | USD | old",
+   "zz9-1 | Name zz9-1 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": [
+   "tcgcsv"
+  ]
+ },
+ "tcgcsv: not due, forced": {
+  "requests": [
+   "tcgcsv GET /last-updated.txt"
+  ],
+  "events": [],
+  "lines": [
+   "log: TCGCSV data is current at 2026-11-06T20:05:50+0000; skipping full sync.",
+   "log: Starting TCGCSV price update for 3 Pokémon sets (owned)...",
+   "log: TCGCSV price update complete: 2 cards priced.",
+   "log: TCGCSV: no TCGplayer group for 1 set(s): zz9 (English)"
+  ],
+  "cards": [
+   "sv1-1 | Name sv1-1 | 1.5 | 1.5 |  | tcgcsv | USD | old",
+   "sv2-1 | Name sv2-1 | 2.5 | 2.5 |  | tcgcsv | USD | old",
+   "zz9-1 | Name zz9-1 | 1 |  |  |  | USD | old"
+  ],
+  "history": [
+   "sv1-1 | 1.5 | USD",
+   "sv2-1 | 2.5 | USD"
+  ],
+  "swept": [
+   "tcgcsv"
+  ]
+ },
+ "tcgcsv: nothing owned": {
+  "requests": [],
+  "events": [],
+  "lines": [
+   "log: TCGCSV sync skipped: nothing on this instance needs TCGCSV prices yet (no Pokémon cards or sealed purchases)."
+  ],
+  "cards": [],
+  "history": [],
+  "swept": []
+ },
+ "riftbound: priced": {
+  "requests": [
+   "tcgcsv GET /last-updated.txt"
+  ],
+  "events": [],
+  "lines": [
+   "log: TCGCSV data is current at 2026-11-06T20:05:50+0000; skipping full sync.",
+   "log: Riftbound price update complete: 4 cards priced, 1 with no TCGplayer quote."
+  ],
+  "result": {
+   "priced": 4,
+   "unquoted": 1
+  },
+  "cards": [
+   "riftbound-ogn-1 | Name riftbound-ogn-1 | 2 | 2 |  | tcgcsv | USD | old",
+   "riftbound-ogn-2 | Name riftbound-ogn-2 | 3 | 3 |  | tcgcsv | USD | old",
+   "riftbound-ogn-3 | Name riftbound-ogn-3 | 4 | 4 |  | tcgcsv | USD | old",
+   "riftbound-ogn-4 | Name riftbound-ogn-4 | 5 | 5 |  | tcgcsv | USD | old",
+   "riftbound-ogn-5 | Name riftbound-ogn-5 | 1 |  |  |  | USD | old"
+  ],
+  "history": [
+   "riftbound-ogn-1 | 2 | USD",
+   "riftbound-ogn-2 | 3 | USD",
+   "riftbound-ogn-3 | 4 | USD"
+  ],
+  "swept": [
+   "riftbound"
+  ]
+ },
+ "riftbound: one fails": {
+  "requests": [
+   "tcgcsv GET /last-updated.txt"
+  ],
+  "events": [],
+  "lines": [
+   "log: TCGCSV data is current at 2026-11-06T20:05:50+0000; skipping full sync.",
+   "warn: Riftbound prices: group 8 is not cached; its cards keep their prices.",
+   "log: Riftbound price update complete: 2 cards priced, 3 with no TCGplayer quote."
+  ],
+  "result": {
+   "priced": 2,
+   "unquoted": 3
+  },
+  "cards": [
+   "riftbound-ogn-1 | Name riftbound-ogn-1 | 2 | 2 |  | tcgcsv | USD | old",
+   "riftbound-ogn-2 | Name riftbound-ogn-2 | 3 | 3 |  | tcgcsv | USD | old",
+   "riftbound-ogn-3 | Name riftbound-ogn-3 | 1 |  |  |  | USD | old",
+   "riftbound-ogn-4 | Name riftbound-ogn-4 | 1 |  |  |  | USD | old",
+   "riftbound-ogn-5 | Name riftbound-ogn-5 | 1 |  |  |  | USD | old"
+  ],
+  "history": [
+   "riftbound-ogn-1 | 2 | USD",
+   "riftbound-ogn-2 | 3 | USD"
+  ],
+  "swept": [
+   "riftbound"
+  ]
+ },
+ "riftbound: all fail": {
+  "requests": [
+   "tcgcsv GET /last-updated.txt"
+  ],
+  "events": [],
+  "lines": [
+   "log: TCGCSV data is current at 2026-11-06T20:05:50+0000; skipping full sync.",
+   "warn: Riftbound prices: group 7 is not cached; its cards keep their prices.",
+   "warn: Riftbound prices: group 8 is not cached; its cards keep their prices.",
+   "warn: Skipping Riftbound price update: no TCGCSV category 89 prices are cached yet."
+  ],
+  "result": {
+   "priced": 0,
+   "skipped": "not cached"
+  },
+  "cards": [
+   "riftbound-ogn-1 | Name riftbound-ogn-1 | 1 |  |  |  | USD | old",
+   "riftbound-ogn-2 | Name riftbound-ogn-2 | 1 |  |  |  | USD | old",
+   "riftbound-ogn-3 | Name riftbound-ogn-3 | 1 |  |  |  | USD | old",
+   "riftbound-ogn-4 | Name riftbound-ogn-4 | 1 |  |  |  | USD | old",
+   "riftbound-ogn-5 | Name riftbound-ogn-5 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": []
+ },
+ "riftbound: nothing cached": {
+  "requests": [
+   "tcgcsv GET /last-updated.txt",
+   "tcgcsv GET /bindarr/index.json",
+   "tcgcsv GET /tcgplayer/89/groups"
+  ],
+  "events": [],
+  "lines": [
+   "warn: TCGCSV HTTP 404 for https://tcgcsv.example.test/bindarr/index.json user-agent=\"Bindarr/1.10.4 (self-hosted TCG collection manager; https://github.com/thenotoriousJeremy/bindarr)\" body={}",
+   "warn: TCGCSV HTTP 404 for https://tcgcsv.example.test/tcgplayer/89/groups user-agent=\"Bindarr/1.10.4 (self-hosted TCG collection manager; https://github.com/thenotoriousJeremy/bindarr)\" body={}",
+   "warn: TCGCSV sync failed (Request failed with status code 404); Riftbound price update uses the cached data.",
+   "warn: Skipping Riftbound price update: TCGCSV category 89 is not cached yet."
+  ],
+  "result": {
+   "priced": 0,
+   "skipped": "not cached"
+  },
+  "cards": [
+   "riftbound-ogn-1 | Name riftbound-ogn-1 | 1 |  |  |  | USD | old",
+   "riftbound-ogn-2 | Name riftbound-ogn-2 | 1 |  |  |  | USD | old",
+   "riftbound-ogn-3 | Name riftbound-ogn-3 | 1 |  |  |  | USD | old",
+   "riftbound-ogn-4 | Name riftbound-ogn-4 | 1 |  |  |  | USD | old",
+   "riftbound-ogn-5 | Name riftbound-ogn-5 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": []
+ },
+ "riftbound: not due": {
+  "requests": [
+   "tcgcsv GET /last-updated.txt"
+  ],
+  "events": [],
+  "lines": [
+   "log: TCGCSV data is current at 2026-11-06T20:05:50+0000; skipping full sync."
+  ],
+  "result": {
+   "priced": 0,
+   "skipped": "swept recently"
+  },
+  "cards": [
+   "riftbound-ogn-1 | Name riftbound-ogn-1 | 1 |  |  |  | USD | old",
+   "riftbound-ogn-2 | Name riftbound-ogn-2 | 1 |  |  |  | USD | old",
+   "riftbound-ogn-3 | Name riftbound-ogn-3 | 1 |  |  |  | USD | old",
+   "riftbound-ogn-4 | Name riftbound-ogn-4 | 1 |  |  |  | USD | old",
+   "riftbound-ogn-5 | Name riftbound-ogn-5 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": [
+   "riftbound"
+  ]
+ },
+ "riftbound: not due, forced": {
+  "requests": [
+   "tcgcsv GET /last-updated.txt"
+  ],
+  "events": [],
+  "lines": [
+   "log: TCGCSV data is current at 2026-11-06T20:05:50+0000; skipping full sync.",
+   "log: Riftbound price update complete: 4 cards priced, 1 with no TCGplayer quote."
+  ],
+  "result": {
+   "priced": 4,
+   "unquoted": 1
+  },
+  "cards": [
+   "riftbound-ogn-1 | Name riftbound-ogn-1 | 2 | 2 |  | tcgcsv | USD | old",
+   "riftbound-ogn-2 | Name riftbound-ogn-2 | 3 | 3 |  | tcgcsv | USD | old",
+   "riftbound-ogn-3 | Name riftbound-ogn-3 | 4 | 4 |  | tcgcsv | USD | old",
+   "riftbound-ogn-4 | Name riftbound-ogn-4 | 5 | 5 |  | tcgcsv | USD | old",
+   "riftbound-ogn-5 | Name riftbound-ogn-5 | 1 |  |  |  | USD | old"
+  ],
+  "history": [
+   "riftbound-ogn-1 | 2 | USD",
+   "riftbound-ogn-2 | 3 | USD",
+   "riftbound-ogn-3 | 4 | USD"
+  ],
+  "swept": [
+   "riftbound"
+  ]
+ },
+ "riftbound: no cards": {
+  "requests": [],
+  "events": [],
+  "lines": [],
+  "result": {
+   "priced": 0,
+   "skipped": "no Riftbound cards"
+  },
+  "cards": [],
+  "history": [],
+  "swept": []
+ },
+ "tcgcsvgames: priced": {
+  "requests": [
+   "tcgcsv GET /last-updated.txt"
+  ],
+  "events": [],
+  "lines": [
+   "log: TCGCSV data is current at 2026-11-06T20:05:50+0000; skipping full sync.",
+   "log: Loaded 1 sets into compartmentSort cache",
+   "log: Gundam: 2 cards written, 2 prices refreshed from TCGCSV 2026-11-06T20:05:50+0000."
+  ],
+  "result": {
+   "priced": 2
+  },
+  "cards": [
+   "gundam-501 | One | 8 | 8 |  | tcgcsv | USD | now",
+   "gundam-502 | Two | 9 | 9 |  | tcgcsv | USD | now"
+  ],
+  "history": [
+   "gundam-501 | 8 | USD"
+  ],
+  "swept": [
+   "tcgcsvgames"
+  ]
+ },
+ "tcgcsvgames: a game fails": {
+  "requests": [
+   "tcgcsv GET /last-updated.txt"
+  ],
+  "events": [
+   {
+    "type": "price_sweep_failed",
+    "source": "gundam",
+    "error": "Unexpected token 'o', \"not json\" is not valid JSON"
+   }
+  ],
+  "lines": [
+   "log: TCGCSV data is current at 2026-11-06T20:05:50+0000; skipping full sync.",
+   "warn: gundam: price refresh failed: Unexpected token 'o', \"not json\" is not valid JSON"
+  ],
+  "result": {
+   "priced": 0
+  },
+  "cards": [
+   "gundam-501 | Name gundam-501 | 1 |  |  |  | USD | old",
+   "gundam-502 | Name gundam-502 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": [
+   "tcgcsvgames"
+  ]
+ },
+ "tcgcsvgames: not due": {
+  "requests": [],
+  "events": [],
+  "lines": [],
+  "result": {
+   "priced": 0,
+   "skipped": "not due"
+  },
+  "cards": [
+   "gundam-501 | Name gundam-501 | 1 |  |  |  | USD | old",
+   "gundam-502 | Name gundam-502 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": [
+   "tcgcsvgames"
+  ]
+ },
+ "tcgcsvgames: not due, forced": {
+  "requests": [
+   "tcgcsv GET /last-updated.txt"
+  ],
+  "events": [],
+  "lines": [
+   "log: TCGCSV data is current at 2026-11-06T20:05:50+0000; skipping full sync.",
+   "log: Loaded 1 sets into compartmentSort cache",
+   "log: Gundam: 2 cards written, 2 prices refreshed from TCGCSV 2026-11-06T20:05:50+0000."
+  ],
+  "result": {
+   "priced": 2
+  },
+  "cards": [
+   "gundam-501 | One | 8 | 8 |  | tcgcsv | USD | now",
+   "gundam-502 | Two | 9 | 9 |  | tcgcsv | USD | now"
+  ],
+  "history": [
+   "gundam-501 | 8 | USD"
+  ],
+  "swept": [
+   "tcgcsvgames"
+  ]
+ },
+ "tcgcsvgames: no game activated": {
+  "requests": [],
+  "events": [],
+  "lines": [],
+  "result": {
+   "priced": 0,
+   "skipped": "no game activated"
+  },
+  "cards": [
+   "gundam-501 | Name gundam-501 | 1 |  |  |  | USD | old",
+   "gundam-502 | Name gundam-502 | 1 |  |  |  | USD | old"
+  ],
+  "history": [],
+  "swept": []
+ }
+}

@@ -18,6 +18,7 @@ const express = require('express');
 const db = require('../db');
 const { withTransaction } = require('../db');
 const { splitPrice } = require('../utils/splitPrice');
+const { copyValue, valuationOf } = require('../utils/priceHelpers');
 const { OWNED_UNIT_WHERE, getOwnedUnit } = require('../utils/sealedOwnership');
 const T = require('../utils/transferAssets');
 const { recordEvents } = require('../utils/collectionHistory');
@@ -67,9 +68,27 @@ async function loadPendingTransfer(id, userId, role, message) {
 
 // --- Reading ---------------------------------------------------------------------
 
+const PRICE_COLUMNS = `price_currency, price_trend, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_etched`;
+
+// What the cards on open offers are worth to the viewer today, by the card and the finish
+// each snapshot names. Returns (snapshot) => { value, value_currency }, null without a price.
+async function offerValues(viewerId, cardIds) {
+  const prices = new Map();
+  for (const part of T.chunks(cardIds)) {
+    const rows = await db.all(`SELECT id, ${PRICE_COLUMNS} FROM card_cache WHERE id IN (${T.holes(part)})`, part);
+    for (const row of rows) prices.set(row.id, row);
+  }
+  const valuation = valuationOf(cardIds.length ? await db.get('SELECT value_by_condition, condition_factors FROM users WHERE id = ?', [viewerId]) : null);
+  return (snapshot) => {
+    const row = prices.get(snapshot.card_id);
+    const value = row ? copyValue({ ...row, ...snapshot }, valuation) : null;
+    return { value: value || null, value_currency: value ? row.price_currency || 'USD' : null };
+  };
+}
+
 // The offers with their items and the viewer's deck warnings, in a fixed number of
 // queries however many offers there are (this used to be a query per offer, and
-// another per card for the warnings).
+// another per card for the warnings). A card on an open offer says what it is worth.
 async function hydrateTransfers(transfers, viewerId) {
   if (transfers.length === 0) return [];
   const items = [];
@@ -89,12 +108,15 @@ async function hydrateTransfers(transfers, viewerId) {
   // side would cost a checked-out deck of theirs.
   const outgoing = new Map();
   const cardIds = new Set();
+  const pricedIds = new Set();
   for (const transfer of transfers) {
     if (transfer.status !== 'pending') continue;
     const cards = new Map();
     for (const item of byTransfer.get(transfer.id) || []) {
-      if (item.item_type !== 'card' || item.from_user_id !== viewerId) continue;
+      if (item.item_type !== 'card') continue;
       const snapshot = JSON.parse(item.item_snapshot);
+      if (snapshot.card_id) pricedIds.add(snapshot.card_id);
+      if (item.from_user_id !== viewerId) continue;
       const card = cards.get(snapshot.card_id) || { name: snapshot.name, quantity: 0 };
       card.quantity += item.quantity;
       cards.set(snapshot.card_id, card);
@@ -103,10 +125,14 @@ async function hydrateTransfers(transfers, viewerId) {
     if (cards.size) outgoing.set(transfer.id, cards);
   }
   const state = cardIds.size ? await T.deckState(viewerId, [...cardIds]) : null;
+  const worth = await offerValues(viewerId, [...pricedIds]);
 
   return transfers.map(transfer => ({
     ...transfer,
-    items: (byTransfer.get(transfer.id) || []).map(item => hydrateItem(item, transfer, viewerId)),
+    items: (byTransfer.get(transfer.id) || []).map((item) => {
+      const line = hydrateItem(item, transfer, viewerId);
+      return transfer.status === 'pending' && item.item_type === 'card' ? { ...line, ...worth(line.item_snapshot) } : line;
+    }),
     deck_warnings: outgoing.has(transfer.id) ? T.warningsFor(state, viewerId, outgoing.get(transfer.id)) : [],
   }));
 }
@@ -355,189 +381,173 @@ async function acceptTransfer(transferId, userId) {
 // --- Routes ------------------------------------------------------------------------------
 
 // The members the caller can trade with: everyone else who turned trading on.
-router.get('/transfers/users', async (req, res) => {
-  try {
-    await T.assertTradesEnabled(req.user.id);
-    const users = await db.all(
-      `SELECT id, username FROM users WHERE id != ? AND trades_enabled = 1 ORDER BY username COLLATE NOCASE`,
-      [req.user.id]
-    );
-    res.json({ users });
-  } catch (error) {
-    T.respondError(res, error, 'Failed to retrieve members');
-  }
-});
+// Each says how often the two have traded (offers accepted and trades recorded after the
+// fact) and how many cards they marked for trade.
+router.get('/transfers/users', T.tradeRoute('Failed to retrieve members', async (req, res) => {
+  await T.assertTradesEnabled(req.user.id);
+  const users = await db.all(
+    `SELECT u.id, u.username,
+            (SELECT COUNT(*) FROM user_transfers t WHERE t.status = 'accepted'
+                AND ((t.proposer_id = ? AND t.recipient_id = u.id) OR (t.proposer_id = u.id AND t.recipient_id = ?)))
+            + (SELECT COUNT(*) FROM historical_trades h WHERE h.status = 'confirmed'
+                AND ((h.creator_id = ? AND h.recipient_id = u.id) OR (h.creator_id = u.id AND h.recipient_id = ?))) AS trades,
+            (SELECT COALESCE(SUM(c.quantity), 0) FROM collection c
+              WHERE c.user_id = u.id AND c.list_type = 'collection' AND c.is_trade = 1) AS for_trade
+       FROM users u WHERE u.id != ? AND u.trades_enabled = 1 ORDER BY u.username COLLATE NOCASE`,
+    Array(5).fill(req.user.id)
+  );
+  res.json({ users });
+}));
 
 // What a member marked for trade: what an offer to them may ask for. Copies a
-// checked-out deck holds are not on offer, so `quantity` is the free copies. Never
-// the cost basis.
-router.get('/transfers/marked/:userId', async (req, res) => {
-  try {
-    await T.assertTradesEnabled(req.user.id);
-    const userId = T.positiveInt(req.params.userId, 'userId');
-    await T.tradingMember(userId);
-    const rows = await db.all(
-      `SELECT c.id AS entry_id, c.card_id, c.quantity, c.condition, c.printing, c.language,
-              c.grader, c.grade,
-              cc.name, cc.printed_name, cc.set_name, cc.number, cc.rarity, cc.image_url, cc.game
-         FROM collection c JOIN card_cache cc ON cc.id = c.card_id
-        WHERE c.user_id = ? AND c.list_type = 'collection' AND c.is_trade = 1
-        ORDER BY cc.name, cc.set_name, cc.number`,
-      [userId]
-    );
-    const holdings = await T.deckHoldings(rows.map(row => row.entry_id));
-    const cards = rows
-      .map(row => ({ ...row, quantity: row.quantity - (holdings.get(row.entry_id)?.held || 0) }))
-      .filter(row => row.quantity > 0);
-    const sealed = await db.all(
-      `SELECT u.id AS unit_id, p.product_id, p.product_name, p.set_name, p.sealed_type,
-              p.game, p.image_url,
-              COALESCE(p.source_product_name, parent.product_name) AS origin_product_name
-         FROM sealed_units u
-         JOIN sealed_purchases p ON p.id = u.purchase_id
-         LEFT JOIN sealed_units source_unit ON source_unit.id = p.source_unit_id
-         LEFT JOIN sealed_purchases parent ON parent.id = source_unit.purchase_id
-        WHERE ${OWNED_UNIT_WHERE} AND u.opened_at IS NULL AND u.is_trade = 1
-        ORDER BY p.product_name`,
-      [userId, userId]
-    );
-    res.json({ cards, sealed });
-  } catch (error) {
-    T.respondError(res, error, 'Failed to retrieve trade-marked items');
-  }
-});
+// checked-out deck holds are not on offer, so `quantity` is the free copies. What each
+// is worth is by the caller's own way of valuing (`price_trend`, as the collection's rows
+// say it). Never the cost basis, nor a value its owner typed.
+router.get('/transfers/marked/:userId', T.tradeRoute('Failed to retrieve trade-marked items', async (req, res) => {
+  await T.assertTradesEnabled(req.user.id);
+  const userId = T.positiveInt(req.params.userId, 'userId');
+  await T.tradingMember(userId);
+  const rows = await db.all(
+    `SELECT c.id AS entry_id, c.card_id, c.quantity, c.condition, c.printing, c.language,
+            c.grader, c.grade, c.proxy, cc.price_currency,
+            cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched,
+            cc.name, cc.printed_name, cc.set_name, cc.number, cc.rarity, cc.image_url, cc.game
+       FROM collection c JOIN card_cache cc ON cc.id = c.card_id
+      WHERE c.user_id = ? AND c.list_type = 'collection' AND c.is_trade = 1
+      ORDER BY cc.name, cc.set_name, cc.number`,
+    [userId]
+  );
+  const holdings = await T.deckHoldings(rows.map(row => row.entry_id));
+  const valuation = valuationOf(await db.get('SELECT value_by_condition, condition_factors FROM users WHERE id = ?', [req.user.id]));
+  const cards = rows
+    .map(({ price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_etched, ...row }) => ({
+      ...row,
+      quantity: row.quantity - (holdings.get(row.entry_id)?.held || 0),
+      price_trend: copyValue({ ...row, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_etched }, valuation) || null,
+    }))
+    .filter(row => row.quantity > 0);
+  const sealed = await db.all(
+    `SELECT u.id AS unit_id, p.product_id, p.product_name, p.set_name, p.sealed_type,
+            p.game, p.image_url,
+            COALESCE(p.source_product_name, parent.product_name) AS origin_product_name
+       FROM sealed_units u
+       JOIN sealed_purchases p ON p.id = u.purchase_id
+       LEFT JOIN sealed_units source_unit ON source_unit.id = p.source_unit_id
+       LEFT JOIN sealed_purchases parent ON parent.id = source_unit.purchase_id
+      WHERE ${OWNED_UNIT_WHERE} AND u.opened_at IS NULL AND u.is_trade = 1
+      ORDER BY p.product_name`,
+    [userId, userId]
+  );
+  res.json({ cards, sealed });
+}));
 
 // Mark (or unmark) one of the caller's unopened sealed units for trade, like
 // is_trade on a card. Whose a unit is follows the claim rule (utils/sealedOwnership).
 // Not opt-in: marking is the caller's own business.
-router.put('/transfers/sealed/:unitId/trade', async (req, res) => {
-  try {
-    const unitId = T.positiveInt(req.params.unitId, 'unitId');
-    if (typeof req.body?.is_trade !== 'boolean') throw T.invalid('is_trade must be a boolean');
-    const unit = await getOwnedUnit(req.user.id, unitId);
-    if (!unit) throw T.notFound('Sealed unit not found');
-    if (unit.opened_at) throw T.assetChanged('Opened sealed products cannot be marked for trade');
-    await db.run(`UPDATE sealed_units SET is_trade = ? WHERE id = ?`, [req.body.is_trade ? 1 : 0, unitId]);
-    res.json({ id: unitId, is_trade: req.body.is_trade });
-  } catch (error) {
-    T.respondError(res, error, 'Failed to update sealed trade status');
-  }
-});
+router.put('/transfers/sealed/:unitId/trade', T.tradeRoute('Failed to update sealed trade status', async (req, res) => {
+  const unitId = T.positiveInt(req.params.unitId, 'unitId');
+  if (typeof req.body?.is_trade !== 'boolean') throw T.invalid('is_trade must be a boolean');
+  const unit = await getOwnedUnit(req.user.id, unitId);
+  if (!unit) throw T.notFound('Sealed unit not found');
+  if (unit.opened_at) throw T.assetChanged('Opened sealed products cannot be marked for trade');
+  await db.run(`UPDATE sealed_units SET is_trade = ? WHERE id = ?`, [req.body.is_trade ? 1 : 0, unitId]);
+  res.json({ id: unitId, is_trade: req.body.is_trade });
+}));
 
 // The caller's offers, sent and received, newest first. Paged (utils/transferAssets
 // readPage): the first page also holds every open offer, however old.
-router.get('/transfers', async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const { limit, cursor } = T.readPage(req.query, T.idCursor.parse);
-    const mine = `(t.proposer_id = ? OR t.recipient_id = ?)`;
-    const open = cursor ? [] : await db.all(
-      `${TRANSFER_SELECT} WHERE ${mine} AND t.status = 'pending' ORDER BY t.id DESC`,
-      [userId, userId]
-    );
-    const closed = await db.all(
-      `${TRANSFER_SELECT} WHERE ${mine} AND t.status != 'pending' ${cursor ? 'AND t.id < ?' : ''}
-        ORDER BY t.id DESC LIMIT ?`,
-      [userId, userId, ...(cursor ? [cursor.id] : []), limit + 1]
-    );
-    const { page, nextCursor } = T.pageOf(closed, limit, T.idCursor.make);
-    const transfers = [...open, ...page].sort((a, b) => b.id - a.id);
-    res.json({ transfers: await hydrateTransfers(transfers, userId), next_cursor: nextCursor });
-  } catch (error) {
-    T.respondError(res, error, 'Failed to retrieve offers');
-  }
-});
+router.get('/transfers', T.tradeRoute('Failed to retrieve offers', async (req, res) => {
+  const userId = req.user.id;
+  const { limit, cursor } = T.readPage(req.query, T.idCursor.parse);
+  const mine = `(t.proposer_id = ? OR t.recipient_id = ?)`;
+  const open = cursor ? [] : await db.all(
+    `${TRANSFER_SELECT} WHERE ${mine} AND t.status = 'pending' ORDER BY t.id DESC`,
+    [userId, userId]
+  );
+  const closed = await db.all(
+    `${TRANSFER_SELECT} WHERE ${mine} AND t.status != 'pending' ${cursor ? 'AND t.id < ?' : ''}
+      ORDER BY t.id DESC LIMIT ?`,
+    [userId, userId, ...(cursor ? [cursor.id] : []), limit + 1]
+  );
+  const { page, nextCursor } = T.pageOf(closed, limit, T.idCursor.make);
+  const transfers = [...open, ...page].sort((a, b) => b.id - a.id);
+  res.json({ transfers: await hydrateTransfers(transfers, userId), next_cursor: nextCursor });
+}));
 
-router.post('/transfers', async (req, res) => {
-  try {
-    await T.assertTradesEnabled(req.user.id);
-    const recipientId = T.positiveInt(req.body?.recipient_id, 'recipient_id');
-    const offeredItems = T.parseItems(req.body?.offered_items, 'offered_items', { required: true });
-    const requestedItems = T.parseItems(req.body?.requested_items ?? [], 'requested_items');
-    const message = T.readMessage(req.body?.message);
-    const transferId = await withTransaction(() => createTransfer({
-      proposerId: req.user.id, recipientId, transferType: req.body?.transfer_type,
-      offeredItems, requestedItems, message,
-    }));
-    res.status(201).json({ transfer: await transferById(transferId, req.user.id) });
-  } catch (error) {
-    T.respondError(res, error, 'Failed to create the offer');
-  }
-});
+router.post('/transfers', T.tradeRoute('Failed to create the offer', async (req, res) => {
+  await T.assertTradesEnabled(req.user.id);
+  const recipientId = T.positiveInt(req.body?.recipient_id, 'recipient_id');
+  const offeredItems = T.parseItems(req.body?.offered_items, 'offered_items', { required: true });
+  const requestedItems = T.parseItems(req.body?.requested_items ?? [], 'requested_items');
+  const message = T.readMessage(req.body?.message);
+  const transferId = await withTransaction(() => createTransfer({
+    proposerId: req.user.id, recipientId, transferType: req.body?.transfer_type,
+    offeredItems, requestedItems, message,
+  }));
+  res.status(201).json({ transfer: await transferById(transferId, req.user.id) });
+}));
 
 // The recipient answers with an offer of their own: the original is settled as
 // 'countered' and the counter goes back to its proposer. It may ask back anything the
 // original offered, marked for trade or not.
-router.post('/transfers/:id/counter', async (req, res) => {
-  try {
-    await T.assertTradesEnabled(req.user.id);
-    const transferId = T.positiveInt(req.params.id, 'transfer id');
-    const offeredItems = T.parseItems(req.body?.offered_items, 'offered_items', { required: true });
-    const requestedItems = T.parseItems(req.body?.requested_items, 'requested_items', { required: true });
-    const message = T.readMessage(req.body?.message);
-    const counterId = await withTransaction(async () => {
-      const original = await loadPendingTransfer(transferId, req.user.id, 'recipient', 'Only the recipient can counter this offer');
-      const originalOffered = await db.all(
-        `SELECT item_type, source_collection_id, source_sealed_unit_id
-           FROM user_transfer_items WHERE transfer_id = ? AND from_user_id = ?`,
-        [original.id, original.proposer_id]
-      );
-      const allowedRequestedItems = new Set(originalOffered.map(item => T.assetKey(item.item_type,
-        item.item_type === 'card' ? item.source_collection_id : item.source_sealed_unit_id)));
-      // Settled first, so the counter does not count against the cap it replaces.
-      const settled = await db.run(
-        `UPDATE user_transfers SET status = 'countered', updated_at = CURRENT_TIMESTAMP
-          WHERE id = ? AND status = 'pending'`,
-        [original.id]
-      );
-      if (settled.changes !== 1) throw T.notPending();
-      return createTransfer({
-        proposerId: req.user.id,
-        recipientId: original.proposer_id,
-        transferType: 'trade',
-        offeredItems,
-        requestedItems,
-        responseToTransferId: original.id,
-        message,
-        allowedRequestedItems,
-      });
+router.post('/transfers/:id/counter', T.tradeRoute('Failed to create the counteroffer', async (req, res) => {
+  await T.assertTradesEnabled(req.user.id);
+  const transferId = T.positiveInt(req.params.id, 'transfer id');
+  const offeredItems = T.parseItems(req.body?.offered_items, 'offered_items', { required: true });
+  const requestedItems = T.parseItems(req.body?.requested_items, 'requested_items', { required: true });
+  const message = T.readMessage(req.body?.message);
+  const counterId = await withTransaction(async () => {
+    const original = await loadPendingTransfer(transferId, req.user.id, 'recipient', 'Only the recipient can counter this offer');
+    const originalOffered = await db.all(
+      `SELECT item_type, source_collection_id, source_sealed_unit_id
+         FROM user_transfer_items WHERE transfer_id = ? AND from_user_id = ?`,
+      [original.id, original.proposer_id]
+    );
+    const allowedRequestedItems = new Set(originalOffered.map(item => T.assetKey(item.item_type,
+      item.item_type === 'card' ? item.source_collection_id : item.source_sealed_unit_id)));
+    // Settled first, so the counter does not count against the cap it replaces.
+    const settled = await db.run(
+      `UPDATE user_transfers SET status = 'countered', updated_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND status = 'pending'`,
+      [original.id]
+    );
+    if (settled.changes !== 1) throw T.notPending();
+    return createTransfer({
+      proposerId: req.user.id,
+      recipientId: original.proposer_id,
+      transferType: 'trade',
+      offeredItems,
+      requestedItems,
+      responseToTransferId: original.id,
+      message,
+      allowedRequestedItems,
     });
-    res.status(201).json({ transfer: await transferById(counterId, req.user.id) });
-  } catch (error) {
-    T.respondError(res, error, 'Failed to create the counteroffer');
-  }
-});
+  });
+  res.status(201).json({ transfer: await transferById(counterId, req.user.id) });
+}));
 
-router.put('/transfers/:id/accept', async (req, res) => {
-  try {
-    await T.assertTradesEnabled(req.user.id);
-    const id = T.positiveInt(req.params.id, 'transfer id');
-    const deckWarnings = await acceptTransfer(id, req.user.id);
-    res.json({ transfer: await transferById(id, req.user.id), deck_warnings: deckWarnings });
-  } catch (error) {
-    T.respondError(res, error, 'Failed to accept the offer');
-  }
-});
+router.put('/transfers/:id/accept', T.tradeRoute('Failed to accept the offer', async (req, res) => {
+  await T.assertTradesEnabled(req.user.id);
+  const id = T.positiveInt(req.params.id, 'transfer id');
+  const deckWarnings = await acceptTransfer(id, req.user.id);
+  res.json({ transfer: await transferById(id, req.user.id), deck_warnings: deckWarnings });
+}));
 
 // Rejecting and cancelling stay open to a member who turned trading off: they are
 // how the offers they already have get settled.
 function settleRoute(role, status, refusal, done, failure) {
-  return async (req, res) => {
-    try {
-      const id = T.positiveInt(req.params.id, 'transfer id');
-      await withTransaction(async () => {
-        await loadPendingTransfer(id, req.user.id, role, refusal);
-        const updated = await db.run(
-          `UPDATE user_transfers SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'`,
-          [status, id]
-        );
-        if (updated.changes !== 1) throw T.notPending();
-      });
-      res.json({ message: done });
-    } catch (error) {
-      T.respondError(res, error, failure);
-    }
-  };
+  return T.tradeRoute(failure, async (req, res) => {
+    const id = T.positiveInt(req.params.id, 'transfer id');
+    await withTransaction(async () => {
+      await loadPendingTransfer(id, req.user.id, role, refusal);
+      const updated = await db.run(
+        `UPDATE user_transfers SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'`,
+        [status, id]
+      );
+      if (updated.changes !== 1) throw T.notPending();
+    });
+    res.json({ message: done });
+  });
 }
 
 router.put('/transfers/:id/reject', settleRoute(

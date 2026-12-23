@@ -431,6 +431,7 @@ async function fetchTcgdexSet(set, lang) {
 
 // Pokémon: page pokemontcg.io by set id. Uses POKEMON_TCG_API_KEY if set.
 async function fetchPokemonSet(set) {
+  if (pokemonProvider.pokemontcgClosed()) throw new Error('pokemontcg.io has closed');
   const key = process.env.POKEMON_TCG_API_KEY || '';
   const headers = key ? { 'X-Api-Key': key } : {};
   const cards = [];

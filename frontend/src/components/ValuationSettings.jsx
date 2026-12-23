@@ -7,6 +7,7 @@ import { conditionLabel } from '../utils/cardOptions';
 import {
   DISCOUNTED_CONDITIONS, DEFAULT_PERCENT_BOXES, boxesChanged, percentBoxes, sharesFromBoxes, valuationSettings,
 } from '../utils/valuation';
+import SettingsSwitch from './settings/SettingsSwitch';
 
 // Settings' Valuation section: how the account values its copies (shared/
 // copyAttributes.mjs). By condition, a played copy is worth a share of the Near
@@ -39,7 +40,7 @@ export default function ValuationSettings({ user, onUpdateUser, showToast, onCha
       onChanged?.();
       return true;
     } catch (err) {
-      showToast(apiErrorText(t, err?.body, 'valuation.errSave'));
+      showToast(apiErrorText(t, err?.body, 'valuation.errSave'), { error: true });
       return false;
     } finally {
       setSaving(false);
@@ -49,7 +50,7 @@ export default function ValuationSettings({ user, onUpdateUser, showToast, onCha
   const saveShares = () => {
     const shares = sharesFromBoxes(boxes);
     if (!shares) {
-      showToast(t('valuation.errPercent'));
+      showToast(t('valuation.errPercent'), { error: true });
       return;
     }
     save({ condition_factors: shares });
@@ -73,7 +74,7 @@ export default function ValuationSettings({ user, onUpdateUser, showToast, onCha
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-        <Switch
+        <SettingsSwitch
           label={t('valuation.byCondition')}
           hint={t('valuation.byConditionHint')}
           checked={saved.byCondition}
@@ -128,7 +129,7 @@ export default function ValuationSettings({ user, onUpdateUser, showToast, onCha
           <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('valuation.sharesHint')}</div>
         </form>
 
-        <Switch
+        <SettingsSwitch
           label={t('valuation.defaultPricePaid')}
           hint={t('valuation.defaultPricePaidHint')}
           checked={saved.defaultPricePaid}
@@ -136,25 +137,6 @@ export default function ValuationSettings({ user, onUpdateUser, showToast, onCha
           onChange={(checked) => save({ default_price_paid: checked })}
         />
       </div>
-    </div>
-  );
-}
-
-// One on/off setting with its line of help, drawn as Settings draws its others
-// (.switch-control in index.css).
-function Switch({ label, hint, checked, onChange, disabled }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', background: 'var(--surface-1)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)' }}>
-      <div>
-        <div style={{ fontWeight: 700, color: 'var(--text-strong)', fontSize: '0.95rem' }}>{label}</div>
-        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{hint}</div>
-      </div>
-      <label className="switch-control">
-        <input type="checkbox" checked={checked} aria-label={label} onChange={(e) => onChange(e.target.checked)} disabled={disabled} />
-        <span className={`switch-slider ${checked ? 'active' : ''}`}>
-          <span className="switch-knob" />
-        </span>
-      </label>
     </div>
   );
 }

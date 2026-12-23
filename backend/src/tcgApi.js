@@ -1,5 +1,6 @@
 const db = require('./db');
-const { parseCardRow, recordStoredPrice, shouldSweepPrices, markPricesSwept, WISHLIST_CARDS_SQL } = require('./utils/priceHelpers');
+const { parseCardRow, recordStoredPrice } = require('./utils/priceHelpers');
+const { runSweep, leftDue, cardsToPriceSql, priceOneByOne } = require('./utils/priceSweeps');
 const { parseSetList } = require('./utils/setQuery');
 const cardSearchSql = require('./utils/cardSearchSql');
 const { cacheNormalizedCards } = require('./utils/cardCache');
@@ -27,6 +28,14 @@ const tcgClient = createProviderClient({
 // 401/403 are real answers, not transients: pass them through untouched so the
 // existing RATE_LIMIT_EXCEEDED / INVALID_API_KEY handling still fires.
 const TCG_MAX_RETRIES = 2;
+// From POKEMONTCG_SUNSET on, no request leaves. The functions below answer from
+// the cache before asking; this is what stops any caller they miss. Cancelled, so
+// the retry below leaves it alone.
+const closed = () => require('./utils/pokemonProvider').pokemontcgClosed();
+tcgClient.interceptors.request.use((config) => {
+  if (closed()) throw Object.assign(new Error('pokemontcg.io has closed'), { code: 'ERR_CANCELED' });
+  return config;
+});
 function isTransient(error) {
   if (error.response) return error.response.status >= 500;
   return error.code !== 'ERR_CANCELED'; // timeout / socket error / DNS
@@ -158,6 +167,7 @@ function formatCard(c) {
 // already populated — used by the weekly refresh so newly released sets show up
 // without a restart (INSERT OR REPLACE below upserts, so this is idempotent).
 async function fetchAndCacheSets(force = false) {
+  if (closed()) return;
   try {
     const existingSets = await db.get(`SELECT COUNT(*) as count FROM sets WHERE game = 'pokemon' OR game IS NULL`);
     if (!force && existingSets && existingSets.count > 0) {
@@ -335,7 +345,7 @@ async function runSearch(meta, nameQuery = '', numberQuery = '', setQuery = '', 
     // Stale prices (older than 3 days) are updated asynchronously in the background.
     if (localResults.length > 0) {
       const staleCards = localResults.filter(r => (new Date() - new Date(r.last_updated) > CACHE_AGE_LIMIT_MS));
-      const hasKey = apiKey || process.env.POKEMON_TCG_API_KEY;
+      const hasKey = !closed() && (apiKey || process.env.POKEMON_TCG_API_KEY);
       if (staleCards.length > 0 && hasKey) {
         // Not waited for (utils/backgroundWork: on a phone, a background job of its
         // own, which lets its turn go while it paces itself).
@@ -531,8 +541,10 @@ async function getCardById(id, apiKey = '') {
     return cached ? parseCardRow(cached) : null;
   }
 
-  // If cached and fresh, return it — no request, no rate limit spent.
-  if (cached && (new Date() - new Date(cached.last_updated) < CACHE_AGE_LIMIT_MS)) {
+  // If cached and fresh, return it — no request, no rate limit spent. Once
+  // pokemontcg.io has closed the cached row is all there is, however old.
+  if (closed() || (cached && (new Date() - new Date(cached.last_updated) < CACHE_AGE_LIMIT_MS))) {
+    if (!cached) return null;
     return parseCardRow(cached);
   }
 
@@ -563,6 +575,7 @@ async function getCardById(id, apiKey = '') {
 // get a large, varied pool (all types/rarities/trainers/energies in the set)
 // from one API request instead of N per-ID fetches.
 async function getCardsBySet(setId, apiKey = '') {
+  if (closed()) return [];
   try {
     console.log(`Querying Pokémon TCG API for full set: ${setId}`);
     const response = await tcgClient.get('/cards', {
@@ -606,89 +619,66 @@ async function getCardsBySet(setId, apiKey = '') {
 // `force` bypasses the once-a-day gate (used by the scheduled daily run, which
 // is already on the right cadence by construction).
 async function updateCollectionPrices(force = false) {
+  if (closed()) return;
   if (!process.env.POKEMON_TCG_API_KEY) {
     console.log('Skipping legacy pokemontcg.io price sweep (no POKEMON_TCG_API_KEY); Pokémon TCGplayer prices come from TCGCSV and need no key.');
     return;
   }
-  if (!force && !(await shouldSweepPrices('pokemon'))) {
-    console.log('Skipping Pokémon price update: already swept within the last 24h.');
-    return;
-  }
+  await runSweep({
+    key: 'pokemon',
+    force,
+    source: 'pokemontcg.io',
+    notDue: { log: 'Skipping Pokémon price update: already swept within the last 24h.' },
+    failed: (err) => console.error('Error during background price update:', err),
+    price: async () => {
+      // Owned and decked Pokémon cards that are actually STALE.
+      //
+      // The staleness clause is the point. This used to select every owned card and
+      // hand each one to getCardById, which returns the cached row untouched when it
+      // is under CACHE_AGE_LIMIT_DAYS old -- and then slept a second regardless of
+      // whether a request had been made. The sweep runs daily against a three-day
+      // cache, so on two days out of three it made almost no requests and still took
+      // one second per owned card to make them: on a 5,000-card collection that is
+      // 83 minutes of a container doing nothing but setTimeout. Now the days with
+      // nothing to do cost nothing, and the second between requests is spent only
+      // where there is a request to space out.
+      //
+      // MTG is excluded — it refreshes via Scryfall on search, and asking
+      // pokemontcg.io about an "mtg-" id would just 404. English only — non-English
+      // Pokémon rows come from TCGdex and are swept by its own updateCollectionPrices.
+      //
+      // Driven from collection/deck_cards (and the wishlists, which price alerts
+      // watch) and joined to card_cache by primary key, which is what keeps the
+      // added clause cheap; see #49 for the shape to avoid.
+      const staleClause = `cc.game = 'pokemon' AND cc.language = 'English' AND cc.id NOT LIKE 'pokemontcgapi-%' AND cc.id NOT LIKE 'tcgplayer-%'
+          AND (cc.last_updated IS NULL OR cc.last_updated <= datetime('now', '-${CACHE_AGE_LIMIT_DAYS} days'))`;
+      const cardsInUse = await db.all(cardsToPriceSql(alias => `${alias}.card_id`, staleClause));
 
-  try {
-    // Owned and decked Pokémon cards that are actually STALE.
-    //
-    // The staleness clause is the point. This used to select every owned card and
-    // hand each one to getCardById, which returns the cached row untouched when it
-    // is under CACHE_AGE_LIMIT_DAYS old -- and then slept a second regardless of
-    // whether a request had been made. The sweep runs daily against a three-day
-    // cache, so on two days out of three it made almost no requests and still took
-    // one second per owned card to make them: on a 5,000-card collection that is
-    // 83 minutes of a container doing nothing but setTimeout. Now the days with
-    // nothing to do cost nothing, and the second between requests is spent only
-    // where there is a request to space out.
-    //
-    // MTG is excluded — it refreshes via Scryfall on search, and asking
-    // pokemontcg.io about an "mtg-" id would just 404. English only — non-English
-    // Pokémon rows come from TCGdex and are swept by its own updateCollectionPrices.
-    //
-    // Driven from collection/deck_cards (and the wishlists, which price alerts
-    // watch) and joined to card_cache by primary key, which is what keeps the
-    // added clause cheap; see #49 for the shape to avoid.
-    const staleClause = `cc.game = 'pokemon' AND cc.language = 'English' AND cc.id NOT LIKE 'pokemontcgapi-%' AND cc.id NOT LIKE 'tcgplayer-%'
-        AND (cc.last_updated IS NULL OR cc.last_updated <= datetime('now', '-${CACHE_AGE_LIMIT_DAYS} days'))`;
-    const cardsInUse = await db.all(`
-      SELECT DISTINCT c.card_id FROM collection c
-      JOIN card_cache cc ON c.card_id = cc.id WHERE ${staleClause}
-      UNION
-      SELECT DISTINCT d.card_id FROM deck_cards d
-      JOIN card_cache cc ON d.card_id = cc.id WHERE ${staleClause}
-      UNION
-      SELECT DISTINCT w.card_id FROM (${WISHLIST_CARDS_SQL}) w
-      JOIN card_cache cc ON w.card_id = cc.id WHERE ${staleClause}
-    `);
+      if (!cardsInUse.length) {
+        console.log('Pokémon price update: every owned card is current, nothing to fetch.');
+        return undefined;
+      }
 
-    if (!cardsInUse.length) {
-      await markPricesSwept('pokemon');
-      console.log('Pokémon price update: every owned card is current, nothing to fetch.');
-      return;
-    }
-
-    console.log(`Starting background price update for ${cardsInUse.length} stale cards...`);
-    let answered = 0;
-    let failed = 0;
-    let lastError = null;
-    for (let i = 0; i < cardsInUse.length; i++) {
-      const item = cardsInUse[i];
-      try {
+      console.log(`Starting background price update for ${cardsInUse.length} stale cards...`);
+      const { stopped } = await priceOneByOne(cardsInUse, async (item, got) => {
         // Every selected row is stale, so this fetches; it throws when the request
         // fails, which getCardById would have hidden behind the cached row.
         await fetchAndCache(item.card_id, process.env.POKEMON_TCG_API_KEY);
-        answered++;
+        got();
         // The price now stored, which a TCGCSV price outranks; only if it moved.
         await recordStoredPrice(item.card_id);
-      } catch (itemErr) {
-        failed++;
-        lastError = itemErr;
-        console.error(`Failed to update price for card ${item.card_id}:`, itemErr.message);
-      }
-      // Not one answer: pokemontcg.io is down, not a few cards missing. Marking
-      // the sweep done would skip a whole interval in silence, so the catch below
-      // reports it and the next tick tries again. Given up after a handful rather
-      // than the whole list, which would be hours of timeouts on a large collection.
-      if (!answered && (failed >= SWEEP_ABORT_AFTER || i === cardsInUse.length - 1)) {
-        throw new Error(`every price request failed (${failed} of ${cardsInUse.length} cards tried): ${lastError && lastError.message}`);
-      }
-      // A second between requests, to respect the rate limit. Between, not after:
-      // the old loop also paid it once the last card was already done.
-      if (i < cardsInUse.length - 1) await new Promise(r => setTimeout(r, PRICE_REQUEST_GAP_MS));
-    }
-    await markPricesSwept('pokemon');
-    console.log('Background price update complete.');
-  } catch (err) {
-    console.error('Error during background price update:', err);
-    require('./notify').emit({ type: 'price_sweep_failed', source: 'pokemontcg.io', error: err.message });
-  }
+      }, {
+        name: 'price',
+        abortAfter: SWEEP_ABORT_AFTER,
+        gapMs: PRICE_REQUEST_GAP_MS,
+        stop: closed, // pokemontcg.io may close while this run is going
+        warn: (item, err) => console.error(`Failed to update price for card ${item.card_id}:`, err.message),
+      });
+      if (stopped) return leftDue();
+      console.log('Background price update complete.');
+      return undefined;
+    },
+  });
 }
 
 // pokemontcg.io has no set listing in the shape the other two Pokémon clients

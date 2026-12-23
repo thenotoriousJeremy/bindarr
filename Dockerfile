@@ -48,9 +48,14 @@ COPY backend/package*.json ./
 # prebuilt aborts at startup with ERR_DLOPEN_FAILED. Building here links against
 # the image's own glibc. Scoped to sqlite3 so sharp keeps its prebuilt (sharp
 # can't build from source without libvips-dev).
+# onnxruntime-node also carries every other system's libraries; the script
+# deletes them and then loads the library, so a wrong prune stops the build.
+# This stage runs as the image's own platform, so "this machine" is the target.
 # The npm cache is cleaned in the same step that filled it.
+COPY backend/scripts/prune-onnxruntime.mjs /tmp/
 RUN ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci --omit=dev \
   && npm rebuild sqlite3 --build-from-source \
+  && node /tmp/prune-onnxruntime.mjs node_modules/onnxruntime-node \
   && npm cache clean --force
 
 # =========================================
@@ -111,8 +116,8 @@ COPY --chown=node:node backend/src/ ./src/
 # Nothing here is on a runtime path — the server never loads these — but they
 # are the operator's tools inside a running container: fetch-models.mjs
 # downloads the scan models, reset-password.js is the way back in for a locked-out
-# admin, build-catalog.mjs runs a long catalog build from a terminal, and the
-# rest are one-off repairs and measurements.
+# admin, build-catalog.mjs runs a long catalog build from a terminal, and
+# measure-scan-floor.js tunes the scan gate.
 COPY --chown=node:node backend/scripts/ ./scripts/
 
 # Shared JSON tables required at runtime by backend/src/utils/compartmentSort.js

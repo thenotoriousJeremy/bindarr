@@ -119,7 +119,11 @@ async function main() {
   assert.strictEqual(r.qs[0].get('q'), '(t:elf lang:de) unique:prints -is:digital', 'the query\'s language wins over the picker');
   assert.strictEqual(r.qs[0].get('include_multilingual'), 'true', 'and non-English printings may come back');
   r = await search({ game: 'mtg', scope: 'internet', name: 't:elf unique:cards game:arena' });
-  assert.strictEqual(r.qs[0].get('q'), '(t:elf unique:cards game:arena)');
+  assert.strictEqual(r.qs[0].get('q'), '(t:elf game:arena) unique:cards');
+  // How results are shown stands outside the parentheses: Scryfall answers 400
+  // ("Display options may not be specified inside parentheses") to one inside.
+  r = await search({ game: 'mtg', scope: 'internet', name: 'order:cmc t:goblin or t:elf direction:desc', set: 'mh3' });
+  assert.strictEqual(r.qs[0].get('q'), '(t:goblin or t:elf) set:mh3 order:cmc direction:desc unique:prints -is:digital');
   r = await search({ game: 'mtg', scope: 'internet', name: 't:elf not:digital' });
   assert.strictEqual(r.qs[0].get('q'), '(t:elf not:digital) unique:prints');
   // Keywords the collection cannot answer are Scryfall's to answer here.

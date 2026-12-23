@@ -187,7 +187,11 @@ async function trashEntries(entryIds, userId, { event = 'deleted' } = {}) {
 // Where a restored copy goes: back to its old slot when that slot can still take
 // it, otherwise Unsorted. Called row by row, after the rows before it went back,
 // so two copies from one batch cannot both claim the last free slot.
-async function placementFor(row, userId) {
+//
+// `resort`: undoing a move. A binder page that sorts itself closed the gap the copy
+// left, so its old slot holds the next card; the copy goes back in front of that one
+// and the page is sorted again.
+async function placementFor(row, userId, { resort = false } = {}) {
   if (!row.compartment_id) {
     if (!row.location_id) return UNSORTED;
     const loc = await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [row.location_id, userId]);
@@ -216,6 +220,10 @@ async function placementFor(row, userId) {
     if (used.n >= comp.capacity) return UNSORTED;
   }
 
+  const inOrder = {
+    location_id: comp.loc_id, compartment_id: comp.id, position: (Number(row.position) || 0) - 0.5,
+    rebalance: { sort_order: comp.sort_order, foil_sorting: comp.foil_sorting }
+  };
   if (isBinderType(comp.loc_type)) {
     // A binder slot is its position (slot * 1000). Taken by a different card, or
     // past the end of a page that has since shrunk: the copy goes to Unsorted.
@@ -225,17 +233,16 @@ async function placementFor(row, userId) {
       `SELECT card_id, printing, language FROM collection WHERE compartment_id = ? AND user_id = ? AND position = ?`,
       [comp.id, userId, position]
     );
-    if (occupants.some(o => !comp.allow_stacking || stackKey(o) !== key)) return UNSORTED;
+    if (occupants.some(o => !comp.allow_stacking || stackKey(o) !== key)) {
+      return resort && comp.sort_order !== 'custom' ? inOrder : UNSORTED;
+    }
     return { location_id: comp.loc_id, compartment_id: comp.id, position };
   }
 
   // A box row is an order, not a grid. Just before its old position puts the copy
   // back ahead of the card that followed it, whether or not the row was renumbered
   // since; the rebalance afterwards turns that into a clean position.
-  return {
-    location_id: comp.loc_id, compartment_id: comp.id, position: (Number(row.position) || 0) - 0.5,
-    rebalance: { sort_order: comp.sort_order, foil_sorting: comp.foil_sorting }
-  };
+  return inOrder;
 }
 
 // A deck allocation only comes back if the deck is still checked out and still
@@ -431,4 +438,4 @@ async function purgeExpiredTrash(days = TRASH_DAYS) {
   return result.changes;
 }
 
-module.exports = { TRASH_DAYS, trashEntries, placementFor, restoreBatch, listTrash, emptyTrash, purgeExpiredTrash, dependentTables };
+module.exports = { TRASH_DAYS, clearDanglingReferences, referencesOf, trashEntries, placementFor, restoreBatch, listTrash, emptyTrash, purgeExpiredTrash, dependentTables };

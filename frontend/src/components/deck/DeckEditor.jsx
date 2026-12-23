@@ -3,7 +3,6 @@ import { displayName } from '../../utils/languages';
 import ScryfallSyntaxHelp from '../ScryfallSyntaxHelp';
 import Modal from '../Modal';
 import { onActivateKey } from '../../utils/a11y';
-import { gameOptions, showGamePicker } from '../../utils/games';
 import CardImage from '../CardImage';
 import DeckListActions from '../DeckListActions';
 import { useT } from '../../utils/i18n';
@@ -15,6 +14,7 @@ import {
   newDeckDefaults, missingCopies, formatCardLocations, rowLocations, locationCollator,
   DECK_CATEGORIES, cardGroup as cardGroupFor, groupOrder, deckCategoryLabel, deckGroupLabel,
 } from './deckHelpers';
+import './DeckEditor.css';
 
 // The open deck: its properties dialog, header and actions, the card search, the
 // card list and its sideboard, and the Deck Health and statistics column. All state
@@ -24,7 +24,7 @@ export default function DeckEditor({
   deckDraft, setDeckDraft, handleSaveDeckProperties,
   openDeck, setShowExportModal, setShowImportModal, loadDeckDetails, onCollectionChanged,
   checkingOut, handleCheckout, handleReturn, startSimulator,
-  deckSearchGame, setDeckSearchGame, searchQuery, setSearchQuery, searching, searchResults, handleSearchCards,
+  searchQuery, setSearchQuery, searching, searchResults, handleSearchCards,
   savingCard, atCopyLimit, copyLimitText, handleAddCardToDeck, handleUpdateCardQty, handleToggleCommander,
   addBoard = 'main', setAddBoard = () => {}, handleMoveCard = () => {},
   cardDisplayMode, setCardDisplayMode, deckCardSortBy, setDeckCardSortBy, deckCardLocations, setPreviewCard,
@@ -123,7 +123,7 @@ export default function DeckEditor({
   // A list of deck cards, as rows or as a grid, in either board. Only a main deck
   // card can lead the deck, so only those carry the crown.
   const renderCards = (list) => (cardDisplayMode === 'grid' ? (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '0.75rem' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: '0.75rem' }}>
       {list.map(card => {
         const Arrow = moveIcon(card);
         const locations = locationsOf(card);
@@ -134,32 +134,32 @@ export default function DeckEditor({
               {/* The copy count sits in the bar below, not on the art,
                   where it hid Magic's mana cost (#184). */}
               {missingCopies(card) > 0 && (
-                <span style={{ position: 'absolute', top: '4px', left: '4px', background: 'rgba(127,29,29,0.92)', color: '#fff', fontSize: '0.65rem', fontWeight: 800, padding: '2px 5px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '2px' }} title={card.locked_decks || t('deck.unavailableCopies', { count: missingCopies(card) })}>
+                <span style={{ position: 'absolute', top: '4px', left: '4px', background: 'rgba(127,29,29,0.92)', color: '#fff', fontSize: '0.75rem', fontWeight: 800, padding: '2px 5px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '2px' }} title={card.locked_decks || t('deck.unavailableCopies', { count: missingCopies(card) })}>
                   <AlertTriangle size={10} /> {missingCopies(card)}
                 </span>
               )}
             </div>
             {locations.length > 0 && (
-              <div title={formatCardLocations(locations)} style={{ display: 'flex', alignItems: 'center', gap: '3px', padding: '4px 5px 0', fontSize: '0.65rem', color: 'var(--text-secondary)', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+              <div title={formatCardLocations(locations)} style={{ display: 'flex', alignItems: 'center', gap: '3px', padding: '4px 5px 0', fontSize: '0.75rem', color: 'var(--text-secondary)', overflow: 'hidden', whiteSpace: 'nowrap' }}>
                 <MapPin size={10} /> <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{formatCardLocations(locations)}</span>
               </div>
             )}
             <div style={{ padding: '4px', display: 'flex', justifyContent: 'center', background: 'rgba(0,0,0,0.5)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexWrap: 'wrap', justifyContent: 'center' }}>
-                <button className={`btn ${card.quantity === 1 ? 'btn-danger' : 'btn-secondary'} btn-icon-only`} style={{ width: '20px', height: '20px', fontSize: '0.7rem', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }} disabled={savingCard} onClick={() => handleUpdateCardQty(card.id, card.quantity - 1, boardOf(card))} title={t(card.quantity === 1 ? 'deck.removeFromDeck' : 'deck.decreaseQty')} aria-label={t(card.quantity === 1 ? 'deck.removeFromDeck' : 'deck.decreaseQty')}>
+                <button className={`btn ${card.quantity === 1 ? 'btn-danger' : 'btn-secondary'} btn-icon-only`} style={{ width: '28px', height: '28px', fontSize: '0.75rem', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }} disabled={savingCard} onClick={() => handleUpdateCardQty(card.id, card.quantity - 1, boardOf(card))} title={t(card.quantity === 1 ? 'deck.removeFromDeck' : 'deck.decreaseQty')} aria-label={t(card.quantity === 1 ? 'deck.removeFromDeck' : 'deck.decreaseQty')}>
                   {card.quantity === 1 ? <Trash2 size={10} /> : '-'}
                 </button>
                 <span style={{ minWidth: '22px', textAlign: 'center', color: 'var(--accent-yellow)', fontSize: '0.75rem', fontWeight: 800 }}>
                   {t('deck.quantityBadge', { count: card.quantity })}
                 </span>
-                <button className="btn btn-secondary btn-icon-only" style={{ width: '20px', height: '20px', fontSize: '0.7rem', padding: 0, opacity: moreBlockedBy(card) ? 0.45 : undefined }} disabled={savingCard} onClick={() => handleUpdateCardQty(card.id, card.quantity + 1, boardOf(card))} title={moreBlockedBy(card) || t('card.quantityUp')} aria-label={t('card.quantityUp')} aria-disabled={moreBlockedBy(card) ? true : undefined}>+</button>
+                <button className="btn btn-secondary btn-icon-only" style={{ width: '28px', height: '28px', fontSize: '0.75rem', padding: 0, opacity: moreBlockedBy(card) ? 0.45 : undefined }} disabled={savingCard} onClick={() => handleUpdateCardQty(card.id, card.quantity + 1, boardOf(card))} title={moreBlockedBy(card) || t('card.quantityUp')} aria-label={t('card.quantityUp')} aria-disabled={moreBlockedBy(card) ? true : undefined}>+</button>
                 {hasCommandZone && !isSideboard(card) && (
-                  <button className={`btn ${card.is_commander ? 'btn-primary' : 'btn-secondary'} btn-icon-only`} style={{ width: '20px', height: '20px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }} disabled={savingCard} onClick={() => handleToggleCommander(card)} title={t(card.is_commander ? 'deck.unsetCommander' : 'deck.setCommander')} aria-label={t('deck.setCommander')} aria-pressed={!!card.is_commander}>
+                  <button className={`btn ${card.is_commander ? 'btn-primary' : 'btn-secondary'} btn-icon-only`} style={{ width: '28px', height: '28px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }} disabled={savingCard} onClick={() => handleToggleCommander(card)} title={t(card.is_commander ? 'deck.unsetCommander' : 'deck.setCommander')} aria-label={t('deck.setCommander')} aria-pressed={!!card.is_commander}>
                     <Crown size={10} />
                   </button>
                 )}
                 {canMove(card) && (
-                  <button className="btn btn-secondary btn-icon-only" style={{ width: '20px', height: '20px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }} disabled={savingCard} onClick={() => handleMoveCard(card)} title={moveLabel(card)} aria-label={moveLabel(card)}>
+                  <button className="btn btn-secondary btn-icon-only" style={{ width: '28px', height: '28px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }} disabled={savingCard} onClick={() => handleMoveCard(card)} title={moveLabel(card)} aria-label={moveLabel(card)}>
                     <Arrow size={10} />
                   </button>
                 )}
@@ -185,14 +185,14 @@ export default function DeckEditor({
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem', minWidth: 0 }}>
                   <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{displayName(card)}</div>
                   {costLabel(card) && (
-                    <span title={costLabel(card).title} style={{ flexShrink: 0, fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-secondary)', background: 'var(--surface-2)', border: '1px solid var(--border-glass)', borderRadius: '4px', padding: '0 4px' }}>
+                    <span title={costLabel(card).title} style={{ flexShrink: 0, fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', background: 'var(--surface-2)', border: '1px solid var(--border-glass)', borderRadius: '4px', padding: '0 4px' }}>
                       {costLabel(card).text}
                     </span>
                   )}
                 </div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{card.set_name} • #{card.number}</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{card.set_name} • #{card.number}</div>
                 {locations.length > 0 && (
-                  <div title={formatCardLocations(locations)} style={{ display: 'flex', alignItems: 'center', gap: '3px', fontSize: '0.68rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div title={formatCardLocations(locations)} style={{ display: 'flex', alignItems: 'center', gap: '3px', fontSize: '0.75rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     <MapPin size={11} /> {formatCardLocations(locations)}
                   </div>
                 )}
@@ -202,9 +202,9 @@ export default function DeckEditor({
             {/* The warning names every checked-out deck holding the
                 card, so it is unbounded: it truncates (full text in
                 the tooltip) rather than setting the row's width. */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, marginLeft: 'auto' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: '0.75rem', minWidth: 0, marginLeft: 'auto' }}>
               {missingCopies(card) > 0 && (
-                <span style={{ color: 'var(--accent-red)', fontSize: '0.7rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '3px', minWidth: 0, maxWidth: '14rem' }} title={card.locked_decks ? t('deck.unavailableCopiesInDecks', { count: missingCopies(card), decks: card.locked_decks }) : t('deck.unavailableCopies', { count: missingCopies(card) })}>
+                <span style={{ color: 'var(--accent-red)', fontSize: '0.75rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '3px', minWidth: 0, maxWidth: '14rem' }} title={card.locked_decks ? t('deck.unavailableCopiesInDecks', { count: missingCopies(card), decks: card.locked_decks }) : t('deck.unavailableCopies', { count: missingCopies(card) })}>
                   <AlertTriangle size={13} style={{ flexShrink: 0 }} />
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{card.locked_decks ? t('deck.unavailableCopiesInDecks', { count: missingCopies(card), decks: card.locked_decks }) : t('deck.unavailableCopies', { count: missingCopies(card) })}</span>
                 </span>
@@ -212,7 +212,7 @@ export default function DeckEditor({
               {hasCommandZone && !isSideboard(card) && (
                 <button
                   className={`btn ${card.is_commander ? 'btn-primary' : 'btn-secondary'} btn-icon-only`}
-                  style={{ width: '26px', height: '26px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                  style={{ width: '28px', height: '28px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
                   disabled={savingCard}
                   onClick={() => handleToggleCommander(card)}
                   title={t(card.is_commander ? 'deck.unsetCommander' : 'deck.setCommander')}
@@ -225,7 +225,7 @@ export default function DeckEditor({
               {canMove(card) && (
                 <button
                   className="btn btn-secondary btn-icon-only"
-                  style={{ width: '26px', height: '26px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                  style={{ width: '28px', height: '28px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
                   disabled={savingCard}
                   onClick={() => handleMoveCard(card)}
                   title={moveLabel(card)}
@@ -237,7 +237,7 @@ export default function DeckEditor({
               <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'var(--surface-2)', padding: '2px', borderRadius: '4px', border: '1px solid var(--border-glass)', flexShrink: 0 }}>
                 <button
                   className={`btn ${card.quantity === 1 ? 'btn-danger' : 'btn-secondary'} btn-icon-only`}
-                  style={{ width: '22px', height: '22px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  style={{ width: '28px', height: '28px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                   disabled={savingCard}
                   onClick={() => handleUpdateCardQty(card.id, card.quantity - 1, boardOf(card))}
                   title={t(card.quantity === 1 ? 'deck.removeFromDeck' : 'deck.decreaseQty')}
@@ -248,7 +248,7 @@ export default function DeckEditor({
                 <span style={{ padding: '0 0.4rem', fontSize: '0.85rem', fontWeight: 700, minWidth: '18px', textAlign: 'center', color: 'var(--text-strong)' }}>{card.quantity}</span>
                 <button
                   className="btn btn-secondary btn-icon-only"
-                  style={{ width: '22px', height: '22px', padding: 0, opacity: moreBlockedBy(card) ? 0.45 : undefined }}
+                  style={{ width: '28px', height: '28px', padding: 0, opacity: moreBlockedBy(card) ? 0.45 : undefined }}
                   disabled={savingCard}
                   onClick={() => handleUpdateCardQty(card.id, card.quantity + 1, boardOf(card))}
                   title={moreBlockedBy(card) || t('card.quantityUp')}
@@ -266,11 +266,11 @@ export default function DeckEditor({
   ));
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <div className="deck-editor" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       {/* Header */}
       {deckDraft && (
         <Modal onClose={() => setDeckDraft(null)} label={t('deck.editProperties')} closeOnBackdrop={false}
-          className="glass-panel" style={{ width: '480px', maxWidth: '100%', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          className="glass-panel deck-dialog" style={{ width: '480px', maxWidth: '100%', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ margin: 0 }}>{t('deck.editProperties')}</h3>
               <button className="btn btn-secondary btn-icon-only" onClick={() => setDeckDraft(null)} aria-label={t('common.close')}><X size={15} /></button>
@@ -279,7 +279,7 @@ export default function DeckEditor({
               {t('deck.deckName')}
               <input className="input-control" value={deckDraft.name} onChange={(event) => setDeckDraft({ ...deckDraft, name: event.target.value })} />
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.75rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: '0.75rem' }}>
               <label className="form-group" style={{ margin: 0 }}>
                 {t('deck.format')}
                 <select className="input-control" value={deckDraft.format} onChange={(event) => setDeckDraft({ ...deckDraft, format: event.target.value })}>
@@ -332,20 +332,20 @@ export default function DeckEditor({
           }} />
         ) : null}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', minWidth: 0, overflowWrap: 'anywhere' }}>
           <button type="button" className="btn btn-secondary btn-icon-only" onClick={() => openDeck(null)} style={{ borderRadius: '50%' }} aria-label={t('deck.backToDecks')} title={t('deck.backToDecks')}>
             <ChevronLeft size={16} />
           </button>
           <div>
             <h2 style={{ fontSize: '1.25rem', color: 'var(--text-strong)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               {activeDeck.name}
-              <span style={{ fontSize: '0.8rem', color: totalDeckCardsCount === targetDeckCardsCount ? 'var(--type-grass)' : 'var(--accent-yellow)', fontWeight: 600 }}>
+              <span style={{ fontSize: '0.8rem', color: totalDeckCardsCount === targetDeckCardsCount ? 'var(--accent-green)' : 'var(--accent-yellow)', fontWeight: 600 }}>
                 ({t('deck.cardsOfTarget', { total: totalDeckCardsCount, count: targetDeckCardsCount })}
                 {sideboardCount > 0 && ` ${t('deck.plusSideboard', { count: sideboardCount })}`})
               </span>
               {activeDeck.checked_out ? (
                 <span style={{
-                  fontSize: '0.65rem',
+                  fontSize: '0.75rem',
                   background: 'rgba(234,179,8,0.15)',
                   border: '1px solid var(--accent-yellow-glow)',
                   color: 'var(--accent-yellow)',
@@ -364,14 +364,14 @@ export default function DeckEditor({
             </h2>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{activeDeck.description || t('deck.customBuild')}</p>
             {!!activeDeck.checked_out && activeDeck.checked_out_at && (
-              <p style={{ color: 'var(--accent-yellow)', fontSize: '0.7rem', marginTop: '2px' }}>
+              <p style={{ color: 'var(--accent-yellow)', fontSize: '0.75rem', marginTop: '2px' }}>
                 {t('deck.checkedOutSince', { date: new Date(activeDeck.checked_out_at).toLocaleString() })}
               </p>
             )}
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div className="deck-actions">
           <button
             className="btn btn-secondary"
             onClick={() => setDeckDraft({
@@ -471,25 +471,8 @@ export default function DeckEditor({
             
             {/* Search & Quick Add to Deck */}
             <div className="glass-panel">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <h3 style={{ fontSize: '0.95rem', color: 'var(--text-strong)', margin: 0 }}>{t('deck.addCardsTitle')}</h3>
-                {showGamePicker() && (
-                  <div className="sub-nav-tabs" style={{ margin: 0 }}>
-                    {gameOptions().map(({ value, short }) => (
-                      <button
-                        key={value}
-                        type="button"
-                        className={`sub-nav-tab ${deckSearchGame === value ? 'active' : ''}`}
-                        style={{ padding: '0.3rem 0.7rem', fontSize: '0.75rem' }}
-                        onClick={() => setDeckSearchGame(value)}
-                      >
-                        {short}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <form onSubmit={handleSearchCards} style={{ display: 'flex', gap: '0.5rem' }}>
+              <h3 style={{ fontSize: '0.95rem', color: 'var(--text-strong)', margin: '0 0 0.75rem' }}>{t('deck.addCardsTitle')}</h3>
+              <form onSubmit={handleSearchCards} className="deck-card-search">
                 <input
                   type="text"
                   className="input-control"
@@ -498,7 +481,7 @@ export default function DeckEditor({
                   onChange={(e) => setSearchQuery(e.target.value)}
                   // An input's intrinsic width (~20 chars) is otherwise its
                   // flex minimum, which pushed Browse past a phone's edge.
-                  style={{ flex: 1, minWidth: 0 }}
+                  style={{ flex: '1 1 12rem', minWidth: 0 }}
                 />
                 <button type="submit" className="btn btn-primary" style={{ padding: '0.5rem 1rem' }} title={t('shared.search')} aria-label={t('shared.search')}>
                   <Search size={16} aria-hidden="true" />
@@ -507,7 +490,7 @@ export default function DeckEditor({
                   {t('deck.browseCollection')}
                 </button>
               </form>
-              {deckSearchGame === 'mtg' && (
+              {deckGame === 'mtg' && (
                 <div style={{ marginTop: '0.5rem' }}><ScryfallSyntaxHelp context="deck" /></div>
               )}
               {/* Which board "+" adds to, where the format keeps a sideboard. */}
@@ -535,7 +518,7 @@ export default function DeckEditor({
               {searching ? (
                 <div className="spinner" style={{ margin: '1rem auto' }}></div>
               ) : searchResults.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '1rem', maxHeight: '240px', overflowY: 'auto', background: 'rgba(0,0,0,0.15)', padding: '0.5rem', borderRadius: 'var(--radius-sm)' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '1rem', maxHeight: '240px', overflowY: 'auto', background: 'var(--surface-2)', padding: '0.5rem', borderRadius: 'var(--radius-sm)' }}>
                   {searchResults.map(card => {
                       // Both boards' copies: the copies owned go to the two together.
                       const qtyInDeck = copiesInDeck(card.id);
@@ -545,19 +528,19 @@ export default function DeckEditor({
                       const disabledAdd = savingCard || isAtMaxOwned || isAtRuleMax;
 
                       return (
-                        <div key={card.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.35rem 0.5rem', background: 'rgba(255,255,255,0.02)', borderRadius: '4px', border: '1px solid var(--border-glass)', gap: '0.5rem' }}>
+                        <div key={card.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.35rem 0.5rem', background: 'var(--surface-1)', borderRadius: '4px', border: '1px solid var(--border-glass)', gap: '0.5rem' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', minWidth: 0, flex: 1 }} role="button" tabIndex={0} onClick={() => setPreviewCard(card)} onKeyDown={onActivateKey(() => setPreviewCard(card))}>
-                            <CardImage card={card} style={{ width: '24px', height: '33px', objectFit: 'cover', borderRadius: '2px', flexShrink: 0 }} />
+                            <CardImage card={card} loading="lazy" style={{ width: '24px', height: '33px', objectFit: 'cover', borderRadius: '2px', flexShrink: 0 }} />
                             <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1, overflow: 'hidden' }}>
                               <span style={{ fontSize: '0.8rem', color: 'var(--text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displayName(card)} ({card.set_name} • #{card.number})</span>
-                              <span style={{ fontSize: '0.65rem', color: isAtMaxOwned ? 'var(--accent-red)' : 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('deck.ownedInDeck', { owned: ownedQty, inDeck: qtyInDeck })}</span>
+                              <span style={{ fontSize: '0.75rem', color: isAtMaxOwned ? 'var(--accent-red)' : 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('deck.ownedInDeck', { owned: ownedQty, inDeck: qtyInDeck })}</span>
                             </div>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
-                            <button className="btn btn-secondary btn-icon-only" style={{ padding: '0.2rem' }} onClick={() => setPreviewCard(card)} title={t('deck.previewArt')} aria-label={t('deck.previewArt')}>
+                            <button className="btn btn-secondary btn-icon-only deck-result-button" style={{ padding: '0.2rem' }} onClick={() => setPreviewCard(card)} title={t('deck.previewArt')} aria-label={t('deck.previewArt')}>
                               <Eye size={12} />
                             </button>
-                            <button className="btn btn-primary btn-icon-only" style={{ padding: '0.2rem' }} disabled={disabledAdd} onClick={() => handleAddCardToDeck(card, addTo)} title={isAtRuleMax ? copyLimitText(card) : t(isAtMaxOwned ? 'deck.notEnoughOwned' : (addTo === 'side' ? 'deck.addOneSide' : 'deck.addOne'))} aria-label={t(addTo === 'side' ? 'deck.addOneSide' : 'deck.addOne')}>
+                            <button className="btn btn-primary btn-icon-only deck-result-button" style={{ padding: '0.2rem' }} disabled={disabledAdd} onClick={() => handleAddCardToDeck(card, addTo)} title={isAtRuleMax ? copyLimitText(card) : t(isAtMaxOwned ? 'deck.notEnoughOwned' : (addTo === 'side' ? 'deck.addOneSide' : 'deck.addOne'))} aria-label={t(addTo === 'side' ? 'deck.addOneSide' : 'deck.addOne')}>
                               <Plus size={12} />
                             </button>
                           </div>
@@ -571,7 +554,7 @@ export default function DeckEditor({
             {/* Deck Cards Header & Display Mode Toggle */}
             <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <h3 style={{ fontSize: '1rem', color: 'var(--text-strong)', borderLeft: '3px solid var(--accent-red)', paddingLeft: '0.5rem', margin: 0 }}>
+                <h3 style={{ fontSize: '1rem', color: 'var(--text-strong)', borderLeft: '3px solid var(--accent-blue)', paddingLeft: '0.5rem', margin: 0 }}>
                   {showSideboard
                     ? t('deck.mainDeckHeading', { total: totalDeckCardsCount, target: targetDeckCardsCount })
                     : t('deck.deckCardsHeading', { total: totalDeckCardsCount, target: targetDeckCardsCount })}

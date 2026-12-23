@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { LayoutGrid, List, MousePointerClick } from 'lucide-react';
 import { getFoilOverlayClass, getPrintingBadgeLabel, getPrintingBadgeStyle } from '../../utils/cardPrinting';
@@ -5,9 +6,13 @@ import { getCardRarityBorder, getRarityBadgeStyle, getRarityBadgeLabel } from '.
 import { conditionLabel } from '../../utils/cardOptions';
 import { displayName } from '../../utils/languages';
 import CardImage from '../CardImage';
+import Price from '../Price';
 import VirtualGrid from '../VirtualGrid';
 import { useT } from '../../utils/i18n';
-import StorageBulkEdit from './StorageBulkEdit';
+import CopyBar from '../cards/CopyBar';
+import { SelectHead } from '../SelectionBar';
+import { useCurrentGame } from '../../utils/currentGame';
+import FileCardsDialog from './FileCardsDialog';
 
 // An Unsorted-queue card that can be dragged into a binder pocket. Split in two
 // so the hook only mounts when dragging is on — the queue also renders for
@@ -58,18 +63,21 @@ function UnsortedDropZone({ enabled, children }) {
 }
 
 // The Unsorted queue: cards with no container, with search/sort, multi-select
-// filing, Sort & File / Auto-file, and (custom-order binders) drag into a
+// filing, the File cards button, and (custom-order binders) drag into a
 // pocket. Rendered inside LocationManager's DndContext; the queue's state is
 // LocationManager's, since filing and locating a card read it too.
 export default function UnsortedQueue({
   unsortedCards, locations, activeLocationId, focusEntryId, unsortedGridRef,
   unsortedSearch, setUnsortedSearch, unsortedSort, setUnsortedSort, unsortedViewMode, setUnsortedViewMode,
-  unsortedSelectMode, setUnsortedSelectMode, exitUnsortedSelectMode, unsortedSelectedIds, setUnsortedSelectedIds,
-  clearUnsortedSelection, unsortedPressHandlers, runUnsortedBulk, unsortedBulkLocation, setUnsortedBulkLocation,
+  unsortedPile, unsortedSelectMode, setUnsortedSelectMode, exitUnsortedSelectMode, unsortedSelectedIds, setUnsortedSelectedIds,
+  unsortedPicks, unsortedPressHandlers,
   activateUnsortedCard, startFilingMode, handleApplyAll, moveMode, pickedEntryId, dndEnabled,
   onBulkEdited, showToast,
 }) {
   const { t } = useT();
+  const game = useCurrentGame();
+  const [fileDialog, setFileDialog] = useState(false);
+  const target = locations.find(l => l.id === activeLocationId);
   return (
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -113,55 +121,11 @@ export default function UnsortedQueue({
       </div>
 
       {unsortedSelectMode && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', background: 'var(--surface-2)', padding: '0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)', marginTop: '0.25rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-strong)' }}>{t('bulk.selectedCount', { count: unsortedSelectedIds.size })}</span>
-            <div style={{ display: 'flex', gap: '0.3rem' }}>
-              <button type="button" className="btn btn-secondary" style={{ fontSize: '0.65rem', padding: '0.15rem 0.4rem' }} onClick={() => setUnsortedSelectedIds(new Set(unsortedCards.map(c => c.entry_id)))}>{t('loc.selectAll')}</button>
-              <button type="button" className="btn btn-secondary" style={{ fontSize: '0.65rem', padding: '0.15rem 0.4rem' }} onClick={clearUnsortedSelection}>{t('bulk.clear')}</button>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '0.3rem' }}>
-            <select
-              className="select-control"
-              value={unsortedBulkLocation}
-              onChange={(e) => setUnsortedBulkLocation(e.target.value)}
-              aria-label={t('loc.fileSelectedTo')}
-              style={{ fontSize: '0.7rem', padding: '0.25rem 0.4rem', flex: 1, minWidth: 0 }}
-            >
-              <option value="">{t('loc.fileSelectedTo')}</option>
-              {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-            </select>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={!unsortedBulkLocation || !unsortedSelectedIds.size}
-              onClick={() => {
-                if (!unsortedBulkLocation) return;
-                const locObj = locations.find(l => String(l.id) === String(unsortedBulkLocation));
-                runUnsortedBulk('move', unsortedBulkLocation, t('loc.confirmFileCards', { count: unsortedSelectedIds.size, name: locObj?.name || t('loc.containerLower') }));
-                setUnsortedBulkLocation('');
-              }}
-              style={{ fontSize: '0.7rem', padding: '0.25rem 0.5rem', fontWeight: 'bold' }}
-            >
-              {t('loc.file')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
-              disabled={!unsortedSelectedIds.size}
-              onClick={() => runUnsortedBulk('delete', null, t('bulk.confirmDelete', { count: unsortedSelectedIds.size }))}
-              style={{ fontSize: '0.7rem', padding: '0.25rem 0.5rem' }}
-            >
-              {t('common.delete')}
-            </button>
-          </div>
-          {onBulkEdited && (
-            <StorageBulkEdit rows={unsortedCards.filter(c => unsortedSelectedIds.has(c.entry_id))} locations={locations}
-              onDone={onBulkEdited} showToast={showToast} style={{ fontSize: '0.7rem', padding: '0.25rem 0.5rem', alignSelf: 'flex-start' }} />
-          )}
-        </div>
+        <>
+          <SelectHead small count={unsortedSelectedIds.size} total={unsortedCards.length} of={unsortedPile.length}
+            onAll={() => setUnsortedSelectedIds(prev => new Set([...prev, ...unsortedCards.map(c => c.entry_id)]))} />
+          <CopyBar picks={unsortedPicks} rows={unsortedPile} places={locations} game={game} showToast={showToast} onChanged={onBulkEdited} />
+        </>
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.4rem' }}>
@@ -179,28 +143,20 @@ export default function UnsortedQueue({
       </div>
 
       {unsortedCards.length > 0 && !unsortedSelectMode && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={startFilingMode}
-            disabled={!activeLocationId}
-            title={t(activeLocationId ? 'loc.fileWalkHint' : 'loc.selectContainerFirst')}
-            style={{ fontSize: '0.8rem', padding: '0.45rem', width: '100%' }}
-          >
-            {t('loc.sortAndFile')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={handleApplyAll}
-            disabled={!activeLocationId}
-            title={t(activeLocationId ? 'loc.autoFileHint' : 'loc.selectContainerFirst')}
-            style={{ fontSize: '0.7rem', padding: '0.35rem', width: '100%' }}
-          >
-            {t('loc.autoFileAll')}
-          </button>
-        </div>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => setFileDialog(true)}
+          disabled={!activeLocationId}
+          title={activeLocationId ? undefined : t('loc.selectContainerFirst')}
+          style={{ fontSize: '0.85rem', padding: '0.5rem', width: '100%', minHeight: '44px' }}
+        >
+          {t('loc.fileCards')}
+        </button>
+      )}
+      {fileDialog && target && (
+        <FileCardsDialog count={unsortedCards.length} target={target}
+          onGuided={startFilingMode} onAll={handleApplyAll} onClose={() => setFileDialog(false)} />
       )}
 
       {/* Drop a filed card here to take it back out of the container. */}
@@ -234,7 +190,7 @@ export default function UnsortedQueue({
                   display: 'flex',
                   flexDirection: 'column',
                   background: isHighlighted ? 'rgba(255, 71, 71, 0.12)' : 'rgba(255, 255, 255, 0.03)',
-                  border: isHighlighted ? '2px solid var(--accent-red)' : '1px solid var(--border-glass)',
+                  border: isHighlighted ? '2px solid var(--accent-blue)' : '1px solid var(--border-glass)',
                   borderRadius: 'var(--radius-sm)',
                   padding: '0.35rem',
                   position: 'relative',
@@ -259,7 +215,7 @@ export default function UnsortedQueue({
                   
                   {/* Selected / Picked checkmark badge */}
                   {isHighlighted && (
-                    <div style={{ position: 'absolute', top: '4px', right: '4px', zIndex: 20, width: '20px', height: '20px', borderRadius: '50%', background: 'var(--accent-red)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-strong)', fontSize: '0.75rem', fontWeight: 900 }}>
+                    <div style={{ position: 'absolute', top: '4px', right: '4px', zIndex: 20, width: '20px', height: '20px', borderRadius: '50%', background: 'var(--accent-blue)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--on-blue)', fontSize: '0.75rem', fontWeight: 900 }}>
                       ✓
                     </div>
                   )}
@@ -317,7 +273,7 @@ export default function UnsortedQueue({
                   </div>
                   <div style={{ fontSize: '0.62rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{card.set_name || ''}</span>
-                    {card.price_trend > 0 && <span style={{ color: 'var(--accent-yellow)', fontWeight: 600, flexShrink: 0 }}>${card.price_trend.toFixed(2)}</span>}
+                    {card.price_trend > 0 && <span style={{ color: 'var(--accent-yellow)', fontWeight: 600, flexShrink: 0 }}><Price value={card.price_trend} currency={card.price_currency} /></span>}
                   </div>
                 </div>
               </DraggableCard>
@@ -354,7 +310,7 @@ export default function UnsortedQueue({
                   fontSize: '0.72rem',
                   padding: '0.4rem',
                   background: isHighlighted ? 'rgba(255,71,71,0.18)' : 'rgba(255, 255, 255, 0.02)',
-                  border: isHighlighted ? '2px solid var(--accent-red)' : '1px solid var(--border-glass)',
+                  border: isHighlighted ? '2px solid var(--accent-blue)' : '1px solid var(--border-glass)',
                   borderRadius: 'var(--radius-sm)',
                   cursor: 'pointer',
                   userSelect: 'none',
@@ -394,7 +350,7 @@ export default function UnsortedQueue({
 
                 {card.price_trend > 0 && (
                   <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--accent-yellow)', flexShrink: 0 }}>
-                    ${card.price_trend.toFixed(2)}
+                    <Price value={card.price_trend} currency={card.price_currency} />
                   </span>
                 )}
               </DraggableCard>

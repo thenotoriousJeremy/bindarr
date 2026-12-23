@@ -1,30 +1,9 @@
+/* What no look changes. The colors, the type and the shapes are looks.css and shapes.css,
+   whose names (--bg-*, --text-*, --accent-*, --surface-*, --radius-*) every other file uses. */
 :root {
-  --font-main: 'Outfit', system-ui, -apple-system, sans-serif;
-  
-  /* Theme Colors: Sleek Dark Cyberpunk Pokédex */
-  --bg-primary: #0a0f1d;
-  --bg-secondary: #131b2e;
-  --bg-glass: rgba(20, 28, 47, 0.65);
-  --border-glass: rgba(255, 255, 255, 0.07);
-  --border-glass-hover: rgba(255, 255, 255, 0.15);
-  /* Several views (the sealed-product ones among them) ask for this name; it is
-     the same quiet divider, so it follows each theme's --border-glass. */
+  /* The same quiet divider under another name. */
   --border-subtle: var(--border-glass);
-
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #78869a;
-  
-  --accent-red: #ff4747;
-  --accent-red-glow: rgba(255, 71, 71, 0.4);
-  --accent-blue: #3b82f6;
-  --accent-blue-glow: rgba(59, 130, 246, 0.4);
-  --accent-yellow: #eab308;
-  --accent-yellow-glow: rgba(234, 179, 8, 0.4);
-  /* Success / "goes here": drop targets, ✓ badges, pull-from-here borders. The
-     light theme inherits this one, as it does the other accents. */
-  --accent-green: #22c55e;
-  --accent-green-glow: rgba(34, 197, 94, 0.4);
+  --focus-ring: var(--accent-blue);
 
   /* Pokémon Type Colors for Visual Coding */
   --type-grass: #4ade80;
@@ -41,36 +20,13 @@
   /* The rare tier on the box map's rarity lane: the rare badge's silver. */
   --strip-rare: #e2e8f0;
 
-  /* Semantic surface/foreground tokens. These back the values components used
-     to hardcode (#fff text, white overlay fills, dark input bg) so themes can
-     re-map them. Dark theme keeps the original literals, so dark is unchanged. */
-  --text-strong: #fff;                    /* strongest foreground on panels */
-  --text-on-accent: #fff;                 /* text/icons on saturated buttons */
-  --focus-ring: var(--accent-blue);       /* keyboard focus outline, every theme */
-  --surface-1: rgba(255, 255, 255, 0.03); /* faint fill */
-  --surface-2: rgba(255, 255, 255, 0.05); /* hover fill */
-  --surface-3: rgba(255, 255, 255, 0.08); /* raised chip */
-  --input-bg: rgba(15, 23, 42, 0.6);
-  --input-bg-focus: rgba(15, 23, 42, 0.85);
-  --bg-gradient:
-    radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.15) 0px, transparent 50%),
-    radial-gradient(at 100% 100%, rgba(239, 68, 68, 0.1) 0px, transparent 50%),
-    radial-gradient(at 50% 50%, rgba(20, 28, 47, 0.95) 0px, var(--bg-primary) 100%);
-
-  --logo-cover: #ff4747;
-  --logo-spine: #c92f2f;
-  --logo-page-left: #ffd0d0;
-  --logo-page-right: #ffffff;
-  --logo-ring-stroke: #111111;
-  --logo-ring-inner: #ffffff;
-
-  /* Shadows and Transitions */
-  --shadow-glow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-  --shadow-accent: 0 0 15px var(--accent-red-glow);
-  --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  --radius-sm: 8px;
-  --radius-md: 16px;
-  --radius-lg: 24px;
+  /* Round what just happened, or where a card goes. */
+  --accent-red-glow: rgba(239, 68, 68, 0.4);
+  --accent-blue-glow: rgba(59, 130, 246, 0.4);
+  --accent-yellow-glow: rgba(234, 179, 8, 0.45);
+  --accent-green-glow: rgba(34, 197, 94, 0.4);
+  --shadow-accent: none;
+  --transition-smooth: all 0.2s ease;
 
   /* Dialogs (.modal-overlay): above the pinned phone tab bar (1000) and the
      sticky header (900), below the toast (2000). A dialog opened from another
@@ -79,742 +35,7 @@
   --overlay-backdrop: rgba(0, 0, 0, 0.7);
 
   --overlay-backdrop-camera: rgba(0, 0, 0, 0.85);
-
-  /* Settings' on/off switches (.switch-slider): the track while off, and the
-     knob. On, the track is --type-grass. */
-  --switch-track-off: #334155;
-  --switch-knob: #fff;
 }
-
-/* ------------------------------------------------------------------ THEMES */
-/* Themes only re-map the tokens above; layout/structure is shared. Set via
-   document.documentElement.dataset.theme (see index.html init + Settings). */
-
-/* Light */
-:root[data-theme="light"] {
-  --bg-primary: #eef2f7;
-  --bg-secondary: #ffffff;
-  --bg-glass: rgba(255, 255, 255, 0.75);
-  --border-glass: rgba(15, 23, 42, 0.1);
-  --border-glass-hover: rgba(15, 23, 42, 0.22);
-
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #5f6e84;
-  --text-strong: #0f172a;
-  --text-on-accent: #ffffff;
-  /* The rare badge's silver all but vanishes on white. */
-  --strip-rare: #64748b;
-
-  --logo-cover: #ef4444;
-  --logo-spine: #dc2626;
-  --logo-page-left: #fee2e2;
-  --logo-page-right: #ffffff;
-  --logo-ring-stroke: #1e293b;
-  --logo-ring-inner: #ffffff;
-
-  --surface-1: rgba(15, 23, 42, 0.03);
-  --surface-2: rgba(15, 23, 42, 0.06);
-  --surface-3: rgba(15, 23, 42, 0.09);
-  --input-bg: rgba(15, 23, 42, 0.04);
-  --input-bg-focus: rgba(15, 23, 42, 0.07);
-
-  --shadow-glow: 0 8px 32px 0 rgba(15, 23, 42, 0.12);
-  --bg-gradient:
-    radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.1) 0px, transparent 50%),
-    radial-gradient(at 100% 100%, rgba(239, 68, 68, 0.07) 0px, transparent 50%),
-    radial-gradient(at 50% 50%, #ffffff 0px, var(--bg-primary) 100%);
-}
-
-/* Pokémon (Pokédex) — classic red handheld vibe with electric yellow and cyan sensor accents */
-:root[data-theme="pokemon"] {
-  --font-main: 'Chakra Petch', system-ui, sans-serif;
-
-  --bg-primary: #0f070b;
-  --bg-secondary: #1a0c13;
-  --bg-glass: rgba(26, 12, 19, 0.82);
-  --border-glass: rgba(239, 68, 68, 0.28);
-  --border-glass-hover: #ef4444;
-
-  --text-primary: #fdf2f4;
-  --text-secondary: #c99ea8;
-  --text-muted: #96747e;
-  --text-strong: #ffffff;
-  --text-on-accent: #ffffff;
-
-  --accent-red: #ef4444;
-  --accent-red-glow: rgba(239, 68, 68, 0.5);
-  --accent-blue: #38bdf8;
-  --accent-blue-glow: rgba(56, 189, 248, 0.5);
-  --accent-yellow: #facc15;
-  --accent-yellow-glow: rgba(250, 204, 21, 0.5);
-  --accent-green: #4ade80;
-  --accent-green-glow: rgba(74, 222, 128, 0.5);
-
-  --logo-cover: #ef4444;
-  --logo-spine: #b91c1c;
-  --logo-page-left: #fee2e2;
-  --logo-page-right: #ffffff;
-  --logo-ring-stroke: #18181b;
-  --logo-ring-inner: #38bdf8;
-
-  --surface-1: rgba(239, 68, 68, 0.05);
-  --surface-2: rgba(239, 68, 68, 0.09);
-  --surface-3: rgba(239, 68, 68, 0.15);
-  --input-bg: rgba(15, 7, 11, 0.75);
-  --input-bg-focus: rgba(26, 12, 19, 0.95);
-
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 22px;
-
-  --shadow-glow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
-  --bg-gradient:
-    radial-gradient(circle at 10% 10%, rgba(239, 68, 68, 0.2) 0px, transparent 45%),
-    radial-gradient(circle at 90% 90%, rgba(56, 189, 248, 0.15) 0px, transparent 45%),
-    radial-gradient(circle at 50% 50%, rgba(26, 12, 19, 0.95) 0px, var(--bg-primary) 100%);
-}
-
-:root[data-theme="pokemon"] .logo-icon svg,
-:root[data-theme="pokemon"] .logo-icon img {
-  filter: drop-shadow(0 0 12px rgba(239, 68, 68, 0.6));
-}
-
-:root[data-theme="pokemon"] .logo-text {
-  font-family: 'Righteous', 'Chakra Petch', cursive, sans-serif;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  background: linear-gradient(135deg, #fee2e2 35%, #ef4444 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-:root[data-theme="pokemon"] .logo-text span {
-  color: #38bdf8;
-  -webkit-text-fill-color: #38bdf8;
-  text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
-}
-
-:root[data-theme="pokemon"] h1,
-:root[data-theme="pokemon"] h2,
-:root[data-theme="pokemon"] h3,
-:root[data-theme="pokemon"] h4 {
-  font-family: 'Righteous', 'Chakra Petch', var(--font-main);
-  letter-spacing: 0.04em;
-  text-shadow: 0 0 12px rgba(239, 68, 68, 0.35);
-}
-
-:root[data-theme="pokemon"] .chart-title::before {
-  background: linear-gradient(180deg, #ef4444 0%, #38bdf8 100%);
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
-}
-
-:root[data-theme="pokemon"] select,
-:root[data-theme="pokemon"] .select-control {
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  font-family: var(--font-main);
-  font-weight: 600;
-  color: var(--text-primary);
-  background-color: var(--bg-secondary);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%2338bdf8' d='M0 0l6 8 6-8z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  padding-right: 2.2rem !important;
-  border: 1.5px solid var(--border-glass);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 0 8px rgba(239, 68, 68, 0.15);
-  transition: all 0.2s ease;
-}
-
-:root[data-theme="pokemon"] select:focus,
-:root[data-theme="pokemon"] .select-control:focus {
-  border-color: #38bdf8;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
-  background-color: var(--bg-primary);
-}
-
-:root[data-theme="pokemon"] .input-control:focus {
-  border-color: #38bdf8;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
-}
-
-:root[data-theme="pokemon"] select option,
-:root[data-theme="pokemon"] .select-control option {
-  background-color: #1a0c13;
-  color: #fdf2f4;
-  font-family: var(--font-main);
-  padding: 0.5rem;
-}
-
-:root[data-theme="pokemon"] .btn-primary {
-  background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.3);
-  font-family: 'Chakra Petch', sans-serif;
-  letter-spacing: 0.03em;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-:root[data-theme="pokemon"] .btn-primary:hover {
-  background: linear-gradient(135deg, #f87171 0%, #dc2626 100%);
-  box-shadow: 0 6px 22px rgba(239, 68, 68, 0.6), 0 0 12px rgba(250, 204, 21, 0.35);
-  border-color: #facc15;
-}
-
-:root[data-theme="pokemon"] .kebab-dropdown {
-  background-color: #160a10;
-  border: 1.5px solid var(--accent-red);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 0 16px rgba(239, 68, 68, 0.35);
-}
-
-:root[data-theme="pokemon"] .kebab-item {
-  font-family: var(--font-main);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-:root[data-theme="pokemon"] .kebab-item:hover {
-  background: rgba(239, 68, 68, 0.2);
-  color: #ffffff;
-}
-
-:root[data-theme="pokemon"] .glass-panel,
-:root[data-theme="pokemon"] .metric-card {
-  border: 1px solid rgba(239, 68, 68, 0.28);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(239, 68, 68, 0.08);
-}
-
-:root[data-theme="pokemon"] .nav-tab.active,
-:root[data-theme="pokemon"] .sub-nav-tab.active {
-  background: linear-gradient(135deg, #1d0e14 0%, #2b121c 100%);
-  border-color: var(--accent-red);
-  box-shadow: 0 0 12px rgba(239, 68, 68, 0.35);
-  color: #ffffff;
-}
-
-:root[data-theme="pokemon"] .tcg-card:hover .tcg-card-inner {
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6), 0 0 18px rgba(239, 68, 68, 0.45);
-  border-color: #ef4444;
-}
-
-:root[data-theme="pokemon"] .set-progress-bar-fill {
-  background: linear-gradient(90deg, #ef4444 0%, #facc15 100%);
-}
-
-:root[data-theme="pokemon"] ::-webkit-scrollbar-track { background: #0f070b; }
-:root[data-theme="pokemon"] ::-webkit-scrollbar-thumb { background: #b91c1c; border-color: #0f070b; }
-:root[data-theme="pokemon"] ::-webkit-scrollbar-thumb:hover { background: #ef4444; }
-
-/* Magic: The Gathering (MTG) — Planeswalker & Arcane Mana obsidian/slate with mythic gold & mana glows */
-:root[data-theme="mtg"] {
-  --font-main: 'Crimson Pro', 'Outfit', Georgia, serif;
-
-  --bg-primary: #0a0b10;
-  --bg-secondary: #121520;
-  --bg-glass: rgba(18, 21, 32, 0.82);
-  --border-glass: rgba(217, 119, 6, 0.3);
-  --border-glass-hover: #f59e0b;
-
-  --text-primary: #f8fafc;
-  --text-secondary: #9cb0c9;
-  --text-muted: #738295;
-  --text-strong: #fef3c7;
-  --text-on-accent: #ffffff;
-
-  --accent-red: #ea580c;
-  --accent-red-glow: rgba(234, 88, 12, 0.5);
-  --accent-blue: #0284c7;
-  --accent-blue-glow: rgba(2, 132, 199, 0.5);
-  --accent-yellow: #f59e0b;
-  --accent-yellow-glow: rgba(245, 158, 11, 0.5);
-  --accent-green: #16a34a;
-  --accent-green-glow: rgba(22, 163, 74, 0.5);
-
-  --logo-cover: #d97706;
-  --logo-spine: #92400e;
-  --logo-page-left: #fef3c7;
-  --logo-page-right: #ffffff;
-  --logo-ring-stroke: #18181b;
-  --logo-ring-inner: #f59e0b;
-
-  --surface-1: rgba(245, 158, 11, 0.05);
-  --surface-2: rgba(245, 158, 11, 0.09);
-  --surface-3: rgba(245, 158, 11, 0.16);
-  --input-bg: rgba(10, 11, 16, 0.75);
-  --input-bg-focus: rgba(18, 21, 32, 0.95);
-
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-
-  --shadow-glow: 0 8px 32px 0 rgba(0, 0, 0, 0.6);
-  --bg-gradient:
-    radial-gradient(circle at 15% 15%, rgba(147, 51, 234, 0.15) 0px, transparent 50%),
-    radial-gradient(circle at 85% 85%, rgba(217, 119, 6, 0.18) 0px, transparent 50%),
-    radial-gradient(circle at 50% 50%, rgba(18, 21, 32, 0.95) 0px, var(--bg-primary) 100%);
-}
-
-:root[data-theme="mtg"] .logo-icon svg,
-:root[data-theme="mtg"] .logo-icon img {
-  filter: drop-shadow(0 0 12px rgba(245, 158, 11, 0.6));
-}
-
-:root[data-theme="mtg"] .logo-text {
-  font-family: 'Cinzel Decorative', 'Cinzel', serif;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  background: linear-gradient(135deg, #fef3c7 35%, #f59e0b 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-:root[data-theme="mtg"] .logo-text span {
-  color: #f59e0b;
-  -webkit-text-fill-color: #f59e0b;
-  text-shadow: 0 0 12px rgba(245, 158, 11, 0.5);
-}
-
-:root[data-theme="mtg"] h1,
-:root[data-theme="mtg"] h2,
-:root[data-theme="mtg"] h3,
-:root[data-theme="mtg"] h4 {
-  font-family: 'Cinzel Decorative', 'Cinzel', serif;
-  letter-spacing: 0.05em;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: #fef3c7;
-  text-shadow: 0 0 15px rgba(245, 158, 11, 0.4);
-}
-
-:root[data-theme="mtg"] .chart-title::before {
-  background: linear-gradient(180deg, #f59e0b 0%, #ea580c 100%);
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
-}
-
-:root[data-theme="mtg"] select,
-:root[data-theme="mtg"] .select-control {
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  font-family: var(--font-main);
-  font-weight: 600;
-  font-size: 1.05rem;
-  color: var(--text-primary);
-  background-color: var(--bg-secondary);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23f59e0b' d='M0 0l6 8 6-8z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  padding-right: 2.2rem !important;
-  border: 1.5px solid var(--border-glass);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 0 8px rgba(217, 119, 6, 0.15);
-  transition: all 0.2s ease;
-}
-
-:root[data-theme="mtg"] select:focus,
-:root[data-theme="mtg"] .select-control:focus {
-  border-color: #f59e0b;
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
-  background-color: var(--bg-primary);
-}
-
-:root[data-theme="mtg"] .input-control:focus {
-  border-color: #f59e0b;
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.4);
-}
-
-:root[data-theme="mtg"] select option,
-:root[data-theme="mtg"] .select-control option {
-  background-color: #121520;
-  color: #fef3c7;
-  font-family: var(--font-main);
-  padding: 0.5rem;
-}
-
-:root[data-theme="mtg"] .btn-primary {
-  background: linear-gradient(135deg, #ea580c 0%, #d97706 50%, #b45309 100%);
-  border: 1px solid #f59e0b;
-  box-shadow: 0 4px 16px rgba(217, 119, 6, 0.4), inset 0 1px 1px rgba(254, 243, 199, 0.4);
-  font-family: 'Cinzel', serif;
-  letter-spacing: 0.06em;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: #ffffff;
-}
-
-:root[data-theme="mtg"] .btn-primary:hover {
-  background: linear-gradient(135deg, #f97316 0%, #f59e0b 50%, #d97706 100%);
-  box-shadow: 0 6px 24px rgba(245, 158, 11, 0.6), 0 0 14px rgba(234, 88, 12, 0.4);
-  border-color: #fef3c7;
-}
-
-:root[data-theme="mtg"] .kebab-dropdown {
-  background-color: #121520;
-  border: 1.5px solid #d97706;
-  border-radius: var(--radius-sm);
-  box-shadow: 0 0 18px rgba(217, 119, 6, 0.35);
-}
-
-:root[data-theme="mtg"] .kebab-item {
-  font-family: var(--font-main);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-:root[data-theme="mtg"] .kebab-item:hover {
-  background: rgba(217, 119, 6, 0.2);
-  color: #fef3c7;
-}
-
-:root[data-theme="mtg"] .glass-panel,
-:root[data-theme="mtg"] .metric-card {
-  border: 1px solid rgba(217, 119, 6, 0.3);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(245, 158, 11, 0.1);
-  border-radius: var(--radius-md);
-}
-
-:root[data-theme="mtg"] .nav-tab.active,
-:root[data-theme="mtg"] .sub-nav-tab.active {
-  background: linear-gradient(135deg, #161926 0%, #231b2e 100%);
-  border-color: #f59e0b;
-  box-shadow: 0 0 14px rgba(245, 158, 11, 0.35);
-  color: #fef3c7;
-}
-
-:root[data-theme="mtg"] .tcg-card:hover .tcg-card-inner {
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7), 0 0 20px rgba(245, 158, 11, 0.45);
-  border-color: #f59e0b;
-}
-
-:root[data-theme="mtg"] .set-progress-bar-fill {
-  background: linear-gradient(90deg, #ea580c 0%, #f59e0b 100%);
-}
-
-:root[data-theme="mtg"] ::-webkit-scrollbar-track { background: #0a0b10; }
-:root[data-theme="mtg"] ::-webkit-scrollbar-thumb { background: #92400e; border-color: #0a0b10; }
-:root[data-theme="mtg"] ::-webkit-scrollbar-thumb:hover { background: #f59e0b; }
-
-/* Disney Lorcana — Inkwell & Glimmer midnight royal indigo with glowing amber lore & amethyst ink */
-:root[data-theme="lorcana"] {
-  --font-main: 'Philosopher', 'Outfit', Georgia, serif;
-
-  --bg-primary: #070514;
-  --bg-secondary: #110d24;
-  --bg-glass: rgba(17, 13, 36, 0.82);
-  --border-glass: rgba(168, 85, 247, 0.28);
-  --border-glass-hover: #fbbf24;
-
-  --text-primary: #f5f3ff;
-  --text-secondary: #c4b5fd;
-  --text-muted: #8574a7;
-  --text-strong: #faf5ff;
-  --text-on-accent: #ffffff;
-
-  --accent-red: #ec4899;
-  --accent-red-glow: rgba(236, 72, 153, 0.5);
-  --accent-blue: #06b6d4;
-  --accent-blue-glow: rgba(6, 182, 212, 0.5);
-  --accent-yellow: #fbbf24;
-  --accent-yellow-glow: rgba(251, 191, 36, 0.5);
-  /* Emerald, one of Lorcana's six inks. */
-  --accent-green: #10b981;
-  --accent-green-glow: rgba(16, 185, 129, 0.5);
-
-  --logo-cover: #7c3aed;
-  --logo-spine: #5b21b6;
-  --logo-page-left: #ede9fe;
-  --logo-page-right: #ffffff;
-  --logo-ring-stroke: #120f24;
-  --logo-ring-inner: #fbbf24;
-
-  --surface-1: rgba(168, 85, 247, 0.05);
-  --surface-2: rgba(168, 85, 247, 0.09);
-  --surface-3: rgba(168, 85, 247, 0.16);
-  --input-bg: rgba(7, 5, 20, 0.75);
-  --input-bg-focus: rgba(17, 13, 36, 0.95);
-
-  --radius-sm: 10px;
-  --radius-md: 18px;
-  --radius-lg: 28px;
-
-  --shadow-glow: 0 8px 32px 0 rgba(0, 0, 0, 0.6);
-  --bg-gradient:
-    radial-gradient(circle at 10% 10%, rgba(124, 58, 237, 0.22) 0px, transparent 50%),
-    radial-gradient(circle at 90% 90%, rgba(251, 191, 36, 0.16) 0px, transparent 50%),
-    radial-gradient(circle at 50% 50%, rgba(17, 13, 36, 0.95) 0px, var(--bg-primary) 100%);
-}
-
-:root[data-theme="lorcana"] .logo-icon svg,
-:root[data-theme="lorcana"] .logo-icon img {
-  filter: drop-shadow(0 0 12px rgba(168, 85, 247, 0.6));
-}
-
-:root[data-theme="lorcana"] .logo-text {
-  font-family: 'Cinzel Decorative', 'Philosopher', serif;
-  letter-spacing: 0.03em;
-  background: linear-gradient(135deg, #ede9fe 35%, #a855f7 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-:root[data-theme="lorcana"] .logo-text span {
-  color: #fbbf24;
-  -webkit-text-fill-color: #fbbf24;
-  text-shadow: 0 0 12px rgba(251, 191, 36, 0.5);
-}
-
-:root[data-theme="lorcana"] h1,
-:root[data-theme="lorcana"] h2,
-:root[data-theme="lorcana"] h3,
-:root[data-theme="lorcana"] h4 {
-  font-family: 'Philosopher', 'Cinzel Decorative', serif;
-  letter-spacing: 0.02em;
-  font-weight: 700;
-  color: #faf5ff;
-  text-shadow: 0 0 16px rgba(168, 85, 247, 0.5), 0 0 30px rgba(251, 191, 36, 0.25);
-}
-
-:root[data-theme="lorcana"] .chart-title::before {
-  background: linear-gradient(180deg, #fbbf24 0%, #7c3aed 100%);
-  box-shadow: 0 0 8px rgba(251, 191, 36, 0.4);
-}
-
-:root[data-theme="lorcana"] select,
-:root[data-theme="lorcana"] .select-control {
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  font-family: var(--font-main);
-  font-weight: 600;
-  font-size: 1.05rem;
-  color: var(--text-primary);
-  background-color: var(--bg-secondary);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23fbbf24' d='M0 0l6 8 6-8z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  padding-right: 2.2rem !important;
-  border: 1.5px solid var(--border-glass);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 0 8px rgba(168, 85, 247, 0.15);
-  transition: all 0.2s ease;
-}
-
-:root[data-theme="lorcana"] select:focus,
-:root[data-theme="lorcana"] .select-control:focus {
-  border-color: #fbbf24;
-  box-shadow: 0 0 14px rgba(251, 191, 36, 0.4), 0 0 8px rgba(168, 85, 247, 0.3);
-  background-color: var(--bg-primary);
-}
-
-:root[data-theme="lorcana"] .input-control:focus {
-  border-color: #a855f7;
-  box-shadow: 0 0 12px rgba(168, 85, 247, 0.4);
-}
-
-:root[data-theme="lorcana"] select option,
-:root[data-theme="lorcana"] .select-control option {
-  background-color: #110d24;
-  color: #faf5ff;
-  font-family: var(--font-main);
-  padding: 0.5rem;
-}
-
-:root[data-theme="lorcana"] .btn-primary {
-  background: linear-gradient(135deg, #7c3aed 0%, #9333ea 50%, #d97706 100%);
-  border: 1px solid rgba(251, 191, 36, 0.5);
-  box-shadow: 0 4px 18px rgba(124, 58, 237, 0.45), 0 0 12px rgba(251, 191, 36, 0.2);
-  font-family: 'Philosopher', 'Cinzel', serif;
-  letter-spacing: 0.04em;
-  font-weight: 700;
-  border-radius: var(--radius-md);
-  color: #ffffff;
-}
-
-:root[data-theme="lorcana"] .btn-primary:hover {
-  background: linear-gradient(135deg, #8b5cf6 0%, #a855f7 50%, #f59e0b 100%);
-  box-shadow: 0 6px 26px rgba(168, 85, 247, 0.6), 0 0 16px rgba(251, 191, 36, 0.4);
-  border-color: #fbbf24;
-}
-
-:root[data-theme="lorcana"] .kebab-dropdown {
-  background-color: #110d24;
-  border: 1.5px solid #a855f7;
-  border-radius: var(--radius-md);
-  box-shadow: 0 0 20px rgba(168, 85, 247, 0.35), 0 0 10px rgba(251, 191, 36, 0.2);
-}
-
-:root[data-theme="lorcana"] .kebab-item {
-  font-family: var(--font-main);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-:root[data-theme="lorcana"] .kebab-item:hover {
-  background: rgba(168, 85, 247, 0.2);
-  color: #faf5ff;
-}
-
-:root[data-theme="lorcana"] .glass-panel,
-:root[data-theme="lorcana"] .metric-card {
-  border: 1px solid rgba(168, 85, 247, 0.25);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(251, 191, 36, 0.08);
-  border-radius: var(--radius-md);
-}
-
-:root[data-theme="lorcana"] .nav-tab.active,
-:root[data-theme="lorcana"] .sub-nav-tab.active {
-  background: linear-gradient(135deg, #1a1236 0%, #2d184d 100%);
-  border-color: #a855f7;
-  box-shadow: 0 0 16px rgba(168, 85, 247, 0.4), 0 0 8px rgba(251, 191, 36, 0.2);
-  color: #faf5ff;
-  border-radius: var(--radius-md);
-}
-
-:root[data-theme="lorcana"] .tcg-card:hover .tcg-card-inner {
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7), 0 0 20px rgba(168, 85, 247, 0.5), 0 0 10px rgba(251, 191, 36, 0.3);
-  border-color: #fbbf24;
-}
-
-:root[data-theme="lorcana"] .set-progress-bar-fill {
-  background: linear-gradient(90deg, #7c3aed 0%, #fbbf24 100%);
-}
-
-:root[data-theme="lorcana"] ::-webkit-scrollbar-track { background: #070514; }
-:root[data-theme="lorcana"] ::-webkit-scrollbar-thumb { background: #5b21b6; border-color: #070514; }
-:root[data-theme="lorcana"] ::-webkit-scrollbar-thumb:hover { background: #a855f7; }
-
-/* LCARS (Star Trek) — palette + font reskin on the current layout. Amber text
-   on black, colored accents, condensed uppercase headings, pill radii. */
-:root[data-theme="lcars"] {
-  --font-main: 'Antonio', 'Outfit', system-ui, sans-serif;
-
-  --bg-primary: #000000;
-  --bg-secondary: #0d0d0d;
-  --bg-glass: rgba(18, 18, 18, 0.72);
-  --border-glass: rgba(255, 153, 0, 0.35);
-  --border-glass-hover: #ff9900;
-
-  --text-primary: #ff9900;
-  --text-secondary: #cc99cc;
-  --text-muted: #9999cc;
-  --text-strong: #ffcc99;
-  --text-on-accent: #000000;
-
-  --accent-red: #cc6666;
-  --accent-red-glow: rgba(204, 102, 102, 0.4);
-  --accent-blue: #9999ff;
-  --accent-blue-glow: rgba(153, 153, 255, 0.4);
-  --accent-yellow: #ffcc00;
-  --accent-yellow-glow: rgba(255, 204, 0, 0.4);
-  --accent-green: #66cc66;
-  --accent-green-glow: rgba(102, 204, 102, 0.4);
-
-  --logo-cover: #ff9900;
-  --logo-spine: #cc6633;
-  --logo-page-left: #ffcc99;
-  --logo-page-right: #ffcc99;
-  --logo-ring-stroke: #000000;
-  --logo-ring-inner: #ffcc00;
-
-  --surface-1: rgba(255, 153, 0, 0.06);
-  --surface-2: rgba(255, 153, 0, 0.1);
-  --surface-3: rgba(255, 153, 0, 0.16);
-  --input-bg: rgba(255, 153, 0, 0.06);
-  --input-bg-focus: rgba(255, 153, 0, 0.12);
-
-  --shadow-glow: 0 8px 32px 0 rgba(0, 0, 0, 0.6);
-  --radius-sm: 4px;
-  --radius-md: 10px;
-  --radius-lg: 999px;
-  --bg-gradient: none;
-}
-
-:root[data-theme="lcars"] .logo-icon svg,
-:root[data-theme="lcars"] .logo-icon img {
-  filter: drop-shadow(0 0 10px rgba(255, 153, 0, 0.6));
-}
-
-:root[data-theme="lcars"] .logo-text {
-  background: linear-gradient(135deg, #ffcc99 40%, #ff9900 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-:root[data-theme="lcars"] .logo-text span {
-  color: #ff9900;
-  -webkit-text-fill-color: #ff9900;
-}
-
-:root[data-theme="lcars"] h1,
-:root[data-theme="lcars"] h2,
-:root[data-theme="lcars"] h3 {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-:root[data-theme="lcars"] select,
-:root[data-theme="lcars"] .select-control {
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  font-family: var(--font-main);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-primary);
-  background-color: var(--bg-secondary);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23ff9900' d='M0 0l6 8 6-8z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  padding-right: 2.2rem !important;
-  border: 1.5px solid var(--border-glass);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 0 8px rgba(255, 153, 0, 0.15);
-  transition: all 0.2s ease;
-}
-
-:root[data-theme="lcars"] select:focus,
-:root[data-theme="lcars"] .select-control:focus {
-  border-color: var(--border-glass-hover);
-  box-shadow: 0 0 12px rgba(255, 153, 0, 0.4);
-  background-color: var(--bg-primary);
-}
-
-:root[data-theme="lcars"] select option,
-:root[data-theme="lcars"] .select-control option {
-  background-color: #0d0d0d;
-  color: #ff9900;
-  font-family: var(--font-main);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 0.5rem;
-}
-
-:root[data-theme="lcars"] .kebab-dropdown {
-  background-color: #0d0d0d;
-  border: 1.5px solid var(--border-glass-hover);
-  border-radius: var(--radius-md);
-  box-shadow: 0 0 16px rgba(255, 153, 0, 0.35);
-}
-
-:root[data-theme="lcars"] .kebab-item {
-  font-family: var(--font-main);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-primary);
-}
-
-:root[data-theme="lcars"] .kebab-item:hover {
-  background: rgba(255, 153, 0, 0.2);
-  color: var(--text-strong);
-}
-
 
 * {
   box-sizing: border-box;
@@ -823,11 +44,23 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The header stays in sight (.app-header--main): what is scrolled into view stops
+   below it. App.jsx keeps --header-h. */
+html {
+  font-size: calc(100% * var(--look-size, 1) * var(--text-size, 1));
+  scroll-padding-top: calc(var(--header-h, 0px) + 0.5rem);
+}
+
 body {
   background-color: var(--bg-primary);
   background-image: var(--bg-gradient);
+  background-position: var(--ground-at, 0 0);
+  background-size: var(--ground-size, auto);
+  background-repeat: var(--ground-repeat, repeat);
+  background-attachment: fixed;
   color: var(--text-primary);
   font-family: var(--font-main);
+  font-weight: var(--text-weight);
   min-height: 100vh;
   overflow-x: hidden;
   overscroll-behavior: none;
@@ -853,8 +86,10 @@ body {
 
 /* Typography & Layout Utilities */
 h1, h2, h3, h4, h5 {
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-family: var(--font-head);
+  font-weight: var(--head-weight);
+  letter-spacing: var(--head-space);
+  text-transform: var(--head-case);
 }
 
 button, input, select, textarea {
@@ -910,24 +145,96 @@ button, input, select, textarea {
    feed does not compete with it. */
 .modal-overlay--camera {
   background: var(--overlay-backdrop-camera);
-  backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+
+/* A dialog that is a sheet from the bottom edge on a phone. */
+@media (max-width: 768px) {
+  .modal-overlay--sheet {
+    align-items: flex-end;
+    padding: calc(1rem + max(env(safe-area-inset-top, 0px), var(--sat, 0px))) 0 0;
+  }
+  .modal-overlay--sheet > .modal-dialog {
+    width: 100%;
+    max-width: none;
+    border-width: 1px 0 0;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    padding-bottom: calc(1.25rem + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px)));
+  }
+}
+
+/* The form that adds a card (AddCardDialog.jsx), and the one for a list. */
+.add-card-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: min(100%, 720px);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 1.5rem;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-md);
+}
+
+.add-card-art {
+  position: relative;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.add-card-art img {
+  display: block;
+  width: 75px;
+  aspect-ratio: 0.718;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.add-card-art svg {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  box-sizing: content-box;
+  padding: 3px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+}
+
+.add-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--border-glass);
+  padding-top: 1rem;
+}
+
+@media (max-width: 768px) {
+  .add-card-foot {
+    gap: 0.5rem;
+  }
+  .add-card-foot > * {
+    flex: 1 1 calc(50% - 0.5rem);
+    justify-content: center;
+    min-width: 0;
+  }
 }
 
 /* Glassmorphic Panel Component */
 .glass-panel {
-  background: var(--bg-glass);
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  border: 1px solid var(--border-glass);
+  background: var(--panel-fill);
+  border: var(--panel-line);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-glow);
+  box-shadow: var(--panel-shadow);
   padding: 1.5rem;
-  transition: var(--transition-smooth);
-}
-
-.glass-panel:hover {
-  border-color: var(--border-glass-hover);
 }
 
 /* Glow Cards based on Pokemon Types */
@@ -949,6 +256,32 @@ button, input, select, textarea {
   padding-bottom: 1rem;
 }
 
+/* The app's own: the search box and "+ Add", from edge to edge and always in sight.
+   Opaque, and with no filter or transform, which would trap the search panel in it. */
+@media (min-width: 769px) {
+  .app-header--main {
+    position: sticky;
+    top: 0;
+    z-index: 900;
+    justify-content: flex-start;
+    gap: 1rem;
+    margin: -1.5rem -2rem 1rem;
+    padding: 0.75rem 2rem;
+    background: var(--bg-primary);
+  }
+  /* The search box gives way to the game's name, not the other way round. */
+  .app-header--main .logo-section {
+    flex-shrink: 0;
+  }
+  .app-header--main .logo-icon {
+    width: 40px;
+    height: 40px;
+  }
+  .app-header--main .logo-text {
+    font-size: 1.5rem;
+  }
+}
+
 .logo-section {
   display: flex;
   align-items: center;
@@ -963,34 +296,18 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: logo-float 3s ease-in-out infinite;
 }
 
 .logo-icon svg,
 .logo-icon img {
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 0 8px var(--accent-red-glow));
-}
-
-@keyframes logo-float {
-  0%, 100% { transform: translateY(0) rotate(-3deg); }
-  50% { transform: translateY(-3px) rotate(3deg); }
 }
 
 .logo-text {
   font-size: 1.8rem;
-  font-weight: 800;
-  background: linear-gradient(135deg, var(--text-strong) 40%, var(--accent-red) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
   display: flex;
   align-items: center;
-}
-
-.logo-text span {
-  color: var(--accent-red);
-  font-weight: 900;
 }
 
 /* Premium Buttons */
@@ -1000,57 +317,44 @@ button, input, select, textarea {
   justify-content: center;
   gap: 0.5rem;
   padding: 0.75rem 1.25rem;
-  font-weight: 600;
+  font-family: var(--btn-font);
+  font-weight: var(--btn-weight);
   font-size: 0.95rem;
-  border-radius: var(--radius-sm);
+  text-transform: var(--btn-case);
+  border-radius: var(--btn-radius);
   border: 1px solid transparent;
   cursor: pointer;
-  transition: var(--transition-smooth);
-  outline: none;
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--accent-red) 0%, #d32f2f 100%);
-  color: var(--text-on-accent);
-  box-shadow: 0 4px 15px rgba(255, 71, 71, 0.3);
-}
-
-.btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(255, 71, 71, 0.5);
-  background: linear-gradient(135deg, #ff5757 0%, var(--accent-red) 100%);
+  background: var(--btn-fill);
+  border: var(--btn-line);
+  box-shadow: var(--btn-shadow);
+  color: var(--btn-ink);
 }
 
 .btn-secondary {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-glass);
-  color: var(--text-primary);
+  background: var(--btn2-fill);
+  border: var(--btn2-line);
+  box-shadow: var(--btn2-shadow);
+  color: var(--btn2-ink);
 }
 
-.btn-secondary:hover {
-  background: var(--surface-2);
-  border-color: var(--border-glass-hover);
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
 }
 
 .btn-danger {
-  background: rgba(239, 68, 68, 0.15);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  color: #f87171;
+  background: none;
+  border: 1px solid var(--accent-red);
+  color: var(--accent-red);
 }
 
-.btn-danger:hover {
-  background: rgba(239, 68, 68, 0.3);
-  transform: translateY(-2px);
-}
-
-/* A button that cannot be pressed must not look like one that can: a flat chip in
-   the theme's own surface and muted text, no glow, no lift, and a not-allowed
-   cursor. Every variant and theme alike, so the selectors match the themed
-   .btn-primary rules above in weight (:root[data-theme] ...) and, coming later,
-   win over them and over each :hover too. */
-.btn:disabled,
-:root[data-theme] .btn:disabled {
+/* A button that cannot be pressed must not look like one that can: a flat chip in quiet
+   text, and a cursor that says so. */
+.btn:disabled {
   background: var(--surface-3);
   border-color: var(--border-glass);
   color: var(--text-muted);
@@ -1073,7 +377,8 @@ button, input, select, textarea {
   margin-bottom: 1.25rem;
 }
 
-.form-group label {
+.form-group label,
+.form-group > legend {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--text-secondary);
@@ -1082,14 +387,22 @@ button, input, select, textarea {
 }
 
 .input-control, .select-control {
-  background: var(--input-bg);
-  border: 1px solid var(--border-glass);
-  border-radius: var(--radius-sm);
+  background: var(--field-fill);
+  border: var(--field-line);
+  border-radius: var(--field-radius);
+  box-shadow: var(--field-shadow);
   padding: 0.75rem 1rem;
   font-size: 0.95rem;
-  color: var(--text-primary);
-  outline: none;
-  transition: var(--transition-smooth);
+  color: var(--field-ink);
+}
+
+textarea.input-control {
+  border-radius: var(--area-radius);
+}
+
+.input-control::placeholder {
+  color: var(--field-hint);
+  opacity: 1;
 }
 
 /* Hide number input spinners */
@@ -1102,290 +415,12 @@ button, input, select, textarea {
   -moz-appearance: textfield;
 }
 
-.input-control:focus, .select-control:focus {
-  border-color: var(--accent-red);
-  box-shadow: 0 0 10px rgba(255, 71, 71, 0.15);
-  background: var(--input-bg-focus);
-}
-
-.select-control option {
+:is(select, .select-control) option {
   background: var(--bg-secondary);
-  color: var(--text-primary);
+  color: var(--panel-ink);
 }
 
-/* Custom Navigation Tabs (Responsive Bottom Bar on mobile, Top Tab Bar on Desktop) */
-.nav-tabs {
-  display: flex;
-  background: var(--bg-glass);
-  border: 1px solid var(--border-glass);
-  padding: 0.35rem;
-  border-radius: var(--radius-md);
-  margin-bottom: 2rem;
-  gap: 0.25rem;
-}
-
-.nav-tab {
-  flex: 1;
-  /* A flex item will not shrink below its content by default, so seven labels
-     at Android's large system font (the WebView honours it) pushed the last tabs
-     off the bottom bar. min-width: 0 lets the tabs share the bar; the label
-     ellipsizes instead (.nav-tab-label). */
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.25rem;
-  padding: 0.65rem 0.5rem;
-  border: none;
-  background: transparent;
-  color: var(--text-secondary);
-  border-radius: var(--radius-sm);
-  font-weight: 600;
-  font-size: 0.75rem;
-  cursor: pointer;
-  transition: var(--transition-smooth);
-}
-
-.nav-tab svg {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-}
-
-.nav-tab-label {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* hover:hover guard: on touch devices a tap leaves the button in :hover until
-   the next tap, so a back-gesture would leave the tapped tab looking selected.
-   Restrict the hover style to real pointers. */
-@media (hover: hover) {
-  .nav-tab:hover {
-    color: var(--text-primary);
-    background: var(--surface-1);
-  }
-}
-
-.nav-tab.active {
-  color: var(--text-primary);
-  /* Opaque fill so the selected tab reads as solid, not see-through over the
-     content scrolling behind the bar. */
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-glass-hover);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-}
-
-@media (min-width: 769px) {
-  .logo-section {
-    flex-shrink: 0;
-  }
-
-  /* When the row is tight the greeting wraps first (down to its longest
-     word), before the tab bar gives up any width. */
-  .header-actions {
-    flex-shrink: 100;
-  }
-
-  .nav-tabs {
-    border-radius: var(--radius-sm);
-    gap: 0.5rem;
-    padding: 0.5rem;
-    /* In the header the bar shares a row with the logo and the greeting, and
-       used to run off the right edge (a phone turned sideways lands here).
-       Shrink, then scroll as the last resort; the scrollbar stays hidden. */
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .nav-tabs::-webkit-scrollbar {
-    display: none;
-  }
-
-  .nav-tab {
-    /* Content-sized in the top bar, shrinking only as far as a label wrapped
-       onto two lines ("Deck / Builder") — never squashed or cut. Past that
-       App.jsx steps the header down, and the bar scrolls as a last resort. */
-    flex: 0 1 auto;
-    min-width: auto;
-    flex-direction: row;
-    padding: 0.75rem 1.25rem;
-    font-size: 0.95rem;
-    gap: 0.6rem;
-  }
-
-  .nav-tab svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  /* The ellipsis is for the bottom bar; up here a label may wrap instead. */
-  .nav-tab-label {
-    overflow: visible;
-    white-space: normal;
-    line-height: 1.2;
-  }
-}
-
-/* Top bar degrades in measured steps, not at fixed widths: how much room the
-   tabs need depends on the font scale, the language and whether the admin tab
-   is there, none of which a media query can see. App.jsx measures the bar and
-   adds, only when the previous step still doesn't fit:
-     1. .nav-tight on the header: the greeting goes (logout stays) — it is the
-        least useful thing in the row;
-     2. .nav-compact on the bar: icons only except the active tab (the rule is
-        shared with the bottom bar, below), with tighter tabs;
-     3. .nav-tighter on the header: the "Bindarr" wordmark goes, the logo mark
-        stays (a phone turned sideways with a large font needs this);
-     4. nothing more: the bar's hidden-scrollbar overflow-x is the last resort. */
-@media (min-width: 769px) {
-  .app-header.nav-tight .header-greeting,
-  .app-header.nav-tighter .logo-text {
-    display: none !important;
-  }
-
-  .nav-tabs.nav-compact {
-    gap: 0.25rem;
-  }
-
-  .nav-tabs.nav-compact .nav-tab {
-    padding: 0.6rem 0.55rem;
-  }
-}
-
-/* Mobile responsive tab-bar pinning */
-@media (max-width: 768px) {
-  .nav-tabs {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    margin-bottom: 0;
-    border-radius: 0;
-    border-top: 1px solid var(--border-glass);
-    border-left: none;
-    border-right: none;
-    border-bottom: none;
-    z-index: 1000;
-    /* Opaque bar so content scrolling underneath doesn't show through the nav. */
-    background: var(--bg-primary);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    /* Clear the home indicator / gesture bar under the pinned tab bar. On
-       Android env(safe-area-inset-bottom) is 0, so also honor --sab (set from
-       native window insets in MainActivity). */
-    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--sab, 0px));
-    padding-left: 0.25rem;
-    padding-right: 0.25rem;
-    gap: 0.15rem;
-  }
-
-  /* Seven tabs share a phone's width: trim the side padding the labels need. */
-  .nav-tab {
-    padding: 0.55rem 0.15rem;
-    font-size: 0.7rem;
-    gap: 0.2rem;
-    line-height: 1.2;
-  }
-}
-
-/* Narrow phones: seven labels can't fit even at the default font, and with a
-   large system font they were cut to a few letters each. Show icons only, but
-   keep the active tab's name (it gets the room the others gave up) so the
-   current page is still readable. The name stays the button's aria-label. */
-@media (max-width: 480px) {
-  .nav-tab:not(.active) .nav-tab-label {
-    display: none;
-  }
-
-  .nav-tab.active {
-    flex-grow: 2.2;
-  }
-}
-
-/* Set by App.jsx only while it measures the bar. .nav-tab transitions its
-   padding, so without this a measurement taken right after toggling a class
-   would read the OLD sizes (the start of the transition) and pick wrong. */
-.nav-tabs.nav-measuring .nav-tab {
-  transition: none !important;
-}
-
-/* The same icons-only rule at any width, applied by App.jsx when it measures
-   that the labels don't fit (large system font, long translations). */
-.nav-tabs.nav-compact .nav-tab:not(.active) .nav-tab-label {
-  display: none;
-}
-
-@media (max-width: 768px) {
-  .nav-tabs.nav-compact .nav-tab.active {
-    flex-grow: 2.2;
-  }
-}
-
-/* More (components/NavMoreMenu.jsx): the tabs the bar leaves out. The menu is
-   drawn in <body> at a fixed position by the button, above the bar on phones. */
-.nav-more-menu {
-  position: fixed;
-  z-index: var(--z-modal);
-  min-width: 12rem;
-  max-width: calc(100vw - 16px);
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.35rem;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-glass-hover);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-glow);
-}
-
-.nav-more-item {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  padding: 0.6rem 0.75rem;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-
-.nav-more-item:hover,
-.nav-more-item:focus-visible {
-  background: var(--surface-2);
-}
-
-.nav-more-item svg {
-  flex-shrink: 0;
-  color: var(--text-secondary);
-}
-
-/* Settings and Admin in the header: the one open shows it. */
-.header-tab-btn[aria-current="page"] {
-  border-color: var(--accent-red);
-  color: var(--text-primary);
-}
-
-/* A phone's header holds the logo and up to three buttons; the greeting is the
-   first thing to give up its room (the username is in Settings). Device mode's
-   "on this device" note has one button beside it and stays. */
-@media (max-width: 480px) {
-  .header-greeting.header-user {
-    display: none !important;
-  }
-}
-
-/* Dashboard Grid Cards */
+/* Figures on tiles: the share page, People and server */
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -1432,36 +467,12 @@ button, input, select, textarea {
 
 /* Each card carries a semantic accent color via --card-accent */
 .metric-card {
-  --card-accent: var(--accent-red);
+  --card-accent: var(--accent-blue);
 }
-.metric-card.accent-networth { --card-accent: var(--type-grass); }
-.metric-card.accent-invested { --card-accent: var(--accent-yellow); }
-.metric-card.accent-gain-up  { --card-accent: var(--type-grass); }
-.metric-card.accent-gain-down{ --card-accent: var(--accent-red); }
-.metric-card.accent-cards    { --card-accent: var(--accent-blue); }
 
 .metric-card:hover {
   transform: translateY(-2px);
   border-color: var(--border-glass-hover);
-}
-
-/* Tinted rounded chip holding each metric's icon */
-.metric-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  flex-shrink: 0;
-  color: var(--card-accent);
-  background: color-mix(in srgb, var(--card-accent) 16%, transparent);
-}
-.metric-icon svg { color: inherit; }
-
-/* Net Worth is the headline metric: larger value */
-.metric-card.accent-networth .metric-value {
-  font-size: 2.15rem;
 }
 
 .metric-header {
@@ -1520,7 +531,7 @@ button, input, select, textarea {
   padding: 1rem;
 }
 
-/* Dashboard Detail Layout. Tracks use minmax(0, …) because a bare fr track's
+/* The share page's charts and lists. Tracks use minmax(0, …) because a bare fr track's
    minimum is its content's min-content, and a Recharts ResponsiveContainer
    renders a fixed-px svg: once a chart measured wide, its track could never
    shrink back, so narrowing the window (or rotating a phone) left the charts
@@ -1560,7 +571,7 @@ button, input, select, textarea {
   bottom: 0.1em;
   width: 4px;
   border-radius: 2px;
-  background: linear-gradient(180deg, var(--accent-red) 0%, var(--accent-yellow) 100%);
+  background: var(--accent-blue);
 }
 
 /* Card Grid Styles */
@@ -1699,14 +710,15 @@ button, input, select, textarea {
   border: 2px solid #fff;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.6);
-  color: var(--text-strong);
+  color: #fff;
   font-size: 0.8rem;
   font-weight: 900;
   pointer-events: none;
 }
 
 .sealed-purchase-card-selection-mark.is-selected {
-  background: var(--accent-red);
+  background: var(--accent-blue);
+  color: var(--on-blue);
 }
 
 .sealed-purchase-card-tile .sealed-purchase-card-image {
@@ -1854,8 +866,8 @@ button, input, select, textarea {
   position: absolute;
   top: -5px;
   right: -5px;
-  background: var(--accent-red);
-  color: white;
+  background: var(--accent-blue);
+  color: var(--on-blue);
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -1869,286 +881,11 @@ button, input, select, textarea {
   box-shadow: 0 2px 5px rgba(0,0,0,0.3);
 }
 
-/* Set Completion Progress Grid */
-.set-progress-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.set-progress-item {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--border-glass);
-  border-radius: var(--radius-sm);
-  padding: 0.75rem;
-}
-
-.set-progress-header {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.85rem;
-  margin-bottom: 0.35rem;
-  font-weight: 600;
-}
-
-.set-progress-bar-bg {
-  height: 6px;
-  background: rgba(0, 0, 0, 0.3);
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-.set-progress-bar-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--accent-red) 0%, var(--accent-yellow) 100%);
-  border-radius: 3px;
-}
-
-/* Camera Scanner UI Layout */
-.scanner-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.85rem;
-  max-width: 600px;
-  margin: 0 auto;
-}
-
-.camera-preview-wrapper {
-  position: relative;
-  width: 100%;
-  flex-shrink: 0; /* Prevent flex layout squishing */
-  background: #000;
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  border: 2px solid var(--border-glass);
-  box-shadow: var(--shadow-glow);
-}
-
-/* Live scan box is locked to the trading-card aspect and height-capped so the
-   camera + controls + diagnostics fit on a phone without the box ballooning to
-   the stream's own (often tall) ratio. object-fit:cover fills it without squish. */
-.camera-preview-wrapper.camera-active {
-  aspect-ratio: 5 / 7;
-  height: min(64vh, 560px);
-  width: auto;
-  max-width: 100%;
-  margin-inline: auto;
-}
-
-.camera-video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover; /* fill the fixed card box edge-to-edge, no letterbox; crops FOV where stream aspect != box. Crop mapping mirrors this with a max (cover) scale. */
-  display: block;
-}
-
-/* Shared card detail popup. Base = desktop two-column; mobile compacts padding,
-   gaps and the image so it fits a phone popup without a wall of whitespace. */
-.card-inspector {
-  max-width: 800px;
-  width: 100%;
-  max-height: 90vh;
-  overflow-y: auto;
-  overflow-x: hidden;
-  box-sizing: border-box;
-  padding: 2.25rem;
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 2.25rem;
-  position: relative;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
-}
-
 @media (max-width: 768px) {
-  /* Stacked on mobile: card image on top (the focus), details below full-width.
-     Roomier than the old side-by-side squeeze; the dialog scrolls if tall. */
-  .card-inspector {
-    padding: 1.25rem 1rem !important;
-    gap: 1rem !important;
-    max-height: 90vh !important;
-    flex-direction: column !important;
-    flex-wrap: nowrap !important;
-    align-items: stretch !important;
-    max-width: min(96vw, 540px) !important;
-    width: 96vw !important;
-    box-sizing: border-box !important;
-    overflow-x: hidden !important;
-    border-radius: var(--radius-md) !important;
-  }
-  .card-inspector .ci-image-col {
-    flex: 0 0 auto !important;
-    width: 100% !important;
-    align-items: center !important;
-    gap: 0.6rem !important;
-  }
-  .card-inspector .ci-image-wrap {
-    max-width: 180px !important;
-    width: 55% !important;
-  }
-  /* In edit mode on mobile, keep the image preview compact so the form gets top billing */
-  .card-inspector.mode-edit .ci-image-wrap {
-    max-width: 110px !important;
-    width: 32% !important;
-  }
-  .card-inspector.mode-edit .ci-image-col {
-    gap: 0.3rem !important;
-  }
-  .card-inspector .ci-info-col {
-    flex: 1 1 auto !important;
-    min-width: 0 !important; /* let the column shrink instead of overflowing */
-    width: 100% !important;
-    gap: 0.85rem !important;
-  }
-  .card-inspector .ci-info-col h3 {
-    font-size: 1.3rem !important;
-    line-height: 1.2 !important;
-  }
   .card-entry-fields-row-3 {
     grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)) !important;
     gap: 0.5rem !important;
   }
-}
-
-
-/* Card Target Overlay overlay with visual crop zones */
-.camera-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  z-index: 5;
-  pointer-events: none;
-}
-
-/* Card-shaped aim box, centered by .camera-overlay's flex. Height-driven at card
-   ratio so it stays card-shaped whatever the preview box aspect is, with margin
-   so the card doesn't sit tight against the frame. */
-.scan-card-guide {
-  height: 72%;
-  aspect-ratio: 5 / 7;
-  max-width: 88%;
-  /* Invisible on purpose. The element still defines the crop region and stays
-     draggable — buildFramedCanvas reads its geometry — but the live green
-     outline is what shows where the detector actually is, so a second box
-     drawn around it was only noise. border-color still carries the error
-     flash; the capture cue is the full-frame .scan-flash below. */
-  border: 2px solid transparent;
-  border-radius: var(--radius-md);
-  position: relative;
-}
-
-/* Shutter flash: the whole preview whites out for a beat when a photo is taken.
-   It covers the frame rather than the aim box because "a picture was just taken"
-   is a statement about the camera, and a full-frame wash reads without the user
-   having to notice a thin border change. */
-.scan-flash {
-  position: absolute;
-  inset: 0;
-  z-index: 15; /* over the aim-box overlay (5), under the torch button (20) */
-  pointer-events: none;
-  background: #fff;
-  animation: scan-flash-pop 0.4s ease-out forwards;
-}
-
-@keyframes scan-flash-pop {
-  0% { opacity: 0; }
-  12% { opacity: 0.85; } /* snap up like a shutter, then decay */
-  100% { opacity: 0; }
-}
-
-/* Scanner Running Line Indicator animation */
-.scan-line {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 3px;
-  background: linear-gradient(90deg, transparent, var(--accent-red), transparent);
-  box-shadow: 0 0 10px var(--accent-red);
-  animation: scanning-move 2.5s linear infinite;
-}
-
-@keyframes scanning-move {
-  0% { top: 0%; }
-  50% { top: 100%; }
-  100% { top: 0%; }
-}
-
-/* Drawer / Dialog Overlay for Add-Card Details Form */
-.quick-add-drawer {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  width: 100%;
-  max-width: 100vw;
-  box-sizing: border-box;
-  background: var(--bg-secondary);
-  border-top: 2px solid var(--border-glass-hover);
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
-  padding: 1.5rem;
-  z-index: 1010;
-  max-height: 80vh;
-  overflow-y: auto;
-  overflow-x: hidden;
-  box-shadow: 0 -8px 32px rgba(0,0,0,0.5);
-  transform: translateY(100%);
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  -webkit-overflow-scrolling: touch;
-}
-
-.quick-add-drawer.open {
-  transform: translateY(0);
-}
-
-@media (min-width: 769px) {
-  .quick-add-drawer {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%) scale(0.9);
-    width: 92%;
-    max-width: 1200px;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--border-glass-hover);
-    max-height: 90vh;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s ease, transform 0.2s ease;
-  }
-  
-  .quick-add-drawer.open {
-    transform: translate(-50%, -50%) scale(1);
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
-
-.drawer-backdrop {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(4px);
-  z-index: 1009;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.3s ease;
-}
-
-.drawer-backdrop.open {
-  opacity: 1;
-  pointer-events: auto;
 }
 
 /* Table Style for Collection Browse and Admin/Deck lists */
@@ -2221,7 +958,7 @@ button, input, select, textarea {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  border-left-color: var(--accent-red);
+  border-left-color: var(--accent-blue);
   animation: spin 1s linear infinite;
   margin: 1rem auto;
 }
@@ -2237,16 +974,61 @@ button, input, select, textarea {
 }
 
 /* Shown while the app is reading from its offline cache (utils/offline.js). */
-.offline-banner {
-  margin-top: 0.75rem;
-  padding: 0.5rem 1rem;
+/* No connection, or changes on their way (components/OfflineBar.jsx). */
+.offline-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-block: 0.75rem;
+  padding: 0.35rem 0.5rem 0.35rem 1rem;
   border: 1px solid var(--accent-yellow);
   border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  background: var(--bg-secondary);
   color: var(--text-strong);
-  font-size: 0.85rem;
-  text-align: center;
+  font-size: 0.9rem;
 }
+.offline-bar svg { flex: none; }
+.offline-bar > span { flex: 1; min-width: 0; padding-block: 0.3rem; }
+.offline-bar .offline-short { display: none; }
+.offline-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: 2.25rem;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.offline-bar button:hover { background: var(--surface-3); }
+@media (max-width: 768px) {
+  .offline-bar .offline-long { display: none; }
+  .offline-bar .offline-short { display: inline; }
+  .offline-bar button { min-height: 2.75rem; }
+}
+
+/* What is waiting to be sent. */
+.waiting-sheet { display: flex; flex-direction: column; gap: 0.9rem; width: min(30rem, 100%); padding: 1.25rem; }
+.waiting-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.waiting-head h2, .waiting-sheet h3 { margin: 0; }
+.waiting-head h2 { font-size: 1.2rem; }
+.waiting-sheet h3 { font-size: 0.95rem; }
+.waiting-list { margin: 0; padding: 0; list-style: none; }
+.waiting-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0; border-top: 1px solid var(--border-color); }
+.waiting-row:first-child { border-top: 0; }
+.waiting-row > svg { flex: none; }
+.waiting-row > span { flex: 1; min-width: 0; }
+.waiting-row b, .waiting-row small { display: block; overflow-wrap: anywhere; }
+.waiting-row small, .waiting-note { color: var(--text-secondary); font-size: 0.85rem; }
+.waiting-row.is-refused > svg, .waiting-row.is-refused small { color: var(--accent-red); }
+.waiting-row .btn { flex: none; min-width: 2.75rem; min-height: 2.75rem; padding: 0; justify-content: center; }
+.waiting-note { margin: 0; }
+.toast small { display: block; opacity: 0.85; }
 
 /* The toast's live region (components/Toast.jsx). Always mounted and takes no
    room; the toast inside is fixed to the viewport on its own. Fixed means a
@@ -2261,41 +1043,43 @@ button, input, select, textarea {
   z-index: 2000;
 }
 
+/* Starting in the middle, it would take half of the screen at most: its own width.
+   Above the tab bar on a phone. */
 .toast {
   position: fixed;
-  bottom: 80px;
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
   left: 50%;
-  transform: translateX(-50%);
-  background: rgba(16, 185, 129, 0.95);
-  color: white;
-  padding: 0.75rem 1.5rem;
-  border-radius: 50px;
-  box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
-  font-weight: 600;
-  z-index: 2000;
-  pointer-events: none;
-  animation: slide-up-fade 2s forwards;
-}
-
-@keyframes slide-up-fade {
-  0% { opacity: 0; bottom: 60px; }
-  15% { opacity: 1; bottom: 80px; }
-  85% { opacity: 1; bottom: 80px; }
-  100% { opacity: 0; bottom: 90px; }
-}
-
-/* A toast with a button (Undo): clickable, and held for the 6s App.jsx gives it
-   rather than the plain toast's 2s fade. */
-.toast.toast-action {
-  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.5rem 0.6rem 0.5rem 1.25rem;
-  animation: toast-hold 6s forwards;
+  width: max-content;
+  max-width: min(calc(100vw - 2rem), 40rem);
+  transform: translateX(-50%);
+  background: var(--badge-bg);
+  color: var(--badge-ink);
+  padding: 0.75rem 1.5rem;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--btn-radius);
+  box-shadow: var(--shadow-glow);
+  font-weight: 600;
+  z-index: 2000;
+  animation: toast-in 0.25s ease-out;
 }
 
-.toast-action-btn {
+.toast.toast-action,
+.toast.toast-error {
+  padding: 0.5rem 0.6rem 0.5rem 1.25rem;
+}
+
+.toast.toast-error {
+  border-color: var(--accent-red);
+  border-inline-start-width: 4px;
+}
+
+.toast-action-btn,
+.toast-close {
+  flex: none;
+  min-height: 36px;
   background: transparent;
   color: inherit;
   border: 1px solid currentColor;
@@ -2305,301 +1089,75 @@ button, input, select, textarea {
   cursor: pointer;
 }
 
-.toast-action-btn:hover,
-.toast-action-btn:focus-visible {
-  background: rgba(255, 255, 255, 0.2);
+.toast-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+  border-color: transparent;
 }
 
-@keyframes toast-hold {
-  0% { opacity: 0; transform: translate(-50%, 20px); }
-  4% { opacity: 1; transform: translate(-50%, 0); }
-  95% { opacity: 1; transform: translate(-50%, 0); }
-  100% { opacity: 0; transform: translate(-50%, 0); }
+.toast-action-btn:hover,
+.toast-close:hover {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 20px); }
 }
 
 @media (min-width: 769px) {
   .toast {
     bottom: 2rem;
   }
-  @keyframes slide-up-fade {
-    0% { opacity: 0; bottom: 1rem; }
-    15% { opacity: 1; bottom: 2rem; }
-    85% { opacity: 1; bottom: 2rem; }
-    100% { opacity: 0; bottom: 3rem; }
+}
+
+@media (pointer: coarse) {
+  .toast-action-btn,
+  .toast-close {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 
-/* Quick Add 3-Column responsive grid layout */
-.quick-add-grid {
-  display: grid;
-  grid-template-columns: 200px 1.1fr 1.2fr;
-  gap: 1.5rem;
-  align-items: start;
+/* A question before something that cannot be undone (components/Ask.jsx), over any
+   dialog it was asked from. */
+.modal-overlay--ask {
+  z-index: calc(var(--z-modal) + 1);
 }
 
-.quick-add-preview {
+.ask {
+  width: min(100%, 27rem);
+  padding: 1.5rem;
+}
+
+.ask h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.ask p {
+  margin: 0.6rem 0 0;
+  color: var(--text-secondary);
+}
+
+.ask .form-group {
+  display: block;
+  margin: 1rem 0 0;
+}
+
+.ask-foot {
   display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  align-items: center;
-  background: rgba(255,255,255,0.01);
-  padding: 1rem;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-glass);
-  justify-content: center;
-  width: 100%;
-}
-
-.quick-add-preview-img {
-  width: 100%;
-  max-width: 140px;
-  aspect-ratio: 0.718;
-  object-fit: contain;
-  border-radius: var(--radius-sm);
-  box-shadow: 0 6px 15px rgba(0,0,0,0.5);
-  border: 1px solid rgba(255,255,255,0.08);
-}
-
-.quick-add-preview-info {
-  text-align: center;
-  width: 100%;
-}
-
-.quick-add-section-title {
-  font-size: 0.75rem;
-  color: var(--text-primary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  border-bottom: 1px solid var(--border-glass);
-  padding-bottom: 0.35rem;
-  font-weight: 700;
-}
-
-.quick-add-fields-group {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.6rem;
+  margin-top: 1.5rem;
 }
 
-.quick-add-full-width {
-  grid-column: span 2;
-}
-
-.quick-add-footer {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  flex-wrap: wrap;
-  border-top: 1px solid var(--border-glass);
-  padding-top: 1rem;
-  margin-top: 0.5rem;
-}
-
-.quick-add-footer-tools {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.quick-add-footer-actions {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  margin-left: auto;
-}
-
-.scan-confirm-modal {
-  padding: 1.75rem;
-}
-
-.scan-suggestions-modal {
-  padding: 1.75rem;
-}
-
-.bulk-action-bar {
-  padding: 0.75rem 1rem;
-}
-
-@media (max-width: 1024px) {
-  .quick-add-grid {
-    grid-template-columns: 180px 1fr;
-    gap: 1rem;
-  }
-  .quick-add-grid > div:last-child {
-    grid-column: span 2;
-  }
-}
-
-@media (max-width: 768px) {
-  /* Keep the whole scanner (preview + settings toggle + capture row) on one
-     phone screen. Cap the live preview by height so a portrait stream can't
-     shove the buttons off-screen; width follows the stream aspect-ratio (set
-     inline), so object-fit:fill still maps display->stream without distortion.
-     3/4 is a fallback until the real ratio loads. */
-  .scanner-container {
-    gap: 0.5rem;
-  }
-  /* Mobile: full-width square box for maximum vertical FOV without pushing the
-     controls off-screen. Width-driven (height follows aspect). The card guide
-     stays card-shaped (its own aspect-ratio), centered with scene around it. */
-  .camera-preview-wrapper.camera-active {
-    width: min(68vw, 40dvh);
-    max-width: 100%;
-    aspect-ratio: 5 / 6;
-    height: auto;
-  }
-
-  .quick-add-grid {
-    grid-template-columns: 1fr !important;
-    gap: 0.5rem !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    box-sizing: border-box !important;
-    overflow: hidden !important;
-  }
-  
-  .quick-add-grid > div:last-child {
-    grid-column: span 1 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    box-sizing: border-box !important;
-  }
-
-  .quick-add-section-title {
-    display: none !important;
-  }
-
-  .quick-add-preview {
-    flex-direction: row !important;
-    padding: 0.5rem !important;
-    gap: 0.75rem !important;
-    background: rgba(255,255,255,0.02) !important;
-    border: 1px solid var(--border-glass) !important;
-    border-radius: var(--radius-sm) !important;
-    justify-content: flex-start !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    box-sizing: border-box !important;
-    overflow: hidden !important;
-  }
-
-  .quick-add-preview-img {
-    width: 75px !important;
-    max-width: 75px !important;
-    flex-shrink: 0 !important;
-    box-shadow: 0 4px 8px rgba(0,0,0,0.4) !important;
-  }
-
-  .quick-add-preview-info {
-    text-align: left !important;
-    min-width: 0 !important;
-    flex: 1 !important;
-    overflow: hidden !important;
-    word-break: break-word !important;
-  }
-
-  .quick-add-full-width {
-    grid-column: 1 / -1 !important;
-  }
-  
-  .quick-add-drawer {
-    width: 100vw !important;
-    max-width: 100vw !important;
-    left: 0 !important;
-    right: 0 !important;
-    box-sizing: border-box !important;
-    padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom)) !important;
-    max-height: 92dvh !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
-  }
-  .quick-add-fields-group {
-    display: grid !important;
-    grid-template-columns: repeat(2, 1fr) !important;
-    gap: 0.5rem !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    box-sizing: border-box !important;
-  }
-  .quick-add-grid .form-group {
-    margin-bottom: 0.1rem !important;
-    min-width: 0 !important;
-    box-sizing: border-box !important;
-  }
-  .quick-add-grid label {
-    font-size: 0.8rem !important;
-    margin-bottom: 2px !important;
-    text-transform: none !important;
-    letter-spacing: normal !important;
-  }
-  .quick-add-grid .input-control,
-  .quick-add-grid .select-control {
-    padding: 0.45rem 0.6rem !important;
-    font-size: 0.9rem !important;
-    height: 44px !important;
-    width: 100% !important;
-    box-sizing: border-box !important;
-  }
-
-  .quick-add-footer {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 0.5rem !important;
-    width: 100% !important;
-    box-sizing: border-box !important;
-    overflow: hidden !important;
-  }
-  .quick-add-footer-tools {
-    width: 100% !important;
-    display: flex !important;
-    flex-wrap: wrap !important;
-    gap: 0.4rem !important;
-    box-sizing: border-box !important;
-  }
-  .quick-add-footer-tools button {
-    flex: 1 1 calc(50% - 0.4rem) !important;
-    min-width: 0 !important;
-    font-size: 0.75rem !important;
-    padding: 0.45rem 0.4rem !important;
-    white-space: normal !important;
-    text-align: center !important;
-    justify-content: center !important;
-    box-sizing: border-box !important;
-  }
-  .quick-add-footer-actions {
-    width: 100% !important;
-    display: flex !important;
-    gap: 0.5rem !important;
-    margin-left: 0 !important;
-    box-sizing: border-box !important;
-  }
-  .quick-add-footer-actions button {
-    flex: 1 !important;
-    min-width: 0 !important;
-    padding: 0.6rem 0.5rem !important;
-    text-align: center !important;
-    justify-content: center !important;
-    box-sizing: border-box !important;
-  }
-
-  .scan-confirm-modal {
-    padding: 1.25rem 1rem !important;
-    gap: 1rem !important;
-  }
-
-  .scan-suggestions-modal {
-    padding: 1.25rem 1rem !important;
-    gap: 1rem !important;
-  }
-
-  .bulk-action-bar {
-    padding: 0.5rem 0.6rem !important;
-    gap: 0.35rem !important;
-    max-height: 40vh !important;
-    overflow-y: auto !important;
+@media (max-width: 480px) {
+  .ask-foot .btn {
+    flex: 1 1 auto;
   }
 }
 
@@ -2769,7 +1327,7 @@ button, input, select, textarea {
 
 /* First pocket of each set run — marks where sets change. */
 .binder-pocket.set-start {
-  border-left: 3px solid var(--accent-red);
+  border-left: 3px solid var(--accent-blue);
 }
 
 .set-divider-label {
@@ -2796,7 +1354,7 @@ button, input, select, textarea {
   grid-template-columns: 1fr 420px;
   gap: 1.25rem;
   min-height: 70vh;
-  overflow-x: hidden;
+  overflow-x: clip; /* not hidden: the pane switch sticks to the page, not to this */
 }
 
 @media (max-width: 1024px) {
@@ -2931,7 +1489,7 @@ button, input, select, textarea {
 }
 
 .slot-move-targetable:hover {
-  border-color: var(--accent-red) !important;
+  border-color: var(--accent-blue) !important;
   background: rgba(255, 71, 71, 0.12) !important;
 }
 
@@ -2943,8 +1501,25 @@ button, input, select, textarea {
 .view-transition {
   animation: viewFadeIn 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
+
+/* The size of the text, and less movement, as chosen in Settings (utils/look.js). */
+:root[data-text="small"] { --text-size: 0.9; }
+:root[data-text="large"] { --text-size: 1.15; }
+
+:root[data-still] *:not(.spinner),
+:root[data-still] *::before,
+:root[data-still] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .view-transition { animation: none; }
+  *:not(.spinner),
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* Tabs opened earlier stay mounted but hidden (App.jsx). content-visibility
@@ -3163,7 +1738,7 @@ button, input, select, textarea {
 
 .box-coverflow-nav:hover {
   background: rgba(255, 71, 71, 0.85);
-  border-color: var(--accent-red);
+  border-color: var(--accent-blue);
   transform: translateY(-50%) scale(1.1);
 }
 
@@ -3398,7 +1973,7 @@ button, input, select, textarea {
 }
 
 .container-overview-tile.selected {
-  border: 2px solid var(--accent-red);
+  border: 2px solid var(--accent-blue);
   background: rgba(255, 71, 71, 0.12);
 }
 
@@ -3497,6 +2072,22 @@ button, input, select, textarea {
   main {
     margin-top: 0.25rem !important;
   }
+  /* The app's own has a second row, for the search box. */
+  .app-header--main {
+    flex-wrap: wrap;
+    gap: 0.35rem 0.6rem;
+  }
+  .app-header--main .logo-section {
+    flex: 1 1 7rem; /* a long game name is cut before anything wraps */
+    min-width: 0;
+  }
+  .app-header--main .logo-text {
+    min-width: 0;
+  }
+  .app-header--main .finder {
+    order: 1;
+    flex: 1 0 100%;
+  }
 }
 
 .sub-nav-tabs {
@@ -3530,6 +2121,7 @@ button, input, select, textarea {
 
 /* Storage pane switcher (mobile): strict fixed 42px height grid container so the bounding box and buttons never scale vertically */
 .storage-pane-tabs {
+  top: var(--header-h, 0px) !important; /* it sticks, below the header */
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   align-items: center;
@@ -3575,10 +2167,9 @@ button, input, select, textarea {
 }
 
 .tab-count-badge.has-unsorted {
-  background: var(--accent-red);
-  color: var(--text-on-accent);
-  border-color: rgba(255, 71, 71, 0.6);
-  box-shadow: 0 0 10px var(--accent-red-glow);
+  background: var(--accent-blue);
+  color: var(--on-blue);
+  border-color: transparent;
 }
 
 .sub-nav-tab.active .tab-count-badge:not(.has-unsorted) {
@@ -3588,13 +2179,11 @@ button, input, select, textarea {
 }
 
 .sub-nav-tab.active {
-  color: var(--text-primary);
-  background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-glass) 100%);
-  border: 1px solid var(--border-glass-hover);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  color: var(--tab-on-ink);
+  background: var(--tab-on-bg);
+  border: 1px solid var(--tab-on-edge);
+  box-shadow: var(--tab-on-glow);
 }
-
-
 
 @keyframes recPulse { 0% { box-shadow: 0 0 0px var(--accent-yellow-glow); border-color: rgba(234, 179, 8, 0.4); } 50% { box-shadow: 0 0 15px var(--accent-yellow-glow); border-color: rgba(234, 179, 8, 1); } 100% { box-shadow: 0 0 0px var(--accent-yellow-glow); border-color: rgba(234, 179, 8, 0.4); } } .recommended-ghost { border: 2px dashed var(--accent-yellow) !important; animation: recPulse 1.5s infinite ease-in-out; } @keyframes recPulseOpacity { 0% { opacity: 0.3; } 50% { opacity: 0.7; } 100% { opacity: 0.3; } } .recommended-ghost img { animation: recPulseOpacity 1.5s infinite ease-in-out; }
 
@@ -3634,7 +2223,6 @@ button, input, select, textarea {
 .recharts-tooltip-item-value {
   color: var(--text-strong) !important;
 }
-
 
 /* --- Binder artwork (issue #104) --- */
 /* One pocket's share of the picture: the whole image, clipped by the pocket. */
@@ -3874,24 +2462,8 @@ button, input, select, textarea {
   font-weight: 900;
 }
 .select-check.on {
-  background: var(--accent-red);
-}
-
-/* Collection's sub-views (CollectionViews.jsx): Cards | Browse | Lists | Sealed. */
-.collection-views {
-  max-width: 560px;
-}
-.collection-views .sub-nav-tab {
-  padding: 0.55rem 0.5rem;
-  gap: 0.4rem;
-  white-space: nowrap;
-}
-@media (max-width: 480px) {
-  .collection-views .sub-nav-tab {
-    font-size: 0.78rem;
-    gap: 0.3rem;
-    padding: 0.5rem 0.25rem;
-  }
+  background: var(--accent-blue);
+  color: var(--on-blue);
 }
 
 /* The collection and sealed lists' top bar: search, then its controls. On a phone

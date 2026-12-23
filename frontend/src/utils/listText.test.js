@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filterItems, listAsText, currencyTotals, progressPercent } from './listText.js';
+import { filterItems, listAsText, currencyTotals, inBudget, shownSummary, summaryOf } from './listText.js';
 
 const items = [
   { card_id: 'mtg-a', quantity_wanted: 4, missing: 3, card: { name: 'Lightning Bolt', set_id: 'mtg-m10', number: '146' } },
@@ -28,8 +28,27 @@ test('currencyTotals: one row per currency, never summed together', () => {
   assert.deepEqual(currencyTotals(undefined), []);
 });
 
-test('progressPercent: owned over wanted copies', () => {
-  assert.equal(progressPercent({ wanted: 8, owned: 2 }), 25);
-  assert.equal(progressPercent({ wanted: 0, owned: 0 }), 0);
-  assert.equal(progressPercent(null), 0);
+test('shownSummary: what a list has of the games shown', () => {
+  const of = (wanted, owned, missing_value, unpriced = 0) => ({
+    items: 1, complete: wanted === owned ? 1 : 0, wanted, owned, missing: wanted - owned, missing_value, unpriced,
+  });
+  const list = {
+    summary: { wanted: 9 },
+    by_game: { pokemon: of(4, 1, { USD: 0.1 }), mtg: of(3, 0, { USD: 0.2, EUR: 5 }), lorcana: of(2, 2, {}, 1) },
+  };
+  assert.deepEqual(shownSummary(list, game => game === 'pokemon'), list.by_game.pokemon);
+  assert.deepEqual(shownSummary(list, () => true), {
+    items: 3, complete: 1, wanted: 9, owned: 3, missing: 6, missing_value: { USD: 0.3, EUR: 5 }, unpriced: 1,
+  });
+  assert.deepEqual(shownSummary(list, () => false), summaryOf([]));
+  assert.equal(shownSummary({ summary: list.summary }, () => true), list.summary, 'an older server sends no sums per game');
+});
+
+test('inBudget: at or under the most it may cost, in one currency', () => {
+  const money = (amount, currency = 'USD') => ({ amount, currency });
+  assert.equal(inBudget(money(5), money(5)), true);
+  assert.equal(inBudget(money(5.01), money(5)), false);
+  assert.equal(inBudget(money(1, 'EUR'), money(5)), false, 'not brought into one currency, not compared');
+  assert.equal(inBudget(null, money(5)), false, 'no price known');
+  assert.equal(inBudget(money(1), null), false, 'no limit set');
 });

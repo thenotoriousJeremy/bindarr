@@ -10,13 +10,15 @@
 // { cards, total } of card_cache-shaped rows, so routes/collection.js can pick a
 // provider and treat the answer identically.
 const db = require('./db');
-const { parseCardRow, recordStoredPrice, shouldSweepPrices, markPricesSwept, WISHLIST_CARDS_SQL } = require('./utils/priceHelpers');
+const { parseCardRow, recordStoredPrice } = require('./utils/priceHelpers');
+const { runSweep, leftDue, cardsToPriceSql } = require('./utils/priceSweeps');
 const { parseSetList } = require('./utils/setQuery');
 const cardSearchSql = require('./utils/cardSearchSql');
 const { cacheNormalizedCards } = require('./utils/cardCache');
 const languages = require('./utils/languages');
 const { pruneStaleSets } = require('./utils/setCatalogue');
 const { sameNumber } = require('./utils/setCatalogueMatch');
+const { codesOf } = require('./utils/setCodes');
 const { createProviderClient } = require('./utils/providerClient');
 
 const API_BASE_URL = 'https://api.tcgdex.net/v2';
@@ -469,7 +471,7 @@ async function listSets(lang, { fresh = false } = {}) {
     printed_total: (s.cardCount && s.cardCount.official) || 0,
     total: (s.cardCount && s.cardCount.total) || 0,
     release_date: '',
-    ptcgo_code: '',
+    ptcgo_code: codesOf(s.id)[0] || '',
     symbol_url: '',
     logo_url: '',
     game: 'pokemon',
@@ -537,6 +539,17 @@ async function listSeries(lang) {
   return bySet;
 }
 
+// Give every set without a printed code the one utils/setCodes knows for it.
+async function writeCodes() {
+  const rows = await db.all(`SELECT id FROM sets WHERE game = 'pokemon' AND COALESCE(ptcgo_code, '') = ''`);
+  const codes = Object.fromEntries(rows.map(r => [r.id, codesOf(r.id)[0]]).filter(([, code]) => code));
+  if (!Object.keys(codes).length) return;
+  await db.run(
+    `UPDATE sets SET ptcgo_code = (SELECT value FROM json_each(?) WHERE key = sets.id)
+      WHERE game = 'pokemon' AND id IN (SELECT key FROM json_each(?))`, [JSON.stringify(codes), JSON.stringify(codes)]
+  );
+}
+
 // Fill the `sets` table from TCGdex, for installs where TCGdex is the configured
 // Pokémon provider.
 //
@@ -558,8 +571,11 @@ async function listSeries(lang) {
 // empty date and then refetch all ~220, dropping failures — so one TCGdex hiccup
 // left sets undated for a week, and chronological binders sorted them first.
 // A refresh is now one request plus one per set that is missing its details.
+// The printed codes (utils/setCodes) are written at every start: a set dated before
+// they were known is not asked about again.
 async function fetchAndCacheSets(force = false) {
   try {
+    await writeCodes();
     const existing = await db.get(`SELECT COUNT(*) n FROM sets WHERE game = 'pokemon'`);
     // Rows numbered by the OTHER provider must not count as "already populated",
     // so the caller forces a re-sync when the setting changes.
@@ -579,6 +595,7 @@ async function fetchAndCacheSets(force = false) {
         [s.id, s.name, s.printed_total || 0, s.total || 0]
       );
     }
+    await writeCodes();
     console.log(`Cached ${sets.length} Pokemon sets from TCGdex.`);
     await pruneStaleSets(sets.map(s => s.id), 'TCGdex');
 
@@ -593,7 +610,9 @@ async function fetchAndCacheSets(force = false) {
     await mapLimited(toDate, async (s) => {
       const { data } = await tcgdex.get(`/en/sets/${encodeURIComponent(s.id)}`);
       await db.run(
-        `UPDATE sets SET release_date = ?, series = ?, symbol_url = ?, logo_url = ? WHERE id = ? AND game = 'pokemon'`,
+        `UPDATE sets SET release_date = ?, series = ?, symbol_url = ?, logo_url = ?,
+                ptcgo_code = CASE WHEN COALESCE(ptcgo_code, '') = '' THEN ? ELSE ptcgo_code END
+          WHERE id = ? AND game = 'pokemon'`,
         // Slashes, not TCGdex's hyphens: compartmentSort orders by this column as a
         // STRING (`ORDER BY release_date ASC`), and pokemontcg.io wrote YYYY/MM/DD.
         // Mixing the two formats sorts '-' before '/' and puts 2026 ahead of 2023 —
@@ -601,7 +620,7 @@ async function fetchAndCacheSets(force = false) {
         // that holds rows from both providers.
         [String(data.releaseDate || '').replace(/-/g, '/'),
           (series.get(s.id) || {}).name || (data.serie && data.serie.name) || '',
-          data.symbol || '', data.logo || '', s.id]
+          data.symbol || '', data.logo || '', (data.abbreviation && data.abbreviation.official) || data.tcgOnline || '', s.id]
       );
       dated++;
       return true;
@@ -618,56 +637,48 @@ async function fetchAndCacheSets(force = false) {
 // already on the right cadence). Without the gate the boot sweep re-ran on every
 // restart — which under nodemon means every code edit.
 async function updateCollectionPrices(force = false) {
-  try {
-    if (!force && !(await shouldSweepPrices('tcgdex'))) {
-      console.log('Skipping TCGdex price update: already swept within the last 24h.');
-      return;
-    }
-    const rows = await db.all(`
-      SELECT DISTINCT c.card_id AS id FROM collection c
-      JOIN card_cache cc ON c.card_id = cc.id WHERE cc.game = 'pokemon' AND cc.language != 'English' AND cc.id NOT LIKE 'tcgplayer-%'
-      UNION
-      SELECT DISTINCT d.card_id AS id FROM deck_cards d
-      JOIN card_cache cc ON d.card_id = cc.id WHERE cc.game = 'pokemon' AND cc.language != 'English' AND cc.id NOT LIKE 'tcgplayer-%'
-      UNION
-      SELECT DISTINCT w.card_id AS id FROM (${WISHLIST_CARDS_SQL}) w
-      JOIN card_cache cc ON w.card_id = cc.id WHERE cc.game = 'pokemon' AND cc.language != 'English' AND cc.id NOT LIKE 'tcgplayer-%'
-    `);
-    const owned = rows.filter(r => idLanguage(r.id));
-    if (owned.length === 0) return;
-    console.log(`Starting TCGdex price update for ${owned.length} unique cards...`);
-    let lastError = null;
-    const fetchOne = async (row) => {
-      const code = idLanguage(row.id);
-      try {
-        return normalizeCard(await fetchFullCard(code, providerId(row.id)), code);
-      } catch (e) {
-        lastError = e;
-        throw e;
+  await runSweep({
+    key: 'tcgdex',
+    force,
+    source: 'tcgdex',
+    notDue: { log: 'Skipping TCGdex price update: already swept within the last 24h.' },
+    failed: (err) => console.error('Error during TCGdex price update:', err.message),
+    price: async () => {
+      const rows = await db.all(cardsToPriceSql(alias => `${alias}.card_id AS id`,
+        `cc.game = 'pokemon' AND cc.language != 'English' AND cc.id NOT LIKE 'tcgplayer-%'`));
+      const owned = rows.filter(r => idLanguage(r.id));
+      if (owned.length === 0) return leftDue();
+      console.log(`Starting TCGdex price update for ${owned.length} unique cards...`);
+      let lastError = null;
+      const fetchOne = async (row) => {
+        const code = idLanguage(row.id);
+        try {
+          return normalizeCard(await fetchFullCard(code, providerId(row.id)), code);
+        } catch (e) {
+          lastError = e;
+          throw e;
+        }
+      };
+      // A first batch with not one answer is TCGdex being down, not a few cards
+      // missing: report it and leave the sweep due, rather than walking every
+      // card into a timeout and then marking a sweep that priced nothing as done
+      // — which skipped a whole interval with no word to anyone.
+      const probe = owned.slice(0, HYDRATE_CONCURRENCY * 2);
+      const fresh = await mapLimited(probe, fetchOne);
+      if (!fresh.length) {
+        throw new Error(`every TCGdex price request failed (${probe.length} cards tried): ${lastError && lastError.message}`);
       }
-    };
-    // A first batch with not one answer is TCGdex being down, not a few cards
-    // missing: report it (the catch below) and leave the sweep due, rather than
-    // walking every card into a timeout and then marking a sweep that priced
-    // nothing as done — which skipped a whole interval with no word to anyone.
-    const probe = owned.slice(0, HYDRATE_CONCURRENCY * 2);
-    const fresh = await mapLimited(probe, fetchOne);
-    if (!fresh.length) {
-      throw new Error(`every TCGdex price request failed (${probe.length} cards tried): ${lastError && lastError.message}`);
-    }
-    fresh.push(...await mapLimited(owned.slice(probe.length), fetchOne));
-    if (fresh.length) await cacheCards(fresh);
-    // The sweep already visits every non-English card owned, which makes it the one
-    // place rows added before English names were learned can catch up. One extra
-    // request each, once: afterwards the row no longer qualifies.
-    await mapLimited(fresh, learnEnglishName);
-    for (const card of fresh) await recordStoredPrice(card.id);
-    await markPricesSwept('tcgdex');
-    console.log(`TCGdex price update complete: ${fresh.length} priced.`);
-  } catch (err) {
-    console.error('Error during TCGdex price update:', err.message);
-    require('./notify').emit({ type: 'price_sweep_failed', source: 'tcgdex', error: err.message });
-  }
+      fresh.push(...await mapLimited(owned.slice(probe.length), fetchOne));
+      if (fresh.length) await cacheCards(fresh);
+      // The sweep already visits every non-English card owned, which makes it the one
+      // place rows added before English names were learned can catch up. One extra
+      // request each, once: afterwards the row no longer qualifies.
+      await mapLimited(fresh, learnEnglishName);
+      for (const card of fresh) await recordStoredPrice(card.id);
+      console.log(`TCGdex price update complete: ${fresh.length} priced.`);
+      return undefined;
+    },
+  });
 }
 
 // Teach a localized row the card's English name, so a collection can be searched in
@@ -682,7 +693,7 @@ async function updateCollectionPrices(force = false) {
 // does, sv2a does not), because ids differ only in their language segment. So ask for
 // it once — when a card is actually being kept, or when the price sweep next visits
 // it — and store it in `name`. Display reads printed_name and is unchanged; search
-// reads both columns (see utils/cardSearchSql and CollectionList's filter).
+// reads both columns (see utils/cardSearchSql and CopyList's filter).
 //
 // Cheap on a repeat: the English row caches like any other, and once the name is
 // learned this returns on the second line. Never fatal — a Japan-exclusive card keeps

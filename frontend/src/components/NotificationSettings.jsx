@@ -1,18 +1,20 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Bell, Send, Trash2 } from 'lucide-react';
+import { trashUndo, undoToast } from '../utils/undo';
 import { useT } from '../utils/i18n';
+import { fetchJson, sendJson, ApiError } from '../utils/request';
 
 // Settings → Notifications: where this user's notifications go (Discord, ntfy, a
 // webhook, an Apprise server) and how big a price move has to be to mention.
 //
-// Its own component, and its own fetches, so Settings.jsx only gains one line.
+// Its own component, and its own fetches, so the Settings shell only places it.
 // The server never sends a channel's URL or token back (they are write-only
 // secrets), so a saved channel shows its host and "token set" rather than the
 // values; replacing one means deleting the channel and adding it again.
 const TYPES = ['discord', 'ntfy', 'webhook', 'apprise'];
 const EMPTY = { type: 'discord', name: '', url: '', topic: '', token: '' };
 
-const hint = { fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.35rem', lineHeight: 1.45 };
+const hint = { fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.35rem', lineHeight: 1.45 };
 const row = { display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)' };
 
 function NotificationSettings({ isAdmin, showToast }) {
@@ -24,9 +26,7 @@ function NotificationSettings({ isAdmin, showToast }) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch('/api/notifications');
-      if (!res.ok) return;
-      const json = await res.json();
+      const { data: json } = await fetchJson('/api/notifications');
       setData(json);
       setPrefs({
         ...json.prefs,
@@ -41,14 +41,15 @@ function NotificationSettings({ isAdmin, showToast }) {
 
   useEffect(() => { load(); }, [load]);
 
+  // A refusal is an answer here; only a server that cannot be reached throws.
   const send = async (method, url, body) => {
-    const res = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const json = await res.json().catch(() => null);
-    return { ok: res.ok, json };
+    try {
+      const { data: json } = await sendJson(url, method, body || undefined);
+      return { ok: true, json };
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+      return { ok: false, json: err.body };
+    }
   };
 
   const addChannel = async (e) => {
@@ -56,7 +57,7 @@ function NotificationSettings({ isAdmin, showToast }) {
     setBusy(true);
     try {
       const { ok, json } = await send('POST', '/api/notifications/channels', form);
-      if (!ok) return showToast(json?.error || t('notify.errSave'));
+      if (!ok) return showToast(json?.error || t('notify.errSave'), { error: true });
       setForm({ ...EMPTY, type: form.type });
       showToast(t('notify.added'));
       await load();
@@ -67,22 +68,22 @@ function NotificationSettings({ isAdmin, showToast }) {
 
   const updateChannel = async (id, patch) => {
     const { ok, json } = await send('PUT', `/api/notifications/channels/${id}`, patch);
-    if (!ok) return showToast(json?.error || t('notify.errSave'));
+    if (!ok) return showToast(json?.error || t('notify.errSave'), { error: true });
     setData(d => ({ ...d, channels: d.channels.map(c => (c.id === id ? json : c)) }));
   };
 
   const deleteChannel = async (id) => {
-    if (!window.confirm(t('notify.confirmDelete'))) return;
     const { ok, json } = await send('DELETE', `/api/notifications/channels/${id}`);
-    if (!ok) return showToast(json?.error || t('notify.errSave'));
+    if (!ok) return showToast(json?.error || t('notify.errSave'), { error: true });
     setData(d => ({ ...d, channels: d.channels.filter(c => c.id !== id) }));
+    showToast(t('notify.deleted'), undoToast(trashUndo(json), { showToast, t, onDone: load }));
   };
 
   const testChannel = async (id) => {
     setBusy(true);
     try {
       const { ok, json } = await send('POST', `/api/notifications/channels/${id}/test`);
-      showToast(ok ? t('notify.testSent') : (json?.error || t('notify.testFailed')));
+      showToast(ok ? t('notify.testSent') : (json?.error || t('notify.testFailed')), { error: !ok });
       await load();
     } finally {
       setBusy(false);
@@ -92,7 +93,7 @@ function NotificationSettings({ isAdmin, showToast }) {
   const savePrefs = async (e) => {
     e.preventDefault();
     const { ok, json } = await send('PUT', '/api/notifications/prefs', prefs);
-    showToast(ok ? t('notify.prefsSaved') : (json?.error || t('notify.errSave')));
+    showToast(ok ? t('notify.prefsSaved') : (json?.error || t('notify.errSave')), { error: !ok });
   };
 
   if (!data || !prefs) return null;

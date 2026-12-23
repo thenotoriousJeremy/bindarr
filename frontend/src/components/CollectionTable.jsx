@@ -1,172 +1,244 @@
-import { memo, useState } from 'react';
-import { ArrowDown, ArrowUp, Columns3, Minus, Plus } from 'lucide-react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ArrowDown, ArrowUp, Columns3, Download } from 'lucide-react';
 import { useT } from '../utils/i18n';
-import CardImage from './CardImage';
 import Price from './Price';
 import VirtualGrid from './VirtualGrid';
-import { CONDITIONS, conditionLabel, getPrintings, printingLabel, getLanguageNamesForGame } from '../utils/cardOptions';
-import { COLUMNS, COLUMN_KEYS, rowValue, rowPaid, rowGain } from '../utils/collectionTable';
+import { CONDITIONS, conditionLabel, conditionShort, getPrintings, printingLabel, getLanguageNamesForGame } from '../utils/cardOptions';
+import { COLUMNS, COLUMN_KEYS, eachPaid, eachGain, eachValue } from '../utils/collectionTable';
+import { priceText } from '../utils/formatPrice';
+import { formatCount } from '../utils/translate';
+import { readAmount } from '../utils/sale';
+import { useEscape } from '../utils/a11y';
 import { tagChipStyle } from '../utils/useTags';
 import { getCardDisplayName } from '../utils/langHelper';
-import { onActivateKey } from '../utils/a11y';
+import { langName } from '../utils/languages';
+import { takesGame } from '../utils/games';
 
-const cellSelect = { fontSize: '0.75rem', padding: '0.15rem 0.3rem', maxWidth: '9rem' };
 const MIXED = '__mixed';
 
-// One table row. Memoized like the grid's tiles: every prop is the row, a boolean,
-// or a stable callback.
-const TableRow = memo(function TableRow({ row, columns, selected, selectMode, onActivate, onEdit, onQuantity, pressHandlers, tagById, t }) {
-  const game = row.game || 'pokemon';
-  const s = row.stack;
-  const mixedFinish = s && s.mixedPrinting;
-  const mixedCondition = s && s.mixedCondition;
-  const gain = rowGain(row);
-  const paid = rowPaid(row);
-  const [paidDraft, setPaidDraft] = useState(null);
-  const qty = Number(row.quantity) || 1;
-  const eachPaid = qty ? paid / qty : 0;
+// A choice: open as soon as it is there, saved when one is made.
+function Choice({ label, value, options, onSave, onEnd }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    ref.current.focus();
+    // Only a press may open it, and not every browser can: then it is one press more.
+    try { ref.current.showPicker(); } catch { /* it has the focus */ }
+  }, []);
+  return (
+    <select ref={ref} className="select-control" aria-label={label} value={value} onBlur={() => onEnd(false)}
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onEnd(true); } }}
+      onChange={(e) => { if (e.target.value !== MIXED) onSave(e.target.value); onEnd(true); }}>
+      {options.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+    </select>
+  );
+}
 
-  const commitPaid = () => {
-    if (paidDraft === null) return;
-    const value = paidDraft.trim() === '' ? null : Number(paidDraft);
-    setPaidDraft(null);
-    if (value !== null && (!Number.isFinite(value) || value < 0)) return;
-    if (value === eachPaid) return;
-    onEdit(row, { purchase_price: value });
+// Something typed: saved by Enter or by leaving it, left as it was by Esc.
+function Typed({ label, value, number, onSave, onEnd }) {
+  const ref = useRef(null);
+  const [text, setText] = useState(value);
+  const done = useRef(false);
+  useLayoutEffect(() => { ref.current.select(); }, []);
+  const end = (save, back) => {
+    if (done.current) return;
+    done.current = true;
+    if (save && text !== value) onSave(text);
+    onEnd(back);
   };
+  return (
+    <input ref={ref} className="input-control" aria-label={label} value={text} inputMode={number} maxLength={2000}
+      onChange={(e) => setText(e.target.value)} onBlur={() => end(true, false)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== 'Escape') return;
+        e.preventDefault();
+        end(e.key === 'Enter', true);
+      }} />
+  );
+}
+
+// One row. Its cells are text, and a field only while one is being changed. Memoized like
+// the grid's tiles: every prop is the row, a string, a boolean or a stable callback.
+const TableRow = memo(function TableRow({ row, place, places, columns, open, selected, partly, onActivate, onPick, onEdit, onMove, onQuantity, pressHandlers, tagById, t }) {
+  const [editing, setEditing] = useState(null);
+  const cells = useRef(null);
+  const game = row.game || 'pokemon';
+  const { stack } = row;
+  const slab = !!row.grader && row.grader !== 'Raw';
+  const name = getCardDisplayName(row.name, row.language, row.printed_name);
+  const quantity = Number(row.quantity) || 1;
+  const paid = eachPaid(row);
+  const gain = eachGain(row);
+  const up = Math.round((gain || 0) * 100) / 100;
+  const mixed = [[MIXED, t('bulkEdit.mixed')]];
 
   const cell = {
-    card: (
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: '12rem' }}>
-        {selectMode && <input type="checkbox" checked={selected} readOnly aria-label={t('collection.select')} tabIndex={-1} />}
-        <div role="button" tabIndex={0} onClick={(e) => onActivate(row, e)} onKeyDown={onActivateKey((e) => onActivate(row, e))}
-          {...pressHandlers(row.entry_id)} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', minWidth: 0 }}>
-          <CardImage card={row} loading="lazy" draggable={false} style={{ width: 28, height: 39, objectFit: 'cover', borderRadius: 3, flexShrink: 0 }} />
-          <span style={{ fontWeight: 700, color: 'var(--text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {getCardDisplayName(row.name, row.language, row.printed_name)}
-          </span>
-        </div>
-      </div>
-    ),
-    set: <span style={{ whiteSpace: 'nowrap' }}>{row.set_name}</span>,
-    number: <span>{row.number}</span>,
-    rarity: <span>{row.rarity}</span>,
-    finish: (
-      <select className="select-control" aria-label={t('card.printing')} style={cellSelect} disabled={selectMode}
-        value={mixedFinish ? MIXED : row.printing} onChange={(e) => e.target.value !== MIXED && onEdit(row, { printing: e.target.value })}>
-        {mixedFinish && <option value={MIXED}>{t('bulkEdit.mixed')}</option>}
-        {getPrintings(game).map(p => <option key={p.value} value={p.value}>{printingLabel(t, p.value, game)}</option>)}
-      </select>
-    ),
-    condition: (
-      <select className="select-control" aria-label={t('card.condition')} style={cellSelect} disabled={selectMode}
-        value={mixedCondition ? MIXED : row.condition} onChange={(e) => e.target.value !== MIXED && onEdit(row, { condition: e.target.value })}>
-        {mixedCondition && <option value={MIXED}>{t('bulkEdit.mixed')}</option>}
-        {CONDITIONS.map(c => <option key={c} value={c}>{conditionLabel(t, c)}</option>)}
-      </select>
-    ),
-    language: (
-      <select className="select-control" aria-label={t('card.language')} style={cellSelect} disabled={selectMode}
-        value={row.language || 'English'} onChange={(e) => onEdit(row, { language: e.target.value })}>
-        {getLanguageNamesForGame(game).map(l => <option key={l} value={l}>{l}</option>)}
-      </select>
-    ),
-    qty: (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-        <button type="button" className="btn btn-secondary btn-icon-only" disabled={selectMode || qty <= 1} onClick={() => onQuantity(row, qty - 1)}
-          aria-label={t('stack.removeOne')} style={{ width: 20, height: 20, padding: 0 }}><Minus size={10} /></button>
-        <strong style={{ minWidth: '1.6rem', textAlign: 'center' }}>{qty}</strong>
-        <button type="button" className="btn btn-secondary btn-icon-only" disabled={selectMode} onClick={() => onQuantity(row, qty + 1)}
-          aria-label={t('stack.addOne')} style={{ width: 20, height: 20, padding: 0 }}><Plus size={10} /></button>
-      </span>
-    ),
-    value: <Price value={rowValue(row)} currency={row.price_currency} />,
-    paid: (
-      <input type="number" min="0" step="0.01" className="input-control" aria-label={t('table.paidEach')} title={t('table.paidEach')}
-        disabled={selectMode} value={paidDraft ?? (eachPaid ? String(Math.round(eachPaid * 100) / 100) : '')}
-        placeholder="0.00" onChange={(e) => setPaidDraft(e.target.value)} onBlur={commitPaid}
-        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-        style={{ width: '5.5rem', fontSize: '0.75rem', padding: '0.15rem 0.3rem', textAlign: 'right' }} />
-    ),
-    gain: gain == null ? <span style={{ color: 'var(--text-muted)' }}>—</span> : (
-      <span style={{ color: gain >= 0 ? 'var(--type-grass, #22c55e)' : 'var(--accent-red)' }}>
-        <Price value={gain} currency={row.price_currency} />
-      </span>
-    ),
-    container: <span style={{ whiteSpace: 'nowrap', color: row.location_name ? 'var(--text-secondary)' : 'var(--text-muted)' }}>{row.location_name || t('bulk.unassignedPile')}</span>,
-    added: <span style={{ whiteSpace: 'nowrap' }}>{String(row.added_at || '').slice(0, 10)}</span>,
-    tags: (
-      <span style={{ display: 'inline-flex', gap: '0.2rem', flexWrap: 'wrap' }}>
-        {(row.tag_ids || []).map(id => tagById.get(id) && (
-          <span key={id} style={{ ...tagChipStyle(tagById.get(id).color), borderRadius: '999px', padding: '0 0.4rem', fontSize: '0.65rem', fontWeight: 600 }}>{tagById.get(id).name}</span>
-        ))}
-      </span>
-    ),
+    set: { text: row.set_name },
+    number: { text: row.number && `#${row.number}` },
+    finish: {
+      text: stack?.mixedPrinting ? t('bulkEdit.mixed') : printingLabel(t, row.printing, game),
+      value: stack?.mixedPrinting ? MIXED : row.printing,
+      options: [...(stack?.mixedPrinting ? mixed : []), ...getPrintings(game).map(p => [p.value, printingLabel(t, p.value, game)])],
+      save: (printing) => onEdit(row, { printing }),
+    },
+    condition: slab ? { text: `${row.grader} ${row.grade ?? ''}`.trim(), about: t('card.conditionGradedHint') } : {
+      text: stack?.mixedCondition ? t('bulkEdit.mixed') : conditionShort(t, row.condition),
+      about: conditionLabel(t, row.condition),
+      value: stack?.mixedCondition ? MIXED : row.condition,
+      options: [...(stack?.mixedCondition ? mixed : []), ...CONDITIONS.map(c => [c, conditionLabel(t, c)])],
+      save: (condition) => onEdit(row, { condition }),
+    },
+    container: {
+      text: place.split('\n')[0], about: place.replace('\n', ', '),
+      value: row.location_id == null ? '' : String(row.location_id),
+      options: [['', t('finder.place.none')], ...places.filter(p => takesGame(p, game)).map(p => [String(p.id), p.name])],
+      save: (id) => onMove(row, id ? Number(id) : null),
+    },
+    qty: slab ? { text: '1' } : {
+      text: formatCount(quantity), value: String(quantity), number: 'numeric',
+      save: (text) => { if (/^\d{1,4}$/.test(text.trim()) && Number(text) > 0) onQuantity(row, Number(text)); },
+    },
+    paid: {
+      text: paid == null ? '–' : priceText(paid), value: paid == null ? '' : String(Math.round(paid * 100) / 100), number: 'decimal',
+      save: (text) => { const amount = readAmount(text); if (!text.trim() || amount != null) onEdit(row, { purchase_price: amount }); },
+    },
+    value: { text: <Price value={eachValue(row)} currency={row.price_currency} /> },
+    gain: { text: gain == null ? '–' : <span className={up < 0 ? 'home-down' : up > 0 ? 'home-up' : undefined}>{up < 0 ? '−' : up > 0 ? '+' : ''}<Price value={Math.abs(up)} currency={row.price_currency} /></span> },
+    rarity: { text: row.rarity },
+    language: {
+      text: langName(row.language || 'English'), value: row.language || 'English',
+      options: getLanguageNamesForGame(game).map(l => [l, langName(l)]),
+      save: (language) => onEdit(row, { language }),
+    },
+    added: { text: String(row.added_at || '').slice(0, 10) },
+    tags: { text: (row.tag_ids || []).map(id => tagById.get(id)).filter(Boolean).map(tag => <span key={tag.id} className="table-tag" style={tagChipStyle(tag.color)}>{tag.name}</span>) },
+    notes: { text: row.notes, value: row.notes || '', save: (text) => onEdit(row, { notes: { mode: 'replace', text } }) },
+  };
+  const end = (key, back) => {
+    setEditing(null);
+    if (back) requestAnimationFrame(() => cells.current?.querySelector(`[data-cell="${key}"]`)?.focus());
   };
 
   return (
-    <tr style={selected ? { background: 'rgba(255,71,71,0.12)' } : undefined}>
-      {columns.map(key => (
-        <td key={key} style={{ textAlign: COLUMNS[key].align || 'left', verticalAlign: 'middle', fontSize: '0.78rem' }}>{cell[key]}</td>
-      ))}
+    <tr ref={cells} data-card={row.entry_id} className={selected || partly ? 'on' : open ? 'is-open' : undefined}>
+      <td className="table-pick">
+        <input type="checkbox" checked={selected} ref={(el) => { if (el) el.indeterminate = partly; }} onChange={() => {}} onClick={(e) => onPick(row, e)} aria-label={t('table.pick', { name })} />
+      </td>
+      {columns.map((key) => {
+        if (key === 'card') return (
+          <th key={key} scope="row">
+            <button type="button" data-open="" onClick={(e) => onActivate(row, e)} {...pressHandlers(row.entry_id)}>
+              {name}
+            </button>
+          </th>
+        );
+        const { text, about, value, options, number, save } = cell[key];
+        const label = t('table.cell', { column: t(COLUMNS[key].label), name });
+        const about2 = about || (typeof text === 'string' ? text : undefined);
+        return (
+          <td key={key} className={COLUMNS[key].align === 'right' ? 'cards-num' : undefined} title={about2 || undefined}>
+            {!save ? <span>{text}</span> : editing === key ? (
+              options ? <Choice label={label} value={value} options={options} onSave={save} onEnd={(back) => end(key, back)} />
+                : <Typed label={label} value={value} number={number} onSave={save} onEnd={(back) => end(key, back)} />
+            ) : (
+              <button type="button" data-cell={key} aria-label={`${label}: ${about2 || t('table.empty')}`} onClick={() => setEditing(key)}>{text || ' '}</button>
+            )}
+          </td>
+        );
+      })}
     </tr>
   );
 });
 
-// The collection as a table: the columns the owner picks, sorted by clicking a
-// heading, and the finish, condition, language, quantity and price paid edited in
-// place. An edit on a stacked row applies to every copy in it.
-export default function CollectionTable({ rows, columns, onColumns, sort, onSort, selectMode, selectedIds, onActivate, onEdit, onQuantity, pressHandlers, tagById }) {
+// Which columns there are: a panel under its button that stays while they are ticked.
+function Columns({ columns, onColumns }) {
   const { t } = useT();
-  const [picking, setPicking] = useState(false);
-
-  const renderRow = (row) => (
-    <TableRow key={row.entry_id} row={row} columns={columns} t={t} tagById={tagById}
-      selected={(row.member_ids || [row.entry_id]).every(id => selectedIds.has(id))}
-      selectMode={selectMode} onActivate={onActivate} onEdit={onEdit} onQuantity={onQuantity} pressHandlers={pressHandlers} />
+  const [at, setAt] = useState(null);
+  const button = useRef(null);
+  const close = () => { setAt(null); button.current?.focus({ preventScroll: true }); };
+  useEscape(!!at, close);
+  const toggle = () => {
+    if (at) { setAt(null); return; }
+    const box = button.current.getBoundingClientRect();
+    const right = Math.max(8, document.documentElement.clientWidth - box.right);
+    setAt({ top: box.bottom + 6, right, maxHeight: window.innerHeight - box.bottom - 16 });
+  };
+  return (
+    <>
+      <button ref={button} type="button" className="finder-chip" aria-expanded={!!at} aria-pressed={!!at} onClick={toggle}>
+        <Columns3 size={16} aria-hidden="true" /> {t('table.columns')}
+      </button>
+      {at && createPortal(
+        <>
+          {/* A press anywhere else closes it; from the keyboard Esc does. */}
+          <div className="table-columns-behind" onPointerDown={() => setAt(null)} />
+          <fieldset className="table-columns" style={at}>
+            <legend>{t('table.columns')}</legend>
+            {COLUMN_KEYS.filter(key => key !== 'card').map((key, i) => (
+              <label key={key} className="bulk-tick">
+                <input type="checkbox" autoFocus={i === 0} checked={columns.includes(key)}
+                  onChange={(e) => onColumns(e.target.checked ? [...columns, key] : columns.filter(c => c !== key))} />
+                {t(COLUMNS[key].label)}
+              </label>
+            ))}
+          </fieldset>
+        </>,
+        document.body
+      )}
+    </>
   );
+}
+
+// The collection as a table: the columns the owner picks, sorted by pressing a heading, and
+// what a copy is changed by pressing it. A row can stand for several copies: a change goes
+// for every one, and prices are for one of them. `placeOf(row)` says where it is, in lines.
+export default function CollectionTable({
+  gridRef, rows, places, placeOf, openId, columns, onColumns, sort, onSort, selectMode, selectedIds, onActivate, onPick, onPickAll, onEdit, onMove, onQuantity, onExport, pressHandlers, tagById,
+}) {
+  const { t } = useT();
+  const membersOf = (row) => row.member_ids || [row.entry_id];
+  const every = rows.length > 0 && selectedIds.size > 0 && rows.every(row => membersOf(row).every(id => selectedIds.has(id)));
+
+  const renderRow = (row) => {
+    const members = membersOf(row);
+    const chosen = selectedIds.size ? members.filter(id => selectedIds.has(id)).length : 0;
+    return (
+      <TableRow key={row.entry_id} row={row} place={placeOf(row)} places={places} columns={columns} t={t} tagById={tagById} open={row.entry_id === openId}
+        selected={chosen === members.length} partly={chosen > 0 && chosen < members.length}
+        onActivate={onActivate} onPick={onPick} onEdit={onEdit} onMove={onMove} onQuantity={onQuantity} pressHandlers={pressHandlers} />
+    );
+  };
 
   return (
-    <div className="glass-panel" style={{ padding: 0, overflow: 'hidden' }}>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0.4rem 0.6rem', borderBottom: '1px solid var(--border-glass)' }}>
-        <button type="button" className="btn btn-secondary btn-sm" aria-expanded={picking} onClick={() => setPicking(v => !v)}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-          <Columns3 size={13} /> {t('table.columns')}
-        </button>
+    <>
+      <div className="table-head">
+        <p>{t('table.hint')}</p>
+        <Columns columns={columns} onColumns={onColumns} />
+        {!selectMode && <button type="button" className="finder-chip" onClick={onExport} title={t('table.exportHint')}><Download size={16} aria-hidden="true" /> {t('table.export')}</button>}
       </div>
-      {picking && (
-        <div role="group" aria-label={t('table.columns')} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem 0.9rem', padding: '0.6rem 0.8rem', borderBottom: '1px solid var(--border-glass)', fontSize: '0.78rem' }}>
-          {COLUMN_KEYS.filter(k => k !== 'card').map(key => (
-            <label key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', cursor: 'pointer' }}>
-              <input type="checkbox" checked={columns.includes(key)}
-                onChange={(e) => onColumns(e.target.checked ? [...columns, key] : columns.filter(c => c !== key))} />
-              {t(COLUMNS[key].label)}
-            </label>
-          ))}
-        </div>
-      )}
-      <div style={{ overflowX: 'auto' }}>
-        <table className="collection-table" style={{ minWidth: 0, width: '100%' }}>
+      <div className="glass-panel cell-table">
+        <table>
           <thead>
             <tr>
+              <th scope="col" className="table-pick">
+                <input type="checkbox" checked={every} ref={(el) => { if (el) el.indeterminate = !every && selectedIds.size > 0; }} onChange={() => onPickAll(!every)} aria-label={t('pick.all', { count: formatCount(rows.reduce((n, row) => n + (Number(row.quantity) || 1), 0)) })} />
+              </th>
               {columns.map(key => {
                 const active = sort && sort.key === key;
                 return (
-                  <th key={key} scope="col" aria-sort={active ? (sort.dir === 'desc' ? 'descending' : 'ascending') : 'none'}
-                    style={{ textAlign: COLUMNS[key].align || 'left', whiteSpace: 'nowrap' }}>
-                    <button type="button" onClick={() => onSort(key)}
-                      style={{ background: 'none', border: 0, color: 'inherit', font: 'inherit', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.2rem', padding: 0 }}>
-                      {t(COLUMNS[key].label)}
-                      {active && (sort.dir === 'desc' ? <ArrowDown size={11} /> : <ArrowUp size={11} />)}
+                  <th key={key} scope="col" className={COLUMNS[key].align === 'right' ? 'cards-num' : undefined} aria-sort={active ? (sort.dir === 'desc' ? 'descending' : 'ascending') : 'none'}>
+                    <button type="button" onClick={() => onSort(key)}>
+                      {t(COLUMNS[key].short || COLUMNS[key].label)}
+                      {active && (sort.dir === 'desc' ? <ArrowDown size={14} aria-hidden="true" /> : <ArrowUp size={14} aria-hidden="true" />)}
                     </button>
                   </th>
                 );
               })}
             </tr>
           </thead>
-          <VirtualGrid items={rows} renderItem={renderRow} as="tbody" spacer="rows" spacerColSpan={columns.length} />
+          <VirtualGrid ref={gridRef} items={rows} renderItem={renderRow} as="tbody" spacer="rows" spacerColSpan={columns.length + 1} />
         </table>
       </div>
-    </div>
+    </>
   );
 }

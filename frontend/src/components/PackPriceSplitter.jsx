@@ -1,11 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useT } from '../utils/i18n';
+import { failureText } from '../utils/apiError';
+import { sendJson } from '../utils/request';
+import { historyUndo, undoToast } from '../utils/undo';
+import { currencySymbol, priceText } from '../utils/formatPrice';
 
 // Distribute a total price paid (a pack/deck) across a set of collection
 // entries, setting each card's per-card purchase_price. The split math lives
-// server-side in POST /api/collection/bulk (action 'purchase_split'); this is
-// just the total input + method picker shared by the collection bulk bar and
-// the scanner's recent-scans panel.
+// server-side in POST /api/collection/bulk; this is just the total input + method
+// picker.
 //
 // `sealedUnitId` + `sealedUnitPrice` are set when this is opened from an
 // opened sealed unit ("link cards from this pack"): the total is pre-filled
@@ -24,24 +27,20 @@ export default function PackPriceSplitter({ entryIds, onApplied, showToast, styl
 
   const apply = async () => {
     const amount = parseFloat(total);
-    if (!(amount >= 0)) { showToast(t('split.errNoTotal')); return; }
-    if (!entryIds.length) { showToast(t('split.errNoCards')); return; }
+    if (!(amount >= 0)) { showToast(t('split.errNoTotal'), { error: true }); return; }
+    if (!entryIds.length) { showToast(t('split.errNoCards'), { error: true }); return; }
     setBusy(true);
     try {
-      const res = await fetch('/api/collection/bulk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(sealedUnitId
-          ? { entry_ids: entryIds, action: 'link_sealed_unit', value: { unit_id: sealedUnitId, total: amount, method } }
-          : { entry_ids: entryIds, action: 'purchase_split', value: { total: amount, method } }),
-      });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast(d.error || t('split.failed')); return; }
-      showToast(d.message || t('split.applied'));
+      const { data } = await sendJson('/api/collection/bulk', 'POST', sealedUnitId
+        ? { entry_ids: entryIds, action: 'link_sealed_unit', value: { unit_id: sealedUnitId, total: amount, method } }
+        : { entry_ids: entryIds, action: 'purchase_split', value: { total: amount, method } });
+      // Not the server's message: it is English and writes a dollar sign.
+      showToast(t('split.appliedTotal', { total: priceText(amount) }),
+        undoToast(historyUndo(data), { showToast, t, onDone: () => onApplied?.() }));
       setTotal('');
       onApplied?.();
-    } catch {
-      showToast(t('split.error'));
+    } catch (err) {
+      showToast(failureText(t, err, 'split.failed'), { error: true });
     } finally {
       setBusy(false);
     }
@@ -49,13 +48,13 @@ export default function PackPriceSplitter({ entryIds, onApplied, showToast, styl
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', ...style }}>
-      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{t('split.totalPaid')} $</span>
+      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{t('split.totalPaid')} {currencySymbol()}</span>
       <input
         type="number" step="0.01" min="0" value={total}
         onChange={(e) => setTotal(e.target.value)}
         placeholder="0.00"
         onKeyDown={(e) => { if (e.key === 'Enter') apply(); }}
-        style={{ width: '5.5rem', fontSize: '0.72rem', padding: '0.3rem 0.4rem', background: 'rgba(255,255,255,0.06)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-sm)', color: 'var(--text-strong)' }}
+        style={{ width: '5.5rem', fontSize: '0.72rem', padding: '0.3rem 0.4rem', background: 'var(--surface-1)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-sm)', color: 'var(--text-strong)' }}
       />
       <select
         className="select-control" value={method} onChange={(e) => setMethod(e.target.value)}

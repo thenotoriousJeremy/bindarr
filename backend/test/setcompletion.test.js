@@ -175,6 +175,7 @@ async function testPokemon() {
   const byNum = Object.fromEntries(body.cards.map(c => [c.number, c]));
   assert.strictEqual(byNum['001'].owned, 2, 'copies under the other numbering count');
   assert.deepStrictEqual(byNum['001'].owned_printings, { Normal: 1, 'Reverse Holofoil': 1 });
+  assert.deepStrictEqual([byNum['001'].entry_ids.length, byNum['198'].entry_ids], [2, []], 'the copies, to open them');
   assert.strictEqual(byNum['002'].owned, 1);
   assert.strictEqual(byNum['003'].owned, 0, "another user's copy is not yours");
   assert.strictEqual(byNum['004'].owned, 0);
@@ -183,6 +184,8 @@ async function testPokemon() {
   assert.strictEqual(byNum['002'].wishlisted, false, "another user's wishlist is not yours");
   assert.strictEqual(byNum['004'].image_url, '', 'a card with no art is still in the set');
   assert.strictEqual(byNum['002'].tcgplayer_product_id, 490001);
+  assert.deepStrictEqual([byNum['245'].rarity, byNum['245'].incomplete], [null, true], 'a card known from the list only is not called Common');
+  assert.deepStrictEqual([byNum['002'].rarity, byNum['002'].incomplete], ['Uncommon', undefined]);
   assert.deepStrictEqual(body.summary.cards,
     { total: 6, owned: 2, missing: 4, percent: 33.3, missing_value: { EUR: 0.3 }, unpriced_missing: 3 });
   // 001 has no finish data (one entry, owned); 002 Normal owned + Reverse missing at

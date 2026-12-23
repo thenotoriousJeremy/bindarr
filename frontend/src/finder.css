@@ -1,0 +1,1334 @@
+/* The search box in the header (components/finder/), the "+ Add" menu beside it and the
+   results page (components/FindPage.jsx). Colors and corners are index.css's tokens. */
+
+/* ---------------------------------------------------------------- the box */
+
+.finder {
+  position: relative;
+  flex: 1 1 760px;
+  max-width: 760px;
+  min-width: 0;
+  margin-right: auto;
+}
+
+.finder-row-top {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.finder-box {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+  height: 44px;
+  padding: 0 0.35rem 0 0.9rem;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-glass-hover);
+  border-radius: 22px;
+  color: var(--text-secondary);
+}
+
+.finder-box:focus-within {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.finder-glass {
+  flex-shrink: 0;
+}
+
+.finder-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+}
+
+/* The box around it shows the focus. */
+.finder-input:focus,
+.finder-input:focus-visible {
+  outline: none;
+}
+
+.finder-input::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+/* A small round button: in the box, beside a card, in a sheet's head. */
+.finder-tool,
+.finder-back {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .finder-tool:hover,
+  .finder-back:hover {
+    background: var(--surface-3);
+    color: var(--text-primary);
+  }
+}
+
+.finder-hint {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 0.25rem;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: 5px;
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+/* ---------------------------------------------------------------- the panel */
+
+.finder-dim {
+  position: fixed;
+  inset: 0;
+  z-index: 890; /* under the header, which stays as it is */
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.finder-drop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+}
+
+.finder-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - var(--header-h, 70px) - 1rem);
+  overflow: hidden;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-md);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+.finder-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0.5rem 0 0.6rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.finder-note {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.finder-note > span:not(.spinner) {
+  flex: 1 1 60%;
+}
+
+.finder-note b {
+  color: var(--text-strong);
+}
+
+.finder-note svg {
+  flex-shrink: 0;
+}
+
+.finder-note--bad {
+  color: var(--accent-red);
+}
+
+.finder-spinner {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border-width: 2px;
+}
+
+.finder-link {
+  padding: 0.2rem 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.finder-link > svg {
+  vertical-align: -0.2em;
+}
+
+.finder-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.35rem 0.9rem 0.5rem;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.finder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 32px;
+  padding: 0.2rem 0.75rem;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: 16px;
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.finder-chip--hint {
+  background: none;
+  font-weight: 600;
+}
+
+.finder-chip--bad {
+  border: 1px dashed var(--accent-red);
+  color: var(--accent-red);
+}
+
+.finder-chip:is([aria-pressed="true"], .filter-chip) {
+  background: var(--surface-3);
+  border-color: var(--focus-ring);
+  box-shadow: inset 0 0 0 1px var(--focus-ring);
+}
+
+@media (hover: hover) {
+  .finder-chip:hover {
+    background: var(--surface-3);
+  }
+}
+
+.finder-examples code {
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+}
+
+.finder-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0.9rem 0.25rem;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.finder-group--first .finder-head {
+  padding-top: 0.35rem;
+}
+
+.finder-head b {
+  color: var(--text-strong);
+}
+
+.finder-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 60px;
+  padding: 0.35rem 0.9rem;
+  cursor: pointer;
+}
+
+.finder-row[aria-selected="true"] {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+.finder-row.is-current {
+  background: var(--surface-3);
+}
+
+@media (hover: hover) {
+  .finder-row:hover {
+    background: var(--surface-2);
+  }
+}
+
+.finder-what {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.finder-pic {
+  flex-shrink: 0;
+  width: 34px;
+  height: 47px;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
+.finder-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--text-secondary);
+}
+
+.finder-lines {
+  min-width: 0;
+}
+
+.finder-name {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.finder-name b {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.finder-about {
+  display: flex;
+  gap: 0 0.8rem;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.finder-about > span,
+.finder-set {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.finder-facts {
+  display: flex;
+}
+
+.finder-set + span {
+  flex-shrink: 0;
+}
+
+.finder-set + span::before {
+  content: '\00a0· ';
+}
+
+.finder-place svg {
+  vertical-align: -2px;
+}
+
+.finder-want {
+  flex-shrink: 0;
+  color: var(--accent-red);
+}
+
+.finder-price,
+.finder-right {
+  flex-shrink: 0;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.finder-price {
+  font-weight: 700;
+}
+
+.finder-right {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.finder-act {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 90px;
+}
+
+/* A name's printings beside the names (Magic). */
+.finder-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+}
+
+.finder-names {
+  border-right: 1px solid var(--border-glass);
+}
+
+.finder-printings-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.9rem;
+}
+
+.finder-printings-head h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.finder-printings-head select,
+.find-sort select {
+  max-width: 11rem;
+  height: 34px;
+  padding: 0 0.5rem;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.finder-row--printing {
+  min-height: 50px;
+}
+
+.finder-row--printing .finder-pic {
+  width: 27px;
+  height: 38px;
+}
+
+.finder-row--printing .finder-name {
+  font-size: 0.92rem;
+}
+
+.finder-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.5rem 0.9rem;
+}
+
+.finder-none {
+  padding: 1.25rem 0.9rem 0.75rem;
+}
+
+.finder-none h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.finder-none p {
+  margin: 0 0 1rem;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.finder-keys,
+.finder-said {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  min-height: 44px;
+  padding: 0.5rem 0.9rem;
+  border-top: 1px solid var(--border-glass);
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.finder-keys p {
+  margin: 0;
+}
+
+.finder-keys b {
+  color: var(--text-primary);
+}
+
+.finder-keys kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 0 0.35rem;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: 5px;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.78rem;
+  line-height: 20px;
+  text-align: center;
+}
+
+.finder-said {
+  gap: 0.75rem;
+  background: var(--text-primary);
+  color: var(--bg-primary);
+  font-weight: 600;
+}
+
+.finder-said > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.finder-said svg {
+  flex-shrink: 0;
+}
+
+.finder-said button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 32px;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- how many */
+
+.count-stepper,
+.count-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: 16px;
+  color: var(--text-primary);
+}
+
+.count-stepper {
+  background: var(--surface-3);
+}
+
+.count-stepper button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.count-stepper button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.count-stepper b,
+.count-only {
+  min-width: 1.5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.count-only {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.count-add {
+  gap: 0.35rem;
+  padding: 0 0.85rem;
+  background: none;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .count-add:hover,
+  .count-stepper button:hover:not(:disabled) {
+    background: var(--surface-3);
+  }
+}
+
+/* ---------------------------------------------------------------- "+ Add" */
+
+.add-menu-button {
+  flex-shrink: 0;
+  height: 44px;
+  padding: 0 1.1rem;
+  border-radius: 22px;
+}
+
+.add-menu {
+  width: 320px;
+}
+
+.add-way {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.add-way:hover,
+.add-way:focus-visible {
+  background: var(--surface-2);
+}
+
+.add-way-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+}
+
+.add-way b,
+.add-way small {
+  display: block;
+}
+
+.add-way b {
+  font-weight: 600;
+}
+
+.add-way small {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.add-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: min(100%, 420px);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 1rem;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-md);
+}
+
+.add-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 0.35rem 0.35rem;
+}
+
+.add-sheet-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.add-sheet .add-way-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--surface-3);
+}
+
+/* ---------------------------------------------------------------- the results page */
+
+.find-page {
+  display: flex;
+  align-items: flex-start;
+  gap: 2rem;
+}
+
+.find-main {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Its scrollbar shows while it is pointed at or has the focus. */
+.find-side {
+  position: sticky;
+  top: calc(var(--header-h, 0px) + 1rem);
+  flex: 0 0 224px;
+  max-height: calc(100vh - var(--header-h, 0px) - 2rem);
+  padding-right: 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.find-side:hover,
+.find-side:focus-within {
+  scrollbar-color: var(--border-glass-hover) transparent;
+}
+
+.find-empty {
+  padding: 3rem 1rem;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.find-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.find-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 0.9rem;
+  min-width: 0;
+}
+
+.find-title h2 {
+  margin: 0;
+  font-size: 1.6rem;
+  overflow-wrap: anywhere;
+}
+
+.find-title p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.find-tools,
+.find-sort,
+.find-views {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.find-tools {
+  gap: 0.75rem;
+}
+
+.find-sort {
+  color: var(--text-secondary);
+}
+
+.find-views [aria-pressed="true"] {
+  background: var(--surface-3);
+  border-color: var(--focus-ring);
+  color: var(--text-primary);
+}
+
+.find-where {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 0 1rem;
+}
+
+.find-where > div {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.find-where b {
+  font-weight: 600;
+}
+
+.find-main > .finder-note,
+.find-main > .finder-chips,
+.find-main > .finder-none {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.find-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.find-results--pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 1rem;
+}
+
+.find-tile {
+  display: flex;
+  flex-direction: column;
+  padding: 0.6rem;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-md);
+}
+
+.find-tile-open {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.find-tile-open img {
+  background: var(--surface-1);
+  width: 100%;
+  aspect-ratio: 0.718;
+  margin-bottom: 0.45rem;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.find-tile-open > b {
+  width: 100%;
+  overflow: hidden;
+  font-size: 0.95rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.find-tile-about {
+  color: var(--text-secondary);
+}
+
+.find-tile-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  margin-top: auto;
+  color: var(--text-secondary);
+}
+
+.find-tile-line b {
+  color: var(--text-primary);
+}
+
+.find-tile-act {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  min-height: 36px;
+  margin-top: 0.45rem;
+}
+
+.find-tile-act .count-add {
+  flex: 1;
+}
+
+/* Picking cards: what a press chose. */
+.find-tile.is-picked {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 1px var(--focus-ring);
+}
+
+.find-pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  margin-left: auto;
+  border: 2px solid var(--border-glass-hover);
+  border-radius: 50%;
+}
+
+.find-pick.is-on {
+  border-color: var(--accent-blue);
+  background: var(--accent-blue);
+  color: var(--on-blue);
+}
+
+.wish-heart-plain {
+  margin-left: auto;
+}
+
+.wish-heart-plain.on {
+  color: var(--accent-red);
+}
+
+.find-line {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border-glass);
+}
+
+.find-line-open {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.find-line .wish-heart-plain {
+  margin-left: 0;
+}
+
+.find-table {
+  overflow-x: auto;
+}
+
+.find-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.find-table th,
+.find-table td {
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--border-glass);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.find-table th {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.find-table .find-number,
+.find-table th:nth-child(6) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.find-table-act {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* The place of a card still being asked for. Not drawn at once: most answers are in
+   before it would be seen. */
+.find-blank {
+  min-height: 60px;
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  animation: find-blank 0.3s 0.25s backwards;
+}
+
+.find-results--pictures .find-blank {
+  aspect-ratio: 0.55;
+}
+
+@keyframes find-blank {
+  from { opacity: 0; }
+}
+
+.find-more {
+  display: flex;
+  margin: 1.5rem auto 0;
+}
+
+.find-choices {
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0.9rem;
+  border: 0;
+}
+
+.find-choices + .find-choices {
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border-glass);
+}
+
+.find-choices legend,
+.find-choices summary {
+  float: left;
+  width: 100%;
+  margin-bottom: 0.35rem;
+  color: var(--text-strong);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: default;
+}
+
+.find-choices summary {
+  float: none;
+  cursor: pointer;
+}
+
+.find-choices p {
+  margin: 0 0 0.35rem;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.find-choices .finder-chips {
+  padding: 0;
+}
+
+.find-choices > .finder-link {
+  clear: both;
+}
+
+.find-choice {
+  clear: both;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 32px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.find-choice input {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1.5px solid var(--text-secondary);
+  border-radius: 4px;
+  background: var(--input-bg);
+  cursor: pointer;
+}
+
+.find-choice input:checked {
+  border-color: var(--accent-blue);
+  background: var(--accent-blue);
+}
+
+.find-choice input:checked::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: #fff;
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%);
+}
+
+@media (forced-colors: active) {
+  .find-choice input {
+    appearance: auto;
+  }
+}
+
+.find-choice > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+
+.find-choice-n {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The same as a sheet, on anything narrower: what it is called and the way to the
+   results stay in sight. */
+.find-sheet {
+  gap: 0.5rem;
+  overflow: hidden;
+}
+
+.find-sheet-body {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -1rem;
+  padding: 0 1rem;
+  overflow-y: auto;
+}
+
+.find-sheet .find-tools {
+  justify-content: space-between;
+}
+
+.find-sheet .find-tools + .find-choices {
+  margin-top: 0.75rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border-glass);
+}
+
+.find-sheet > .btn {
+  flex-shrink: 0;
+  min-height: 44px;
+}
+
+/* ---------------------------------------------------------------- phones */
+
+/* Between a phone and a full window the box is too narrow for a card's line: the panel
+   is as wide as the page instead (the header is what it is placed in). */
+@media (min-width: 769px) and (max-width: 1100px) {
+  .app-header--main .finder {
+    position: static;
+  }
+
+  .app-header--main .finder-drop {
+    top: calc(100% - 6px);
+    left: 2rem;
+    right: 2rem;
+  }
+
+  .finder-hint {
+    display: none;
+  }
+}
+
+/* Keys are for those who have some. */
+@media (hover: none) {
+  .finder-hint,
+  .finder-keys {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Open, the box fills the screen, over the header and the tab bar and under any
+     dialog. The page behind it stays where it is. */
+  .app-header.finder-open {
+    z-index: 1040;
+  }
+
+  body:has(.finder-open) {
+    overflow: hidden;
+  }
+
+  .finder.is-open {
+    position: fixed;
+    inset: var(--seen-top, 0) 0 auto;
+    height: var(--seen-h, 100%);
+    display: flex;
+    flex-direction: column;
+    max-width: none;
+    background: var(--bg-secondary);
+    padding:
+      calc(0.5rem + max(env(safe-area-inset-top, 0px), var(--sat, 0px)))
+      max(env(safe-area-inset-right, 0px), var(--sar, 0px))
+      0
+      max(env(safe-area-inset-left, 0px), var(--sal, 0px));
+  }
+
+  .finder.is-open .finder-row-top {
+    padding: 0 0.75rem 0.5rem 0.35rem;
+    border-bottom: 1px solid var(--border-glass);
+  }
+
+  .finder-back,
+  .finder-box .finder-tool {
+    width: 40px;
+    height: 40px;
+  }
+
+  .finder-drop {
+    position: static;
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+
+  .finder-panel {
+    flex: 1;
+    min-width: 0;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .finder-scroll {
+    padding-bottom: calc(1rem + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px)));
+  }
+
+  .finder-said {
+    padding-bottom: calc(0.5rem + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px)));
+  }
+
+  /* One row, scrolled sideways. */
+  .finder-hints {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .finder-hints .finder-chip {
+    flex-shrink: 0;
+  }
+
+  .finder-chip {
+    min-height: 40px;
+    border-radius: 20px;
+  }
+
+  .finder-link {
+    min-height: 40px;
+  }
+
+  .finder-row {
+    min-height: 68px;
+  }
+
+  .finder-pic {
+    width: 37px;
+    height: 52px;
+  }
+
+  /* Where a copy is gets a line of its own, and the set and the price make room. */
+  .finder-row--own .finder-about,
+  .find-line .finder-about {
+    flex-direction: column;
+  }
+
+  .finder-row--own .finder-set,
+  .finder-row--own .finder-price {
+    display: none;
+  }
+
+  .finder-row--own .finder-set + span::before {
+    content: none;
+  }
+
+  .finder-act {
+    min-width: 0;
+  }
+
+  .count-stepper,
+  .count-add {
+    height: 40px;
+    border-radius: 20px;
+  }
+
+  .count-stepper button {
+    width: 40px;
+  }
+
+  .finder-row .count-add,
+  .find-line .count-add {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .finder-row .count-add span,
+  .find-line .count-add span {
+    display: none;
+  }
+
+  .add-menu-button {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .add-menu-button span {
+    display: none;
+  }
+
+  .add-way {
+    min-height: 60px;
+    padding: 0.35rem;
+  }
+
+  /* The box above says what these are results of, and the chips how many. Read aloud,
+     the page keeps its heading. */
+  .find-head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .find-where {
+    padding: 0 0 0.75rem;
+  }
+
+  .find-where > div {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .find-where .finder-chip {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .find-results--pictures {
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 0.75rem;
+  }
+
+  .find-choice {
+    min-height: 44px;
+  }
+}

@@ -1,5 +1,5 @@
-// The card popup's button that fetches a copy's value from its owner's price
-// service (CardInspectorModal, POST /api/collection/:id/market-value/fetch), and
+// The button that fetches a copy's value from its owner's price service
+// (card/CopyForm, POST /api/collection/:id/market-value/fetch), and
 // how a value fetched that way names where it came from. Pure, so node:test can
 // hold the rules.
 import { GRADED_PRICE_PROVIDERS, gradedPriceProviderInfo, readGradedPriceProvider } from '../../../shared/gradedPriceProviders.mjs';
@@ -31,6 +31,13 @@ export function valueFetchKind({ grader, savedGrader, game, tcgplayerProductId, 
   if (!provider.pricesRaw || !user?.[`has_${provider.keyField}`]) return null;
   if (!hasFeature(game, 'gradedPrices') || !tcgplayerProductId) return null;
   return 'sold';
+}
+
+// Whether a slab's value can be fetched with nothing more to set up: it has a grade, there
+// are prices for slabs of its game, and the key of the owner's service is saved.
+export function canPriceSlab({ grader, grade, game } = {}, user = null) {
+  const { keyField } = GRADED_PRICE_PROVIDERS[readGradedPriceProvider(user?.graded_price_provider)];
+  return isSlab(grader) && grade != null && hasFeature(game, 'gradedPrices') && !!user?.[`has_${keyField}`];
 }
 
 // A fetched value's source as people know it: the service's name and site for

@@ -27,7 +27,7 @@ export default function DeckExportDialog({ activeDeck, deckRules, exportFormat, 
     const text = handleExportDeckText();
     navigator.clipboard.writeText(text)
       .then(() => showToast(t('deck.copied')))
-      .catch(() => showToast(t('deck.errCopy')));
+      .catch(() => showToast(t('deck.errCopy'), { error: true }));
   };
 
   // Open TCGplayer Mass Entry with the buylist already filled in (its `c` link
@@ -46,7 +46,7 @@ export default function DeckExportDialog({ activeDeck, deckRules, exportFormat, 
 
   return (
     <Modal onClose={() => setShowExportModal(false)} label={t('deck.exportTitle')} closeOnBackdrop={false}
-      className="glass-panel" style={{ maxWidth: '500px', width: '100%', maxHeight: '90vh', overflowY: 'auto', overscrollBehavior: 'contain', padding: '1.75rem', position: 'relative' }}>
+      className="glass-panel deck-dialog" style={{ maxWidth: '500px', width: '100%', maxHeight: '90vh', overflowY: 'auto', overscrollBehavior: 'contain', padding: '1.75rem', position: 'relative' }}>
         <button className="btn btn-secondary btn-icon-only" onClick={() => setShowExportModal(false)} aria-label={t('common.close')} style={{ position: 'absolute', top: '1rem', right: '1rem', borderRadius: '50%' }}>
           <X size={16} />
         </button>

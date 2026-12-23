@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { installBrowserGlobals, startRenderer } from './renderHarness.js';
 
 installBrowserGlobals();
+let setTabParam;
 
 const noop = () => {};
 // A copy as an older server could still hand over: on the collection's old wishlist.
@@ -23,35 +24,25 @@ let renderer;
 const load = (path) => renderer.load(path);
 const render = (Component, props) => renderer.render(Component, props);
 
-before(async () => { renderer = await startRenderer(); });
+before(async () => { renderer = await startRenderer(); ({ setTabParam } = await load('/src/utils/router.js')); });
 after(async () => { await renderer?.close(); });
 
-test('the card popup has no wishlist-copy state: no badge, no "Obtained", the location always shown', async () => {
-  const { default: CardInspectorModal } = await load('/src/components/CardInspectorModal.jsx');
-  const html = render(CardInspectorModal, { card: OLD_WISHLIST_ROW, onClose: noop, showToast: noop, onViewStorage: noop });
+test('the card panel has no wishlist-copy state: no badge, no "Obtained", the location always shown', async () => {
+  const { default: CardPanel } = await load('/src/components/card/CardPanel.jsx');
+  const html = render(CardPanel, { card: { ...OLD_WISHLIST_ROW, copies: [OLD_WISHLIST_ROW] }, onClose: noop, showToast: noop, onViewStorage: noop });
   assert.doesNotMatch(html, /Wishlist Item/i);
   assert.doesNotMatch(html, />Obtained</);
-  assert.match(html, /Location:/, 'where the copy is, like any other copy');
-  assert.match(html, /aria-pressed="false"[^>]*>.*Want/s, 'the one way to want a card is the heart');
+  assert.match(html, /Not put away/, 'where the copy is, like any other copy');
 });
 
-test("the scanner's recent strip adds the selection to the Wishlist instead of moving it there", async () => {
-  const { default: RecentScans } = await load('/src/components/scanner/RecentScans.jsx');
-  const html = render(RecentScans, {
-    recentSelect: { selectMode: true, selectedIds: new Set([7]), runBulk: noop, exitSelectMode: noop, pressHandlers: () => ({}) },
-    recentScans: [{ ...OLD_WISHLIST_ROW, list_type: 'collection' }],
-    setRecentScans: noop,
-    activateRecent: noop,
-    showToast: noop,
-  });
-  assert.match(html, /Add to Wishlist/);
-  assert.doesNotMatch(html, /Move to Wishlist/);
-});
-
-test('the Wishlist tab and a list both start on their own read, and the hint names the heart', async () => {
-  const { default: WishlistTab } = await load('/src/components/WishlistTab.jsx');
-  assert.match(render(WishlistTab, { showToast: noop }), /class="spinner"/);
-  const { default: ListDetail, WishlistStartHint } = await load('/src/components/ListDetail.jsx');
-  assert.match(render(ListDetail, { listId: 3, showToast: noop }), /class="spinner"/);
-  assert.match(render(WishlistStartHint, {}), /Tap the heart on any card/);
+test('the wishlist and a list both start on their own read, and the hint names the heart', async () => {
+  const { default: CardsPage } = await load('/src/components/cards/CardsPage.jsx');
+  setTabParam('collection', 'wishlist');
+  const page = render(CardsPage, { active: true, nav: {}, showToast: noop });
+  setTabParam('collection', null);
+  assert.match(page, /Wishlist/);
+  assert.match(page, /class="spinner"/);
+  const { default: ListPage, WishlistStartHint } = await load('/src/components/cards/ListPage.jsx');
+  assert.match(render(ListPage, { listId: 3, showToast: noop }), /class="spinner"/);
+  assert.match(render(WishlistStartHint, {}), /Press the heart on any card/);
 });

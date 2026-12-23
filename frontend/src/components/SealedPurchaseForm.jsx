@@ -1,5 +1,12 @@
 import { useState } from 'react';
 import { useT } from '../utils/i18n';
+import { localInputValue } from '../utils/addedAt';
+import { useFx } from '../utils/useFx';
+import { currencySymbol } from '../utils/formatPrice';
+import { failureText } from '../utils/apiError';
+import { sendJson } from '../utils/request';
+import { useOneGame } from '../utils/currentGame';
+import GameChips from './GameChips';
 import SealedCatalogPicker from './SealedCatalogPicker';
 import SealedTemplateEditor from './SealedTemplateEditor';
 
@@ -9,13 +16,14 @@ import SealedTemplateEditor from './SealedTemplateEditor';
 export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToast }) {
   const { t } = useT();
   const editing = !!initial?.id;
-  const [game, setGame] = useState(initial?.game || 'pokemon');
+  const [newGame, pickGame] = useOneGame('prices');
+  const game = initial?.game || newGame;
   const [product, setProduct] = useState(initial ? {
     product_id: initial.product_id, name: initial.product_name,
     group_name: initial.set_name, sealed_type: initial.sealed_type, image_url: initial.image_url,
   } : null);
   const [store, setStore] = useState(initial?.store || '');
-  const [purchaseDate, setPurchaseDate] = useState(initial?.purchase_date || new Date().toISOString().slice(0, 10));
+  const [purchaseDate, setPurchaseDate] = useState(initial?.purchase_date || localInputValue(new Date()).slice(0, 10));
   const [quantity, setQuantity] = useState(initial?.quantity || 1);
   const [unitPrice, setUnitPrice] = useState(initial?.unit_price ?? '');
   const [marketValue, setMarketValue] = useState(initial?.market_value ?? '');
@@ -24,9 +32,18 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
   const [availableToAll, setAvailableToAll] = useState(Boolean(initial?.available_to_all));
   const [contentsNote, setContentsNote] = useState(initial?.contents_note || '');
   const [busy, setBusy] = useState(false);
+  const { currency, show } = useFx();
+  // A value fetched from TCGplayer is in dollars. Until it is typed over (and so
+  // becomes the person's own, in their currency) the box shows it converted, or
+  // nothing when there is no rate: never a dollar figure beside another sign.
+  const catalogValue = !marketValueChanged && initial?.market_value != null && initial.market_value_source === 'tcgcsv'
+    ? show(initial.market_value, 'USD')
+    : null;
+  const shownMarketValue = !catalogValue ? marketValue : catalogValue.currency === currency ? catalogValue.amount : '';
+  const symbol = <span aria-hidden="true" style={{ color: 'var(--text-secondary)' }}>{currencySymbol(currency)}</span>;
 
   const save = async () => {
-    if (!editing && !product?.name) { showToast?.(t('sealed.errNoProduct')); return; }
+    if (!editing && !product?.name) { showToast?.(t('sealed.errNoProduct'), { error: true }); return; }
     setBusy(true);
     try {
       const body = editing
@@ -46,17 +63,13 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
           available_to_all: availableToAll,
         };
       if (editing && !marketValueChanged) delete body.market_value;
-      const res = await fetch(editing ? `/api/sealed/purchases/${initial.id}` : '/api/sealed/purchases', {
-        method: editing ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast?.(data.error || t('sealed.errSave')); return; }
+      const { data } = editing
+        ? await sendJson(`/api/sealed/purchases/${initial.id}`, 'PUT', body)
+        : await sendJson('/api/sealed/purchases', 'POST', body);
       showToast?.(t(editing ? 'sealed.updated' : 'sealed.added'));
       onSaved?.(data.purchase);
-    } catch {
-      showToast?.(t('sealed.errSave'));
+    } catch (err) {
+      showToast?.(failureText(t, err, 'sealed.errSave'), { error: true });
     } finally {
       setBusy(false);
     }
@@ -64,9 +77,11 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
 
   return (
     <div className="glass-panel" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-      {!editing && (
-        <SealedCatalogPicker game={game} onGameChange={setGame} onPick={setProduct} />
+      {/* A product found is of the game it was found in; a name typed in is of any. */}
+      {!editing && pickGame && (
+        <GameChips feature="prices" value={game} onChange={(value) => { pickGame(value); setProduct(chosen => (chosen?.product_id ? null : chosen)); }} />
       )}
+      {!editing && <SealedCatalogPicker game={game} onPick={setProduct} />}
       {editing && <div style={{ fontWeight: 600, color: 'var(--text-strong)' }}>{initial.product_name}</div>}
       {!editing && product && (
         <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
@@ -96,12 +111,21 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
         </div>
         <div className="form-group">
           <label>{t('sealed.unitPrice')}</label>
-          <input type="number" step="0.01" min="0" className="input-control" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} placeholder="0.00" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            {symbol}
+            <input type="number" step="0.01" min="0" className="input-control" style={{ minWidth: 0 }} value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} placeholder="0.00" />
+          </div>
         </div>
         <div className="form-group">
           <label>{t('sealed.marketValuePerUnit')}</label>
-          <input type="number" step="0.01" min="0" className="input-control" value={marketValue}
-            onChange={(e) => { setMarketValue(e.target.value); setMarketValueChanged(true); }} placeholder="0.00" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            {symbol}
+            <input type="number" step="0.01" min="0" className="input-control" style={{ minWidth: 0 }} value={shownMarketValue}
+              onChange={(e) => { setMarketValue(e.target.value); setMarketValueChanged(true); }} placeholder="0.00" />
+          </div>
+          {catalogValue && (
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('sealed.valueFromCatalog', { price: catalogValue.text })}</div>
+          )}
         </div>
       </div>
       <div className="form-group">

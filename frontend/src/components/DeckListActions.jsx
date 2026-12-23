@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ListChecks, PackagePlus, X } from 'lucide-react';
 import Modal from './Modal';
+import { takesGame } from '../utils/games';
 import { useT } from '../utils/i18n';
 
 // Two deck-level actions that live beside the deck builder rather than in it:
@@ -30,13 +31,13 @@ export default function DeckListActions({ deck, showToast, onCollectionChanged }
     try {
       const res = await fetch(`/api/decks/${deck.id}/missing-list`, { method: 'POST' });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast(data.error || t('lists.errMissing')); return; }
+      if (!res.ok) { showToast(data.error || t('lists.errMissing'), { error: true }); return; }
       showToast(data.copies > 0
         ? t('lists.missingBuilt', { count: data.copies })
         : t('lists.missingNone'));
     } catch (err) {
       console.error(err);
-      showToast(t('lists.errMissing'));
+      showToast(t('lists.errMissing'), { error: true });
     } finally {
       setBusy(false);
     }
@@ -51,13 +52,13 @@ export default function DeckListActions({ deck, showToast, onCollectionChanged }
         body: JSON.stringify({ location_id: locationId ? parseInt(locationId, 10) : null }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast(data.error || t('lists.errCollect')); return; }
+      if (!res.ok) { showToast(data.error || t('lists.errCollect'), { error: true }); return; }
       showToast(t('lists.collected', { count: data.copies }));
       setCollectOpen(false);
       onCollectionChanged && onCollectionChanged();
     } catch (err) {
       console.error(err);
-      showToast(t('lists.errCollect'));
+      showToast(t('lists.errCollect'), { error: true });
     } finally {
       setBusy(false);
     }
@@ -86,7 +87,7 @@ export default function DeckListActions({ deck, showToast, onCollectionChanged }
               {t('inspector.storageContainer')}
               <select className="select-control" value={locationId} onChange={(e) => setLocationId(e.target.value)}>
                 <option value="">{t('bulk.unassignedPile')}</option>
-                {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+                {locations.filter(l => takesGame(l, deck.game)).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
             </label>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>

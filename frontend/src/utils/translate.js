@@ -50,6 +50,19 @@ let activeLocale = 'en';
 export const getActiveLocale = () => activeLocale;
 export const setActiveLocale = (locale) => { activeLocale = locale || 'en'; };
 
+// A count that stands by itself, in the reader's own notation. Inside a text, t()
+// formats the numbers it is given.
+export const formatCount = (n) => new Intl.NumberFormat(activeLocale).format(n);
+
+// Names joined the way the interface language lists them ("A, B and C").
+export function joinNames(names) {
+  try {
+    return new Intl.ListFormat(activeLocale, { style: 'long', type: 'conjunction' }).format(names);
+  } catch {
+    return names.join(', ');
+  }
+}
+
 // First of the browser's preferred languages we actually ship. The full tag wins
 // over the bare language, so a pt-BR reader gets pt-BR.json when it exists and
 // pt.json when it does not.

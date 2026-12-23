@@ -27,5 +27,20 @@ scryfallApi.client.defaults.adapter = async (config) => {
   ]);
   assert.strictEqual(sent.length, 1, 'one printing is asked for once');
   assert.deepStrictEqual(pairs.map(p => p.row.printing).sort(), ['Holofoil', 'Normal']);
+
+  // A card with two names is known by its front one there, and answered with both.
+  const real = ['Fire // Ice', 'Delver of Secrets // Insectile Aberration', 'Bind', 'Sol Ring'];
+  scryfallApi.client.defaults.adapter = async (config) => {
+    sent = JSON.parse(config.data).identifiers;
+    const find = ({ name }) => real.find(n => n === name) || (name.includes(' // ') ? null : real.find(n => n.startsWith(`${name} // `)));
+    const data = sent.map(find).filter(Boolean).map((name, i) => ({ id: `00000000-0000-0000-0000-00000000000${i}`, name, set: 'abc', collector_number: String(i), set_name: 'ABC', prices: {}, image_uris: {} }));
+    return { status: 200, statusText: 'OK', headers: {}, config, data: { object: 'list', data, not_found: [] } };
+  };
+  const named = await scryfallApi.bulkFetchByIdentifier([
+    { name: 'Fire // Ice', row: 1 }, { name: 'fire', row: 2 }, { name: 'Delver of Secrets // Insectile Aberration', row: 3 },
+    { name: 'Bind // Liberate', row: 4 }, { name: 'Bind', row: 5 }, { name: 'Sol Ring', row: 6 },
+  ]);
+  assert.deepStrictEqual(sent.map(i => i.name), ['Fire', 'Delver of Secrets', 'Bind', 'Sol Ring']);
+  assert.deepStrictEqual(named.pairs.map(p => [p.row.row, p.card.name]).sort((a, b) => a[0] - b[0]).map(p => p[0]), [1, 2, 3, 5, 6], 'Bind is not Bind // Liberate');
   console.log('scryfallbulkpairs.test.js OK');
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -261,7 +261,7 @@ async function main() {
   events.length = 0;
   res = await call('PUT', `/sealed/units/${brokenUnit.id}/open`, alice, { opened: true });
   assert.strictEqual(res.status, 404, `an unresolvable recipe card must fail the open, got ${res.status}`);
-  assert.deepStrictEqual(Object.keys(await res.json()), ['error']);
+  assert.deepStrictEqual(await res.json(), { error: 'Card ID not-cached-anywhere not found.', code: 'card_not_found' });
   assert.ok(!events.some(e => e.kind === 'BEGIN'), 'a failed resolve must not even start the transaction');
   assert.strictEqual((await db.get(`SELECT opened_at FROM sealed_units WHERE id = ?`, [brokenUnit.id])).opened_at, null);
   assert.strictEqual((await db.get(`SELECT COUNT(*) n FROM sealed_purchases WHERE source_unit_id = ?`, [brokenUnit.id])).n, 0);

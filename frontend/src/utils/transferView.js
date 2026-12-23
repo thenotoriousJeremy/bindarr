@@ -79,7 +79,7 @@ export function cardLocationLabel(item, t) {
 }
 
 // The pickers' filters before anything is chosen.
-export const DEFAULT_PICKER_FILTERS = Object.freeze({ query: '', game: '', type: 'all', location: '', sort: 'name-asc' });
+export const DEFAULT_PICKER_FILTERS = Object.freeze({ query: '', type: 'all', location: '', sort: 'name-asc' });
 
 // The location filter's choices: each place one of your cards is kept.
 export function locationOptions(cards, t) {
@@ -145,6 +145,9 @@ export function counterOfferedItems(transfer, me) {
       grade: snapshot.grade,
       sealed_type: snapshot.sealed_type,
       origin_product_name: snapshot.origin_product_name,
+      market_value: snapshot.market_value,
+      market_value_source: snapshot.market_value_source,
+      ...(type === 'card' ? { value: item.value, value_currency: item.value_currency } : {}),
       explicit: true,
     });
   }
@@ -168,22 +171,31 @@ export function requestOptions(marked, counterItems = []) {
   });
 }
 
+// What the search box looks through, built once per item: with 20,000 cards it
+// is read on every key press.
+const searchTexts = new WeakMap();
+function searchText(item) {
+  let text = searchTexts.get(item);
+  if (text === undefined) {
+    text = [
+      item.name,
+      item.printed_name,
+      item.product_name,
+      item.set_name,
+      item.number,
+      item.sealed_type,
+      item.origin_product_name,
+    ].filter(Boolean).join(' ').toLowerCase();
+    searchTexts.set(item, text);
+  }
+  return text;
+}
+
 export function matchesItemFilters(item, filters) {
   if (filters.type !== 'all' && item.type !== filters.type) return false;
-  if (filters.game && String(item.game || '').toLowerCase() !== filters.game) return false;
   if (filters.location && (item.type !== 'card' || locationFilterKey(item) !== filters.location)) return false;
   const query = String(filters.query || '').trim().toLowerCase();
-  if (!query) return true;
-  const haystack = [
-    item.name,
-    item.printed_name,
-    item.product_name,
-    item.set_name,
-    item.number,
-    item.sealed_type,
-    item.origin_product_name,
-  ].filter(Boolean).join(' ').toLowerCase();
-  return haystack.includes(query);
+  return !query || searchText(item).includes(query);
 }
 
 // ----------------------------------------------------------------- composer
@@ -270,3 +282,12 @@ export function receivedFromText(t, row, { outside = false } = {}) {
 // Whichever of the two a sealed purchase or unit carries: GET
 // /api/sealed/purchases and /units send both sets of fields, null when unused.
 export const provenanceText = (t, row) => receivedFromText(t, row) || receivedFromText(t, row, { outside: true });
+
+// A warning that accepting may leave a checked-out deck short: rebuilt from its
+// numbers, so it reads in the interface language.
+export function deckWarningText(t, warning) {
+  if (warning.copies_short != null && warning.card_name) {
+    return t('transfer.deckShort', { count: Number(warning.copies_short), card: warning.card_name });
+  }
+  return warning.message || '';
+}

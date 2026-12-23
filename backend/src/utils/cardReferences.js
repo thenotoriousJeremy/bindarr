@@ -11,11 +11,57 @@
 // later counts without anyone remembering to list it here. A failed read throws
 // rather than counting as "nothing refers to it": that would delete a card someone
 // owns.
+//
+// Some references sit under another name or inside JSON (a trade's snapshot of a
+// card, a copy's history). Those cannot be found from the database, so they are
+// listed below, and test/cardreferences.test.js fails for a new column that might
+// name a card and is in none of the lists.
 'use strict';
 
 const db = require('../db');
 
-const DESCRIBING_ROWS = ['price_history', 'tcgplayer_product', 'notification_price_state'];
+const DESCRIBING_ROWS = ['price_history', 'tcgplayer_product', 'notification_price_state', 'custom_cards'];
+
+// Columns holding a card id, and columns holding JSON with card ids somewhere in it.
+const CARD_ID_COLUMNS = {
+  collection: ['card_id'],
+  collection_trash: ['card_id'],
+  collection_events: ['card_id'],
+  deck_cards: ['card_id'],
+  deck_allocations: ['card_id'],
+  card_list_items: ['card_id'],
+  sealed_template_components: ['card_id'],
+  historical_trade_items: ['card_id'],
+  compartment_assignments: ['filter_value'],
+  // Only for a backup: taking a card back from the live database takes its price
+  // alert state with it (DESCRIBING_ROWS).
+  notification_price_state: ['card_id'],
+  // The card-id migration's journal, which its undo reads.
+  pokemon_id_migration_log: ['old_id', 'new_id'],
+  pokemon_id_migration_undo: ['old_id', 'new_id', 'ref'],
+};
+const CARD_JSON_COLUMNS = {
+  collection_trash: ['row_json', 'links_json'],
+  trash_items: ['rows_json'],
+  collection_events: ['changes'],
+  user_transfer_items: ['item_snapshot'],
+  historical_trade_items: ['item_snapshot'],
+  external_transaction_items: ['item_snapshot'],
+  pokemon_id_migration_undo: ['data'],
+  compartments: ['rule_config'],
+  locations: ['rule_config', 'fixed_slots'],
+  saved_views: ['config'],
+};
+// Columns that name cards, or look as if they might, and hold nothing of a user's:
+// what only describes a card, caches that are fetched again, and what a client was once told.
+const NOT_REFERENCES = {
+  price_history: ['card_id'],
+  tcgplayer_product: ['card_id'],
+  custom_cards: ['card_id'],
+  set_listings: ['card_ids'],
+  tcgcsv_cache: ['results_json'],
+  sent_changes: ['answer_json'],
+};
 const quoteName = (name) => `"${String(name).replace(/"/g, '""')}"`;
 // Bound parameters per statement: under the 999 older SQLite allows.
 const CHUNK = 400;
@@ -31,6 +77,29 @@ async function referencingTables() {
   return out;
 }
 
+// Every [table, column] that may name a card, as { plain, json }: the lists above,
+// plus any card_id column or foreign key to card_cache they miss, so that a table
+// nobody listed still keeps its cards. `query` runs SQL on the database to read.
+async function referenceColumns(query) {
+  const plain = [];
+  const json = [];
+  const tables = await query(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'card_cache' AND name NOT LIKE 'card\\_name%' ESCAPE '\\'`);
+  for (const { name } of tables) {
+    const columns = (await query(`PRAGMA table_info(${quoteName(name)})`)).map(c => c.name);
+    const foreign = (await query(`PRAGMA foreign_key_list(${quoteName(name)})`)).filter(f => f.table === 'card_cache').map(f => f.from);
+    for (const column of columns) {
+      if ((CARD_JSON_COLUMNS[name] || []).includes(column)) json.push([name, column]);
+      else if ((CARD_ID_COLUMNS[name] || []).includes(column) ||
+        ((column === 'card_id' || foreign.includes(column)) && !(NOT_REFERENCES[name] || []).includes(column))) plain.push([name, column]);
+    }
+  }
+  return { plain, json };
+}
+
+// The text values anywhere inside a JSON column (or nothing where it is not JSON).
+const jsonValues = (table, column) =>
+  `SELECT j.value AS id FROM ${quoteName(table)} t, json_tree(CASE WHEN json_valid(t.${quoteName(column)}) THEN t.${quoteName(column)} END) j WHERE j.type = 'text'`;
+
 // Of `ids`, the ones some table in `tables` refers to.
 async function referencedIds(ids, tables) {
   const owned = new Set();
@@ -41,6 +110,13 @@ async function referencedIds(ids, tables) {
       const refs = await db.all(`SELECT DISTINCT card_id FROM ${quoteName(table)} WHERE card_id IN (${marks})`, chunk);
       for (const r of refs) owned.add(r.card_id);
     }
+  }
+  // Named inside JSON: one pass over each such column for all the ids at once.
+  const { json } = await referenceColumns(db.all);
+  const wanted = JSON.stringify(ids);
+  for (const [table, column] of json) {
+    const refs = await db.all(`${jsonValues(table, column)} AND j.value IN (SELECT value FROM json_each(?))`, [wanted]);
+    for (const r of refs) owned.add(r.id);
   }
   return owned;
 }
@@ -65,4 +141,7 @@ async function deleteUnreferenced(ids, tables) {
   return { removed: doomed, kept: unique.filter(id => owned.has(id)) };
 }
 
-module.exports = { DESCRIBING_ROWS, referencingTables, referencedIds, deleteUnreferenced };
+module.exports = {
+  DESCRIBING_ROWS, CARD_ID_COLUMNS, CARD_JSON_COLUMNS, NOT_REFERENCES,
+  referenceColumns, jsonValues, referencingTables, referencedIds, deleteUnreferenced,
+};

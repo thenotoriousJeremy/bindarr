@@ -21,6 +21,7 @@ on:
       - 'backend/package.json'
       - 'backend/package-lock.json'
       - 'backend/launch.js'
+      - 'backend/scripts/prune-onnxruntime.mjs'
       - 'shared/**'
       - '.github/workflows/server-release.yml'
   workflow_dispatch:
@@ -117,6 +118,9 @@ jobs:
           cp -r shared               "$ROOT/app/shared"
           cp -r frontend/dist        "$ROOT/app/frontend/dist"
           cp    .env.example         "$ROOT/app/backend/.env.example"
+          # Each download carries one system's scan libraries, not all five.
+          # The script loads what it kept and fails the build if it cannot.
+          node backend/scripts/prune-onnxruntime.mjs "$ROOT/app/backend/node_modules/onnxruntime-node"
 
       # Boot the assembled tree for real. A packaged binary that cannot start is
       # invisible to every other test in this repo — they all run from source,
@@ -215,6 +219,6 @@ jobs:
           merge-multiple: true
 
       - name: Attach to release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: assets/*

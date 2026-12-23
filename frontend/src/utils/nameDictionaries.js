@@ -2,7 +2,7 @@
 // characters and versions — are a quarter of a megabyte of JS, and most
 // collections never need them: a non-English card normally carries the name it is
 // printed with, and a Japanese search is the exception. Bundled, they rode along
-// with every view that shows a card name, the Dashboard included. Now they are
+// with every view that shows a card name, Home included. Now they are
 // fetched the first time something asks (langHelper.js does the asking); this
 // module only holds them, so the app shell can listen for their arrival without
 // pulling in the translation code.
@@ -16,11 +16,8 @@ export const nameDictionaries = () => dictionaries;
 
 export function loadNameDictionaries() {
   if (!pending) {
-    pending = Promise.all([
-      import('../../../shared/pokemonTranslations.js'),
-      import('../../../shared/lorcanaTranslations.js'),
-    ]).then(([pokemon, lorcana]) => {
-      dictionaries = { pokemon: pokemon.default, lorcana: lorcana.default };
+    pending = import('./nameTables.js').then(({ default: tables }) => {
+      dictionaries = tables;
       for (const fn of listeners) fn(dictionaries);
       return dictionaries;
     });

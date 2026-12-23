@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   entriesOf, isComplete, filterCards, purchaseList, valueParts,
-  defaultFinish, adjustOwned, addsFor, bulkAddBatches,
+  adjustOwned, addsFor, bulkAddBatches,
 } from './setCompletion.js';
 
 // Shaped like GET /api/set-completion cards.
@@ -46,14 +46,6 @@ test('the purchase list is one line per card, quantity = finishes still to get',
 test('missing value parts never add currencies together', () => {
   assert.deepEqual(valueParts({ EUR: 4.1, USD: 12.3, GBP: 0 }), [['USD', 12.3], ['EUR', 4.1]]);
   assert.deepEqual(valueParts(null), []);
-});
-
-test('+ on a card adds the game\'s first finish, unless the card does not come in it', () => {
-  assert.equal(defaultFinish(cards[0], 'pokemon'), 'Normal');
-  assert.equal(defaultFinish(cards[3], 'pokemon'), 'Normal', 'no finish data: the game\'s first');
-  const holoRare = { id: 'e', variants: [{ printing: 'Holofoil', owned: 0 }, { printing: 'Reverse Holofoil', owned: 0 }] };
-  assert.equal(defaultFinish(holoRare, 'pokemon'), 'Holofoil', 'a holo rare has no Normal copy');
-  assert.equal(defaultFinish({ id: 'm', variants: [] }, 'mtg'), 'Normal');
 });
 
 test('the counts on screen move before the server answers, never below zero', () => {

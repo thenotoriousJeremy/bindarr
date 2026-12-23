@@ -1,19 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MAX_COPIES, finishesOf, guessPrinting, initialFinishCounts, setFinishCount, stepFinishCount,
+  MAX_COPIES, finishesOf, guessPrinting, usualFinish, initialFinishCounts, setFinishCount, stepFinishCount,
   finishAdds, copiesIn, leadFinish, finishPrice, mergeAddResults, finishSummary,
 } from './addFlow.js';
 
 test('a card starts on the finish its rarity suggests, and only one its game has', () => {
   assert.equal(guessPrinting({ rarity: 'Rare Holo' }, 'pokemon'), 'Holofoil');
   assert.equal(guessPrinting({ rarity: 'Ultra Rare' }, 'pokemon'), 'Holofoil');
+  assert.equal(guessPrinting({ rarity: 'Double rare' }, 'pokemon'), 'Holofoil', 'every ex is one');
+  assert.equal(guessPrinting({ rarity: 'Special illustration rare' }, 'pokemon'), 'Holofoil');
+  assert.equal(guessPrinting({ rarity: 'Rare' }, 'pokemon'), 'Normal');
   assert.equal(guessPrinting({ rarity: 'Common' }, 'pokemon'), 'Normal');
   assert.equal(guessPrinting({ rarity: 'mythic' }, 'mtg'), 'Normal');
   assert.equal(guessPrinting({ rarity: 'Secret Rare' }, 'mtg'), 'Holofoil', "Magic's foil");
   assert.equal(guessPrinting({ rarity: 'Ultra Rare' }, 'yugioh'), 'Normal', 'Yu-Gi-Oh! prints by edition: no Holofoil to start on');
   assert.equal(guessPrinting(null, 'pokemon'), 'Normal');
   assert.deepEqual(finishesOf('yugioh'), ['Normal', '1st Edition']);
+});
+
+test('the usual finish is the one the rarity speaks for, unless the card does not come in it', () => {
+  const variants = (...printings) => printings.map(printing => ({ printing, owned: 0 }));
+  assert.equal(usualFinish({ variants: variants('Normal', 'Reverse Holofoil') }, 'pokemon'), 'Normal');
+  assert.equal(usualFinish({ rarity: 'Rare', variants: variants('Holofoil', 'Reverse Holofoil') }, 'pokemon'), 'Holofoil', 'a holo rare has no Normal copy');
+  assert.equal(usualFinish({ variants: [] }, 'mtg'), 'Normal', "nothing known: the game's first");
+  assert.equal(usualFinish({ rarity: 'Double rare', variants: [] }, 'pokemon'), 'Holofoil', 'an ex, without price data');
+  assert.equal(usualFinish(null, 'pokemon'), 'Normal');
+  // The prices on the card itself, where its set's are not at hand: a scan, a search.
+  assert.equal(usualFinish({ rarity: 'Rare', price_holofoil: 0.21 }, 'pokemon'), 'Holofoil');
+  assert.equal(usualFinish({ rarity: 'Rare', price_normal: 0.1, price_holofoil: 0.4 }, 'pokemon'), 'Normal');
+  assert.equal(usualFinish({ rarity: 'Rare Holo', price_normal: 0.1 }, 'pokemon'), 'Normal');
+  assert.equal(usualFinish({ rarity: 'mythic', price_holofoil: 12 }, 'mtg'), 'Holofoil', 'sold in foil only');
+  assert.equal(usualFinish({ rarity: 'rare', price_currency: 'EUR', price_holofoil: 9 }, 'mtg'), 'Holofoil', 'Magic has both prices in euros too');
+  assert.equal(usualFinish({ rarity: 'Special illustration rare', price_currency: 'EUR', price_normal: 38.67, price_holofoil: 0 }, 'pokemon'), 'Holofoil', "Cardmarket's one price is no plain card");
+  assert.equal(usualFinish({ rarity: 'Rare', price_currency: 'USD', price_normal: 0.3 }, 'pokemon'), 'Normal');
+  assert.equal(usualFinish({ rarity: 'Common', price_reverse_holofoil: 0.2 }, 'pokemon'), 'Normal', 'there is no reverse holo without the plain card');
 });
 
 test('the counts start at one copy of the guess', () => {

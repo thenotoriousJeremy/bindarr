@@ -66,6 +66,10 @@ const GAP_FLOOR = Number(process.env.CV_SCAN_GAP || 0.10);
 // Ranks 2..GAP_K define "the neighbourhood". Wider than the 8 candidates a scan
 // returns so the measure does not move when topK does.
 const GAP_K = 11;
+// How long a scan waits for the catalogs of other games (lookElsewhere). Each is read
+// from disk once, on first use, and Magic's is 56 MB: a scan that would wait longer is
+// answered without them, and the next one finds them in memory.
+const OTHERS_WAIT_MS = 1500;
 // Test-time augmentation used to live here: two extra dewarps of the same card
 // at 0.92x/1.08x crop tightness, averaged as unit vectors. It bought 76 -> 81%
 // exact printing on the 100-card sample (right-card was unmoved at 90%) and cost
@@ -389,6 +393,40 @@ function searchTopK(emb, cat, n, dim, k, allow) {
   return top.map(i => ({ i, sim: sims[i] }));
 }
 
+// How a catalog's best hit stands: its cosine, and how far that is above its own
+// neighbourhood (GAP_FLOOR). Under three rows in scope there is no neighbourhood to
+// speak of, so no gap either: the user narrowed the scan to almost nothing and does not
+// need to be told their card might be missing from it.
+function standing(own) {
+  const tail = own.slice(1, GAP_K);
+  return { sim: own[0].sim, gap: tail.length >= 2 ? own[0].sim - tail.reduce((a, h) => a + h.sim, 0) / tail.length : null };
+}
+
+// Which other game a card looks like, when the catalog of the game being scanned is not
+// sure of it: the one with a hit as strong and as clear of its neighbours as a scan of that
+// game would need, and closer than anything here (`sim`). Null when none has. English
+// catalogs only, since a card's artwork is the same in every language.
+//
+// Measured with 24 cards each of Pokémon, Magic and Lorcana under the scanner of the other
+// two games: 144 of 144 named right from a good picture, 139 from a blurred, tilted one,
+// and none wrong. A card its own game's catalog lacks was never taken for another game's.
+async function lookElsewhere(emb, others, sim) {
+  const ready = [];
+  const loads = others.map(game => load(game).then(c => { ready.push({ game, c }); }, () => {}));
+  let timer;
+  await Promise.race([Promise.all(loads), new Promise(resolve => { timer = setTimeout(resolve, OTHERS_WAIT_MS); })]);
+  clearTimeout(timer);
+  let best = null;
+  for (const { game, c } of ready) {
+    if (c.dim !== emb.length || !c.n) continue;
+    const found = standing(searchTopK(emb, c.cat, c.n, c.dim, GAP_K, null));
+    if (found.sim < STRONG_SIM || !(found.gap >= GAP_FLOOR) || found.sim <= (best ? best.sim : sim)) continue;
+    best = { game, sim: found.sim };
+  }
+  if (best) console.log(`cvScan: looks like a ${best.game} card (${best.sim.toFixed(3)})`);
+  return best && best.game;
+}
+
 // Identify a card. Same return shape as scanMatch.match so the route and the
 // client are unchanged: { game, verified, candidates, crop, lang }.
 // `inliers` carries a 0-100 confidence derived from cosine, because the client
@@ -456,12 +494,7 @@ async function match(imageBuffer, game = 'mtg', topK = 8, opts = {}) {
     const own = searchTopK(emb, c.cat, c.n, c.dim, Math.max(topK, GAP_K), allow)
       .filter(h => Number.isFinite(h.sim));
     if (!own.length) continue;
-    const tail = own.slice(1, GAP_K);
-    // Under three rows in scope there is no neighbourhood to speak of, so no gap
-    // either: the user narrowed the scan to almost nothing and does not need to be
-    // told their card might be missing from it.
-    const gap = tail.length >= 2 ? own[0].sim - tail.reduce((a, h) => a + h.sim, 0) / tail.length : null;
-    if (!winner || own[0].sim > winner.sim) winner = { sim: own[0].sim, gap };
+    if (!winner || own[0].sim > winner.sim) winner = standing(own);
     for (const h of own) hits.push({ ...h, c });
   }
   hits.sort((a, b) => b.sim - a.sim);
@@ -507,6 +540,8 @@ async function match(imageBuffer, game = 'mtg', topK = 8, opts = {}) {
     console.log(`cvScan: top ${game}/${cats.map(c => c.lang).join('+')} hit ${top ? top.score.toFixed(3) : 'n/a'}`
       + ` sits ${gap === null ? 'n/a' : gap.toFixed(3)} above its neighbours (floor ${GAP_FLOOR}) — not in catalog`);
   }
+  const unsure = notInCatalog || top.score < STRONG_SIM;
+  const looksLike = unsure && opts.others?.length ? await lookElsewhere(emb, opts.others, top ? top.score : 0) : null;
 
   // `verified: false` is the honest answer — no geometric verification ran. It
   // also routes the client to its cosine gate (SCAN_MATCH_MIN_SCORE = 0.55),
@@ -523,6 +558,7 @@ async function match(imageBuffer, game = 'mtg', topK = 8, opts = {}) {
     margin,
     gap,
     notInCatalog,
+    ...(looksLike ? { looksLike } : {}),
     engine: 'collectorvision',
   };
 }

@@ -7,13 +7,15 @@ import { displayName } from '../utils/languages';
 import CheckoutWizardModal from './CheckoutWizardModal';
 import { syntaxErrorText } from '../utils/scryfallSyntax';
 import { useTabParam, setTabParam } from '../utils/router';
+import { useAdoptGame } from '../utils/useAdoptGame';
 import Modal from './Modal';
-import { defaultGame, showGamePicker } from '../utils/games';
 import CardImage from './CardImage';
+import GoneThing from './GoneThing';
 import { useT } from '../utils/i18n';
 import { rulesFor, copyLimit, isOutsideDeck, isSideboard } from '../utils/deckRules';
-import { deckCardUndo, undoToast } from '../utils/undo';
-import { apiErrorText } from '../utils/apiError';
+import { deckCardUndo, trashUndo, undoToast } from '../utils/undo';
+import { failureText } from '../utils/apiError';
+import { fetchJson, sendJson } from '../utils/request';
 import { deckCountByName } from './deck/deckHelpers';
 import { useNewDeckForm } from './deck/useNewDeckForm';
 import DeckList from './deck/DeckList';
@@ -22,6 +24,7 @@ import DeckCreateDialog from './deck/DeckCreateDialog';
 import DeckSimulatorDialog from './deck/DeckSimulatorDialog';
 import DeckExportDialog from './deck/DeckExportDialog';
 import DeckImportDialog from './deck/DeckImportDialog';
+import { ownedCardsUrl, groupOwnedCards } from './deck/ownedCards';
 
 // The deck builder: owns the deck list, the open deck and every handler that
 // changes them, and picks the view the URL asks for. The views and dialogs it
@@ -32,11 +35,13 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   const [activeDeck, setActiveDeck] = useState(null);
   const [loading, setLoading] = useState(true);
   const [decksLoaded, setDecksLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [viewMode, setViewMode] = useState('list'); // 'list' or 'detail'
   // The open deck is in the URL (/decks/:id), so Back/Forward, a reload and a
   // link all open it; the list's clicks and the close button only change the URL.
   const deckParam = useTabParam('deckbuilder');
   const openDeck = (id) => setTabParam('deckbuilder', id);
+  const [gone, setGone] = useState(null); // the address names a deck that is not there
   
   // Deck View & Display Modes
   const [cardDisplayMode, setCardDisplayMode] = useState('list'); // 'list' | 'grid'
@@ -52,15 +57,11 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
-  const [deckSearchGame, setDeckSearchGame] = useState(() => defaultGame()); // 'pokemon' | 'mtg'
   // Which board the card search adds to: 'main' or 'side' (the sideboard).
   const [addBoard, setAddBoard] = useState('main');
 
   // Deck Selection Menu Controls
   const [deckSearchTerm, setDeckSearchTerm] = useState('');
-  // 'all' | 'pokemon' | 'mtg'. With one game hidden, 'all' would show its decks
-  // anyway, so open scoped to the visible game instead.
-  const [deckGameFilter, setDeckGameFilter] = useState(() => (showGamePicker() ? 'all' : defaultGame()));
   const [deckStatusFilter, setDeckStatusFilter] = useState('all'); // 'all' | 'ready' | 'in_progress' | 'in_play'
   const [deckSortBy, setDeckSortBy] = useState('created_desc'); // 'created_desc' | 'created_asc' | 'name_asc' | 'cards_desc'
   const [deckSelectionViewMode, setDeckSelectionViewMode] = useState('table'); // 'grid' | 'table'
@@ -128,7 +129,8 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   };
 
   // Waits for the deck list, which carries the checkout status loadDeckDetails
-  // merges in. A deck that will not load (deleted, someone else's) closes again.
+  // merges in. A deck that is not there (deleted, someone else's) says so
+  // and offers it back from the trash; one that will not load closes again.
   useEffect(() => {
     if (!decksLoaded) return;
     if (deckParam == null) {
@@ -140,10 +142,15 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       return;
     }
     if (viewMode === 'detail' && activeDeck && String(activeDeck.id) === deckParam) return;
-    // Another deck opens adding to its main deck.
+    // Another deck opens adding to its main deck, and with nothing searched for: what
+    // was found for the last one can be of another game.
     setAddBoard('main');
+    setSearchQuery('');
+    setSearchResults([]);
+    setGone(null);
     loadDeckDetails(Number(deckParam)).then(ok => {
-      if (!ok) setTabParam('deckbuilder', null, { replace: true });
+      if (ok === null) setGone(deckParam);
+      else if (!ok) setTabParam('deckbuilder', null, { replace: true });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deckParam, decksLoaded]);
@@ -152,14 +159,12 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   const fetchDecks = async ({ quiet = false } = {}) => {
     try {
       if (!quiet) setLoading(true);
-      const response = await fetch('/api/decks');
-      if (response.ok) {
-        const data = await response.json();
-        setDecks(data);
-      }
+      const { data } = await fetchJson('/api/decks');
+      setDecks(data);
+      setLoadFailed(false);
     } catch (err) {
-      console.error(err);
-      showToast(t('deck.errLoadDecks'));
+      setLoadFailed(true);
+      showToast(failureText(t, err, 'deck.errLoadDecks'), { error: true });
     } finally {
       setLoading(false);
       setDecksLoaded(true);
@@ -168,49 +173,38 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
 
   const handleSaveDeckProperties = async () => {
     if (!activeDeck || !deckDraft?.name.trim()) return;
+    const target_size = parseInt(deckDraft.target_size, 10) || 60;
     try {
-      const response = await fetch(`/api/decks/${activeDeck.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...deckDraft, target_size: parseInt(deckDraft.target_size, 10) || 60 })
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(apiErrorText(t, data, 'deck.errCreateGeneric'));
-      setActiveDeck(deck => ({ ...deck, ...deckDraft, name: deckDraft.name.trim(), target_size: parseInt(deckDraft.target_size, 10) || 60 }));
+      const { data } = await sendJson(`/api/decks/${activeDeck.id}`, 'PUT', { ...deckDraft, target_size });
+      setActiveDeck(deck => ({ ...deck, ...deckDraft, name: deckDraft.name.trim(), target_size }));
       setDeckDraft(null);
       fetchDecks();
       showToast(data.message);
       // Accepting any printing (or not) changes which copies count as owned.
       if (!!deckDraft.any_printing !== !!activeDeck.any_printing) await loadDeckDetails(activeDeck.id);
-    } catch (error) {
-      console.error(error);
-      showToast(error.message);
+    } catch (err) {
+      showToast(failureText(t, err, 'deck.errSave'), { error: true });
     }
   };
+
+  // Where each of a deck's cards is kept, or null when that cannot be read: the
+  // deck still opens, or is checked out, without it.
+  const fetchDeckLocations = (deckId) => fetchJson(`/api/decks/${deckId}/locations`)
+    .then(({ data }) => data, (err) => { console.error(err); return null; });
 
   const loadDeckDetails = async (deckId) => {
     try {
       setLoading(true);
-      const [response, locationsResponse] = await Promise.all([
-        fetch(`/api/decks/${deckId}`),
-        fetch(`/api/decks/${deckId}/locations`)
-      ]);
-      if (response.ok) {
-        const data = await response.json();
-        const locations = locationsResponse.ok ? await locationsResponse.json() : [];
-        setDeckCardLocations(Object.fromEntries(locations.map(({ card_id, locations: cardLocations }) => [card_id, cardLocations])));
-        // Also get checkout status from deck list
-        const deckMeta = decks.find(d => d.id === deckId);
-        setActiveDeck({ ...data, checked_out: deckMeta?.checked_out || 0, checked_out_at: deckMeta?.checked_out_at || null });
-        // Default the card search to this deck's game.
-        setDeckSearchGame(data.game || 'pokemon');
-        setViewMode('detail');
-        return true;
-      }
-      return false;
+      const [{ data }, locations] = await Promise.all([fetchJson(`/api/decks/${deckId}`), fetchDeckLocations(deckId)]);
+      setDeckCardLocations(Object.fromEntries((locations || []).map(({ card_id, locations: cardLocations }) => [card_id, cardLocations])));
+      // Also get checkout status from deck list
+      const deckMeta = decks.find(d => d.id === deckId);
+      setActiveDeck({ ...data, checked_out: deckMeta?.checked_out || 0, checked_out_at: deckMeta?.checked_out_at || null });
+      setViewMode('detail');
+      return true;
     } catch (err) {
-      console.error(err);
-      showToast(t('deck.errLoadDetails'));
+      if (err.status === 404) return null;
+      showToast(failureText(t, err, 'deck.errLoadDetails'), { error: true });
       return false;
     } finally {
       setLoading(false);
@@ -222,6 +216,21 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   const deckRow = (cardId, board) => activeDeck?.cards.find(c => c.id === cardId && (isSideboard(c) ? 'side' : 'main') === board);
   const copiesInDeck = (cardId) => (activeDeck?.cards || []).filter(c => c.id === cardId).reduce((n, c) => n + c.quantity, 0);
 
+  // One change to the open deck's cards, then the deck as the server has it now,
+  // or why the change was refused. savingCard holds the next one until then.
+  const saveCard = async (path, method, body, { done, failed }) => {
+    setSavingCard(true);
+    try {
+      await sendJson(`/api/decks/${activeDeck.id}/cards${path}`, method, body);
+      if (done) showToast(done);
+      await loadDeckDetails(activeDeck.id);
+    } catch (err) {
+      showToast(failureText(t, err, failed), { error: true });
+    } finally {
+      setSavingCard(false);
+    }
+  };
+
   const handleAddCardToDeck = async (card, board = addBoard) => {
     if (!activeDeck || savingCard) return;
 
@@ -229,28 +238,10 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     const existing = deckRow(card.id, board);
     const newQty = existing ? existing.quantity + 1 : 1;
 
-    setSavingCard(true);
-    try {
-      const response = await fetch(`/api/decks/${activeDeck.id}/cards`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ card_id: card.id, quantity: newQty, board })
-      });
-
-      if (response.ok) {
-        showToast(t(board === 'side' ? 'deck.addedCardSide' : 'deck.addedCard', { name: displayName(card) }));
-        // Refresh details locally
-        await loadDeckDetails(activeDeck.id);
-      } else {
-        const data = await response.json().catch(() => ({}));
-        showToast(apiErrorText(t, data, 'inspector.errAddDeck'));
-      }
-    } catch (err) {
-      console.error(err);
-      showToast(t('search.errAddCard'));
-    } finally {
-      setSavingCard(false);
-    }
+    await saveCard('', 'POST', { card_id: card.id, quantity: newQty, board }, {
+      done: t(board === 'side' ? 'deck.addedCardSide' : 'deck.addedCard', { name: displayName(card) }),
+      failed: 'inspector.errAddDeck',
+    });
   };
 
   // A card's count in one board: 'main', or 'side' for the sideboard.
@@ -270,7 +261,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     const card = deckRow(cardId, board);
     if (card && newQty > card.quantity) {
       if (copiesInDeck(cardId) - card.quantity + newQty > (card.owned_qty || 0)) {
-        showToast(t('deck.errOwnedLimit', { count: card.owned_qty, name: displayName(card) }));
+        showToast(t('deck.errOwnedLimit', { count: card.owned_qty, name: displayName(card) }), { error: true });
         return;
       }
 
@@ -280,46 +271,14 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       }
     }
 
-    setSavingCard(true);
-    try {
-      const response = await fetch(`/api/decks/${activeDeck.id}/cards`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ card_id: cardId, quantity: newQty, board })
-      });
-
-      if (response.ok) {
-        await loadDeckDetails(activeDeck.id);
-      } else {
-        showToast(t('deck.errQuantity'));
-      }
-    } catch (err) {
-      console.error(err);
-      showToast(t('deck.errQuantity'));
-    } finally {
-      setSavingCard(false);
-    }
+    await saveCard('', 'POST', { card_id: cardId, quantity: newQty, board }, { failed: 'deck.errQuantity' });
   };
 
   // Mark or unmark a card as the deck's commander. Legality is reported in Deck
   // Health, not enforced: a command zone is built one card at a time.
   const handleToggleCommander = async (card) => {
     if (!activeDeck || savingCard) return;
-    setSavingCard(true);
-    try {
-      const response = await fetch(`/api/decks/${activeDeck.id}/cards/${encodeURIComponent(card.id)}/commander`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ commander: !card.is_commander })
-      });
-      if (response.ok) await loadDeckDetails(activeDeck.id);
-      else showToast(t('deck.errCommander'));
-    } catch (err) {
-      console.error(err);
-      showToast(t('deck.errCommander'));
-    } finally {
-      setSavingCard(false);
-    }
+    await saveCard(`/${encodeURIComponent(card.id)}/commander`, 'PUT', { commander: !card.is_commander }, { failed: 'deck.errCommander' });
   };
 
   // Move one copy of a deck card between the main deck and the sideboard. The
@@ -328,25 +287,10 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     if (!activeDeck || savingCard) return;
     const from = isSideboard(card) ? 'side' : 'main';
     const to = from === 'side' ? 'main' : 'side';
-    setSavingCard(true);
-    try {
-      const response = await fetch(`/api/decks/${activeDeck.id}/cards/${encodeURIComponent(card.id)}/move`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from, to, quantity: 1 })
-      });
-      if (response.ok) {
-        showToast(t(to === 'side' ? 'deck.movedToSideboard' : 'deck.movedToMain', { name: displayName(card) }));
-        await loadDeckDetails(activeDeck.id);
-      } else {
-        showToast(t('deck.errMove'));
-      }
-    } catch (err) {
-      console.error(err);
-      showToast(t('deck.errMove'));
-    } finally {
-      setSavingCard(false);
-    }
+    await saveCard(`/${encodeURIComponent(card.id)}/move`, 'POST', { from, to, quantity: 1 }, {
+      done: t(to === 'side' ? 'deck.movedToSideboard' : 'deck.movedToMain', { name: displayName(card) }),
+      failed: 'deck.errMove',
+    });
   };
 
   const handleRemoveCard = async (cardId, board = 'main') => {
@@ -355,37 +299,21 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     const undo = deckCardUndo(deckId, deckRow(cardId, board));
 
     try {
-      const response = await fetch(`/api/decks/${activeDeck.id}/cards/${encodeURIComponent(cardId)}${board === 'side' ? '?board=side' : ''}`, {
-        method: 'DELETE'
-      });
-
-      if (response.ok) {
-        showToast(t('deck.cardRemoved'), undoToast(undo, { showToast, t, onDone: () => loadDeckDetails(deckId) }));
-        loadDeckDetails(activeDeck.id);
-      } else {
-        showToast(t('loc.errRemoveCard'));
-      }
+      await sendJson(`/api/decks/${deckId}/cards/${encodeURIComponent(cardId)}${board === 'side' ? '?board=side' : ''}`, 'DELETE');
+      showToast(t('deck.cardRemoved'), undoToast(undo, { showToast, t, onDone: () => loadDeckDetails(deckId) }));
+      loadDeckDetails(deckId);
     } catch (err) {
-      console.error(err);
-      showToast(t('loc.errRemoveCard'));
+      showToast(failureText(t, err, 'loc.errRemoveCard'), { error: true });
     }
   };
 
   const handleDeleteDeck = async (deckId, name) => {
-    if (!window.confirm(t('deck.confirmDelete', { name }))) return;
-
     try {
-      const response = await fetch(`/api/decks/${deckId}`, {
-        method: 'DELETE'
-      });
-
-      if (response.ok) {
-        showToast(t('deck.deleted'));
-        fetchDecks();
-      }
+      const { data } = await sendJson(`/api/decks/${deckId}`, 'DELETE');
+      showToast(t('toast.deleted', { name }), undoToast(trashUndo(data), { showToast, t, onDone: () => fetchDecks({ quiet: true }) }));
+      fetchDecks();
     } catch (err) {
-      console.error(err);
-      showToast(t('deck.errDelete'));
+      showToast(failureText(t, err, 'deck.errDelete'), { error: true });
     }
   };
 
@@ -394,99 +322,55 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     try {
       setSearching(true);
       if (forceBrowse || !searchQuery.trim()) {
-        const res = await fetch(`/api/collection?game=${deckSearchGame}`);
-        if (res.ok) {
-          const data = await res.json();
-          // /api/collection returns one row per physical entry (so N copies of
-          // a card = N rows sharing the same card_id). Unlike /api/search
-          // (which GROUPs BY card_id server-side), this endpoint doesn't
-          // aggregate — grouping here mirrors that so browse-mode results have
-          // the same one-row-per-card shape search results already have.
-          // Without this, every row for a given card_id gets marked "added"
-          // together once any one copy is added, and a second owned copy
-          // can't be added at all.
-          const byCardId = new Map();
-          for (const item of data) {
-            const existing = byCardId.get(item.card_id);
-            if (existing) {
-              existing.owned_qty += item.quantity || 1;
-            } else {
-              byCardId.set(item.card_id, {
-                id: item.card_id,
-                name: item.name,
-                // Carried through so the picker shows the localized name; `name` stays
-                // English because the 4-copy rule counts by it.
-                printed_name: item.printed_name,
-                set_name: item.set_name,
-                number: item.number || item.collector_number || item.card_number || '',
-                image_url: item.image_url,
-                owned_qty: item.quantity || 1,
-                supertype: item.supertype,
-                subtypes: item.subtypes,
-                types: item.types,
-                colors: item.colors,
-                cmc: item.cmc
-              });
-            }
-          }
-          setSearchResults(Array.from(byCardId.values()));
-        }
+        const { data } = await fetchJson(ownedCardsUrl(deckGame));
+        setSearchResults(groupOwnedCards(data));
       } else {
         // The name maps are fetched on first use; a Japanese query waits for them.
-        if (deckSearchGame !== 'mtg' && hasJapaneseText(searchQuery)) await loadNameDictionaries().catch(() => {});
-        const finalQuery = deckSearchGame === 'mtg' ? searchQuery : (translateJapaneseName(searchQuery) || searchQuery);
-        const response = await fetch(`/api/search?name=${encodeURIComponent(finalQuery)}&scope=collection&game=${deckSearchGame}`);
-        if (response.ok) {
-          const data = await response.json();
-          setSearchResults(data);
-        } else {
-          // Magic's box takes Scryfall syntax; a query it cannot use says why.
-          const body = response.status === 400 ? await response.json().catch(() => ({})) : {};
-          showToast(body.code ? syntaxErrorText(t, body) : t(response.status === 429 ? 'deck.errRateLimit' : 'deck.errSearch'));
-        }
+        if (deckGame !== 'mtg' && hasJapaneseText(searchQuery)) await loadNameDictionaries().catch(() => {});
+        const finalQuery = deckGame === 'mtg' ? searchQuery : (translateJapaneseName(searchQuery) || searchQuery);
+        const { data } = await fetchJson(`/api/search?name=${encodeURIComponent(finalQuery)}&scope=collection&game=${deckGame}`);
+        setSearchResults(data);
       }
     } catch (err) {
-      console.error(err);
-      showToast(t('deck.errSearch'));
+      // Magic's box takes Scryfall syntax; a query it cannot use says why.
+      if (err.status === 400 && err.body?.code) showToast(syntaxErrorText(t, err.body), { error: true });
+      else if (err.status === 429) showToast(t('deck.errRateLimit'), { error: true });
+      else { console.error(err); showToast(t('deck.errSearch'), { error: true }); }
     } finally {
       setSearching(false);
     }
   };
 
   // --- CHECKOUT / RETURN ---
+  // The guide to where a deck's cards are: to fetch them from, or put them back.
+  const openGuide = (mode, deckId, locations) => {
+    if (!locations) return;
+    setCheckoutLocations(locations);
+    setCheckoutMode(mode);
+    setCheckoutDeckId(deckId);
+    setShowCheckoutModal(true);
+  };
+
   const handleCheckout = async (deck = null) => {
     const targetDeck = deck || activeDeck;
     if (!targetDeck) return;
     try {
       setCheckingOut(true);
-      const res = await fetch(`/api/decks/${targetDeck.id}/checkout`, { method: 'PUT' });
-      if (res.ok) {
-        showToast(t('deck.checkedOut', { name: targetDeck.name }));
-        if (activeDeck && activeDeck.id === targetDeck.id) {
-          setActiveDeck(prev => ({ ...prev, checked_out: 1, checked_out_at: new Date().toISOString() }));
-        }
-        fetchDecks();
-        notifyChanged(true);
-
-        const locRes = await fetch(`/api/decks/${targetDeck.id}/locations`);
-        if (locRes.ok) {
-          const locData = await locRes.json();
-          setCheckoutLocations(locData);
-          setCheckoutMode('checkout');
-          setCheckoutDeckId(targetDeck.id);
-          setShowCheckoutModal(true);
-        }
-      } else {
-        const errData = await res.json().catch(() => null);
-        if (errData && errData.details && errData.details.length > 0) {
-          showToast(t('deck.errCheckout', { detail: errData.details[0], extra: errData.details.length > 1 ? t('deck.andMore', { count: errData.details.length - 1 }) : '' }));
-        } else {
-          showToast(apiErrorText(t, errData, 'deck.errCheckoutGeneric'));
-        }
+      await sendJson(`/api/decks/${targetDeck.id}/checkout`, 'PUT');
+      showToast(t('deck.checkedOut', { name: targetDeck.name }));
+      if (activeDeck && activeDeck.id === targetDeck.id) {
+        setActiveDeck(prev => ({ ...prev, checked_out: 1, checked_out_at: new Date().toISOString() }));
       }
+      fetchDecks();
+      notifyChanged(true);
+      openGuide('checkout', targetDeck.id, await fetchDeckLocations(targetDeck.id));
     } catch (err) {
-      console.error(err);
-      showToast(t('deck.errCheckoutGeneric'));
+      const details = err.body?.details || [];
+      if (details.length > 0) {
+        showToast(t('deck.errCheckout', { detail: details[0], extra: details.length > 1 ? t('deck.andMore', { count: details.length - 1 }) : '' }), { error: true });
+      } else {
+        showToast(failureText(t, err, 'deck.errCheckoutGeneric'), { error: true });
+      }
     } finally {
       setCheckingOut(false);
     }
@@ -500,28 +384,17 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       // Capture where each card lives before flipping the flag, so the check-in
       // guide can show where to return them (cards stay in their slots either
       // way, but fetch first to be safe).
-      const locRes = await fetch(`/api/decks/${targetDeck.id}/locations`);
-      const locData = locRes.ok ? await locRes.json() : null;
-      const res = await fetch(`/api/decks/${targetDeck.id}/return`, { method: 'PUT' });
-      if (res.ok) {
-        showToast(t('deck.returned', { name: targetDeck.name }));
-        if (activeDeck && activeDeck.id === targetDeck.id) {
-          setActiveDeck(prev => ({ ...prev, checked_out: 0, checked_out_at: null }));
-        }
-        fetchDecks();
-        notifyChanged(true);
-        if (locData) {
-          setCheckoutLocations(locData);
-          setCheckoutMode('checkin');
-          setCheckoutDeckId(targetDeck.id);
-          setShowCheckoutModal(true);
-        }
-      } else {
-        showToast(t('deck.errReturn'));
+      const locations = await fetchDeckLocations(targetDeck.id);
+      await sendJson(`/api/decks/${targetDeck.id}/return`, 'PUT');
+      showToast(t('deck.returned', { name: targetDeck.name }));
+      if (activeDeck && activeDeck.id === targetDeck.id) {
+        setActiveDeck(prev => ({ ...prev, checked_out: 0, checked_out_at: null }));
       }
+      fetchDecks();
+      notifyChanged(true);
+      openGuide('checkin', targetDeck.id, locations);
     } catch (err) {
-      console.error(err);
-      showToast(t('deck.errReturnGeneric'));
+      showToast(failureText(t, err, 'deck.errReturn'), { error: true });
     } finally {
       setCheckingOut(false);
     }
@@ -535,8 +408,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     if (!id) return;
     const undo = checkoutMode === 'checkout' ? 'return' : 'checkout';
     try {
-      const res = await fetch(`/api/decks/${id}/${undo}`, { method: 'PUT' });
-      if (!res.ok) { showToast(t('deck.errUndo')); return; }
+      await sendJson(`/api/decks/${id}/${undo}`, 'PUT');
       if (activeDeck && activeDeck.id === id) {
         const back = checkoutMode === 'checkout';
         setActiveDeck(prev => ({ ...prev, checked_out: back ? 0 : 1, checked_out_at: back ? null : new Date().toISOString() }));
@@ -545,15 +417,14 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       notifyChanged(true);
       showToast(t(checkoutMode === 'checkout' ? 'deck.checkoutCanceled' : 'deck.returnCanceled'));
     } catch (err) {
-      console.error(err);
-      showToast(t('deck.errUndo'));
+      showToast(failureText(t, err, 'deck.errUndo'), { error: true });
     }
   };
 
   // --- DRAW SIMULATOR LOGIC ---
   const startSimulator = () => {
     if (!activeDeck || activeDeck.cards.length === 0) {
-      showToast(t('deck.errEmptyDeck'));
+      showToast(t('deck.errEmptyDeck'), { error: true });
       return;
     }
 
@@ -595,7 +466,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     // Deck is laid out as [hand][prizes][rest]; hand grows by drawing from rest.
     const nextIndex = prizeCards.length + hand.length;
     if (nextIndex >= simulatorDeck.length) {
-      showToast(t('deck.errNoCardsLeft'));
+      showToast(t('deck.errNoCardsLeft'), { error: true });
       return;
     }
     setHand([...hand, simulatorDeck[nextIndex]]);
@@ -603,6 +474,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
 
   // The game the active deck is built for (legacy decks default to Pokémon).
   const deckGame = activeDeck?.game || 'pokemon';
+  useAdoptGame(active, viewMode === 'detail' && activeDeck ? deckGame : null, 'deck');
   // The rules its format holds it to — the same table the server enforces. What
   // the deck currently breaks is worked out in Deck Health.
   const deckRules = rulesFor(deckGame, activeDeck?.format);
@@ -614,6 +486,14 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     ? t('deck.errSingleton', { name: displayName(card) })
     : t('deck.errCopyLimit', { count: limitFor(card), name: displayName(card) }));
 
+  if (gone && gone === deckParam) {
+    return (
+      <GoneThing
+        kind="deck" id={gone} all={t('deck.backToDecks')} showToast={showToast}
+        onAll={() => openDeck(null)} onBack={async () => { await fetchDecks({ quiet: true }); if (await loadDeckDetails(Number(gone))) setGone(null); }}
+      />
+    );
+  }
 
   return (
     <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -623,11 +503,12 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
         <DeckList
           decks={decks}
           loading={loading}
+          loadFailed={loadFailed}
+          onRetry={() => fetchDecks()}
+          onImportDeck={() => { newDeckForm.setShowImportDecklistArea(true); setShowCreateModal(true); }}
           checkingOut={checkingOut}
           deckSearchTerm={deckSearchTerm}
           setDeckSearchTerm={setDeckSearchTerm}
-          deckGameFilter={deckGameFilter}
-          setDeckGameFilter={setDeckGameFilter}
           deckStatusFilter={deckStatusFilter}
           setDeckStatusFilter={setDeckStatusFilter}
           deckSortBy={deckSortBy}
@@ -661,8 +542,6 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
           handleCheckout={handleCheckout}
           handleReturn={handleReturn}
           startSimulator={startSimulator}
-          deckSearchGame={deckSearchGame}
-          setDeckSearchGame={setDeckSearchGame}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
           searching={searching}

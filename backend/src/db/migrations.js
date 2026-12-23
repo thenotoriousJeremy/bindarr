@@ -351,6 +351,71 @@ async function widenCheck(table, column, values) {
   return true;
 }
 
+// recordPrice's retry for two prices in one millisecond asked SQLite for
+// '+1 millisecond', which it does not know, so such a price was stored with no
+// time at all. A row needs one to be part of the key: it gets the time it was meant
+// to have, just after the price it collided with (the card's row before it).
+async function dateUndatedPrices() {
+  const undated = await all(`SELECT rowid AS id, card_id FROM price_history WHERE recorded_at IS NULL ORDER BY rowid`);
+  for (const { id, card_id: cardId } of undated) {
+    const before = await get(
+      `SELECT recorded_at FROM price_history WHERE card_id = ? AND rowid < ? AND recorded_at IS NOT NULL ORDER BY rowid DESC LIMIT 1`,
+      [cardId, id]
+    );
+    let dated = 0;
+    for (let ms = 1; !dated && ms <= 1000; ms++) {
+      dated = (await run(
+        `UPDATE OR IGNORE price_history SET recorded_at = strftime('%Y-%m-%d %H:%M:%f', ?, ?) WHERE rowid = ?`,
+        [before ? before.recorded_at : '1970-01-01', `+${(ms / 1000).toFixed(3)} seconds`, id]
+      )).changes;
+    }
+  }
+}
+
+// price_history as schema.js now has it, for a database made before: WITHOUT ROWID,
+// so its key is no longer also stored as an index (nearly half the table's size).
+// Every column, constraint and row stays. One transaction, so a kill or a full disk
+// leaves the old table, which works just as well: that is why a failure is logged
+// rather than stopping the server, and tried again at the next start.
+async function storePriceHistoryByKey() {
+  const table = await get(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'price_history'`);
+  if (/\bWITHOUT\s+ROWID\s*$/i.test(table.sql)) return;
+  const { n } = await get(`SELECT COUNT(*) AS n FROM price_history`);
+  if (n) {
+    console.log(`Rewriting the price history (${n} prices) so that it takes less space. ` +
+      'The server does not answer until this is done, which can take a few minutes on a large database. ' +
+      'Stopping it is safe: it starts over at the next start.');
+  }
+  const started = Date.now();
+  try {
+    await withTransaction(async () => {
+      const createSql = table.sql.replace(/^(CREATE TABLE\s+)("?)price_history\2/i, '$1price_history_rebuild');
+      if (createSql === table.sql) throw new Error('its CREATE statement does not name it');
+      const extras = await all(`SELECT sql FROM sqlite_master WHERE type IN ('index', 'trigger') AND tbl_name = 'price_history' AND sql IS NOT NULL`);
+      const columns = (await all(`PRAGMA table_info(price_history)`)).map(c => `"${c.name}"`).join(', ');
+      await dateUndatedPrices();
+      await run(`DROP TABLE IF EXISTS price_history_rebuild`);
+      await run(`${createSql} WITHOUT ROWID`);
+      // In key order, so the new table is written once from end to end.
+      await run(`INSERT INTO price_history_rebuild (${columns}) SELECT ${columns} FROM price_history ORDER BY card_id, recorded_at`);
+      const { n: copied } = await get(`SELECT COUNT(*) AS n FROM price_history_rebuild`);
+      const { n: held } = await get(`SELECT COUNT(*) AS n FROM price_history`);
+      if (copied !== held) throw new Error(`copied ${copied} of ${held} rows`);
+      await run(`DROP TABLE price_history`);
+      await run(`ALTER TABLE price_history_rebuild RENAME TO price_history`);
+      for (const { sql } of extras) await run(sql);
+    });
+  } catch (err) {
+    console.error(`Could not rewrite the price history: ${err.message}. Nothing was changed; it works as before, and this is tried again at the next start.`);
+    return;
+  }
+  if (n) {
+    // The write-ahead log grew as large as the new table; give that space back now.
+    await get(`PRAGMA wal_checkpoint(TRUNCATE)`);
+    console.log(`Price history rewritten in ${((Date.now() - started) / 1000).toFixed(1)}s. The space it freed is used again as new data arrives.`);
+  }
+}
+
 // Runs schema.js's CREATE statements, named by table or index, in the order given.
 async function create(...names) {
   for (const name of names) {
@@ -391,11 +456,8 @@ function columnAdder() {
   };
 }
 
-// Initialize tables
-async function initDb() {
-  await opened;
-  await snapshotBeforeMigrating();
-
+// A database from before compartments has its two old tables moved aside first.
+async function setAsidePreCompartmentTables() {
   const existingCollectionCols = await all(`PRAGMA table_info(collection)`).catch(() => []);
   if (existingCollectionCols.some(c => c.name === 'sub_location_1')) {
     // A database from before compartments (sub_location_1/2 on collection, shape
@@ -411,9 +473,10 @@ async function initDb() {
       await run(`ALTER TABLE locations RENAME TO ${LEGACY_LOCATIONS}_pending`);
     });
   }
+}
 
-  const addColumns = columnAdder();
-
+// Users, storage, cards, decks, sealed product, lists, notifications and binder art.
+async function createCoreTables(addColumns) {
   await create('users', 'sessions', 'app_settings');
   await run(`INSERT OR IGNORE INTO app_settings (id, public_base_url) VALUES (1, '')`);
   await create(
@@ -422,7 +485,7 @@ async function initDb() {
     'set_listings', 'psa_cert', 'decks', 'deck_cards', 'notes',
     'sealed_purchases', 'idx_sealed_purchases_user', 'sealed_units', 'idx_sealed_units_purchase',
     'sealed_templates', 'sealed_template_components', 'idx_sealed_template_components_template',
-    'card_lists', 'card_list_items', 'idx_card_lists_user'
+    'card_lists', 'card_list_items', 'idx_card_lists_user', 'custom_cards'
   );
   // Each user's default Wishlist: the list the heart on a card adds to. Made on
   // first use (routes/lists.js), at most one per user -- enforced here, so two
@@ -439,8 +502,10 @@ async function initDb() {
     'notification_log', 'idx_notification_log_queue', 'idx_notification_log_dedupe',
     'binder_artwork', 'idx_binder_artwork_user', 'binder_art_layers', 'idx_binder_art_layers_user'
   );
+}
 
-  // --- MIGRATIONS ---
+// The price sweeps' clocks and settings, and the tables their providers cache in.
+async function addPriceRefreshSettings(addColumns) {
   // When each game's price sweep last ran. Scryfall updates prices once a day,
   // so a sweep more often than that cannot return anything new — and the boot
   // sweep would otherwise re-run on every restart (constantly, under nodemon).
@@ -509,6 +574,10 @@ async function initDb() {
     // dropping it would mean a table rebuild for no gain.
     allow_member_set_builds: 'INTEGER NOT NULL DEFAULT 0',
   });
+}
+
+// Which Pokemon provider is used, its card-id migration's tables, and the scan settings.
+async function addProviderSettings(addColumns) {
   // Columns that reached card_cache and decks through their CREATE TABLE only.
   // A database from the Pokémon-only releases has neither, and the provider
   // migration below reads card_cache.game, so without these that upgrade could
@@ -587,7 +656,10 @@ async function initDb() {
     // scryfallApi.normalizeCard for how the choice is applied.
     mtg_price_source: `TEXT NOT NULL DEFAULT 'tcgplayer'`,
   });
+}
 
+// What a cached card holds beyond its first release, with the backfills.
+async function addCardColumns(addColumns) {
   await addColumns('card_cache', {
     // A non-English printing is its own card, not a display variant of the English
     // one: it has its own provider id, its own art and its own name. `language`
@@ -730,7 +802,10 @@ async function initDb() {
   await run(
     `UPDATE tcgplayer_catalog SET game = 'pokemon' WHERE game IS NULL AND category_id IN (3, 85)`
   );
+}
 
+// Sealed product: purchases, shared recipes and units.
+async function addSealedColumns(addColumns) {
   // What's actually inside a sealed unit (a Build & Battle Box is 4 boosters plus
   // a 40-card preconstructed deck), so opening one can show "how many of the
   // expected cards have I linked so far" instead of leaving that to memory.
@@ -785,7 +860,10 @@ async function initDb() {
     is_trade: 'INTEGER DEFAULT 0',
   });
   await create('idx_sealed_units_claimed_by_user');
+}
 
+// Trades, gifts and deals. Before collection's columns, which reference them.
+async function createTradeTables() {
   // Trades and gifts between users, trades recorded after the fact, and deals with
   // people outside Bindarr (routes/transfers.js, routes/externalTransfers.js).
   // Before collection's columns below, which reference their item tables.
@@ -801,7 +879,10 @@ async function initDb() {
     'external_transaction_items', 'idx_external_transaction_items_transaction',
     'idx_external_transaction_items_collection'
   );
+}
 
+// Columns on copies and containers, then the rows a pre-compartment database set aside.
+async function addCollectionColumns(addColumns) {
   // Riftbound (riftcodexApi.js). Four card fields no provider stored before —
   // which way the card is printed (Riftbound battlefields are landscape), its
   // artist, its rules text, and its numeric stats as JSON ({"energy":2,"might":3})
@@ -873,7 +954,10 @@ async function initDb() {
 
   // collection and locations now have every column a copied row needs.
   await finishPreCompartmentUpgrade();
+}
 
+// Account columns, and hashing the API keys and session tokens stored in the clear.
+async function addUserColumns(addColumns) {
   await addColumns('users', {
     tcg_api_key: `TEXT DEFAULT ''`,
     share_locations: 'INTEGER DEFAULT 0',
@@ -951,7 +1035,10 @@ async function initDb() {
     });
     console.log(`Hashed ${unhashedSessions.length} stored session token(s).`);
   }
+}
 
+// Deck columns, locks and binder layout on containers, and the job clock.
+async function addDeckAndContainerColumns(addColumns) {
   await addColumns('deck_cards', { checked_out: 'INTEGER DEFAULT 0' });
 
   await addColumns('decks', {
@@ -986,9 +1073,10 @@ async function initDb() {
   });
 
   await create('job_runs');
+}
 
-  await splitStackedRows();
-
+// Deck rules, any-printing decks and the copies a checked-out deck holds.
+async function addDeckFormats(addColumns) {
   // --- DECK FORMATS, ANY-PRINTING DECKS, CHECKOUT ALLOCATION ---
   // What the deck rules (shared/deckRules.mjs) read off a Magic card beyond its type
   // line and colour identity. `oracle_id` is what every printing of one card has in
@@ -1040,7 +1128,10 @@ async function initDb() {
          AND e.rn > r.upto - r.quantity AND e.rn <= r.upto
     `);
   }
+}
 
+// Performance indexes and the trash.
+async function createIndexesAndTrash() {
   // --- PERFORMANCE INDEXES --- (schema.js has what each one serves)
   await create(
     'idx_collection_user_game', 'idx_collection_user_card', 'idx_collection_comp_user_qty', 'idx_collection_loc_pos',
@@ -1054,8 +1145,11 @@ async function initDb() {
   await run(`DROP INDEX IF EXISTS idx_collection_tags_tag_id`);
   await run(`DROP INDEX IF EXISTS idx_audit_logs_user_date`);
 
-  await create('collection_trash', 'idx_collection_trash_user_batch', 'idx_collection_trash_deleted');
+  await create('collection_trash', 'idx_collection_trash_user_batch', 'idx_collection_trash_deleted', 'trash_items', 'idx_trash_items_user', 'sent_changes');
+}
 
+// Copy flags, value by condition, tags, history, saved views and sales (1.11).
+async function addCollectionManagement(addColumns) {
   // --- COLLECTION MANAGEMENT (1.11) ---
   // Flags a collector marks a copy with. A proxy is worth nothing in every total.
   await addColumns('collection', {
@@ -1082,12 +1176,17 @@ async function initDb() {
   await create('saved_views');
   // The price a sale fetched: per copy sold, and for the deal as a whole.
   await addColumns('external_transactions', { sale_total: 'REAL' });
+  // The most a card on a list may cost, in the currency it was typed in.
+  await addColumns('card_list_items', { price_max: 'REAL', price_max_currency: 'TEXT' });
   await addColumns('external_transaction_items', { sale_price: 'REAL' });
   // CHECK constraints a release widened: a database made before keeps its old one
   // until the table is rebuilt (rebuildTable). After every addColumns call on each.
   await widenCheck('collection', 'printing', require('../../../shared/copyAttributes.mjs').PRINTINGS);
   await widenCheck('external_transactions', 'transaction_type', ['gift', 'trade', 'sale']);
+}
 
+// A card can be in both a deck and its sideboard (#200).
+async function addDeckSideboards() {
   // --- DECK SIDEBOARDS (#200) ---
   // A deck card has a board, 'main' or 'side', and a card can be in both, so the
   // board is part of deck_cards' primary key. SQLite cannot change a key, so a table
@@ -1099,7 +1198,10 @@ async function initDb() {
     await rebuildTable('deck_cards', schema.deck_cards);
     console.log('Rebuilt deck_cards so that a card can be in both a deck and its sideboard.');
   }
+}
 
+// The owner account from DEFAULT_ADMIN_PASSWORD, and adoption of rows with no owner.
+async function seedAccounts() {
   // --- SEED DATA & MIGRATION TO DEFAULT ADMIN ---
   const userCount = await get(`SELECT COUNT(*) as count FROM users`);
   let adminId = null;
@@ -1140,12 +1242,39 @@ async function initDb() {
     // theirs must not get them back on every restart.
     if (createdOwner) await seedStarterLocations(adminId);
   }
+}
 
+// The steps of initDb, in the order they run. The order matters (top of this file).
+// Each is safe to run again on an up-to-date database.
+async function initDb() {
+  await opened;
+  await snapshotBeforeMigrating();
+  await setAsidePreCompartmentTables();
+
+  const addColumns = columnAdder();
+  await createCoreTables(addColumns);
+  await addPriceRefreshSettings(addColumns);
+  await addProviderSettings(addColumns);
+  await addCardColumns(addColumns);
+  // After addCardColumns, which adds price_history's last column.
+  await storePriceHistoryByKey();
+  await addSealedColumns(addColumns);
+  await createTradeTables();
+  await addCollectionColumns(addColumns);
+  await addUserColumns(addColumns);
+  await addDeckAndContainerColumns(addColumns);
+  await splitStackedRows();
+  await addDeckFormats(addColumns);
+  await createIndexesAndTrash();
+  await addCollectionManagement(addColumns);
+  await addDeckSideboards();
+  await seedAccounts();
   // The pre-1.9 wishlist (collection rows with list_type = 'wishlist') moves onto
   // each user's default Wishlist (utils/wishlistMigration.js). After every step
   // above, so it also catches the rows a pre-compartment upgrade copies in,
   // which a call next to the card_lists tables only reached on the second boot.
   await require('../utils/wishlistMigration').migrateLegacyWishlists();
+  await require('./searchIndex').createSearchTables(); // the search box's own tables
   await require('../friends/schema').ensureFriendTables();
 
   // Last: this release has now brought the file up to date. Not written when a
@@ -1153,7 +1282,7 @@ async function initDb() {
   await run(`PRAGMA user_version = ${releaseMarker(SCHEMA_RELEASE)}`);
 }
 
-// The rest of the pre-compartment upgrade started at the top of initDb: copy the
+// The rest of the pre-compartment upgrade setAsidePreCompartmentTables started: copy the
 // set-aside rows into the current tables, then rename the originals to their
 // final legacy_* names, all in one transaction. Those names existing is what
 // says it is done, so this never runs twice, and the originals stay as a
@@ -1259,7 +1388,9 @@ async function seedStarterLocations(userId) {
   if (locCount.count > 0) return;
 
   console.log('Populating default locations...');
-  const binder = await run(`INSERT INTO locations (name, type, user_id) VALUES (?, ?, ?)`, [
+  // 'custom': each card keeps its pocket (compartmentSort defaultSortOrder). The box
+  // takes the column's default, which sorts by name.
+  const binder = await run(`INSERT INTO locations (name, type, sort_order, user_id) VALUES (?, ?, 'custom', ?)`, [
     'Main Binder', 'Binder', userId
   ]);
   await createCompartments(binder.lastID, 10, 9);
@@ -1283,4 +1414,12 @@ module.exports = {
   seedStarterLocations,
   adoptOrphanRows,
   hashPassword,
+  // initDb's steps, so each can be run on its own. Only initDb runs them in order.
+  columnAdder,
+  steps: {
+    setAsidePreCompartmentTables, createCoreTables, addPriceRefreshSettings, addProviderSettings, addCardColumns,
+    storePriceHistoryByKey,
+    addSealedColumns, createTradeTables, addCollectionColumns, addUserColumns, addDeckAndContainerColumns,
+    addDeckFormats, createIndexesAndTrash, addCollectionManagement, addDeckSideboards, seedAccounts,
+  },
 };

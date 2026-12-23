@@ -72,6 +72,46 @@ const CHARIZARD = {
   assert.strictEqual(psaApi.searchableName('PIKACHU VMAX (SECRET)'), 'PIKACHU VMAX');
   assert.strictEqual(psaApi.searchableName('BLASTOISE 1ST EDITION'), 'BLASTOISE');
 
+  for (const [subject, name] of [
+    ['HO-OH-HOLO', 'HO-OH'], ['PORYGON-Z', 'PORYGON-Z'], ['MEWTWO-GX', 'MEWTWO-GX'], ['DARK CHARIZARD-HOLO-1ST EDITION', 'DARK CHARIZARD'],
+    ['CHARIZARD-REVERSE HOLO', 'CHARIZARD'], ['CHARIZARD-REV.FOIL', 'CHARIZARD'], ['FA/UMBREON VMAX', 'UMBREON VMAX'], ['GOLDEEN', 'GOLDEEN'], ['', ''],
+  ]) assert.strictEqual(psaApi.searchableName(subject), name, subject);
+
+  // --- 3b. Which of the cards with that name and number it is -----------------
+  const { byLabel, languageOnLabel } = require('../src/utils/slabLabel');
+  const sets = new Map([
+    ['base1', { date: '1999/01/09', code: 'BS' }], ['base4', { date: '2000/02/24', code: 'B2' }], ['base5', { date: '2000/04/24', code: 'TR' }],
+    ['lea', { date: '1993-08-05', code: 'lea' }], ['leb', { date: '1993-10-04', code: 'leb' }],
+    ['sv03.5', { date: '2023/09/22', code: 'MEW' }], ['svp', { date: '2023/01/01', code: 'SVP' }],
+  ]);
+  const card = (set_id, set_name, name) => ({ id: `${set_id}-${name}`, set_id, set_name, name });
+  const charizards = [card('base4', 'Base Set 2', 'Charizard'), card('base5', 'Team Rocket', 'Dark Charizard'), card('base1', 'Base Set', 'Charizard')];
+  const label = { brand: 'POKEMON GAME', subject: 'CHARIZARD-HOLO', year: '1999', variety: '' };
+  let told = byLabel(label, charizards, sets);
+  assert.strictEqual(told.best, 'base1-Charizard', 'the year tells Base Set from Base Set 2');
+  assert.deepStrictEqual(told.cards.map(c => c.set_id), ['base1', 'base4', 'base5'], 'the others follow, the same name first');
+  assert.strictEqual(byLabel({ ...label, year: '2000', brand: 'POKEMON BASE SET 2' }, charizards, sets).best, 'base4-Charizard');
+  assert.strictEqual(byLabel({ ...label, year: '' }, charizards, sets).best, null, 'nothing tells them apart: the user does');
+  // The only one there is of that name is the one, but not if it came out years later.
+  assert.strictEqual(byLabel({ ...label, subject: 'DARK CHARIZARD-HOLO', year: '2000' }, charizards, sets).best, 'base5-Dark Charizard');
+  assert.strictEqual(byLabel({ ...label, year: '2016' }, [charizards[0]], sets).best, null);
+  assert.strictEqual(byLabel({ ...label, subject: 'PIKACHU' }, charizards, sets).best, null);
+  assert.deepStrictEqual(byLabel(label, [], sets), { cards: [], best: null });
+  // Same year, told apart by the name of the set.
+  const lotus = [card('leb', 'Limited Edition Beta', 'Black Lotus'), card('lea', 'Limited Edition Alpha', 'Black Lotus')];
+  assert.strictEqual(byLabel({ brand: 'MAGIC THE GATHERING ALPHA', subject: 'BLACK LOTUS', year: '1993' }, lotus, sets).best, 'lea-Black Lotus');
+  assert.strictEqual(byLabel({ brand: 'MAGIC THE GATHERING', subject: 'BLACK LOTUS', year: '1993' }, lotus, sets).best, null);
+  // The set's own code, whatever language the name of the card is in.
+  const japanese = [card('S4a', 'シャイニースターV', 'リザードン'), card('SV2a', 'ポケモンカード151', 'リザードンex')];
+  assert.strictEqual(byLabel({ brand: 'POKEMON JAPANESE SV2a-POKEMON 151', subject: 'CHARIZARD EX', year: '2023' }, japanese, sets).best, 'SV2a-リザードンex');
+  const mews = [card('svp', 'Scarlet & Violet Black Star Promos', 'Mew ex'), card('sv03.5', '151', 'Mew ex')];
+  assert.strictEqual(byLabel({ brand: 'POKEMON MEW EN-151', subject: 'MEW ex', year: '2023' }, mews, sets).best, 'sv03.5-Mew ex');
+
+  for (const [brand, code] of [
+    ['POKEMON JAPANESE SV2a-POKEMON 151', 'ja'], ['POKEMON GAME', null], ['', null], [undefined, null], ['POKEMON KOREAN', 'ko'],
+    ['POKEMON SIMPLIFIED CHINESE', 'zh-cn'], ['POKEMON TRADITIONAL CHINESE', 'zh-tw'], ['MAGIC THE GATHERING ITALIAN LEGENDS', 'it'],
+  ]) assert.strictEqual(languageOnLabel(brand), code, brand);
+
   // --- 4. normalizeCert reads the documented shape ----------------------------
   const norm = psaApi.normalizeCert(CHARIZARD, '82613901');
   assert.strictEqual(norm.grader, 'PSA');
@@ -102,6 +142,8 @@ const CHARIZARD = {
     (e) => e.status === 400 && /token/i.test(e.message),
     'uncached + no token must say the token is missing'
   );
+  // Each of them has a code, which is what the page translates.
+  await assert.rejects(() => psaApi.lookupCert('99999999', ''), (e) => e.code === 'psa_no_key');
   await assert.rejects(() => psaApi.lookupCert('', 'tok'), (e) => e.status === 400);
 
   // --- 6. Failure branches map to the status the route passes through ---------
@@ -111,11 +153,13 @@ const CHARIZARD = {
     // PSA's 401 goes out as 403: a 401 from Bindarr would read as the user's own
     // session ending, and the app signs out on that.
     failWith(401);
-    await assert.rejects(() => psaApi.lookupCert('11111111', 'bad'), (e) => e.status === 403);
+    await assert.rejects(() => psaApi.lookupCert('11111111', 'bad'), (e) => e.status === 403 && e.code === 'psa_key_refused');
     failWith(404);
-    await assert.rejects(() => psaApi.lookupCert('22222222', 'tok'), (e) => e.status === 404);
+    await assert.rejects(() => psaApi.lookupCert('22222222', 'tok'), (e) => e.status === 404 && e.code === 'psa_unknown' && e.params.number === '22222222');
     failWith(429);
-    await assert.rejects(() => psaApi.lookupCert('33333333', 'tok'), (e) => e.status === 429);
+    await assert.rejects(() => psaApi.lookupCert('33333333', 'tok'), (e) => e.status === 429 && e.code === 'psa_limit');
+    failWith(500);
+    await assert.rejects(() => psaApi.lookupCert('33333333', 'tok'), (e) => e.status === 502 && e.code === 'psa_no_answer');
 
     // A 200 carrying nothing useful. PSA answers this for some unknown numbers
     // instead of 404, and caching it would bake a permanent "no such card" in for
@@ -189,6 +233,82 @@ const CHARIZARD = {
     routes.includes('/collection/cert/:certNumber'),
     `cert route must be at /collection/cert/:certNumber, found: ${routes.filter(p => p.includes('cert'))}`
   );
+
+  // --- 9. What the page is told about a number --------------------------------
+  // The cards come from the card source; here a stand-in for it answers.
+  const cardApi = require('../src/utils/cardApi');
+  const express = require('express');
+  const app = express();
+  app.use((req, res, next) => { req.user = { id: user.id, tcg_api_key: '', psa_api_token: '' }; next(); });
+  app.use('/api', require('../src/routes/collection'));
+  const server = app.listen(0);
+  await new Promise(done => server.once('listening', done));
+  const ask = async (number) => {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/collection/cert/${number}`);
+    return { status: res.status, body: await res.json() };
+  };
+  const keep = (number, fields) => db.run('INSERT OR REPLACE INTO psa_cert (cert_number, payload) VALUES (?, ?)',
+    [number, JSON.stringify({ PSACert: { ...CHARIZARD.PSACert, CertNumber: number, ...fields } })]);
+  const realApi = cardApi.apiForGame;
+  const asked = [];
+  let answer = () => charizards.map(c => ({ ...c, supertype: 'Pokémon' }));
+  cardApi.apiForGame = async (game, lang) => ({
+    searchCards: async (what) => { asked.push({ game, lang, ...what }); return { cards: answer(what) }; },
+  });
+  try {
+    await db.run(`INSERT OR REPLACE INTO sets (id, name, release_date, game) VALUES ('base1', 'Base Set', '1999/01/09', 'pokemon'), ('base4', 'Base Set 2', '2000/02/24', 'pokemon')`);
+    let { status, body } = await ask('82613901');
+    assert.strictEqual(status, 200);
+    assert.strictEqual(body.best, 'base1-Charizard');
+    assert.strictEqual(body.candidates[0].id, 'base1-Charizard');
+    assert.strictEqual(body.candidates[0].game, 'pokemon');
+    assert.strictEqual(body.candidates[0].owned_qty, 0);
+    assert.deepStrictEqual([body.game, body.language, body.held, body.unanswered], ['pokemon', null, null, false]);
+    assert.deepStrictEqual([asked[0].name, asked[0].number, asked[0].scope, asked[0].lang], ['CHARIZARD', '4', 'internet', null]);
+
+    // It is in the collection already.
+    await db.run(`INSERT OR REPLACE INTO card_cache (id, name, game) VALUES ('test-slab-card', 'Charizard', 'pokemon')`);
+    const { lastID } = await add('PSA', 9, '82613901');
+    ({ body } = await ask('8261 3901'));
+    assert.strictEqual(body.held, lastID);
+    await db.run(`DELETE FROM collection WHERE card_id = 'test-slab-card'`);
+
+    // A Japanese card is looked for among the Japanese ones, by the Pokémon's name there.
+    await keep('10000001', { Brand: 'POKEMON JAPANESE SV2a-POKEMON 151', Subject: 'CHARIZARD EX', CardNumber: '201', Year: '2023' });
+    answer = () => japanese.map(c => ({ ...c, supertype: 'Pokémon' }));
+    ({ body } = await ask('10000001'));
+    const last = asked[asked.length - 1];
+    assert.deepStrictEqual([last.lang, last.name, last.number], ['ja', 'リザードン', '201']);
+    assert.deepStrictEqual([body.language, body.best], ['Japanese', 'SV2a-リザードンex']);
+    // Magic's printings are the same in every language, so it is found in English.
+    await keep('10000002', { Brand: 'MAGIC THE GATHERING ITALIAN LEGENDS', Subject: 'MANA DRAIN', CardNumber: '', Year: '1995' });
+    answer = () => [];
+    ({ body } = await ask('10000002'));
+    assert.deepStrictEqual([body.game, body.language, body.candidates, body.best], ['mtg', 'Italian', [], null]);
+
+    // Another name for it: the first word and the number find the card.
+    await keep('10000003', { Brand: 'POKEMON SHINING LEGENDS', Subject: 'MEWTWO GX', CardNumber: '78', Year: '2017' });
+    answer = ({ name }) => (name === 'MEWTWO' ? [card('sm35', 'Shining Legends', 'Mewtwo-GX')] : []);
+    ({ body } = await ask('10000003'));
+    assert.strictEqual(body.best, 'sm35-Mewtwo-GX');
+
+    // The card source is down: what PSA says still comes.
+    answer = () => { throw new Error('UPSTREAM_UNAVAILABLE'); };
+    ({ status, body } = await ask('10000003'));
+    assert.deepStrictEqual([status, body.unanswered, body.candidates, body.cert.grade], [200, true, [], 9]);
+
+    // Not a card of any game here: nothing is looked for.
+    const before = asked.length;
+    await keep('10000004', { Brand: 'FLEER', Category: 'BASKETBALL CARDS', Subject: 'MICHAEL JORDAN', CardNumber: '57' });
+    ({ body } = await ask('10000004'));
+    assert.deepStrictEqual([body.game, body.candidates, asked.length], [null, [], before]);
+
+    ({ status, body } = await ask('99999999'));
+    assert.deepStrictEqual([status, body.code], [400, 'psa_no_key']);
+  } finally {
+    cardApi.apiForGame = realApi;
+    server.close();
+  }
 
   console.log('slabgrading self-check passed');
   process.exit(0);

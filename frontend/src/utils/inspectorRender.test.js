@@ -1,4 +1,4 @@
-// Render checks for the card popup and the views around it, through Vite's SSR
+// Render checks for the card panel and the views around it, through Vite's SSR
 // loader and react-dom/server as in renderSmoke.test.js: a first paint, no
 // effects, no requests.
 import test, { before, after } from 'node:test';
@@ -20,7 +20,7 @@ let renderToString;
 const load = (path) => vite.ssrLoadModule(path);
 const render = (Component, props) => renderToString(React.createElement(Component, props));
 // The opening tag of the dialog backdrop Modal draws.
-const overlayTag = (html) => (html.match(/<div class="modal-overlay"[^>]*>/) || [''])[0];
+const overlayTag = (html) => (html.match(/<div class="modal-overlay[^"]*"[^>]*>/) || [''])[0];
 
 let renderer;
 before(async () => {
@@ -30,27 +30,62 @@ before(async () => {
 
 after(async () => { await renderer?.close(); });
 
-test('the card popup renders, with its backdrop left to .modal-overlay', async () => {
-  const { default: CardInspectorModal } = await load('/src/components/CardInspectorModal.jsx');
-  const html = render(CardInspectorModal, { card: CARD, onClose: noop, onUpdate: noop, showToast: noop });
+test('the card panel renders as a dialog, with its backdrop left to .modal-overlay', async () => {
+  const { default: CardPanel } = await load('/src/components/card/CardPanel.jsx');
+  const html = render(CardPanel, { card: CARD, onClose: noop, onChanged: noop, showToast: noop });
   assert.match(html, /role="dialog"/);
   assert.match(html, /Pikachu/);
   const overlay = overlayTag(html);
-  assert.ok(overlay, 'the popup draws the shared backdrop');
+  assert.ok(overlay, 'it draws the shared backdrop');
   assert.doesNotMatch(overlay, /z-index|position/, 'no copied position or z-index of its own');
 });
 
-test("the card popup's icon buttons are named", async () => {
-  const { default: CardInspectorModal } = await load('/src/components/CardInspectorModal.jsx');
-  const html = render(CardInspectorModal, { card: CARD, onClose: noop, showToast: noop });
-  assert.match(html, /aria-label="Mark as Favorite"/);
-  assert.match(html, /aria-label="Delete Card"/);
+test('beside the page it is no dialog, and its icon buttons are named', async () => {
+  const { default: CardPanel } = await load('/src/components/card/CardPanel.jsx');
+  const html = render(CardPanel, { card: CARD, beside: true, steps: { back: false, on: true }, onStep: noop, onClose: noop, showToast: noop });
+  assert.match(html, /<aside[^>]*aria-label="Pikachu"/);
+  assert.doesNotMatch(html, /role="dialog"/);
+  for (const name of ['Previous card', 'Next card', 'Close', 'Favorite', 'Tags', 'Note']) assert.match(html, new RegExp(`aria-label="${name}"`));
+  assert.match(html, /<button[^>]*disabled=""[^>]*aria-label="Previous card"/, 'the first card has none before it');
+});
+
+test('the copies are listed by kind and place, and those that cannot be read say so', async () => {
+  const { default: CardPanel } = await load('/src/components/card/CardPanel.jsx');
+  const show = (copies) => render(CardPanel, { card: { ...CARD, member_ids: [7, 8, 9], copies }, onClose: noop, showToast: noop }).replace(/<!-- -->/g, '');
+  const html = show([CARD, { ...CARD, entry_id: 8, is_trade: 1 }, { ...CARD, entry_id: 9, grader: 'PSA', grade: 9, signed: 1, location_id: 2, location_name: 'Slabs', location_type: 'Box', compartment_idx: 1, position: 4000 }]);
+  assert.match(html, /You have 3/);
+  assert.match(html, /Normal, Near Mint</);
+  assert.match(html, /Near Mint<i>For Trade<\/i>/i);
+  assert.match(html, /Normal, PSA 9, Signed/);
+  assert.match(html, /Slabs, row 1, card 4/);
+  assert.match(show(undefined), /class="spinner"/);
+  assert.match(show([]), /role="status"/);
+});
+
+test('a card you have none of can be added or wanted, and shows its printings', async () => {
+  const { default: CardPanel } = await load('/src/components/card/CardPanel.jsx');
+  const html = render(CardPanel, { card: { id: 'sv1-25', name: 'Pikachu', game: 'pokemon', set_name: 'Scarlet & Violet', number: '25', price_trend: 1.5 }, onClose: noop, showToast: noop });
+  assert.match(html, /You don&#x27;t have this card/);
+  assert.match(html, /Add one/);
+  assert.match(html, /aria-pressed="true">Printings/);
+  assert.doesNotMatch(html, /aria-label="Favorite"/);
+});
+
+test('the form that changes copies asks which, where there are several', async () => {
+  const { default: CopyForm } = await load('/src/components/card/CopyForm.jsx');
+  const rows = [CARD, { ...CARD, entry_id: 8, condition: 'Damaged' }];
+  const show = (props) => render(CopyForm, { rows, pool: [7], copies: { busy: false }, onClose: noop, showToast: noop, ...props }).replace(/<!-- -->/g, '');
+  assert.match(show({}), /You have 2\. Change.*aria-pressed="true">Just this one.*>Both</s);
+  assert.doesNotMatch(show({}), /Mixed/);
+  assert.match(show({ how: 'all' }), /Mixed.*Save 2 copies/s);
+  assert.doesNotMatch(show({ rows: [CARD] }), /Just this one/);
+  assert.match(show({ start: { grader: 'PSA' } }), /Certificate/);
 });
 
 test('a value fetched for a copy names the service it came from, linked', async () => {
-  const { default: CardInspectorModal } = await load('/src/components/CardInspectorModal.jsx');
+  const { default: CardPanel } = await load('/src/components/card/CardPanel.jsx');
   // React marks the seams between text runs with <!-- -->; the text is what counts.
-  const show = (copy) => render(CardInspectorModal, { card: { ...CARD, ...copy }, onClose: noop, showToast: noop })
+  const show = (copy) => render(CardPanel, { card: { ...CARD, copies: [{ ...CARD, ...copy }] }, onClose: noop, showToast: noop })
     .replace(/<!-- -->/g, '');
   // An ungraded copy PokeInvest priced from its sales.
   assert.match(show({ market_value: 820, market_value_source: 'pokeinvest' }),
@@ -72,9 +107,9 @@ test('the full-screen zoom keeps only its own darker backdrop', async () => {
   assert.doesNotMatch(overlay, /z-index|position/);
 });
 
-test('the Dashboard loads the card popup only when a card is opened', async () => {
-  const { code } = await vite.transformRequest('/src/components/Dashboard.jsx', { ssr: true });
-  const popup = /CardInspectorModal\.jsx/;
+test('Home loads the card panel only when a card is opened', async () => {
+  const { code } = await vite.transformRequest('/src/components/home/HomePage.jsx', { ssr: true });
+  const popup = /OpenedCard\.jsx/;
   const staticImports = [...code.matchAll(/__vite_ssr_import__\(\s*"([^"]+)"/g)].map(m => m[1]);
   const dynamicImports = [...code.matchAll(/__vite_ssr_dynamic_import__\(\s*"([^"]+)"/g)].map(m => m[1]);
   assert.ok(!staticImports.some(p => popup.test(p)), `static imports: ${staticImports.join(', ')}`);

@@ -22,7 +22,7 @@
   {
     "value": "mtg",
     "label": "Magic: The Gathering",
-    "short": "MTG",
+    "short": "Magic",
     "idPrefixes": ["mtg-"],
     "setIdPrefix": "mtg-",
     "provider": "scryfall",
@@ -39,6 +39,7 @@
     "marketplaces": { "tcgplayer": true, "cardmarket": true, "tcgplayerSearchLine": "magic" },
     "tcgplayerCategories": [1],
     "scan": { "publishedIds": "cardId" },
+    "finder": "names",
     "psaBrand": "MAGIC|GATHERING"
   },
   {
@@ -139,7 +140,7 @@
   {
     "value": "fab",
     "label": "Flesh and Blood",
-    "short": "FaB",
+    "short": "Flesh and Blood",
     "idPrefixes": ["fab-"],
     "setIdPrefix": "fab-",
     "provider": "tcgcsv",
@@ -158,7 +159,7 @@
   {
     "value": "swu",
     "label": "Star Wars: Unlimited",
-    "short": "SWU",
+    "short": "SW: Unlimited",
     "idPrefixes": ["swu-"],
     "setIdPrefix": "swu-",
     "provider": "tcgcsv",
@@ -192,5 +193,23 @@
     "tcgplayerCategories": [86],
     "scan": { "publishedIds": null },
     "psaBrand": "GUNDAM"
+  },
+  {
+    "value": "custom",
+    "label": "Custom cards",
+    "short": "Custom",
+    "idPrefixes": ["custom-"],
+    "setIdPrefix": "custom-",
+    "provider": "custom",
+    "defaultEnabled": false,
+    "languages": ["en", "ja", "de", "fr", "es", "it", "pt", "ko", "ru", "zh-tw", "zh-cn"],
+    "printings": "foil",
+    "playset": 4,
+    "features": { "prices": false, "scan": false, "grading": false, "gradedPrices": false, "decks": false },
+    "deck": { "defaultFormat": "Casual", "defaultSize": 60 },
+    "cardBack": "custom",
+    "marketplaces": { "tcgplayer": false, "cardmarket": false, "tcgplayerSearchLine": null },
+    "tcgplayerCategories": [],
+    "psaBrand": null
   }
 ]

@@ -28,6 +28,8 @@ const tcgdexApi = require('../src/tcgdexApi');
 const lorcastApi = require('../src/lorcastApi');
 const tcgcsvApi = require('../src/tcgcsvApi');
 const riftboundPrices = require('../src/riftboundPrices');
+// pokemontcg.io is still serving in this test, whatever today's date is.
+require('../src/utils/pokemonProvider').clock.now = () => Date.parse('2026-12-01T00:00:00Z');
 
 const events = [];
 notify.emit = (event) => { events.push(event); };

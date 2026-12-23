@@ -71,8 +71,8 @@ dependency that `npx cap sync` wires into both projects like any other plugin):
   from this repository's `onnxruntime-ios-1.24.2` release, pinned by checksum
   (`frontend/native-detector/Package.swift` says how to update it).
 - On first load the plugin times each engine on the phone itself and keeps the
-  fastest; the console logs the timings, and the scanner's debug row (scan
-  settings) shows `native-cpu`, `native-xnnpack` or `native-coreml`. To pin one
+  fastest; the console logs the timings, and the scanner (**Camera → If it keeps
+  missing cards**) shows `native-cpu`, `native-xnnpack` or `native-coreml`. To pin one
   for comparison, set `localStorage['bindarr.nativeDetectorEngine']` to `cpu`,
   `xnnpack` or `coreml` (`auto` is the default) and reopen the scanner.
 - Frames cross the bridge as a ~30 KB JPEG of the 384×384 crop, not raw pixels.
@@ -145,11 +145,11 @@ or explained in the UI: **share links**, **other accounts and SSO**, **server
 backups and scan catalogs** (Admin), **contributed card art** and **uploaded binder
 artwork** (both decoded with `sharp`), **notifications** and the **health probe**.
 Instance settings (Pokémon data provider, Magic price source, refresh interval)
-move from Admin into Settings.
+move from People and server into Settings.
 
 ### Scanning on the phone
 
-Cards can be scanned after a one-time download (Add Cards → Scan, or Settings →
+Cards can be scanned after a one-time download (+ Add → Scan with the camera, or Settings →
 This Device): the two models (~8 MB, AGPL-3.0, fetched only when the owner presses
 the button, from the same pinned, checksummed Hugging Face files
 `backend/scripts/fetch-models.mjs` uses) and that game's catalog. The catalog is
@@ -198,8 +198,8 @@ matched to something else.
 Settings → Collection Backup & Data → **Export full backup** saves the whole account
 (storage and each copy's place in it, decks, lists, notes, sealed product and the
 recipes it follows, deals recorded with people outside Bindarr, friends and the key they
-know the account by, and the card data and price history behind them) through the share sheet. **Import Backup** recognises the file
-and restores it, replacing what the account has. The same file restores on a
+know the account by, and the card data and price history behind them) through the share sheet.
+**Put a backup back** restores it, replacing what the account has. The same file restores on a
 server, which is how a collection moves off the phone (`routes/backup.js`). The
 CSV/JSON exports remain for spreadsheets and other apps. Files for the share sheet
 are written to the app's cache in slices (`src/utils/saveFile.js`) and deleted
@@ -250,7 +250,11 @@ npx cap open ios        # opens Xcode (macOS only)
 as the Docker image) and on manual `workflow_dispatch`. It builds:
 
 - **Android** -> `.apk` (signed release if the keystore secrets are set, otherwise
-  a debug-signed APK so builds work before you set anything up).
+  a debug-signed APK so builds work before you set anything up). This APK is for
+  phone processors only (`arm64-v8a`, `armeabi-v7a`), so it does not install on
+  an emulator or an Intel/AMD Chromebook; the Play `.aab` keeps every processor.
+  For an emulator, build your own: a plain `./gradlew assembleDebug` includes
+  x86.
 - **iOS** -> App Store / TestFlight-signed `.ipa` (only when the Apple signing
   secrets are present; the job self-skips if not).
 

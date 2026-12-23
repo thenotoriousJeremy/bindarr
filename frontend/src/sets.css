@@ -1,0 +1,395 @@
+/* The Sets tab (components/sets/): a game's sets, and one of them open. */
+
+.sets-page .cards-head {
+  margin-bottom: 1rem;
+}
+
+.sets-search {
+  width: 15rem;
+}
+
+.sets-collecting,
+.sets-list,
+.set-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sets-collecting {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.2rem;
+  margin-bottom: 1.5rem;
+}
+
+.sets-big {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1.1rem 1.25rem;
+}
+
+.sets-big button:not(.finder-link) {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* Three cards, held like a hand. */
+.sets-big .sets-fan {
+  display: flex;
+  justify-content: center;
+  height: 120px;
+  margin-bottom: 0.5rem;
+}
+
+.sets-fan img {
+  width: 82px;
+  height: 114px;
+  margin: 4px -9px;
+  object-fit: cover;
+  border-radius: 5px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+}
+
+.sets-fan img:first-child:not(:only-child) {
+  transform: rotate(-6deg);
+}
+
+.sets-fan img:last-child:not(:only-child) {
+  transform: rotate(6deg);
+}
+
+.sets-fan img:nth-child(2):not(:last-child) {
+  z-index: 1;
+}
+
+.sets-big h3,
+.sets-big > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.sets-big h3 {
+  color: var(--text-strong);
+  font-size: 1.1rem;
+}
+
+.sets-big h3 span {
+  flex: none;
+  font-size: 0.95rem;
+}
+
+.sets-big p,
+.sets-big > div > span {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.sets-big .finder-link {
+  flex: none;
+}
+
+.sets-all {
+  margin: 0 0 0.75rem;
+  color: var(--text-strong);
+  font-size: 1.15rem;
+}
+
+.sets-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+  gap: 0.75rem;
+}
+
+.sets-list button {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  height: 100%;
+  min-height: 76px;
+  padding: 0.6rem 0.85rem;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.sets-list :is(b, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.sets-list b {
+  color: var(--text-strong);
+}
+
+.sets-list small {
+  color: var(--text-secondary);
+  font-size: 0.87rem;
+}
+
+.sets-picture {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.sets-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A set's symbol is drawn for paper, often in black. */
+.sets-symbol {
+  height: 40px;
+  padding: 6px;
+  background: #eceef4;
+  color: #2a2f3d;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.sets-symbol img {
+  object-fit: contain;
+}
+
+.sets-more {
+  display: block;
+  margin: 1.25rem auto 0;
+}
+
+/* ---------------------------------------------------------------- one set */
+
+.sets-back {
+  margin-bottom: 0.5rem;
+}
+
+.set-page .cards-tools .finder-chip:disabled {
+  opacity: 0.5;
+}
+
+.set-progress {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.set-progress b {
+  flex: none;
+  color: var(--text-strong);
+  font-size: 1.15rem;
+}
+
+.set-progress .home-bar {
+  flex: 1;
+  height: 12px;
+  border-radius: 6px;
+}
+
+.set-progress > span:last-child {
+  color: var(--text-secondary);
+}
+
+.set-page > .home-note {
+  margin-bottom: 0.35rem;
+  font-size: 0.87rem;
+}
+
+.set-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 1rem 0;
+}
+
+.set-tools > div {
+  flex: 1;
+  display: flex;
+  gap: 0.35rem;
+}
+
+.set-every {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 36px;
+}
+
+.set-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 1rem;
+}
+
+.set-tile {
+  position: relative;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 330px;
+}
+
+.set-tile .find-tile-line {
+  margin-top: 0;
+}
+
+.set-tile.is-missing .find-tile-open img {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+
+.set-tile.is-missing .find-tile-open > b {
+  color: var(--text-secondary);
+}
+
+.set-finish {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  margin-top: 0.4rem;
+  font-size: 0.87rem;
+}
+
+.set-finish > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.set-finish .count-stepper {
+  flex: none;
+}
+
+.set-plus {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: 50%;
+  background: none;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .sets-list button:hover {
+    border-color: var(--border-glass-hover);
+  }
+
+  .sets-list button:hover b,
+  .sets-big h3 button:hover {
+    text-decoration: underline;
+  }
+}
+
+@media (max-width: 768px) {
+  .sets-page:not(.set-page) .cards-head {
+    flex-wrap: wrap;
+  }
+
+  .sets-page:not(.set-page) .cards-tools {
+    flex: 1 1 100%;
+  }
+
+  .sets-search {
+    flex: 1 1 100%;
+  }
+
+  .sets-page:not(.set-page) .cards-tools > .select-control {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .sets-collecting {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .sets-big {
+    padding: 0.8rem 1rem;
+  }
+
+  .sets-big .sets-fan {
+    display: none;
+  }
+
+  .sets-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .set-page .cards-head {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    margin-bottom: 0.5rem;
+  }
+
+  .set-progress {
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+  }
+
+  .set-progress > span:last-child {
+    flex: 1 1 100%;
+  }
+
+  .set-tools > div {
+    flex: 1 1 100%;
+  }
+
+  .set-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem 0.6rem;
+  }
+
+  .set-tile {
+    padding: 0;
+    background: none;
+    border-color: transparent;
+    contain-intrinsic-size: auto 240px;
+  }
+
+  .set-tile .find-tile-open > b {
+    font-size: 0.85rem;
+  }
+
+  .set-tile .find-tile-line {
+    flex-wrap: wrap;
+    gap: 0 0.35rem;
+    font-size: 0.8rem;
+  }
+
+  /* Every finish: its name over its count, three cards to a row. */
+  .set-finish {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.15rem;
+  }
+
+  .set-finish .count-stepper button {
+    flex: 1;
+    width: auto;
+  }
+}

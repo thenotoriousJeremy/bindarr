@@ -19,9 +19,12 @@ const render = (Component, props) => renderToString(React.createElement(Componen
 const text = (html) => html.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 
 let renderer;
+let setCurrentGame;
 before(async () => {
   renderer = await startRenderer();
   ({ vite, React, renderToString } = renderer);
+  ({ setCurrentGame } = await load('/src/utils/currentGame.js'));
+  setCurrentGame(''); // All games
 });
 
 after(async () => { await renderer?.close(); });
@@ -33,7 +36,7 @@ const DECKS = [
 
 const listProps = (mode) => ({
   decks: DECKS, loading: false, checkingOut: false,
-  deckSearchTerm: '', setDeckSearchTerm: noop, deckGameFilter: 'all', setDeckGameFilter: noop,
+  deckSearchTerm: '', setDeckSearchTerm: noop,
   deckStatusFilter: 'all', setDeckStatusFilter: noop, deckSortBy: 'created_desc', setDeckSortBy: noop,
   deckSelectionViewMode: mode, setDeckSelectionViewMode: noop,
   setShowCreateModal: noop, openDeck: noop, handleCheckout: noop, handleReturn: noop, handleDeleteDeck: noop,
@@ -54,6 +57,56 @@ for (const mode of ['grid', 'table']) {
     assert.equal((html.match(/aria-label="Delete Deck"/g) || []).length, DECKS.length);
   });
 }
+
+test('in one game its decks are listed, without saying so on each', async () => {
+  const { default: DeckList } = await load('/src/components/deck/DeckList.jsx');
+  setCurrentGame('mtg');
+  try {
+    for (const mode of ['grid', 'table']) {
+      const shown = text(render(DeckList, listProps(mode)));
+      assert.match(shown, /Sol Tron/);
+      assert.doesNotMatch(shown, /Ink Tide|Lorcana|Magic/);
+    }
+    setCurrentGame('pokemon');
+    assert.match(text(render(DeckList, listProps('table'))), /No Pokémon decks yet.*Create Deck.*Import a decklist/);
+  } finally {
+    setCurrentGame('');
+  }
+});
+
+test('on a phone every deck is a card, whichever view is chosen', async () => {
+  const { default: DeckList } = await load('/src/components/deck/DeckList.jsx');
+  assert.match(render(DeckList, listProps('table')), /<table/);
+  globalThis.matchMedia = (query) => ({ matches: query === '(max-width: 768px)', addEventListener: noop, removeEventListener: noop });
+  try {
+    const html = render(DeckList, listProps('table'));
+    assert.doesNotMatch(html, /<table/);
+    assert.doesNotMatch(text(html), /Table/, 'no view to switch to');
+    for (const action of ['Open', 'Checkout', 'Return']) assert.match(text(html), new RegExp(action));
+    assert.equal((html.match(/aria-label="Delete Deck"/g) || []).length, DECKS.length);
+  } finally {
+    delete globalThis.matchMedia;
+  }
+});
+
+test('with no decks the screen says what they are for and offers one', async () => {
+  const { default: DeckList } = await load('/src/components/deck/DeckList.jsx');
+  const shown = text(render(DeckList, { ...listProps('table'), decks: [] }));
+  assert.match(shown, /No decks yet/);
+  assert.match(shown, /Create Deck/);
+  assert.match(shown, /Import a decklist/);
+  assert.doesNotMatch(shown, /match your filter|All Statuses/);
+  assert.doesNotMatch(text(render(DeckList, { ...listProps('table'), decks: [], loadFailed: true })), /No decks yet/,
+    'a list that failed to load is not an empty one');
+});
+
+test('decks hidden by a filter are said to be, with a button that clears it', async () => {
+  const { default: DeckList } = await load('/src/components/deck/DeckList.jsx');
+  const shown = text(render(DeckList, { ...listProps('table'), deckSearchTerm: 'nothing has this name' }));
+  assert.match(shown, /No decks match your filter/);
+  assert.match(shown, /Clear Filters/);
+  assert.doesNotMatch(shown, /No decks yet/);
+});
 
 test('the deck list header follows the theme instead of a fixed dark gradient', async () => {
   const { default: DeckList } = await load('/src/components/deck/DeckList.jsx');
@@ -77,7 +130,7 @@ test('an open deck heads its groups with real plurals and says each count once',
     deckDraft: null, setDeckDraft: noop, handleSaveDeckProperties: noop,
     openDeck: noop, setShowExportModal: noop, setShowImportModal: noop, loadDeckDetails: noop,
     checkingOut: false, handleCheckout: noop, handleReturn: noop, startSimulator: noop,
-    deckSearchGame: 'mtg', setDeckSearchGame: noop, searchQuery: '', setSearchQuery: noop, searching: false, searchResults: [], handleSearchCards: noop,
+    searchQuery: '', setSearchQuery: noop, searching: false, searchResults: [], handleSearchCards: noop,
     savingCard: false, atCopyLimit: () => false, copyLimitText: () => '', handleAddCardToDeck: noop, handleUpdateCardQty: noop, handleToggleCommander: noop,
     cardDisplayMode: 'list', setCardDisplayMode: noop, deckCardSortBy: 'type', setDeckCardSortBy: noop, deckCardLocations: {}, setPreviewCard: noop,
   });
@@ -114,7 +167,7 @@ test('an open Magic deck lists tokens apart, shows mana value, and explains a bl
     deckDraft: null, setDeckDraft: noop, handleSaveDeckProperties: noop,
     openDeck: noop, setShowExportModal: noop, setShowImportModal: noop, loadDeckDetails: noop,
     checkingOut: false, handleCheckout: noop, handleReturn: noop, startSimulator: noop,
-    deckSearchGame: 'mtg', setDeckSearchGame: noop, searchQuery: '', setSearchQuery: noop, searching: false, searchResults: [], handleSearchCards: noop,
+    searchQuery: '', setSearchQuery: noop, searching: false, searchResults: [], handleSearchCards: noop,
     savingCard: false, atCopyLimit: () => false, copyLimitText: () => '', handleAddCardToDeck: noop, handleUpdateCardQty: noop, handleToggleCommander: noop,
     cardDisplayMode, setCardDisplayMode: noop, deckCardSortBy: 'type', setDeckCardSortBy: noop, deckCardLocations: {}, setPreviewCard: noop,
   });
@@ -145,7 +198,7 @@ const editorProps = (activeDeck, deckRules, extra = {}) => ({
   deckDraft: null, setDeckDraft: noop, handleSaveDeckProperties: noop,
   openDeck: noop, setShowExportModal: noop, setShowImportModal: noop, loadDeckDetails: noop,
   checkingOut: false, handleCheckout: noop, handleReturn: noop, startSimulator: noop,
-  deckSearchGame: activeDeck.game, setDeckSearchGame: noop, searchQuery: '', setSearchQuery: noop, searching: false, searchResults: [], handleSearchCards: noop,
+  searchQuery: '', setSearchQuery: noop, searching: false, searchResults: [], handleSearchCards: noop,
   savingCard: false, atCopyLimit: () => false, copyLimitText: () => '', handleAddCardToDeck: noop, handleUpdateCardQty: noop, handleToggleCommander: noop,
   addBoard: 'main', setAddBoard: noop, handleMoveCard: noop,
   cardDisplayMode: 'list', setCardDisplayMode: noop, deckCardSortBy: 'type', setDeckCardSortBy: noop, deckCardLocations: {}, setPreviewCard: noop,
@@ -235,16 +288,16 @@ test('ContainerList names the kebab button and translates the container type', a
   const loc = { id: 5, name: 'Main', type: 'Toploader Binder', locked: 0, total_cards: 3 };
   const html = render(ContainerList, {
     locations: [loc], activeLocationId: 5, setActiveLocationId: noop, selectedLoc: loc,
-    compartments: [], cardsByCompartment: new Map(), cardsInActiveLocation: [],
+    compartments: [], cardsByCompartment: new Map(), cardsInActiveLocation: [], shownCards: [],
     isBinderType: true, isCustom: false, filingMode: false, moveMode: false, setMoveMode: noop, setPickedEntryId: noop,
     containerViewMode: 'layout', setContainerViewMode: noop, viewMode: 'layout', containerCardScale: 1, setContainerCardScale: noop,
-    storage: { selectMode: true, selectedIds: new Set([1]), setSelectMode: noop, exitSelectMode: noop, setSelectedIds: noop, runBulk: noop },
+    storage: { selectMode: true, selectedIds: new Set([1]), setSelectMode: noop, exitSelectMode: noop, clearSelection: noop, setSelectedIds: noop, runBulk: noop },
     setShowCreate: noop, handleContainerImportFile: noop, handleToggleContainerLock: noop, handleAddCompartment: noop, handleRemoveCompartment: noop,
     startResort: noop, openContainerSettings: noop, handleDeleteLocation: noop,
   });
   const shown = text(html);
   assert.match(html, /aria-label="Container actions"/);
   assert.match(shown, /Main \(Toploader Binder\)/);
-  assert.match(shown, /1 selected/);
-  assert.match(shown, /Select all \(0\)/);
+  assert.match(shown, /1 of 0 chosen/);
+  assert.match(shown, /All 0/);
 });

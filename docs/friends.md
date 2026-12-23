@@ -95,7 +95,7 @@ Two friends' Bindarrs swap news in both directions in a single call, so **only o
 
 `FRIENDS=local` lets members be friends with each other only: no codes, and nothing goes in or out. `FRIENDS=off` removes Friends altogether. Every setting is in [Configuration](configuration.md#friends).
 
-A member can report a post. Admins see it under **Admin → Reported posts**.
+A member can report a post. Admins see it under **People and server → Reported posts**.
 
 ## Moving to another server or phone
 

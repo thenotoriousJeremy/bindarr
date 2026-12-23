@@ -16,6 +16,8 @@ db.get = async () => undefined;
 db.run = async () => ({ lastID: 0, changes: 0 });
 
 const { searchCards, tcgClient } = require('../src/tcgApi');
+// pokemontcg.io is still serving in this test, whatever today's date is.
+require('../src/utils/pokemonProvider').clock.now = () => Date.parse('2026-12-01T00:00:00Z');
 
 // Local stand-in for api.pokemontcg.io. `/cards` fails `failCount` times with the
 // configured status, then succeeds — the flaky-upstream shape issue #22 reports.

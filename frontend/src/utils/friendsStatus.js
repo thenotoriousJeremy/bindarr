@@ -15,6 +15,7 @@ const COUNTS = ['unread', 'requests', 'held', 'reactions', 'trades'];
 export const showsTab = (mode, tab) => tab !== 'friends' || mode !== 'off';
 
 export function createFriendsStatus({
+  // eslint-disable-next-line no-restricted-syntax -- a server without Friends answers 404, which is an answer here
   fetchFn = (...args) => globalThis.fetch(...args), storage = () => globalThis.localStorage, now = Date.now,
 } = {}) {
   const knownOff = () => { try { return storage().getItem(OFF_KEY) === '1'; } catch { return false; } };

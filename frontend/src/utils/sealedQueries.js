@@ -16,5 +16,10 @@ export function linkableCardsUrl(game) {
 export const purchasesUrl = (showClaimedByOthers) =>
   `/api/sealed/purchases${showClaimedByOthers ? '?show_claimed_by_others=1' : ''}`;
 
+// The ones the Sealed page shows and adds up: not those of which other members have
+// claimed every unit, unless they are asked for.
+export const visiblePurchases = (purchases, showClaimedByOthers = false) =>
+  purchases.filter(p => showClaimedByOthers || !p.is_owner || p.visible_unit_count > 0);
+
 // The purchases out of a response body: a list, whatever came back.
 export const purchasesFrom = (body) => (body && Array.isArray(body.purchases) ? body.purchases : []);

@@ -144,6 +144,13 @@ function adminMessage(event) {
     const which = [event.game, event.lang].filter(Boolean).join('/');
     return { type: event.type, level: 'failure', title: `Scan catalog build failed: ${which}`, body: error, data: { game: event.game, lang: event.lang, error } };
   }
+  if (event.type === 'pokemontcg_closed') {
+    return {
+      type: event.type, level: 'warning', title: 'pokemontcg.io has closed',
+      body: 'Bindarr switched Pokémon card data to TCGdex by itself. Your cards keep their old numbers until you migrate them in People and server.',
+      data: {},
+    };
+  }
   return null;
 }
 

@@ -186,7 +186,7 @@ test('settings and rules toasts say how many cards went to Unsorted', () => {
   assert.equal(evictedText(t, { evicted: 3 }, 'loc.containerUpdated', 'loc.containerUpdatedEvicted'), 'loc.containerUpdatedEvicted {"count":3}');
 });
 
-test('Auto-File All is phrased from its counts, the server message only without them', () => {
+test('filing all cards is phrased from its counts, the server message only without them', () => {
   assert.equal(applyAllText(t, { message: 'Filed 2 of 5 card(s).', filed: 2, total: 5 }), 'loc.filedOfTotal {"count":5,"filed":2}');
   assert.equal(applyAllText(t, { message: 'Something new' }), 'Something new');
   assert.equal(applyAllText(t, null), 'bulk.done');

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TAB_PATHS, parseRoute, routePath, stripBase, withBase, rememberIntended, takeIntended, clearIntended, setParam, parseSetParam } from './routes.js';
+import { TAB_PATHS, parseRoute, routePath, stripBase, withBase, appPath, rememberIntended, takeIntended, clearIntended, setParam, parseSetParam, findParam, parseFindParam } from './routes.js';
 
 function memoryStorage() {
   const store = new Map();
@@ -16,14 +16,27 @@ test('every tab round-trips through its path', () => {
     assert.deepEqual(parseRoute(routePath(tab)), { tab, param: null }, tab);
   }
   assert.equal(routePath('dashboard'), '/');
-  assert.equal(routePath('add-cards'), '/add');
+  assert.deepEqual([routePath('dashboard', 'stats'), parseRoute('/stats'), parseRoute('/stats/x')], ['/stats', { tab: 'dashboard', param: 'stats' }, null], "Home's page of numbers");
+  assert.deepEqual(parseRoute('/add'), { tab: 'dashboard', param: null, open: 'add' }, 'the menu took the place of that page');
+  assert.equal(routePath('collection'), '/cards');
+  assert.equal(routePath('trades'), '/trades');
 });
 
 test('sub-views round-trip with their id', () => {
   assert.equal(routePath('deckbuilder', 12), '/decks/12');
   assert.deepEqual(parseRoute('/decks/12'), { tab: 'deckbuilder', param: '12' });
-  assert.equal(routePath('lists', '7'), '/lists/7');
-  assert.deepEqual(parseRoute('/lists/7'), { tab: 'lists', param: '7' });
+  for (const [tab, pages] of Object.entries({ trades: ['finished', 'sales', 'new', 'offers/12'], friends: ['trades', 'people', 'settings'] })) {
+    for (const page of pages) {
+      assert.deepEqual(parseRoute(`/${tab}/${page}`), { tab, param: page });
+      assert.equal(routePath(tab, page), `/${tab}/${page}`);
+    }
+    assert.equal(parseRoute(`/${tab}/nonsense`), null);
+  }
+  assert.equal(parseRoute('/trades/offers'), null);
+  for (const page of ['unsorted', 'for-trade', 'favorites', 'wishlist', 'trash', 'lists/7', 'tags/3', 'views/2']) {
+    assert.equal(routePath('collection', page), `/cards/${page}`);
+    assert.deepEqual(parseRoute(`/cards/${page}`), { tab: 'collection', param: page });
+  }
   assert.equal(routePath('storage', 3), '/storage/3');
   assert.deepEqual(parseRoute('/storage/3'), { tab: 'storage', param: '3' });
   assert.equal(routePath('deckbuilder', null), '/decks');
@@ -49,13 +62,66 @@ test('a set is game/set with an optional language', () => {
   assert.deepEqual(parseRoute(odd), { tab: 'sets', param: 'mtg/p 23' });
 });
 
+test('a run of numbers is typed against a set, addressed as on the Sets page', () => {
+  assert.equal(routePath('numbers', setParam({ game: 'pokemon', set: 'SV1a', lang: 'ja' })), '/numbers/pokemon/SV1a/ja');
+  assert.deepEqual(parseRoute('/numbers/mtg/fdn'), { tab: 'numbers', param: 'mtg/fdn' });
+  assert.deepEqual(parseRoute('/numbers'), { tab: 'numbers', param: null });
+  assert.equal(parseRoute('/numbers/mtg'), null, 'a game without a set is no address');
+  assert.deepEqual(parseRoute('/scan'), { tab: 'scan', param: null });
+  assert.equal(parseRoute('/scan/pokemon'), null);
+  assert.deepEqual(parseRoute('/slab'), { tab: 'slab', param: null });
+  assert.deepEqual(parseRoute('/import'), { tab: 'import', param: null });
+  assert.deepEqual(parseRoute('/precons'), { tab: 'precons', param: null });
+  const deck = routePath('precons', 'DandânDeck_SLD');
+  assert.deepEqual(parseRoute(deck), { tab: 'precons', param: 'DandânDeck_SLD' });
+  assert.equal(parseRoute('/precons/a%2Fb'), null);
+});
+
+test('a search keeps its line in the query string', () => {
+  const path = routePath('find', { game: 'pokemon', q: ' charizard 199/165 & "base set" ', scope: 'mine', sort: 'cheap' });
+  assert.equal(path, '/find?game=pokemon&q=charizard+199%2F165+%26+%22base+set%22&in=mine&sort=cheap');
+  const { tab, param } = parseRoute(path);
+  assert.equal(tab, 'find');
+  assert.deepEqual(parseFindParam(param), { game: 'pokemon', q: 'charizard 199/165 & "base set"', scope: 'mine', sort: 'cheap' });
+  assert.equal(routePath('find', param), path, 'its param is the query itself');
+  // The defaults are left out, and an unknown value is the default.
+  assert.equal(routePath('find', { game: 'mtg', q: 'bolt', scope: 'all', sort: 'best' }), '/find?game=mtg&q=bolt');
+  assert.deepEqual(parseFindParam('q=bolt&in=theirs&sort=up'), { game: null, q: 'bolt', scope: 'all', sort: 'best' });
+  // Nothing asked yet, and a line of its own language.
+  assert.deepEqual(parseRoute('/find'), { tab: 'find', param: null });
+  assert.deepEqual(parseRoute('/find?game=pokemon&q=+'), { tab: 'find', param: null });
+  assert.equal(parseFindParam(parseRoute('/find?q=リザードン#x').param).q, 'リザードン');
+  assert.equal(parseRoute('/find/charizard'), null);
+  assert.equal(findParam({ q: 'x'.repeat(500) }).length, 'q='.length + 200);
+});
+
+test('the address keeps its query for a search only', () => {
+  assert.equal(appPath('/find', '?q=mew&game=pokemon', '/'), '/find?game=pokemon&q=mew');
+  assert.equal(appPath('/bindarr/find', '?q=mew', '/bindarr/'), '/find?q=mew');
+  assert.equal(appPath('/decks/3', '?x=1', '/'), '/decks/3');
+  assert.equal(appPath('/', '?oidc_code=abc', '/'), '/');
+  const s = memoryStorage();
+  rememberIntended('/find?game=pokemon&q=mew', s);
+  assert.equal(takeIntended(s), '/find?game=pokemon&q=mew', 'a link to a search survives the login screen');
+});
+
+test('an old address still opens its page', () => {
+  assert.deepEqual(parseRoute('/collection'), { tab: 'collection', param: null });
+  assert.deepEqual(parseRoute('/lists'), { tab: 'collection', param: null });
+  assert.deepEqual(parseRoute('/lists/7'), { tab: 'collection', param: 'lists/7' }, 'a list is on the page of cards');
+  const s = memoryStorage();
+  rememberIntended('/collection', s);
+  assert.equal(takeIntended(s), '/collection', 'also one opened while signed out');
+});
+
 test('trailing slashes, query and hash do not change the route', () => {
-  assert.deepEqual(parseRoute('/collection/'), { tab: 'collection', param: null });
+  assert.deepEqual(parseRoute('/cards/'), { tab: 'collection', param: null });
   assert.deepEqual(parseRoute('/?oidc_token=abc'), { tab: 'dashboard', param: null });
   assert.deepEqual(parseRoute('/decks/4?x=1#y'), { tab: 'deckbuilder', param: '4' });
 });
 
 test('non-routes parse to null', () => {
+  for (const path of ['/cards/7', '/cards/lists', '/cards/tags/x', '/cards/trash/2', '/lists/x', '/lists/7/2']) assert.equal(parseRoute(path), null, path);
   for (const p of ['/sets/pokemon', '/sets/Pokemon/sv1', '/sets/pokemon/sv1/ja/x', '/share/abc123', '/nope', '/decks/abc', '/decks/1/2', '/notes/3', '/dashboard', '//evil.example/decks', 'decks', '', null, undefined, '/%E0%A4%A']) {
     assert.equal(parseRoute(p), null, String(p));
   }

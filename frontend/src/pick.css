@@ -1,0 +1,711 @@
+/* Picking several cards: the line that says how many, the box on each card, and the bar
+   with what can be done with them (components/SelectionBar.jsx). And the card as a tile on
+   the Cards page (components/cards/CopyTile.jsx), and the form that changes many copies. */
+
+/* ---------------------------------------------------------------- how many */
+
+.pick-head {
+  position: sticky;
+  top: var(--header-h, 0px);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0 -0.5rem 0.75rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background: var(--bg-primary);
+}
+
+.pick-head .cards-tools {
+  gap: 0.35rem 1rem;
+}
+
+.pick-head--small {
+  position: static;
+  margin: 0;
+  background: none;
+}
+
+.find-main > .pick-head--small {
+  margin-bottom: 1rem;
+}
+
+@media (max-width: 768px) {
+  .pick-head:not(.pick-head--small) .cards-tools {
+    justify-content: space-between;
+    width: 100%;
+  }
+}
+
+/* ---------------------------------------------------------------- the box on a card */
+
+.pick-box {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--text-muted);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+}
+
+.pick-box.on {
+  border-color: var(--focus-ring);
+  background: var(--focus-ring);
+  color: var(--on-blue);
+}
+
+.set-tile .pick-box {
+  top: 0.4rem;
+  left: 0.4rem;
+}
+
+/* ---------------------------------------------------------------- the bar */
+
+.pick-bar {
+  position: fixed;
+  bottom: 1.25rem;
+  left: 50%;
+  z-index: 1001;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.4rem 0.5rem 0.4rem 1.1rem;
+  transform: translateX(-50%);
+  border: 1px solid var(--border-glass-hover);
+  border-radius: 14px;
+  background: var(--text-primary);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  color: var(--bg-primary);
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+
+.pick-bar > b {
+  margin-right: 0.6rem;
+}
+
+.pick-bar > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 42px;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pick-bar > button.is-solid {
+  background: var(--accent-red);
+  color: var(--text-on-accent);
+}
+
+.pick-bar > button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.pick-bar > button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .pick-bar > button:not(:disabled, .is-solid):hover,
+  .pick-bar > button[aria-expanded="true"] {
+    background: rgba(128, 128, 128, 0.35);
+  }
+}
+
+/* What was done is said above it. (Its `bottom` is animated.) */
+:root:has(.tab-pane:not(.tab-pane-hidden) > .pick-bar) .toast {
+  margin-bottom: 4.5rem;
+}
+
+/* The last cards can be scrolled clear of it. */
+.tab-pane:has(> .pick-bar) {
+  padding-bottom: 5rem;
+}
+
+/* A phone: over the tabs, edge to edge. */
+@media (max-width: 768px) {
+  .pick-bar {
+    inset: auto 0 0;
+    flex-wrap: wrap;
+    gap: 0;
+    max-width: none;
+    padding: 0.35rem 0.25rem max(0.35rem, env(safe-area-inset-bottom, 0px), var(--sab, 0px));
+    transform: none;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+
+  .pick-bar > b {
+    flex: 0 0 100%;
+    margin: 0;
+    padding: 0.35rem 3rem 0.35rem 0.75rem;
+  }
+
+  .pick-bar > button {
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.15rem;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 0.1rem;
+    font-size: 0.75rem;
+    line-height: 1.2;
+  }
+
+  .pick-bar > button span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pick-bar > .pick-clear {
+    position: absolute;
+    top: 0;
+    right: 0.25rem;
+    width: 44px;
+    min-height: 44px;
+  }
+
+  .tab-pane:has(> .pick-bar) {
+    padding-bottom: 4rem;
+  }
+}
+
+/* ---------------------------------------------------------------- a card in pictures */
+
+.copy-tile {
+  position: relative;
+  min-width: 0;
+  gap: 0.1rem;
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.copy-tile > :is(b, .copy-tile-set),
+.copy-tile .find-tile-line > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copy-tile > b {
+  font-size: 0.95rem;
+}
+
+.copy-tile-set {
+  color: var(--text-secondary);
+}
+
+.copy-tile .find-tile-line > span svg {
+  margin-right: 0.25rem;
+  color: var(--accent-yellow);
+  vertical-align: -1px;
+}
+
+.copy-tile .find-tile-line > b {
+  flex-shrink: 0;
+}
+
+.copy-tile-picture {
+  position: relative;
+  margin-bottom: 0.45rem;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.copy-tile-picture > img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 0.718;
+  object-fit: cover;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.copy-tile-n {
+  position: absolute;
+  top: -9px;
+  right: -7px;
+  z-index: 16;
+  min-width: 30px;
+  padding: 0.15rem 0.5rem;
+  border: 2px solid var(--bg-primary);
+  border-radius: 999px;
+  background: var(--accent-blue);
+  color: var(--on-blue);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.copy-tile-label {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  z-index: 16;
+  max-width: calc(100% - 12px);
+  padding: 0.15rem 0.5rem;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgba(16, 20, 32, 0.88);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copy-tile-part {
+  position: absolute;
+  inset: auto 6px 6px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 8px;
+  background: rgba(16, 20, 32, 0.92);
+  color: #fff;
+}
+
+.copy-tile-part button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.copy-tile-part button:disabled {
+  opacity: 0.4;
+}
+
+.copy-tile.is-open {
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 0 2px var(--accent-blue);
+}
+
+/* ---------------------------------------------------------------- changing many */
+
+.bulk-form {
+  width: min(100%, 620px);
+}
+
+.bulk-tags {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.copy-form .bulk-tags form {
+  flex-direction: row;
+  gap: 0.35rem;
+}
+
+.bulk-form .add-sheet-head {
+  padding-left: 0;
+}
+
+.bulk-two {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.bulk-two > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.bulk-two > .select-control:not(:first-child) {
+  width: auto;
+  max-width: 56%;
+}
+
+.bulk-ticks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.5rem;
+}
+
+.bulk-tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.bulk-tick input {
+  width: 20px;
+  height: 20px;
+}
+
+.bulk-more {
+  align-self: flex-start;
+}
+
+.bulk-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.bulk-version {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.bulk-form .copy-form-foot {
+  align-items: center;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border-glass);
+}
+
+.bulk-form .copy-form-foot p {
+  flex: 1 1 220px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.bulk-form .copy-form-foot p b {
+  color: var(--accent-yellow);
+}
+
+.bulk-form .copy-form-foot .btn {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 480px) {
+  .bulk-form .copy-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .bulk-form .copy-form-foot .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* ---------------------------------------------------------------- which pack they came from */
+
+.pick-packs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 50vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.pick-packs button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  width: 100%;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pick-packs span {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+/* ---------------------------------------------------------------- the table */
+
+.table-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.table-head p {
+  flex: 1 1 220px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+}
+
+.cell-table {
+  padding: 0;
+  overflow-x: auto;
+}
+
+.cell-table table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
+}
+
+.cell-table :is(th, td) {
+  height: 44px;
+  max-width: 11rem;
+  padding: 0 0.15rem;
+  overflow: hidden;
+  border-top: 1px solid var(--border-glass);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell-table thead th {
+  border-top: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.cell-table .cards-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell-table .table-pick {
+  width: 44px;
+  padding-left: 0.8rem;
+}
+
+.cell-table .table-pick input {
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+}
+
+.cell-table button {
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0 0.35rem;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cell-table td > span:first-child {
+  padding-inline: 0.35rem;
+}
+
+.cell-table thead button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-weight: 600;
+}
+
+.cell-table [data-cell] {
+  min-width: 2.5rem;
+}
+
+.cell-table [data-open] {
+  font-weight: 700;
+}
+
+.cell-table :is(.select-control, .input-control) {
+  width: 100%;
+  min-width: 4.5rem;
+  min-height: 34px;
+  padding: 0 0.4rem;
+  font-size: inherit;
+}
+
+.cell-table .cards-num .input-control {
+  text-align: right;
+}
+
+.cell-table tr:is(.on, .is-open) > * {
+  background: var(--surface-3);
+}
+
+.table-tag {
+  margin-right: 0.25rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .cell-table tbody button:hover {
+    border-color: var(--border-glass-hover);
+    background: var(--surface-1);
+  }
+}
+
+/* The name stays while the rest goes by under it. */
+@media (max-width: 768px) {
+  .cell-table .table-pick {
+    padding-left: 0.5rem;
+  }
+
+  .cell-table :is(thead th:nth-child(2), th[scope="row"]) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    max-width: 10rem;
+    background: var(--bg-secondary);
+  }
+}
+
+.table-columns-behind {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+}
+
+.table-columns {
+  position: fixed;
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+  min-width: 210px;
+  margin: 0;
+  padding: 0.6rem 1.1rem 0.8rem;
+  overflow-y: auto;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  color: var(--text-primary);
+}
+
+.table-columns legend {
+  float: left;
+  padding: 0.3rem 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- selling */
+
+.sale-who {
+  grid-template-columns: 3fr 2fr;
+}
+
+.sale-name {
+  grid-column: 1 / -1;
+}
+
+.sale-price {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.sale-price > .add-field {
+  flex: 0 1 190px;
+  margin-left: auto;
+}
+
+.sale-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.sale-mode .finder-chip {
+  min-height: 40px;
+  padding-inline: 1rem;
+  border-radius: 20px;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.sale-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sale-cards li {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--border-glass);
+}
+
+.sale-cards li:last-child {
+  border-bottom: 1px solid var(--border-glass);
+}
+
+.sale-cards img {
+  width: 34px;
+  border-radius: 3px;
+}
+
+.sale-cards li > div:not(.copy-money) {
+  flex: 1;
+  min-width: 0;
+}
+
+.sale-cards span {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+}
+
+.sale-cards .copy-money {
+  flex: 0 0 112px;
+  min-width: 0;
+}
+
+.sale-sum {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+}
+
+.sale-cards .copy-money .input-control {
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  .table-head > p {
+    flex: 1 0 100%;
+  }
+}

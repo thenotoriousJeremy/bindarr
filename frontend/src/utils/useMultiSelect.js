@@ -5,9 +5,8 @@ import { undoFor, undoToast } from './undo';
 import { apiErrorText } from './apiError';
 import { bulkResultText } from './bulkResult';
 
-// Long-press-to-arm multi-select + bulk actions over collection entries. Shared
-// by CollectionList and the scanner's recent-scans strip so both get the same
-// UX and hit the same /api/collection/bulk endpoint. onChanged({ ids, action,
+// Long-press-to-arm multi-select + bulk actions over collection entries, shared so
+// that every list of copies works the same and asks the same /api/collection/bulk. onChanged({ ids, action,
 // value }) runs after a successful bulk action; the caller refreshes its own
 // data (refetch, or prune a local list). Selection is cleared before onChanged,
 // so the acted-on ids are passed along. Optional `guard()` returns a message
@@ -20,7 +19,6 @@ export function useMultiSelect({ showToast, onChanged, guard, membersOf } = {}) 
   const { t } = useT();
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
-  const [bulkMoveTarget, setBulkMoveTarget] = useState('');
 
   // Last plainly-clicked id: the far end of a shift-click range.
   const anchorId = useRef(null);
@@ -56,7 +54,7 @@ export function useMultiSelect({ showToast, onChanged, guard, membersOf } = {}) 
   };
 
   const clearSelection = () => { anchorId.current = null; setSelectedIds(new Set()); };
-  const exitSelectMode = () => { setSelectMode(false); clearSelection(); setBulkMoveTarget(''); };
+  const exitSelectMode = () => { setSelectMode(false); clearSelection(); };
 
   // Enter select mode and select `entryId`. Exposed so callers that own the
   // long-press elsewhere (CompartmentView) can arm the same state.
@@ -106,12 +104,11 @@ export function useMultiSelect({ showToast, onChanged, guard, membersOf } = {}) 
   const { handlers: pressHandlers, fired: longPressFired } = useLongPress(arm);
 
   // Runs one bulk action against every selected entry via the bulk endpoint.
-  const runBulk = async (action, value, confirmMsg) => {
+  const runBulk = async (action, value) => {
     const blocked = guard && guard();
     if (blocked) { showToast(blocked); return; }
     const ids = Array.from(selectedIds);
     if (ids.length === 0) { showToast(t('bulk.noneSelected')); return; }
-    if (confirmMsg && !window.confirm(confirmMsg)) return;
     try {
       const res = await fetch('/api/collection/bulk', {
         method: 'POST',
@@ -129,16 +126,16 @@ export function useMultiSelect({ showToast, onChanged, guard, membersOf } = {}) 
         clearSelection();
         onChanged && onChanged({ ids, action, value });
       } else {
-        showToast(apiErrorText(t, data, 'bulk.errAction'));
+        showToast(apiErrorText(t, data, 'bulk.errAction'), { error: true });
       }
     } catch (err) {
       console.error(err);
-      showToast(t('bulk.errActionGeneric'));
+      showToast(t('bulk.errActionGeneric'), { error: true });
     }
   };
 
   return {
     selectMode, setSelectMode, selectedIds, setSelectedIds, toggleSelect, toggleMany, selectAt, clearSelection, exitSelectMode, arm,
-    bulkMoveTarget, setBulkMoveTarget, pressHandlers, longPressFired, runBulk,
+    pressHandlers, longPressFired, runBulk,
   };
 }

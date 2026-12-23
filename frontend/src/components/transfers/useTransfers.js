@@ -5,6 +5,7 @@ import { PagedQuery, emptyPagedList, pageUrl, prependItem, readPage, removeItem,
 import { loadCollectionPages } from '../../utils/collectionPages';
 import { tradeAccess, tradesEnabledFor } from '../../utils/tradeAccess';
 import { withLocationNames } from '../../utils/transferView';
+import { yearStart } from '../../utils/tradeView';
 import { useStableCallback } from '../../utils/useStableCallback';
 import { useShownTrigger } from '../../utils/useShownTrigger';
 
@@ -76,7 +77,9 @@ export function useTransfers({ user, active = true, statsTrigger, deviceMode = f
 
   const transfers = usePagedList('/api/transfers', 'transfers', { enabled: access.members, isOpen: isPendingTransfer });
   const historical = usePagedList('/api/transfers/history', 'trades', { enabled: access.members, isOpen: isAwaitingConfirmation });
-  const external = usePagedList('/api/transfers/external', 'transactions', { enabled: true });
+  // Deals with people outside Bindarr: the swaps and gifts, and the sales.
+  const deals = usePagedList('/api/transfers/external?type=deal', 'transactions', { enabled: true });
+  const sales = usePagedList('/api/transfers/external?type=sale', 'transactions', { enabled: true });
 
   // Other members are listed only to a member who trades, and only lists those
   // who do too.
@@ -84,6 +87,9 @@ export function useTransfers({ user, active = true, statsTrigger, deviceMode = f
   const contactsQuery = useApi('/api/transfers/external/contacts');
   const shownTrigger = useShownTrigger(statsTrigger, active);
   const inventory = { deps: [shownTrigger] };
+  // What was sold this year, where the reader is.
+  const [since] = useState(yearStart);
+  const soldQuery = useApi(`/api/transfers/external/sales?since=${encodeURIComponent(since)}`, null, inventory);
   const cardsQuery = useApi(CARDS_URL, loadCards, inventory);
   const sealedQuery = useApi(SEALED_URL, null, inventory);
   const locationsQuery = useApi('/api/locations', null, inventory);
@@ -139,6 +145,15 @@ export function useTransfers({ user, active = true, statsTrigger, deviceMode = f
     wasActive.current = active;
   }, [active, refreshOthers]);
 
+  // Cards are sold from their own pages too.
+  const seenTrigger = useRef(shownTrigger);
+  const refreshSales = useStableCallback(() => { sales.refresh(); });
+  useEffect(() => {
+    if (seenTrigger.current === shownTrigger) return;
+    seenTrigger.current = shownTrigger;
+    refreshSales();
+  }, [shownTrigger, refreshSales]);
+
   // --- offers between members -------------------------------------------
 
   const propose = async (body) => {
@@ -161,7 +176,7 @@ export function useTransfers({ user, active = true, statsTrigger, deviceMode = f
     const { data } = await sendJson(`/api/transfers/${transfer.id}/${action}`, 'PUT');
     transfers.edit(state => replaceItem(state, transfer.id, item => data?.transfer
       || { ...item, status: ACTION_STATUS[action], updated_at: nowUtc() }));
-    if (action === 'accept') await reloadInventory();
+    if (action === 'accept') { usersQuery.refetch(); await reloadInventory(); }
     return data;
   };
 
@@ -221,18 +236,36 @@ export function useTransfers({ user, active = true, statsTrigger, deviceMode = f
   // Given copies leave the collection and received ones join it.
   const saveExternalDeal = async (body) => {
     const { data } = await sendJson('/api/transfers/external', 'POST', body);
-    if (data?.transaction) external.edit(state => prependItem(state, data.transaction));
+    if (data?.transaction) (body.transaction_type === 'sale' ? sales : deals).edit(state => prependItem(state, data.transaction));
+    contactsQuery.refetch();
+    soldQuery.refetch();
     await reloadInventory();
     return data;
   };
 
+  // Another name for somebody outside Bindarr, or no longer in the list. What was traded
+  // with them keeps the name it was written down with.
+  const renameContact = async (contact, name) => {
+    await sendJson(`/api/transfers/external/contacts/${contact.id}`, 'PUT', { name });
+    await contactsQuery.refetch();
+  };
+  const removeContact = async (contact) => {
+    const { data } = await sendJson(`/api/transfers/external/contacts/${contact.id}`, 'DELETE');
+    await contactsQuery.refetch();
+    return data;
+  };
+
   return {
+    readContacts: contactsQuery.refetch,
     me,
     access,
     markTradesOff,
     transfers,
     historical,
-    external,
+    deals,
+    sales,
+    sold: soldQuery.data,
+    refreshSales: () => { sales.refresh(); soldQuery.refetch(); },
     users,
     usersError,
     contacts,
@@ -252,6 +285,8 @@ export function useTransfers({ user, active = true, statsTrigger, deviceMode = f
     rejectPastTrade,
     cancelPastTrade,
     addContact,
+    renameContact,
+    removeContact,
     saveExternalDeal,
   };
 }

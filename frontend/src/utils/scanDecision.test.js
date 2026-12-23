@@ -23,6 +23,14 @@ test('below the score gate, or with nothing at all, it asks', () => {
   assert.equal(none.confidentPick, false);
 });
 
+test('it says how many cards the photo cannot tell apart', () => {
+  const alike = (...scores) => scanDecision({ candidates: scores.map((s, i) => cand('Ariel', 'tfc', String(i), s)), verified: false }).alike;
+  assert.equal(alike(0.9, 0.895, 0.7), 2);
+  assert.equal(alike(0.9, 0.7), 1);
+  assert.equal(alike(), 0);
+  assert.equal(scanDecision({ candidates: [cand('Island', 'm19', '264', 0, 20), cand('Island', 'dom', '250', 0, 14), cand('Swamp', 'dom', '251', 0, 9)], verified: true }).alike, 2);
+});
+
 test('ORB answers gate on inliers instead of the cosine', () => {
   const enough = scanDecision({ candidates: [cand('Island', 'm19', '264', 0, SCAN_MATCH_MIN_INLIERS)], verified: true });
   assert.equal(enough.confidentPick, true);

@@ -2,10 +2,11 @@ import { useRef, useState } from 'react';
 import { Check, Plus, Search, Trash2, X } from 'lucide-react';
 import { apiErrorText } from '../../utils/apiError';
 import { conditionLabel } from '../../utils/cardOptions';
-import { GAMES } from '../../utils/games';
+import { useOneGame } from '../../utils/currentGame';
 import { useT } from '../../utils/i18n';
 import { LatestRequest, fetchJson, isAbortError } from '../../utils/request';
 import { calendarDateText, otherParty, sameUser } from '../../utils/transferView';
+import GameChips from '../GameChips';
 import Modal from '../Modal';
 
 function cardName(card) {
@@ -36,18 +37,21 @@ function CopyOptions({ copies, disabledFor, t }) {
 function CardItemEditor({ cards, items, onChange, direction, disabled }) {
   const { t } = useT();
   const [query, setQuery] = useState('');
-  const [game, setGame] = useState('pokemon');
+  const [game, pickGame] = useOneGame();
   const [remoteCards, setRemoteCards] = useState([]);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
   const searchReq = useRef(null);
   if (!searchReq.current) searchReq.current = new LatestRequest();
 
-  const localCards = cards.filter((card) => {
-    if (game && String(card.game || '').toLowerCase() !== game) return false;
-    const text = `${cardName(card)} ${card.set_name || ''} ${card.number || ''}`.toLowerCase();
-    return query.trim() && text.includes(query.trim().toLowerCase());
-  }).slice(0, 10);
+  // Nothing typed, nothing to look through: this runs on every render, over every card.
+  const wanted = query.trim().toLowerCase();
+  const localCards = [];
+  for (const card of wanted ? cards : []) {
+    if (game && String(card.game || '').toLowerCase() !== game) continue;
+    if (!`${cardName(card)} ${card.set_name || ''} ${card.number || ''}`.toLowerCase().includes(wanted)) continue;
+    if (localCards.push(card) === 10) break;
+  }
   const results = [
     ...localCards,
     ...remoteCards.filter(card => String(card.game || game).toLowerCase() === game && !localCards.some(local => local.card_id === card.id)),
@@ -101,10 +105,8 @@ function CardItemEditor({ cards, items, onChange, direction, disabled }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+      {pickGame && <GameChips value={game} onChange={(value) => { pickGame(value); setRemoteCards([]); }} />}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-        <select className="select-control" value={game} onChange={(event) => { setGame(event.target.value); setRemoteCards([]); }} aria-label={t('transfer.external.game')} disabled={disabled}>
-          {GAMES.map(option => <option key={option.value} value={option.value}>{option.short}</option>)}
-        </select>
         <input
           className="input-control"
           value={query}
@@ -213,6 +215,7 @@ export default function HistoricalTradeModal({
   users,
   cards,
   trade,
+  withUser,
   onClose,
   onCreate,
   onConfirm,
@@ -220,7 +223,7 @@ export default function HistoricalTradeModal({
 }) {
   const { t, locale } = useT();
   const me = user?.id ?? null;
-  const [recipientId, setRecipientId] = useState('');
+  const [recipientId, setRecipientId] = useState(withUser ? String(withUser) : '');
   const [completedAt, setCompletedAt] = useState(todayUtc);
   const [message, setMessage] = useState('');
   const [givenItems, setGivenItems] = useState([]);

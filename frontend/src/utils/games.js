@@ -8,10 +8,10 @@
 // contains everything.
 //
 // Which games exist at all is not decided here: it is shared/games.json, the one
-// registry the backend reads too (this imports its ESM twin, shared/games.js, so
-// the bare-Node tests can load it). Each entry carries its value and labels plus
+// registry the backend reads too (the import attribute is what lets the bare-Node
+// tests load it). Each entry carries its value and labels plus
 // what the game supports — see gameInfo below.
-import GAME_TABLE from '../../../shared/games.js';
+import GAME_TABLE from '../../../shared/games.json' with { type: 'json' };
 
 // A game marked `nativeApp: false` is left out of the store-distributed native
 // app. Riftbound is: Riot's fan policy (Legal Jibber Jabber, section 3) does not
@@ -36,6 +36,8 @@ export const playsetFor = (game) => (Number.isInteger(gameInfo(game)?.playset) ?
 // Games with preconstructed products to import whole (routes/precons.js), and
 // switched on here.
 export const preconGames = () => enabledGames().filter(g => hasFeature(g, 'precons'));
+// Whether the game has any, or with none given (All games) whether one of them does.
+export const offersPrecons = (game) => (game ? hasFeature(game, 'precons') : preconGames().length > 0);
 
 // The game rows from before multi-game support belong to.
 export const LEGACY_GAME = (GAMES.find(g => g.legacy) || GAMES[0]).value;
@@ -91,13 +93,17 @@ export function enabledGames() {
 
 export const isGameEnabled = (game) => enabledGames().includes(String(game || '').toLowerCase());
 
-// True while more than one game is shown. Every game picker checks this: with a
-// single game the picker is just a button that does nothing, which is exactly the
-// clutter the setting exists to remove.
+// True while more than one game is shown: with a single one there is nothing to choose.
 export const showGamePicker = () => enabledGames().length > 1;
 
 // GAMES entries for the enabled games, for rendering a picker.
 export const gameOptions = () => GAMES.filter(g => isGameEnabled(g.value));
+
+// Told when the shown games change: chosen here, or taken from the account.
+const listeners = new Set();
+export const subscribeGames = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+export const tellGamesChanged = () => listeners.forEach(fn => fn());
+
 
 // Persist the choice. Refuses to hide the last visible game.
 export function setGameEnabled(game, enabled) {
@@ -111,20 +117,20 @@ export function setGameEnabled(game, enabled) {
   if (!visible.length) return false;
   localStorage.setItem(KEY, JSON.stringify([...hidden]));
   localStorage.setItem(SHOWN_KEY, JSON.stringify([...shown]));
+  tellGamesChanged();
   return true;
 }
 
-// The game a view should open on: the Settings default when it is still visible,
+// The game used last (utils/currentGame.js keeps it) when it is still visible,
 // otherwise the first enabled game. Used instead of reading `default_game`
-// directly so hiding the default game can't leave a view stuck on it.
+// directly so hiding that game can't leave a view stuck on it.
 export function defaultGame() {
   const stored = localStorage.getItem('default_game');
   return isGameEnabled(stored) ? stored : enabledGames()[0];
 }
 
-// Same, for the filters that also offer "All games": '' (all) stays '' while both
-// games are shown, and collapses to the only game when one is hidden.
-export const defaultGameFilter = () => (showGamePicker() ? '' : enabledGames()[0]);
+// Whether a container in storage takes cards of a game: most take any, some only one.
+export const takesGame = (container, game) => !game || !container.game || container.game === 'any' || container.game === game;
 
 export const gameLabel = (game, short = false) => {
   const entry = GAMES.find(g => g.value === game);

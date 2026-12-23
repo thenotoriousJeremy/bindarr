@@ -1,9 +1,6 @@
 // The card games Bindarr knows, and what each one supports.
 //
-// The table is shared/games.json, which the frontend reads too (through its ESM
-// twin shared/games.js — Vite bundles either, but bare Node cannot import JSON
-// without an import attribute, and ESLint 8 cannot parse one). test/games.test.js
-// fails if the two ever disagree.
+// The table is shared/games.json, which the frontend reads too.
 //
 // It exists because the list of games used to be written out wherever something
 // needed it — ['pokemon','mtg','lorcana'] in decks, three hand-written ORs in the
@@ -36,6 +33,17 @@ const hasFeature = (game, feature) => !!(get(game)?.features?.[feature]);
 function parseGame(value, fallback = LEGACY_GAME) {
   if (value == null || value === '') return fallback;
   return isGame(value) ? String(value) : null;
+}
+
+// The games an answer is to be about: ?game= is one, ?games=a,b several (the ones the
+// reader has switched on), and neither is every game ([]). A game this install does not
+// know has no cards here, so it drops out of a list. When nothing else was asked about,
+// the answer is null and the caller says it is wrong: it would read as an empty
+// collection, or as every game.
+function asked(query) {
+  const named = [...new Set(String(query.game || query.games || '').split(',').filter(Boolean))];
+  const known = named.filter(isGame);
+  return named.length && !known.length ? null : known;
 }
 
 // Longest prefix first, so a prefix that happens to extend another one cannot be
@@ -101,7 +109,7 @@ const playsetFor = (game) => (Number.isInteger(get(game)?.playset) ? get(game).p
 
 module.exports = {
   GAMES, VALUES, LEGACY_GAME,
-  get, isGame, withFeature, hasFeature, parseGame,
+  get, isGame, withFeature, hasFeature, parseGame, asked,
   gameOfId, bareSetId, languagesFor, gameOfPsaBrand,
   printingsFor, playsetFor,
 };

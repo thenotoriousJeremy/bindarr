@@ -25,7 +25,8 @@
 // which it is good at. This module supplies prices and product ids only.
 const axios = require('axios');
 const db = require('./db');
-const { recordPrice, shouldSweepPrices, markPricesSwept, WISHLIST_CARDS_SQL } = require('./utils/priceHelpers');
+const { recordPrice, WISHLIST_CARDS_SQL } = require('./utils/priceHelpers');
+const { runSweep, leftDue } = require('./utils/priceSweeps');
 const { normId, normName, numberKey } = require('./utils/setCatalogueMatch');
 const metrics = require('./utils/metrics');
 const {
@@ -1029,62 +1030,63 @@ async function priceSet({ set_id, set_name, language }, match, groupDataCache = 
 // same way the other providers' sweeps do — without it the boot sweep re-runs on
 // every restart, which under nodemon means every code edit.
 async function updateCollectionPrices(force = false, scope = 'owned') {
-  // The sync is separate from the sweep: a failed or paused sync (network, 5xx,
-  // the 403 cooldown) leaves the last complete version in the cache, and pricing
-  // from yesterday's data beats not pricing. Only a true cache miss — no version
-  // ever completed — stops the sweep, below.
-  await syncIfUpdatedSafely('price update');
-  try {
-    if (!force && !(await shouldSweepPrices('tcgcsv'))) {
-      console.log('Skipping TCGCSV price update: already swept within the last 24h.');
-      return;
-    }
-    const sets = await setsToPrice(scope);
-    if (!sets.length) return;
-
-    const groups = {};
-    for (const categoryId of Object.values(CATEGORY)) {
-      groups[categoryId] = await getGroups(categoryId);
-    }
-    const match = buildGroupMatcher(groups);
-
-    console.log(`Starting TCGCSV price update for ${sets.length} Pokémon sets (${scope})...`);
-    let priced = 0, unmatched = [], answered = 0, lastError = null;
-    const groupDataCache = new Map();
-    // Sequential: this is one request per set against somebody else's free mirror,
-    // and the sweep has all day to finish.
-    for (const s of sets) {
-      try {
-        const r = await priceSet(s, match, groupDataCache);
-        if (!r.matched) unmatched.push(`${s.set_id} (${s.language})`);
-        else answered++;
-        priced += r.priced;
-      } catch (e) {
-        // Reads come from the cache, never the network, so there is no 403 to
-        // stop for here: one set failing must not abandon the rest.
-        lastError = e;
-        console.warn(`TCGCSV: ${s.set_id} (${s.language}) failed: ${e.message}`);
-      }
-    }
-    // Every set it could place failed: the cache cannot answer, which is not a
-    // sweep done. The error goes to the handler below — a cache miss waits for the
-    // next sync, any other failure is reported — and the sweep stays due.
-    if (lastError && !answered) throw lastError;
-    await markPricesSwept('tcgcsv');
-    console.log(`TCGCSV price update complete: ${priced} cards priced.`);
-    // Named, not just counted. An unmatched set is a silent price gap otherwise,
-    // and the list is what makes the matcher improvable.
-    if (unmatched.length) {
-      console.log(`TCGCSV: no TCGplayer group for ${unmatched.length} set(s): ${unmatched.slice(0, 20).join(', ')}${unmatched.length > 20 ? ', …' : ''}`);
-    }
-  } catch (err) {
-    if (isCacheMissError(err)) {
+  await runSweep({
+    key: 'tcgcsv',
+    force,
+    source: 'tcgcsv',
+    // The sync is separate from the sweep: a failed or paused sync (network, 5xx,
+    // the 403 cooldown) leaves the last complete version in the cache, and pricing
+    // from yesterday's data beats not pricing. Only a true cache miss — no version
+    // ever completed — stops the sweep, below.
+    prepare: async () => { await syncIfUpdatedSafely('price update'); },
+    notDue: { log: 'Skipping TCGCSV price update: already swept within the last 24h.' },
+    expected: (err) => {
+      if (!isCacheMissError(err)) return false;
       console.warn(`Skipping TCGCSV price update: no completed TCGCSV sync cached yet (${err.message}).`);
-      return;
-    }
-    console.error('Error during TCGCSV price update:', err.message);
-    require('./notify').emit({ type: 'price_sweep_failed', source: 'tcgcsv', error: err.message });
-  }
+      return true;
+    },
+    failed: (err) => console.error('Error during TCGCSV price update:', err.message),
+    price: async () => {
+      const sets = await setsToPrice(scope);
+      if (!sets.length) return leftDue();
+
+      const groups = {};
+      for (const categoryId of Object.values(CATEGORY)) {
+        groups[categoryId] = await getGroups(categoryId);
+      }
+      const match = buildGroupMatcher(groups);
+
+      console.log(`Starting TCGCSV price update for ${sets.length} Pokémon sets (${scope})...`);
+      let priced = 0, unmatched = [], answered = 0, lastError = null;
+      const groupDataCache = new Map();
+      // Sequential: this is one request per set against somebody else's free mirror,
+      // and the sweep has all day to finish.
+      for (const s of sets) {
+        try {
+          const r = await priceSet(s, match, groupDataCache);
+          if (!r.matched) unmatched.push(`${s.set_id} (${s.language})`);
+          else answered++;
+          priced += r.priced;
+        } catch (e) {
+          // Reads come from the cache, never the network, so there is no 403 to
+          // stop for here: one set failing must not abandon the rest.
+          lastError = e;
+          console.warn(`TCGCSV: ${s.set_id} (${s.language}) failed: ${e.message}`);
+        }
+      }
+      // Every set it could place failed: the cache cannot answer, which is not a
+      // sweep done. The error goes to the handler below — a cache miss waits for the
+      // next sync, any other failure is reported — and the sweep stays due.
+      if (lastError && !answered) throw lastError;
+      console.log(`TCGCSV price update complete: ${priced} cards priced.`);
+      // Named, not just counted. An unmatched set is a silent price gap otherwise,
+      // and the list is what makes the matcher improvable.
+      if (unmatched.length) {
+        console.log(`TCGCSV: no TCGplayer group for ${unmatched.length} set(s): ${unmatched.slice(0, 20).join(', ')}${unmatched.length > 20 ? ', …' : ''}`);
+      }
+      return undefined;
+    },
+  });
 }
 
 // Run the daily sync for a reader that can live with the existing cache. Never

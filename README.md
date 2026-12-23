@@ -26,13 +26,15 @@ The [demo](https://thenotoriousjeremy.github.io/bindarr/) runs the real app on s
 
 Pokémon, Magic: The Gathering, Disney Lorcana, Riftbound, Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited and the Gundam Card Game.
 
+For anything else (a discontinued game, promos or an old set no catalogue has), switch on [**Custom cards**](docs/using-bindarr.md#custom-cards) and type the cards in yourself.
+
 ## Features
 
 - **Camera scanning**: identifies a card from a photo of its artwork, for every game.
 - **Storage**: binders by page and pocket, boxes by row and divider. Drag cards into place, or print your own artwork as pocket inserts.
 - **Prices and value**: market prices, value trends, set completion, graded slab values, and alerts through Discord, ntfy, Apprise or a webhook.
 - **Decks**: build from what you own, check against format rules, and check cards out for play.
-- **Lists**: wishlist, buylists and a deck's missing cards, with what the rest would cost.
+- **Lists**: a wishlist and as many lists as you like, with the most you'd pay beside the price now and what the rest would cost.
 - **Sealed product**: track boxes and packs unit by unit, and link opened cards to them.
 - **Trades and gifts** between accounts on the same server.
 - **Friends**: see what your friends add, look around in their collections and ask for trades, on your server or on theirs, with no service in between.
@@ -67,7 +69,7 @@ docker logs bindarr 2>&1 | grep SETUP   # the one-time setup code
 
 Open `http://localhost:3001`, enter the setup code, and create the admin account. To update, run `docker compose pull && docker compose up -d`.
 
-To scan cards, download the scan models and a catalog for each game under **Admin → Catalogs**.
+To scan cards, download the scan models and a catalog for each game under **People and server → Catalogs**.
 
 Other ways to run it (prebuilt server binary, mobile apps, building from source) are in [docs/install.md](docs/install.md).
 

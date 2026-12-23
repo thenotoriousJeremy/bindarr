@@ -1,5 +1,6 @@
 const db = require('./db');
-const { parseCardRow, recordPrice, shouldSweepPrices, markPricesSwept, WISHLIST_CARDS_SQL } = require('./utils/priceHelpers');
+const { parseCardRow, recordPrice } = require('./utils/priceHelpers');
+const { runSweep, cardsToPriceSql } = require('./utils/priceSweeps');
 const { parseSetList } = require('./utils/setQuery');
 const { rulesTextFields } = require('./utils/mtgRulesText');
 const scryfallSyntax = require('./utils/scryfallSyntax');
@@ -314,6 +315,10 @@ const scryfallUuid = (id) => {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw) ? raw : null;
 };
 
+// /cards/collection knows a card with two names ("Fire // Ice") by its front one only.
+const frontName = (name) => String(name || '').split(' // ')[0].trim();
+const oneName = (name) => String(name || '').trim().toLowerCase();
+
 async function bulkFetchByIdentifier(rows) {
   const cards = [];
   const pairs = [];
@@ -339,8 +344,8 @@ async function bulkFetchByIdentifier(rows) {
       const num = row.number != null ? String(row.number) : '';
       if (uuid) want(`id:${uuid.toLowerCase()}`, row, { id: uuid });
       else if (setId && num) want(`sn:${setId}|${num.toLowerCase()}`, row, { set: setId, collector_number: num });
-      else if (setId && row.name) want(`ns:${setId}|${String(row.name).toLowerCase()}`, row, { name: row.name, set: setId });
-      else want(`n:${String(row.name || '').toLowerCase()}`, row, { name: row.name || '' });
+      else if (setId && row.name) want(`ns:${setId}|${oneName(frontName(row.name))}`, row, { name: frontName(row.name), set: setId });
+      else want(`n:${oneName(frontName(row.name))}`, row, { name: frontName(row.name) });
     }
 
     const resp = await scryPostRetried('/cards/collection', { identifiers });
@@ -348,16 +353,14 @@ async function bulkFetchByIdentifier(rows) {
     for (const raw of (resp.data && resp.data.data) || []) {
       const norm = normalizeCard(raw);
       cards.push(norm);
-      // A double-faced card is asked for by its front face or by both faces
-      // ("Delver of Secrets // Insectile Aberration"); normalizeCard names it by
-      // its front face, so both spellings are tried.
-      const names = [...new Set([norm.name, raw.name].filter(Boolean).map(n => String(n).toLowerCase()))];
+      // Asked for by name, whichever way the row writes it. A front name can be a
+      // whole card's as well: a row that gives both names is only that card.
+      const name = oneName(frontName(raw.name));
       const set = String(norm.set_id).toLowerCase();
+      const isIt = (row) => !String(row.name).includes(' // ') || oneName(row.name) === oneName(raw.name);
       const matched = byKey.get(`id:${String(raw.id).toLowerCase()}`)
         || byKey.get(`sn:${set}|${String(norm.number).toLowerCase()}`)
-        || names.map(n => byKey.get(`ns:${set}|${n}`)).find(Boolean)
-        || names.map(n => byKey.get(`n:${n}`)).find(Boolean)
-        || [];
+        || (byKey.get(`ns:${set}|${name}`) || byKey.get(`n:${name}`) || []).filter(isIt);
       for (const row of matched) pairs.push({ row, card: norm });
     }
   }
@@ -720,29 +723,22 @@ async function fetchAndCacheSets(force = false) {
 // `force` bypasses the once-a-day gate (used by the scheduled daily run, which
 // is already on the right cadence by construction).
 async function updateCollectionPrices(force = false) {
-  try {
-    const cards = await db.all(`
-      SELECT DISTINCT c.card_id, cc.set_id, cc.number, cc.name FROM collection c
-      JOIN card_cache cc ON c.card_id = cc.id WHERE cc.game = 'mtg'
-      UNION
-      SELECT DISTINCT d.card_id, cc.set_id, cc.number, cc.name FROM deck_cards d
-      JOIN card_cache cc ON d.card_id = cc.id WHERE cc.game = 'mtg'
-      UNION
-      SELECT DISTINCT w.card_id, cc.set_id, cc.number, cc.name FROM (${WISHLIST_CARDS_SQL}) w
-      JOIN card_cache cc ON w.card_id = cc.id WHERE cc.game = 'mtg'
-    `);
-    if (cards.length === 0) return;
-    if (!force && !(await shouldSweepPrices('mtg'))) {
-      console.log('Skipping MTG price update: already swept within the last 24h (Scryfall updates prices daily).');
-      return;
-    }
-    console.log(`Starting MTG price update for ${cards.length} unique cards...`);
-
+  await runSweep({
+    key: 'mtg',
+    force,
+    source: 'scryfall',
+    notDue: { log: 'Skipping MTG price update: already swept within the last 24h (Scryfall updates prices daily).' },
+    failed: (err) => console.error('MTG price update failed:', err.message),
+    prepare: async () => {
+      const cards = await db.all(cardsToPriceSql(alias => `${alias}.card_id, cc.set_id, cc.number, cc.name`, `cc.game = 'mtg'`));
+      return cards.length ? cards : null;
+    },
     // One request PER CARD is what got this app rate-limited: a 200-card
     // collection meant 200 Scryfall calls every boot, and nodemon reboots on
     // every code edit. /cards/collection takes 75 identifiers at a time, so the
     // same sweep is a handful of calls. Verified contract: { data, not_found }.
-    try {
+    price: async (cards) => {
+      console.log(`Starting MTG price update for ${cards.length} unique cards...`);
       const { cards: fresh, pairs, notFound } = await bulkFetchByIdentifier(cards);
       // Refresh the English printing behind each unpriced localized one first, so
       // cacheCards values it at today's English price, even when that printing is
@@ -753,16 +749,9 @@ async function updateCollectionPrices(force = false) {
       for (const { row, card } of pairs) {
         await recordPrice(row.card_id, card.price_trend);
       }
-      await markPricesSwept('mtg');
       console.log(`MTG price update complete: ${pairs.length} priced, ${notFound} not found on Scryfall.`);
-    } catch (e) {
-      console.error('MTG price update failed:', e.message);
-      require('./notify').emit({ type: 'price_sweep_failed', source: 'scryfall', error: e.message });
-    }
-  } catch (err) {
-    console.error('Error during MTG price update:', err.message);
-    require('./notify').emit({ type: 'price_sweep_failed', source: 'scryfall', error: err.message });
-  }
+    },
+  });
 }
 
 // Re-price card_cache after an admin changes the MTG price source. Call it after

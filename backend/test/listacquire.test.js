@@ -74,7 +74,7 @@ async function main() {
   assert.strictEqual(res.body.ids.length, 2);
   assert.strictEqual(res.body.item_removed, true, 'the collection covers it now');
   assert.deepStrictEqual(res.body.removed_item, {
-    card_id: 'sv1-25', quantity_wanted: 3, any_printing: 0, condition_min: null, language: null, notes: '',
+    card_id: 'sv1-25', quantity_wanted: 3, any_printing: 0, condition_min: null, language: null, notes: '', price_max: null, price_max_currency: null,
   });
   const made = (await copies('sv1-25')).filter(c => res.body.ids.includes(c.id));
   assert.deepStrictEqual(made.map(c => [c.condition, c.printing, c.language, c.location_id]),
@@ -84,7 +84,11 @@ async function main() {
   assert.deepStrictEqual(await items(wishes.id), [], 'off the wishlist');
 
   // --- 2. The item's language and minimum condition; a finish and a price given ------
-  const sol = await want(wishes.id, 'mtg-cmm-1', { quantity_wanted: 2, any_printing: true, condition_min: 'Lightly Played', language: 'Japanese', notes: 'for the cube' });
+  const sol = await want(wishes.id, 'mtg-cmm-1', { quantity_wanted: 2, any_printing: true, condition_min: 'Lightly Played', language: 'Japanese', notes: 'for the cube', price_max: 4.5, price_max_currency: 'EUR' });
+  assert.deepStrictEqual([sol.price_max, sol.price_max_currency], [4.5, 'EUR'], 'the most it may cost');
+  for (const bad of [{ price_max: 0 }, { price_max: -1 }, { price_max: 'lots' }, { price_max: 5, price_max_currency: 'euro' }]) {
+    assert.strictEqual((await call('PUT', `/api/lists/${wishes.id}/items/${sol.id}`, bad)).status, 400, JSON.stringify(bad));
+  }
   res = await call('POST', `/api/lists/${wishes.id}/items/${sol.id}/acquire`, { printing: 'Holofoil', purchase_price: 0.5 });
   assert.strictEqual(res.status, 201, JSON.stringify(res.body));
   assert.strictEqual(res.body.added, 2);
@@ -95,6 +99,7 @@ async function main() {
   const removedSol = res.body.removed_item;
   assert.deepStrictEqual(removedSol, {
     card_id: 'mtg-cmm-1', quantity_wanted: 2, any_printing: 1, condition_min: 'Lightly Played', language: 'Japanese', notes: 'for the cube',
+    price_max: 4.5, price_max_currency: 'EUR',
   });
 
   // --- 3. Undo, as the client does it: the copies deleted for good, the item back -----
@@ -106,8 +111,12 @@ async function main() {
   assert.strictEqual((await db.get(`SELECT COUNT(*) AS n FROM collection_trash WHERE user_id = ?`, [alice])).n, 0, 'nothing in the trash');
   const back = (await items(wishes.id))[0];
   assert.deepStrictEqual(
-    [back.card_id, back.quantity_wanted, back.any_printing, back.condition_min, back.language, back.notes],
-    ['mtg-cmm-1', 2, 1, 'Lightly Played', 'Japanese', 'for the cube'], 'the item as it was');
+    [back.card_id, back.quantity_wanted, back.any_printing, back.condition_min, back.language, back.notes, back.price_max, back.price_max_currency],
+    ['mtg-cmm-1', 2, 1, 'Lightly Played', 'Japanese', 'for the cube', 4.5, 'EUR'], 'the item as it was');
+  await want(wishes.id, 'mtg-cmm-1', { quantity_wanted: 1 });
+  assert.strictEqual((await items(wishes.id))[0].price_max, 4.5, 'wanting one more leaves the limit alone');
+  await call('PUT', `/api/lists/${wishes.id}/items/${back.id}`, { quantity_wanted: 2, price_max: null });
+  assert.deepStrictEqual((await items(wishes.id)).map(i => [i.price_max, i.price_max_currency]), [[null, null]], 'and it can be taken off');
 
   // --- 4. Copies that do not count toward it leave the item where it is -----------------
   res = await call('POST', `/api/lists/${wishes.id}/items/${back.id}/acquire`, { condition: 'Damaged' });

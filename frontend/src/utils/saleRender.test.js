@@ -3,7 +3,7 @@
 // requests. SellCopiesDialog is opened from more than one place (the card popup,
 // the collection's selection bar), so it is drawn here on its own, loading and with
 // copies; the Valuation section of Settings with the settings a profile can hold;
-// and the Dashboard's Realized Gain card with the numbers /api/stats sends.
+// (Home's sale figures are in netWorthRender.test.js).
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { installBrowserGlobals, startRenderer } from './renderHarness.js';
@@ -42,31 +42,30 @@ test('the sell dialog renders on its own while it loads the copies', async () =>
   const { default: SellCopiesDialog } = await load('/src/components/SellCopiesDialog.jsx');
   const html = render(SellCopiesDialog, { entryIds: [1, 2, 3], onDone: noop, onClose: noop, showToast: noop });
   assert.match(html, /role="dialog"/);
-  assert.match(html, /aria-label="Sell copies"/);
+  assert.match(html, /aria-label="Sell cards"/);
   assert.match(html, /class="spinner"/);
   const none = render(SellCopiesDialog, { entryIds: [], onDone: noop, onClose: noop, showToast: noop });
-  assert.match(none, /Sell copies/, 'with nothing to sell it still draws, and loads nothing');
+  assert.match(none, /Sell cards/, 'with nothing to sell it still draws, and loads nothing');
 });
 
 test('the sale form shows each copy\'s worth and price paid, and waits for a price', async () => {
   const { SaleForm } = await load('/src/components/SellCopiesDialog.jsx');
   const html = render(SaleForm, { copies: COPIES, contacts: [{ id: 4, name: 'Card Shop' }], onSubmit: noop, onCancel: noop });
   for (const name of ['Pikachu', 'Eevee', 'Charizard']) assert.match(html, new RegExp(name));
-  assert.match(html, /Worth \$8\.50/, 'what the copy is worth to its owner');
-  assert.match(html, /Paid \$2\.00/);
-  assert.match(html, /No price paid/);
+  assert.match(html, /LP, Holofoil · Worth \$8\.50, paid \$2\.00/, 'what the copy is worth to its owner');
+  assert.match(html, /Worth \$3\.00, no price paid/);
   assert.match(html, /PSA 10/, 'a slab by its grade');
-  assert.match(html, /LP/);
   assert.match(html, /<option value="4">Card Shop<\/option>/);
   assert.match(html, /No buyer named/);
-  assert.match(html, /Buyer.{1,6}s name \(optional\)/, 'no contact chosen: a name can be typed');
-  assert.match(html, /One total for everything/);
+  assert.match(html, /Someone else…/);
+  assert.match(html, /aria-pressed="true"[^>]*>One price for all/);
   assert.match(html, /A price for each/);
-  assert.match(html, /Sale total/);
-  assert.match(html, /placeholder="411\.5"/, 'the total suggested is what they are worth together');
-  assert.match(html, /Enter a total, or a price for every copy\./);
+  assert.match(html, /<input type="date"[^>]*max="\d{4}-\d\d-\d\d"/);
+  assert.match(inputLabelled(html, 'You got'), /placeholder="411\.50"/, 'the total suggested is what they are worth together');
+  assert.match(html, /Enter one price for all, or a price for each\./);
   assert.match(submitButton(html), /disabled=""/, 'nothing to record before a price');
-  assert.doesNotMatch(html, /Proceeds/, 'no summary before a price');
+  assert.match(html, /They leave your cards\..*Sell 3 cards/);
+  assert.doesNotMatch(html, /You.{1,6}re up/, 'no sum before a price');
 });
 
 test('the valuation settings show each share as percent off Near Mint', async () => {
@@ -97,27 +96,10 @@ test('the valuation settings show each share as percent off Near Mint', async ()
   assert.match(inputLabelled(own, 'Damaged: percent off Near Mint'), /disabled=""/, 'the shares wait while condition is off');
 });
 
-test('Settings places Valuation just before Preferences', async () => {
+test('Settings has the currency and Valuation together', async () => {
   const { default: Settings } = await load('/src/components/Settings.jsx');
   const html = render(Settings, { user: USER, onUpdateUser: noop, showToast: noop, onLeaveDevice: noop, onDataChanged: noop });
-  const valuation = html.indexOf('>Valuation<');
-  const preferences = html.indexOf('>Preferences<');
-  assert.ok(valuation > 0 && preferences > valuation, 'Valuation, then Preferences');
-});
-
-test('the dashboard\'s realized gain card', async () => {
-  const { RealizedGainCard } = await load('/src/components/Dashboard.jsx');
-  const html = render(RealizedGainCard, { realized: { sold: 3, proceeds: 52, cost: 22, gain: 30, unknownCost: 1 } });
-  assert.match(html, /Realized Gain/);
-  assert.match(html, /\+\$30\.00/);
-  assert.match(html, /3 copies sold for \$52\.00/);
-  assert.match(html, /1 with no price paid counts in full/);
-  assert.match(html, /accent-gain-up/);
-  const loss = render(RealizedGainCard, { realized: { sold: 1, proceeds: 1, cost: 5, gain: -4, unknownCost: 0 } });
-  assert.match(loss, /−\$4\.00/);
-  assert.match(loss, /1 copy sold for \$1\.00/);
-  assert.match(loss, /accent-gain-down/);
-  const noRate = render(RealizedGainCard, { realized: { sold: 2, proceeds: null, cost: null, gain: null, unknownCost: 0 } });
-  assert.match(noRate, />—</);
-  assert.match(noRate, /Needs an exchange rate/);
+  const valuation = html.indexOf('>Valuation</h3>');
+  const prices = html.indexOf('>Prices</h3>');
+  assert.ok(prices > 0 && valuation > prices, 'Prices, then Valuation');
 });

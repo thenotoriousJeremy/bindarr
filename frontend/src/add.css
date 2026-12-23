@@ -1,0 +1,774 @@
+/* The ways to add cards, each a page (components/add/), and the field that finds a set
+   (components/SetPicker.jsx). */
+
+/* ---------------------------------------------------------------- the page */
+
+.add-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.add-head,
+.add-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.add-head h2 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.add-switch {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.add-page .glass-panel {
+  padding: 1.25rem 1.5rem;
+}
+
+/* Over the panels below: the list of sets hangs out of it. */
+.add-form {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.add-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem 1rem;
+}
+
+.add-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.add-fields > .add-field {
+  flex: 1 1 150px;
+}
+
+/* The set's: its names are longer than what the others say. */
+.add-fields > .add-field:first-child {
+  flex: 2 1 250px;
+}
+
+.add-field > span:first-child,
+.add-field label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.add-field .select-control,
+.add-field .input-control {
+  width: 100%;
+  min-width: 0;
+  min-height: 47px;
+}
+
+/* The list beside what it adds up to. */
+.add-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.add-panel h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.add-panel h3 .finder-link {
+  padding: 0;
+  font-size: inherit;
+  text-decoration-color: transparent;
+}
+
+.add-panel h3 .finder-link:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+@media (hover: hover) {
+  .add-panel h3 .finder-link:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+.add-hint {
+  margin: 0.75rem 0 0;
+  color: var(--text-secondary);
+}
+
+.add-waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.add-waiting:has(.spinner) {
+  color: var(--text-secondary);
+}
+
+.add-bar {
+  height: 10px;
+  margin-top: 0.75rem;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--surface-3);
+}
+
+.add-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--focus-ring);
+  transition: width 0.3s;
+}
+
+/* A phone: the choices that are right for most stacks are folded behind what they say. */
+.add-more summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.add-more summary::after {
+  content: '';
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  margin: -4px 6px 0 auto;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.add-more[open] summary::after {
+  margin-top: 4px;
+  transform: rotate(-135deg);
+}
+
+.add-more .add-field {
+  margin-bottom: 0.75rem;
+}
+
+/* ---------------------------------------------------------------- a set, found by typing */
+
+.set-picker {
+  position: relative;
+}
+
+.set-picker > .input-control {
+  width: 100%;
+  padding-right: 2.4rem;
+  text-overflow: ellipsis;
+}
+
+.set-picker > svg {
+  position: absolute;
+  top: 50%;
+  right: 0.8rem;
+  color: var(--text-secondary);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.set-picker-list {
+  position: absolute;
+  inset: calc(100% + 0.3rem) 0 auto;
+  z-index: 30;
+  min-width: min(340px, calc(100vw - 4rem));
+  max-height: min(360px, 50vh);
+  overflow-y: auto;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  box-shadow: var(--shadow-glow);
+  overscroll-behavior: contain;
+}
+
+.set-picker-list ul {
+  margin: 0;
+  padding: 0.3rem 0;
+  list-style: none;
+}
+
+.set-picker-list p {
+  margin: 0;
+  padding: 0.75rem;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.set-picker-head {
+  padding: 0.35rem 0.75rem;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.set-picker-list [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 40px;
+  padding: 0.3rem 0.75rem;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.set-picker-list [aria-selected="true"] {
+  background: var(--surface-3);
+}
+
+.set-picker-list [role="option"] > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.set-picker-list code,
+.set-picker-list small {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+/* ---------------------------------------------------------------- a run of numbers */
+
+.run-line {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.run-line > .input-control {
+  flex: 1;
+  height: 64px;
+  padding: 0 1.25rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.run-under {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  min-height: 36px;
+  color: var(--text-secondary);
+}
+
+.run-hints,
+.run-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+}
+
+.run-hints b {
+  color: var(--text-primary);
+}
+
+.run-preview > span:not(.spinner) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.run-preview img {
+  width: 24px;
+  border-radius: 2px;
+}
+
+.run-preview > .run-preview-none {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+/* Something about one number: what is wrong with it, or which of its cards it is. */
+.run-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  margin-top: 0.75rem;
+}
+
+.run-note p {
+  flex: 1;
+  min-width: 10rem;
+  margin: 0;
+}
+
+.run-note--bad,
+.run-note--bad .finder-link {
+  color: var(--accent-red);
+}
+
+.run-note > svg {
+  flex-shrink: 0;
+}
+
+.run-note ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run-note li button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  width: 104px;
+  height: 100%;
+  padding: 0.4rem;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.run-note li img {
+  width: 100%;
+  border-radius: 4px;
+}
+
+.run-note li small {
+  color: var(--text-secondary);
+}
+
+/* ---------------------------------------------------------------- what went in */
+
+.added-total {
+  font-variant-numeric: tabular-nums;
+}
+
+.added-list {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.added-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border-glass);
+}
+
+.added-list--numbers > li {
+  grid-template-columns: 5rem minmax(0, 1fr) auto auto;
+}
+
+.added-typed {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.added-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+}
+
+button.added-card {
+  cursor: pointer;
+}
+
+.added-card img {
+  flex-shrink: 0;
+  width: 30px;
+  border-radius: 2px;
+}
+
+.added-card > span,
+.added-card b,
+.added-card small {
+  display: block;
+  min-width: 0;
+}
+
+.added-card small {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.added-worth {
+  font-variant-numeric: tabular-nums;
+}
+
+.added-list--numbers .added-ref {
+  display: none;
+}
+
+@media (max-width: 1000px) {
+  .add-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+}
+
+/* A tablet: how far the set is stays in sight above a list that grows. A phone says it
+   beside the set's name instead, so that what was just added is right under the field. */
+@media (min-width: 769px) and (max-width: 1000px) {
+  .run-page .add-columns > :last-child:not(:first-child) {
+    order: -1;
+  }
+}
+
+@media (max-width: 768px) {
+  .add-page {
+    gap: 0.9rem;
+  }
+
+  .add-head h2 {
+    font-size: 1.35rem;
+  }
+
+  .add-page .glass-panel {
+    padding: 1rem;
+  }
+
+  .add-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+
+  .run-line > .input-control {
+    height: 52px;
+    padding: 0 0.9rem;
+    font-size: 1.4rem;
+  }
+
+  .run-line > .finder-chip {
+    height: 52px;
+    min-width: 52px;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+  }
+
+  .run-hints {
+    gap: 0.4rem;
+  }
+
+  /* Its line is there before a card is, or everything below would jump at each number. */
+  .run-under {
+    align-content: flex-start;
+    min-height: 82px;
+  }
+
+  .added-list > li,
+  .added-list--numbers > li {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0.6rem;
+  }
+
+  .added-typed {
+    display: none;
+  }
+
+  .added-list--numbers .added-ref {
+    display: inline;
+  }
+}
+
+/* ---------------------------------------------------------------- a graded slab */
+
+.slab-page .add-columns {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+}
+
+.slab-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.slab-ask .add-switch {
+  flex-wrap: wrap;
+}
+
+.slab-ask .add-hint {
+  margin: 0;
+}
+
+.slab-number {
+  position: relative;
+}
+
+.slab-number svg {
+  position: absolute;
+  top: 50%;
+  left: 0.9rem;
+  color: var(--text-secondary);
+  transform: translateY(-50%);
+}
+
+.slab-number .input-control {
+  padding-left: 2.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.slab-panel > .add-hint:first-child,
+.slab-problem {
+  margin-top: 0;
+}
+
+.slab-problem {
+  margin-bottom: 0;
+  color: var(--accent-red);
+}
+
+.slab-page .add-hint .finder-link:first-child {
+  padding-left: 0;
+}
+
+.slab-look {
+  display: grid;
+  grid-template-columns: minmax(150px, 235px) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+
+/* The case. Its label is paper and stays white in a dark theme. */
+.slab {
+  --slab-paper: #fbfaf7;
+  --slab-ink: #17181c;
+  padding: 10px;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.slab-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 10px;
+  padding: 7px 10px;
+  border-radius: 5px;
+  background: var(--slab-paper);
+  color: var(--slab-ink);
+  line-height: 1.25;
+}
+
+.slab-label > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.slab-label > span:last-child {
+  text-align: center;
+}
+
+.slab-label b,
+.slab-label small,
+.slab-label strong {
+  display: block;
+}
+
+.slab-label b {
+  font-size: 0.85rem;
+}
+
+.slab-label small {
+  font-size: 0.7rem;
+}
+
+.slab-label strong {
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+.slab > img {
+  display: block;
+  width: 100%;
+  /* Kept free while the picture loads: a phone is scrolling to the slab meanwhile. */
+  aspect-ratio: auto 5 / 7;
+  border-radius: 8px;
+}
+
+.slab-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.slab-form .add-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.slab-form h3 {
+  font-size: 1.4rem;
+  overflow-wrap: anywhere;
+}
+
+.slab-form p,
+.slab-says {
+  margin: 0;
+}
+
+.slab-form .finder-link,
+.slab-form .finder-note {
+  padding-left: 0;
+}
+
+.slab-from,
+.slab-says {
+  color: var(--text-secondary);
+}
+
+.slab-says {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.slab-form .btn-primary {
+  align-self: flex-start;
+}
+
+.slab-held {
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.slab-panel > .which-list {
+  margin-top: 0.75rem;
+}
+
+/* What a slab is worth is asked for on its line. */
+.added-list > li:has(.added-beside) {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+
+/* As wide as a label, whatever way the camera is held. */
+.label-scanner video {
+  width: 100%;
+  max-height: 60vh;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+}
+
+.which-lang {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 0.35rem;
+  color: var(--text-secondary);
+}
+
+.which-lang .select-control {
+  width: auto;
+  min-width: 0;
+}
+
+@media (max-width: 1000px) {
+  .slab-page .add-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .slab-look {
+    grid-template-columns: 118px minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .slab-form {
+    display: contents;
+  }
+
+  .slab-form > div:first-child {
+    align-self: start;
+  }
+
+  .slab-form > :not(:first-child) {
+    grid-column: 1 / -1;
+  }
+
+  .slab-form .btn-primary {
+    justify-self: stretch;
+  }
+
+  .slab {
+    padding: 6px;
+    border-radius: 10px;
+  }
+
+  .slab-label {
+    margin-bottom: 6px;
+    padding: 4px 6px;
+  }
+
+  .slab-label b {
+    font-size: 0.7rem;
+  }
+
+  .slab-label small {
+    font-size: 0.6rem;
+  }
+
+  .slab-label strong {
+    font-size: 1.1rem;
+  }
+
+  .added-list > li:has(.added-beside) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .added-beside {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .added-beside:empty {
+    display: none;
+  }
+}

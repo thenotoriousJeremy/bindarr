@@ -4,6 +4,9 @@
 // main.jsx guard) so production/mobile builds carry none of this.
 import { friendsAnswer } from './friends.js';
 
+import { demoFind } from './find.js';
+import { demoStats } from './stats.js';
+
 // Route = '/api/' + fixture basename with '_' -> '/'. Capture filenames were
 // chosen so this mapping is exact: stats_history -> /api/stats/history,
 // locations_43_compartments -> /api/locations/43/compartments, etc.
@@ -13,6 +16,15 @@ for (const [path, data] of Object.entries(files)) {
   const base = path.replace(/^.*\/fixtures\//, '').replace(/\.json$/, '');
   routes['/api/' + base.replace(/_/g, '/')] = data;
 }
+
+// What the search box and the numbers are worked out from.
+const sample = {
+  collection: routes['/api/collection'],
+  locations: routes['/api/locations'],
+  sets: routes['/api/sets'],
+  notes: routes['/api/notes'].notes,
+  history: routes['/api/stats/history'],
+};
 
 // Pretend an admin is logged in so App skips the login screen and every tab
 // (including Admin) is reachable. No real token/secret involved.
@@ -32,11 +44,21 @@ window.fetch = (input, opts = {}) => {
   const method = (opts.method || 'GET').toUpperCase();
   const path = (url.replace(/^https?:\/\/[^/]+/, '').split('?')[0].replace(/\/+$/, '')) || '/';
 
+  const query = new URLSearchParams(url.split('?')[1]);
+
   if (path.startsWith('/api/friends')) {
     const { body, status } = friendsAnswer(method, path + (url.includes('?') ? url.slice(url.indexOf('?')) : ''), routes['/api/collection']);
     return Promise.resolve(json(body, status));
   }
+  if (method === 'GET' && path === '/api/set-completion') return Promise.resolve(json({ error: 'The demo knows the cards of its collection only, not whole sets.' }, 404));
+  if (method === 'GET' && (path.startsWith('/api/stats') || path === '/api/set-completion/started')) return Promise.resolve(json(demoStats(path, query, sample) || {}));
   if (method === 'GET' && routes[path]) return Promise.resolve(json(routes[path]));
+  if (method === 'GET' && path.startsWith('/api/find')) return Promise.resolve(json(demoFind(path, query, sample) || {}));
+  // Said where + and − are, rather than counting a card that is not kept. The same for a
+  // trade.
+  if (method !== 'GET' && /^\/api\/(collection(\/\d+)?$|transfers)/.test(path)) {
+    return Promise.resolve(json({ error: 'Demo mode: changes are not saved.' }, 403));
+  }
 
   if (method === 'POST' && path === '/api/notes') {
     const body = opts.body ? JSON.parse(opts.body) : {};
@@ -65,7 +87,7 @@ window.fetch = (input, opts = {}) => {
   // views render instead of crashing. List-ish paths get [], everything else {}.
   if (method === 'GET') {
     if (path === '/api/notes') return Promise.resolve(json({ notes: [] }));
-    const listish = /\/(collection|locations|decks|sets|search|users|compartments|notes)/.test(path);
+    const listish = /\/(collection|locations|decks|sets|search|users|compartments|notes|lists|tags)/.test(path);
     return Promise.resolve(json(listish ? [] : {}));
   }
   return Promise.resolve(json({ message: 'Demo mode: changes are not saved.' }));
@@ -80,7 +102,7 @@ function banner() {
   el.id = 'demo-banner';
   el.innerHTML =
     '<span><strong>Demo</strong> &mdash; sample data, nothing you change is saved. '
-    + 'Live features (card scanner, add/search, import &amp; export, price sync) are disabled.</span>'
+    + 'Live features (card scanner, adding cards, import &amp; export, price sync) are disabled.</span>'
     + '<button aria-label="Dismiss">×</button>';
   el.style.cssText =
     'position:fixed;left:0;right:0;bottom:0;z-index:9999;display:flex;gap:1rem;'

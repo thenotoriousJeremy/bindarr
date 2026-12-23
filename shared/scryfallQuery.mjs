@@ -247,6 +247,7 @@ function tokenize(text, copies) {
     if (ch === '(') { tokens.push({ kind: 'open' }); i += 1; continue; }
     if (ch === ')') { tokens.push({ kind: 'close' }); i += 1; continue; }
 
+    const start = i;
     let negated = false;
     if (ch === '-') {
       const next = s[i + 1];
@@ -255,7 +256,7 @@ function tokenize(text, copies) {
       negated = true;
       i += 1;
     }
-    const term = (node, end) => { tokens.push({ kind: 'term', negated, node }); i = end; };
+    const term = (node, end) => { tokens.push({ kind: 'term', negated, node, start, end }); i = end; };
 
     // !fire, !"fire // ice": the name exactly.
     if (s[i] === '!' && i + 1 < s.length && s[i + 1] !== '=' && !isSpace(s[i + 1])) {
@@ -375,6 +376,30 @@ export function parseQuery(text, options = {}) {
   return parseTokens(tokenize(s, !!options.collection));
 }
 
+// The query without the display options at its top level (order:cmc, unique:art), and
+// those by themselves. Scryfall takes them beside a group, but refuses the query when
+// one is inside, and a search puts what was typed in a group.
+export function splitDirectives(text) {
+  const s = String(text == null ? '' : text).trim();
+  const tokens = tokenize(s, false);
+  const joined = (t) => !!t && (t.kind === 'or' || t.kind === 'and');
+  const directives = [];
+  const query = [];
+  let from = 0;
+  let depth = 0;
+  tokens.forEach((t, n) => {
+    if (t.kind === 'open') depth += 1;
+    else if (t.kind === 'close') depth -= 1;
+    else if (depth === 0 && t.kind === 'term' && DIRECTIVES.has(t.node.keyword) && !joined(tokens[n - 1]) && !joined(tokens[n + 1])) {
+      directives.push(s.slice(t.start, t.end));
+      query.push(s.slice(from, t.start).trim());
+      from = t.end;
+    }
+  });
+  query.push(s.slice(from).trim());
+  return { query: query.filter(Boolean).join(' '), directives };
+}
+
 // True when any term in the tree passes `test` — e.g. whether the user already
 // chose a language, so a search does not add its own on top.
 export function someTerm(ast, test) {
@@ -383,6 +408,21 @@ export function someTerm(ast, test) {
   if (ast.type === 'not') return someTerm(ast.term, test);
   return !!test(ast);
 }
+
+// Keywords about a card whichever printing of it is held. The others (set:, usd<,
+// border:, a:) are about one printing, as is: and not: are for a few words.
+const OF_ANY_PRINTING = new Set(['name', 'type', 'oracle', 'fulloracle', 'keyword', 'mana', 'manavalue', 'color', 'identity', 'power',
+  'toughness', 'powtou', 'loyalty', 'defense', 'rarity', 'devotion', 'produces', 'otag', 'format', 'banned', 'restricted', 'layout', 'oracleid',
+  ...DIRECTIVES]);
+const PRINTING_WORDS = /foil|etched|glossy|print|promo|digital|art|text|border|showcase|frame|hires|booster|full|shifted|^(old|new|modern|future|ub)$/;
+
+// Whether a query asks about a printing, not only about the card: "t:goblin c:r"
+// means each goblin once, "t:goblin set:m10" the ones in that set.
+export const asksPrinting = (ast) => someTerm(ast, (n) => {
+  if (n.type !== 'term') return false;
+  if (n.keyword === 'is' || n.keyword === 'not') return PRINTING_WORDS.test(String(n.value).toLowerCase());
+  return n.keyword === 'unique' ? /^(prints|art)$/i.test(n.value) : !OF_ANY_PRINTING.has(n.keyword);
+});
 
 // ---------------------------------------------------------------- card fields
 

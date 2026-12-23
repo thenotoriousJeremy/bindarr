@@ -28,7 +28,7 @@ function AdminMetricsPanel({ metricsData, metricsError, metricsLoading, onRefres
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
         <div>
           <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Activity size={18} style={{ color: 'var(--accent-red)' }} />
+            <Activity size={18} style={{ color: 'var(--accent-blue)' }} />
             {t('admin.metricsTitle')}
           </h3>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', marginTop: '0.3rem' }}>{t('admin.metricsHint')}</p>

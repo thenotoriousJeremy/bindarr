@@ -7,6 +7,7 @@ import { onActivateKey } from '../utils/a11y';
 import { useT } from '../utils/i18n';
 import { useApi } from '../utils/useApi';
 import { fetchJson } from '../utils/request';
+import './deck/DeckEditor.css';
 
 // Slot number a stored position encodes (positions are slot * 1000).
 const slotOf = (position) => (position ? Math.floor(position / 1000) : null);
@@ -153,7 +154,7 @@ const CheckoutWizardModal = ({ locationsData, mode = 'checkout', onClose, onCanc
       <button
         type="button"
         onClick={() => setChecked(ids, !all)}
-        style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 600, padding: '0.2rem', flexShrink: 0 }}
+        style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 600, padding: '0.2rem', minHeight: '28px', flexShrink: 0 }}
       >
         <span style={{ width: '16px', height: '16px', borderRadius: '4px', border: all || some ? 'none' : '2px solid var(--text-muted)', background: all ? 'var(--accent-green)' : some ? 'var(--accent-blue)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', color: all ? '#000' : '#fff' }}>
           {all ? <Check size={11} strokeWidth={3} /> : some ? <Minus size={11} strokeWidth={3} /> : null}
@@ -198,7 +199,7 @@ const CheckoutWizardModal = ({ locationsData, mode = 'checkout', onClose, onCanc
               </div>
             </div>
             {pull.take > 1 && (
-              <span className="badge" style={{ flexShrink: 0, background: 'rgba(255,255,255,0.08)', color: 'var(--text-secondary)', fontSize: '0.8rem', padding: '0.2rem 0.5rem' }}>
+              <span className="badge" style={{ flexShrink: 0, background: 'var(--surface-2)', color: 'var(--text-secondary)', fontSize: '0.8rem', padding: '0.2rem 0.5rem' }}>
                 ×{pull.take}
               </span>
             )}
@@ -216,7 +217,7 @@ const CheckoutWizardModal = ({ locationsData, mode = 'checkout', onClose, onCanc
     const undoneIds = page.pulls.filter(p => !done.has(p.entry_id)).map(p => p.entry_id);
     const doneIds = page.pulls.filter(p => done.has(p.entry_id)).map(p => p.entry_id);
     return (
-      <div style={{ background: 'rgba(0,0,0,0.25)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-md)', padding: '0.85rem', marginBottom: '0.6rem', overflow: 'hidden' }}>
+      <div style={{ background: 'var(--surface-2)', border: '1px solid var(--border-glass)', borderRadius: 'var(--radius-md)', padding: '0.85rem', marginBottom: '0.6rem', overflow: 'hidden' }}>
         <CompartmentView
           compartment={grid.compartment}
           cards={grid.cards}
@@ -240,7 +241,7 @@ const CheckoutWizardModal = ({ locationsData, mode = 'checkout', onClose, onCanc
       onClose={cancel}
       label={t(`wizard.${kind}.title`)}
       dirty={done.size > 0}
-      className="glass-panel"
+      className="glass-panel deck-dialog"
       style={{ maxWidth: '640px', width: '100%', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}
     >
         {/* Header */}
@@ -261,7 +262,7 @@ const CheckoutWizardModal = ({ locationsData, mode = 'checkout', onClose, onCanc
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{t(`wizard.${kind}.progress`, { done: doneCount, total: totalPulls })}</span>
                 <SelectAll ids={allEntryIds} label={t(allComplete ? 'wizard.clearAll' : 'wizard.selectAll')} />
               </div>
-              <div style={{ width: '100%', height: '6px', background: 'rgba(255,255,255,0.1)', borderRadius: '3px', overflow: 'hidden' }}>
+              <div style={{ width: '100%', height: '6px', background: 'var(--surface-2)', borderRadius: '3px', overflow: 'hidden' }}>
                 <div style={{ width: `${pct}%`, height: '100%', background: allComplete ? 'var(--accent-green)' : 'var(--accent-blue)', transition: 'width 0.3s ease' }} />
               </div>
             </div>

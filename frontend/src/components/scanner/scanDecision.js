@@ -51,7 +51,9 @@ export function scanDecision({ candidates, verified, notInCatalog, ambiguousPrin
   // nothing — but the list still goes on screen: it costs the user one
   // glance and beats claiming the card does not exist.
   const confidentPick = confident && !ambiguousPrinting && !lowMargin && !notInCatalog;
-  return { top, second, confident, ambiguousPrinting, lowMargin, confidentPick };
+  // How many of them the photo cannot tell from the top one, itself included.
+  const alike = (candidates || []).filter(c => (verified ? c.inliers >= top.inliers * 0.7 : top.score - c.score < SCAN_MATCH_MIN_MARGIN)).length;
+  return { top, second, confident, ambiguousPrinting, lowMargin, confidentPick, alike };
 }
 
 // Search results, best visual match first; without scores (no photo was sent),

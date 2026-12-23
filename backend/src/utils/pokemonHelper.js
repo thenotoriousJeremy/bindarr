@@ -137,7 +137,22 @@ function translatePokemonName(name, language) {
   return `${finalPrefix}${translatedBase}${finalSuffix}`;
 }
 
+// The Pokémon named in these English words ('DARK CHARIZARD', 'CHARIZARD EX'), in this
+// language; '' where there is none in them.
+const SCRIPT = { 'zh-tw': 'zh-hant', 'zh-cn': 'zh-hans' };
+const plain = (text) => ` ${text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
+function pokemonIn(words, language) {
+  const line = plain(String(words || ''));
+  let longest = '';
+  for (const name of Object.keys(POKEMON_TRANSLATIONS)) {
+    if (name.length > longest.length && line.includes(plain(name))) longest = name;
+  }
+  const code = toCode(language);
+  return longest ? POKEMON_TRANSLATIONS[longest][SCRIPT[code] || code] || '' : '';
+}
+
 module.exports = {
+  pokemonIn,
   translatePokemonName,
   POKEMON_TRANSLATIONS
 };

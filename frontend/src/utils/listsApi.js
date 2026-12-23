@@ -4,8 +4,6 @@
 // Cards per request; the server takes at most this many (routes/lists.js BULK_MAX).
 const BULK_MAX = 500;
 
-// The kinds a list can be (utils/listOwnership.js LIST_KINDS on the server).
-export const LIST_KINDS = ['wishlist', 'buylist', 'missing', 'custom'];
 
 // Add cards to a list, as many as fit in one request each: the server merges a
 // card already on the list into its quantity. Resolves to { added, failed, error }
@@ -65,14 +63,4 @@ async function addOneByOne(listId, cardIds) {
     }
   }
   return { added, failed, error };
-}
-
-// A new list for one game (null: any game). Resolves to the created list or null.
-export async function createList(name, game, kind = 'wishlist') {
-  const res = await fetch('/api/lists', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, game: game || null, kind }),
-  });
-  return res.ok ? res.json() : null;
 }

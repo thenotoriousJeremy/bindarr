@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import { createNavHistory } from './navHistory';
-import { parseRoute, routePath, stripBase, withBase, rememberIntended, clearIntended, takeIntended } from './routes';
+import { createNavHistory } from './navHistory.js';
+import { parseRoute, routePath, appPath, withBase, rememberIntended, clearIntended, takeIntended } from './routes.js';
 
 // The app's router: a small store over the History API (no react-router). The
 // URL is the source of truth for which tab is shown and what is open inside the
@@ -18,7 +18,7 @@ export function getNav() {
   return nav;
 }
 
-const readPath = () => stripBase(window.location.pathname, BASE);
+const readPath = () => appPath(window.location.pathname, window.location.search, BASE);
 
 let current = readPath();
 const lastPathByTab = {};
@@ -60,10 +60,18 @@ export function navigate(path, { replace = false } = {}) {
   else getNav().push(withBase(path, BASE), { from });
 }
 
+// Forget what was open in these tabs, but for the one shown: it belongs to a game the
+// app is no longer in (utils/switchGame.js), so each starts on its first page again.
+export function forgetSubViews(tabs) {
+  const shown = parseRoute(current)?.tab;
+  for (const tab of tabs) if (tab !== shown) delete lastPathByTab[tab];
+  listeners.forEach(fn => fn());
+}
+
 // Go up to `path` (deck -> deck list). When the current entry was opened from
 // there, step back to it rather than stacking a new entry, so Back afterwards
 // leaves the tab instead of reopening what was just closed.
-function navigateUp(path) {
+export function navigateUp(path) {
   const n = getNav();
   if (n.state()?.from === path && n.canGoBack()) {
     setCurrent(path);
@@ -73,11 +81,28 @@ function navigateUp(path) {
   }
 }
 
+// Leave a page by its own button: to where it was opened from, or to `tab` if the app was
+// opened on it.
+export function leaveFor(tab) {
+  const from = getNav().state()?.from;
+  if (from) navigateUp(from);
+  else goToTab(tab);
+}
+
 // Switch tab, landing on whatever the tab last showed.
 export function goToTab(tab) {
   const route = parseRoute(current);
   if (route && route.tab === tab) return;
   navigate(lastPathByTab[tab] || routePath(tab));
+}
+
+// Switch to a tab at one of its sections: /settings#sharing. The page follows the hash
+// (settings/useSectionNav.js), and is told of it even if the address was this one already.
+export function goToSection(tab, id) {
+  const from = parseRoute(current)?.tab === tab ? getNav().state()?.from : current;
+  goToTab(tab);
+  getNav().replace(`${withBase(current, BASE)}#${id}`, { from });
+  window.dispatchEvent(new Event('hashchange'));
 }
 
 // What is open in a tab: the route's id segment, or null. Read from the tab's
@@ -120,7 +145,9 @@ export function useTabParam(tab) {
 //   enabled  - false on public share pages, which the router leaves alone
 //   signedIn - whether the app (not the login screen) is showing
 //   showTab  - App's tab switch (it saves the scroll offset of the tab it leaves)
-export function useRouteSync({ enabled, signedIn, activeTab, showTab }) {
+//   onLost   - says that an address is none of the app's, on Home
+//   onAdd    - opens the menu of ways to add cards, for the address that page had
+export function useRouteSync({ enabled, signedIn, activeTab, showTab, onAdd, onLost }) {
   const path = useRoutePath();
   const wasSignedIn = useRef(signedIn);
   const expired = useRef(false);
@@ -161,8 +188,12 @@ export function useRouteSync({ enabled, signedIn, activeTab, showTab }) {
   useLayoutEffect(() => {
     if (!enabled || !signedIn) return;
     const route = parseRoute(path);
-    if (!route) { navigate('/', { replace: true }); return; }
+    if (!route) { navigate('/', { replace: true }); onLost(); return; }
+    // An address the page had before, or one typed with a slash too many.
+    const own = routePath(route.tab, route.param);
+    if (own !== path) navigate(own, { replace: true });
     if (route.tab !== activeTab) showTab(route.tab);
+    if (route.open === 'add') onAdd();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- showTab is a fresh closure every App render
   }, [enabled, signedIn, path, activeTab]);
 }

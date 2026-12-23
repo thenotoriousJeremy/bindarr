@@ -43,6 +43,7 @@ export const OFFLINE_HEADER = 'X-Bindarr-Offline';
 // they are network-first: a new logo or manifest is picked up on the next load.
 export const SHELL_FILES = [
   '/manifest.webmanifest',
+  '/theme-init.js',
   '/logo.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
@@ -51,8 +52,10 @@ export const SHELL_FILES = [
   '/icons/apple-touch-icon.png',
 ];
 
-// API reads that are never kept: credentials, admin data, file downloads, and
-// the scan pipeline (large, and meaningless offline).
+// API reads that are never kept: credentials, admin data, file downloads, the scan
+// pipeline (large, and meaningless offline), and the search box's answers: one per
+// pause in typing, they would push the collection out of the cache, which is what
+// the box searches offline.
 const API_NEVER = [
   /^\/api\/auth\//,
   /^\/api\/admin(\/|$)/,
@@ -61,6 +64,7 @@ const API_NEVER = [
   /^\/api\/export/,
   /^\/api\/import/,
   /^\/api\/scan/,
+  /^\/api\/find/,
   /\/download(\/|$)/,
 ];
 

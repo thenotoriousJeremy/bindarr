@@ -14,15 +14,15 @@ test('a plain number leaves the finish and the count to the bar', () => {
 });
 
 test('a letter after the number names its finish', () => {
-  assert.deepEqual(read('123r'), { number: '123', printing: 'Reverse Holofoil', quantity: null });
-  assert.deepEqual(read('123h'), { number: '123', printing: 'Holofoil', quantity: null });
-  assert.deepEqual(read('123p'), { number: '123', printing: 'Promo', quantity: null });
-  assert.deepEqual(read('123R'), { number: '123', printing: 'Reverse Holofoil', quantity: null }, 'either case');
-  assert.deepEqual(read('123 r'), { number: '123', printing: 'Reverse Holofoil', quantity: null });
-  assert.deepEqual(read('123f', 'mtg'), { number: '123', printing: 'Holofoil', quantity: null }, "Magic's foil is stored as Holofoil");
-  assert.deepEqual(read('123e', 'mtg'), { number: '123', printing: 'Etched', quantity: null });
-  assert.deepEqual(read('7f', 'lorcana'), { number: '7', printing: 'Holofoil', quantity: null });
-  assert.deepEqual(read('123f'), { number: '123', printing: 'Holofoil', quantity: null }, 'f is the foil on Pokémon too');
+  assert.deepEqual(read('123r'), { number: '123', printing: 'Reverse Holofoil', literal: '123r', quantity: null });
+  assert.deepEqual(read('123h'), { number: '123', printing: 'Holofoil', literal: '123h', quantity: null });
+  assert.deepEqual(read('123p'), { number: '123', printing: 'Promo', literal: '123p', quantity: null });
+  assert.deepEqual(read('123R'), { number: '123', printing: 'Reverse Holofoil', literal: '123R', quantity: null }, 'either case');
+  assert.deepEqual(read('123 r'), { number: '123', printing: 'Reverse Holofoil', literal: '123r', quantity: null });
+  assert.deepEqual(read('123f', 'mtg'), { number: '123', printing: 'Holofoil', literal: '123f', quantity: null }, "Magic's foil is stored as Holofoil");
+  assert.deepEqual(read('123e', 'mtg'), { number: '123', printing: 'Etched', literal: '123e', quantity: null });
+  assert.deepEqual(read('7f', 'lorcana'), { number: '7', printing: 'Holofoil', literal: '7f', quantity: null });
+  assert.deepEqual(read('123f'), { number: '123', printing: 'Holofoil', literal: '123f', quantity: null }, 'f is the foil on Pokémon too');
 });
 
 test('a letter that is part of the collector number stays in it', () => {
@@ -31,7 +31,7 @@ test('a letter that is part of the collector number stays in it', () => {
   assert.deepEqual(read('12a', 'mtg'), { number: '12a', printing: null, quantity: null }, 'a is no finish');
   assert.deepEqual(read('XY01'), { number: 'XY01', printing: null, quantity: null }, 'an x that is part of the number is no count');
   assert.deepEqual(read('EX10', 'digimon'), { number: 'EX10', printing: null, quantity: null });
-  assert.deepEqual(read('TG05h'), { number: 'TG05', printing: 'Holofoil', quantity: null });
+  assert.deepEqual(read('TG05h'), { number: 'TG05', printing: 'Holofoil', literal: 'TG05h', quantity: null });
 });
 
 test('a finish the game does not have is refused, keeping what was typed', () => {
@@ -50,9 +50,9 @@ test('x and a count, on either side', () => {
   assert.deepEqual(read('3X123'), { number: '123', printing: null, quantity: 3 });
   assert.deepEqual(read('3×123'), { number: '123', printing: null, quantity: 3 });
   assert.deepEqual(read('3*123'), { number: '123', printing: null, quantity: 3 });
-  assert.deepEqual(read('123rx2'), { number: '123', printing: 'Reverse Holofoil', quantity: 2 });
-  assert.deepEqual(read('123r x2'), { number: '123', printing: 'Reverse Holofoil', quantity: 2 });
-  assert.deepEqual(read('2x123r'), { number: '123', printing: 'Reverse Holofoil', quantity: 2 });
+  assert.deepEqual(read('123rx2'), { number: '123', printing: 'Reverse Holofoil', literal: '123r', quantity: 2 });
+  assert.deepEqual(read('123r x2'), { number: '123', printing: 'Reverse Holofoil', literal: '123r', quantity: 2 });
+  assert.deepEqual(read('2x123r'), { number: '123', printing: 'Reverse Holofoil', literal: '123r', quantity: 2 });
   assert.deepEqual(read('4xTG05'), { number: 'TG05', printing: null, quantity: 4 });
   assert.deepEqual(read('TG05x4'), { number: 'TG05', printing: null, quantity: 4 });
 });

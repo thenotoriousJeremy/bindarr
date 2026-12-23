@@ -49,6 +49,7 @@ async function warnIfProviderSunsetting() {
 const notify = require('./notify');
 const friends = require('./friends');
 const { authenticateToken } = require('./middleware/auth');
+const { sentOnce, purgeSentChanges } = require('./middleware/sentOnce');
 const { startHttps, selfSignedTls, viaSelfSignedTls } = require('./utils/tls');
 const { PWA_FILES, setPwaHeaders } = require('./utils/serviceWorkerHeaders');
 
@@ -103,7 +104,7 @@ function checkScanModels() {
   const outdated = modelAssets.MODELS.filter(modelAssets.isOutdated).map(a => a.name);
   if (outdated.length) {
     console.warn(`STARTUP: ${outdated.join(', ')} is an older release's model — scanning works, but the live card outline is ~4x slower than it needs to be.`);
-    console.warn('STARTUP: update it from Admin → Catalog (Update), or  node scripts/fetch-models.mjs');
+    console.warn('STARTUP: update it from People and server → Catalog (Update), or  node scripts/fetch-models.mjs');
   }
 }
 checkScanModels();
@@ -383,6 +384,12 @@ const scheduler = createScheduler({
       },
     },
     {
+      // pokemontcg.io closing (utils/pokemontcgShutdown). Nothing before the date.
+      name: 'pokemontcg-shutdown',
+      every: () => HOUR,
+      run: () => require('./utils/pokemontcgShutdown').afterPokemontcgCloses(),
+    },
+    {
       // Prices. Hourly, and NOT forced — shouldSweepPrices decides whether each
       // provider is actually due, from the admin's price_refresh_days.
       //
@@ -432,10 +439,16 @@ const scheduler = createScheduler({
       run: () => db.run(`DELETE FROM sessions WHERE expires_at <= DATETIME('now')`),
     },
     {
-      // Deleted cards past their 30 days in the trash (utils/collectionTrash.js).
+      // What has been in the trash for 30 days (utils/trash.js).
       name: 'trash-purge',
       every: () => 24 * HOUR,
-      run: () => require('./utils/collectionTrash').purgeExpiredTrash(),
+      run: () => require('./utils/trash').purgeExpired(),
+    },
+    {
+      // The keys of changes sent long ago (middleware/sentOnce.js).
+      name: 'sent-changes-purge',
+      every: () => 24 * HOUR,
+      run: () => purgeSentChanges(),
     },
     {
       // Friends' posts past their 90 days, unused friend codes (friends/feed.js).
@@ -467,6 +480,7 @@ const shutdown = createShutdown({
   servers: () => [httpServer, httpsServer, friendsServer],
   stopJobs: () => {
     scheduler.stop();
+    require('./utils/priceThinning').stop();
     // Between two sweeps, not mid-sweep; a catalog build after its in-flight
     // images, writing what it has (atomically) so a resume reuses all of it.
     stopPriceSweeps();
@@ -509,7 +523,7 @@ function warmScanCatalogs() {
     }
     // There is no second matcher to fall back to, so say what is missing. The
     // models alone identify nothing.
-    if (!warm.length) console.warn('cvScan: no catalogs present — scanning is disabled until one is built (Admin → Catalogs)');
+    if (!warm.length) console.warn('cvScan: no catalogs present — scanning is disabled until one is built (People and server → Catalogs)');
   } catch (err) {
     console.warn('cvScan unavailable:', err.message);
   }
@@ -519,6 +533,10 @@ function warmScanCatalogs() {
 // what the server needs in order to answer requests, so a failure here is logged
 // and the boot carries on.
 async function startupTasks() {
+  // Before anything asks a provider: an install that was off when pokemontcg.io
+  // closed switches away from it now.
+  await require('./utils/pokemontcgShutdown').afterPokemontcgCloses();
+
   // Sets, first, as they always have been. When the weekly refresh is overdue —
   // on the first boot that has never run it, and on an install that restarts
   // more often than weekly, which the old in-memory timer never refreshed at all
@@ -651,6 +669,8 @@ mountApi({ public: true });
 // on its way to notes, so it ran authenticateToken — and its sessions⋈users
 // SELECT — four times per request.
 app.use('/api', authenticateToken);
+// A change the client sends again, not knowing whether it arrived, is made once.
+app.use('/api', sentOnce);
 app.use(BIG_BODY_PATHS, express.json({ limit: '15mb' }));
 // A restore is counted against the import budget BEFORE its body is read, so the
 // limiter, not the parser, is what turns away the twenty-first upload of the hour.

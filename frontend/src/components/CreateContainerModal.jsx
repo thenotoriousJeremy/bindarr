@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { X, BookOpen, Box, Package, Award, LayoutGrid, Layers, Archive, HelpCircle, ArrowLeft, ArrowRight } from 'lucide-react';
 import { SortBuilder, FilterBuilder } from './SortFilterBuilder';
 import PageColumnsSelect from './PageColumnsSelect';
+import SortChoice from './storage/SortChoice';
+import ContainerGame from './storage/ContainerGame';
 import { isBinderType, containerTypeKey } from '../utils/cardOptions';
 import Modal from './Modal';
-import { gameOptions, showGamePicker } from '../utils/games';
+import { showGamePicker } from '../utils/games';
+import { currentGame } from '../utils/currentGame';
 import { useT } from '../utils/i18n';
 
 // Container types and their default layout. Counts kept modest; the user adjusts
@@ -37,7 +40,8 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
   const [step, setStep] = useState(0);
   const [type, setType] = useState('Binder');
   const [name, setName] = useState('');
-  const [game, setGame] = useState('any');
+  // Made in one game, it is for that game's cards.
+  const [game, setGame] = useState(() => (showGamePicker() && currentGame()) || 'any');
   const [count, setCount] = useState(TYPE_META[0].plan.count);
   const [capacity, setCapacity] = useState(TYPE_META[0].plan.capacity);
   // Binder page width: '' = automatic from the capacity.
@@ -86,8 +90,8 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
         <div style={{ display: 'flex', gap: '0.4rem' }}>
           {STEPS.map((s, i) => (
             <div key={s} style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-              <div style={{ height: '4px', borderRadius: '2px', background: i <= step ? 'var(--accent-red)' : 'var(--border-glass)' }} />
-              <span style={{ fontSize: '0.6rem', color: i === step ? '#fff' : 'var(--text-muted)', fontWeight: i === step ? 800 : 600 }}>{i + 1}. {t(`container.step.${s}`)}</span>
+              <div style={{ height: '4px', borderRadius: '2px', background: i <= step ? 'var(--accent-blue)' : 'var(--border-glass)' }} />
+              <span style={{ fontSize: '0.75rem', color: i === step ? 'var(--text-strong)' : 'var(--text-muted)', fontWeight: i === step ? 800 : 600 }}>{i + 1}. {t(`container.step.${s}`)}</span>
             </div>
           ))}
         </div>
@@ -104,14 +108,15 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
                 style={{
                   textAlign: 'left', cursor: 'pointer', padding: '0.7rem', borderRadius: 'var(--radius-sm)',
                   background: type === meta.type ? 'rgba(255,71,71,0.12)' : 'rgba(0,0,0,0.2)',
-                  border: `1px solid ${type === meta.type ? 'var(--accent-red)' : 'var(--border-glass)'}`,
+                  border: `1px solid ${type === meta.type ? 'var(--accent-blue)' : 'var(--border-glass)'}`,
                   color: 'inherit', display: 'flex', flexDirection: 'column', gap: '0.35rem'
                 }}
               >
                 <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 800, fontSize: '0.8rem' }}>
-                  <meta.icon size={16} /> {typeLabel(meta)}
+                  <meta.icon size={16} style={{ flexShrink: 0 }} />
+                  <span style={{ minWidth: 0 }}>{typeLabel(meta)}</span>
                 </span>
-                <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', lineHeight: 1.3 }}>{t(`container.blurb.${containerTypeKey(meta.type)}`)}</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.3 }}>{t(`container.blurb.${containerTypeKey(meta.type)}`)}</span>
               </button>
             ))}
           </div>
@@ -124,17 +129,6 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
               <label style={{ fontSize: '0.72rem' }}>{t('container.name')}</label>
               <input className="input-control" autoFocus placeholder={t('container.namePlaceholder', { type: typeLabel(TYPE_META.find(m => m.type === type) || TYPE_META[0]) })} value={name} onChange={(e) => setName(e.target.value)} />
             </div>
-            {/* With one game shown, "any game" and "that game only" file
-                identically — the choice is noise. */}
-            {showGamePicker() && (
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label style={{ fontSize: '0.72rem' }}>{t('container.acceptedGame')}</label>
-                <select className="select-control" value={game} onChange={(e) => setGame(e.target.value)}>
-                  <option value="any">{t('container.anyGame')}</option>
-                  {gameOptions().map(g => <option key={g.value} value={g.value}>{t('container.gameOnly', { game: g.short })}</option>)}
-                </select>
-              </div>
-            )}
             <div style={{ display: 'flex', gap: '0.9rem', flexWrap: 'wrap' }}>
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label style={{ fontSize: '0.72rem' }}>{t(`container.${kind}.label`)}</label>
@@ -158,18 +152,19 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
                 total: (parseInt(count, 10) || 0) * (parseInt(capacity, 10) || 0),
               })}
             </p>
+            <ContainerGame value={game} onChange={setGame} />
           </div>
         )}
 
         {/* Step 3: Sort */}
-        {step === 2 && (
+        {step === 2 && (isBinderType(type) ? <SortChoice value={sortDraft} onChange={setSortDraft} /> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)', margin: 0 }}>
               {t('container.sortHint')}
             </p>
             <SortBuilder value={sortDraft} onChange={setSortDraft} />
           </div>
-        )}
+        ))}
 
         {/* Step 4: Filing rules */}
         {step === 3 && (

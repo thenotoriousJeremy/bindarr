@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sortRows, rowGain, rowValue, rowPaid, readColumns, DEFAULT_COLUMNS } from './collectionTable.js';
+import { sortRows, eachGain, eachValue, eachPaid, readColumns, DEFAULT_COLUMNS } from './collectionTable.js';
 import { stackCollectionRows } from './stackTiles.js';
 
 const row = (entry_id, extra = {}) => ({
@@ -8,15 +8,17 @@ const row = (entry_id, extra = {}) => ({
   language: 'English', price_trend: 1, purchase_price: 0, ...extra,
 });
 
-test('a stack sums its copies; a gain needs a price paid', () => {
+test('a stack shows what one of its copies comes to; a gain needs a price paid', () => {
   const [stack] = stackCollectionRows([
-    row(1, { card_id: 'x', price_trend: 4, purchase_price: 1 }), row(2, { card_id: 'x', price_trend: 4, purchase_price: 0 }),
+    row(1, { card_id: 'x', price_trend: 6, purchase_price: 1 }), row(2, { card_id: 'x', price_trend: 4, purchase_price: 0 }),
+    row(3, { card_id: 'x', price_trend: 2, purchase_price: 3 }),
   ]);
-  assert.equal(rowValue(stack), 8);
-  assert.equal(rowPaid(stack), 1);
-  assert.equal(rowGain(stack), 7);
-  assert.equal(rowGain(row(3, { price_trend: 5 })), null, 'nothing paid on record: no gain to show');
-  assert.equal(rowGain(row(4, { price_trend: 5, purchase_price: 6 })), -1);
+  assert.equal(eachValue(stack), 4);
+  assert.equal(eachPaid(stack), 2, 'of the two with a price paid');
+  assert.equal(eachGain(stack), 2, 'the copy with none counts for nothing');
+  assert.equal(eachPaid(row(3)), null);
+  assert.equal(eachGain(row(3, { price_trend: 5 })), null, 'nothing paid on record: no gain to show');
+  assert.equal(eachGain(row(4, { price_trend: 5, purchase_price: 6 })), -1);
 });
 
 test('sorting by a column puts rows without a value last, both ways', () => {
@@ -30,7 +32,7 @@ test('sorting by a column puts rows without a value last, both ways', () => {
   assert.equal(sortRows(rows, { key: 'nope' }), rows, 'an unknown column leaves the order alone');
 });
 
-test('saved columns keep the known ones, the card first', () => {
-  assert.deepEqual(readColumns(['qty', 'bogus', 'card', 'tags']), ['card', 'qty', 'tags']);
+test('saved columns keep the known ones, in one order, the card first', () => {
+  assert.deepEqual(readColumns(['tags', 'qty', 'bogus', 'card']), ['card', 'qty', 'tags']);
   assert.deepEqual(readColumns(null), DEFAULT_COLUMNS);
 });

@@ -1,7 +1,7 @@
-// What a line typed into Search & Add's rapid field means: a collector number,
-// and optionally its finish and how many copies.
+// What one number of a run means (utils/numberRun.js): a collector number, and
+// optionally its finish and how many copies.
 //
-//   123      card 123, in the finish and quantity the rapid bar is set to
+//   123      card 123, in the finish chosen for the run
 //   123f     foil                 123e  etched (Magic)
 //   123h     holo (Pokémon)       123r  reverse holo (Pokémon)
 //   123p     promo (Pokémon)
@@ -49,15 +49,14 @@ function splitCount(text) {
   return { rest: text, count: null };
 }
 
-// Read one rapid line for `game`. Returns
+// Read one number for `game`. Returns
 //   { number, printing, quantity }   printing / quantity null when not given
 //   { error: 'empty' }
 //   { error: 'quantity', number }    a count of 0 or past what one add may make
-//   { error: 'finish', number, printing, suffix, literal, quantity }
-//                                    a finish the game does not have; `literal`
-//                                    is the number with its letter, in case the
-//                                    letter belongs to it (Magic's promo-pack
-//                                    numbers end in p)
+//   { error: 'finish', number, printing, suffix, quantity }
+//                                    a finish the game does not have
+// With a finish, `literal` is the number with its letter, in case the letter
+// belongs to it (Magic's promo-pack numbers end in p).
 export function parseRapidEntry(input, game) {
   const text = String(input == null ? '' : input).trim();
   if (!text) return { error: 'empty' };
@@ -71,13 +70,12 @@ export function parseRapidEntry(input, game) {
   const printing = suffix ? RAPID_SUFFIXES[suffix] : undefined;
   if (!m || !printing) return { number: body, printing: null, quantity: count };
   const number = m[1].trim();
-  if (!finishesOf(game).includes(printing)) {
-    return { error: 'finish', number, printing, suffix, literal: body.replace(/\s+/g, ''), quantity: count };
-  }
-  return { number, printing, quantity: count };
+  const literal = body.replace(/\s+/g, '');
+  if (!finishesOf(game).includes(printing)) return { error: 'finish', number, printing, suffix, literal, quantity: count };
+  return { number, printing, literal, quantity: count };
 }
 
-// The letters worth showing in the rapid bar's hint for a game: one per finish it
+// The letters worth showing beside the field for a game: one per finish it
 // has, the one its own name for the finish starts with (f for Magic's "Foil", h for
 // Pokémon's "Holofoil"). `labelOf(printing)` is the finish's English name for the
 // game, as getPrintings gives it.

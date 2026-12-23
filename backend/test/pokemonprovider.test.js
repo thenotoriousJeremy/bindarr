@@ -18,6 +18,8 @@ const path = require('path');
 process.env.DB_PATH = path.join(os.tmpdir(), `bindarr-provider-${process.pid}.db`);
 const cardSets = require('../src/cardSets');
 const { decide, sunsetNotice, POKEMONTCG_SUNSET, TCGDEX, POKEMONTCG } = require('../src/utils/pokemonProvider');
+// pokemontcg.io is still serving in this test, whatever today's date is.
+require('../src/utils/pokemonProvider').clock.now = () => Date.parse('2026-12-01T00:00:00Z');
 
 function testLanguageVeto() {
   // pokemontcg.io has no non-English cards at all, so the SETTING CANNOT WIN here.

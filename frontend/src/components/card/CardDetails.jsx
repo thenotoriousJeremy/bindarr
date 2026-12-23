@@ -1,0 +1,99 @@
+import RiotNotice from '../RiotNotice';
+import { parseSqliteUtc } from '../../utils/undo';
+import { priceText } from '../../utils/formatPrice';
+import { canOpenTradeHistory } from '../../utils/tradeAccess';
+import { receivedFromText } from '../../utils/transferView';
+import { translatedName } from '../../utils/languages';
+import { useApi } from '../../utils/useApi';
+import { isDeviceMode } from '../../apiBase';
+import { useT } from '../../utils/i18n';
+
+const many = (list) => (Array.isArray(list) ? list : []);
+const statsOf = (card) => {
+  if (typeof card.attributes !== 'string') return card.attributes;
+  try { return JSON.parse(card.attributes); } catch { return null; }
+};
+
+// Where a copy came from by trade or gift: from a member, from somebody outside Bindarr,
+// or written down afterwards. Each leads to its record where this device keeps it.
+function cameFrom(t, row) {
+  return [
+    row.acquired_transfer_id != null && { type: 'internal', id: row.acquired_transfer_id, text: receivedFromText(t, { ...row, acquired_transfer_type: row.acquired_transfer_type === 'gift' ? 'gift' : 'trade' }) },
+    row.acquired_external_transaction_id != null && {
+      type: 'external', id: row.acquired_external_transaction_id,
+      text: receivedFromText(t, { ...row, acquired_external_transaction_type: row.acquired_external_transaction_type === 'gift' ? 'gift' : 'trade' }, { outside: true }),
+    },
+    row.acquired_historical_trade_id != null && {
+      type: 'historical', id: row.acquired_historical_trade_id, text: t('inspector.historicalTrade', { user: row.acquired_historical_trade_partner || t('transfer.unknownUser') }),
+    },
+  ].filter(Boolean);
+}
+
+// The sealed product a copy was pulled from.
+function Pulled({ row }) {
+  const { t } = useT();
+  const about = [
+    row.sealed_product_type, row.sealed_product_set_name, row.sealed_unit_number && t('inspector.sealedUnit', { n: row.sealed_unit_number }),
+    row.sealed_product_store, row.sealed_product_date, row.sealed_product_unit_price != null && t('inspector.sealedUnitPrice', { price: priceText(row.sealed_product_unit_price) }),
+  ].filter(Boolean).join(' · ');
+  return (
+    <div className="card-pulled">
+      {row.sealed_product_image_url && <img src={row.sealed_product_image_url} alt="" />}
+      <p>
+        <b>{row.sealed_product_name}</b>
+        <small>{about}</small>
+        {row.sealed_product_contents_note && <small>{row.sealed_product_contents_note}</small>}
+        {row.sealed_product_notes && <small>{row.sealed_product_notes}</small>}
+        {row.sealed_product_id != null && <a className="finder-link" href={`https://www.tcgplayer.com/product/${row.sealed_product_id}`} target="_blank" rel="noopener noreferrer">{t('inspector.viewSealedProduct')}</a>}
+      </p>
+    </div>
+  );
+}
+
+// What there is to know about the card, and about the copies of it (`rows`).
+export default function CardDetails({ card, rows, onViewTrade }) {
+  const { t, locale } = useT();
+  const owned = rows || [];
+  const { data: decks } = useApi(`/api/cards/${encodeURIComponent(card.card_id || card.id)}/decks`);
+  const stats = statsOf(card);
+  const riftbound = card.game === 'riftbound';
+  const kinds = [...many(card.types), ...many(card.subtypes)];
+  const once = (list) => [...new Set(list.filter(Boolean))];
+  const added = once(owned.map(row => row.added_at)).map(parseSqliteUtc).filter(Boolean).sort((a, b) => a - b);
+  const day = (at) => at.toLocaleDateString(locale, { dateStyle: 'medium' });
+  const came = owned.flatMap(row => cameFrom(t, row)).filter((one, i, list) => list.findIndex(x => x.type === one.type && x.id === one.id) === i);
+  const pulled = owned.filter(row => row.sealed_unit_id != null && row.sealed_product_name).filter((row, i, list) => list.findIndex(x => x.sealed_unit_id === row.sealed_unit_id) === i);
+  const deviceMode = isDeviceMode();
+  const fact = (label, value) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>;
+
+  return (
+    <>
+      <dl className="card-facts">
+        {fact(t('panel.english'), translatedName(card))}
+        {fact(t('panel.rarity'), card.rarity)}
+        {fact(t('panel.type'), kinds.length || card.game !== 'mtg' ? [riftbound && card.supertype, ...new Set(kinds)].filter(Boolean).join(', ') : t('inspector.colorless'))}
+        {riftbound && stats && fact(t('panel.numbers'), ['energy', 'might', 'power'].filter(k => stats[k] != null).map(k => `${t(`riftbound.${k}`)} ${stats[k]}`).join(', '))}
+        {fact(t('panel.set'), card.set_name)}
+        {fact(t('card.language'), owned.length ? once(owned.map(row => row.language)).join(', ') : card.language)}
+        {fact(t('panel.cert'), once(owned.map(row => row.cert_number)).join(', '))}
+        {fact(t('panel.added'), added.length > 1 && day(added[0]) !== day(added.at(-1)) ? `${day(added[0])} – ${day(added.at(-1))}` : added.length && day(added[0]))}
+        {fact(t('panel.artist'), card.artist)}
+        {came.map(one => (
+          <div key={`${one.type}${one.id}`}>
+            <dt>{t('panel.came')}</dt>
+            <dd>{onViewTrade && canOpenTradeHistory(one.type, { deviceMode })
+              ? <button type="button" className="finder-link" onClick={() => onViewTrade({ type: one.type, id: one.id })}>{one.text}</button> : one.text}</dd>
+          </div>
+        ))}
+        {many(decks).map(deck => fact(t('panel.inDeck', { name: deck.name }), [
+          deck.exact_qty > 0 && t('lists.deckQtyExact', { count: deck.exact_qty }),
+          deck.other_printings_qty > 0 && t('lists.deckQtyOther', { count: deck.other_printings_qty }),
+        ].filter(Boolean).join(' · ')))}
+      </dl>
+      {riftbound && card.card_text && <p className="card-text">{card.card_text}</p>}
+      {pulled.map(row => <Pulled key={row.sealed_unit_id} row={row} />)}
+      {/* Riot requires this next to its cards. */}
+      {riftbound && <RiotNotice />}
+    </>
+  );
+}

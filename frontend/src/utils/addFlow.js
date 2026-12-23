@@ -3,6 +3,7 @@
 // which finish a card starts on, and how the answers of the adds, one request per
 // finish, read as one.
 import { getPrintings } from './cardOptions.js';
+import { finishPrice, guessFinish, usualFinish as usualOf } from '../../../shared/copyAttributes.mjs';
 
 // The most copies one add may ask for: the server's bound (backend
 // utils/requestBounds.js), which CardEntryFields stops at too.
@@ -11,18 +12,10 @@ export const MAX_COPIES = 9999;
 // The finishes (stored values) a game's cards come in, in the game's own order.
 export const finishesOf = (game) => getPrintings(game).map(p => p.value);
 
-// The finish an add form starts on for a card, as the forms always guessed it: a
-// holo, secret, ultra or shining rarity is the foil, anything else the plain
-// finish. Only ever one the card's game has: a Yu-Gi-Oh! Ultra Rare is no
-// Holofoil (the game prints by edition), so it starts on the game's first finish,
-// where the old guess sent a finish the server now refuses.
-export function guessPrinting(card, game) {
-  const finishes = finishesOf(game);
-  const rarity = String(card?.rarity || '').toLowerCase();
-  const foil = ['holo', 'secret', 'ultra', 'shining'].some(word => rarity.includes(word));
-  const guess = foil ? 'Holofoil' : 'Normal';
-  return finishes.includes(guess) ? guess : finishes[0];
-}
+// The finish a card's rarity speaks for, and the one a copy is in where nobody says
+// (shared/copyAttributes.mjs, which the import reads as well).
+export const guessPrinting = (card, game) => guessFinish(card, finishesOf(game));
+export const usualFinish = (card, game) => usualOf(card, game, finishesOf(game));
 
 // The form's starting counts: one copy of `printing` ({ Holofoil: 1 }), or of the
 // game's first finish when the game has no such finish.
@@ -58,21 +51,7 @@ export const copiesIn = (counts) => Object.values(counts || {}).reduce((sum, n) 
 // `fallback` while none is.
 export const leadFinish = (counts, game, fallback) => finishAdds(counts, game)[0]?.printing || fallback;
 
-// A finish's own market price on a card, or null: unlike resolveCardPrice it never
-// falls back to another finish's, so a stepper does not show the normal price
-// beside a reverse holo nobody has priced.
-const PRICE_COLUMNS = {
-  'Normal': 'price_normal',
-  'Holofoil': 'price_holofoil',
-  'Reverse Holofoil': 'price_reverse_holofoil',
-  '1st Edition': 'price_1st_edition',
-  'Etched': 'price_etched',
-};
-export function finishPrice(card, printing) {
-  const column = PRICE_COLUMNS[printing];
-  const price = column && card ? Number(card[column]) : NaN;
-  return Number.isFinite(price) && price > 0 ? price : null;
-}
+export { finishPrice };
 
 // The answers of one add's requests (POST /api/collection, one per finish) as one:
 // every new entry id, the last place a copy was filed, and how many found no room.

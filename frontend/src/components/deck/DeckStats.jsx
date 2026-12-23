@@ -140,7 +140,7 @@ export default function DeckStats({ activeDeck, deckGame }) {
       {supertypeData.length > 0 && (
         <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
           <h3 style={{ fontSize: '0.95rem', color: 'var(--text-strong)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <BarChart2 size={14} style={{ color: 'var(--accent-red)' }} /> {t('deck.supertypeBreakdown')}
+            <BarChart2 size={14} style={{ color: 'var(--accent-blue)' }} /> {t('deck.supertypeBreakdown')}
           </h3>
           <div style={{ width: '100%', height: '180px' }}>
             <Suspense fallback={<ChartFallback />}>

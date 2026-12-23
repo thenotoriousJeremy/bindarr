@@ -15,6 +15,7 @@
 const db = require('../db');
 const { OWNED_UNIT_WHERE } = require('./sealedOwnership');
 const { resolveCardPrice } = require('./priceHelpers');
+const { route, Refusal } = require('./route');
 
 // --- Refusals ---------------------------------------------------------------
 //
@@ -37,14 +38,17 @@ const { resolveCardPrice } = require('./priceHelpers');
 //   409 already_owned     the caller already owns this graded card (its cert)
 //   409 name_taken        a contact with that name exists
 //   500 server_error
-class TransferError extends Error {
+class TransferError extends Refusal {
   constructor(status, code, message, extra = null) {
-    super(message);
-    this.status = status;
-    this.code = code;
+    super(status, message, code);
     this.extra = extra;
   }
+
+  get body() { return { ...super.body, ...this.extra }; }
 }
+
+// A trade route: route(), with the code every trade answer carries.
+const tradeRoute = (failure, handler) => route({ error: failure, code: 'server_error' }, handler);
 
 const invalid = (message) => new TransferError(400, 'invalid', message);
 const forbidden = (message) => new TransferError(403, 'forbidden', message);
@@ -57,14 +61,6 @@ const deckAllocated = (decks) => new TransferError(
   409, 'deck_allocated', 'A checked-out deck holds these copies. Return the deck first.',
   { decks, params: { decks: decks.join(', ') } }
 );
-
-function respondError(res, error, fallback) {
-  if (error instanceof TransferError) {
-    return res.status(error.status).json({ error: error.message, code: error.code, ...(error.extra || {}) });
-  }
-  console.error(`${fallback}:`, error);
-  return res.status(500).json({ error: fallback, code: 'server_error' });
-}
 
 // An API key is read-only and lives in some script's config. What trades and
 // deals reveal (who trades with whom, what for, at what cost) is not what a key
@@ -588,7 +584,7 @@ module.exports = {
   assetChanged,
   unitClaimed,
   deckAllocated,
-  respondError,
+  tradeRoute,
   refuseApiKeys,
   assertTradesEnabled,
   tradingMember,

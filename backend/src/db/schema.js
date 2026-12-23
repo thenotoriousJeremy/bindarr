@@ -76,6 +76,16 @@ module.exports = {
     )
   `,
 
+  // Who typed in each custom card (customApi.js), which is who may change it.
+  // The card itself is its card_cache row.
+  custom_cards: `
+    CREATE TABLE IF NOT EXISTS custom_cards (
+      card_id TEXT PRIMARY KEY,
+      created_by INTEGER,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `,
+
   sets: `
     CREATE TABLE IF NOT EXISTS sets (
       id TEXT PRIMARY KEY,
@@ -147,13 +157,15 @@ module.exports = {
     )
   `,
 
+  // WITHOUT ROWID: the key is the table, so it is not stored a second time as an
+  // index. In key order, which is how it is read: one card, over a stretch of time.
   price_history: `
     CREATE TABLE IF NOT EXISTS price_history (
       card_id TEXT NOT NULL,
       price REAL NOT NULL,
       recorded_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY(card_id, recorded_at)
-    )
+    ) WITHOUT ROWID
   `,
 
   // The ECB's daily euro reference rates (fxRates.js), one row per currency per
@@ -433,6 +445,8 @@ module.exports = {
       language TEXT,
       notes TEXT DEFAULT '',
       added_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      price_max REAL,
+      price_max_currency TEXT,
       UNIQUE(list_id, card_id),
       FOREIGN KEY(list_id) REFERENCES card_lists(id) ON DELETE CASCADE,
       FOREIGN KEY(card_id) REFERENCES card_cache(id)
@@ -905,6 +919,36 @@ module.exports = {
   `,
   idx_collection_trash_user_batch: `CREATE INDEX IF NOT EXISTS idx_collection_trash_user_batch ON collection_trash(user_id, batch_id)`,
   idx_collection_trash_deleted: `CREATE INDEX IF NOT EXISTS idx_collection_trash_deleted ON collection_trash(deleted_at)`,
+
+  // Anything else that was deleted, kept as long (utils/thingTrash.js): one row for
+  // each delete, `rows_json` the deleted row with all that hung on it. `item_id` is
+  // the id it had, and gets back.
+  trash_items: `
+    CREATE TABLE IF NOT EXISTS trash_items (
+      batch_id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL,
+      item_id INTEGER NOT NULL,
+      name TEXT NOT NULL DEFAULT '',
+      game TEXT,
+      card_count INTEGER,
+      deleted_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      rows_json TEXT NOT NULL
+    )
+  `,
+  // Changes clients sent with a key of their own, and the answer each got, so that one
+  // sent twice is made once (middleware/sentOnce.js). No answer: it was not finished.
+  sent_changes: `
+    CREATE TABLE IF NOT EXISTS sent_changes (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      change_key TEXT NOT NULL,
+      status INTEGER,
+      answer_json TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, change_key)
+    )
+  `,
+  idx_trash_items_user: `CREATE INDEX IF NOT EXISTS idx_trash_items_user ON trash_items(user_id, deleted_at)`,
 
   // A user's own labels for copies ("Trade box 2", "Grading queue", "Cube"). The
   // shape is the one the retired tags feature had, so an install that kept those

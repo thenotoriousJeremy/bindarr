@@ -21,6 +21,7 @@
 //     and Cardmarket EUR — adding the two would be a number in no currency), and
 //     the cards without one are counted separately so the total can say "at least".
 const { matcher, fold } = require('./setCatalogueMatch');
+const { briefFields } = require('./cardBrief');
 
 // A collector number as every provider can agree on. TCGdex writes '001' where
 // pokemontcg.io writes '1', some write 'TG01' where others write 'TG1', and
@@ -77,7 +78,11 @@ const foldName = (name) => fold(name).toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p
 // What a copy counts towards. `cards` is the set's listing ({ id, name, number }).
 // A number one listed card holds (or none, or no listing given) is its own slot;
 // a shared one has a slot per card, and a row that names none of them has none.
-function listedSlots(cards) {
+// Custom cards may have no number and have only one id each, so theirs is the id.
+function listedSlots(cards, game) {
+  if (game === 'custom') {
+    return { ofCard: (card) => String(card.id || ''), ofRow: (row) => String(row.card_id || '') };
+  }
   const ids = new Set();
   const holders = new Map();
   for (const c of cards || []) {
@@ -125,16 +130,17 @@ function inSet(rows, set, game, slots) {
 
 // The user's copies of this set, by slot (the collector number, unless listed
 // cards share it). `rows` are owned copies (collection rows joined to card_cache:
-// card_id, name, set_id, set_name, number, quantity, printing). A row still on the
+// id, card_id, name, set_id, set_name, number, quantity, printing). A row still on the
 // collection's retired wishlist (list_type
 // 'wishlist', utils/wishlistMigration.js) is no copy and does not count.
 function ownedByNumber(rows, set, game, cards = []) {
   const out = new Map();
-  for (const { row: r, key } of inSet(rows, set, game, listedSlots(cards))) {
+  for (const { row: r, key } of inSet(rows, set, game, listedSlots(cards, game))) {
     if (r.list_type === 'wishlist') continue;
-    const entry = out.get(key) || { quantity: 0, printings: {} };
+    const entry = out.get(key) || { quantity: 0, printings: {}, ids: [] };
     const qty = Math.max(1, parseInt(r.quantity, 10) || 1);
     entry.quantity += qty;
+    if (r.id != null) entry.ids.push(r.id);
     const p = r.printing || 'Normal';
     entry.printings[p] = (entry.printings[p] || 0) + qty;
     out.set(key, entry);
@@ -144,7 +150,7 @@ function ownedByNumber(rows, set, game, cards = []) {
 
 // The slots of this set the user wants: `rows` are the cards on their wishlists
 // (card_list_items joined to card_cache: card_id, name, set_id, set_name, number).
-const wantedNumbers = (rows, set, game, cards = []) => new Set(inSet(rows, set, game, listedSlots(cards)).map(r => r.key));
+const wantedNumbers = (rows, set, game, cards = []) => new Set(inSet(rows, set, game, listedSlots(cards, game)).map(r => r.key));
 
 // The user's copies of one card of the set, best one to take away first, for the
 // − on the set view. "This card" is what the view counts as it (ownedByNumber):
@@ -158,7 +164,7 @@ const wantedNumbers = (rows, set, game, cards = []) => new Set(inSet(rows, set, 
 // binder), then one no deck is holding, then the newest, which is the one a + just
 // added.
 function copiesToRemove(rows, { set, game, number, printing = null, cardId = null, cards = [] }) {
-  const slots = listedSlots(cards);
+  const slots = listedSlots(cards, game);
   const key = slots.ofCard({ id: cardId, number });
   const filed = (r) => (r.location_id != null || r.compartment_id != null ? 1 : 0);
   const held = (r) => (Number(r.in_deck) ? 1 : 0);
@@ -204,14 +210,14 @@ function variantEntries(card) {
 // The whole answer for one set. `cards` are card_cache rows in listing order;
 // `owned` the user's copies, `wanted` the cards on their wishlists.
 function buildCompletion({ game, set, cards, owned, wanted = [] }) {
-  const slots = listedSlots(cards);
+  const slots = listedSlots(cards, game);
   const bySlot = ownedByNumber(owned, set, game, cards);
   const wantedSlots = wantedNumbers(wanted, set, game, cards);
   const withVariants = VARIANT_GAMES.has(game);
   let hasVariantData = false;
 
   const out = (cards || []).map(card => {
-    const own = bySlot.get(slots.ofCard(card)) || { quantity: 0, printings: {} };
+    const own = bySlot.get(slots.ofCard(card)) || { quantity: 0, printings: {}, ids: [] };
     let variants = [];
     if (withVariants) {
       const listed = knownVariants(card);
@@ -238,8 +244,10 @@ function buildCompletion({ game, set, cards, owned, wanted = [] }) {
       tcgplayer_product_id: card.tcgplayer_product_id || null,
       owned: own.quantity,
       owned_printings: own.printings,
+      entry_ids: own.ids,
       wishlisted: wantedSlots.has(slots.ofCard(card)),
       variants,
+      ...briefFields({ ...card, game }),
     };
   }).sort((a, b) => compareNumbers(a.number, b.number));
 

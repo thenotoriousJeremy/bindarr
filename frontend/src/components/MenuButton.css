@@ -1,0 +1,53 @@
+/* Placed by MenuButton beside its button, over everything. */
+.menu-popup,
+.menu-popup.kebab-dropdown {
+  position: fixed;
+  top: 0;
+  right: auto;
+  left: 0;
+  margin: 0;
+  z-index: var(--z-modal);
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+}
+.menu-group {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.menu-group + .menu-group {
+  border-top: 1px solid var(--border-glass);
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
+}
+.menu-group-title {
+  padding: 0.3rem 0.75rem 0.15rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.menu-note {
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  max-width: 17rem;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+.menu-popup .kebab-item:focus-visible {
+  background: var(--surface-2);
+}
+.menu-popup .kebab-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.menu-popup .menu-item-danger {
+  color: var(--accent-red);
+}
+.menu-popup .kebab-item svg {
+  flex-shrink: 0;
+}
+@media (max-width: 768px) {
+  .menu-popup .kebab-item {
+    min-height: 44px;
+  }
+}

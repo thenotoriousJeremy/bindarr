@@ -149,6 +149,26 @@ async function testTradesGiftsAndHistory() {
   assert.ok(Object.hasOwn(discovery.cards[0], 'rarity'), 'discovery includes rarity for the trade card badge');
   console.log('PASS: trade discovery exposes marked cards only and omits private cost');
 
+  // What each side of an offer comes to, to whoever is looking, while it is open.
+  const played = await addCard(alice, { name: 'Played', market: 20 });
+  const unpriced = await addCard(alice, { name: 'No price' });
+  const slab = await addCard(bob, { name: 'Marked', market: 8, isTrade: 1, quantity: 2 });
+  await db.run("UPDATE collection SET condition = 'Lightly Played' WHERE id = ?", [played.entry]);
+  await db.run('UPDATE collection SET market_value = 90 WHERE id = ?', [slab.entry]);
+  const markedNow = expect(await get(`/api/transfers/marked/${bob}`, alice), 200, 'values').cards.find(c => c.entry_id === slab.entry);
+  assert.deepStrictEqual([markedNow.price_trend, markedNow.quantity], [8, 2], 'the market price, never what its owner typed');
+  assert.ok(!('market_value' in markedNow) && !('price_normal' in markedNow));
+  const weighed = await propose(alice, { ...gift(bob, [card(played.entry), card(unpriced.entry)]), transfer_type: 'trade', requested_items: [card(bobCard.entry)] });
+  assert.deepStrictEqual(weighed.items.map(i => [i.item_snapshot.name, i.value, i.value_currency]),
+    [['Played', 17, 'USD'], ['No price', null, null], ['Card B', null, null]], 'a played copy at its share');
+  await db.run('UPDATE users SET value_by_condition = 0 WHERE id = ?', [bob]);
+  assert.strictEqual(expect(await get('/api/transfers', bob), 200, 'as bob values it').transfers[0].items[0].value, 20);
+  expect(await call('PUT', `/api/transfers/${weighed.id}/reject`, bob), 200, 'declined');
+  assert.ok(!('value' in expect(await get('/api/transfers', bob), 200, 'closed').transfers[0].items[0]), 'over is over');
+  const about = async (viewer, other) => { const { trades, for_trade } = expect(await get('/api/transfers/users', viewer), 200, 'members').users.find(u => u.id === other); return [trades, for_trade]; };
+  assert.deepStrictEqual(await about(alice, bob), [0, 3], 'an offer turned down is no trade');
+  console.log('PASS: an open offer says what each card is worth to the reader');
+
   let transfer = await propose(alice, {
     recipient_id: bob, transfer_type: 'trade', offered_items: [card(aliceCard.entry)], requested_items: [card(bobCard.entry)],
   });

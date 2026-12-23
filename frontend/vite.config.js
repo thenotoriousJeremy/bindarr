@@ -51,6 +51,12 @@ export default defineConfig({
   resolve: {
     conditions: ['onnxruntime-web-use-extern-wasm', 'module', 'browser', 'development|production'],
   },
+  // The JSON tables are only ever imported whole. A named export per top-level key
+  // (one variable for every Pokémon) made the name dictionaries' chunk 12% bigger.
+  json: {
+    namedExports: false,
+    stringify: false,
+  },
   // Ship source maps so a minified production error (e.g. a device-only crash in
   // the Android WebView) maps back to real file:line via chrome://inspect. Repo
   // is public, so exposing sources costs nothing.

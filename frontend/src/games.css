@@ -1,0 +1,444 @@
+/* The game the app is in: its name at the top of every page, the menu under it and the
+   list of games to show (components/GameMenu.jsx, GameChoices.jsx). */
+
+/* ---------------------------------------------------------------- each game's colors */
+
+/* Not the theme's: a game looks the same in all of them. An edge is a shadow, so that a
+   row's rounded corners cut it. */
+[data-game="pokemon"] { --game-bg: #c4122f; --game-ink: #ffffff; --game-edge: inset 0 -3px #1b2233; }
+[data-game="mtg"] { --game-bg: #2b1a12; --game-ink: #f2dfb4; --game-edge: inset 0 -2px #2b1a12, inset 0 -3px #b8934e, inset 0 -6px #2b1a12, inset 0 -7px #b8934e; }
+[data-game="lorcana"] { --game-bg: #130d31; --game-ink: #f0d596; --game-edge: inset 0 -2px #8d7440; }
+[data-game="riftbound"] { --game-bg: #08262c; --game-ink: #effcf8; --game-edge: inset 0 -3px #ffb547; }
+[data-game="yugioh"] { --game-bg: #1b2c6b; --game-ink: #f7d98a; --game-edge: inset 0 -5px #c79a3b; }
+[data-game="onepiece"] { --game-bg: #f6e4b8; --game-ink: #3b2411; --game-edge: inset 0 -6px #b8321f; }
+[data-game="digimon"] { --game-bg: #1f4fbf; --game-ink: #ffffff; --game-edge: inset 0 -4px #17251a; }
+[data-game="fab"] { --game-bg: #0f0909; --game-ink: #fbf1e3; --game-edge: inset 0 0 #0f0909; }
+[data-game="swu"] { --game-bg: #060c16; --game-ink: #dcefff; --game-edge: inset 0 -2px #2d5e86; }
+[data-game="gundam"] { --game-bg: #ffffff; --game-ink: #131c26; --game-edge: inset 0 -2px #131c26; --game-strip: linear-gradient(90deg, #1b4fb3 0 58%, #c92a2a 58% 76%, #f2c018 76% 84%, #131c26 84%); }
+[data-game="custom"] { --game-bg: #3d4654; --game-ink: #ffffff; --game-edge: inset 0 -2px #8b97a8; --game-strip: #8b97a8; }
+
+/* ---------------------------------------------------------------- the name at the top */
+
+.game-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: calc(100% + 0.4rem);
+  height: 44px;
+  margin-left: -0.4rem;
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-strong);
+  -webkit-text-fill-color: currentColor;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.game-button strong {
+  overflow: hidden;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-button svg {
+  flex-shrink: 0;
+}
+
+@media (hover: hover) {
+  .game-button:hover {
+    background: var(--surface-2);
+  }
+}
+
+/* ---------------------------------------------------------------- a game as a row */
+
+.game-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-shrink: 0;
+  width: 100%;
+  min-height: 60px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-sm);
+  background: var(--game-strip, none) 0 0 / 100% 9px no-repeat var(--game-bg);
+  box-shadow: var(--game-edge);
+  color: var(--game-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .game-row[data-game]:hover {
+    filter: brightness(1.12);
+  }
+
+  .game-row--plain:hover {
+    background: var(--surface-2);
+  }
+}
+
+.game-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-row-count {
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  text-align: right;
+}
+
+.game-row-mark {
+  display: flex;
+  flex-shrink: 0;
+  width: 22px;
+}
+
+.game-row-on {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 0.4rem;
+  min-width: 4rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.game-row--plain {
+  min-height: 52px;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  color: var(--text-primary);
+}
+
+.game-row--plain .game-row-name {
+  font-size: 1rem;
+}
+
+.game-row--plain .game-row-count {
+  color: var(--text-secondary);
+}
+
+.game-row--choose {
+  min-height: 44px;
+}
+
+.game-menu {
+  width: 400px;
+  max-height: calc(100vh - var(--header-h, 70px) - 16px);
+  gap: 0.5rem;
+  padding: 0.75rem;
+  overflow-y: auto;
+}
+
+.game-menu hr,
+.add-sheet hr {
+  width: 100%;
+  margin: 0.15rem 0;
+  border: 0;
+  border-top: 1px solid var(--border-glass);
+}
+
+.add-sheet .game-row {
+  margin-bottom: 0.25rem;
+}
+
+/* ---------------------------------------------------------------- one game of all */
+
+/* On a page that needs one, in All games (components/GameChips.jsx). */
+.game-chips {
+  padding: 0 0 0.75rem;
+}
+
+@media (max-width: 768px) {
+  .game-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .game-chips .finder-chip {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
+/* ---------------------------------------------------------------- several games in one place */
+
+/* How many cards of a list or box are of other games, and the switch that shows them
+   (components/MixedBar.jsx). */
+.mixed-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.mixed-bar p {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.mixed-bar b {
+  color: var(--text-strong);
+}
+
+.mixed-bar .sub-nav-tabs {
+  flex: 0 1 auto;
+  width: auto;
+  margin: 0;
+}
+
+.mixed-bar .sub-nav-tab {
+  padding: 0.35rem 1rem;
+}
+
+/* ---------------------------------------------------------------- storage */
+
+/* Whether a container takes the cards of one game or of any (storage/ContainerGame.jsx). */
+.container-game {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.25rem 0.5rem;
+}
+
+.container-game input {
+  width: 16px;
+  height: 16px;
+  margin: 0.1rem 0 0;
+}
+
+.container-game label {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.container-game label span {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+}
+
+.container-game .game-chips {
+  grid-column: 2;
+}
+
+/* In place of a container, when there is none for this game. */
+.storage-none {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.storage-none p {
+  margin: 0;
+}
+
+/* ---------------------------------------------------------------- the games side by side */
+
+/* On Home in All games (components/GamesTable.jsx). */
+.games-panel {
+  padding: 0.5rem 0;
+  overflow: hidden;
+}
+
+.games-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.games-table th,
+.games-table td {
+  padding: 0.7rem 1.25rem;
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.games-table :is(th, td):first-child,
+.games-table :is(th, td):nth-child(2) {
+  text-align: left;
+}
+
+.games-table :is(th, td):nth-child(2) {
+  width: 32%;
+}
+
+.games-table thead th {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.games-table tbody tr {
+  border-top: 1px solid var(--border-glass);
+  cursor: pointer;
+}
+
+.games-table td b {
+  color: var(--text-strong);
+}
+
+.games-table small {
+  display: none;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+@media (hover: hover) {
+  .games-table tbody tr:hover {
+    background: var(--surface-2);
+  }
+}
+
+.games-name {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-strong);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.game-tile {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  background: var(--game-bg);
+  box-shadow: 0 0 0 1px var(--border-glass);
+  color: var(--game-ink);
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+/* The scanner has a card of another game in front of it (scanner/OtherGame.jsx). */
+.other-game {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  color: var(--text-strong);
+}
+
+.other-game strong {
+  flex: 999 1 11rem;
+}
+
+/* The whole row, where it needs one of its own. */
+.other-game .btn {
+  flex: 1 0 auto;
+}
+
+.games-bar {
+  display: block;
+  height: 14px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent-blue);
+}
+
+.games-up { color: var(--accent-green); }
+.games-down { color: var(--accent-red); }
+
+@media (max-width: 768px) {
+  .games-table .games-wide {
+    display: none;
+  }
+
+  .games-table small {
+    display: block;
+  }
+
+  .games-table th,
+  .games-table td {
+    padding: 0.7rem 0.9rem;
+  }
+}
+
+/* ---------------------------------------------------------------- the games to show */
+
+.games-dialog {
+  gap: 1rem;
+  width: min(100%, 760px);
+}
+
+.games-dialog p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.games-dialog > .btn {
+  align-self: flex-end;
+}
+
+.game-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 0.6rem;
+}
+
+.game-choices .game-row {
+  gap: 0.5rem;
+  min-height: 56px;
+  padding-inline: 0.85rem;
+}
+
+.game-choices .game-row-name {
+  font-size: 1.05rem;
+  line-height: 1.15;
+  white-space: normal;
+}
+
+@media (max-width: 768px) {
+  .game-button {
+    height: 40px;
+  }
+
+  .games-dialog > .btn {
+    align-self: stretch;
+  }
+}

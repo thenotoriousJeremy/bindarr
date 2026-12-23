@@ -313,14 +313,14 @@ async function weeklyTcgcsv() {
   });
 }
 
-// Deleted cards past their 30 days in the trash (utils/collectionTrash.js), as
+// What has been in the trash for 30 days (utils/trash.js), as
 // server.js's daily trash-purge job.
 function dailyTrashPurge() {
   return background('trash purge', async () => {
     if (!(await due('trash_purged_at', DAY))) return;
-    const removed = await require('../utils/collectionTrash').purgeExpiredTrash();
+    const removed = await require('../utils/trash').purgeExpired();
     await deviceState('trash_purged_at', Date.now());
-    if (removed) console.log(`Trash: removed ${removed} card(s) deleted more than 30 days ago.`);
+    if (removed) console.log(`Trash: removed ${removed} thing(s) deleted more than 30 days ago.`);
   });
 }
 
@@ -402,7 +402,13 @@ async function step(name, fn) {
 // scanning or for other machines (catalog warm-up, session purge, server backups).
 // Never awaited by a request: the app is usable while the set lists download.
 // Stacked rows are split by initDb itself (db.splitStackedRows), as on a server.
+// pokemontcg.io closing (utils/pokemontcgShutdown), as the server's boot and job.
+function pokemontcgShutdown() {
+  return background('pokemontcg.io shutdown', () => require('../utils/pokemontcgShutdown').afterPokemontcgCloses());
+}
+
 async function warmUp() {
+  await step('pokemontcg.io shutdown', pokemontcgShutdown);
   await step('set refresh', refreshSets);
   await step('set check', dailySetCheck);
   await step('TCGCSV sync', weeklyTcgcsv);
@@ -449,6 +455,7 @@ function startBackground() {
   // The weekly TCGCSV sync and the daily trash purge keep their clocks in
   // device_state, for an app left open across days.
   every(HOUR, () => step('upkeep', async () => {
+    await pokemontcgShutdown();
     await dailySetCheck();
     await weeklyTcgcsv();
     await dailyTrashPurge();

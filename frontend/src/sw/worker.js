@@ -1,6 +1,6 @@
-/* global SW_VERSION, PRECACHE, SHELL_FILES, OFFLINE_HEADER, shellCacheName, dataCacheName, userKeyFor, classifyRequest, isCacheableResponse, staleCaches, trimPlan, shouldTrim */
+/* global SW_VERSION, PRECACHE, LOCALE_CHUNKS, SHELL_FILES, OFFLINE_HEADER, shellCacheName, dataCacheName, userKeyFor, classifyRequest, isCacheableResponse, staleCaches, trimPlan, shouldTrim */
 // Service worker body. Not bundled with the app: scripts/swPlugin.mjs prepends
-// SW_VERSION, PRECACHE and the rules from utils/swPolicy.js and emits the result
+// SW_VERSION, PRECACHE, LOCALE_CHUNKS and the rules from utils/swPolicy.js and emits the result
 // as /sw.js on a production web build. Registered by utils/registerSw.js, never
 // in the native apps (they load the bundle from disk already).
 //
@@ -24,6 +24,31 @@ let currentData = null;
 // at logout must not recreate the cache that was just deleted.
 const loggedOut = new Set();
 
+// Only the language in use is kept for offline, not all of them. A worker cannot
+// read localStorage, so the page says which (utils/registerSw.js), and it is
+// written down here for the next build's worker to fetch as it installs. Its own
+// cache, so it survives the shell caches being replaced.
+const LANGUAGE_CACHE = 'bindarr-language';
+const LANGUAGE_KEY = '/language';
+
+async function rememberLanguage(code) {
+  const cache = await caches.open(LANGUAGE_CACHE);
+  await cache.put(LANGUAGE_KEY, new Response(code));
+}
+
+async function cacheLanguage(code) {
+  const saved = code || await caches.open(LANGUAGE_CACHE)
+    .then(c => c.match(LANGUAGE_KEY))
+    .then(res => res && res.text());
+  if (!saved || !Object.hasOwn(LOCALE_CHUNKS, saved)) return;
+  const shell = await caches.open(SHELL);
+  await Promise.all(LOCALE_CHUNKS[saved].map(async (url) => {
+    if (await shell.match(url)) return;
+    const res = await fetch(url);
+    if (isCacheableResponse('asset', meta(res))) await shell.put(url, res);
+  }));
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL);
@@ -35,6 +60,7 @@ self.addEventListener('install', (event) => {
     // worker at all.
     await Promise.all([...PRECACHE, ...SHELL_FILES].map(url =>
       cache.add(new Request(url, { cache: 'no-cache' })).catch(() => {})));
+    await cacheLanguage().catch(() => {});
   })());
 });
 
@@ -49,6 +75,10 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'language') {
+    const { code } = event.data;
+    event.waitUntil(rememberLanguage(code).then(() => cacheLanguage(code)).catch(() => {}));
+  }
   if (event.data && event.data.type === 'logout') {
     if (currentData) loggedOut.add(currentData);
     currentData = null;
@@ -102,8 +132,11 @@ async function navigate(req) {
 
 async function asset(req) {
   // Any build's cache: a page still running an older build may ask for a chunk
-  // the previous worker cached.
-  const cached = await caches.match(req);
+  // the previous worker cached. ignoreVary: the server answers with
+  // `Vary: Origin`, which the page's module requests send and the install's
+  // downloads do not, so without it the app could not start offline after a
+  // first visit. A hashed file is the same whoever asks.
+  const cached = await caches.match(req, { ignoreVary: true });
   if (cached) return cached;
   const res = await fetch(req);
   if (isCacheableResponse('asset', meta(res))) {
@@ -122,7 +155,7 @@ async function networkFirst(req, cacheName, kind) {
     }
     return res;
   } catch (err) {
-    const cached = await caches.match(req, { cacheName });
+    const cached = await caches.match(req, { cacheName, ignoreVary: true });
     if (cached) return markOffline(cached);
     throw err;
   }

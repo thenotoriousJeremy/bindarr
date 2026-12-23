@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Cpu, Download, Check, X, Layers, KeyRound, MapPin, Trash2, Pencil,
-  ArrowLeft, ArrowRight, Camera, Database, Swords, LayoutDashboard, Settings as SettingsIcon,
-  Languages, Library, ListChecks, Package,
+  ArrowLeft, ArrowRight, CircleUserRound, Compass, Languages, ListChecks, Plus,
 } from 'lucide-react';
-import { GAMES, enabledGames, setGameEnabled, defaultGame, gameLabel } from '../utils/games';
-import { saveUiPrefs, storedPrefs } from '../utils/uiPrefs';
-import { apiErrorText } from '../utils/apiError';
+import { GAMES, gameLabel } from '../utils/games';
+import { useShownGames } from '../utils/currentGame';
 import { containerTypeKey } from '../utils/cardOptions';
+import { NAV_TAB_META } from '../utils/navTabMeta';
+import { trashUndo, undoToast } from '../utils/undo';
+import { failureText } from '../utils/apiError';
+import { sendJson } from '../utils/request';
 import { LOCALES, localeName, useT } from '../utils/i18n';
 import { SETUP_STEPS as STEPS, resumeStep, pokemonTcgKeyApplies, keysToSave } from '../utils/setupWizard';
+import GameChoices from './GameChoices';
 import Modal from './Modal';
-
-// The games the registry starts switched off (shared/games.json defaultEnabled).
-const OFF_BY_DEFAULT = GAMES.filter(g => g.defaultEnabled === false);
 
 // First-run setup.
 //
@@ -47,6 +47,21 @@ const OFF_BY_DEFAULT = GAMES.filter(g => g.defaultEnabled === false);
 // in Storage's own create form, which also asks about layout and sorting.
 const NEW_LOCATION_TYPES = ['Binder', 'Box', 'Deck Box'];
 
+// The tour: "+ Add", the tabs with Cards' lists after it, and the account button.
+const TOUR = [
+  ['addMenu.title', Plus, 'setup.tour.addCards'],
+  [...NAV_TAB_META.dashboard, 'setup.tour.home'],
+  [...NAV_TAB_META.collection, 'setup.tour.collection'],
+  ['nav.lists', ListChecks, 'setup.tour.lists'],
+  [...NAV_TAB_META.sets, 'setup.tour.browse'],
+  [...NAV_TAB_META.deckbuilder, 'setup.tour.decks'],
+  [...NAV_TAB_META.storage, 'setup.tour.storage'],
+  [...NAV_TAB_META.sealed, 'setup.tour.sealed'],
+  [...NAV_TAB_META.trades, 'setup.tour.trades'],
+  [...NAV_TAB_META.notes, 'setup.tour.notes'],
+  ['account.menu', CircleUserRound, 'setup.tour.account'],
+];
+
 const putSettings = (body) => fetch('/api/settings', {
   method: 'PUT',
   headers: { 'Content-Type': 'application/json' },
@@ -74,19 +89,8 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
   const [engine, setEngine] = useState(null);
   const [catalogs, setCatalogs] = useState([]);
 
-  // Step 1: which cards this collector keeps
-  const [shownGames, setShownGames] = useState(() => enabledGames());
-  const [defaultGameValue, setDefaultGameValue] = useState(() => defaultGame());
-
-  // The newest stored user, for a save that answers after another change.
-  const userRef = useRef(user);
-  useEffect(() => { userRef.current = user; }, [user]);
-  // Games chosen here follow the account (utils/uiPrefs).
-  const saveToAccount = (...keys) => {
-    saveUiPrefs(user, storedPrefs(keys))
-      .then(ui_prefs => { if (ui_prefs) onUpdateUser?.({ ...userRef.current, ui_prefs }); })
-      .catch(err => showToast?.(apiErrorText(t, err.body, 'prefs.errSave')));
-  };
+  // Step 1: which games this collector keeps cards of
+  const shownGames = useShownGames();
 
   // Step 3: optional provider keys. Write-only, as in Settings: the server says
   // whether each is saved (user.has_*), never what it is, so these hold only what
@@ -160,7 +164,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
     try {
       const j = await post('/api/admin/models/download', { what });
       setEngine(prev => ({ ...(prev || {}), progress: j.progress }));
-    } catch (e) { showToast?.(e.message); }
+    } catch (e) { showToast?.(e.message, { error: true }); }
   };
 
   // True when there is nothing left unsaved: nothing was typed, or it saved. A
@@ -183,7 +187,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
       showToast?.(t('setup.keys.saved'));
       return true;
     } catch (e) {
-      showToast?.(e.message);
+      showToast?.(e.message, { error: true });
       return false;
     } finally { setSavingKeys(false); }
   };
@@ -212,7 +216,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
       await post('/api/locations', { name, type: newType });
       setNewName('');
       await loadLocations();
-    } catch (e) { showToast?.(e.message); }
+    } catch (e) { showToast?.(e.message, { error: true }); }
   };
 
   const renameLocation = async (id) => {
@@ -226,21 +230,15 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
       if (!r.ok) throw new Error(j.error || t('setup.storage.errRename'));
       setEditingId(null);
       await loadLocations();
-    } catch (e) { showToast?.(e.message); }
+    } catch (e) { showToast?.(e.message, { error: true }); }
   };
 
   const deleteLocation = async (loc) => {
-    // Deleting a location unfiles its cards rather than deleting them, but that is
-    // not obvious from a trash icon, so say it before doing it.
-    const warn = loc.total_cards > 0
-      ? t('setup.storage.confirmDeleteCards', { name: loc.name, count: loc.total_cards })
-      : t('setup.storage.confirmDelete', { name: loc.name });
-    if (!window.confirm(warn)) return;
     try {
-      const r = await fetch(`/api/locations/${loc.id}`, { method: 'DELETE' });
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || t('setup.storage.errDelete'));
+      const { data } = await sendJson(`/api/locations/${loc.id}`, 'DELETE');
+      showToast?.(t('loc.containerDeleted', { name: loc.name }), undoToast(trashUndo(data), { showToast, t, onDone: loadLocations }));
       await loadLocations();
-    } catch (e) { showToast?.(e.message); }
+    } catch (err) { showToast?.(failureText(t, err, 'setup.storage.errDelete'), { error: true }); }
   };
 
   // Done and Skip setup: marked finished for good, after any typed key is saved.
@@ -261,7 +259,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
   const body = { fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.55, margin: 0 };
   const input = {
     width: '100%', padding: '0.45rem 0.6rem', fontSize: '0.78rem',
-    background: 'rgba(255,255,255,0.06)', border: '1px solid var(--border-glass)',
+    background: 'var(--surface-1)', border: '1px solid var(--border-glass)',
     borderRadius: 'var(--radius-sm)', color: 'var(--text-strong)',
   };
   const row = {
@@ -269,7 +267,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
     padding: '0.5rem 0.7rem', borderRadius: 'var(--radius-sm)',
     border: '1px solid var(--border-glass)', background: 'var(--surface-1)',
   };
-  const link = { color: 'var(--accent-red)', textDecoration: 'underline' };
+  const link = { color: 'var(--accent-blue)', textDecoration: 'underline' };
   const A = ({ href, children }) => (
     <a href={href} target="_blank" rel="noreferrer noopener" style={link}>{children}</a>
   );
@@ -301,7 +299,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
     return (
       <div style={{ marginTop: '0.4rem' }}>
         <div style={{ height: 6, borderRadius: 3, background: 'var(--surface-3)', overflow: 'hidden' }}>
-          <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent-red)', transition: 'width 0.3s' }} />
+          <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent-blue)', transition: 'width 0.3s' }} />
         </div>
         <div style={{ ...body, fontSize: '0.72rem', marginTop: '0.25rem' }}>
           {t(dl.phase === 'done' ? 'setup.scan.installing' : 'setup.scan.downloading', {
@@ -316,13 +314,13 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
   // bar just vanishes and the row still reads "Not installed" with no reason why.
   const failed = engine?.last?.phase === 'error' ? engine.last : null;
   const Failure = ({ what }) => (failed?.what === what ? (
-    <p style={{ fontSize: '0.72rem', color: '#f87171', margin: '0.35rem 0 0' }}>
+    <p style={{ fontSize: '0.72rem', color: 'var(--accent-red)', margin: '0.35rem 0 0' }}>
       {t('setup.scan.failed', { message: failed.message })}
     </p>
   ) : null);
 
   const Status = ({ present }) => (
-    <span style={{ fontSize: '0.74rem', color: present ? 'var(--type-grass)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
+    <span style={{ fontSize: '0.74rem', color: present ? 'var(--accent-green)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
       {present ? <><Check size={13} /> {t('setup.scan.installed')}</> : t('setup.scan.notInstalled')}
     </span>
   );
@@ -362,57 +360,10 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
     <>
       <Heading
         icon={<Layers size={18} />}
-        title={t('setup.cards.title')}
-        sub={t('setup.cards.sub')}
+        title={t('setup.games.title')}
+        sub={t('setup.games.sub')}
       />
-      {/* The registry starts some games off; say which, and that switching one on
-          is all it takes (its card list is fetched the first time it is used). */}
-      {OFF_BY_DEFAULT.length > 0 && (
-        <p style={{ ...body, fontSize: '0.78rem', margin: 0 }}>
-          {t('setup.cards.offByDefault', { games: OFF_BY_DEFAULT.map(g => g.label).join(', ') })}
-        </p>
-      )}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-        {GAMES.map(({ value, label: cardName }) => {
-          const on = shownGames.includes(value);
-          const isLast = on && shownGames.length === 1;
-          return (
-            <label key={value} style={{
-              display: 'flex', alignItems: 'center', gap: '0.6rem', margin: 0,
-              background: 'var(--surface-1)', padding: '0.6rem 0.8rem',
-              borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)',
-              cursor: isLast ? 'not-allowed' : 'pointer', opacity: isLast ? 0.7 : 1,
-            }}>
-              <input
-                type="checkbox" checked={on} disabled={isLast}
-                onChange={(e) => {
-                  if (!setGameEnabled(value, e.target.checked)) return;
-                  setShownGames(enabledGames());
-                  setDefaultGameValue(defaultGame());
-                  saveToAccount('hidden_games', 'shown_games');
-                }}
-                style={{ width: 16, height: 16, accentColor: 'var(--accent-red)' }}
-              />
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-strong)', fontWeight: 600 }}>{cardName}</span>
-            </label>
-          );
-        })}
-      </div>
-      <div>
-        <div style={{ ...label, marginBottom: '0.3rem' }}>{t('setup.cards.openOn')}</div>
-        <select
-          className="select-control" style={input} value={defaultGameValue}
-          disabled={shownGames.length === 1}
-          onChange={(e) => { setDefaultGameValue(e.target.value); localStorage.setItem('default_game', e.target.value); saveToAccount('default_game'); }}
-        >
-          {GAMES.filter(g => shownGames.includes(g.value)).map(g => (
-            <option key={g.value} value={g.value}>{g.label}</option>
-          ))}
-        </select>
-        <p style={{ ...body, fontSize: '0.74rem', marginTop: '0.35rem' }}>
-          {t('setup.cards.openOnHint')}
-        </p>
-      </div>
+      <GameChoices user={user} onUpdateUser={onUpdateUser} showToast={showToast} />
     </>
   );
 
@@ -482,7 +433,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
               has to be built locally; say so rather than leaving it absent. */}
           {engine && GAMES.filter(g => shownGames.includes(g.value) && g.features?.scan
             && !(engine?.catalogs || []).some(c => c.game === g.value)).map(g => (
-            <div key={g.value} style={{ ...row, opacity: 0.9, background: 'rgba(255,255,255,0.03)' }}>
+            <div key={g.value} style={{ ...row, opacity: 0.9, background: 'var(--surface-1)' }}>
               <div style={{ minWidth: 0 }}>
                 <span style={{ fontSize: '0.76rem', color: 'var(--text-strong)' }}>
                   {gameLabel(g.value)}
@@ -633,36 +584,9 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
 
   const tour = (
     <>
-      <Heading icon={<LayoutDashboard size={18} />} title={t('setup.tour.title')} />
+      <Heading icon={<Compass size={18} />} title={t('setup.tour.title')} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
-        <Tip icon={<Camera size={15} />} title={t('nav.addCards')}>
-          {t('setup.tour.addCards')}
-        </Tip>
-        <Tip icon={<Database size={15} />} title={t('nav.collection')}>
-          {t('setup.tour.collection')}
-        </Tip>
-        {/* Collection's other views (CollectionViews.jsx), each also a tab of its own. */}
-        <Tip icon={<Library size={15} />} title={t('nav.browse')}>
-          {t('setup.tour.browse')}
-        </Tip>
-        <Tip icon={<ListChecks size={15} />} title={t('nav.lists')}>
-          {t('setup.tour.lists')}
-        </Tip>
-        <Tip icon={<Package size={15} />} title={t('nav.sealed')}>
-          {t('setup.tour.sealed')}
-        </Tip>
-        <Tip icon={<MapPin size={15} />} title={t('nav.storage')}>
-          {t('setup.tour.storage')}
-        </Tip>
-        <Tip icon={<Swords size={15} />} title={t('nav.deckBuilder')}>
-          {t('setup.tour.decks')}
-        </Tip>
-        <Tip icon={<LayoutDashboard size={15} />} title={t('setup.tour.dashboardTitle')}>
-          {t('setup.tour.dashboard')}
-        </Tip>
-        <Tip icon={<SettingsIcon size={15} />} title={t('setup.tour.settingsTitle')}>
-          {t('setup.tour.settings')}
-        </Tip>
+        {TOUR.map(([title, Icon, text]) => <Tip key={title} icon={<Icon size={15} />} title={t(title)}>{t(text)}</Tip>)}
       </div>
     </>
   );
@@ -681,7 +605,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
             {STEPS.map((s, i) => (
               <div key={s} title={t(`setup.step.${s}`)} style={{
                 width: i === step ? 20 : 8, height: 8, borderRadius: 4,
-                background: i === step ? 'var(--accent-red)' : i < step ? 'var(--type-grass)' : 'var(--surface-3)',
+                background: i === step ? 'var(--accent-blue)' : i < step ? 'var(--accent-green)' : 'var(--surface-3)',
                 transition: 'width 0.15s',
               }} />
             ))}

@@ -14,7 +14,7 @@ function SortableItem({ id, children }) {
     display: 'flex',
     alignItems: 'center',
     gap: '0.5rem',
-    background: 'rgba(255, 255, 255, 0.05)',
+    background: 'var(--surface-1)',
     padding: '0.5rem',
     borderRadius: '4px',
     marginBottom: '4px',
@@ -38,9 +38,12 @@ function SortableItem({ id, children }) {
 // — cheapest-first, A-Z and common-first are all "ascending".
 const SORT_KEYS = ['favorite', 'name', 'price', 'set', 'number', 'printing', 'type', 'color', 'cmc', 'rarity', 'language', 'added_at', 'entry_id'];
 
+// A rule made through the API has no id, and one is needed to change just that rule.
+const withIds = (list) => (Array.isArray(list) ? list.map((rule, i) => (rule.id ? rule : { ...rule, id: `rule-${i}` })) : []);
+
 export function SortBuilder({ value, onChange }) {
   const { t } = useT();
-  const items = Array.isArray(value) ? value : [];
+  const items = withIds(value);
   
   // activationConstraint: touch needs a short press so a tap/scroll on the handle
   // isn't misread as a drag; distance covers mouse. Without it (plus touch-action:
@@ -197,7 +200,7 @@ const KNOWN_OPTIONS = {
 
 export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {} }) {
   const { t } = useT();
-  const rules = Array.isArray(value) ? value : [];
+  const rules = withIds(value);
 
   const addRule = () => {
     onChange([...rules, { id: Date.now().toString(), action: 'exclude', field: 'types', operator: 'equals', value: '' }]);
@@ -233,9 +236,11 @@ export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {
           // prefixes the id ("mtg-mh3"): a rule on the prefixed one never matched.
           if (rule.field === 'set_id') options = setsList.map(s => (s.game === 'mtg' ? String(s.id).replace(/^mtg-/, '') : s.id));
         }
+        // What a rule already says is always one of them, such as a set of another game.
+        if (rule.value && options.length > 0 && !options.some(o => String(o) === String(rule.value))) options = [rule.value, ...options];
         
         return (
-          <div key={rule.id} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap', background: 'rgba(0,0,0,0.1)', padding: '0.4rem', borderRadius: '4px', border: '1px solid var(--border-glass)' }}>
+          <div key={rule.id} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap', background: 'var(--surface-2)', padding: '0.4rem', borderRadius: '4px', border: '1px solid var(--border-glass)' }}>
             <select
               className="select-control"
               style={{ width: '80px', padding: '0.2rem', color: rule.action === 'exclude' ? 'var(--accent-red)' : 'var(--accent-green)' }}

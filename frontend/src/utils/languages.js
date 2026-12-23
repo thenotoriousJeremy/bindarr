@@ -4,8 +4,8 @@
 // mean the UI offering a language the server does not recognise. Each row also
 // carries the provider-specific spellings (Scryfall's zht, TCGdex's zh-tw); the UI
 // ignores them and only ever speaks the canonical code.
-import LANGUAGE_TABLE from '../../../shared/languages.js';
-import GAME_TABLE from '../../../shared/games.js';
+import LANGUAGE_TABLE from '../../../shared/languages.json' with { type: 'json' };
+import GAME_TABLE from '../../../shared/games.json' with { type: 'json' };
 
 export const LANGUAGES = LANGUAGE_TABLE;
 
@@ -86,6 +86,8 @@ export function translatedName(card) {
 const SET_PREFIXES = GAME_TABLE.map(g => g.setIdPrefix).filter(Boolean);
 export function setCode(card) {
   const raw = String(card?.set_id || '');
+  // A custom set's id is made from its name (backend customApi.js): not a code.
+  if (raw.startsWith('custom-')) return null;
   const prefix = SET_PREFIXES.find(p => raw.toLowerCase().startsWith(p));
   const code = prefix ? raw.slice(prefix.length) : raw;
   return code || null;

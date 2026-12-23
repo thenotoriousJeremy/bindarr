@@ -128,7 +128,6 @@ function routes() {
     { method: 'PATCH', path: `/api/compartments/${c[1]}/reorder`, fields: ['location_id', 'idx', 'before_id', 'after_id'] },
     { method: 'PUT', path: `/api/locations/${ids.loc}/compartments/${c[2]}`, fields: ['label', 'capacity', 'rule_config', 'assignedFilters', 'locked'] },
     { method: 'PATCH', path: `/api/compartments/${c[2]}`, fields: ['label', 'capacity', 'rule_config', 'locked'] },
-    { method: 'PUT', path: `/api/compartments/${c[2]}/filters`, fields: ['filters'] },
     { method: 'POST', path: `/api/locations/${ids.loc}/recommend`, base: { card_id: 'mf-card-1' }, required: true, fields: ['card_id', 'printing', 'language'] },
     { method: 'POST', path: `/api/locations/${ids.loc}/recommend-batch`, base: { entry_ids: [ids.entry2] }, required: true, fields: ['entry_ids'] },
     { method: 'POST', path: `/api/locations/${ids.loc}/apply-all`, base: { entry_ids: [ids.entry2] }, required: true, fields: ['entry_ids'] },

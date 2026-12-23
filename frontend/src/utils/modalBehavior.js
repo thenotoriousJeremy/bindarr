@@ -2,8 +2,8 @@
 // dialog, and whether a close request may go ahead. Kept free of React and the
 // DOM so they can be tested with node:test.
 
-// The <Modal>s currently open, topmost last. Shared so non-modal overlays (the
-// quick-add drawers, see useEscape) can leave Esc to a dialog stacked on them.
+// The <Modal>s currently open, topmost last. Shared so what is open but no dialog
+// (see useEscape) can leave Esc to a dialog stacked on it.
 export const openModals = [];
 
 // Everything a keyboard user can land on. Hidden/disabled elements are dropped

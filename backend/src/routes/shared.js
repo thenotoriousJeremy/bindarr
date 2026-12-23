@@ -6,6 +6,7 @@ const binderArt = require('../utils/binderArtStore');
 const { sendFileAt } = require('../utils/sendFileAt');
 const { shareLimiter } = require('../middleware/auth');
 const { defaultList } = require('../utils/defaultWishlist');
+const { route } = require('../utils/route');
 
 const router = express.Router();
 
@@ -43,95 +44,85 @@ function rememberShare(key, body) {
 //
 // Gated on share_locations, not just share_enabled: where a card is stored is
 // exactly what this exposes, and that is the setting the owner opts into.
-router.get('/:share_token/containers/:id', async (req, res) => {
+router.get('/:share_token/containers/:id', route('Failed to retrieve shared container', async (req, res) => {
   const { share_token, id } = req.params;
-  try {
-    const owner = await db.get(`SELECT id, username, share_enabled, share_locations FROM users WHERE share_token = ?`, [share_token]);
-    if (!owner || owner.share_enabled === 0) {
-      return res.status(404).json({ error: 'This card collection is private or does not exist.', code: 'share_not_found' });
-    }
-    if (owner.share_locations !== 1) {
-      return res.status(404).json({ error: 'This collection does not share where its cards are stored.', code: 'share_no_locations' });
-    }
-
-    const location = await db.get(
-      `SELECT id, name, type, sort_order, allow_stacking, page_columns FROM locations WHERE id = ? AND user_id = ?`,
-      [id, owner.id]
-    );
-    if (!location) return res.status(404).json({ error: 'Container not found.', code: 'container_not_found' });
-
-    const compartments = await db.all(
-      `SELECT id, idx, label, capacity FROM compartments WHERE location_id = ? ORDER BY idx ASC`,
-      [location.id]
-    );
-
-    // Same public column set as the collection share above — no purchase price,
-    // no ROI — plus the placement columns the layout is drawn from.
-    const rows = await db.all(`
-      SELECT c.id AS entry_id, c.card_id, c.compartment_id, c.position, c.quantity, c.condition,
-             c.printing, c.language, c.favorite, c.is_trade, c.market_value,
-             cc.name, cc.printed_name, cc.supertype, cc.subtypes, cc.types, cc.rarity,
-             cc.set_id, cc.set_name, cc.number, cc.image_url, cc.orientation, cc.game, cc.cmc, cc.color_identity,
-             cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition
-      FROM collection c
-      JOIN card_cache cc ON c.card_id = cc.id
-      WHERE c.location_id = ? AND c.user_id = ? AND c.list_type = 'collection'
-      ORDER BY c.position ASC, c.id ASC
-    `, [location.id, owner.id]);
-
-    const cards = rows.map(row => ({ ...parseCardRow(row), price_trend: resolveCardPrice(row) }));
-
-    // Binder artwork travels with the page it decorates. Its image is served by
-    // the route below, which re-checks this same share and container.
-    const artwork = (await binderArt.layersForLocation(location.id, owner.id)).map(layer => ({
-      ...layer,
-      image_url: `/api/shared/${encodeURIComponent(share_token)}/containers/${location.id}/art/${layer.artwork_id}`,
-    }));
-
-    res.json({
-      owner: owner.username,
-      location,
-      compartments: compartments.map(c => ({ ...c, display_label: compartmentLabel(c, location.type) })),
-      cards,
-      artwork
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to retrieve shared container' });
+  const owner = await db.get(`SELECT id, username, share_enabled, share_locations FROM users WHERE share_token = ?`, [share_token]);
+  if (!owner || owner.share_enabled === 0) {
+    return res.status(404).json({ error: 'This card collection is private or does not exist.', code: 'share_not_found' });
   }
-});
+  if (owner.share_locations !== 1) {
+    return res.status(404).json({ error: 'This collection does not share where its cards are stored.', code: 'share_no_locations' });
+  }
+
+  const location = await db.get(
+    `SELECT id, name, type, sort_order, allow_stacking, page_columns FROM locations WHERE id = ? AND user_id = ?`,
+    [id, owner.id]
+  );
+  if (!location) return res.status(404).json({ error: 'Container not found.', code: 'container_not_found' });
+
+  const compartments = await db.all(
+    `SELECT id, idx, label, capacity FROM compartments WHERE location_id = ? ORDER BY idx ASC`,
+    [location.id]
+  );
+
+  // Same public column set as the collection share above — no purchase price,
+  // no ROI — plus the placement columns the layout is drawn from.
+  const rows = await db.all(`
+    SELECT c.id AS entry_id, c.card_id, c.compartment_id, c.position, c.quantity, c.condition,
+           c.printing, c.language, c.favorite, c.is_trade, c.market_value,
+           cc.name, cc.printed_name, cc.supertype, cc.subtypes, cc.types, cc.rarity,
+           cc.set_id, cc.set_name, cc.number, cc.image_url, cc.orientation, cc.game, cc.cmc, cc.color_identity,
+           cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition
+    FROM collection c
+    JOIN card_cache cc ON c.card_id = cc.id
+    WHERE c.location_id = ? AND c.user_id = ? AND c.list_type = 'collection'
+    ORDER BY c.position ASC, c.id ASC
+  `, [location.id, owner.id]);
+
+  const cards = rows.map(row => ({ ...parseCardRow(row), price_trend: resolveCardPrice(row) }));
+
+  // Binder artwork travels with the page it decorates. Its image is served by
+  // the route below, which re-checks this same share and container.
+  const artwork = (await binderArt.layersForLocation(location.id, owner.id)).map(layer => ({
+    ...layer,
+    image_url: `/api/shared/${encodeURIComponent(share_token)}/containers/${location.id}/art/${layer.artwork_id}`,
+  }));
+
+  res.json({
+    owner: owner.username,
+    location,
+    compartments: compartments.map(c => ({ ...c, display_label: compartmentLabel(c, location.type) })),
+    cards,
+    artwork
+  });
+}));
 
 // A binder artwork image, public only through a shared container that shows it.
 // Same gate as the container itself (share_enabled and share_locations), and the
 // artwork must be on a page of THAT container: knowing an artwork id is not
 // enough, and an image the owner uploaded but never placed stays private.
-router.get('/:share_token/containers/:id/art/:artworkId', async (req, res) => {
+router.get('/:share_token/containers/:id/art/:artworkId', route('Failed to retrieve artwork', async (req, res) => {
   const { share_token, id, artworkId } = req.params;
-  try {
-    const owner = await db.get(`SELECT id, share_enabled, share_locations FROM users WHERE share_token = ?`, [share_token]);
-    if (!owner || owner.share_enabled === 0 || owner.share_locations !== 1) {
-      return res.status(404).json({ error: 'Artwork not found.' });
-    }
-    const row = await db.get(
-      `SELECT a.id, a.mime FROM binder_artwork a
-         JOIN binder_art_layers l ON l.artwork_id = a.id AND l.user_id = a.user_id
-         JOIN compartments c ON c.id = l.compartment_id
-         JOIN locations loc ON loc.id = c.location_id AND loc.user_id = a.user_id
-        WHERE a.id = ? AND a.user_id = ? AND loc.id = ?
-        LIMIT 1`,
-      [artworkId, owner.id, id]
-    );
-    const file = row && binderArt.resolve(owner.id, row.id);
-    if (!file) return res.status(404).json({ error: 'Artwork not found.' });
-    res.set('Content-Type', row.mime);
-    // Revalidated, so turning sharing off takes effect on the next view.
-    res.set('Cache-Control', 'public, max-age=0, must-revalidate');
-    sendFileAt(res, file);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to retrieve artwork' });
+  const owner = await db.get(`SELECT id, share_enabled, share_locations FROM users WHERE share_token = ?`, [share_token]);
+  if (!owner || owner.share_enabled === 0 || owner.share_locations !== 1) {
+    return res.status(404).json({ error: 'Artwork not found.' });
   }
-});
+  const row = await db.get(
+    `SELECT a.id, a.mime FROM binder_artwork a
+       JOIN binder_art_layers l ON l.artwork_id = a.id AND l.user_id = a.user_id
+       JOIN compartments c ON c.id = l.compartment_id
+       JOIN locations loc ON loc.id = c.location_id AND loc.user_id = a.user_id
+      WHERE a.id = ? AND a.user_id = ? AND loc.id = ?
+      LIMIT 1`,
+    [artworkId, owner.id, id]
+  );
+  const file = row && binderArt.resolve(owner.id, row.id);
+  if (!file) return res.status(404).json({ error: 'Artwork not found.' });
+  res.set('Content-Type', row.mime);
+  // Revalidated, so turning sharing off takes effect on the next view.
+  res.set('Cache-Control', 'public, max-age=0, must-revalidate');
+  sendFileAt(res, file);
+}));
 
 // The owner's copies, every one, those listed for trade (`tradeOnly`), or those
 // carrying one tag the owner shared (`tagId`), without private fields (purchase
@@ -229,99 +220,95 @@ async function wishlistRows(ownerId) {
 }
 
 // Retrieve a shared collection by share token
-router.get('/:share_token', async (req, res) => {
+router.get('/:share_token', route('Failed to retrieve shared collection', async (req, res) => {
   const { share_token } = req.params;
   const listType = req.query.list || 'collection';
 
-  try {
-    const owner = await db.get(`SELECT id, username, share_enabled, share_locations, value_by_condition, condition_factors FROM users WHERE share_token = ?`, [share_token]);
-    if (!owner || owner.share_enabled === 0) {
-      return res.status(404).json({ error: 'This card collection is private or does not exist.', code: 'share_not_found' });
-    }
-
-    // ?list=tag&tag=<id>: the copies carrying one of the owner's tags, only if the
-    // owner shared that tag (Collection > Tags). Anything else is a 404, the same
-    // answer as a tag that does not exist, so ids cannot be probed.
-    let tag = null;
-    if (listType === 'tag') {
-      const tagId = Number(req.query.tag);
-      tag = Number.isSafeInteger(tagId) && tagId > 0
-        ? await db.get(`SELECT id, name, color FROM tags WHERE id = ? AND user_id = ? AND shared = 1`, [tagId, owner.id])
-        : null;
-      if (!tag) return res.status(404).json({ error: 'This tag is not shared.', code: 'tag_not_shared' });
-    }
-
-    const cacheKey = JSON.stringify([owner.id, share_token, owner.share_locations, String(listType), tag ? tag.id : null,
-      owner.value_by_condition, owner.condition_factors]);
-    const cached = cachedShare(cacheKey);
-    if (cached) return res.json(cached);
-
-    const shareLocations = owner.share_locations === 1;
-    const formatted = listType === 'wishlist'
-      ? await wishlistRows(owner.id)
-      : await collectionRows(owner.id, listType === 'trade', shareLocations, { tagId: tag ? tag.id : null, valuation: valuationOf(owner) });
-
-    // Calculate public stats
-    let totalCards = 0;
-    let uniqueCards = formatted.length;
-    let totalValue = 0;
-
-    const typeCounts = {};
-    const rarityCounts = {};
-    const setCounts = {};
-
-    formatted.forEach(row => {
-      const qty = row.quantity || 1;
-      const price = row.price_trend || 0;
-
-      totalCards += qty;
-      totalValue += qty * price;
-
-      row.types.forEach(t => {
-        typeCounts[t] = (typeCounts[t] || 0) + qty;
-      });
-      if (row.types.length === 0) {
-        typeCounts['Colorless'] = (typeCounts['Colorless'] || 0) + qty;
-      }
-
-      const rarity = row.rarity || 'Unknown';
-      rarityCounts[rarity] = (rarityCounts[rarity] || 0) + qty;
-
-      if (!setCounts[row.set_id]) {
-        setCounts[row.set_id] = { name: row.set_name, count: 0, value: 0 };
-      }
-      setCounts[row.set_id].count += qty;
-      setCounts[row.set_id].value += qty * price;
-    });
-
-    const body = {
-      owner: owner.username,
-      shareLocations,
-      ...(tag ? { tag: { id: tag.id, name: tag.name, color: tag.color } } : {}),
-      collection: formatted,
-      stats: {
-        summary: {
-          totalCards,
-          uniqueCards,
-          totalValue: parseFloat(totalValue.toFixed(2))
-        },
-        types: Object.keys(typeCounts).map(name => ({ name, value: typeCounts[name] })),
-        rarities: Object.keys(rarityCounts).map(name => ({ name, value: rarityCounts[name] })),
-        sets: Object.keys(setCounts).map(id => ({
-          id,
-          name: setCounts[id].name,
-          count: setCounts[id].count,
-          value: parseFloat(setCounts[id].value.toFixed(2))
-        })).sort((a, b) => b.value - a.value).slice(0, 8)
-      }
-    };
-    rememberShare(cacheKey, body);
-    res.json(body);
-
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Failed to retrieve shared collection' });
+  const owner = await db.get(`SELECT id, username, share_enabled, share_locations, value_by_condition, condition_factors FROM users WHERE share_token = ?`, [share_token]);
+  if (!owner || owner.share_enabled === 0) {
+    return res.status(404).json({ error: 'This card collection is private or does not exist.', code: 'share_not_found' });
   }
-});
+
+  // ?list=tag&tag=<id>: the copies carrying one of the owner's tags, only if the
+  // owner shared that tag (Collection > Tags). Anything else is a 404, the same
+  // answer as a tag that does not exist, so ids cannot be probed.
+  let tag = null;
+  if (listType === 'tag') {
+    const tagId = Number(req.query.tag);
+    tag = Number.isSafeInteger(tagId) && tagId > 0
+      ? await db.get(`SELECT id, name, color FROM tags WHERE id = ? AND user_id = ? AND shared = 1`, [tagId, owner.id])
+      : null;
+    if (!tag) return res.status(404).json({ error: 'This tag is not shared.', code: 'tag_not_shared' });
+  }
+
+  const cacheKey = JSON.stringify([owner.id, share_token, owner.share_locations, String(listType), tag ? tag.id : null,
+    owner.value_by_condition, owner.condition_factors]);
+  const cached = cachedShare(cacheKey);
+  if (cached) return res.json(cached);
+
+  const shareLocations = owner.share_locations === 1;
+  const formatted = listType === 'wishlist'
+    ? await wishlistRows(owner.id)
+    : await collectionRows(owner.id, listType === 'trade', shareLocations, { tagId: tag ? tag.id : null, valuation: valuationOf(owner) });
+
+  // Calculate public stats
+  let totalCards = 0;
+  let uniqueCards = formatted.length;
+  let totalValue = 0;
+
+  const typeCounts = {};
+  const rarityCounts = {};
+  const setCounts = {};
+
+  formatted.forEach(row => {
+    const qty = row.quantity || 1;
+    const price = row.price_trend || 0;
+
+    totalCards += qty;
+    totalValue += qty * price;
+
+    row.types.forEach(t => {
+      typeCounts[t] = (typeCounts[t] || 0) + qty;
+    });
+    if (row.types.length === 0) {
+      typeCounts['Colorless'] = (typeCounts['Colorless'] || 0) + qty;
+    }
+
+    const rarity = row.rarity || 'Unknown';
+    rarityCounts[rarity] = (rarityCounts[rarity] || 0) + qty;
+
+    if (!setCounts[row.set_id]) {
+      setCounts[row.set_id] = { name: row.set_name, game: row.game, count: 0, value: 0 };
+    }
+    setCounts[row.set_id].count += qty;
+    setCounts[row.set_id].value += qty * price;
+  });
+
+  const body = {
+    owner: owner.username,
+    shareLocations,
+    ...(tag ? { tag: { id: tag.id, name: tag.name, color: tag.color } } : {}),
+    collection: formatted,
+    stats: {
+      summary: {
+        totalCards,
+        uniqueCards,
+        totalValue: parseFloat(totalValue.toFixed(2))
+      },
+      types: Object.keys(typeCounts).map(name => ({ name, value: typeCounts[name] })),
+      rarities: Object.keys(rarityCounts).map(name => ({ name, value: rarityCounts[name] })),
+      sets: Object.keys(setCounts).map(id => ({
+        id,
+        name: setCounts[id].name,
+        game: setCounts[id].game,
+        count: setCounts[id].count,
+        value: parseFloat(setCounts[id].value.toFixed(2))
+      })).sort((a, b) => b.value - a.value).slice(0, 8)
+    }
+  };
+  rememberShare(cacheKey, body);
+  res.json(body);
+
+}));
 
 module.exports = router;

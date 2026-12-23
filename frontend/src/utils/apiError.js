@@ -1,4 +1,5 @@
-import { getActiveLocale } from './translate.js';
+import { joinNames } from './translate.js';
+import { ApiError } from './request.js';
 
 // What to show for a failed API call. Server errors carry an English `error`
 // (for logs, scripts and older clients) and, for the ones a user commonly meets,
@@ -19,6 +20,10 @@ const KEYS = {
   rate_limited: 'apiError.rateLimited',
   provider_unavailable: 'apiError.providerUnavailable',
   page_locked: 'apiError.pageLocked',
+  resort_changed: 'apiError.resortChanged',
+  trash_place_gone: 'apiError.trashPlaceGone',
+  trash_page_gone: 'apiError.trashPageGone',
+  trash_art_taken: 'apiError.trashArtTaken',
   binder_locked: 'apiError.binderLocked',
   location_name_taken: 'apiError.locationNameTaken',
   last_compartment: 'apiError.lastCompartment',
@@ -31,6 +36,8 @@ const KEYS = {
   import_mapping_incomplete: 'importer.errMappingIncomplete',
   import_certs_owned: 'importer.errCertsOwned',
   import_no_copies: 'importer.errNoCopies',
+  import_too_many_copies: 'apiError.importTooManyCopies',
+  import_place_gone: 'apiError.importPlaceGone',
   csv_no_headers: 'apiError.csvNoHeaders',
   manabox_empty: 'apiError.manaboxEmpty',
   manabox_no_match: 'apiError.manaboxNoMatch',
@@ -46,6 +53,7 @@ const KEYS = {
   restore_too_many_cards: 'apiError.restoreTooManyCards',
   restore_claimed_units: 'apiError.restoreClaimedUnits',
   api_key_shown_once: 'apiError.apiKeyShownOnce',
+  card_in_use: 'customCard.errInUse',
   // Trades and gifts between members (routes/transfers.js) and deals recorded
   // with people outside Bindarr. The generic codes (not_found, invalid,
   // server_error) are worded for any route that answers with them.
@@ -69,11 +77,18 @@ const KEYS = {
   edit_failed: 'apiError.editFailed',
   undo_not_found: 'apiError.undoNotFound',
   no_copy: 'apiError.noCopy',
+  catalogue_pending: 'apiError.cataloguePending',
   tag_name_taken: 'apiError.tagNameTaken',
   too_many_tags: 'apiError.tooManyTags',
   view_name_taken: 'apiError.viewNameTaken',
   too_many_views: 'apiError.tooManyViews',
   invalid_condition_factors: 'apiError.invalidConditionFactors',
+  // What a slab's number is of (routes/collection/search.js asks PSA).
+  psa_no_key: 'apiError.psaNoKey',
+  psa_key_refused: 'apiError.psaKeyRefused',
+  psa_unknown: 'apiError.psaUnknown',
+  psa_limit: 'apiError.psaLimit',
+  psa_no_answer: 'apiError.psaNoAnswer',
   // The Friends page (routes/friends.js).
   friends_off: 'apiError.friendsOff',
   friends_off_here: 'apiError.friendsOffHere',
@@ -102,16 +117,11 @@ const KEYS = {
   friend_code_used: 'apiError.friendCodeUsed',
   // The PWA answers a write made offline itself (utils/offline.js).
   offline: 'offline.writeBlocked',
+  // utils/waiting.js, and the server's word on a change that was sent twice.
+  not_sent_yet: 'apiError.notSentYet',
+  too_late: 'apiError.tooLate',
+  change_running: 'apiError.notSentYet',
 };
-
-// Names joined the way the interface language lists them ("A, B and C").
-function listText(names) {
-  try {
-    return new Intl.ListFormat(getActiveLocale(), { style: 'long', type: 'conjunction' }).format(names);
-  } catch {
-    return names.join(', ');
-  }
-}
 
 // What a sentence needs that a body carries beside `params` rather than in it.
 const BODY_PARAMS = {
@@ -120,7 +130,7 @@ const BODY_PARAMS = {
   deck_allocated: (body) => {
     const given = Array.isArray(body.decks) ? body.decks : body.params?.decks;
     const names = Array.isArray(given) ? given.filter(name => typeof name === 'string' && name) : [];
-    return names.length ? { decks: listText(names), count: names.length } : { decks: undefined };
+    return names.length ? { decks: joinNames(names), count: names.length } : { decks: undefined };
   },
 };
 
@@ -147,4 +157,13 @@ export function apiErrorText(t, body, fallbackKey, fallbackVars) {
   }
   if (body && typeof body.error === 'string' && body.error) return body.error;
   return t(fallbackKey, fallbackVars);
+}
+
+// The same for what fetchJson and sendJson throw: a refusal says why. A request
+// that never got an answer, or that broke the server (a 500, whose English says
+// only that it failed), is logged and shows the caller's message.
+export function failureText(t, err, key) {
+  if (err instanceof ApiError && (err.status !== 500 || apiErrorKey(err.body))) return apiErrorText(t, err.body, key);
+  console.error(err);
+  return t(key);
 }

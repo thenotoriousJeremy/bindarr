@@ -1,5 +1,5 @@
 // The colour each card category is painted in, across the three games. The
-// values are the ones the Dashboard's type chart already uses (and the --type-*
+// values are the ones Home's type chart already uses (and the --type-*
 // tokens in index.css for the Pokémon energy types), plus the buckets a chart of
 // types never needed: Multicolor, and Trainer and Energy, which have no type.
 export const CARD_COLORS = {

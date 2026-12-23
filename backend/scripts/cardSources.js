@@ -136,6 +136,7 @@ function retryAfterMs(err, attempt) {
 // Pokémon: page pokemontcg.io /cards (no bulk file). Uses POKEMON_TCG_API_KEY
 // if set. Retries each page with backoff (the API is slow/flaky under load).
 async function gatherPokemon(http, delay, limit) {
+  if (require('../src/utils/pokemonProvider').pokemontcgClosed()) throw new Error('pokemontcg.io has closed');
   const key = process.env.POKEMON_TCG_API_KEY || '';
   const headers = key ? { 'X-Api-Key': key } : {};
   if (!key) console.warn('No POKEMON_TCG_API_KEY set — paging may throttle.');

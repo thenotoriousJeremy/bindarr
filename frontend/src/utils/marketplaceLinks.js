@@ -134,6 +134,9 @@ export function priceSource(card) {
 // words, because they call for different actions from the reader.
 export function noLinkReason(card) {
   if (tcgplayerUrl(card) || cardmarketUrl(card)) return null;
+  // A game sold on neither has no link to be missing.
+  const sold = gameInfo(cardGame(card))?.marketplaces;
+  if (sold && !sold.tcgplayer && !sold.cardmarket) return null;
   if (isForeignPokemon(card)) {
     return 'No marketplace product found for this printing — TCGplayer does not list it and TCGdex has no Cardmarket entry, which is also why there is no price.';
   }

@@ -1,13 +1,14 @@
 // The display preferences that follow the account: which games are shown, the
-// game views open on, and the display currency (users.ui_prefs on the server,
-// backend utils/uiPrefs.js). Theme, language and the scanner stay per device.
+// game used last, the look and the display currency (users.ui_prefs on the server,
+// backend utils/uiPrefs.js). Language, text size and the scanner stay per device.
 //
 // localStorage stays the copy everything reads (games.js, formatPrice.js), since
 // they are read synchronously while rendering. This copies the account's choices
 // into it at sign-in and sends changes back. A server older than this sends no
 // ui_prefs at all, and then nothing here does anything.
-import { enabledGames, isGameEnabled } from './games.js';
+import { enabledGames, tellGamesChanged } from './games.js';
 import { getCurrency, SYMBOLS } from './formatPrice.js';
+import { rereadLook, toChoice } from './look.js';
 import { sendJson } from './request.js';
 
 // Which account the stored copy belongs to, so one account's choices are never
@@ -19,6 +20,7 @@ const KEYS = {
   shown_games: 'shown_games',
   default_game: 'default_game',
   currency: 'bindarr_currency',
+  look: 'look',
 };
 const LISTS = ['hidden_games', 'shown_games'];
 
@@ -36,6 +38,9 @@ function readStored(key) {
       return undefined;
     }
   }
+  if (key === 'look') {
+    try { return toChoice(JSON.parse(raw)); } catch { return undefined; }
+  }
   if (key === 'currency') return SYMBOLS[raw] ? raw : undefined;
   return raw || undefined;
 }
@@ -49,11 +54,9 @@ export function storedPrefs(keys = Object.keys(KEYS)) {
   return out;
 }
 
-// What the views would show, to tell whether applying changed anything.
-function shown() {
-  const stored = localStorage.getItem(KEYS.default_game);
-  return { games: JSON.stringify([enabledGames(), isGameEnabled(stored) ? stored : null]), currency: getCurrency() };
-}
+// What the views would show, to tell whether applying changed anything. The game
+// used last is not part of it: utils/currentGame.js decides what that does.
+const shown = () => ({ games: enabledGames().join(), currency: getCurrency() });
 
 const ownerOf = (user, scope) => `${scope}|${user.id}`;
 
@@ -77,19 +80,21 @@ export function applyUiPrefs(user, scope = '') {
   const missing = [];
   for (const key of Object.keys(KEYS)) {
     if (key in server) {
-      localStorage.setItem(KEYS[key], LISTS.includes(key) ? JSON.stringify(server[key]) : server[key]);
+      localStorage.setItem(KEYS[key], typeof server[key] === 'string' ? server[key] : JSON.stringify(server[key]));
     } else if (LISTS.includes(key) && hasGames) {
       localStorage.removeItem(KEYS[key]);
     } else {
       missing.push(key);
     }
   }
+  rereadLook(); // a theme from before looks is one now, and is offered with the rest
   const push = storedPrefs(missing);
   if (Object.keys(push).length) result.push = push;
 
   const after = shown();
   result.gamesChanged = before.games !== after.games;
   result.currencyChanged = before.currency !== after.currency;
+  if (result.gamesChanged) tellGamesChanged();
   return result;
 }
 

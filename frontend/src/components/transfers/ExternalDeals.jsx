@@ -2,10 +2,12 @@ import { useRef, useState } from 'react';
 import { Plus, Search, Trash2 } from 'lucide-react';
 import { apiErrorText } from '../../utils/apiError';
 import { useT } from '../../utils/i18n';
-import { GAMES } from '../../utils/games';
+import { useOneGame } from '../../utils/currentGame';
+import { usualFinish } from '../../utils/addFlow';
+import { gameOfCard } from '../../utils/games';
 import { LatestRequest, fetchJson, isAbortError } from '../../utils/request';
-import { signedAmount } from '../../utils/sale';
 import { costText, timestampText } from '../../utils/transferView';
+import GameChips from '../GameChips';
 import SealedCatalogPicker from '../SealedCatalogPicker';
 import LoadMore from './LoadMore';
 
@@ -21,10 +23,9 @@ function itemName(item, t) {
 // catalog. `onItemsChange` takes an updater, like a state setter.
 export function ExternalReceivedItems({ items, onItemsChange, disabled = false }) {
   const { t } = useT();
+  const [game, pickGame] = useOneGame();
   const [cardQuery, setCardQuery] = useState('');
-  const [cardGame, setCardGame] = useState('pokemon');
   const [cardResults, setCardResults] = useState([]);
-  const [sealedGame, setSealedGame] = useState('pokemon');
   const [sealedProduct, setSealedProduct] = useState(null);
   const [sealedQuantity, setSealedQuantity] = useState(1);
   const [originName, setOriginName] = useState('');
@@ -40,7 +41,7 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
     setSearching(true);
     setError('');
     try {
-      const params = new URLSearchParams({ name: cardQuery.trim(), game: cardGame, scope: 'internet', limit: '20' });
+      const params = new URLSearchParams({ name: cardQuery.trim(), game, scope: 'internet', limit: '20' });
       const { data } = await fetchJson(`/api/search?${params}`, { signal: req.signal });
       if (req.isLatest()) setCardResults(Array.isArray(data) ? data.slice(0, 20) : []);
     } catch (err) {
@@ -54,15 +55,17 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
     const item = {
       type: 'card',
       card_id: card.id,
-      game: card.game || cardGame,
+      game: card.game || game,
       name: card.printed_name || card.name,
       set_name: card.set_name,
       number: card.number,
       image_url: card.image_url,
       quantity: 1,
       condition: 'Near Mint',
-      printing: 'Normal',
-      language: 'English',
+      printing: usualFinish(card, gameOfCard(card) || game),
+      language: card.language || 'English',
+      price_trend: card.price_trend,
+      price_currency: card.price_currency,
     };
     onItemsChange((current) => {
       const existing = current.find(row => row.type === 'card' && row.card_id === item.card_id);
@@ -79,7 +82,7 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
       product_name: sealedProduct.name,
       set_name: sealedProduct.group_name || null,
       sealed_type: sealedProduct.sealed_type || null,
-      game: sealedGame,
+      game: sealedProduct.game,
       image_url: sealedProduct.image_url || null,
       quantity: Math.max(1, Number(sealedQuantity) || 1),
       origin_product_name: originName.trim() || null,
@@ -99,10 +102,8 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-        <select className="select-control" value={cardGame} onChange={event => setCardGame(event.target.value)} aria-label={t('transfer.external.game')}>
-          {GAMES.map(game => <option key={game.value} value={game.value}>{game.short}</option>)}
-        </select>
+      {pickGame && <GameChips value={game} onChange={(value) => { pickGame(value); searchReq.current.cancel(); setCardResults([]); setSearching(false); }} />}
+      <div style={{ display: 'flex', gap: '0.4rem' }}>
         <input
           className="input-control"
           value={cardQuery}
@@ -137,7 +138,7 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
         </div>
       )}
       <div className="glass-panel" style={{ padding: '0.65rem' }}>
-        <SealedCatalogPicker game={sealedGame} onGameChange={setSealedGame} onPick={setSealedProduct} confirmManual />
+        <SealedCatalogPicker game={game} onPick={product => setSealedProduct({ ...product, game })} confirmManual />
         {sealedProduct && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.5rem', marginTop: '0.5rem' }}>
             <label>{t('transfer.quantity')}<input className="input-control" type="number" min="1" max="100" value={sealedQuantity} onChange={event => setSealedQuantity(event.target.value)} /></label>
@@ -185,35 +186,12 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
   );
 }
 
-const DEAL_TYPE_KEYS = { gift: 'transfer.gift', trade: 'transfer.trade', sale: 'sale.type' };
-
-// One copy of a sale: what it fetched and what it had cost, or that it was brought
-// back since (Undo, or a restore from the trash) and so is not counted.
-function SaleLine({ item, locale }) {
-  const { t } = useT();
-  const price = costText(item.sale_price, locale) ?? t('transfer.unknownCost');
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', padding: '0.3rem 0', fontSize: '0.8rem', opacity: item.returned ? 0.6 : 1 }}>
-      <span style={{ color: 'var(--text-secondary)' }}>
-        {t(item.returned ? 'sale.returnedItem' : 'sale.soldItem', { item: itemName(item, t) })}
-      </span>
-      <span style={{ whiteSpace: 'nowrap', color: 'var(--text-secondary)', textDecoration: item.returned ? 'line-through' : 'none' }}>
-        {item.purchase_cost == null
-          ? t('sale.itemNoCost', { price })
-          : t('sale.itemWithCost', { price, cost: costText(item.purchase_cost, locale) })}
-      </span>
-    </div>
-  );
-}
-
-// The deals recorded so far, a page at a time (`list` is useTransfers'
-// external list). `expandedIds` (strings) are the ones shown open. A sale shows
-// what it fetched and the gain on it (`sale`, worked out by the server) without
-// being opened.
+// The swaps and gifts written down with people outside Bindarr, a page at a time (`list`
+// is useTransfers' deals; sales are SalesList.jsx). `expandedIds` (strings) are the ones
+// shown open.
 export function ExternalDealHistory({ list, expandedIds, onToggle }) {
   const { t, locale } = useT();
   const { items: transactions, loaded, error } = list;
-  const money = (amount) => costText(amount, locale);
   return (
     <section className="glass-panel" style={{ padding: '1rem' }}>
       <h3 style={{ color: 'var(--text-strong)', margin: '0 0 0.5rem' }}>{t('transfer.external.history')}</h3>
@@ -221,10 +199,7 @@ export function ExternalDealHistory({ list, expandedIds, onToggle }) {
       {!loaded && !error ? <p style={{ color: 'var(--text-secondary)' }}>{t('common.loading')}</p>
         : loaded && transactions.length === 0 ? <p style={{ color: 'var(--text-secondary)' }}>{t('transfer.external.noHistory')}</p> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-            {transactions.map((transaction) => {
-              const sale = transaction.transaction_type === 'sale' ? transaction.sale : null;
-              const party = transaction.contact_name || (transaction.transaction_type === 'sale' ? t('sale.noBuyer') : '');
-              return (
+            {transactions.map(transaction => (
                 <details
                   key={transaction.id}
                   id={`external-trade-${transaction.id}`}
@@ -234,19 +209,13 @@ export function ExternalDealHistory({ list, expandedIds, onToggle }) {
                   style={{ padding: '0.65rem' }}
                 >
                   <summary style={{ cursor: 'pointer', color: 'var(--text-strong)' }}>
-                    <strong>{party} · {t(DEAL_TYPE_KEYS[transaction.transaction_type] || 'transfer.trade')}</strong>
+                    <strong>{transaction.contact_name} · {t(transaction.transaction_type === 'gift' ? 'transfer.gift' : 'transfer.trade')}</strong>
                     <span style={{ display: 'block', color: 'var(--text-secondary)', fontSize: '0.72rem' }}>
                       {timestampText(transaction.completed_at || transaction.created_at, locale)}
                     </span>
-                    {sale && (
-                      <span style={{ display: 'block', fontSize: '0.78rem', color: sale.sold === 0 ? 'var(--text-muted)' : sale.gain < 0 ? 'var(--accent-red)' : 'var(--accent-green)' }}>
-                        {t('sale.dealSummary', { proceeds: money(sale.proceeds), gain: signedAmount(sale.gain, money) })}
-                      </span>
-                    )}
                   </summary>
                   {(transaction.items || []).map((item) => {
                     const given = item.direction === 'given';
-                    if (sale && given) return <SaleLine key={item.id} item={item} locale={locale} />;
                     const cost = given ? item.purchase_cost : item.received_cost;
                     return (
                       <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', padding: '0.3rem 0', fontSize: '0.8rem' }}>
@@ -257,16 +226,9 @@ export function ExternalDealHistory({ list, expandedIds, onToggle }) {
                       </div>
                     );
                   })}
-                  {sale && sale.unknown_cost > 0 && (
-                    <p style={{ margin: '0.25rem 0', color: 'var(--text-muted)', fontSize: '0.75rem' }}>{t('sale.dealNoCost', { count: sale.unknown_cost })}</p>
-                  )}
-                  {sale && sale.returned > 0 && (
-                    <p style={{ margin: '0.25rem 0', color: 'var(--text-muted)', fontSize: '0.75rem' }}>{t('sale.dealReturned', { count: sale.returned })}</p>
-                  )}
                   {transaction.message && <p style={{ margin: '0.25rem 0', color: 'var(--text-secondary)', fontSize: '0.78rem' }}>{transaction.message}</p>}
                 </details>
-              );
-            })}
+            ))}
             <LoadMore list={list} />
           </div>
         )}

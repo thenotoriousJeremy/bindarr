@@ -252,17 +252,15 @@ function Login({ onLoginSuccess }) {
         maxWidth: '420px',
         width: '100%',
         padding: '2.5rem 2rem',
-        boxShadow: 'var(--shadow-glow), var(--shadow-accent)',
-        borderRadius: 'var(--radius-md)',
-        border: '1px solid rgba(255, 71, 71, 0.2)'
+        boxShadow: 'var(--shadow-glow)'
       }}>
         {/* Logo/Icon */}
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <div style={{ width: '84px', height: '84px', margin: '0 auto 1rem auto', filter: 'drop-shadow(0 0 12px var(--accent-red-glow))' }}>
+          <div style={{ width: '84px', height: '84px', margin: '0 auto 1rem auto' }}>
             <Logo />
           </div>
-          <h2 style={{ fontSize: '1.8rem', color: 'var(--text-strong)', fontWeight: 800 }}>
-            Bind<span style={{ color: 'var(--accent-red)' }}>arr</span>
+          <h2 style={{ fontSize: '1.8rem', color: 'var(--text-strong)' }}>
+            Bindarr
           </h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginTop: '0.25rem' }}>
             {t(target === 'device' ? 'login.taglineDevice' : setupRequired ? 'login.setupTagline' : isRegister ? 'login.taglineRegister' : 'login.taglineLogin')}
@@ -302,8 +300,8 @@ function Login({ onLoginSuccess }) {
           <div style={{
             padding: '0.75rem 1rem',
             marginBottom: '1.5rem',
-            borderLeft: '3px solid var(--accent-red)',
-            background: 'rgba(255,255,255,0.03)',
+            borderLeft: '3px solid var(--accent-blue)',
+            background: 'var(--surface-1)',
             borderRadius: 'var(--radius-sm)',
             fontSize: '0.8rem',
             color: 'var(--text-secondary)',
@@ -318,7 +316,7 @@ function Login({ onLoginSuccess }) {
             padding: '0.75rem 1rem',
             marginBottom: '1.5rem',
             borderLeft: '3px solid var(--text-muted)',
-            background: 'rgba(255,255,255,0.03)',
+            background: 'var(--surface-1)',
             borderRadius: 'var(--radius-sm)',
             fontSize: '0.8rem',
             color: 'var(--text-secondary)',
@@ -335,7 +333,7 @@ function Login({ onLoginSuccess }) {
             padding: '0.75rem 1rem',
             borderLeft: '3px solid var(--accent-red)',
             backgroundColor: 'rgba(239, 68, 68, 0.1)',
-            color: '#f87171',
+            color: 'var(--accent-red)',
             fontSize: '0.85rem',
             marginBottom: '1.5rem',
             borderRadius: 'var(--radius-sm)'
@@ -358,7 +356,7 @@ function Login({ onLoginSuccess }) {
                 padding: '0.75rem 1rem',
                 width: '100%',
                 boxSizing: 'border-box',
-                backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                backgroundColor: 'var(--surface-2)',
                 border: '1px solid rgba(255, 255, 255, 0.15)',
                 color: 'var(--text-strong)',
                 fontSize: '0.95rem',
@@ -369,16 +367,16 @@ function Login({ onLoginSuccess }) {
                 cursor: 'pointer'
               }}
             >
-              <Shield size={18} style={{ color: 'var(--accent-red)' }} />
+              <Shield size={18} style={{ color: 'var(--accent-blue)' }} />
               <span>{t('login.oidcLogin', { provider: oidcProviderName })}</span>
             </a>
 
             <div style={{ display: 'flex', alignItems: 'center', margin: '1.25rem 0 0.25rem 0', gap: '0.75rem' }}>
-              <div style={{ flex: 1, height: '1px', background: 'rgba(255, 255, 255, 0.1)' }} />
+              <div style={{ flex: 1, height: '1px', background: 'var(--surface-2)' }} />
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 {t('login.orDivider')}
               </span>
-              <div style={{ flex: 1, height: '1px', background: 'rgba(255, 255, 255, 0.1)' }} />
+              <div style={{ flex: 1, height: '1px', background: 'var(--surface-2)' }} />
             </div>
           </div>
         )}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { valueFetchKind, valueSource } from './valueFetch.js';
+import { canPriceSlab, valueFetchKind, valueSource } from './valueFetch.js';
 import { readGradedPriceProvider, isGradedPriceProvider, gradedPriceProviderInfo } from '../../../shared/gradedPriceProviders.mjs';
 
 // The card popup's fetch button. A slab always gets it, as before PokeInvest; an
@@ -45,6 +45,18 @@ test('ungraded copies of several conditions edited together get no sold button',
   assert.equal(valueFetchKind({ ...RAW, mixedCondition: false }, PI_USER), 'sold');
   // Slabs in a stack share a grade (they stack by it), so theirs stays.
   assert.equal(valueFetchKind({ ...RAW, grader: 'PSA', savedGrader: 'PSA', mixedCondition: true }, PI_USER), 'graded');
+});
+
+test("a slab just added is offered its value only if the owner's service can say it", () => {
+  const slab = { grader: 'PSA', grade: 9, game: 'pokemon' };
+  assert.equal(canPriceSlab(slab, PPT_USER), true);
+  assert.equal(canPriceSlab(slab, PI_USER), true);
+  assert.equal(canPriceSlab(slab, null), false, 'no key');
+  assert.equal(canPriceSlab(slab, { graded_price_provider: 'pokeinvest', has_graded_price_api_key: true }), false, 'the key of the other service');
+  assert.equal(canPriceSlab({ ...slab, grade: null }, PPT_USER), false, 'a grade is what is priced');
+  assert.equal(canPriceSlab({ ...slab, grader: 'Raw' }, PPT_USER), false);
+  assert.equal(canPriceSlab({ ...slab, game: 'mtg' }, PPT_USER), false, 'Pokémon only');
+  assert.equal(canPriceSlab(), false);
 });
 
 test('a fetched value names its service, and anything else is left as it was', () => {
