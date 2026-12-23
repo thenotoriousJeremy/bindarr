@@ -25,7 +25,7 @@ test('every tab round-trips through its path', () => {
 test('sub-views round-trip with their id', () => {
   assert.equal(routePath('deckbuilder', 12), '/decks/12');
   assert.deepEqual(parseRoute('/decks/12'), { tab: 'deckbuilder', param: '12' });
-  for (const [tab, pages] of Object.entries({ trades: ['finished', 'sales', 'new', 'offers/12'], friends: ['trades', 'people', 'settings'] })) {
+  for (const [tab, pages] of Object.entries({ trades: ['finished', 'sales', 'new', 'offers/12'], friends: ['trades', 'people', 'settings', 'me'] })) {
     for (const page of pages) {
       assert.deepEqual(parseRoute(`/${tab}/${page}`), { tab, param: page });
       assert.equal(routePath(tab, page), `/${tab}/${page}`);

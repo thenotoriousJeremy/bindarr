@@ -167,6 +167,14 @@ button.account-button {
   cursor: pointer;
 }
 
+.account-button img {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 @media (hover: hover) {
   button.account-button:hover {
     background: var(--surface-3);

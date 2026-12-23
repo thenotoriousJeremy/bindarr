@@ -49,7 +49,9 @@ async function main() {
   // Nobody follows until they say so, and then nothing is asked for either.
   await follow.check();
   assert.strictEqual(asked.length, 0);
-  assert.deepStrictEqual(await follow.state(ann), { name: 'Jeremy', following: null, last: null, problem: false });
+  assert.deepStrictEqual(await follow.state(ann), { name: 'Jeremy', picture: null, offered: false, following: null, last: null, problem: false });
+  await follow.offered(ben);
+  assert.deepStrictEqual([(await follow.state(ann)).offered, (await follow.state(ben)).offered], [false, true], 'put to each of them once');
 
   // Before anything is published: followed, and nothing to see.
   await follow.follow(ann);
@@ -86,6 +88,14 @@ async function main() {
   await inADay(it, follow);
   assert.deepStrictEqual((await reads(it, ann)).sort(), ['Jeremy added 1: Counterspell', 'Jeremy added 1: Shock']);
   assert.strictEqual((await it.feed.summary(ann)).unread, 1, 'a new one is news');
+
+  // A picture in the file is the followed name's, on every post.
+  assert.strictEqual((await follow.state(ann)).picture, null);
+  published = { ...published, picture: net.jpeg('jeremy') };
+  await inADay(it, follow);
+  const { picture } = await follow.state(ann);
+  assert.strictEqual(await it.pictures.imageOf(picture), published.picture);
+  assert.ok((await it.feed.page(ann)).posts.every(p => p.picture === picture));
 
   // Out of reach, or nonsense: what is there stays.
   down = true;
@@ -131,6 +141,12 @@ async function main() {
     const { posts } = JSON.parse(text);
     assert.deepStrictEqual(posts.map(p => [p.id, p.kind, p.cards.map(c => c.name)]), [[`bindarr-post-${number}`, 'added', ['Opt']]]);
     assert.doesNotMatch(text, /42|private|purchase/);
+    await it.pictures.set(dan, net.jpeg('dan'));
+    await run(['picture', 'dan', file], () => {});
+    await run(['add', 'dan', file, number], () => {});
+    assert.strictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).picture, net.jpeg('dan'), 'and it stays');
+    await it.pictures.set(dan, null);
+    await run(['picture', 'dan', file], () => {});
     await assert.rejects(run(['add', 'ann', file, number], () => {}), /not one this account has posted/);
     await assert.rejects(run(['add', 'dan', file], () => {}), /Usage/);
     // A container, as it is laid out and without this server's number for it.
@@ -163,7 +179,7 @@ async function main() {
   delete process.env.FRIENDS;
 
   await follow.unfollow(ann);
-  assert.strictEqual((await follow.state(ann)).following, null);
+  assert.deepStrictEqual([(await follow.state(ann)).following, (await follow.state(ann)).offered], [null, true], 'and is not offered again');
   assert.deepStrictEqual(await reads(it, ann), ['me added 1: Mine']);
   assert.strictEqual((await reads(it, ben)).length, 2, 'somebody else\'s follow is theirs');
 

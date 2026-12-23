@@ -82,6 +82,15 @@ async function meetAgain(userId) {
 // on, or came back with a restored backup.
 const lastEventId = async () => (await db.get(`SELECT COALESCE(MAX(id), 0) AS id FROM collection_events`)).id;
 
+async function makeProfile(userId, name, { cursor = 0, byServer = false, closed = false } = {}) {
+  const pair = keys.newKeys();
+  await db.run(
+    `INSERT INTO friend_profiles (user_id, enabled, closed, name, public_key, secret_key, log_id, event_cursor, open_here, by_server, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+    [userId, closed ? 0 : 1, closed ? 1 : 0, name, pair.publicKey, pair.secretKey, newLogId(), cursor, byServer ? 1 : 0, Date.now()]
+  );
+}
+
 // `byServer`: nobody asked for it, so an account whose owner has chosen in the meantime is
 // left as it is.
 async function turnOn(userId, name, { byServer = false } = {}) {
@@ -90,15 +99,10 @@ async function turnOn(userId, name, { byServer = false } = {}) {
     if (before && (before.enabled || !before.by_server)) return false;
     const cursor = await lastEventId();
     const changed = await db.run(
-      `UPDATE friend_profiles SET enabled = 1, name = ?, event_cursor = ? WHERE user_id = ?`, [name, cursor, userId]
+      `UPDATE friend_profiles SET enabled = 1, closed = 0, name = ?, event_cursor = ? WHERE user_id = ?`, [name, cursor, userId]
     );
     if (changed.changes) return true;
-    const pair = keys.newKeys();
-    await db.run(
-      `INSERT INTO friend_profiles (user_id, name, public_key, secret_key, log_id, event_cursor, open_here, by_server, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-      [userId, name, pair.publicKey, pair.secretKey, newLogId(), cursor, byServer ? 1 : 0, Date.now()]
-    );
+    await makeProfile(userId, name, { cursor, byServer });
     return true;
   });
   if (!done) return;
@@ -121,6 +125,27 @@ async function turnOff(userId) {
     await db.run(`DELETE FROM friend_posts WHERE user_id = ? AND state IN ('open', 'held') AND state = 'open'`, [userId]);
   });
   sharing.delete(userId);
+}
+
+// Its owner wants no feed: off, and its tab goes from the app too. Also for an account that
+// never had it on, which gets a nameless profile to remember that by, so that the server does
+// not turn it on for them later (friends/members.js).
+async function close(userId) {
+  if (!(await profileOf(userId))) {
+    await makeProfile(userId, '', { closed: true });
+    return;
+  }
+  await turnOff(userId);
+  await db.run(`UPDATE friend_profiles SET closed = 1, by_server = 0 WHERE user_id = ?`, [userId]);
+}
+
+// The tab again. On as it was before, for whoever had it on; anybody else reads first what
+// it is, and turns it on there.
+async function reopen(userId) {
+  const profile = await profileOf(userId);
+  if (!profile || !profile.closed) return;
+  if (profile.name) await turnOn(userId, profile.name);
+  else await db.run(`UPDATE friend_profiles SET closed = 0 WHERE user_id = ?`, [userId]);
 }
 
 // Change what the account shares, or its name. `changes` is columns and values that
@@ -156,5 +181,5 @@ const gamesOf = (profile) => {
 };
 
 module.exports = {
-  sharing, loadSharing, profileOf, turnOn, turnOff, takeOver, save, nextSeq, gamesOf, newLogId, newLog, epochOf, isLogId, lastEventId,
+  sharing, loadSharing, profileOf, turnOn, turnOff, close, reopen, takeOver, save, nextSeq, gamesOf, newLogId, newLog, epochOf, isLogId, lastEventId,
 };

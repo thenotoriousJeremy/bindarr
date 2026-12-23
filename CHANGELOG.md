@@ -6,6 +6,14 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+### Added
+- **A profile picture.** Add one on your profile or in the feed's settings, and friends see it next to your name, on other servers and phones too.
+- **A page for everybody on the feed.** Press any name or picture: a friend's, Jeremy's or your own, which has your posts.
+- **A switch that turns the feed off**, in Settings under Look. Nothing is posted or received, the tab goes, and Bindarr opens on Home. Your friends and posts are kept.
+
+### Changed
+- **Follow Jeremy is offered once**, in the setup wizard or on the feed while you have no friends, and not again.
+
 ## [2.0.0] - 2026-12-23
 
 ### Added

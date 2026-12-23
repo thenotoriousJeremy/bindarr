@@ -18,6 +18,7 @@ const { cardOfCopy, cleanNote, keyOf, qtyOf, count } = require('./cards');
 const { randomId } = require('./keys');
 const { changed, linkTo, ownLink } = require('./links');
 const { Refused, profileOn } = require('./people');
+const { OF_LINK } = require('./pictures');
 const { nextSeq, profileOf } = require('./profile');
 const { COPIES_MAX, LINES_MAX, OPEN_MAX, apply, cleanSide, itemOf } = require('./trades');
 
@@ -176,7 +177,7 @@ async function complete(user, id, move) {
 }
 
 const shown = (row, friend) => ({
-  id: row.id, friend: row.link_id, name: friend.nickname || friend.name, mine: !!row.mine, state: row.state,
+  id: row.id, friend: row.link_id, name: friend.nickname || friend.name, picture: friend.shown_picture || null, mine: !!row.mine, state: row.state,
   done: !!row.done, their_done: !!row.their_done, news: !!row.news, at: row.at, changed_at: row.changed_at,
   note: row.note, answer: row.answer, give: JSON.parse(row.give), want: JSON.parse(row.want),
 });
@@ -188,7 +189,7 @@ const OVER = `(state IN ('declined', 'cancelled') OR done = 1)`;
 async function list(userId, finished = PAGE) {
   const some = Math.max(count(finished, 0, 1e6), PAGE);
   const read = (where, ...params) => db.all(
-    `SELECT t.*, l.name, l.nickname FROM friend_trades t JOIN friend_links l ON l.id = t.link_id
+    `SELECT t.*, l.name, l.nickname, ${OF_LINK} AS shown_picture FROM friend_trades t JOIN friend_links l ON l.id = t.link_id
       WHERE t.user_id = ? AND t.hidden = 0 AND ${where}`, [userId, ...params]
   );
   const standing = await read(`NOT ${OVER} ORDER BY t.changed_at DESC`);

@@ -13,7 +13,7 @@ export const useFriendsStatus = () => useSyncExternalStore(subscribe, get, get);
 // online: every two minutes, or every half with the page `open`. App follows only what
 // changes its tab bar, so a new number on the tab does not re-render all of it.
 export function useFriendsWatch(account, open) {
-  const mode = useSyncExternalStore(subscribe, () => get().mode, () => get().mode);
+  const there = useSyncExternalStore(subscribe, () => showsTab(get(), 'friends'), () => showsTab(get(), 'friends'));
   const on = useSyncExternalStore(subscribe, () => get().on, () => get().on);
 
   useEffect(() => {
@@ -35,5 +35,5 @@ export function useFriendsWatch(account, open) {
     };
   }, [account, on, open]);
 
-  return { on, shows: (tab) => showsTab(mode, tab) };
+  return { on, shows: (tab) => tab !== 'friends' || there };
 }

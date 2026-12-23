@@ -11,6 +11,9 @@
 // and shown like a friend's. links.js ownLink leaves such a row out, which keeps everything
 // else a friend can do (trades, a look at the collection, blocking) away from it.
 //
+// It is offered once: `offered` is set as soon as the page has shown the button, or when it
+// is pressed, and from then on nothing brings it up again.
+//
 // The file is written with backend/scripts/follow-feed.js.
 'use strict';
 
@@ -22,6 +25,7 @@ const keys = require('./keys');
 const { linkTo, makeLink, forget } = require('./links');
 const { applyItems } = require('./messages');
 const { SHARED } = require('./cards');
+const pictures = require('./pictures');
 
 const KEY = 'follow:jeremy';   // where a friend's public key would be; no key looks like it
 const NAME = 'Jeremy';
@@ -39,7 +43,7 @@ const MAX_POSTS = 60;
 const url = () => String(process.env.FRIENDS_FOLLOW_URL || DEFAULT_URL).trim();
 const available = () => mode() === 'on' && url().toLowerCase() !== 'off';
 
-let file = null;       // { posts, version, etag, at } as last read
+let file = null;       // { posts, picture, version, etag, at } as last read
 let problem = false;   // the last try did not work
 let timer = null;
 let running = false;
@@ -63,9 +67,11 @@ async function read() {
   if (response.status === 404) return { posts: null, version: null };
   const posts = response.status === 200 && response.data && response.data.v === 1 ? response.data.posts : null;
   if (!Array.isArray(posts)) throw new Error(`the followed feed answered ${response.status}`);
+  const picture = pictures.clean(response.data.picture);
   file = {
+    picture,
     posts: posts.filter(post => post && typeof post === 'object').slice(-MAX_POSTS).map(withoutNumber),
-    version: keys.hash(JSON.stringify(posts)), etag: (response.headers && response.headers.etag) || null, at: Date.now(),
+    version: keys.hash(JSON.stringify([posts, picture])), etag: (response.headers && response.headers.etag) || null, at: Date.now(),
   };
   return file;
 }
@@ -75,7 +81,7 @@ const followers = () => db.all(
 );
 
 // One follower's posts made the same as the file's. `log_id` says which version they have.
-async function bring(link, { posts, version }) {
+async function bring(link, { posts, picture, version }) {
   await db.withTransaction(async () => {
     if (!(await db.get(`SELECT 1 FROM friend_links WHERE id = ?`, [link.id]))) return;   // stopped following meanwhile
     if (posts && link.log_id !== version) {
@@ -84,7 +90,7 @@ async function bring(link, { posts, version }) {
       await applyItems({ user_id: link.user_id }, link, [
         ...gone.map(row => ({ k: 'gone', id: row.post_id })), ...posts.map(post => ({ ...post, k: 'post' })),
       ], Date.now());
-      await db.run(`UPDATE friend_links SET log_id = ? WHERE id = ?`, [version, link.id]);
+      await db.run(`UPDATE friend_links SET log_id = ?, picture = ? WHERE id = ?`, [version, picture && await pictures.keep(picture), link.id]);
     }
     await db.run(`UPDATE friend_links SET direct_at = ? WHERE id = ?`, [Date.now(), link.id]);
   });
@@ -128,10 +134,14 @@ function check(userId = null) {
 async function state(userId) {
   if (!available()) return null;
   const link = await linkTo(userId, KEY);
-  return { name: NAME, following: link ? link.id : null, last: link ? link.direct_at : null, problem: !!link && problem };
+  const own = await db.get(`SELECT follow_offered FROM friend_profiles WHERE user_id = ?`, [userId]);
+  return { name: NAME, picture: link ? link.picture : null, offered: !!(own && own.follow_offered), following: link ? link.id : null, last: link ? link.direct_at : null, problem: !!link && problem };
 }
 
+const offered = (userId) => db.run(`UPDATE friend_profiles SET follow_offered = 1 WHERE user_id = ? AND follow_offered = 0`, [userId]);
+
 async function follow(userId) {
+  await offered(userId);
   if (!(await linkTo(userId, KEY))) await makeLink({ userId, publicKey: KEY, status: 'following', name: NAME });
   await check(userId);
 }
@@ -139,6 +149,7 @@ async function follow(userId) {
 async function unfollow(userId) {
   const link = await linkTo(userId, KEY);
   if (link) await forget(link);
+  await offered(userId);
 }
 
 // A follow in a restored backup (friends/backup.js). Its posts come with the next reading.
@@ -160,4 +171,4 @@ function stop() {
   problem = false;
 }
 
-module.exports = { KEY, MAX_BYTES, available, state, follow, unfollow, check, restoreFollow, start, stop };
+module.exports = { KEY, MAX_BYTES, available, state, offered, follow, unfollow, check, restoreFollow, start, stop };

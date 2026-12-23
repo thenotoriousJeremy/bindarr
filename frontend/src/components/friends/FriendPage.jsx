@@ -62,7 +62,7 @@ export default function FriendPage({ friend, start, active, onClose, onTrade, sh
     <>
       <header className="friend-page-head">
         <button type="button" className="btn btn-secondary btn-icon-only" onClick={onClose} aria-label={t('common.back')}><ChevronLeft size={18} /></button>
-        <Avatar name={friend.name} />
+        <Avatar name={friend.name} picture={friend.picture} large />
         <h2>{friend.name}</h2>
         {!picks.length && ask}
       </header>

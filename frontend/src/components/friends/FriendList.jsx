@@ -9,7 +9,7 @@ import { contactOf } from '../../utils/friendsView';
 import ActionMenu from './ActionMenu';
 import FollowCard from './FollowCard';
 import PeopleHere from './PeopleHere';
-import { Ago, Avatar } from './parts';
+import { Ago, AvatarLink } from './parts';
 
 const hostOf = (address) => { try { return new URL(address).host; } catch { return address; } };
 
@@ -39,7 +39,7 @@ function Contact({ friend }) {
 function Row({ friend, onOpen, children }) {
   return (
     <li className="friend-row">
-      <Avatar name={friend.name} />
+      <AvatarLink name={friend.name} picture={friend.picture} onClick={onOpen && (() => onOpen(friend))} />
       <div className="friend-row-who">
         <div className="friend-row-name">{onOpen ? <button type="button" className="friend-name" onClick={() => onOpen(friend)}>{friend.name}</button> : friend.name}{friend.nickname && <span> ({friend.own_name})</span>}</div>
         <Contact friend={friend} />
@@ -122,10 +122,11 @@ export default function FriendList({ data, active, refetch, act, onBlock, onVisi
         {friend => button(t('common.cancel'), () => drop(friend))}
       </Group>
       <PeopleHere friends={data.friends} onAdded={onAdded} showToast={showToast} />
-      {data.follow && (
+      {/* Whether to follow is asked once, on the feed (FollowOffer.jsx). */}
+      {data.follow?.following && (
         <section>
           <h3 className="friend-group">{t('friends.follow.title')}</h3>
-          <FollowCard follow={data.follow} onChanged={refetch} showToast={showToast} />
+          <FollowCard follow={data.follow} onVisit={() => onVisit({ friend: data.follow.following })} onChanged={refetch} showToast={showToast} />
         </section>
       )}
       {data.invites > 0 && (

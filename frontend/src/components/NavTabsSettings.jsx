@@ -12,7 +12,7 @@ import { useFriendsStatus } from '../utils/useFriendsStatus';
 export default function NavTabsSettings({ user, onUpdateUser, showToast }) {
   const { t } = useT();
   const [saving, setSaving] = useState(false);
-  const { mode } = useFriendsStatus();   // a server without Friends has no tab to offer
+  const friends = useFriendsStatus();   // no tab to offer without a feed
   if (user?.ui_prefs === undefined) return null;
   const hidden = hiddenTabs(user);
 
@@ -32,7 +32,7 @@ export default function NavTabsSettings({ user, onUpdateUser, showToast }) {
     <fieldset className="form-group tabs-choice" disabled={saving}>
       <legend>{t('navTabs.title')}</legend>
       <p>{t('navTabs.hint')}</p>
-      {OPTIONAL_TABS.filter(tab => showsTab(mode, tab)).map(tab => (
+      {OPTIONAL_TABS.filter(tab => showsTab(friends, tab)).map(tab => (
         <label key={tab}>
           <input type="checkbox" checked={!hidden.includes(tab)} onChange={() => toggle(tab)} />
           {t(NAV_TAB_META[tab][0])}

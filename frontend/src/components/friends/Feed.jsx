@@ -18,12 +18,12 @@ import { useFeed } from './useFeed';
 import Welcome from './Welcome';
 
 // A post, and behind a button the same person's others of that day.
-function Group({ post, more, self, on }) {
+function Group({ post, more, on, ...self }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Post post={post} self={self} on={on} />
+      <Post post={post} {...self} on={on} />
       {more.length > 0 && !open && (
         <button type="button" className="friend-fold" onClick={() => setOpen(true)}>
           <ChevronDown size={16} aria-hidden="true" />
@@ -31,7 +31,7 @@ function Group({ post, more, self, on }) {
           {more.some(other => other.unread) && <span className="friend-post-new">{t('friends.new')}</span>}
         </button>
       )}
-      {open && more.map(other => <Post key={other.id} post={other} self={self} on={on} />)}
+      {open && more.map(other => <Post key={other.id} post={other} {...self} on={on} />)}
     </>
   );
 }
@@ -75,7 +75,7 @@ function nothing({ who, wanted }) {
 //
 //   data   the page's overview (GET /api/friends), for the friends' names and what waits
 //   who    whose posts: '' for everybody's, 'mine', or a friend's id
-//   only   nothing but one friend's posts: on that friend's own page (FriendPage)
+//   only   nothing but one person's posts: on their own page (FriendPage, ProfilePage)
 //   act    does something and reads the overview again (Friends.jsx)
 export default function Feed({ data, active, who, onWho, only = false, act, onBlock, onAdded, onVisit, onTrade, showToast }) {
   const { t } = useT();
@@ -89,7 +89,7 @@ export default function Feed({ data, active, who, onWho, only = false, act, onBl
   const others = followed ? [...friends, followed] : friends;
   const friend = others.some(f => f.id === who) ? who : null;
   // Without anybody else's posts the filters are not there, so neither is on.
-  const mine = who === 'mine' && others.length > 0;
+  const mine = who === 'mine' && (only || others.length > 0);
   const wanted = onlyWanted && !mine && others.length > 0;
   const { feed, error, refetch, loadOlder, loadingOlder, optimistic } = useFeed({
     filter: mine ? 'mine' : wanted ? 'matches' : 'all', friend, active, news,
@@ -101,7 +101,7 @@ export default function Feed({ data, active, who, onWho, only = false, act, onBl
   const on = useStableHandlers({
     open: setOpened,
     report: setReporting,
-    visit: only ? undefined : (post) => onVisit({ friend: post.friend }),
+    visit: only ? undefined : (post) => onVisit({ friend: post.mine ? 'me' : post.friend }),
     trade: (post) => onTrade({ id: post.friend, name: post.name }, []),
     react: (post, reaction) => change(
       now => changePost(now, post.id, { reaction }), () => sendJson(`/api/friends/posts/${post.id}/reaction`, 'PUT', { reaction })
@@ -148,13 +148,13 @@ export default function Feed({ data, active, who, onWho, only = false, act, onBl
           {apiErrorText(t, error.body, 'friends.errLoad')} <button type="button" className="btn btn-secondary" onClick={refetch}>{t('friends.retry')}</button>
         </p>
       )}
-      {feed && posts.length === 0 && others.length > 0 && (
+      {feed && posts.length === 0 && (only || others.length > 0) && (
         <div className="friend-empty">
           <p>{t(nothing({ who: mine ? 'mine' : friend, wanted }))}</p>
         </div>
       )}
       {feed?.reacted?.length > 0 && <NewReactions posts={feed.reacted} onOpen={setOpened} />}
-      {groups.map(({ post, more }) => <Group key={post.id} post={post} more={more} self={data.profile.name} on={on} />)}
+      {groups.map(({ post, more }) => <Group key={post.id} post={post} more={more} self={data.profile.name} selfPicture={data.profile.picture} on={on} />)}
       {feed?.next && <Older next={feed.next} loading={loadingOlder} load={loadOlder} onError={failed} />}
 
       {opened && (

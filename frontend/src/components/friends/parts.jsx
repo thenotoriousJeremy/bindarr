@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { useT } from '../../utils/i18n';
 import { fillParts } from '../../utils/translate';
 import { cardName, momentText, sentenceOf, thumb, timeText } from '../../utils/friendsView';
+import { usePicture } from '../../utils/usePicture';
 import CardImage from '../CardImage';
 
 // Small pieces the Friends page is built from.
@@ -28,16 +29,25 @@ export function Ago({ at }) {
   return <time dateTime={new Date(at).toISOString()} title={momentText(at, locale)}>{timeText(at, locale)}</time>;
 }
 
-// A person's initial in a ring, always the same colour for the same name.
+// A person's picture, or their initial, in a ring that is always the same colour for the same
+// name. The name is always beside it, so it says nothing itself.
 const RINGS = ['red', 'blue', 'yellow', 'green'];
-export function Avatar({ name }) {
+export function Avatar({ name, picture, large = false }) {
+  const image = usePicture(picture);
   const letters = [...String(name || '?').trim()];
   const ring = RINGS[letters.reduce((n, letter) => (n * 31 + letter.codePointAt(0)) % 9973, 7) % RINGS.length];
   return (
-    <span className="friend-avatar" style={{ borderColor: `var(--accent-${ring})` }} aria-hidden="true">
-      {(letters[0] || '?').toUpperCase()}
+    <span className={`friend-avatar${large ? ' is-large' : ''}`} style={{ borderColor: `var(--accent-${ring})` }} aria-hidden="true">
+      {image ? <img src={image} alt="" /> : (letters[0] || '?').toUpperCase()}
     </span>
   );
+}
+
+// The same, leading to that person's page. For the pointer only: the name beside it is the
+// button for everybody else.
+export function AvatarLink({ onClick, ...person }) {
+  if (!onClick) return <Avatar {...person} />;
+  return <button type="button" className="friend-avatar-link" tabIndex={-1} aria-hidden="true" onClick={onClick}><Avatar {...person} /></button>;
 }
 
 // "Alex added 43 cards", the names in it in bold. `onName` makes the person's name a button.

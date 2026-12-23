@@ -9,6 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const axios = require('axios');
+const jpeg = require('./jpeg');
 
 const SRC = path.join(__dirname, '..', 'src') + path.sep;
 const servers = new Map();   // 'http://name.example.com' -> server
@@ -59,7 +60,7 @@ async function server(name, { address = `http://${name}.example.com` } = {}) {
     profile: own('friends/profile'), exchange: own('friends/exchange'), mail: own('friends/mail'), sync: own('friends/sync'),
     keys: own('friends/keys'), wants: own('friends/wants'), messages: own('friends/messages'), contact: own('friends/contact'),
     envelope: own('friends/envelope'), history: own('utils/collectionHistory'), trash: own('utils/collectionTrash'), backup: own('routes/backup'),
-    shelf: own('friends/shelf'), share: own('friends/share').share, trading: own('friends/trading'), visit: own('friends/visit').visit,
+    shelf: own('friends/shelf'), share: own('friends/share').share, trading: own('friends/trading'), visit: own('friends/visit').visit, pictures: own('friends/pictures'),
   };
   if (address) servers.set(address, it);
   else phones.push(it);
@@ -143,7 +144,7 @@ async function run(name, tests) {
 }
 
 module.exports = {
-  server, user, card, add, turnOn, reads, call, cleanup, run, traffic,
+  server, user, card, jpeg, add, turnOn, reads, call, cleanup, run, traffic,
   loseAnswers: (value) => { losing = value; },       // the call arrives, its answer does not
   answerWith: (fn) => { answerInstead = fn; },       // something else answers, for every server
 };

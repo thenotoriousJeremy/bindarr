@@ -145,6 +145,45 @@ async function testOneReachableSideIsEnough() {
 
 // A phone that was off for days sends what it has when it is next opened. That is news, so
 // it goes on top, dated when it was posted.
+// Sent once, with the first message to a friend who lacks it, and taken away the same way.
+async function testAPictureIsSentOnce() {
+  const { jpeg } = net;
+  const [ann, ben] = [await person(alpha, 'ann'), await person(beta, 'ben')];
+  await alpha.pictures.set(ann.id, jpeg('one'));
+  await connect(ann, ben);
+  const seen = async (who, friend) => beta.pictures.imageOf((await who.it.people.listFor(who.id)).find(f => f.name === friend.name).picture);
+  assert.strictEqual(await seen(ben, ann), jpeg('one'), 'with her first answer');
+  await call(beta, ben.id, ann.name);
+  const quiet = [await writes(alpha), await writes(beta)];
+  const before = net.traffic.length;
+  await call(beta, ben.id, ann.name);
+  assert.deepStrictEqual([await writes(alpha), await writes(beta)], quiet, 'nothing more to write');
+  assert.ok(net.traffic.slice(before).every(t => t.back < 1200), 'or to send');
+
+  await alpha.pictures.set(ann.id, jpeg('two'));
+  await call(beta, ben.id, ann.name);
+  assert.strictEqual(await seen(ben, ann), jpeg('two'));
+  await post(ann, 'Pictured');
+  await call(beta, ben.id, ann.name);
+  const [shown] = (await beta.feed.page(ben.id)).posts;
+  assert.strictEqual(await beta.pictures.imageOf(shown.picture), jpeg('two'), 'on her posts too');
+  await alpha.pictures.set(ann.id, null);
+  await call(beta, ben.id, ann.name);
+  assert.strictEqual((await beta.people.listFor(ben.id))[0].picture, null);
+  await beta.feed.purge();
+  assert.strictEqual(await beta.pictures.imageOf(shown.picture), null, 'and kept nowhere');
+
+  // One that is not what it says it is, or no picture at all, changes nothing.
+  const link = await linkOf(ben, ann);
+  const id = alpha.keys.hash(jpeg('three'));
+  assert.strictEqual(beta.pictures.said({ pic: id, picture: jpeg('four') }, link), undefined);
+  assert.strictEqual(beta.pictures.said({ pic: id }, link), undefined);
+  assert.deepStrictEqual(beta.pictures.said({ pic: id, picture: jpeg('three') }, link), { id, image: jpeg('three') });
+  for (const bad of [null, 7, '', 'https://x.example/a.jpg', 'data:image/svg+xml;base64,PHN2Zz4=', 'data:image/jpeg;base64,PHN2Zz4=', jpeg('x', 40000), jpeg('x', 0), jpeg('x'.repeat(40000)), `${jpeg('x')}"`]) {
+    assert.strictEqual(beta.pictures.clean(bad), null, String(bad).slice(0, 40));
+  }
+}
+
 async function testWhatComesLateIsOnTop() {
   const [ann, ben, pia] = [await person(alpha, 'ann'), await person(beta, 'ben'), await person(phone, 'pia')];
   await connect(ann, ben);
@@ -562,7 +601,7 @@ async function testHowOftenAnybodyIsCalled() {
   phone = await server('phone', { address: null });
   await net.run('friendsexchange', [
     testKeys, testACodeMakesTwoFriends, testACodeLetsInOnePersonEvenAtOnce, testCodesSurviveTheirTravels, testOneCallBringsBothUpToDate, testOneReachableSideIsEnough,
-    testWhatComesLateIsOnTop, testChangesFollow, testWhatArrivesIsChecked, testAnOddValueIsPassedOverAnywhere, testStrangersLearnNothing, testRemovingAndBlocking, testAnOldGoodbyeEndsNothingNew, testALongAbsence,
+    testAPictureIsSentOnce, testWhatComesLateIsOnTop, testChangesFollow, testWhatArrivesIsChecked, testAnOddValueIsPassedOverAnywhere, testStrangersLearnNothing, testRemovingAndBlocking, testAnOldGoodbyeEndsNothingNew, testALongAbsence,
     testALostAnswerIsAskedForAgain, testADatabasePutBackFromAnOlderCopy, testANewCodeRepairsAFriendship, testPrivateAddresses,
     testHowOftenAnybodyIsCalled,
   ]);

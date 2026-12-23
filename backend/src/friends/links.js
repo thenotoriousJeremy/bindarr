@@ -41,7 +41,7 @@ async function makeLink({
        local_user_id = excluded.local_user_id, status = excluded.status, name = excluded.name, address = excluded.address,
        secret = excluded.secret, carries = excluded.carries, clock = excluded.clock, fresh = excluded.fresh,
        news_from = excluded.news_from, created_at = excluded.created_at,
-       nickname = NULL, muted = 0, log_id = NULL, seq = 0, acked = 0, direct_at = NULL, mail_at = NULL,
+       nickname = NULL, muted = 0, picture = NULL, picture_told = NULL, log_id = NULL, seq = 0, acked = 0, direct_at = NULL, mail_at = NULL,
        mailed_seq = 0, mailed_ack = 0, mailed_at = NULL`,
     [userId, publicKey, localUserId, status, name, address, secret, carries ? 1 : 0, clock, fresh ? 1 : 0, now, now]
   );

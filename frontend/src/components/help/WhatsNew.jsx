@@ -39,7 +39,7 @@ export default function WhatsNew({ admin, onClose }) {
   return (
     <>
       <div className="help-rows">
-        {NEW.filter(([key]) => showsTab(friends.mode, key)).map(([key, Icon, path]) => row(
+        {NEW.filter(([key]) => showsTab(friends, key)).map(([key, Icon, path]) => row(
           <><Icon size={18} aria-hidden="true" /><span className="account-row-name"><b>{t(`news.${key}`)}</b><small>{t(`news.${key}Hint`)}</small></span></>, path, key,
         ))}
       </div>

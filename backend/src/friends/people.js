@@ -18,6 +18,7 @@ const { MUTED, backfill } = require('./delivery');
 const { membersMeet } = require('./members');
 const envelopes = require('./envelope');
 const { linkTo, ownLink, hasRoom, makeLink, forget, changed } = require('./links');
+const { OF_LINK } = require('./pictures');
 const { parting } = require('./messages');
 const { profileOf } = require('./profile');
 const { post } = require('./transport');
@@ -255,7 +256,7 @@ async function edit(userId, id, { nickname, muted, fresh }) {
 // not already a friend, asked or blocked. `open`: adding them needs no yes. Nobody, where
 // an admin does not want members to find each other.
 const directory = async (userId) => (!await membersMeet() ? [] : db.all(
-  `SELECT p.user_id AS id, p.name, p.open_here AS open FROM friend_profiles p
+  `SELECT p.user_id AS id, p.name, p.picture, p.open_here AS open FROM friend_profiles p
     WHERE p.enabled = 1 AND p.listed = 1 AND p.user_id <> ?
       AND NOT EXISTS (SELECT 1 FROM friend_links l WHERE l.user_id = ? AND l.public_key = p.public_key)
     ORDER BY p.name COLLATE NOCASE LIMIT 200`,
@@ -268,7 +269,7 @@ function shown(link) {
   const local = !!link.local_user_id;
   return {
     id: link.id, status: link.status, name: link.nickname || link.name, own_name: link.name, nickname: link.nickname,
-    here: local, muted: !!link.muted, fresh: link.status === 'friends' && !!link.fresh, since: link.created_at,
+    picture: link.shown_picture || null, here: local, muted: !!link.muted, fresh: link.status === 'friends' && !!link.fresh, since: link.created_at,
     // How they are reached. `last` is to the hour, except since this server started.
     ...(local ? {} : {
       address: link.address, carries: !!link.carries, problem,
@@ -278,7 +279,7 @@ function shown(link) {
 }
 
 const listFor = async (userId) => (await db.all(
-  `SELECT * FROM friend_links WHERE user_id = ? AND status NOT IN ('leaving', 'following') ORDER BY COALESCE(nickname, name) COLLATE NOCASE, id`, [userId]
+  `SELECT l.*, ${OF_LINK} AS shown_picture FROM friend_links l WHERE user_id = ? AND status NOT IN ('leaving', 'following') ORDER BY COALESCE(nickname, name) COLLATE NOCASE, id`, [userId]
 )).map(shown);
 
 module.exports = { Refused, profileOn, ask, accept, invite, cancelInvites, useCode, remove, block, edit, directory, listFor, shown };

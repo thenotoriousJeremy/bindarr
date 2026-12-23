@@ -7,6 +7,7 @@ const express = require('express');
 const composer = require('../friends/composer');
 const feed = require('../friends/feed');
 const mail = require('../friends/mail');
+const pictures = require('../friends/pictures');
 const people = require('../friends/people');
 const profiles = require('../friends/profile');
 const shelf = require('../friends/shelf');
@@ -67,7 +68,7 @@ router.use((req, res, next) => {
 });
 
 const settingsOf = (profile) => ({
-  enabled: !!profile.enabled, name: profile.name, listed: !!profile.listed, open_here: !!profile.open_here, by_server: !!profile.by_server, games: profiles.gamesOf(profile),
+  enabled: !!profile.enabled, closed: !!profile.closed, name: profile.name, picture: profile.picture, listed: !!profile.listed, open_here: !!profile.open_here, by_server: !!profile.by_server, games: profiles.gamesOf(profile),
   share_trades: !!profile.share_trades, ask_over: profile.ask_over, ask_currency: profile.ask_currency, carries: !!profile.carries,
   opens: shelf.opensOf(profile),
 });
@@ -140,14 +141,36 @@ router.put('/profile', route(async (req) => {
   if (body.enabled === true && !on) {
     const name = changes.name || (before && before.name) || cleanName(req.user.username);
     await profiles.turnOn(userId, name);
-  } else if (!before) {
+  } else if (body.closed === false) {
+    await profiles.reopen(userId);
+  } else if (body.enabled !== false && !before) {
     throw new Refused('Turn on Friends first.', 409, 'friends_off');
   }
   // Whatever was chosen, its owner knows about it now, and it is theirs to decide.
   await profiles.save(userId, { ...changes, by_server: 0 });
-  if (body.enabled === false && on) await profiles.turnOff(userId);
-  if (body.enabled !== undefined) changed(userId);
+  if (body.enabled === false) await profiles.close(userId);
+  if (body.enabled !== undefined || body.closed !== undefined) changed(userId);
   return overview(userId);
+}));
+
+// The picture friends see next to the name. Friends elsewhere get it with the next call.
+router.put('/picture', route(async (req) => {
+  await people.profileOn(req.user.id);
+  const image = pictures.clean((req.body || {}).image);
+  if (!image) throw new Refused('That picture cannot be used. It has to be a small square JPEG.', 400);
+  await pictures.set(req.user.id, image);
+  return overview(req.user.id);
+}));
+router.delete('/picture', route(async (req) => {
+  await pictures.set(req.user.id, null);
+  return overview(req.user.id);
+}));
+
+// Any picture, by the id that whatever shows it was given (friends/pictures.js).
+router.get('/pictures/:id', route(async (req) => {
+  const image = await pictures.imageOf(req.params.id);
+  if (!image) throw new Refused('Not found.', 404);
+  return { image };
 }));
 
 // "Use this one": there is a newer copy of this account, and its friends follow that.
@@ -204,6 +227,8 @@ router.post('/follow', friendCallLimiter, route(async (req) => {
   await follow.follow(req.user.id);
   return follow.state(req.user.id);
 }));
+// The page has shown the button once, and does not again.
+router.post('/follow/offered', route(async (req) => { await follow.offered(req.user.id); }));
 router.delete('/follow', route((req) => follow.unfollow(req.user.id)));
 
 // Looking at what a friend has opened to friends, or at one's own the same way. In a query
