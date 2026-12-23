@@ -6,6 +6,8 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-23
+
 ### Added
 - **A demo in the phone app.** **Try the demo** on the sign-in screen opens the whole app with sample cards, binders, decks and two sample friends, with no account or server. It's kept apart from a collection on the phone and deleted when you leave.
 - **Bindarr opens on the feed**, once you've turned Friends on, and its tab comes first. Home is the next one. Turn the Feed tab off in Settings and it opens on Home as before.

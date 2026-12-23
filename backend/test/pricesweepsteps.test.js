@@ -154,6 +154,8 @@ async function scenario(name, { seed, respond, sweep, gate, force = false, befor
   }
   // A set's products and prices are read together: which of the two a miss names varies.
   done.lines = done.lines.map(l => l.replace(/(missing \/tcgplayer\/\d+\/\d+\/)(products|prices)/g, '$1data'));
+  // The user agent names the release, which every release changes.
+  done.lines = done.lines.map(l => l.replace(/Bindarr\/\d+\.\d+\.\d+/g, 'Bindarr/VERSION'));
   record[name] = { ...done, ...(result === undefined ? {} : { result }), ...await state() };
 }
 
