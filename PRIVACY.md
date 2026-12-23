@@ -94,8 +94,15 @@ developer or any central service.
   whether you added, opened or were given the cards; for each card its game,
   name, set, number, rarity, picture address, finish, language and grade, and how
   many there are; and your reactions to their posts, with when you reacted.
-- **What they never receive:** what you paid, what a card is worth, where it is
-  kept, its notes, tags and certificate number, your totals, and your Wishlist.
+- **Only if you share it or open it to friends:** a container you share, with its
+  name, your note, and where in it each card is; and your collection, the cards
+  you marked for trade, your containers or your Wishlist, for as long as you let
+  friends look at them. These also show a card's condition and whether it is for
+  trade.
+- **Trade requests** go to that one friend: the cards on both sides, your notes,
+  your answers, and that you marked the cards as swapped.
+- **What they never receive:** what you paid, what a card is worth, its notes,
+  tags and certificate number, and your totals.
 - **On the way** posts are encrypted, so that only that friend's Bindarr can read
   them. Their server sees the IP address yours connects from.
 - **A friend you both have** can hold posts for two friends who can't reach each
@@ -105,6 +112,9 @@ developer or any central service.
   somebody else runs. Bindarr deletes it there after 90 days, and sooner if you
   take it back or remove the friend. That happens the next time the two are in
   contact, and you rely on their server to do it.
+- **Trades** are kept on both sides until each of you clears them, or one of you
+  removes the other. Cleared ones are deleted 90 days after they last changed,
+  once neither side has anything left to do.
 
 ### In your browser
 

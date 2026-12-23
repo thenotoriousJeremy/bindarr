@@ -152,6 +152,45 @@ async function testMovingToAnotherServer() {
   assert.strictEqual((await gamma.people.listFor(moved.id)).find(friend => friend.own_name === ben.name).problem, 'elsewhere');
 }
 
+// Trades, what friends may look at, and a shared container come along too.
+async function testTradesAndSharedContainersMove() {
+  const [ann, ben] = [await person(alpha, 'ann'), await person(beta, 'ben')];
+  await connect(ann, ben);
+  const [bolt, shock] = [await card(alpha, 'Bolt'), await card(alpha, 'Shock')];
+  for (const row of [bolt, shock]) await card(gamma, row.name, { ...row });
+  const { lastID: box } = await alpha.db.run(`INSERT INTO locations (name, type, user_id) VALUES ('Pages', 'Binder', ?)`, [ann.id]);
+  const { lastID: page } = await alpha.db.run(`INSERT INTO compartments (location_id, idx, capacity) VALUES (?, 1, 9)`, [box]);
+  await add(alpha, ann.id, bolt, { location_id: box, compartment_id: page, position: 1000 });
+  await alpha.profile.save(ann.id, { opens: JSON.stringify(['trade', 'wishlist']) });
+  await alpha.share(ann.id, box, 'Look at this');
+  const named = (row) => ({ id: row.id, name: row.name, game: row.game, condition: 'Near Mint' });
+  const to = (await linkOf(ann, ben)).id;
+  await alpha.trading.offer(ann.id, to, { give: [named(bolt)], want: [], note: 'First' });
+  await alpha.trading.offer(ann.id, to, { give: [], want: [named(shock)], note: 'Second' });
+  await call(alpha, ann.id, ben.name);
+  assert.strictEqual((await beta.trading.list(ben.id)).trades.length, 2);
+  const longAgo = Date.now() - 400 * 24 * 60 * 60 * 1000;   // however old
+  await alpha.db.run(`UPDATE friend_trades SET at = ?, changed_at = ? WHERE user_id = ? AND note = 'First'`, [longAgo, longAgo, ann.id]);
+
+  const moved = { it: gamma, id: await user(gamma, 'moved-too'), name: ann.name };
+  await restore(moved, await save(ann));
+  assert.deepStrictEqual((await gamma.trading.list(moved.id)).trades.map(t => [t.name, t.mine, t.state, t.note]).sort(), [
+    [ben.name, true, 'open', 'First'], [ben.name, true, 'open', 'Second'],
+  ]);
+  assert.strictEqual((await profileOf(moved)).opens, '["trade","wishlist"]');
+  await gamma.profile.turnOn(moved.id, ann.name);
+  const [shown] = (await gamma.feed.page(moved.id)).posts;
+  assert.deepStrictEqual([shown.kind, shown.box.name, shown.box.id, shown.note], ['shared', 'Pages', undefined, 'Look at this'], 'its old number leads nowhere');
+
+  // The friend answers, and the answer finds the account where it is now.
+  for (let i = 0; i < 2; i++) await call(gamma, moved.id, ben.name);
+  const bens = (await beta.trading.list(ben.id)).trades;
+  assert.strictEqual(bens.length, 2, 'not there twice');
+  await beta.trading.answer(ben.id, bens.find(t => t.note === 'First').id, true, 'Yes');
+  await call(beta, ben.id, ann.name);
+  assert.deepStrictEqual((await gamma.trading.list(moved.id)).trades.map(t => [t.note, t.state, t.answer]).sort(), [['First', 'accepted', 'Yes'], ['Second', 'open', null]]);
+}
+
 // Deleted, and put back on the same server from a backup: the two find each other here.
 async function testBackOnTheSameServer() {
   const [ann, dan] = [await person(alpha, 'ann'), await person(alpha, 'dan')];
@@ -233,7 +272,7 @@ async function testAnApiKeyIsNotGivenTheKey() {
   gamma = await server('gamma');
   for (const it of [alpha, beta, gamma]) await listen(it);
   await net.run('friendsbackup', [
-    testARestoreIsNotPosted, testMovingToAnotherServer, testBackOnTheSameServer, testWhatAFileCannotDo, testAnApiKeyIsNotGivenTheKey,
+    testARestoreIsNotPosted, testMovingToAnotherServer, testTradesAndSharedContainersMove, testBackOnTheSameServer, testWhatAFileCannotDo, testAnApiKeyIsNotGivenTheKey,
     async function closed() { for (const web of listening) { web.closeAllConnections(); await new Promise(resolve => web.close(resolve)); } },
   ]);
   for (const web of listening) { web.closeAllConnections(); web.close(); }

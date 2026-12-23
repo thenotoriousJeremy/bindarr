@@ -33,7 +33,7 @@ window.fetch = (input, opts = {}) => {
   const path = (url.replace(/^https?:\/\/[^/]+/, '').split('?')[0].replace(/\/+$/, '')) || '/';
 
   if (path.startsWith('/api/friends')) {
-    const { body, status } = friendsAnswer(method, path, routes['/api/collection']);
+    const { body, status } = friendsAnswer(method, path + (url.includes('?') ? url.slice(url.indexOf('?')) : ''), routes['/api/collection']);
     return Promise.resolve(json(body, status));
   }
   if (method === 'GET' && routes[path]) return Promise.resolve(json(routes[path]));

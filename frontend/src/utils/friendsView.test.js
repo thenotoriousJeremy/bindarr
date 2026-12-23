@@ -3,11 +3,32 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   timeText, thumb, showable, cardName, cardDetails, sentenceOf, wantsText, freshFeed, olderFeed, changePost, dropPost, codeInHash, keepCode, takeCode, codeFrom, contactOf,
+  boxCopies, cardKey, nextLook, shelfUrl, tradeLine,
 } from './friendsView.js';
 import { translate } from './translate.js';
 
 const en = JSON.parse(readFileSync(new URL('../locales/en.json', import.meta.url), 'utf8'));
 const t = (key, vars) => translate(en, en, 'en', key, vars);
+
+test('what is asked of a friend, and how often', () => {
+  assert.equal(shelfUrl(3, { view: 'cards', of: 'trade', q: 'a&b', game: '', from: 0 }), '/api/friends/people/3/shelf?view=cards&of=trade&q=a%26b');
+  assert.equal(shelfUrl(null, { view: 'shelves' }), '/api/friends/shelf?view=shelves');
+  assert.equal(nextLook({ cards: [], next: null, waiting: false }, 0), null, 'it is here');
+  assert.equal(nextLook({ waiting: true }, 0), 1500);
+  assert.equal(nextLook({ waiting: true }, 99), 10000, 'for as long as somebody looks');
+  assert.equal(nextLook({ waiting: true, problem: 'unreachable' }, 0), 30000);
+  assert.equal(nextLook({ waiting: true, next: null }, 4), 5000);
+  assert.equal(nextLook({ waiting: true, next: null }, 5), null, 'an answer from a little earlier will do');
+  assert.equal(nextLook({ waiting: false, box: {}, missing: true }, 9), 10000);
+});
+
+test('a chosen card is one of it, and nothing about where it was', () => {
+  const card = { id: 'a', name: 'A', qty: 3, trade: true, wanted: true, p: 1, pos: 1000, condition: 'Damaged' };
+  assert.deepEqual(tradeLine(card), { id: 'a', name: 'A', qty: 1, has: 3, condition: 'Damaged' });
+  assert.equal(cardKey(tradeLine(card)), cardKey(card));
+  assert.notEqual(cardKey(card), cardKey({ ...card, condition: 'Near Mint' }));
+  assert.deepEqual(boxCopies([{ id: 'b', name: 'B', p: 2, pos: 3000 }, card]).map(c => [c.card_id, c.compartment_id, c.quantity]), [['a', 1, 3], ['b', 2, 1]]);
+});
 
 test('how long ago a post was', () => {
   const now = Date.UTC(2026, 11, 22, 12);
@@ -38,6 +59,8 @@ test('a card is named and told apart from its other copies', () => {
     'Fossil · #20 · 1st Edition · German · PSA 9');
   assert.equal(cardDetails(t, { game: 'mtg', printing: 'Holofoil' }), 'Foil');
   assert.equal(cardDetails(t, {}), '');
+  assert.equal(cardDetails(t, { number: '1', condition: 'Lightly Played' }), '#1 · LP');
+  assert.equal(cardDetails(t, { number: '1', condition: 'Near Mint', grade: 'PSA 9' }), '#1 · PSA 9');
   assert.deepEqual(showable([{ id: 'a' }, { id: 'b', game: 'mtg' }, { id: 'c', game: 'chess' }]).map(card => card.id), ['a', 'b']);
 });
 

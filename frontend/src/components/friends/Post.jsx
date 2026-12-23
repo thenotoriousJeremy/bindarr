@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { BellOff, EyeOff, Flag, Heart, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, BellOff, EyeOff, Flag, Heart, Trash2 } from 'lucide-react';
 import { useT } from '../../utils/i18n';
 import { cardDetails, showable, wantsText } from '../../utils/friendsView';
 import ActionMenu from './ActionMenu';
@@ -76,7 +76,7 @@ function Post({ post, self, on }) {
       <header className="friend-post-head">
         <Avatar name={name} />
         <div>
-          <div><Sentence post={post} /></div>
+          <div><Sentence post={post} onName={post.mine || !on.visit ? undefined : () => on.visit(post)} /></div>
           <div className="friend-post-when">
             <Ago at={post.at} />
             {post.unread && <span className="friend-post-new">{t('friends.new')}</span>}
@@ -87,12 +87,14 @@ function Post({ post, self, on }) {
           items={post.mine ? [
             { key: 'delete', label: t('friends.deletePost'), Icon: Trash2, danger: true, run: () => on.remove(post) },
           ] : [
+            { key: 'trade', label: t('friends.trade.ask'), Icon: ArrowLeftRight, run: () => on.trade(post) },
             { key: 'hide', label: t('friends.hidePost'), Icon: EyeOff, run: () => on.hide(post) },
             { key: 'mute', label: t('friends.muteName', { name }), Icon: BellOff, run: () => on.mute(post) },
             { key: 'report', label: t('friends.reportPost'), Icon: Flag, danger: true, run: () => on.report(post) },
           ]}
         />
       </header>
+      {post.note && <p className="friend-post-note">{post.note}</p>}
       <PostCards post={post} onOpen={on.open} />
       {post.wants.length > 0 && (
         <p className="friend-post-wants">

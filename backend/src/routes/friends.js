@@ -9,6 +9,10 @@ const feed = require('../friends/feed');
 const mail = require('../friends/mail');
 const people = require('../friends/people');
 const profiles = require('../friends/profile');
+const shelf = require('../friends/shelf');
+const { share } = require('../friends/share');
+const trading = require('../friends/trading');
+const { mine, visit } = require('../friends/visit');
 const sync = require('../friends/sync');
 const { mode, ownAddress } = require('../friends/address');
 const { cleanName, cleanText } = require('../friends/cards');
@@ -18,6 +22,7 @@ const { refreshWants } = require('../friends/wants');
 const { requireAdmin, friendCallLimiter } = require('../middleware/auth');
 const db = require('../db');
 const { isGame } = require('../utils/games');
+const { TransferError, respondError } = require('../utils/transferAssets');
 
 const router = express.Router();
 const { Refused } = people;
@@ -33,6 +38,8 @@ const route = (work) => async (req, res) => {
       const { message, status, code, params } = error;
       return res.status(status).json({ error: message, ...(code ? { code } : {}), ...(params ? { params } : {}) });
     }
+    // Recording a trade moves copies by the rules every deal has.
+    if (error instanceof TransferError) return respondError(res, error);
     console.error(`friends: ${req.method} ${req.path} failed:`, error);
     return res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
@@ -60,6 +67,7 @@ router.use((req, res, next) => {
 const settingsOf = (profile) => ({
   enabled: !!profile.enabled, name: profile.name, listed: !!profile.listed, games: profiles.gamesOf(profile),
   share_trades: !!profile.share_trades, ask_over: profile.ask_over, ask_currency: profile.ask_currency, carries: !!profile.carries,
+  opens: shelf.opensOf(profile),
 });
 
 async function overview(userId) {
@@ -104,6 +112,10 @@ function checkedSettings(body) {
   if (body.games !== undefined) {
     if (body.games !== null && (!Array.isArray(body.games) || !body.games.every(isGame))) throw new Refused('That is not a list of games.');
     changes.games = body.games && JSON.stringify([...new Set(body.games)]);
+  }
+  if (body.opens !== undefined) {
+    if (!Array.isArray(body.opens) || !body.opens.every(what => shelf.OPENS.includes(what))) throw new Refused('That is not something to open.');
+    changes.opens = JSON.stringify([...new Set(body.opens)]);
   }
   if (body.ask_over !== undefined) {
     const amount = body.ask_over === null ? null : Number(body.ask_over);
@@ -182,6 +194,11 @@ router.put('/people/:id', route(async (req) => {
 
 router.delete('/people/:id', route((req) => people.remove(req.user.id, idOf(req.params.id))));
 
+// Looking at what a friend has opened to friends, or at one's own the same way. In a query
+// string: { view: 'shelves' | 'cards' | 'box', of, q, game, sort, box, from }.
+router.get('/people/:id/shelf', route((req) => visit(req.user.id, idOf(req.params.id), req.query)));
+router.get('/shelf', route((req) => mine(req.user.id, req.query)));
+
 // --- The feed -------------------------------------------------------------------
 
 router.get('/feed', route(async (req) => {
@@ -203,6 +220,13 @@ router.post('/seen', route(async (req) => {
   await feed.markSeen(req.user.id, upTo && idOf(upTo), reactedTo && idOf(reactedTo));
   return summary(req.user.id);
 }));
+
+// Clearing: what this account posted, off its friends' feeds too, and what it was sent.
+router.delete('/posts', route((req) => composer.removeAll(req.user.id)));
+router.delete('/feed', route(async (req) => { await feed.clear(req.user.id); }));
+
+// A container, posted by hand.
+router.post('/shares', route((req) => share(req.user.id, idOf((req.body || {}).location_id), (req.body || {}).note)));
 
 const postGone = () => new Refused('That post is no longer there.', 404, 'friend_post_gone');
 
@@ -229,6 +253,23 @@ router.post('/posts/:id/report', route((req) => feed.report(req.user.id, idOf(re
 // The sitting still going on: post it now, or not at all.
 router.post('/draft/post', route(async (req) => { await composer.compose(req.user.id, { finish: true }); }));
 router.delete('/draft', route(async (req) => { await composer.discardSitting(req.user.id); }));
+
+// --- Trades ---------------------------------------------------------------------
+
+router.get('/trades', route((req) => trading.list(req.user.id, req.query.finished)));
+router.post('/trades', route(async (req) => {
+  const { friend, give, want, note, instead_of: insteadOf } = req.body || {};
+  await trading.offer(req.user.id, idOf(friend), { give, want, note, insteadOf: insteadOf ? idOf(insteadOf) : null });
+}));
+router.delete('/trades', route(async (req) => { await trading.clear(req.user.id); }));
+router.post('/trades/seen', route(async (req) => {
+  await trading.markSeen(req.user.id, idOf((req.body || {}).up_to));
+  return summary(req.user.id);
+}));
+router.post('/trades/:id/answer', route((req) => trading.answer(req.user.id, idOf(req.params.id), (req.body || {}).yes === true, (req.body || {}).note)));
+router.post('/trades/:id/cancel', route((req) => trading.cancel(req.user.id, idOf(req.params.id))));
+router.post('/trades/:id/complete', route((req) => trading.complete(req.user, idOf(req.params.id), (req.body || {}).move === true)));
+router.post('/trades/:id/report', route((req) => trading.report(req.user.id, idOf(req.params.id), cleanText((req.body || {}).reason, 500))));
 
 // --- For the admins -------------------------------------------------------------
 

@@ -10,6 +10,7 @@ const db = require('../db');
 const { backfill } = require('./delivery');
 const keys = require('./keys');
 const { changed } = require('./links');
+const trades = require('./trades');
 
 // Accounts with Friends on, so that recording history for everyone else costs nothing.
 const sharing = new Set();
@@ -61,6 +62,7 @@ async function meetAgain(userId) {
       WHERE mine.user_id = ? AND mine.local_user_id IS NULL AND mine.status = 'friends' AND theirs.status = 'friends'`,
     [ownKey, userId]
   );
+  const linkOf = (id) => db.get(`SELECT * FROM friend_links WHERE id = ?`, [id]);
   for (const { mine, theirs, known, other, log } of pairs) {
     if (epochOf(log) < epochOf(known)) continue;   // they moved away, and this is what they left behind
     for (const [link, there] of [[mine, other], [theirs, userId]]) {
@@ -70,7 +72,8 @@ async function meetAgain(userId) {
       );
       await db.run(`DELETE FROM friend_posts WHERE link_id = ?`, [link]);
     }
-    await backfill(await db.get(`SELECT * FROM friend_links WHERE id = ?`, [theirs]));
+    await trades.catchUp(await profileOf(userId), await linkOf(mine), await profileOf(other), await linkOf(theirs));
+    await backfill(await linkOf(theirs));
     changed(other);
   }
 }

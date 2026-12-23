@@ -20,8 +20,10 @@
 // numbers. A restored backup starts a new one, and everything is then read again from
 // the start, which is also what clears out posts the restored account no longer has.
 //
-// An item is a post, a post taken back ('gone'), or a reaction to one of the reader's
-// own posts. One of a kind this version does not know is passed over.
+// An item is a post, a post taken back ('gone'), a reaction to one of the reader's own
+// posts, or a trade between the two (friends/trades.js). One of a kind this version does not
+// know is passed over. A message can also ask to look at something and answer such a
+// question (`asks`, `shows`), which are not changes and have no number (friends/shelf.js).
 'use strict';
 
 const db = require('../db');
@@ -30,6 +32,7 @@ const { cleanAddress } = require('./address');
 const { deliverTo } = require('./delivery');
 const { randomId } = require('./keys');
 const { epochOf, isLogId, newLog } = require('./profile');
+const trades = require('./trades');
 const wants = require('./wants');
 
 const VERSION = 1;
@@ -40,6 +43,7 @@ const ITEMS_MAX = 192 * 1024;
 const MAIL_ITEMS_MAX = 64 * 1024;
 const MAX_POSTS = 60;
 const MAX_REACTIONS = 300;
+const MAX_TRADES = 60;
 const MAX_ITEMS = 500;
 const MAX_POSTS_KEPT = 500;   // per friend
 const CLOCK_SKEW_MS = 10 * 60 * 1000;
@@ -52,8 +56,8 @@ const whole = (raw) => {
 };
 
 // The account's changes after `since` that are this friend's to see, oldest first:
-// its posts, and its reactions to the friend's own. Two index ranges, and neither is
-// read when the account has done nothing since.
+// its posts, its reactions to the friend's own, and their trades. Three index ranges, and
+// none is read when the account has done nothing since.
 async function changesSince(profile, link, since, budget = ITEMS_MAX) {
   const nothing = { since, through: Math.max(profile.seq, since), more: false, items: [], newest: 0 };
   if (link.status !== 'friends') return { ...nothing, through: since };
@@ -68,24 +72,29 @@ async function changesSince(profile, link, since, budget = ITEMS_MAX) {
       WHERE r.link_id = ? AND r.seq > ? ORDER BY r.seq LIMIT ?`,
     [link.id, since, MAX_REACTIONS + 1]
   );
+  const deals = await db.all(
+    `SELECT * FROM friend_trades WHERE link_id = ? AND seq > ? ORDER BY seq LIMIT ?`,
+    [link.id, since, MAX_TRADES + 1]
+  );
   // A list that was cut short ends the message where it ends: what follows it in the
   // other one has to wait, or the reader would be told it has read past it.
-  const ends = [[posts, MAX_POSTS], [reactions, MAX_REACTIONS]]
+  const ends = [[posts, MAX_POSTS], [reactions, MAX_REACTIONS], [deals, MAX_TRADES]]
     .filter(([list, most]) => list.length > most).map(([list, most]) => list[most - 1].seq);
   const end = Math.min(...ends, Infinity);
-  const rows = [...posts, ...reactions].filter(row => row.seq <= end).sort((a, b) => a.seq - b.seq);
+  const rows = [...posts, ...reactions, ...deals].filter(row => row.seq <= end).sort((a, b) => a.seq - b.seq);
 
   const items = [];
   let size = 0;
   let through = since;
   for (const row of rows) {
-    const weight = 200 + (row.cards ? row.cards.length : 0);
+    const weight = 200 + [row.cards, row.give, row.want].reduce((n, json) => n + (json ? json.length : 0), 0);
     if (items.length && size + weight > budget) return { since, through, more: true, items, newest: through };
     size += weight;
     through = row.seq;
-    if (row.state === 'live') {
-      const { kind, count, distinct } = JSON.parse(row.head);
-      items.push({ k: 'post', id: row.post_id, at: row.at, kind, count, distinct, cards: JSON.parse(row.cards) });
+    if (row.trade_id) {
+      items.push(trades.itemOf(row));
+    } else if (row.state === 'live') {
+      items.push({ k: 'post', id: row.post_id, at: row.at, ...JSON.parse(row.head), cards: JSON.parse(row.cards) });
     } else if (row.state === 'gone') {
       if (since > 0) items.push({ k: 'gone', id: row.post_id });   // a new reader never had it
     } else {
@@ -120,7 +129,9 @@ async function applyItems(profile, link, items, now) {
   let posts = 0;
   for (const item of items.slice(0, MAX_ITEMS)) {
     if (!item || typeof item !== 'object') continue;
-    if (item.k === 'post') {
+    if (item.k === 'trade') {
+      await trades.apply(profile, link, item, now);
+    } else if (item.k === 'post') {
       const post = postOfFriend(item, now);
       if (!post) continue;
       if (match === undefined) match = await wants.matcherFor(profile.user_id);
@@ -248,5 +259,6 @@ async function apply(profile, linkId, message, { now = Date.now(), direct = true
 }
 
 module.exports = {
+  applyItems,
   VERSION, REACTIONS, ITEMS_MAX, MAIL_ITEMS_MAX, writtenAt, changesSince, build, parting, apply,
 };

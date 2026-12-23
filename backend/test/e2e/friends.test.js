@@ -126,7 +126,7 @@ async function main() {
   await until('Alice\'s post reaches Bob', async () => (await feedOf(bob)).includes('Alice: alice\'s card'));
   assert.strictEqual((await bob('GET', '/friends/summary')).unread, 1);
   const { posts: [post], newest } = await bob('GET', '/friends/feed');
-  assert.deepStrictEqual(await bob('POST', '/friends/seen', { up_to: newest }), { mode: 'on', on: true, unread: 0, requests: 0, held: 0, reactions: 0 });
+  assert.deepStrictEqual(await bob('POST', '/friends/seen', { up_to: newest }), { mode: 'on', on: true, unread: 0, requests: 0, held: 0, reactions: 0, trades: 0 });
   assert.strictEqual((await bob('GET', '/friends/feed')).newest, null, 'nothing left to mark');
   const opened = JSON.stringify(await bob('GET', `/friends/posts/${post.id}`));
   assert.ok(!opened.includes('77.77') && !opened.includes('private words'));
@@ -138,6 +138,37 @@ async function main() {
   assert.strictEqual((await alice('POST', '/friends/seen', { up_to: 0, reacted_to: read.newest_reaction })).reactions, 0);
   assert.deepStrictEqual((await alice('GET', '/friends/feed')).reacted, []);
   await alice('POST', '/friends/seen', { reacted_to: 'x' }, 404);
+
+  // --- A shared container, a look around, and a trade -------------------------------------
+  const { id: box } = await alice('POST', '/locations', { name: 'Pages', type: 'Binder' });
+  assert.strictEqual((await alice('POST', '/friends/shares', { location_id: box }, 400)).code, 'friend_box_empty');
+  assert.strictEqual((await bob('POST', '/friends/shares', { location_id: box }, 404)).code, 'container_not_found', 'only one\'s own');
+  const [copy] = await alice('GET', '/collection');
+  await alice('PUT', `/collection/${copy.entry_id}`, { location_id: box });
+  await alice('POST', '/friends/shares', { location_id: box, note: 'My first page' });
+  const alices = (await friendOf(bob, 'Alice')).id;
+  await bob('POST', `/friends/people/${alices}/call`);
+  const shared = await until('the shared container reaches Bob', async () => (await bob('GET', '/friends/feed')).posts.find(p => p.kind === 'shared'));
+  assert.deepStrictEqual([shared.box.name, shared.note], ['Pages', 'My first page']);
+  const shelf = (ask) => until(`Bob sees ${ask}`, async () => { const seen = await bob('GET', `/friends/people/${alices}/shelf?${ask}`); return !seen.waiting && seen; });
+  assert.strictEqual((await shelf(`view=box&box=${box}`)).cards[0].pos, 1000);
+  assert.deepStrictEqual(await shelf('view=cards&of=collection'), { refused: true, waiting: false }, 'the rest stays closed');
+  await alice('PUT', '/friends/profile', { opens: ['collection'] });
+  const { cards: [wanted] } = await shelf('view=cards&of=collection&sort=name');
+  assert.doesNotMatch(JSON.stringify(wanted), /77\.77|private words/);
+  await bob('POST', '/friends/trades', { friend: alices, want: [wanted], give: [], note: 'May I?' });
+  const asked = await until('the request reaches Alice', async () => (await alice('GET', '/friends/trades')).trades[0]);
+  assert.strictEqual((await alice('GET', '/friends/summary')).trades, 1);
+  assert.strictEqual((await alice('POST', '/friends/trades/seen', { up_to: asked.changed_at })).trades, 0);
+  await alice('POST', `/friends/trades/${asked.id}/answer`, { yes: true, note: 'You may' });
+  await bob('POST', `/friends/people/${alices}/call`);
+  const agreed = await until('and her answer reaches him', async () => (await bob('GET', '/friends/trades')).trades.find(t => t.state === 'accepted'));
+  assert.strictEqual(agreed.answer, 'You may');
+  await bob('POST', `/friends/trades/${agreed.id}/complete`, { move: true });
+  assert.ok((await bob('GET', '/collection')).some(c => c.name === 'alice\'s card'));
+  await bob('POST', '/friends/draft/post');   // the card he got is news of its own
+  await bob('DELETE', '/friends/trades');
+  assert.deepStrictEqual((await bob('GET', '/friends/trades')).trades, []);
 
   // --- The phone, and posts between two who cannot call each other ---------------------
   await alice('PUT', '/friends/profile', { carries: true });

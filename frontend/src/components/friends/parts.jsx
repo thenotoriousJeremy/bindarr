@@ -40,12 +40,13 @@ export function Avatar({ name }) {
   );
 }
 
-// "Alex added 43 cards", the names in it in bold.
-export function Sentence({ post }) {
+// "Alex added 43 cards", the names in it in bold. `onName` makes the person's name a button.
+export function Sentence({ post, onName }) {
   const { t } = useT();
   const { key, card } = sentenceOf(post);
   return fillParts(t(key, { count: post.count }), {
-    name: <strong key="name">{post.name}</strong>,
+    name: onName ? <button key="name" type="button" className="friend-name" onClick={onName}>{post.name}</button> : <strong key="name">{post.name}</strong>,
+    box: post.box && <strong key="box">{post.box.name}</strong>,
     card: card && <span key="card"><strong>{cardName(card)}</strong>{post.count > 1 && ` ×${post.count}`}</span>,
   });
 }

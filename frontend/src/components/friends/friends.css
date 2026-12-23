@@ -341,3 +341,77 @@ button.friend-cards-box:hover .friend-cards-all { text-decoration: underline; }
   .friend-cards:not(.is-one) .friend-card:nth-child(n + 5) { display: none; }
   .friend-panel { padding: 1.1rem; }
 }
+
+/* --- A friend's page, their cards, and trades --- */
+
+.friend-name {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--text-strong);
+  text-align: left;
+  cursor: pointer;
+}
+.friend-name:hover { text-decoration: underline; }
+.friend-name:focus-visible,
+.friends-page .friend-page-head :focus-visible,
+.friend-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.friends-page .sub-nav-tab svg { flex-shrink: 0; }
+
+.friend-page-head { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+.friend-page-head h2 { flex: 1 1 6rem; min-width: 0; margin: 0; font-size: 1.25rem; color: var(--text-strong); overflow-wrap: anywhere; }
+.friend-page-head .btn:not(.btn-icon-only) { padding: 0.55rem 0.95rem; font-size: 0.88rem; }
+
+.friend-inline > .select-control { flex: 0 1 auto; padding: 0.55rem 0.8rem; }
+.friend-inline > h3 { margin: 0; font-size: 1.05rem; color: var(--text-strong); overflow-wrap: anywhere; }
+
+button.friend-row { width: 100%; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+button.friend-row:hover { background: var(--surface-2); }
+button.friend-row .friend-row-who > span { display: block; }
+
+.friend-post-note { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.friend-box { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+.friend-for-trade { color: var(--accent-green); font-weight: 600; }
+
+.friend-pick {
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  cursor: pointer;
+}
+.friend-pick[aria-pressed="true"] { background: var(--accent-red); color: var(--text-on-accent); }
+.friend-dialog-card.is-picked .friend-card { box-shadow: 0 0 0 3px var(--accent-red); }
+/* What to do with the chosen cards stays in reach under a long list. */
+.friend-dialog-foot { position: sticky; bottom: -1px; padding: 0.6rem 0; background: var(--bg-secondary); }
+
+.friend-picked { position: sticky; bottom: 1rem; z-index: 5; justify-content: center; }
+
+.friend-trade-form { display: flex; flex-direction: column; gap: 1.1rem; }
+.friend-trade-lines { display: flex; flex-direction: column; gap: 0.5rem; margin: 0; padding: 0; list-style: none; font-size: 0.9rem; }
+.friend-trade-lines li { display: flex; align-items: center; gap: 0.7rem; }
+.friend-trade-lines li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.friend-trade-lines .friend-card { flex-shrink: 0; width: 44px; }
+.friend-trade-lines .input-control { flex-shrink: 0; width: 4.5rem; padding: 0.4rem 0.5rem; }
+
+.friend-trades { display: flex; flex-direction: column; gap: 0.75rem; }
+.friend-trade-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.friend-trade-sides h4 { margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--text-secondary); }
+.friend-trade blockquote { margin: 0; padding-left: 0.7rem; border-left: 3px solid var(--border-glass-hover); white-space: pre-wrap; }
+
+@media (max-width: 600px) {
+  .friend-trade-sides { grid-template-columns: 1fr; }
+  /* Above the tab bar. */
+  .friend-picked { bottom: calc(5rem + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px))); }
+  .friend-filters { flex-wrap: wrap; }
+}

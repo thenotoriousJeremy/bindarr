@@ -200,7 +200,7 @@ async function leftInADeal(userId, ids) {
 // `forGood` is for when its owner deleted the post itself.
 async function takeBack(profile, post, { forGood = false } = {}) {
   await db.run(
-    `UPDATE friend_posts SET state = 'gone', seq = ?, head = NULL, cards = NULL WHERE id = ?`,
+    `UPDATE friend_posts SET state = 'gone', seq = ?, box = NULL, head = NULL, cards = NULL WHERE id = ?`,
     [await nextSeq(profile.user_id), post]
   );
   await withdraw(post);
@@ -401,6 +401,19 @@ async function waiting(userId) {
   return out;
 }
 
+// Everything the account has posted or was about to (friends/feed.js has the other half,
+// what it was sent).
+async function removeAll(userId) {
+  await compose(userId);
+  await db.withTransaction(async () => {
+    const profile = await profileOf(userId);
+    const posts = await db.all(`SELECT id FROM friend_posts WHERE user_id = ? AND link_id IS NULL AND state = 'live'`, [userId]);
+    for (const { id } of posts) await takeBack(profile, id, { forGood: true });
+    await db.run(`DELETE FROM friend_posts WHERE user_id = ? AND state IN ('open', 'held')`, [userId]);
+  });
+  announce(userId);
+}
+
 // --- When it runs -------------------------------------------------------------
 // One timer, for whichever account is due first. None while nobody is.
 
@@ -463,5 +476,6 @@ function stop() {
 }
 
 module.exports = {
-  GAP_MS, SITTING_MAX_MS, compose, waiting, discardSitting, approve, remove, noticed, start, stop,
+  GAP_MS, SITTING_MAX_MS, compose, waiting, discardSitting, approve, remove, removeAll, takeBack, noticed, start, stop,
+  tell: (userId) => announce(userId),   // friends have something new to read
 };

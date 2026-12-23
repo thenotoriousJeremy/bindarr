@@ -1,9 +1,12 @@
-// What a post says about a card, and the only things it ever says.
+// What a post says about a card, and the only things it ever says. Also what a friend who
+// may look at a collection is shown of one (friends/shelf.js), and what a trade names
+// (friends/trades.js): the same, with the copy's condition and whether it is for trade.
 //
 // A post is built field by field from the list below, never by copying a row or a
 // history event and taking things out: a column added to `collection` next year is
-// then private until somebody adds it here. What a copy cost, where it is kept, its
-// notes, its cert number and what it is worth are not on the list.
+// then private until somebody adds it here. What a copy cost, its notes, its cert number
+// and what it is worth are not on the list. Where it is kept is only said of a container
+// its owner shows (cleanBox).
 //
 // The same list is what a friend's post is read through. Whatever arrives came from
 // software somebody else runs, so each field is checked and clamped, unknown ones are
@@ -14,7 +17,7 @@
 
 const { IMAGE_HOSTS } = require('../utils/imageHosts');
 const { isGame } = require('../utils/games');
-const { PRINTINGS } = require('../../../shared/copyAttributes.mjs');
+const { CONDITIONS, PRINTINGS } = require('../../../shared/copyAttributes.mjs');
 
 const DAY = 24 * 60 * 60 * 1000;
 const KEEP_MS = 90 * DAY;     // how long a post stays, here and on friends' servers
@@ -26,6 +29,10 @@ const MAX_CARDS = 250;        // different cards in one post
 const MAX_BYTES = 100 * 1024;
 const MAX_NAME = 40;
 const KINDS = ['added', 'opened', 'received'];
+const SHARED = 'shared';      // a container, posted by hand (friends/share.js)
+const MAX_NOTE = 500;
+const MAX_PAGES = 150;        // of a container
+const BOX_TYPES = ['Binder', 'Toploader Binder', 'Box', 'Toploader Box', 'Graded Slab Box', 'Display Shelf / Stand', 'Deck Box', 'Tin / Case', 'Other'];
 const POST_ID = /^[A-Za-z0-9_-]{10,40}$/;
 
 // One line of plain text: no control characters, nothing that reverses or hides the
@@ -90,19 +97,55 @@ const cardOfFriend = (raw) => (raw && typeof raw === 'object'
   ? card({ ...raw, setId: raw.set_id })
   : null);
 
+// A card with what tells its owner's copies of it apart, for somebody who may ask for one.
+// Always said, Near Mint too: a card without it is one whose condition nobody mentioned.
+// `place`: and where in the container it is, by page and position (storage's own numbers).
+function shelved(made, { condition, trade, page, position }, place) {
+  if (!made) return null;
+  return {
+    ...made,
+    ...(CONDITIONS.includes(condition) ? { condition } : {}),
+    ...(trade ? { trade: true } : {}),
+    ...(place ? { p: count(page, 0, 1e6), pos: Math.min(Math.max(numberIn(position) || 0, 0), 1e9) } : {}),
+  };
+}
+const shelfCard = (row, { place = false } = {}) => shelved(cardOfCopy(row), { ...row, trade: row.is_trade }, place);
+const shelfCardOfFriend = (raw, { place = false } = {}) => (raw && typeof raw === 'object'
+  ? shelved(cardOfFriend(raw), { condition: raw.condition, trade: raw.trade === true, page: raw.p, position: raw.pos }, place)
+  : null);
+
+// A container: its name, what kind it is and how its pages are laid out. `id` is its
+// owner's number for it, to ask for it by; it says nothing here. null when it is none.
+function cleanBox(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const name = cleanText(raw.name, 80);
+  if (!name) return null;
+  const pages = (Array.isArray(raw.pages) ? raw.pages.slice(0, MAX_PAGES) : []).filter(page => page && typeof page === 'object').map((page) => {
+    const label = cleanText(page.label, 30);
+    return { i: count(page.i, 0, 1e6), capacity: count(page.capacity, 1, 5000), ...(label ? { label } : {}) };
+  });
+  const id = count(raw.id, 0, Number.MAX_SAFE_INTEGER);
+  const columns = count(raw.columns, 0, 12);
+  return {
+    ...(id ? { id } : {}), name, type: BOX_TYPES.includes(raw.type) ? raw.type : 'Other',
+    ...(columns ? { columns } : {}), ...(raw.stacking === true ? { stacking: true } : {}), pages,
+  };
+}
 const qtyOf = (c) => c.qty || 1;
 // Copies that read the same are one card of a post, with a count.
 const keyOf = (c) => [c.id, c.printing || '', c.language || '', c.grade || ''].join('|');
+const cleanNote = (raw) => cleanText(raw, MAX_NOTE);
 
 const utf8 = new TextEncoder();
 const bytesOf = (value) => utf8.encode(JSON.stringify(value)).length;
-function fitting(cards) {
-  const list = cards.slice(0, MAX_CARDS);
-  if (bytesOf(list) <= MAX_BYTES) return list;
+// As many of these cards, from the first on, as fit in so many bytes.
+function within(list, bytes) {
+  if (bytesOf(list) <= bytes) return list;
   let size = 2;
-  const end = list.findIndex((c) => { size += bytesOf(c) + 1; return size > MAX_BYTES; });
+  const end = list.findIndex((c) => { size += bytesOf(c) + 1; return size > bytes; });
   return list.slice(0, end);
 }
+const fitting = (cards) => within(cards.slice(0, MAX_CARDS), MAX_BYTES);
 
 // { head, cards } for a list of cards already in the order to show them in.
 function content(kind, cards, count = cards.reduce((n, c) => n + qtyOf(c), 0), distinct = cards.length) {
@@ -111,6 +154,13 @@ function content(kind, cards, count = cards.reduce((n, c) => n + qtyOf(c), 0), d
     cards: fitting(cards),
   };
 }
+
+// { head, cards } for a container. Its `cards` are one for each place in it, so `distinct`
+// is how many places it has, and the best few come first as in any post.
+const boxContent = (box, note, cards, copies, places) => ({
+  head: { kind: SHARED, count: copies, distinct: places, cards: cards.slice(0, HEAD_CARDS), box, ...(note ? { note } : {}) },
+  cards,
+});
 
 const count = (raw, least, most) => {
   const n = Math.trunc(numberIn(raw));
@@ -124,16 +174,18 @@ function postOfFriend(item, now = Date.now()) {
   if (!item || !isPostId(item.id)) return null;
   const at = Math.min(Math.trunc(numberIn(item.at)), now);
   if (!Number.isFinite(at) || at < now - KEEP_MS) return null;
-  const cards = (Array.isArray(item.cards) ? item.cards.slice(0, MAX_CARDS) : []).map(cardOfFriend).filter(Boolean);
+  const box = item.kind === SHARED ? cleanBox(item.box) : null;
+  if (item.kind === SHARED && !box) return null;
+  const read = box ? (raw) => shelfCardOfFriend(raw, { place: true }) : cardOfFriend;
+  const cards = (Array.isArray(item.cards) ? item.cards.slice(0, MAX_CARDS) : []).map(read).filter(Boolean);
   if (!cards.length) return null;
-  const copies = cards.reduce((n, c) => n + qtyOf(c), 0);
-  return {
-    postId: item.id, at,
-    ...content(item.kind, cards, count(item.count, copies, 99999), count(item.distinct, cards.length, 99999)),
-  };
+  const copies = count(item.count, cards.reduce((n, c) => n + qtyOf(c), 0), 99999);
+  const distinct = count(item.distinct, cards.length, 99999);
+  return { postId: item.id, at, ...(box ? boxContent(box, cleanNote(item.note), fitting(cards), copies, distinct) : content(item.kind, cards, copies, distinct)) };
 }
 
 module.exports = {
-  KEEP_MS, HEAD_CARDS, MAX_CARDS, MAX_NAME,
-  cleanText, cleanName, cleanImage, numberIn, isPostId, cardOfCopy, cardOfFriend, qtyOf, keyOf, content, postOfFriend,
+  KEEP_MS, HEAD_CARDS, MAX_CARDS, MAX_NAME, SHARED,
+  cleanText, cleanName, cleanNote, cleanImage, cleanBox, count, numberIn, isPostId, cardOfCopy, cardOfFriend, shelfCard, shelfCardOfFriend,
+  qtyOf, keyOf, within, fitting, content, boxContent, postOfFriend,
 };

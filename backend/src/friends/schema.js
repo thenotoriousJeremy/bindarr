@@ -19,6 +19,8 @@ const STATEMENTS = [
   //                 every card, NULL about none
   //   games         JSON list of the games to post; NULL is every game
   //   carries       holds friends' sealed posts for each other (friends/mail.js)
+  //   opens         JSON list of what friends may look at (friends/shelf.js OPENS); NULL is
+  //                 nothing, which is how it starts
   //   wants_version which state of the wishlist `friend_inbox.wants` was worked out for
   `CREATE TABLE IF NOT EXISTS friend_profiles (
     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -35,6 +37,7 @@ const STATEMENTS = [
     ask_over REAL,
     ask_currency TEXT NOT NULL DEFAULT 'USD',
     carries INTEGER NOT NULL DEFAULT 0,
+    opens TEXT,
     wants_version TEXT,
     created_at INTEGER NOT NULL
   )`,
@@ -101,6 +104,8 @@ const STATEMENTS = [
   //          live   posted
   //          gone   taken back; kept so friends who have it are told
   //   head   what the feed shows (counts, the best few cards), as JSON
+  //   box    the container (locations.id) the account's own post shows (friends/share.js).
+  //          No foreign key: the post stays when the container goes
   //   cards  every card of it, as JSON. Last, so a feed page never reads it.
   `CREATE TABLE IF NOT EXISTS friend_posts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -112,9 +117,11 @@ const STATEMENTS = [
     stale INTEGER NOT NULL DEFAULT 0,
     opened_at INTEGER,
     at INTEGER NOT NULL,
+    box INTEGER,
     head TEXT,
     cards TEXT
   )`,
+  `CREATE INDEX IF NOT EXISTS idx_friend_posts_box ON friend_posts(user_id, box) WHERE box IS NOT NULL`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_friend_posts_own ON friend_posts(user_id, post_id) WHERE link_id IS NULL`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_friend_posts_received ON friend_posts(link_id, post_id) WHERE link_id IS NOT NULL`,
   // What a friend has not read yet: the exchange's only query over posts.
@@ -178,6 +185,40 @@ const STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_friend_reactions_log ON friend_reactions(link_id, seq) WHERE link_id IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS idx_friend_reactions_user ON friend_reactions(user_id) WHERE user_id IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS idx_friend_reactions_news ON friend_reactions(news_for, at) WHERE news_for IS NOT NULL`,
+
+  // Trade requests, each side's own row for the same trade (friends/trades.js).
+  //   trade_id    the same on both sides
+  //   mine        this account made the request
+  //   state       open, accepted, declined or cancelled, as far as this side knows
+  //   give, want  the cards this account gives and gets, as JSON
+  //   note        from whoever asked, `answer` from whoever was asked
+  //   done        this side has recorded the cards as swapped; `their_done`, the other
+  //   seq         our last word on it, for a friend elsewhere: its place in our changes
+  //   news        something the other side did that this one has not seen yet
+  //   hidden      cleared from the list by its owner
+  `CREATE TABLE IF NOT EXISTS friend_trades (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    link_id INTEGER NOT NULL REFERENCES friend_links(id) ON DELETE CASCADE,
+    trade_id TEXT NOT NULL,
+    mine INTEGER NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('open', 'accepted', 'declined', 'cancelled')),
+    seq INTEGER,
+    done INTEGER NOT NULL DEFAULT 0,
+    their_done INTEGER NOT NULL DEFAULT 0,
+    news INTEGER NOT NULL DEFAULT 0,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    at INTEGER NOT NULL,
+    changed_at INTEGER NOT NULL,
+    note TEXT,
+    answer TEXT,
+    give TEXT NOT NULL,
+    want TEXT NOT NULL,
+    UNIQUE (link_id, trade_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_friend_trades_user ON friend_trades(user_id, changed_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_friend_trades_log ON friend_trades(link_id, seq) WHERE seq IS NOT NULL`,
+  `CREATE INDEX IF NOT EXISTS idx_friend_trades_news ON friend_trades(user_id) WHERE news = 1`,
 
   // Sealed posts this account holds for two of its friends who cannot reach each
   // other: one slot per pair, each new one replacing the last. Unreadable here.

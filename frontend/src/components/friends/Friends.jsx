@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react';
-import { Newspaper, SlidersHorizontal, UserPlus, Users } from 'lucide-react';
+import { ArrowLeftRight, Newspaper, SlidersHorizontal, UserPlus, Users } from 'lucide-react';
 import { useApi } from '../../utils/useApi';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
@@ -11,28 +11,33 @@ import { takeCode } from '../../utils/friendsView';
 import AddFriendDialog from './AddFriendDialog';
 import Feed from './Feed';
 import FriendList from './FriendList';
+import FriendPage from './FriendPage';
 import FriendSettings from './FriendSettings';
 import FriendsIntro from './FriendsIntro';
+import TradeDialog from './TradeDialog';
+import Trades from './Trades';
 import './friends.css';
 
-// The Friends page: what friends added to their collections, who they are, and what one
-// shares oneself. How it works underneath is in docs/friends.md.
+// The Friends page: what friends added to their collections, trades with them, who they are,
+// and what one shares oneself. A friend's name opens a page of their own (FriendPage.jsx). How it works underneath is in docs/friends.md.
 //
-// One overview (GET /api/friends) feeds all three views, and the feed asks for its posts
-// itself (useFeed.js). They are read again when there is news (utils/friendsStatus.js) and
+// One overview (GET /api/friends) feeds all of it, and the feed, the trades and a friend's
+// page ask for the rest themselves. They are read again when there is news (utils/friendsStatus.js) and
 // after anything done here.
-const VIEWS = [['feed', Newspaper], ['people', Users], ['settings', SlidersHorizontal]];
+const VIEWS = [['feed', Newspaper], ['trades', ArrowLeftRight], ['people', Users], ['settings', SlidersHorizontal]];
 
 // Somebody just asked or called has answered within seconds, or cannot be reached. The
 // server does not wait for that, so the page looks again a few times (seconds apart).
 const LOOK_AGAIN = [1.5, 1.5, 2, 3, 4, 5];
 
-function Friends({ active = true, user, showToast }) {
+function Friends({ active = true, user, onUpdate, showToast }) {
   const { t } = useT();
-  const { news, unread, held, requests, reactions } = useFriendsStatus();
+  const { news, unread, held, requests, reactions, trades } = useFriendsStatus();
   const { data, error, refetch, mutate } = useApi('/api/friends', undefined, { enabled: active, deps: [news] });
   const [view, setView] = useState('feed');
   const [who, setWho] = useState('');         // whose posts the feed shows
+  const [visiting, setVisiting] = useState(null);   // { friend, tab, box } of the friend whose page is open
+  const [trading, setTrading] = useState(null);     // what TradeDialog is open with
   const [adding, setAdding] = useState(false);
   const [code, setCode] = useState(null);     // a friend code that came in a link
   const [looking, setLooking] = useState(null);   // { id, asked, last, step } of a friend to look at again
@@ -128,16 +133,23 @@ function Friends({ active = true, user, showToast }) {
     else if (friend.address) setLooking({ id: friend.id, asked: true, last: 0, step: 0 });
     refetch();
   };
-  const seePosts = (friend) => { setWho(friend.id); setView('feed'); };
+  const friendOf = (id) => data.friends.find(friend => friend.id === id && friend.status === 'friends');
+  const visited = visiting && friendOf(visiting.friend);
+  const visit = (where) => { if (friendOf(where.friend)) setVisiting(where); };
+  const trade = (friend, want) => setTrading({ friend, want });
+  // Their request the other way round, to change and send back.
+  const counter = ({ id, friend, name, want, give }) => setTrading({ friend: { id: friend, name }, want, give, insteadOf: id });
+  const show = (key) => { setView(key); setVisiting(null); };
+  const feed = { data, act, onBlock: block, onAdd: () => setAdding(true), onVisit: visit, onTrade: trade };
   // How much is waiting in a view that is not open.
-  const waiting = { feed: view === 'feed' ? 0 : unread + held + reactions, people: requests, settings: 0 };
+  const waiting = { feed: view === 'feed' ? 0 : unread + held + reactions, trades: view === 'trades' ? 0 : trades, people: requests, settings: 0 };
 
   return (
     <div className="friends-page">
       <div className="friends-bar">
         <div className="sub-nav-tabs" role="group" aria-label={t('nav.friends')}>
           {VIEWS.map(([key, Icon]) => (
-            <button key={key} type="button" aria-pressed={view === key} className={`sub-nav-tab${view === key ? ' active' : ''}`} onClick={() => setView(key)}>
+            <button key={key} type="button" aria-pressed={!visited && view === key} className={`sub-nav-tab${!visited && view === key ? ' active' : ''}`} onClick={() => show(key)}>
               <Icon size={18} aria-hidden="true" />
               <span>{t(`friends.view.${key}`)}</span>
               {waiting[key] > 0 && <span className="tab-count-badge has-unsorted">{waiting[key]}</span>}
@@ -161,16 +173,30 @@ function Friends({ active = true, user, showToast }) {
         </div>
       )}
 
-      {view === 'feed' && (
-        <Feed data={data} active={active} who={who} onWho={setWho} act={act} onBlock={block} onAdd={() => setAdding(true)} showToast={showToast} />
+      {visited && (
+        <FriendPage
+          key={`${visiting.friend} ${visiting.box || ''}`} friend={visited} start={visiting} active={active} feed={feed}
+          onClose={() => setVisiting(null)} onTrade={trade} showToast={showToast}
+        />
       )}
-      {view === 'people' && (
+      {!visited && view === 'feed' && <Feed {...feed} active={active} who={who} onWho={setWho} showToast={showToast} />}
+      {!visited && view === 'trades' && (
+        <Trades active={active} act={act} onBlock={block} onVisit={visit} onCounter={counter} onUpdate={onUpdate} showToast={showToast} />
+      )}
+      {!visited && view === 'people' && (
         <FriendList
-          data={data} active={active} refetch={refetch} act={act} onBlock={block} onSeePosts={seePosts} onAdd={() => setAdding(true)}
+          data={data} active={active} refetch={refetch} act={act} onBlock={block} onVisit={visit} onTrade={trade} onAdd={() => setAdding(true)}
           onCalled={(friend) => setLooking({ id: friend.id, asked: false, last: friend.last || 0, step: 0 })}
         />
       )}
-      {view === 'settings' && <FriendSettings data={data} onSave={save} showToast={showToast} />}
+      {!visited && view === 'settings' && <FriendSettings data={data} onSave={save} act={act} showToast={showToast} />}
+
+      {trading && (
+        <TradeDialog
+          {...trading} onClose={() => setTrading(null)} showToast={showToast}
+          onSent={() => { setTrading(null); show('trades'); refetch(); }}
+        />
+      )}
 
       {(adding || code) && <AddFriendDialog data={data} code={code} onAdded={added} onClose={closeAdd} onMade={refetch} showToast={showToast} />}
     </div>
