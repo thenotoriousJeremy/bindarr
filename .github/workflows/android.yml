@@ -6,9 +6,7 @@ name: Android build
 # (mobile-release.yml), so a Capacitor bump could merge after nothing but the web
 # build. The setup follows mobile-release.yml's android job; no signing, no store.
 #
-# iOS has no counterpart: it needs a macOS runner and Xcode, and the native
-# detector's Swift package (native-detector/Package.swift) resolves onnxruntime
-# without a committed Package.resolved, which only Xcode can generate.
+# ios.yml is the counterpart for iOS.
 on:
   pull_request:
     paths:

@@ -1,0 +1,96 @@
+name: iOS build
+
+# Builds the iPhone app for the simulator, starts it and opens the demo, on every
+# pull request that touches the native project, the app's own Capacitor plugin, the
+# frontend's packages or the Capacitor config. A build alone is not enough: with the
+# iOS 27 SDK an app that is not set up with scenes compiles and then does not start.
+# No signing, no store. android.yml is the counterpart for Android.
+on:
+  pull_request:
+    paths:
+      - 'frontend/ios/**'
+      - 'frontend/native-detector/**'
+      - 'frontend/package.json'
+      - 'frontend/package-lock.json'
+      - 'frontend/capacitor.config.json'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
+jobs:
+  simulator:
+    name: iOS app starts
+    # The same machine and Xcode as mobile-release.yml's ios job.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build web + sync Capacitor
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npx cap sync ios
+
+      # Only in this build: presses "Try the demo" and says so in the app's log.
+      - name: Have the app open its demo
+        working-directory: frontend
+        run: |
+          cp scripts/ios-smoke.js ios/App/App/public/ios-smoke.js
+          sed -i '' 's|</body>|<script src="/ios-smoke.js"></script></body>|' ios/App/App/public/index.html
+          grep -q ios-smoke.js ios/App/App/public/index.html
+
+      - name: Build for the simulator
+        working-directory: frontend/ios/App
+        run: |
+          xcodebuild -version
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO -quiet build
+
+      - name: Start it and open the demo
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']
+          print([x['udid'] for r in sorted(d) if 'iOS-27' in r for x in d[r] if x['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl launch --console-pty "$UDID" com.bindarr.app > "$RUNNER_TEMP/app.log" 2>&1 &
+          for i in $(seq 60); do
+            grep -q 'ios-smoke: demo open' "$RUNNER_TEMP/app.log" && break
+            sleep 5
+          done
+          sleep 10
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/app.png" || true
+          grep -q 'ios-smoke: demo open' "$RUNNER_TEMP/app.log" || {
+            echo "::error::The app did not start and open its demo."
+            tail -80 "$RUNNER_TEMP/app.log"; exit 1
+          }
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-simulator
+          path: |
+            ${{ runner.temp }}/app.png
+            ${{ runner.temp }}/app.log
+          if-no-files-found: ignore
+          retention-days: 7

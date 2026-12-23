@@ -6,6 +6,8 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-23
+
 ### Added
 - **A profile picture.** Add one on your profile or in the feed's settings, and friends see it next to your name, on other servers and phones too.
 - **A page for everybody on the feed.** Press any name or picture: a friend's, Jeremy's or your own, which has your posts.
@@ -13,6 +15,9 @@ release also carries fuller notes on its
 
 ### Changed
 - **Follow Jeremy is offered once**, in the setup wizard or on the feed while you have no friends, and not again.
+
+### For developers
+- The iPhone app is built with Xcode 27 and the iOS 27 SDK, which Apple requires from April 2027, and starts the way that SDK needs (`SceneDelegate.swift`). Pull requests that touch native code start it in a simulator (`ios.yml`).
 
 ## [2.0.0] - 2026-12-23
 

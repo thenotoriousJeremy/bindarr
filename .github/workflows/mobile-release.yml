@@ -141,7 +141,9 @@ jobs:
   ios:
     needs: tests
     if: ${{ !cancelled() && (needs.tests.result == 'success' || needs.tests.result == 'skipped') }}
-    runs-on: macos-latest
+    # Apple takes only builds made with the iOS 27 SDK from April 2027. macos-latest
+    # still has Xcode 26; ios.yml starts the app built the same way.
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
