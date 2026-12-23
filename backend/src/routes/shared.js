@@ -278,7 +278,7 @@ router.get('/:share_token', route('Failed to retrieve shared collection', async 
     rarityCounts[rarity] = (rarityCounts[rarity] || 0) + qty;
 
     if (!setCounts[row.set_id]) {
-      setCounts[row.set_id] = { name: row.set_name, count: 0, value: 0 };
+      setCounts[row.set_id] = { name: row.set_name, game: row.game, count: 0, value: 0 };
     }
     setCounts[row.set_id].count += qty;
     setCounts[row.set_id].value += qty * price;
@@ -300,6 +300,7 @@ router.get('/:share_token', route('Failed to retrieve shared collection', async 
       sets: Object.keys(setCounts).map(id => ({
         id,
         name: setCounts[id].name,
+        game: setCounts[id].game,
         count: setCounts[id].count,
         value: parseFloat(setCounts[id].value.toFixed(2))
       })).sort((a, b) => b.value - a.value).slice(0, 8)

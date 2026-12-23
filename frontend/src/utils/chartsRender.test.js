@@ -30,6 +30,7 @@ test('bars and donuts list every value', async () => {
   const shared = await draw('SharedCharts', 'SharedSetBars', { data: [{ name: 'Fossil', value: 5 }] });
   focusable(shared);
   assert.match(shared, /Fossil: \$5\.00/);
+  assert.match(await draw('SharedCharts', 'SharedSetBars', { data: [{ id: 'mh3', game: 'mtg', name: 'Modern Horizons 3', value: 5 }] }), /Modern Horizons 3: \$5\.00/);
   const donut = await draw('SharedCharts', 'SharedDonut', { data: [{ name: 'Fire', value: 3, color: 'red' }], colorKey: 'color' });
   focusable(donut);
   assert.match(donut, /Fire: 3/);
