@@ -15,7 +15,7 @@ import { useT } from '../../utils/i18n';
 // A set's symbol, or its code where it has none or that does not load.
 function SetSymbol({ set }) {
   const [failed, setFailed] = useState(false);
-  return <span className="sets-picture sets-symbol">{set.symbol && !failed ? <img src={set.symbol} alt="" loading="lazy" onError={() => setFailed(true)} /> : set.code.slice(0, 4)}</span>;
+  return <span className="sets-picture sets-symbol">{set.symbol && !failed ? <img src={set.symbol} alt="" loading="lazy" onError={() => setFailed(true)} /> : (set.code || set.name || '').slice(0, 4)}</span>;
 }
 
 const FIRST = 60;
