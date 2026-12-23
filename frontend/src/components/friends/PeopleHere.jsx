@@ -15,7 +15,7 @@ export default function PeopleHere({ friends, onAdded, showToast }) {
   const known = friends.map(friend => friend.id).join();
   const { data: people, refetch } = useApi('/api/friends/directory', undefined, { enabled: !isDeviceMode(), deps: [known] });
   if (!people) return null;
-  // Somebody new to it finds nobody, and would not know why.
+  // Everybody else turned it off, or an admin did for all of them: say so to somebody new.
   if (!people.length) return friends.some(friend => friend.here) ? null : <p className="friend-hint">{t('friends.nobodyHere')}</p>;
 
   const add = async (person) => {

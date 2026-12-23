@@ -45,6 +45,10 @@ let timer = null;
 let running = false;
 let queue = Promise.resolve();
 
+// A container is shown as it was posted. Its number is of no use here: there is nobody to
+// ask for how it is now.
+const withoutNumber = (post) => (post.kind === SHARED && post.box ? { ...post, box: { ...post.box, id: undefined } } : post);
+
 // The file as it is now. One that is not there has nothing in it yet.
 async function read() {
   if (file && Date.now() - file.at < FRESH_MS) return file;
@@ -60,7 +64,7 @@ async function read() {
   const posts = response.status === 200 && response.data && response.data.v === 1 ? response.data.posts : null;
   if (!Array.isArray(posts)) throw new Error(`the followed feed answered ${response.status}`);
   file = {
-    posts: posts.filter(post => post && typeof post === 'object' && post.kind !== SHARED).slice(-MAX_POSTS),
+    posts: posts.filter(post => post && typeof post === 'object').slice(-MAX_POSTS).map(withoutNumber),
     version: keys.hash(JSON.stringify(posts)), etag: (response.headers && response.headers.etag) || null, at: Date.now(),
   };
   return file;
@@ -156,4 +160,4 @@ function stop() {
   problem = false;
 }
 
-module.exports = { KEY, available, state, follow, unfollow, check, restoreFollow, start, stop };
+module.exports = { KEY, MAX_BYTES, available, state, follow, unfollow, check, restoreFollow, start, stop };

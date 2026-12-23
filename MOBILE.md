@@ -208,6 +208,17 @@ afterwards; the next export clears anything an interrupted one left.
 Switching back: Settings → This Device → **Connect to a server instead**. The
 on-device collection stays where it is; choosing **This device** again reopens it.
 
+### The demo
+
+**Try the demo** on the sign-in screen is device mode over a database of its own
+(`bindarr-demo`), filled with sample cards on first start
+(`backend/src/embedded/demo`: `cards.json` holds real `card_cache` rows, `index.js`
+the rest). A page load opens one database, so going between the demo and the real
+collection loads the page again (`device/runtime.js` `needsReload`). Leaving deletes
+the demo's file; one that could not be deleted goes when the next demo opens. It is
+also how the stores' reviewers see the app: the texts for them are in
+[docs/store/app-review.md](docs/store/app-review.md).
+
 ### Trying device mode in a browser
 
 ```bash
@@ -264,6 +275,9 @@ attached to the GitHub Release.
 
 On a manual **`workflow_dispatch`** it only builds and uploads workflow artifacts
 — it never touches a store. Use dispatch to test builds.
+
+Both stores review builds. What to tell them, and how a reviewer gets into the app
+without a server, is in [docs/store/app-review.md](docs/store/app-review.md).
 
 Version name comes from the tag (`v1.4.0` -> `1.4.0`); the build/version code is
 the workflow run number (monotonic, satisfies both stores' "must increase" rule).

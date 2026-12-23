@@ -1,20 +1,25 @@
 import { useEffect, useRef } from 'react';
 import { currentPath, initialTab, navigate } from './router';
 import { routePath } from './routes';
-import { hiddenTabs } from './navTabs';
+import { hiddenTabs, isOpening } from './navTabs';
 import { friendsStatus } from './friendsStatus';
 
 // Where the app opens: on the friends feed for an account with Friends on, unless its tab
 // is turned off, and on Home for the others. Only when it is opened or signed in to, at no
-// address in particular: a link leads where it says, reloading Home stays on Home, and so
-// does pressing it.
+// address in particular: a link leads where it says, and pressing Home stays on Home, also
+// when it is reloaded after that.
 const FEED = routePath('friends');
 
-// Opened, rather than reloaded or come back to.
+// Whether this browser tab has opened on the feed before.
+const BEFORE = 'bindarr_opened_feed';
+const openedBefore = () => { try { return sessionStorage.getItem(BEFORE) === '1'; } catch { return true; } };
 const opened = () => {
-  try { return (performance.getEntriesByType('navigation')[0]?.type ?? 'navigate') === 'navigate'; } catch { return true; }
+  try { return isOpening(performance.getEntriesByType('navigation')[0]?.type ?? 'navigate', openedBefore()); } catch { return true; }
 };
-const toFeed = () => { if (currentPath() === '/') navigate(FEED, { replace: true }); };
+const toFeed = () => {
+  try { sessionStorage.setItem(BEFORE, '1'); } catch { /* storage blocked: a reload stays where it is */ }
+  if (currentPath() === '/') navigate(FEED, { replace: true });
+};
 
 // The tab of the first render, by what was so last time: Home would flash by otherwise.
 export function startTab(user) {

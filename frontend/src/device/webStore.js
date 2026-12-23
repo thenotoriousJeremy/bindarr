@@ -84,6 +84,11 @@ export async function createWebSqlitePlugin() {
       const entry = dbs.get(database);
       if (entry && entry.db) entry.db.close();
     },
+    async deleteDatabase({ database }) {
+      clearTimeout(saveTimer);
+      get(database).db.close();
+      await idb('readwrite', store => store.delete(database));
+    },
     async closeConnection({ database }) {
       dbs.delete(database);
     },

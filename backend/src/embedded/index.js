@@ -478,6 +478,7 @@ function stop() {
 }
 
 let booted = null;
+let demo = false;
 
 // Opens the database, migrates it, and makes sure the owner and their session
 // exist, once; every later call returns the same promise. A failed boot (no
@@ -489,6 +490,7 @@ function boot() {
       await db.initDb();
       await scryfallApi.loadPriceSource();
       const userId = await ensureOwner();
+      if (demo) await require('./demo').fill(userId, deviceState);
       const token = await ensureSession(userId);
       return { token };
     })();
@@ -502,7 +504,10 @@ function boot() {
 // options.background: false skips the network jobs (set sync, price sweeps). With
 // it (the default), the jobs start if they are not running, which after stop()
 // is how they come back.
-async function start({ background: withJobs = true } = {}) {
+// options.demo: fill the database with sample cards first, if that was not done yet
+// (./demo). The caller has given setDriver a database of the demo's own.
+async function start({ background: withJobs = true, demo: withSamples = false } = {}) {
+  if (withSamples) demo = true;
   const session = await boot();
   if (withJobs) startBackground();
   return session;

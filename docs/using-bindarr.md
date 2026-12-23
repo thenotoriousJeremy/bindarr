@@ -242,7 +242,7 @@ A trade can hold cards of several games: the pickers show those of the game you'
 
 ## Friends
 
-The **Feed** tab shows what your friends add to their collections, and shows them what you add. It's off until you turn it on, and then Bindarr opens on it. People on the same server can add each other straight away. Friends can be on this server, on a Bindarr of their own, or on a phone. See [Friends](friends.md).
+The **Feed** tab shows what your friends add to their collections, and shows them what you add. On a server with several accounts it's on for everybody, and each of them can turn it off; otherwise it's off until you turn it on. Once it's on, Bindarr opens on it. People on the same server can add each other straight away. Friends can be on this server, on a Bindarr of their own, or on a phone. See [Friends](friends.md).
 
 ## API access
 

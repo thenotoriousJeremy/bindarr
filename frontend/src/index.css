@@ -824,6 +824,11 @@ textarea.input-control {
   .offline-bar button { min-height: 2.75rem; }
 }
 
+.demo-bar { border-color: var(--border-glass); }
+.login-demo { margin: 1rem 0 0; text-align: center; }
+.login-demo button { padding: 0.5rem 0.75rem; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 0.8rem; text-decoration: underline; cursor: pointer; }
+.login-demo button:hover { color: var(--text-strong); }
+
 /* What is waiting to be sent. */
 .waiting-sheet { display: flex; flex-direction: column; gap: 0.9rem; width: min(30rem, 100%); padding: 1.25rem; }
 .waiting-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }

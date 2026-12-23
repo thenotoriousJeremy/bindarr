@@ -46,14 +46,15 @@ function rows(values) {
   });
 }
 
-export function createDeviceDriver(plugin) {
+// `name`: open this database instead of the one db.js asks for (the demo's own).
+export function createDeviceDriver(plugin, { name = null } = {}) {
   let database = null;
 
   return {
     async open(filename) {
       // The plugin stores `<name>SQLite.db` in the app's own data directory, so
       // the name db.js passes ('bindarr.db') becomes the bare 'bindarr'.
-      database = String(filename).replace(/^.*[\\/]/, '').replace(/\.db$/i, '') || 'bindarr';
+      database = name || String(filename).replace(/^.*[\\/]/, '').replace(/\.db$/i, '') || 'bindarr';
       // A WebView reload keeps the native side's connections while this JS
       // forgets them, and createConnection then refuses a name it already holds.
       // Telling the plugin "this page has none" closes whatever a previous page
@@ -97,6 +98,13 @@ export function createDeviceDriver(plugin) {
     async close() {
       if (!database) return;
       await plugin.close({ database, readonly: false }).catch(() => {});
+      await plugin.closeConnection({ database, readonly: false }).catch(() => {});
+    },
+
+    // Deletes the open database, file and all. Nothing can be asked of it after.
+    async remove() {
+      if (!database) return;
+      await plugin.deleteDatabase({ database, readonly: false });
       await plugin.closeConnection({ database, readonly: false }).catch(() => {});
     },
   };

@@ -1,7 +1,7 @@
 // An account's own side of Friends: whether it is on, its key, and what it shares.
 //
-// Off until its owner turns it on, and nothing from before then is ever posted.
-// Turned off again, it stops posting and stops answering friends; its key, friends and
+// Its owner turns it on, or the server does for all its members (friends/members.js), and
+// nothing from before then is ever posted. Turned off again, it stops posting and stops answering friends; its key, friends and
 // posts are kept, so turning it back on carries on where it left off. An account that
 // came with a backup is in that same state (friends/backup.js).
 'use strict';
@@ -82,20 +82,26 @@ async function meetAgain(userId) {
 // on, or came back with a restored backup.
 const lastEventId = async () => (await db.get(`SELECT COALESCE(MAX(id), 0) AS id FROM collection_events`)).id;
 
-async function turnOn(userId, name) {
-  await db.withTransaction(async () => {
+// `byServer`: nobody asked for it, so an account whose owner has chosen in the meantime is
+// left as it is.
+async function turnOn(userId, name, { byServer = false } = {}) {
+  const done = await db.withTransaction(async () => {
+    const before = byServer && await profileOf(userId);
+    if (before && (before.enabled || !before.by_server)) return false;
     const cursor = await lastEventId();
     const changed = await db.run(
       `UPDATE friend_profiles SET enabled = 1, name = ?, event_cursor = ? WHERE user_id = ?`, [name, cursor, userId]
     );
-    if (changed.changes) return;
+    if (changed.changes) return true;
     const pair = keys.newKeys();
     await db.run(
-      `INSERT INTO friend_profiles (user_id, name, public_key, secret_key, log_id, event_cursor, open_here, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
-      [userId, name, pair.publicKey, pair.secretKey, newLogId(), cursor, Date.now()]
+      `INSERT INTO friend_profiles (user_id, name, public_key, secret_key, log_id, event_cursor, open_here, by_server, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+      [userId, name, pair.publicKey, pair.secretKey, newLogId(), cursor, byServer ? 1 : 0, Date.now()]
     );
+    return true;
   });
+  if (!done) return;
   sharing.add(userId);
   // What friends on this server posted while it was off. The others send theirs.
   await db.withTransaction(async () => {

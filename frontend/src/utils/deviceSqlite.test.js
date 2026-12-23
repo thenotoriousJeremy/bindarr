@@ -96,3 +96,15 @@ assert.deepStrictEqual(rows([{ id: 1, name: 'a' }]), [{ id: 1, name: 'a' }]);
   await driver.open('bindarr.db');
   assert.deepStrictEqual(await driver.all('SELECT COUNT(*) n FROM notes', []), [{ n: 3 }]);
 }
+
+// --- the demo's own database, and deleting it -------------------------------
+{
+  const plugin = fakePlugin();
+  plugin.deleteDatabase = async (options) => { plugin.calls.push(['deleteDatabase', options]); };
+  const driver = createDeviceDriver(plugin, { name: 'bindarr-demo' });
+  await driver.open('bindarr.db');
+  assert.strictEqual(plugin.calls[1][1].database, 'bindarr-demo');
+  await driver.remove();
+  assert.deepStrictEqual(plugin.calls.filter(c => c[0] === 'deleteDatabase').map(c => c[1].database), ['bindarr-demo'],
+    'only the demo is deleted, never the collection kept on the phone');
+}

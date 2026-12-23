@@ -153,8 +153,23 @@ function Friends({ active = true, user, onUpdate, showToast }) {
   // How much is waiting in a view that is not open.
   const waiting = { feed: view === 'feed' ? 0 : unread + held + reactions, trades: view === 'trades' ? 0 : trades, people: requests, settings: 0 };
 
+  const turnOff = async () => {
+    if (await save({ enabled: false })) showToast(t('friends.turnedOff'), { onAction: () => save({ enabled: true }) });
+  };
+
   return (
     <div className="friends-page">
+      {/* On without having been turned on (backend/src/friends/members.js). Until they say so. */}
+      {data.profile.by_server && (
+        <div className="friend-notice" role="status">
+          <p>{t('friends.byServer', { name: data.profile.name })}</p>
+          <div className="friend-buttons">
+            <button type="button" className="btn btn-primary" onClick={() => save({ enabled: true })}>{t('friends.keep')}</button>
+            <button type="button" className="btn btn-secondary" onClick={turnOff}>{t('friends.turnOff')}</button>
+          </div>
+        </div>
+      )}
+
       <div className="friends-bar">
         <div className="sub-nav-tabs" role="group" aria-label={t('nav.friends')}>
           {VIEWS.map(([key, Icon]) => (

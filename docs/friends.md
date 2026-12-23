@@ -2,7 +2,7 @@
 
 See what your friends add to their collections, and let them see what you add. Your Bindarr and theirs talk to each other directly. There is no central service in between, and nobody needs an account anywhere else.
 
-It's off until you turn it on in the **Feed** tab, or in the setup wizard on a new server. From then on Bindarr opens on the feed, and the tab comes first. Turn the tab off in Settings, under **Tabs**, and it opens on Home again.
+On a server with more than one account it's on for everybody, so you find each other without doing anything. The **Feed** tab says so the first time, with a button to turn it off. Alone on a server, or on a phone, it's off until you turn it on there or in the setup wizard. Once it's on, Bindarr opens on the feed, and the tab comes first. Home stays open if you go there and reload the page. Turn the tab off in Settings, under **Tabs**, and it opens on Home again.
 
 - [Adding a friend](#adding-a-friend)
 - [Following Jeremy](#following-jeremy)
@@ -19,14 +19,17 @@ It's off until you turn it on in the **Feed** tab, or in the setup wizard on a n
 
 ## Adding a friend
 
-**On the same server**, everybody with Friends on is listed under **On this server**, on your feed while you have no friends yet, in your **Friends** list and under **Add a friend**. Press **Add** and you're friends straight away. They're told who added them, and can remove or block that person.
+**On the same server**, everybody is listed, unless they turned Friends off. You find them under **On this server**: on your feed while you have no friends yet, in your **Friends** list and under **Add a friend**. Press **Add** and you're friends straight away. They're told who added them, and can remove or block that person.
+
+Nobody is your friend until one of you adds the other, and nothing you added before Friends was on is ever posted.
 
 Under **Feed → Settings** you choose this for yourself:
 
-- **People on this server can add me without asking.** It's on when you turn Friends on. Turn it off and they have to ask, and you accept or decline. If you had Friends on before this setting existed, it starts off.
+- **People on this server can add me without asking.** It's on to begin with. Turn it off and they have to ask, and you accept or decline. If you had Friends on before this setting existed, it starts off.
 - **Let people on this server find me.** Turn it off and you're not in the list at all.
+- **Turn off Friends** stops all of it. Your friends and posts are kept in case you turn it on again.
 
-Nobody can add somebody who hasn't turned on Friends.
+An admin can turn this off for the whole server: see [Running a server](#running-a-server).
 
 **With a Bindarr of their own**, one of you makes a friend code under **Add a friend** and sends it to the other, as a link or by letting them scan the QR code. The other pastes it under **Add a friend** in their own Bindarr; the whole message it came in is fine. A code works for one person, for 7 days.
 
@@ -36,7 +39,7 @@ A friend's menu has **Mute**, **Remove friend** and **Block**. When you remove o
 
 ## Following Jeremy
 
-Jeremy makes Bindarr. **Follow** shows the cards Jeremy posts in your feed, so there is something in it before you've added anybody. It goes one way: Jeremy doesn't see your cards, or that you follow. It's off until you press it, on the feed, in your **Friends** list or in the setup wizard, and **Unfollow** takes the posts out again.
+Jeremy makes Bindarr. **Follow** shows the cards and containers Jeremy posts in your feed, so there is something in it before you've added anybody. It goes one way: Jeremy doesn't see your cards, or that you follow. It's off until you press it, on the feed, in your **Friends** list or in the setup wizard, and **Unfollow** takes the posts out again.
 
 You can't react to these posts or ask for a trade, and Jeremy doesn't count as one of your friends. Nobody else can be followed for now.
 
@@ -109,6 +112,8 @@ Two friends' Bindarrs swap news in both directions in a single call, so **only o
 
 ## Running a server
 
+**Members can find and add each other on the Feed**, under **People and server**, is on to begin with. Turn it off and members aren't listed for each other, nobody can be added from the list, and Friends goes off again for everybody who hasn't used it. New accounts then start with it off. Friends that members already have stay, and friend codes still work.
+
 `FRIENDS=local` lets members be friends with each other only: no codes, and nothing goes in or out. `FRIENDS=off` removes Friends altogether. Every setting is in [Configuration](configuration.md#friends).
 
 A member can report a post. Admins see it under **People and server → Reported posts**.
@@ -122,6 +127,8 @@ The backup file holds the key your friends know you by. Whoever has the file can
 ## How it works
 
 The code is in [`backend/src/friends/`](../backend/src/friends), and each file starts with why it is the way it is.
+
+**On for all members.** At startup, when an account is made and when an admin changes the switch, every account without a choice of its own is turned on, or off again. Somebody who turned Friends off is never turned on. An account is called by its username until its owner changes that, without what comes after an `@`. `members.js`
 
 **Identity.** Turning Friends on makes an X25519 key pair for the account. The public key is who you are to your friends, which is why your address can change. Messages are sealed with NaCl `box` (tweetnacl, the same code on servers and phones). `keys.js`, `envelope.js`
 

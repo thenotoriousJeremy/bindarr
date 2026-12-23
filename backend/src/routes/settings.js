@@ -69,7 +69,7 @@ async function getEffectiveSettings() {
   const row = await db.get(`
     SELECT public_base_url, pokemon_provider, mtg_price_source, price_refresh_days,
            scan_exclude_tokens, scan_exclude_art_cards, scan_exclude_jumpstart, scan_exclude_promos,
-           scan_exclude_digital, setup_complete, setup_step, sealed_tcg_extra_enabled
+           scan_exclude_digital, setup_complete, setup_step, sealed_tcg_extra_enabled, friends_members
     FROM app_settings WHERE id = 1
   `);
   const public_base_url = (row && row.public_base_url) || process.env.PUBLIC_BASE_URL || '';
@@ -92,6 +92,8 @@ async function getEffectiveSettings() {
   const setup_step = (row && typeof row.setup_step === 'string') ? row.setup_step : '';
   // Magic/Lorcana sealed tracking: TCGCSV categories 1 and 71 in the daily sync.
   const sealed_tcg_extra_enabled = !!(row && row.sealed_tcg_extra_enabled);
+  // On by default, so a missing row reads as on.
+  const friends_members = row ? !!row.friends_members : true;
   // Daily unless an admin says otherwise, matching what every install did before
   // the column existed. 0 means automatic refreshes are off.
   const n = Number(row && row.price_refresh_days);
@@ -111,6 +113,7 @@ async function getEffectiveSettings() {
     setup_complete,
     setup_step,
     sealed_tcg_extra_enabled,
+    friends_members,
   };
 }
 
@@ -142,6 +145,7 @@ router.put('/', requireAdmin, route('Failed to update settings', async (req, res
     setup_complete,
     setup_step,
     sealed_tcg_extra_enabled,
+    friends_members,
   } = req.body;
 
   // Every field is validated before anything is written, so a bad value cannot
@@ -170,6 +174,9 @@ router.put('/', requireAdmin, route('Failed to update settings', async (req, res
   }
   if (sealed_tcg_extra_enabled !== undefined && typeof sealed_tcg_extra_enabled !== 'boolean') {
     return res.status(400).json({ error: 'Magic/Lorcana sealed tracking must be true or false.' });
+  }
+  if (friends_members !== undefined && typeof friends_members !== 'boolean') {
+    return res.status(400).json({ error: 'Whether members find each other must be true or false.' });
   }
   // The wizard's step, by name (see the column in db/migrations.js). Only checked
   // for shape: the step names are the wizard's, and one it no longer has simply
@@ -213,6 +220,7 @@ router.put('/', requireAdmin, route('Failed to update settings', async (req, res
     ['scan_exclude_digital', scan_exclude_digital === undefined ? undefined : flag(scan_exclude_digital)],
     ['setup_complete', setup_complete === undefined ? undefined : flag(setup_complete)],
     ['setup_step', setup_step],
+    ['friends_members', friends_members === undefined ? undefined : flag(friends_members)],
     ['public_base_url', baseUrl],
   ].filter(([, value]) => value !== undefined);
   await db.withTransaction(async () => {
@@ -222,6 +230,7 @@ router.put('/', requireAdmin, route('Failed to update settings', async (req, res
   });
 
   // What the saved values set in motion, once they are saved.
+  if (friends_members !== undefined) await require('../friends/members').meet();
   if (mtg_price_source !== undefined) {
     // Takes effect for every card normalized from here on (normalizeCard reads
     // the in-memory copy), then re-prices what is already cached so collections
