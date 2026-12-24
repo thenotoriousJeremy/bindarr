@@ -2991,5 +2991,7 @@
   "shop.where": "2681866a:f2ff3ffc",
   "shop.ebay": "38acc2b5:f2505b29",
   "scan.timer": "39434f4d:cdeec2b3",
-  "scan.timerSound": "ab57d3db:2aff9ce5"
+  "scan.timerSound": "ab57d3db:2aff9ce5",
+  "sets.grayMissing": "388cd990:e584125f",
+  "sets.noDetails.other": "21556076:b2f448be"
 }

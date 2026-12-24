@@ -2972,5 +2972,7 @@
   "shop.where": "e446cf1c:f2ff3ffc",
   "shop.ebay": "9fd7ef70:f2505b29",
   "scan.timer": "4343090e:cdeec2b3",
-  "scan.timerSound": "33506957:2aff9ce5"
+  "scan.timerSound": "33506957:2aff9ce5",
+  "sets.grayMissing": "ea2971bf:e584125f",
+  "sets.noDetails.other": "8fb74464:b2f448be"
 }

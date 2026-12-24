@@ -225,6 +225,16 @@
   gap: 0.35rem;
 }
 
+@media (min-width: 769px) {
+  .set-tools > div:first-child {
+    flex: 1 0 auto;
+  }
+}
+
+.set-page .cards-asked {
+  margin-top: 0;
+}
+
 .set-every {
   display: inline-flex;
   align-items: center;
@@ -248,12 +258,12 @@
   margin-top: 0;
 }
 
-.set-tile.is-missing .find-tile-open img {
+.set-cards.is-gray .is-missing .find-tile-open img {
   filter: grayscale(1);
   opacity: 0.4;
 }
 
-.set-tile.is-missing .find-tile-open > b {
+.set-cards.is-gray .is-missing .find-tile-open > b {
   color: var(--text-secondary);
 }
 

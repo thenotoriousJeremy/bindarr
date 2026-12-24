@@ -29,7 +29,7 @@ function Count({ card, printing, count, onAdd, onRemove, always = false }) {
   );
 }
 
-// One card of a set: in color when there is a copy, gray when not. In `variants` each
+// One card of a set: in color when there is a copy, gray when not (unless that is off, SetView). In `variants` each
 // finish is counted by itself. On a phone there is only room for a +, which says what it
 // did; the card opened has the rest. Memoized, with stable callbacks: a press redraws one.
 export default memo(function SetTile({ card, variants, phone, selecting, selected, onOpen, onAdd, onRemove, showToast }) {

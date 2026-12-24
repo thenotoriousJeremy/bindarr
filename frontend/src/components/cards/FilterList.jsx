@@ -91,17 +91,17 @@ export function FilterChips({ chips, set }) {
 // Every filter in one list (utils/cardFilters.js), to look through or to type in: beside
 // it are the values of the one that is open. On a phone one takes the place of the other,
 // in a sheet. Each change shows at once in the cards behind it.
-export default function FilterList({ view, set, clear, rows, places, tags, game, syntax, on, count, phone, about, tools, onClose }) {
+export default function FilterList({ view, set, clear, rows, places, tags, game, only, syntax, on, count, phone, about, tools, onClose }) {
   const { t } = useT();
   const [typed, setTyped] = useState('');
   const [openId, setOpenId] = useState(null);
   const box = useRef(null);
   const input = useRef(null);
-  const filters = useMemo(() => listFilters(t, { view, rows, places, tags, game }), [t, view, rows, places, tags, game]);
+  const filters = useMemo(() => listFilters(t, { view, rows, places, tags, game, only }), [t, view, rows, places, tags, game, only]);
   const isSyntax = useMemo(() => { const read = compileCollectionFilter(typed); return !!read && !read.error; }, [typed]);
   const hits = findFilters(t, filters, view, typed, isSyntax);
   // The one that is on comes first when nothing was opened yet; on a phone, the list does.
-  const open = filters.find(f => f.id === openId) || (phone ? null : filters.find(f => setTo(t, f, view).length) || filters.find(f => f.id === 'set') || filters[0]);
+  const open = filters.find(f => f.id === openId) || (phone ? null : filters.find(f => setTo(t, f, view).length) || filters.find(f => f.id === 'set') || filters.find(f => f.kind === 'choice') || filters[0]);
 
   useBackGuard(phone && !!open, () => setOpenId(null));
 
@@ -162,7 +162,7 @@ export default function FilterList({ view, set, clear, rows, places, tags, game,
       ))}
     </ul>
   );
-  const names = FILTER_GROUPS.map(group => (
+  const names = FILTER_GROUPS.filter(group => filters.some(f => f.group === group)).map(group => (
     <section key={group}>
       <h3>{t(`filters.group.${group}`)}</h3>
       <ul>
