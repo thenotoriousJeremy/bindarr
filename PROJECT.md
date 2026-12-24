@@ -650,7 +650,16 @@ wasm EP — name the EP explicitly, WebGPU measured 1075 ms for this model. Sinc
 on one wasm thread on a desktop. In the native app the outline instead comes from
 the `bindarr-native-detector` plugin (native ONNX Runtime on all cores; see
 MOBILE.md "Native card detection"), with the worker as its fallback. Both share
-`utils/detectResult.js` for everything after inference.
+`utils/detectResult.js` for everything after inference. One detection runs at a
+time, and `utils/framePacer.js` starts the next with the camera's newest frame as
+soon as it is answered. Waiting for the next frame instead would round each one up
+to whole camera frames.
+
+The photo is taken once the card lies still, which is a speed kept up for a time
+(`autoCapture.nextSteady`) and not a number of detections: those are further apart on
+a slow phone, and counted one by one they took a steadier hand there than most people
+have. It is cut out of the picture its corners were found in, kept at full size while
+the detector works on it, not out of what the camera shows by then.
 
 Server side, `cvScan.match(buffer, game, topK, opts)`:
 
@@ -662,7 +671,9 @@ Server side, `cvScan.match(buffer, game, topK, opts)`:
    peaks are flat — nothing card-like in frame — and the raw frame is matched
    instead, which still recovers most of those.
 2. **Embed.** **milo** turns the 448 square into a 128-d L2-normalised vector.
-   One crop, one forward pass, reused by every catalog swept.
+   One crop, one forward pass, reused by every catalog swept. It is most of a scan's
+   time, so it runs on two threads where there are two cores: 104 ms instead of 195 on
+   a dual-core Pentium.
 3. **Sweep.** A brute-force dot product against each catalog (both sides are unit
    vectors, so the dot product *is* the cosine). 21,775 rows costs ~6 ms, which is
    why there is no ANN index here: building one would cost more than it saves.
@@ -1334,8 +1345,9 @@ storage view), `binderLayout` (page widths, pocket placement), `binderArtGeometr
 (condition/printing/language enums), `shuffle` (draw sim), `i18n`/`translate` (UI
 language, React context rather than a library). Scanning adds
 `cardDetector`/`detectWorker` (cornelius on a worker thread, or `nativeDetector`
-in the app), `detectResult` (turning corner outputs into a detection), `sharpness` (is the
-frame worth capturing) and `autoCapture` (the steady-hand cadence); the geometry
+in the app), `framePacer` (when the next camera frame is looked at), `detectResult`
+(turning corner outputs into a detection), `sharpness` (is the frame worth
+capturing) and `autoCapture` (the steady-hand cadence); the geometry
 they share with the server lives in `shared/imgproc.mjs`, with the detector itself
 in `shared/cardDetectPure.mjs`.
 

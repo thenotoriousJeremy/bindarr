@@ -11,6 +11,12 @@ release also carries fuller notes on its
 - **One Piece cards show their rarity and sort by it.** Their rarities are codes such as `SEC`, which Bindarr read as Common. Gundam's special printings (`C+` to `LR++`) had the same problem, and now sort above Legend Rare. If you keep a binder or box in rarity order, sort it again to move the cards already in it.
 - **Flesh and Blood's Majestic, Fabled and Marvel cards no longer say COM**, and Majestic has the gold border.
 - **Binder pages in the phone app's demo start at the first pocket.** Each page's first card was shown last.
+### Changed
+- **A server with two or more cores matches a scan faster**: on a small one it takes about 0.1 seconds instead of 0.2.
+
+### Fixed
+- **The scanner takes the photo of a card in your hand on slower phones too.** It counted how many times in a row it had seen the card lie still, so the longer a phone took for each look, the stiller you had to hold the card, until all it said was "Hold still". It goes by time now. The photo is also the picture the card was found in, not a later one.
+- **The scanner reads the camera faster, most of all in the Android app**, where it was slower than in the phone's browser. After each look it waited for the camera's next picture, even with a newer one already there, so a little more work cost a whole picture. In the app each picture also waited until the page had nothing else to do.
 
 ## [2.0.1] - 2026-12-23
 

@@ -75,7 +75,12 @@ dependency that `npx cap sync` wires into both projects like any other plugin):
   missing cards**) shows `native-cpu`, `native-xnnpack` or `native-coreml`. To pin one
   for comparison, set `localStorage['bindarr.nativeDetectorEngine']` to `cpu`,
   `xnnpack` or `coreml` (`auto` is the default) and reopen the scanner.
-- Frames cross the bridge as a ~30 KB JPEG of the 384×384 crop, not raw pixels.
+- Beside the engine's name are the time of a whole detection and, in brackets, of the
+  model alone: `native-xnnpack 48 ms (31)`. The web shows the same line, so opening
+  it in the phone's browser as well says which of the two is slower, and where.
+- Frames cross the bridge as a JPEG (a few dozen KB) of the 384×384 crop, not raw
+  pixels. It is made with `toDataURL`: `toBlob` encodes on the main thread too, but
+  only in its idle moments, so a busy page keeps every frame waiting.
   Everything after inference (the confidence gate, corner order, focus score, card
   signature) is `src/utils/detectResult.js`, shared with the wasm worker.
 - `src/utils/cardDetector.js` uses the plugin whenever it is present, and drops

@@ -57,13 +57,19 @@ function base64Of(blob) {
   });
 }
 
-// JPEG, not raw RGBA: the bridge carries JSON strings, and ~30 KB of JPEG is far
-// cheaper to encode, send and decode than ~800 KB of base64'd pixels. toBlob
-// encodes off the main thread, unlike toDataURL.
-function jpegOf(canvas) {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('frame did not encode'))), 'image/jpeg', 0.92);
-  });
+// JPEG, not raw RGBA: the bridge carries JSON strings, and a JPEG of a few dozen KB is
+// far cheaper to encode, send and decode than ~800 KB of base64'd pixels.
+//
+// toDataURL, and not toBlob with a FileReader. toBlob looks like the one that keeps off
+// the main thread, and in Chromium it does not: it encodes a JPEG on the main thread as
+// well, a row at a time and only while that thread is idle, and on Android it waits up to
+// four seconds for that before it goes ahead (canvas_async_blob_creator.cc). The encode is
+// a few ms at 384x384, and this way it takes just those. In desktop Chrome at a quarter of
+// its speed, with the page a little busy, it took what a frame costs besides the model from
+// 17 ms to 8, and for the slowest tenth from 34 to 10. The bytes are the same.
+export function jpegBase64(canvas) {
+  const url = canvas.toDataURL('image/jpeg', 0.92);
+  return url.slice(url.indexOf(',') + 1);
 }
 
 let ready = null;
@@ -103,7 +109,7 @@ export function readPixelsIfDetected(out, canvas) {
 // One frame. The canvas is the scanner's 384x384 framed crop.
 export async function detectNative(canvas, seq, engine) {
   const w = canvas.width, h = canvas.height;
-  const out = await NativeDetector.detect({ image: await base64Of(await jpegOf(canvas)) });
+  const out = await NativeDetector.detect({ image: jpegBase64(canvas) });
   const rgba = readPixelsIfDetected(out, canvas);
   return {
     ...cornerResult({ seq, engine, runMs: out.runMs, corners: out.corners, score: out.sharpness, rgba, w, h }),
