@@ -40,7 +40,7 @@ export default function LinkCards({ purchase, unit, version, onClose, onLinked, 
         <h2 id="sealed-link">{t('sealed.linkCards')}</h2>
         <button type="button" className="finder-tool" onClick={onClose} aria-label={t('common.close')}><X size={20} aria-hidden="true" /></button>
       </div>
-      <input type="search" className="input-control" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('sealed.cardSearchPlaceholder')} aria-label={t('sealed.cardSearchPlaceholder')} />
+      <input type="search" className="input-control" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('deck.findCard')} aria-label={t('deck.findCard')} />
       {error && <p className="home-note" role="alert">{t('sealed.errLoadCards')}</p>}
       {!data && !error && <p className="home-note" role="status">{t('common.loading')}</p>}
       {data && !list.length && <p className="home-note">{t('sealed.noRecentCards')}</p>}

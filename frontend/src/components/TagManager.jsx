@@ -52,7 +52,7 @@ export default function TagManager({ tags, onCreate, onChanged, onClose, showToa
   const remove = async (tag) => {
     try {
       const { data } = await sendJson(`/api/tags/${tag.id}`, 'DELETE');
-      showToast(t('tags.deleted', { name: tag.name }), undoToast(trashUndo(data), { showToast, t, onDone: onChanged }));
+      showToast(t('toast.deleted', { name: tag.name }), undoToast(trashUndo(data), { showToast, t, onDone: onChanged }));
       onChanged();
     } catch (err) {
       showToast(failureText(t, err, 'tags.errSave'), { error: true });
@@ -71,10 +71,10 @@ export default function TagManager({ tags, onCreate, onChanged, onClose, showToa
   };
 
   return (
-    <Modal onClose={onClose} label={t('tags.manageTitle')}
+    <Modal onClose={onClose} label={t('tags.title')}
       className="glass-panel" style={{ width: '560px', maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.9rem', background: 'var(--bg-secondary)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-        <h3 style={{ margin: 0 }}>{t('tags.manageTitle')}</h3>
+        <h3 style={{ margin: 0 }}>{t('tags.title')}</h3>
         <button className="btn btn-secondary btn-icon-only" onClick={onClose} aria-label={t('common.close')} style={{ width: '28px', height: '28px', padding: 0 }}><X size={15} /></button>
       </div>
       <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{t('tags.manageHint')}</p>
@@ -87,7 +87,7 @@ export default function TagManager({ tags, onCreate, onChanged, onClose, showToa
               onChange={(e) => setDrafts(d => ({ ...d, [tag.id]: e.target.value }))}
               onBlur={() => rename(tag)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
               style={{ flex: 1, fontSize: '0.85rem', padding: '0.3rem 0.5rem' }} />
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{t('tags.copies', { count: tag.count })}</span>
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{t('panel.nCopies', { count: tag.count })}</span>
             <button type="button" className="btn btn-danger btn-icon-only" onClick={() => remove(tag)} aria-label={t('tags.delete', { name: tag.name })}
               style={{ width: 28, height: 28, padding: 0 }}><Trash2 size={13} /></button>
           </div>
@@ -103,7 +103,7 @@ export default function TagManager({ tags, onCreate, onChanged, onClose, showToa
             </label>
             {tag.shared && shareOn ? (
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => copy(tag)} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                {copied === tag.id ? <Check size={12} /> : <Link2 size={12} />} {t(copied === tag.id ? 'tags.copied' : 'tags.copyLink')}
+                {copied === tag.id ? <Check size={12} /> : <Link2 size={12} />} {t(copied === tag.id ? 'lists.copied' : 'tags.copyLink')}
               </button>
             ) : null}
           </div>
@@ -111,7 +111,7 @@ export default function TagManager({ tags, onCreate, onChanged, onClose, showToa
       ))}
       <form className="cards-save" onSubmit={add}>
         <input className="input-control" value={fresh} onChange={(e) => setFresh(e.target.value)} maxLength={40} placeholder={t('tags.newPlaceholder')} aria-label={t('tags.newPlaceholder')} />
-        <button type="submit" className="btn btn-primary" disabled={!fresh.trim()}>{t('tags.add')}</button>
+        <button type="submit" className="btn btn-primary" disabled={!fresh.trim()}>{t('common.add')}</button>
       </form>
     </Modal>
   );

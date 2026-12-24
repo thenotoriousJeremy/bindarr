@@ -20,15 +20,14 @@ const MOVED = [
   ['browse', 'nav.sets', routePath('sets')],
   ['decks', 'nav.decks', routePath('deckbuilder')],
   ['add', 'news.nowAdd', '/add'],
-  ['wishlist', 'news.nowCards', routePath('collection', 'wishlist')],
-  ['trash', 'news.nowTrash', routePath('collection', 'trash')],
+  ['wishlist', 'nav.cards', routePath('collection', 'wishlist')],
+  ['trash', 'nav.cards', routePath('collection', 'trash')],
   ['trades', 'nav.trades', routePath('trades')],
   ['settings', 'news.nowSettings', routePath('settings')],
-  ['admin', 'account.people', routePath('admin')],
 ];
 
 // What is new, and where the things are that moved. Each leads there.
-export default function WhatsNew({ admin, onClose }) {
+export default function WhatsNew({ onClose }) {
   const { t } = useT();
   const friends = useFriendsStatus();
   useEffect(() => { newsSeen(); }, []);
@@ -46,7 +45,7 @@ export default function WhatsNew({ admin, onClose }) {
       <section className="help-moved">
         <h3>{t('news.moved')}</h3>
         <dl>
-          {MOVED.filter(([key]) => key !== 'admin' || admin).map(([key, now, path]) => (
+          {MOVED.map(([key, now, path]) => (
             <div key={key}>
               <dt>{t(`news.was.${key}`)}</dt>
               <dd><button type="button" className="finder-link" onClick={() => go(path)}>{t(now)}</button></dd>

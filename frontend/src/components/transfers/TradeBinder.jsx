@@ -29,11 +29,11 @@ export default function TradeBinder({ cards, loading, users, onOpen }) {
       {!count ? <p className="home-note">{t('trades.binderEmpty')}</p> : (
         <>
           <p className="home-note">
-            {worth.total > 0 ? t('trades.binderWorth', { count, worth: priceText(worth.total, worth.currency) }) : t('trades.binderCount', { count })}
-            {seers.length > 0 && ` ${t('trades.canSee', { names: some(seers, t) })}`}
+            {worth.total > 0 ? t('trades.binderWorth', { count, worth: priceText(worth.total, worth.currency) }) : t('cards.nCards', { count })}
+            {seers.length > 0 && ` · ${t('trades.canSee', { names: some(seers, t) })}`}
           </p>
           <div className="trades-best">{best.map(card => <CardImage key={card.entry_id} card={card} alt="" loading="lazy" />)}</div>
-          <button type="button" className="finder-link" onClick={onOpen}>{t('trades.openBinder')} <ArrowRight size={15} aria-hidden="true" /></button>
+          <button type="button" className="finder-link" onClick={onOpen}>{t('common.view')} <ArrowRight size={15} aria-hidden="true" /></button>
         </>
       )}
     </section>

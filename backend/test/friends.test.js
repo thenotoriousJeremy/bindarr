@@ -29,12 +29,12 @@ async function testFriendRequests() {
   await assert.rejects(it.people.ask(ann, ben), /Turn on Friends/, 'not before turning it on');
   assert.deepStrictEqual(await it.feed.summary(ann), { on: false });
   await turnOn(it, ann, 'Ann');
-  await assert.rejects(it.people.ask(ann, ben), /does not have Friends on/, 'nor somebody who has not');
+  await assert.rejects(it.people.ask(ann, ben), /haven't turned on Friends/, 'nor somebody who has not');
   await turnOn(it, ben, 'Ben');
   await turnOn(it, cat, 'Cat');
   await it.profile.save(cat, { listed: 0 });
   assert.deepStrictEqual((await it.people.directory(ann)).map(p => p.name), ['Ben'], 'only who wants to be listed');
-  await assert.rejects(it.people.ask(ann, cat), /does not have Friends on/, 'an unlisted member looks like one without it');
+  await assert.rejects(it.people.ask(ann, cat), /haven't turned on Friends/, 'an unlisted member looks like one without it');
 
   await it.profile.save(ben, { open_here: 0 });
   assert.deepStrictEqual((await it.people.directory(ann)).map(p => p.open), [0]);
@@ -43,7 +43,7 @@ async function testFriendRequests() {
   assert.strictEqual((await link(ben, 'Ann')).status, 'asking');
   assert.strictEqual((await it.feed.summary(ben)).requests, 1);
   assert.deepStrictEqual(await it.people.directory(ann), [], 'asked already');
-  await assert.rejects(it.people.accept(ann, (await link(ann, 'Ben')).id), /no longer there/, 'nobody answers their own request');
+  await assert.rejects(it.people.accept(ann, (await link(ann, 'Ben')).id), /request is gone/, 'nobody answers their own request');
   // Asking somebody who has asked you is a yes.
   await it.people.ask(ben, ann);
   assert.strictEqual((await link(ann, 'Ben')).status, 'friends');
@@ -332,7 +332,7 @@ async function testReactions() {
   await it.feed.react(ben, id, 'fire');
   await it.feed.react(ben, id, 'heart');
   await assert.rejects(it.feed.react(ben, id, '<script>'), /not a reaction/);
-  await assert.rejects(it.feed.react(ann, id, 'fire'), /no longer there/, 'not to your own');
+  await assert.rejects(it.feed.react(ann, id, 'fire'), /was deleted/, 'not to your own');
   assert.deepStrictEqual((await it.feed.page(ann)).posts[0].reactions, [{ name: benName, reaction: 'heart' }], 'one each');
   assert.strictEqual((await it.feed.page(ben)).posts[0].reaction, 'heart');
   const [seenByCat] = (await it.feed.page(cat)).posts;
@@ -452,7 +452,7 @@ async function testMuteHideReportBlockRemove() {
   assert.strictEqual((await it.people.listFor(ben))[0].status, 'blocked');
   assert.strictEqual((await it.feed.summary(ben)).requests, 0);
   const { code } = await it.people.invite(ben);
-  await assert.rejects(it.people.useCode(ann, code), /used already/, 'nor does a code of his');
+  await assert.rejects(it.people.useCode(ann, code), /already used/, 'nor does a code of his');
   await assert.rejects(it.people.ask(ben, ann), /Unblock/);
   await it.people.remove(ben, (await it.people.listFor(ben))[0].id);
   await it.people.ask(ben, ann);
@@ -483,7 +483,7 @@ async function testOneAccountCannotTouchAnothers() {
   for (const attempt of [
     () => it.feed.react(stranger, id, 'fire'), () => it.feed.hide(stranger, id), () => it.feed.report(stranger, id, ''),
     () => it.people.remove(stranger, bond.id), () => it.people.block(stranger, bond.id), () => it.people.edit(stranger, bond.id, { muted: true }),
-  ]) await assert.rejects(attempt, /no longer there/);
+  ]) await assert.rejects(attempt, /was deleted|no longer friends/);
   assert.strictEqual(await it.composer.remove(stranger, id), false);
   assert.strictEqual((await lines(ben)).length, 1);
 }
@@ -624,7 +624,7 @@ async function testMembersFindEachOther() {
   await admins(0);
   assert.deepStrictEqual([await state(kim), await state(lee), await state(max)], [[1, 0], [1, 1], [0, 1]], 'a friend made is a friend kept');
   assert.deepStrictEqual(await folk.directory(kim), []);
-  await assert.rejects(folk.ask(kim, max), /does not have Friends on/);
+  await assert.rejects(folk.ask(kim, max), /haven't turned on Friends/);
   const nia = await user(own, 'nia');
   await members.meet();
   assert.strictEqual(await state(nia), null);

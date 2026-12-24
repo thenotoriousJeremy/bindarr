@@ -108,7 +108,7 @@ function Clear({ act }) {
   const button = (key, path) => (
     <button
       type="button" className="btn btn-secondary"
-      onClick={async () => await ask({ title: t(`friends.clear.ask${key}`), text: t(`friends.clear.ask${key}Text`), yes: t('friends.clear.yes') }) && act(() => sendJson(path, 'DELETE'), `friends.clear.done${key}`)}
+      onClick={async () => await ask({ title: t(`friends.clear.ask${key}`), text: t(`friends.clear.ask${key}Text`), yes: t(key === 'Posts' ? 'common.delete' : 'friends.clear.yes') }) && act(() => sendJson(path, 'DELETE'), `friends.clear.done${key}`)}
     >
       {t(`friends.clear.${key}`)}
     </button>
@@ -175,7 +175,7 @@ export default function FriendSettings({ data, onSave, onTurnOff, act, showToast
         <Avatar name={profile.name} picture={profile.picture} large />
         <PictureButtons picture={profile.picture} act={act} showToast={showToast} />
       </div>
-      <form className="form-group" onSubmit={async (e) => { e.preventDefault(); if (await onSave({ name })) showToast(t('friends.saved')); }}>
+      <form className="form-group" onSubmit={async (e) => { e.preventDefault(); if (await onSave({ name })) showToast(t('common.saved')); }}>
         <label htmlFor={field}>{t('friends.name')}</label>
         <div className="friend-inline">
           <input id={field} className="input-control" value={name} maxLength={40} required autoComplete="off" onChange={(e) => setName(e.target.value)} />

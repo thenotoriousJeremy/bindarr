@@ -32,7 +32,7 @@ function offerSays({ offer, sides, sum, incoming, name, me, t, locale }) {
   if (isOneSidedTrade(offer, me)) return { title: t('trades.offersYou', { name, what: theirs }), about: [t('trades.wantsBack')] };
   const { ahead, currency } = sum;
   const worth = ahead == null ? null : ahead === 0 ? t('trades.even')
-    : t(ahead > 0 ? 'trades.youAhead' : 'trades.themAhead', { amount: priceText(Math.abs(ahead), currency) });
+    : t(ahead > 0 ? 'trades.yourFavor' : 'trades.themAhead', { amount: priceText(Math.abs(ahead), currency) });
   return { title: t('trades.wants', { name, what: mine }), about: [t('trades.for', { what: theirs }), worth] };
 }
 
@@ -40,7 +40,7 @@ function offerSays({ offer, sides, sum, incoming, name, me, t, locale }) {
 // phone the row itself opens it, when there is something to open.
 function Row({ name, title, about, sides, open, act }) {
   const phone = usePhone();
-  const words = <><b>{title}</b><small>{about.filter(Boolean).join('. ')}</small></>;
+  const words = <><b>{title}</b><small>{about.filter(Boolean).join(' · ')}</small></>;
   const says = (
     <>
       <Face name={name} />
@@ -76,7 +76,7 @@ export default function OpenTrades({ data, pending, me, access, busy, on }) {
     const name = otherParty(offer, me).name || t('transfer.unknownUser');
     const { title, about } = offerSays({ offer, sides, sum: weigh(sides, currency, fx), incoming, name, me, t, locale });
     return (
-      <Row key={`offer-${offer.id}`} name={name} title={title} about={about} sides={sides} open={{ label: t('home.look'), go: () => on.look(offer.id) }}
+      <Row key={`offer-${offer.id}`} name={name} title={title} about={about} sides={sides} open={{ label: t('common.view'), go: () => on.look(offer.id) }}
         act={!incoming && { label: t('trades.takeBack'), busy, go: () => on.respond(offer, 'cancel') }} />
     );
   };
@@ -85,13 +85,13 @@ export default function OpenTrades({ data, pending, me, access, busy, on }) {
     const name = otherParty(trade, me, 'creator', 'recipient').name || t('transfer.unknownUser');
     const date = calendarDateText(trade.completed_at, locale);
     const gone = otherParty(trade, me, 'creator', 'recipient').id == null;
-    const act = !incoming ? { label: t('trades.takeBack'), go: () => on.cancelPast(trade) }
+    const act = !incoming ? { label: t('common.cancel'), go: () => on.cancelPast(trade) }
       : access.canTrade && !gone ? null
-        : { label: t('historical.reject'), go: () => on.declinePast(trade) };
+        : { label: t('friends.decline'), go: () => on.declinePast(trade) };
     return (
       <Row key={`past-${trade.id}`} name={name} title={t(incoming ? 'trades.wroteDown' : 'trades.toConfirm', { name })} sides={sidesOf(trade, me)}
         about={[t('historical.completedOn', { date }), incoming && !access.canTrade && t('historical.confirmNeedsTrading')]}
-        open={act ? null : { label: t('home.look'), go: () => on.reviewPast(trade) }} act={act && { ...act, busy }} />
+        open={act ? null : { label: t('common.view'), go: () => on.reviewPast(trade) }} act={act && { ...act, busy }} />
     );
   };
   const row = (incoming) => ({ kind, item }) => (kind === 'offer' ? offerRow(item, incoming) : pastRow(item, incoming));
@@ -110,7 +110,7 @@ export default function OpenTrades({ data, pending, me, access, busy, on }) {
                   <div className="home-row trade-row">
                     <span className="home-icon"><Users size={20} aria-hidden="true" /></span>
                     <span className="trade-says"><b>{t('trades.friendsNews', { count: news })}</b></span>
-                    <button type="button" className="finder-chip" onClick={() => navigate(routePath('friends', 'trades'))}>{t('home.look')}</button>
+                    <button type="button" className="finder-chip" onClick={() => navigate(routePath('friends', 'trades'))}>{t('common.view')}</button>
                   </div>
                 )}
                 {open.you.map(row(true))}

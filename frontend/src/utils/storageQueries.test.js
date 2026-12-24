@@ -41,8 +41,8 @@ test('cancel retires a load in flight', async () => {
 });
 
 test('a failed newest load throws, an {error} body is never data', async () => {
-  const loader = createLatestLoader({ fetchImpl: async () => answer({ error: 'Location not found' }, 404) });
-  await assert.rejects(loader.load('/api/locations/9/compartments'), /Location not found/);
+  const loader = createLatestLoader({ fetchImpl: async () => answer({ error: "Couldn't find that binder or box" }, 404) });
+  await assert.rejects(loader.load('/api/locations/9/compartments'), /Couldn't find that binder or box/);
 });
 
 const row = (entry_id, compartment_id, extra = {}) => ({ entry_id, compartment_id, location_id: compartment_id ? 1 : null, ...extra });
@@ -119,7 +119,7 @@ test('readCardPatch reads each compartment and entry once, and a deleted entry a
     urls.push(url);
     if (url === '/api/collection?compartment_id=10&fields=storage') return answer([row(1, 10)]);
     if (url === '/api/collection/4') return answer(row(4, 10));
-    if (url === '/api/collection/5') return answer({ error: 'Collection entry not found' }, 404);
+    if (url === '/api/collection/5') return answer({ error: "That card isn't in your collection anymore" }, 404);
     throw new Error(`unexpected ${url}`);
   };
   const patch = await readCardPatch({ compartments: [10, 10, null], entries: [4, 5, 4] }, { fetchImpl });
@@ -176,27 +176,27 @@ test('run() keeps only the newest of several-request reads', async () => {
 });
 
 test('readCardPatch fails when a compartment cannot be read, so the caller reads everything', async () => {
-  const fetchImpl = async () => answer({ error: 'Failed to fetch collection' }, 500);
+  const fetchImpl = async () => answer({ error: "Couldn't load your collection" }, 500);
   await assert.rejects(readCardPatch({ compartments: [10] }, { fetchImpl }));
 });
 
 test('settings and rules toasts say how many cards went to Unsorted', () => {
-  assert.equal(evictedText(t, { evicted: 0 }, 'loc.containerUpdated', 'loc.containerUpdatedEvicted'), 'loc.containerUpdated');
-  assert.equal(evictedText(t, {}, 'loc.containerUpdated', 'loc.containerUpdatedEvicted'), 'loc.containerUpdated');
-  assert.equal(evictedText(t, { evicted: 3 }, 'loc.containerUpdated', 'loc.containerUpdatedEvicted'), 'loc.containerUpdatedEvicted {"count":3}');
+  assert.equal(evictedText(t, { evicted: 0 }, 'common.saved', 'loc.containerUpdatedEvicted'), 'common.saved');
+  assert.equal(evictedText(t, {}, 'common.saved', 'loc.containerUpdatedEvicted'), 'common.saved');
+  assert.equal(evictedText(t, { evicted: 3 }, 'common.saved', 'loc.containerUpdatedEvicted'), 'loc.containerUpdatedEvicted {"count":3}');
 });
 
 test('filing all cards is phrased from its counts, the server message only without them', () => {
   assert.equal(applyAllText(t, { message: 'Filed 2 of 5 card(s).', filed: 2, total: 5 }), 'loc.filedOfTotal {"count":5,"filed":2}');
   assert.equal(applyAllText(t, { message: 'Something new' }), 'Something new');
-  assert.equal(applyAllText(t, null), 'bulk.done');
+  assert.equal(applyAllText(t, null), 'common.done');
 });
 
 test('a ManaBox container import names the container and the cards it could not find', () => {
   assert.equal(importContainerText(t, { id: 3, count: 40, missing: 0 }, 'Box A'), 'loc.importedContainer {"count":40,"name":"Box A"}');
   assert.equal(
     importContainerText(t, { id: 3, count: 40, missing: 2 }, 'Box A'),
-    'loc.importedContainer {"count":40,"name":"Box A"} loc.importedContainerMissing {"count":2}',
+    'loc.importedContainer {"count":40,"name":"Box A"} · loc.importedContainerMissing {"count":2}',
   );
   assert.equal(importContainerText(t, { message: 'Created Box A.' }, 'Box A'), 'Created Box A.');
 });

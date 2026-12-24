@@ -10,9 +10,9 @@ import { KEEP, changesOf, formOf, pickCopies, reachOf } from '../../utils/copyFo
 import { placeOfCopy, placeText } from '../../utils/finder';
 import { currencySymbol, formatPrice } from '../../utils/formatPrice';
 import { gameOfCard, takesGame } from '../../utils/games';
-import { langName } from '../../utils/languages';
+import { langLabel } from '../../utils/languages';
 import { fetchJson, sendJson } from '../../utils/request';
-import { resolveCardPrice } from '../../utils/resolveCardPrice';
+import { marketPrice } from '../../utils/resolveCardPrice';
 import { loadStoredUser } from '../../utils/storedUser';
 import { certNumber, labelText } from '../../utils/slab';
 import { useApi } from '../../utils/useApi';
@@ -111,7 +111,7 @@ export default function CopyForm({ rows, pool, how = 'one', start = {}, copies, 
   const what = [
     printingLabel(t, card.printing, game),
     placeText(t, placeOfCopy(card)),
-  ].join(', ');
+  ].join(' · ');
   return (
     <Modal onClose={onClose} labelledBy="copy-form" dirty={Object.keys(changes).length > 0} overlayClassName="modal-overlay modal-overlay--sheet" className="add-card-dialog copy-form">
       <div className="add-sheet-head">
@@ -134,12 +134,12 @@ export default function CopyForm({ rows, pool, how = 'one', start = {}, copies, 
           </label>
           {graded && (
             <div className="copy-fields">
-              {pick('grader', t('panel.by'), GRADERS.filter(g => g !== 'Raw').map(g => [g, g]))}
+              {pick('grader', t('slab.gradedBy'), GRADERS.filter(g => g !== 'Raw').map(g => [g, g]))}
               {pick('grade', t('card.grade'), [...(form.mixed.has('grade') ? [] : [['', t('card.gradeNone')]]), ...GRADES.map(g => [String(g), g])])}
               {chosen.length === 1 && (
                 <div className="copy-cert">
                   <label className="add-field">
-                    <span>{t('panel.cert')}</span>
+                    <span>{t('card.certNumber')}</span>
                     <input type="text" inputMode="numeric" className="input-control" value={now.cert_number} onChange={put('cert_number')} placeholder={t('card.certPlaceholder')} />
                   </label>
                   {now.grader === 'PSA' && <button type="button" className="btn btn-secondary" onClick={lookUp} disabled={!digits || fetching}>{t('slab.lookUp')}</button>}
@@ -152,10 +152,10 @@ export default function CopyForm({ rows, pool, how = 'one', start = {}, copies, 
         <div className="copy-fields">
           {!graded && pick('condition', t('card.condition'), CONDITIONS.map(c => [c, conditionLabel(t, c)]))}
           {pick('printing', t('panel.finish'), getPrintings(game).map(p => [p.value, printingLabel(t, p.value, game)]))}
-          {pick('language', t('card.language'), getLanguageNamesForGame(game).map(l => [l, langName(l)]))}
-          {pick('location_id', t('panel.where'), [
+          {pick('language', t('card.language'), getLanguageNamesForGame(game).map(l => [l, langLabel(l)]))}
+          {pick('location_id', t('nav.storage'), [
             ...(form.mixed.has('location_id') ? [[KEEP, t('stack.keepContainers')]] : []),
-            ['', t('finder.place.none')],
+            ['', t('cards.unsorted')],
             ...(Array.isArray(places) ? places : []).filter(p => takesGame(p, game) || String(p.id) === now.location_id).map(p => [String(p.id), p.name]),
           ])}
           <label className="add-field">
@@ -163,15 +163,15 @@ export default function CopyForm({ rows, pool, how = 'one', start = {}, copies, 
             <input type="datetime-local" className="input-control" value={now.added_at} max={localInputValue(new Date())} onChange={put('added_at')} />
           </label>
           {money('purchase_price', t('panel.paid'), '')}
-          {money('market_value', t('panel.worth'), formatPrice(resolveCardPrice(card, now.printing || card.printing)))}
+          {money('market_value', t('panel.worth'), formatPrice(marketPrice(card, now.printing || card.printing)))}
         </div>
         {fetchKind && (
           <button type="button" className="finder-link" onClick={fetchValue} disabled={fetching}>
             {fetching ? t('common.loading') : t(fetchKind === 'sold' ? 'inspector.fetchSoldValue' : 'inspector.fetchGradedValue')}
           </button>
         )}
-        <div className="copy-flag-chips" role="group" aria-label={t('panel.thisIs')}>
-          <span>{t('panel.thisIs')}</span>
+        <div className="copy-flag-chips" role="group" aria-label={t('copyFlag.group')}>
+          <span>{t('copyFlag.group')}</span>
           {COPY_FLAGS.map(flag => (
             <button key={flag} type="button" className="finder-chip" aria-pressed={now[flag] === null ? 'mixed' : now[flag]}
               title={flag === 'proxy' ? t('copyFlag.proxyHint') : undefined} onClick={() => setTouched(prev => ({ ...prev, [flag]: !now[flag] }))}>{t(`copyFlag.${flag}`)}</button>
@@ -179,7 +179,7 @@ export default function CopyForm({ rows, pool, how = 'one', start = {}, copies, 
         </div>
         <label className="add-field">
           <span>{t('panel.note')}</span>
-          <textarea className="input-control" rows={2} maxLength={4000} value={now.notes} onChange={put('notes')} placeholder={mixed('notes') ? t('stack.mixedNotes') : t('inspector.notesPlaceholder')} />
+          <textarea className="input-control" rows={2} maxLength={4000} value={now.notes} onChange={put('notes')} placeholder={mixed('notes') ? t('stack.mixedNotes') : undefined} />
         </label>
         <div className="copy-form-foot">
           <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.cancel')}</button>

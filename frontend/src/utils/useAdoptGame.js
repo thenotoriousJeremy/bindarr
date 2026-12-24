@@ -9,10 +9,10 @@ import { useT } from './i18n';
 
 const SAID_MS = 12000;
 
-// "Switched to Magic for this search", with the way back to the game before. It goes once
+// "Switched to Magic", with the way back to the game before. It goes once
 // the game is changed again.
-export function saySwitched(t, { game, before, what, back }) {
-  showToast(t(`game.switchedFor.${what}`, { game: gameLabel(game, true) }), {
+export function saySwitched(t, { game, before, back }) {
+  showToast(t('game.switched', { game: gameLabel(game, true) }), {
     duration: SAID_MS, actionLabel: t('game.backTo', { game: gameLabel(before, true) }), onAction: back,
   });
   const { id } = getToast();
@@ -25,9 +25,8 @@ export function saySwitched(t, { game, before, what, back }) {
 
 // A page showing something of one game puts the app in that game, so the search box and
 // the other pages go with it. When that changes the game, a message says so and offers
-// the way back. `game` is null until it is known; `what` picks the message: 'deck',
-// 'set', 'list', 'box', 'trade', 'search' or 'card'.
-export function useAdoptGame(active, game, what) {
+// the way back. `game` is null until it is known.
+export function useAdoptGame(active, game) {
   const { t } = useT();
   const say = useRef(null);
   say.current = (before) => {
@@ -39,7 +38,7 @@ export function useAdoptGame(active, game, what) {
       forgetOpened();
       setCurrentGame(before);
     };
-    saySwitched(t, { game, before, what, back });
+    saySwitched(t, { game, before, back });
   };
 
   useEffect(() => {

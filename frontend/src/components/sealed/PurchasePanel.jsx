@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pencil } from 'lucide-react';
 import Contents from './Contents';
 import ShareMethod from './ShareMethod';
+import { isDeviceMode } from '../../apiBase';
 import { priceText } from '../../utils/formatPrice';
 import { dayText } from '../../utils/sealedView';
 import { sendJson } from '../../utils/request';
@@ -22,10 +23,10 @@ function CameOutOf({ purchase, version, onChanged, showToast }) {
     setSaving(true);
     try {
       const { data: saved } = await sendJson(`/api/sealed/purchases/${purchase.id}/source-unit`, 'PUT', { source_unit_id: value ? Number(value) : null });
-      showToast?.(saved.unit_price == null ? t('sealed.sourceLinkUpdated') : t('sealed.sourcePriceAllocated', { price: priceText(saved.unit_price) }));
+      showToast?.(saved.unit_price == null ? t('common.saved') : t('sealed.sourcePriceAllocated', { price: priceText(saved.unit_price) }));
       onChanged();
     } catch (err) {
-      showToast?.(failureText(t, err, 'sealed.errSave'), { error: true });
+      showToast?.(failureText(t, err, 'common.errSave'), { error: true });
     } finally {
       setSaving(false);
     }
@@ -34,7 +35,7 @@ function CameOutOf({ purchase, version, onChanged, showToast }) {
   return (
     <div className="sealed-setting">
       <div>
-        <label htmlFor="sealed-source"><b>{t('sealed.cameFrom')}</b></label>
+        <label htmlFor="sealed-source"><b>{t('panel.came')}</b></label>
         <small>{t('sealed.sourceLinkHint')}</small>
       </div>
       <select id="sealed-source" className="select-control" value={purchase.source_unit_id || ''} disabled={saving || !data} onChange={(e) => save(e.target.value)}>
@@ -72,17 +73,16 @@ export default function PurchasePanel({ purchase, unit, cards, version, onEdit, 
       await sendJson(`/api/sealed/purchases/${purchase.id}`, 'PUT', { available_to_all: !purchase.available_to_all });
       onChanged();
     } catch (err) {
-      showToast?.(failureText(t, err, 'sealed.errSave'), { error: true });
+      showToast?.(failureText(t, err, 'common.errSave'), { error: true });
     } finally {
       setSaving(false);
     }
   };
 
-  const bought = [
-    t('sealed.nBought', { count: purchase.quantity }),
-    dayText(purchase.purchase_date, locale),
-  ].filter(Boolean).join(' ');
-  const line = [bought, purchase.store && t('sealed.fromStore', { store: purchase.store }), purchase.unit_price != null && t('sealed.each', { price: priceText(purchase.unit_price) })].filter(Boolean).join(', ');
+  const line = [
+    t('sealed.nBought', { count: purchase.quantity }), dayText(purchase.purchase_date, locale), purchase.store,
+    purchase.unit_price != null && t('panel.each', { price: priceText(purchase.unit_price) }),
+  ].filter(Boolean).join(' · ');
 
   return (
     <section className="glass-panel home-panel sealed-purchase">
@@ -93,10 +93,11 @@ export default function PurchasePanel({ purchase, unit, cards, version, onEdit, 
               <h2>{purchase.product_name}</h2>
               <p className="home-note">{line}</p>
             </div>
-            <button type="button" className="finder-chip" onClick={() => onEdit(purchase)}><Pencil size={15} aria-hidden="true" /> {t('sealed.change')}</button>
+            <button type="button" className="finder-chip" onClick={() => onEdit(purchase)}><Pencil size={15} aria-hidden="true" /> {t('common.edit')}</button>
           </header>
           <Contents productId={purchase.product_id} productName={purchase.product_name} game={purchase.game} showToast={showToast} onSaved={onChanged} />
-          {purchase.sealed_count > 0 && (
+          {/* A phone on its own has nobody to share it with. */}
+          {purchase.sealed_count > 0 && !isDeviceMode() && (
             <div className="sealed-setting">
               <div>
                 <b>{t('sealed.anyoneCanOpen')}</b>

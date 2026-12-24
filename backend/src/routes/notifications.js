@@ -65,7 +65,7 @@ async function checkDestination(type, url) {
   if (type === 'discord') {
     if (parsed.protocol !== 'https:' || !DISCORD_HOSTS.includes(parsed.hostname.toLowerCase())
         || !parsed.pathname.startsWith('/api/webhooks/')) {
-      throw new Error('That is not a Discord webhook URL (https://discord.com/api/webhooks/…).');
+      throw new Error("That's not a Discord webhook. They start with https://discord.com/api/webhooks/");
     }
   }
   return parsed.toString();
@@ -93,7 +93,7 @@ async function wishlistSupported() {
   return !!(await db.get(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'card_list_items'`));
 }
 
-router.get('/', route('Failed to load notification settings', async (req, res) => {
+router.get('/', route("Couldn't load the notification settings", async (req, res) => {
   const prefsRow = await db.get(`SELECT * FROM notification_prefs WHERE user_id = ?`, [req.user.id]);
   const prefs = { ...notify.DEFAULT_PREFS, ...(prefsRow || {}) };
   delete prefs.user_id;
@@ -112,16 +112,16 @@ router.get('/', route('Failed to load notification settings', async (req, res) =
   });
 }));
 
-router.post('/channels', route('Failed to create notification channel', async (req, res) => {
+router.post('/channels', route("Couldn't add the channel", async (req, res) => {
   const b = req.body || {};
   const type = String(b.type || '');
   if (!CHANNEL_TYPES.includes(type)) return res.status(400).json({ error: 'Unknown channel type' });
   const topic = cleanText(b.topic, 64);
   if (type === 'ntfy' && !/^[A-Za-z0-9_-]{1,64}$/.test(topic)) {
-    return res.status(400).json({ error: 'An ntfy topic is 1–64 letters, digits, - or _.' });
+    return res.status(400).json({ error: 'An ntfy topic can have up to 64 letters, numbers, - and _' });
   }
   const { n } = await db.get(`SELECT COUNT(*) AS n FROM notification_channels WHERE user_id = ?`, [req.user.id]);
-  if (n >= MAX_CHANNELS) return res.status(400).json({ error: `At most ${MAX_CHANNELS} channels.` });
+  if (n >= MAX_CHANNELS) return res.status(400).json({ error: `You can have up to ${MAX_CHANNELS} channels` });
   if (needsLookup(b.url) && !underLimit(lookupCalls, req.user.id)) {
     return res.status(429).json({ error: TOO_MANY_LOOKUPS });
   }
@@ -150,10 +150,10 @@ router.post('/channels', route('Failed to create notification channel', async (r
 // Partial update. A secret is replaced only when a new value is sent; an empty or
 // missing url/token keeps the stored one (the client never has it to send back).
 // clear_token removes the token.
-router.put('/channels/:id', route('Failed to update notification channel', async (req, res) => {
+router.put('/channels/:id', route("Couldn't save the channel", async (req, res) => {
   const b = req.body || {};
   const ch = await ownChannel(req);
-  if (!ch) return res.status(404).json({ error: 'Channel not found' });
+  if (!ch) return res.status(404).json({ error: "Couldn't find that channel" });
   const sets = [];
   const vals = [];
   if (b.name !== undefined) { sets.push('name = ?'); vals.push(cleanText(b.name, 80) || null); }
@@ -169,7 +169,7 @@ router.put('/channels/:id', route('Failed to update notification channel', async
   }
   if (b.topic !== undefined && ch.type === 'ntfy') {
     const topic = cleanText(b.topic, 64);
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(topic)) return res.status(400).json({ error: 'An ntfy topic is 1–64 letters, digits, - or _.' });
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(topic)) return res.status(400).json({ error: 'An ntfy topic can have up to 64 letters, numbers, - and _' });
     sets.push('topic = ?'); vals.push(topic);
   }
   if (ch.type !== 'discord') {
@@ -188,25 +188,25 @@ router.put('/channels/:id', route('Failed to update notification channel', async
   res.json(publicChannel(row));
 }));
 
-router.delete('/channels/:id', route('Failed to delete notification channel', async (req, res) => {
+router.delete('/channels/:id', route("Couldn't delete the channel", async (req, res) => {
   const ch = await ownChannel(req);
-  if (!ch) return res.status(404).json({ error: 'Channel not found' });
+  if (!ch) return res.status(404).json({ error: "Couldn't find that channel" });
   res.json({ message: 'Channel deleted', trash_batch: await trashThing('channel', ch.id, req.user.id) });
 }));
 
 // A few test sends a minute per user (underLimit, above). The button is the one
 // way a member can make the server open a connection on demand, so it should not
 // be a port scanner.
-router.post('/channels/:id/test', route('Failed to send test notification', async (req, res) => {
-  if (!underLimit(testCalls, req.user.id)) return res.status(429).json({ error: 'Too many test sends. Try again in a minute.' });
+router.post('/channels/:id/test', route("Couldn't send the test notification", async (req, res) => {
+  if (!underLimit(testCalls, req.user.id)) return res.status(429).json({ error: 'Too many tests. Wait a minute and try again.' });
   const ch = await ownChannel(req);
-  if (!ch) return res.status(404).json({ error: 'Channel not found' });
+  if (!ch) return res.status(404).json({ error: "Couldn't find that channel" });
   try {
     await notify.sendTest(ch);
   } catch (err) {
     // The status line or the guard's reason only. Never the receiver's response
     // body: echoing it would let the test button read pages off the network.
-    return res.status(502).json({ error: `Send failed: ${err.message}` });
+    return res.status(502).json({ error: `Couldn't send it: ${err.message}` });
   }
   res.json({ message: 'Test notification sent' });
 }));
@@ -218,13 +218,13 @@ const num = (v, min, max) => {
   return n;
 };
 
-router.put('/prefs', route('Failed to save notification settings', async (req, res) => {
+router.put('/prefs', route("Couldn't save the notification settings", async (req, res) => {
   const b = req.body || {};
   const pct = num(b.price_pct, 0, 1000);
   const abs = num(b.price_abs, 0, 1000000);
   const min = num(b.min_price, 0, 1000000);
   if (pct === undefined || abs === undefined || min === undefined) {
-    return res.status(400).json({ error: 'Thresholds must be non-negative numbers' });
+    return res.status(400).json({ error: 'Enter amounts of 0 or more' });
   }
   await db.run(
     `INSERT INTO notification_prefs (user_id, price_enabled, price_pct, price_abs, min_price, include_wishlist)
@@ -233,7 +233,7 @@ router.put('/prefs', route('Failed to save notification settings', async (req, r
        price_abs = excluded.price_abs, min_price = excluded.min_price, include_wishlist = excluded.include_wishlist`,
     [req.user.id, flag(b.price_enabled !== false), pct, abs, min, flag(b.include_wishlist !== false)]
   );
-  res.json({ message: 'Notification settings saved' });
+  res.json({ message: 'Notifications saved' });
 }));
 
 module.exports = router;

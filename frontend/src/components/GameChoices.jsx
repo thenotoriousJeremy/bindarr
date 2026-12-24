@@ -16,7 +16,7 @@ export default function GameChoices({ user, onUpdateUser, showToast }) {
         return (
           <button key={value} type="button" role="checkbox" aria-checked={on} className="game-row" data-game={value} onClick={() => choose(value, !on)}>
             <span className="game-row-name">{label}</span>
-            <span className="game-row-on" aria-hidden="true"><Mark size={20} /> {t(on ? 'game.on' : 'game.off')}</span>
+            <span className="game-row-on" aria-hidden="true"><Mark size={20} /> {t(on ? 'common.on' : 'common.off')}</span>
           </button>
         );
       })}

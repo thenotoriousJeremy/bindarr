@@ -1,5 +1,6 @@
 import { TriangleAlert } from 'lucide-react';
 import { useT } from '../../utils/i18n';
+import { langInText } from '../../utils/languages';
 
 // The right card in the wrong language. Korean, Japanese and Chinese Pokémon sets are
 // releases of their own and not the English ones translated, so where only an English
@@ -8,5 +9,5 @@ import { useT } from '../../utils/i18n';
 export default function LangFallbackNote({ card }) {
   const { t } = useT();
   if (!card?.langFallback) return null;
-  return <small className="scan-lang"><TriangleAlert size={13} aria-hidden="true" /> {t('scan.langFallbackArt', { lang: card.langFallback })}</small>;
+  return <small className="scan-lang"><TriangleAlert size={13} aria-hidden="true" /> {t('scan.langFallbackArt', { lang: langInText(card.langFallback) })}</small>;
 }

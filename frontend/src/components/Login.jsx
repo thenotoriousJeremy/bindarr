@@ -393,7 +393,7 @@ function Login({ onLoginSuccess }) {
             <div style={{ display: 'flex', alignItems: 'center', margin: '1.25rem 0 0.25rem 0', gap: '0.75rem' }}>
               <div style={{ flex: 1, height: '1px', background: 'var(--surface-2)' }} />
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                {t('login.orDivider')}
+                {t('help.or')}
               </span>
               <div style={{ flex: 1, height: '1px', background: 'var(--surface-2)' }} />
             </div>
@@ -405,7 +405,7 @@ function Login({ onLoginSuccess }) {
             <ul style={{ margin: 0, paddingLeft: '1.1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
               <li>{t('login.deviceStays')}</li>
               <li>{t('login.deviceOnline')}</li>
-              <li>{t('login.deviceLimits')}</li>
+              <li>{t('settings.deviceLimits')}</li>
             </ul>
             <button
               type="button"
@@ -500,7 +500,6 @@ function Login({ onLoginSuccess }) {
                   autoComplete="username"
                   className="input-control"
                   style={{ width: '100%', paddingLeft: '2.5rem' }}
-                  placeholder={t('login.usernamePlaceholder')}
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   required
@@ -523,7 +522,6 @@ function Login({ onLoginSuccess }) {
                   autoComplete={creating ? 'new-password' : 'current-password'}
                   className="input-control"
                   style={{ width: '100%', paddingLeft: '2.5rem', paddingRight: '2.5rem' }}
-                  placeholder={t('login.passwordPlaceholder')}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -564,7 +562,6 @@ function Login({ onLoginSuccess }) {
                     autoComplete="new-password"
                     className="input-control"
                     style={{ width: '100%', paddingLeft: '2.5rem' }}
-                    placeholder={t('login.confirmPasswordPlaceholder')}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
@@ -594,7 +591,7 @@ function Login({ onLoginSuccess }) {
                 <div className="spinner" style={{ width: '16px', height: '16px', margin: 0, borderWidth: '2px' }}></div>
               ) : (
                 <>
-                  <span>{t(setupRequired ? 'login.setupSubmit' : isRegister ? 'login.register' : 'login.login')}</span>
+                  <span>{t(creating ? 'login.setupSubmit' : 'login.login')}</span>
                   <ArrowRight size={16} />
                 </>
               )}
@@ -623,7 +620,7 @@ function Login({ onLoginSuccess }) {
               }}
               disabled={loading}
             >
-              {t(isRegister ? 'login.signIn' : 'login.signUp')}
+              {t(isRegister ? 'login.login' : 'login.signUp')}
             </button>
           </div>
         )}

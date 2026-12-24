@@ -87,7 +87,7 @@ async function searchCards(req, res) {
   // failed as a 500 once the cache had rows to compare. No card name or set list
   // comes anywhere near this.
   if ([name, number, set].some(v => v.length > 1000)) {
-    return res.status(400).json({ error: 'Search terms are too long' });
+    return res.status(400).json({ error: 'That search is too long' });
   }
   // 1-based page over `limit`-sized pages. 250 is the pokemontcg.io ceiling and
   // a sane cap on how much one Scryfall search will page through per request.
@@ -157,16 +157,16 @@ async function searchCards(req, res) {
     if (syntaxProblem) return res.status(400).json(syntaxProblem);
     console.error(error);
     if (error.message === 'INVALID_API_KEY') {
-      return res.status(403).json({ error: 'Invalid API Key' });
+      return res.status(403).json({ error: "pokemontcg.io didn't accept your key. Check it in Settings." });
     }
     if (error.message === 'RATE_LIMIT_EXCEEDED') {
-      return res.status(429).json({ error: 'Rate limit exceeded', code: 'rate_limited' });
+      return res.status(429).json({ error: 'Too many tries. Wait a minute and try again.', code: 'rate_limited' });
     }
     if (['POKEMONTCGAPI_KEY_REQUIRED', 'POKEMONTCGAPI_KEY_INVALID'].includes(error.message)) {
-      return res.status(503).json({ error: 'The administrator needs to configure a valid POKEMONTCGAPI_KEY on the server.' });
+      return res.status(503).json({ error: 'An admin has to set a working POKEMONTCGAPI_KEY on the server' });
     }
     if (error.message === 'UPSTREAM_UNAVAILABLE') {
-      return res.status(503).json({ error: 'Card API is having trouble. Try again in a moment.', code: 'provider_unavailable' });
+      return res.status(503).json({ error: "The card database isn't responding. Try again in a minute.", code: 'provider_unavailable' });
     }
     res.status(500).json({ error: 'Search failed' });
   }
@@ -188,7 +188,7 @@ async function searchCards(req, res) {
 // a number costs no quota and works with no token configured.
 // Path is spelled in full because this router mounts at /api, not at /api/collection
 // — every route here carries its own complete path (see '/search' above).
-const lookupCert = route('Certification lookup failed', async (req, res) => {
+const lookupCert = route("Couldn't look up that cert number", async (req, res) => {
   const cert = await psaApi.lookupCert(req.params.certNumber, req.user.psa_api_token || '');
   // Which game to search is read off PSA's own brand/category text. Unknown means
   // unknown — PSA grades sports cards and tickets too, and guessing 'pokemon' for
@@ -270,7 +270,7 @@ async function cardPrinting(req, res) {
       card = await cached();
     }
     if (!card) {
-      return res.status(404).json({ error: `Card ID ${cardId} not found.` });
+      return res.status(404).json({ error: `Couldn't find card ${cardId}` });
     }
 
     const localized = await cardApi.printingInLanguage(card, targetLang);
@@ -283,7 +283,7 @@ async function cardPrinting(req, res) {
     res.status(200).json({ ...card, language: languages.toName(targetLang) });
   } catch (error) {
     console.error('Error fetching card localized printing:', error);
-    res.status(500).json({ error: 'Failed to fetch card printing' });
+    res.status(500).json({ error: "Couldn't load the printings" });
   }
 }
 

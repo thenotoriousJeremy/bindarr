@@ -87,7 +87,7 @@ async function assertPendingRoom(a, b) {
   );
   if (n >= MAX_PENDING_BETWEEN) {
     throw new T.TransferError(409, 'too_many_pending',
-      `There are already ${MAX_PENDING_BETWEEN} records waiting between you two. Settle some first.`,
+      'You and this user have too many open offers. Answer or cancel one first.',
       { params: { max: MAX_PENDING_BETWEEN } });
   }
 }
@@ -95,12 +95,12 @@ async function assertPendingRoom(a, b) {
 // A record the caller is `role` ('creator' or 'recipient') of, still waiting.
 async function loadPendingTrade(id, userId, role, message) {
   const trade = await db.get(`SELECT * FROM historical_trades WHERE id = ?`, [id]);
-  if (!trade) throw T.notFound('Trade record not found');
+  if (!trade) throw T.notFound("Couldn't find that trade");
   const side = trade.creator_id === userId ? 'creator'
     : trade.recipient_id === userId ? 'recipient' : null;
   if (side !== role) throw T.forbidden(message);
   if (trade.status !== 'pending_confirmation') {
-    throw T.notPending('This record is no longer awaiting confirmation');
+    throw T.notPending('This trade was already answered');
   }
   return trade;
 }
@@ -114,14 +114,14 @@ function readCompletedAt(value) {
     throw T.invalid('completed_at must be a valid date');
   }
   if (completedAt > new Date().toISOString().slice(0, 10)) {
-    throw T.invalid('completed_at cannot be in the future');
+    throw T.invalid("completed_at can't be in the future");
   }
   return completedAt;
 }
 
 function validateHistoricalItems(value) {
   if (!Array.isArray(value) || value.length < 2 || value.length > T.MAX_ENTRIES) {
-    throw T.invalid(`A trade record must contain 2 to ${T.MAX_ENTRIES} card entries`);
+    throw T.invalid(`A trade needs 2 to ${T.MAX_ENTRIES} cards`);
   }
   const result = value.map(item => {
     if (!item || !['given', 'received'].includes(item.direction)) {
@@ -139,10 +139,10 @@ function validateHistoricalItems(value) {
     };
   });
   if (!result.some(item => item.direction === 'given') || !result.some(item => item.direction === 'received')) {
-    throw T.invalid('A trade record needs cards on both sides');
+    throw T.invalid('A trade needs cards on both sides');
   }
   if (result.reduce((sum, item) => sum + item.quantity, 0) > T.MAX_COPIES) {
-    throw T.invalid(`A trade record cannot contain more than ${T.MAX_COPIES} copies`);
+    throw T.invalid(`A trade can have up to ${T.MAX_COPIES} copies`);
   }
   return result;
 }
@@ -164,15 +164,15 @@ async function validateHistoricalMapping(userId, items, field, { asOwner }) {
         WHERE id = ? AND user_id = ? AND list_type = 'collection'`,
       [entryId, userId]
     );
-    if (!row || row.card_id !== item.card_id) throw T.assetChanged('A linked collection card is no longer available');
+    if (!row || row.card_id !== item.card_id) throw T.assetChanged("A card in this trade isn't in the collection anymore");
     rows.set(row.id, row);
     if (item.from_user_id === userId) {
-      if (received.has(row.id)) throw T.invalid('One collection entry cannot be both sides of a trade');
+      if (received.has(row.id)) throw T.invalid("The same copy can't be on both sides of a trade");
       given.set(row.id, (given.get(row.id) || 0) + item.quantity);
     } else {
-      if (received.has(row.id) || given.has(row.id)) throw T.invalid('One collection entry cannot be both sides of a trade');
+      if (received.has(row.id) || given.has(row.id)) throw T.invalid("The same copy can't be on both sides of a trade");
       if (item.quantity !== row.quantity || row.acquired_via_historical_trade_item_id != null) {
-        throw T.assetChanged('A received card must link to one whole collection entry of its own');
+        throw T.assetChanged('Each card you got needs its own copy in your collection');
       }
       received.add(row.id);
     }
@@ -180,10 +180,10 @@ async function validateHistoricalMapping(userId, items, field, { asOwner }) {
   const holdings = await T.deckHoldings([...given.keys()]);
   for (const [entryId, quantity] of given) {
     const row = rows.get(entryId);
-    if (quantity > row.quantity) throw T.assetChanged('A linked collection card no longer has enough copies');
+    if (quantity > row.quantity) throw T.assetChanged("There aren't enough copies of a card in this trade");
     const holding = holdings.get(entryId);
     if (holding && quantity > row.quantity - holding.held) {
-      throw asOwner ? T.deckAllocated(holding.decks) : T.assetChanged('A linked collection card no longer has enough copies');
+      throw asOwner ? T.deckAllocated(holding.decks) : T.assetChanged("There aren't enough copies of a card in this trade");
     }
   }
 }
@@ -217,7 +217,7 @@ async function applyHistoricalMapping(userId, items, field) {
 // The caller's records, newest trade first. Paged like offers (utils/transferAssets
 // readPage): the first page also holds every record still awaiting confirmation. A
 // record the other member declined stays its creator's to see.
-router.get('/transfers/history', T.tradeRoute('Failed to retrieve trade records', async (req, res) => {
+router.get('/transfers/history', T.tradeRoute("Couldn't load the trades", async (req, res) => {
   const userId = req.user.id;
   const { limit, cursor } = T.readPage(req.query, tradeCursor.parse);
   const visible = `(h.creator_id = ? OR h.recipient_id = ?) AND (h.status != 'rejected' OR h.creator_id = ?)`;
@@ -237,10 +237,10 @@ router.get('/transfers/history', T.tradeRoute('Failed to retrieve trade records'
   res.json({ trades: await hydrateTrades(trades, userId), next_cursor: nextCursor });
 }));
 
-router.post('/transfers/history', T.tradeRoute('Failed to record the trade', async (req, res) => {
+router.post('/transfers/history', T.tradeRoute("Couldn't record the trade", async (req, res) => {
   await T.assertTradesEnabled(req.user.id);
   const recipientId = T.positiveInt(req.body?.recipient_id, 'recipient_id');
-  if (recipientId === req.user.id) throw T.invalid('You cannot record a trade with yourself');
+  if (recipientId === req.user.id) throw T.invalid("You can't record a trade with yourself");
   const completedAt = readCompletedAt(req.body?.completed_at);
   const requestItems = validateHistoricalItems(req.body?.items);
   const message = T.readMessage(req.body?.message);
@@ -260,7 +260,7 @@ router.post('/transfers/history', T.tradeRoute('Failed to record the trade', asy
            FROM card_cache WHERE id = ?`,
         [item.cardId]
       );
-      if (!card) throw T.notFound('A selected card was not found');
+      if (!card) throw T.notFound("Couldn't find one of those cards");
       let copy = null;
       if (item.collectionId != null) {
         copy = await db.get(
@@ -269,7 +269,7 @@ router.post('/transfers/history', T.tradeRoute('Failed to record the trade', asy
           [item.collectionId, req.user.id]
         );
         if (!copy || copy.card_id !== item.cardId) {
-          throw T.assetChanged('A linked collection card is no longer available');
+          throw T.assetChanged("A card in this trade isn't in the collection anymore");
         }
       }
       const fromUserId = item.direction === 'given' ? req.user.id : recipientId;
@@ -310,11 +310,11 @@ router.post('/transfers/history', T.tradeRoute('Failed to record the trade', asy
 
 // The other member confirms, naming for each card which of their copies it was (or
 // none). Both members' copies are checked again and reconciled in one transaction.
-router.put('/transfers/history/:id/confirm', T.tradeRoute('Failed to confirm the trade record', async (req, res) => {
+router.put('/transfers/history/:id/confirm', T.tradeRoute("Couldn't confirm the trade", async (req, res) => {
   await T.assertTradesEnabled(req.user.id);
   const id = T.positiveInt(req.params.id, 'trade record id');
   await withTransaction(async () => {
-    const trade = await loadPendingTrade(id, req.user.id, 'recipient', 'Only the other member can confirm this record');
+    const trade = await loadPendingTrade(id, req.user.id, 'recipient', 'Only the other user can confirm this trade');
     const items = await db.all(
       `SELECT id, from_user_id, to_user_id, card_id, quantity, creator_collection_id
          FROM historical_trade_items WHERE trade_id = ? ORDER BY id`,
@@ -322,18 +322,18 @@ router.put('/transfers/history/:id/confirm', T.tradeRoute('Failed to confirm the
     );
     const mappings = req.body?.items;
     if (!Array.isArray(mappings) || mappings.length !== items.length) {
-      throw T.invalid('Choose how to reconcile every card');
+      throw T.invalid('Pick what happens to each card');
     }
     const mappingById = new Map();
     for (const mapping of mappings) {
       const itemId = T.positiveInt(mapping?.id, 'item id');
-      if (mappingById.has(itemId)) throw T.invalid('Each card can only be mapped once');
+      if (mappingById.has(itemId)) throw T.invalid('Each card can only be used once');
       mappingById.set(itemId, mapping.collection_entry_id == null || mapping.collection_entry_id === ''
         ? null
         : T.positiveInt(mapping.collection_entry_id, 'collection_entry_id'));
     }
     for (const item of items) {
-      if (!mappingById.has(item.id)) throw T.invalid('Choose how to reconcile every card');
+      if (!mappingById.has(item.id)) throw T.invalid('Pick what happens to each card');
       item.recipient_collection_id = mappingById.get(item.id);
     }
     // The record's creator is gone (SET NULL): nothing of theirs to reconcile.
@@ -354,38 +354,38 @@ router.put('/transfers/history/:id/confirm', T.tradeRoute('Failed to confirm the
         WHERE id = ? AND status = 'pending_confirmation'`,
       [id]
     );
-    if (updated.changes !== 1) throw T.notPending('This record is no longer awaiting confirmation');
+    if (updated.changes !== 1) throw T.notPending('This trade was already answered');
     await notices.memberRecord(id, 'confirmed');
   });
   res.json({ trade: await tradeById(id, req.user.id) });
 }));
 
-router.put('/transfers/history/:id/reject', T.tradeRoute('Failed to decline the trade record', async (req, res) => {
+router.put('/transfers/history/:id/reject', T.tradeRoute("Couldn't decline the trade", async (req, res) => {
   const id = T.positiveInt(req.params.id, 'trade record id');
   await withTransaction(async () => {
-    await loadPendingTrade(id, req.user.id, 'recipient', 'Only the other member can decline this record');
+    await loadPendingTrade(id, req.user.id, 'recipient', 'Only the other user can decline this trade');
     const updated = await db.run(
       `UPDATE historical_trades SET status = 'rejected' WHERE id = ? AND status = 'pending_confirmation'`,
       [id]
     );
-    if (updated.changes !== 1) throw T.notPending('This record is no longer awaiting confirmation');
+    if (updated.changes !== 1) throw T.notPending('This trade was already answered');
     await notices.memberRecord(id, 'disputed');
   });
-  res.json({ message: 'Historical trade rejected' });
+  res.json({ message: 'Trade declined' });
 }));
 
 // Its creator withdraws a record nobody has confirmed yet.
-router.delete('/transfers/history/:id', T.tradeRoute('Failed to cancel the trade record', async (req, res) => {
+router.delete('/transfers/history/:id', T.tradeRoute("Couldn't cancel the trade", async (req, res) => {
   const id = T.positiveInt(req.params.id, 'trade record id');
   await withTransaction(async () => {
-    await loadPendingTrade(id, req.user.id, 'creator', 'Only the member who recorded this can cancel it');
+    await loadPendingTrade(id, req.user.id, 'creator', 'Only the person who recorded this trade can cancel it');
     const deleted = await db.run(
       `DELETE FROM historical_trades WHERE id = ? AND status = 'pending_confirmation'`,
       [id]
     );
-    if (deleted.changes !== 1) throw T.notPending('This record can no longer be cancelled');
+    if (deleted.changes !== 1) throw T.notPending("This trade can't be canceled anymore");
   });
-  res.json({ message: 'Historical trade cancelled' });
+  res.json({ message: 'Trade canceled' });
 }));
 
 module.exports = router;

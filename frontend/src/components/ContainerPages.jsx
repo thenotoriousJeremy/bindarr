@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { isBinderType, binderSpread } from '../utils/cardOptions';
 import CompartmentView from './CompartmentView';
 import { useT } from '../utils/i18n';
@@ -54,24 +55,24 @@ export default function ContainerPages({ location, compartments, cards, artByPag
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '1rem', background: 'var(--surface-2)', padding: '0.4rem', borderRadius: 'var(--radius-sm)' }}>
         <button
           type="button"
-          className="btn btn-secondary"
+          className="btn btn-secondary btn-icon-only"
           disabled={pageIndex <= 0}
           onClick={() => setPageIndex(Math.max(0, prevIndex))}
-          style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}
+          aria-label={t('places.pageBack')} title={t('places.pageBack')}
         >
-          {t('loc.prev')}
+          <ChevronLeft size={18} aria-hidden="true" />
         </button>
         <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
           {(binder ? (right || left) : activeRow)?.display_label}
         </span>
         <button
           type="button"
-          className="btn btn-secondary"
+          className="btn btn-secondary btn-icon-only"
           disabled={nextIndex >= compartments.length}
           onClick={() => setPageIndex(nextIndex)}
-          style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}
+          aria-label={t('places.pageOn')} title={t('places.pageOn')}
         >
-          {t('loc.next')}
+          <ChevronRight size={18} aria-hidden="true" />
         </button>
       </div>
 

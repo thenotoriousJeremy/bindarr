@@ -37,8 +37,8 @@ function fileFor(userId, artworkId) {
 // EXIF (a phone photo's GPS position, on a page that may be shared publicly) is
 // dropped. rotate() with no argument applies the EXIF orientation first.
 async function prepare(buffer) {
-  if (!Buffer.isBuffer(buffer) || buffer.length === 0) throw badImage('Upload a JPEG, PNG or WebP image.');
-  if (buffer.length > MAX_UPLOAD_BYTES) throw badImage('That image is over 12 MB.');
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) throw badImage('Upload a JPEG, PNG or WebP picture');
+  if (buffer.length > MAX_UPLOAD_BYTES) throw badImage('That picture is over 12 MB');
   const sharp = require('sharp');
   let meta;
   try {
@@ -46,13 +46,13 @@ async function prepare(buffer) {
     // checked just below, where it can be refused for what it is.
     meta = await sharp(buffer, { limitInputPixels: false }).metadata();
   } catch {
-    throw badImage('That file is not a readable image.');
+    throw badImage("Couldn't read that picture");
   }
   const mime = FORMATS[meta.format];
-  if (!mime || !meta.width || !meta.height) throw badImage('Upload a JPEG, PNG or WebP image.');
+  if (!mime || !meta.width || !meta.height) throw badImage('Upload a JPEG, PNG or WebP picture');
   // Said here, from the header, rather than left to the decoder's refusal below,
   // which would read as "not a readable image".
-  if (meta.width * meta.height > MAX_INPUT_PIXELS) throw badImage('That image has too many pixels. Use one of at most 64 megapixels.');
+  if (meta.width * meta.height > MAX_INPUT_PIXELS) throw badImage('That picture is too large. The limit is 64 megapixels.');
 
   let pipeline = sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS })
     .rotate()
@@ -64,7 +64,7 @@ async function prepare(buffer) {
   try {
     out = await pipeline.toBuffer({ resolveWithObject: true });
   } catch {
-    throw badImage('That file is not a readable image.');
+    throw badImage("Couldn't read that picture");
   }
   return { data: out.data, mime, width: out.info.width, height: out.info.height, bytes: out.data.length };
 }

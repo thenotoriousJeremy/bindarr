@@ -104,7 +104,7 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
               <select className="select-control" value={type} onChange={(e) => pickType(e.target.value)}>{kind.types.map(value => <option key={value} value={value}>{typeName(value)}</option>)}</select>
             </label>
           )}
-          <label className="new-name">{t('container.name')}
+          <label className="new-name">{t('common.name')}
             <input className="input-control" data-autofocus required maxLength={100} placeholder={t('container.namePlaceholder', { type: typeName(type) })} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
           <label>{t(`container.${part}.label`)}
@@ -116,12 +116,12 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
           </label>
           {binder && <label htmlFor="newContainerColumns">{t('loc.pageColumns')}<PageColumnsSelect id="newContainerColumns" value={columns} onChange={setColumns} capacity={capacity} /></label>}
         </div>
-        <p className="home-note">{t(`container.${part}.summary`, { count: parseInt(count, 10) || 0, capacity: parseInt(capacity, 10) || 0, total: (parseInt(count, 10) || 0) * (parseInt(capacity, 10) || 0) })}</p>
+        <p className="home-note">{t('container.page.summary', { count: parseInt(count, 10) || 0, capacity: parseInt(capacity, 10) || 0, total: (parseInt(count, 10) || 0) * (parseInt(capacity, 10) || 0) })}</p>
 
         <div className="new-fields">
           <label className="new-sort">{t('places.keepSorted')}
             <select className="select-control" value={ownSort ? 'own' : presetOf(sort)} onChange={(e) => pickSort(e.target.value)}>
-              {Object.keys(SORT_PRESETS).map(key => <option key={key} value={key}>{key === 'none' ? t(binder ? 'loc.keepPockets' : 'places.sort.none') : t(`places.sort.${key}`)}</option>)}
+              {Object.keys(SORT_PRESETS).map(key => <option key={key} value={key}>{t(`places.sort.${key}`)}</option>)}
               <option value="own">{t('places.sort.own')}</option>
             </select>
           </label>
@@ -138,7 +138,7 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
 
         <footer>
           <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="submit" className="btn btn-primary" disabled={submitting || !name.trim()}>{t(submitting ? 'container.creating' : 'places.make')}</button>
+          <button type="submit" className="btn btn-primary" disabled={submitting || !name.trim()}>{t(submitting ? 'container.creating' : 'common.create')}</button>
         </footer>
       </form>
     </Modal>

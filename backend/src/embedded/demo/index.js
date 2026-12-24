@@ -134,7 +134,7 @@ async function addDecks(userId) {
   };
   await deck({
     name: 'Charizard ex', game: 'pokemon', format: 'Standard', category: 'Competitive', target_size: 60, accent_color: '#ef4444', cover_card_id: P('sv03.5-199'),
-    description: 'Evolve fast with Rare Candy. Not finished: it needs its energy.',
+    description: 'Rush Charizard with Rare Candy. Still needs energy cards.',
     cards: [[P('sv03.5-006'), 2], [P('sv03.5-199'), 1], [P('sv03.5-004'), 1], [P('sv03-026'), 3], [P('sv03.5-005'), 2],
       [P('sv01-191'), 4], [P('sv01-196'), 4], [P('sv01-181'), 4], [P('sv02-172'), 2], [P('sv02-269'), 2]],
   });

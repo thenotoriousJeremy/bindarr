@@ -14,7 +14,7 @@ const { route } = require('../../utils/route');
 //
 // Not admin-only: this is what the set filter needs to stop offering sets that
 // match nothing. Read-only counts, no build controls.
-const scanSets = route('Could not read catalog set counts', async (req, res) => {
+const scanSets = route("Couldn't read catalog set counts", async (req, res) => {
   const { game = 'pokemon', lang } = req.query;
   if (!games.hasFeature(game, 'scan')) return res.status(400).json({ error: 'Invalid game' });
   // `builtLangs` rides along because the scanner's language picker has no other
@@ -38,10 +38,10 @@ const scanMatch = route('Scan match failed', async (req, res) => {
   const scanEmbedding = toEmbedding(embedding);
   let buf = null;
   if (!scanEmbedding) {
-    if (!image || typeof image !== 'string') return res.status(400).json({ error: 'Missing image' });
+    if (!image || typeof image !== 'string') return res.status(400).json({ error: 'No picture sent' });
     const base64 = image.includes(',') ? image.slice(image.indexOf(',') + 1) : image;
     buf = Buffer.from(base64, 'base64');
-    if (buf.length < 100) return res.status(400).json({ error: 'Invalid image data' });
+    if (buf.length < 100) return res.status(400).json({ error: "Couldn't read that picture" });
   }
 
   const langName = languages.toName(lang);
@@ -63,7 +63,7 @@ const scanMatch = route('Scan match failed', async (req, res) => {
     // "your card could not be identified".
     return res.status(503).json({
       game, lang: langName, candidates: [], verified: false, notBuilt: true,
-      error: 'No scan catalog is built for this game and language yet. An admin can build one from People and server → Catalogs.',
+      error: "There's no scan catalog for this game and language yet. An admin can add one in Admin → Scan catalogs.",
     });
   }
 
@@ -104,10 +104,8 @@ const scanMatch = route('Scan match failed', async (req, res) => {
       unresolvedPublished: true,
       productMapRows: map.rows,
       error: map.progress
-        ? 'The TCGplayer product map is still building — the ready-made Pokémon catalog cannot name'
-          + ' its matches until it finishes.'
-        : 'The ready-made Pokémon catalog recognises cards by TCGplayer product id, and this install'
-          + ' has no product map to look them up in. An admin can build it in People and server → Scan catalogs.',
+        ? 'Bindarr is still getting ready to scan Pokémon cards. Try again in a few minutes.'
+        : "Bindarr can't name these Pokémon cards yet. An admin can fix this in Admin → Scan catalogs.",
     });
   }
 

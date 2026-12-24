@@ -95,10 +95,10 @@ async function fileInto(locationId, copies, userId) {
 
 function moveAnswer({ moved, noRoom, refused, previous, historyBatch }) {
   const notes = [];
-  if (noRoom) notes.push(`${noRoom} did not fit because the container is full`);
-  if (refused) notes.push(`${refused} did not match the container's rules`);
+  if (noRoom) notes.push(`${noRoom} didn't fit`);
+  if (refused) notes.push(`${refused} aren't allowed there`);
   return {
-    message: notes.length ? `Moved ${moved} card(s); ${notes.join('; ')}` : `Moved ${moved} card(s)`,
+    message: [`${moved} moved`, ...notes].join(', '),
     affected: moved,
     container_full: noRoom > 0,
     rule_rejected: refused,
@@ -109,8 +109,8 @@ function moveAnswer({ moved, noRoom, refused, previous, historyBatch }) {
 
 // The moves are written together: a selection lands whole or not at all.
 async function move(ids, value, user) {
-  const locationId = readTargetId(value, 'Invalid location ID');
-  if (locationId && !(await ownedLocation(locationId, user.id))) throw new Refusal(400, 'Invalid location ID');
+  const locationId = readTargetId(value, "Couldn't find that binder or box");
+  if (locationId && !(await ownedLocation(locationId, user.id))) throw new Refusal(400, "Couldn't find that binder or box");
   const outcome = await db.withTransaction(async () => {
     const copies = await selection(ids, user.id);
     return locationId ? fileInto(locationId, copies, user.id) : unfile(copies, user.id);

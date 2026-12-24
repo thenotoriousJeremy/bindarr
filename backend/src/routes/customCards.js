@@ -28,10 +28,10 @@ function readCard(body, base = {}) {
     if (typeof value === 'number') value = String(value);
     if (typeof value !== 'string') return { error: `${field} must be text` };
     value = value.replace(/[\u0000-\u001f\u007f\s]+/g, ' ').trim();
-    if (value.length > max) return { error: `${field} is limited to ${max} characters` };
+    if (value.length > max) return { error: `${field} can have up to ${max} characters` };
     card[field] = value;
   }
-  if (!card.name || !card.set_name) return { error: 'name and set_name are required' };
+  if (!card.name || !card.set_name) return { error: 'Enter a name and a set' };
   const language = body.language === undefined ? base.language : body.language;
   card.language = languages.toName(language);
   return { card };
@@ -48,7 +48,7 @@ router.get('/sets', async (req, res) => {
     res.json(await db.all(`SELECT id, name, total FROM sets WHERE game = 'custom' ORDER BY name`));
   } catch (error) {
     console.error('Listing custom sets failed:', error.message);
-    res.status(500).json({ error: 'Failed to list sets' });
+    res.status(500).json({ error: "Couldn't load the sets" });
   }
 });
 
@@ -56,14 +56,14 @@ router.get('/sets', async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     const card = await customApi.getCardById(req.params.id);
-    if (!card) return res.status(404).json({ error: 'No such custom card' });
+    if (!card) return res.status(404).json({ error: "Couldn't find that card" });
     res.json({
       id: card.id, name: card.name, set_name: card.set_name, number: card.number, rarity: card.rarity,
       type: card.supertype, language: card.language, can_edit: await mayEdit(req.user, card.id),
     });
   } catch (error) {
     console.error(`Reading custom card ${req.params.id} failed:`, error.message);
-    res.status(500).json({ error: 'Failed to read the card' });
+    res.status(500).json({ error: "Couldn't read the card" });
   }
 });
 
@@ -87,16 +87,16 @@ router.post('/', async (req, res) => {
     res.status(result.existing ? 200 : 201).json({ ...result.card, owned_qty: 0, existing: result.existing });
   } catch (err) {
     console.error('Creating a custom card failed:', err);
-    res.status(500).json({ error: 'Failed to create the card' });
+    res.status(500).json({ error: "Couldn't create the card" });
   }
 });
 
 router.put('/:id', async (req, res) => {
   try {
     const old = await customApi.getCardById(req.params.id);
-    if (!old) return res.status(404).json({ error: 'No such custom card' });
+    if (!old) return res.status(404).json({ error: "Couldn't find that card" });
     if (!(await mayEdit(req.user, old.id))) {
-      return res.status(403).json({ error: 'Only whoever created this card, or an admin, can change it.' });
+      return res.status(403).json({ error: 'Only the person who made this card or an admin can change it' });
     }
     const { card, error } = readCard(req.body, { ...old, type: old.supertype });
     if (error) return res.status(400).json({ error });
@@ -113,22 +113,22 @@ router.put('/:id', async (req, res) => {
       if (set_id !== old.set_id) await customApi.syncSet(old.set_id);
       return customApi.getCardById(old.id);
     });
-    if (!saved) return res.status(409).json({ error: 'That set already has a card with this name and number.' });
+    if (!saved) return res.status(409).json({ error: 'That set already has a card with this name and number' });
     await require('../utils/compartmentSort').loadSetsCache(db);
     library.forget('custom'); // the search box keeps names in memory
     res.json(saved);
   } catch (err) {
     console.error(`Updating custom card ${req.params.id} failed:`, err);
-    res.status(500).json({ error: 'Failed to update the card' });
+    res.status(500).json({ error: "Couldn't save the card" });
   }
 });
 
 router.delete('/:id', async (req, res) => {
   try {
     const old = await customApi.getCardById(req.params.id);
-    if (!old) return res.status(404).json({ error: 'No such custom card' });
+    if (!old) return res.status(404).json({ error: "Couldn't find that card" });
     if (!(await mayEdit(req.user, old.id))) {
-      return res.status(403).json({ error: 'Only whoever created this card, or an admin, can delete it.' });
+      return res.status(403).json({ error: 'Only the person who made this card or an admin can delete it' });
     }
     // Copy history is a log of copies, not a holder of the card: counting it
     // would keep a card nobody has any more for good.
@@ -140,7 +140,7 @@ router.delete('/:id', async (req, res) => {
     });
     if (!removed) {
       return res.status(409).json({
-        error: 'This card is still in a collection, list, deck or the trash, so it cannot be deleted.',
+        error: "You can't delete this card while it's in a collection, list, deck or the trash",
         code: 'card_in_use',
       });
     }
@@ -149,7 +149,7 @@ router.delete('/:id', async (req, res) => {
     res.json({ success: true });
   } catch (err) {
     console.error(`Deleting custom card ${req.params.id} failed:`, err);
-    res.status(500).json({ error: 'Failed to delete the card' });
+    res.status(500).json({ error: "Couldn't delete the card" });
   }
 });
 

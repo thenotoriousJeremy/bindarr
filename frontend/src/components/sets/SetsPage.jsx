@@ -14,7 +14,7 @@ function SetsPage({ active = true, statsTrigger, nav, onUpdate, showToast, onPro
   const [here, pickGame] = useOneGame();
   // "What's missing" opens a set on the cards that are; anything else on all of them.
   const [asked, setAsked] = useState(null);
-  useAdoptGame(active, route?.game || null, 'set');
+  useAdoptGame(active, route?.game || null);
 
   if (route) {
     const at = setParam(route);

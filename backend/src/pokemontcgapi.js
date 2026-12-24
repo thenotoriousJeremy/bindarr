@@ -361,7 +361,7 @@ async function getCardById(id, { refresh = false } = {}) {
 
 // The automatic price sweep. Two gates, neither of them this module's to override:
 //
-// shouldSweepPrices is the admin's cadence (Admin → Instance Settings → Refresh
+// shouldSweepPrices is the admin's cadence (Admin → Server settings → Refresh
 // prices, app_settings.price_refresh_days; 0 switches automatic refreshes off).
 // server.js ticks hourly and unforced, so this is consulted on every tick and is
 // the only thing deciding whether a sweep is due. There is no `force` parameter:

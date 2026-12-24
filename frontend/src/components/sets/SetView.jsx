@@ -1,5 +1,5 @@
 import { Suspense, useState } from 'react';
-import { ArrowLeft, ArrowUpDown, Copy, CopyPlus, Ellipsis, ExternalLink, Heart, ListChecks, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ArrowUpDown, Copy, CopyPlus, Ellipsis, ExternalLink, Heart, MousePointerClick, RefreshCw } from 'lucide-react';
 import MenuButton from '../MenuButton';
 import SelectionBar, { SelectHead } from '../SelectionBar';
 import { useListAction } from '../useListAction';
@@ -70,7 +70,7 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
           <div className="find-empty">
             {one.pending && <div className="spinner" />}
             <p>{failureText(t, error, 'sets.errLoad')}</p>
-            {!one.pending && <button type="button" className="btn btn-primary" onClick={() => one.load()}>{t('sets.retry')}</button>}
+            {!one.pending && <button type="button" className="btn btn-primary" onClick={() => one.load()}>{t('common.retry')}</button>}
           </div>
         ) : <div key="wait" className="find-empty"><div className="spinner" /><p>{t('sets.loadingSet')}</p></div>}
       </div>
@@ -84,7 +84,7 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
   const counts = { all: data.cards.length, owned: data.cards.length - missing.length, missing: missing.length };
   const about = missingValue(summary);
   const finish = summary.missing === 0 ? t('sets.complete')
-    : about ? `${t('sets.toFinish', { value: about })}${summary.unpriced_missing ? `, ${t('sets.unpriced', { count: summary.unpriced_missing })}` : ''}` : t('sets.valueUnknown');
+    : about ? `${t('sets.toFinish', { value: about })}${summary.unpriced_missing ? ` · ${t('sets.unpriced', { count: summary.unpriced_missing })}` : ''}` : t('sets.valueUnknown');
   const parts = currencyTotals(summary.missing_value);
 
   const copy = (text, said, failed) => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard')))
@@ -115,7 +115,7 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
     priced && { key: 'buy', label: buyLabel, Icon: ExternalLink, onSelect: buy, disabled: none },
   ].filter(Boolean);
   const more = [
-    { key: 'select', label: t('collection.select'), Icon: ListChecks, onSelect: () => setSelected(new Set()) },
+    { key: 'select', label: t('collection.select'), Icon: MousePointerClick, onSelect: () => setSelected(new Set()) },
     { key: 'add', label: t('addFlow.addAllMissing'), Icon: CopyPlus, onSelect: () => addMany('missing'), disabled: none || !!adding, title: t(variants ? 'addFlow.addAllMissingPrintingsHint' : 'addFlow.addAllMissingHint') },
     { key: 'reload', label: t('sets.refresh'), Icon: RefreshCw, onSelect: () => one.load({ refresh: true }), disabled: one.loading },
   ];
@@ -126,12 +126,12 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
       <div className="cards-head">
         <div className="cards-title">
           <h2>{data.set.name}</h2>
-          <p>{[seriesOf({ ...data.set, game: data.game }), monthOf(data.set.release_date, locale)].filter(Boolean).join(', ') || codeOf(data.set.id)}</p>
+          <p>{[seriesOf({ ...data.set, game: data.game }), monthOf(data.set.release_date, locale)].filter(Boolean).join(' · ') || codeOf(data.set.id)}</p>
         </div>
         <div className="cards-tools">
           {!phone && <>
             <button type="button" className="finder-chip" onClick={copyList} disabled={!shown.length} title={t('sets.copyListHint')}><Copy size={16} aria-hidden="true" /> {t('sets.copyList')}</button>
-            <button type="button" className="finder-chip" onClick={wantAll} disabled={none} title={t('sets.wantAllHint')}><Heart size={16} aria-hidden="true" /> {t('sets.wantAll')}</button>
+            <button type="button" className="finder-chip" onClick={wantAll} disabled={none}><Heart size={16} aria-hidden="true" /> {t('sets.wantAll')}</button>
             {priced && !none && <button type="button" className="btn btn-primary" onClick={buy} title={t('sets.buyMissing')}><ExternalLink size={16} aria-hidden="true" /> {buyLabel}</button>}
           </>}
           <MenuButton label={t('sets.moreActions')} buttonClassName="finder-tool" groups={phone ? [{ items: outside }, { items: more }] : [{ items: more }]}><Ellipsis size={20} aria-hidden="true" /></MenuButton>
@@ -160,7 +160,7 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
         )}
         <label className="find-sort">
           <ArrowUpDown size={16} aria-hidden="true" />
-          <select className="select-control" value={sort} onChange={(e) => setSort(e.target.value)} aria-label={t('collection.sortBy')}>
+          <select className="select-control" value={sort} onChange={(e) => setSort(e.target.value)} aria-label={t('find.sort')}>
             {SORTS.map(key => <option key={key} value={key}>{t(`sets.by.${key}`)}</option>)}
           </select>
         </label>
@@ -172,7 +172,7 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
         </SelectHead>
       )}
       {selected?.size > 0 && (
-        <SelectionBar about={t('pick.cards', { count: selected.size })} onClear={() => setSelected(new Set())} actions={[
+        <SelectionBar about={t('cards.nCards', { count: selected.size })} onClear={() => setSelected(new Set())} actions={[
           { key: 'add', label: t('find.addPicked'), Icon: CopyPlus, main: true, solid: true, disabled: !!adding, onSelect: () => addMany('selected') },
           list.action,
         ]} />

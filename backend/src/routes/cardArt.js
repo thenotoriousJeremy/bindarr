@@ -28,7 +28,7 @@ router.get('/index', (req, res) => {
 // normal thing to do here, and a stale year-long cache would hide the fix.
 router.get('/:cardId.png', (req, res) => {
   const file = cardArt.resolve(req.params.cardId);
-  if (!file) return res.status(404).json({ error: 'No art for this card' });
+  if (!file) return res.status(404).json({ error: 'This card has no uploaded picture' });
   res.set('Cache-Control', 'public, max-age=0, must-revalidate');
   sendFileAt(res, file);
 });
@@ -45,7 +45,7 @@ async function mayEditArt(req, res, next) {
     if (row && row.created_by === req.user.id) return next();
   } catch (error) {
     console.error('Card art permission check failed:', error.message);
-    return res.status(500).json({ error: 'Could not check that card' });
+    return res.status(500).json({ error: "Couldn't check that card" });
   }
   return requireAdmin(req, res, next);
 }
@@ -62,9 +62,9 @@ function parseArt(req, res, next) {
   artJson(req, res, (err) => {
     if (!err) return next();
     if (err.type === 'entity.too.large') {
-      return res.status(413).json({ error: `That image is over ${Math.round(cardArt.MAX_UPLOAD_BYTES / (1024 * 1024))} MB.` });
+      return res.status(413).json({ error: `That picture is over ${Math.round(cardArt.MAX_UPLOAD_BYTES / (1024 * 1024))} MB` });
     }
-    return res.status(400).json({ error: 'Could not read that upload.' });
+    return res.status(400).json({ error: "Couldn't read that file" });
   });
 }
 
@@ -83,7 +83,7 @@ router.post('/:cardId', authenticateToken, mayEditArt, limitMembers, parseArt, a
 
     const raw = String(req.body?.image || '');
     const b64 = raw.startsWith('data:') ? raw.slice(raw.indexOf(',') + 1) : raw;
-    if (!b64) return res.status(400).json({ error: 'No image supplied' });
+    if (!b64) return res.status(400).json({ error: 'Pick a picture first' });
 
     const buffer = Buffer.from(b64, 'base64');
     const saved = await cardArt.save(cardId, buffer);
@@ -92,14 +92,14 @@ router.post('/:cardId', authenticateToken, mayEditArt, limitMembers, parseArt, a
     console.error('Card art upload failed:', error.message);
     // The sharp/decoder detail stays in the log: it names internals, not anything
     // the uploader can act on.
-    res.status(400).json({ error: 'Could not read that image' });
+    res.status(400).json({ error: "Couldn't read that picture" });
   }
 });
 
 // Drop this instance's copy, falling back to bundled art if the repo has some.
-router.delete('/:cardId', authenticateToken, mayEditArt, route('Could not remove that art', (req, res) => {
+router.delete('/:cardId', authenticateToken, mayEditArt, route("Couldn't delete the picture", (req, res) => {
   const removed = cardArt.remove(req.params.cardId);
-  if (!removed) return res.status(404).json({ error: 'No uploaded art for this card' });
+  if (!removed) return res.status(404).json({ error: 'This card has no uploaded picture' });
   res.json({ success: true, hasBundled: !!cardArt.resolve(req.params.cardId) });
 }));
 

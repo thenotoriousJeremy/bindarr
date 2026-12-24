@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CONDITIONS, PRINTINGS, getPrintings, conditionLabel, conditionShort, printingLabel } from './cardOptions.js';
+import { CONDITIONS, PRINTINGS, getPrintings, conditionLabel, conditionShort, namedPages, pageName, printingLabel } from './cardOptions.js';
 import { getPrintingBadgeLabel } from './cardPrinting.js';
 import { translate } from './translate.js';
 
@@ -49,6 +49,20 @@ test('a value with no key shows as stored', () => {
   assert.equal(printingLabel(tKey, 'Etched', 'mtg'), '<printing.etched>');
   assert.equal(conditionLabel(tKey, null), '');
   assert.equal(printingLabel(tKey, undefined), '');
+});
+
+test('a page or row is named in the app\'s language, unless its owner named it', () => {
+  const page = { id: 9, idx: 3, label: null, display_label: 'Page 3' };
+  assert.equal(pageName(tEn, page, 'Binder'), 'Page 3');
+  assert.equal(pageName(tDe, page, 'Binder'), 'Seite 3');
+  assert.equal(pageName(tDe, page, 'Toploader Binder'), 'Seite 3');
+  assert.equal(pageName(tDe, { ...page, display_label: 'Row 3' }, 'Box'), 'Reihe 3');
+  assert.equal(pageName(tDe, { ...page, label: 'Holos', display_label: 'Holos' }, 'Binder'), 'Holos');
+  // A server older than the app sends only its own, English name.
+  assert.equal(pageName(tDe, { display_label: 'Page 3' }, 'Binder'), 'Page 3');
+  assert.equal(pageName(tDe, undefined, 'Binder'), '');
+  assert.deepEqual(namedPages(tDe, [page], 'Binder'), [{ ...page, display_label: 'Seite 3' }]);
+  assert.deepEqual(namedPages(tDe, undefined, 'Binder'), []);
 });
 
 test('thumbnail badges', () => {

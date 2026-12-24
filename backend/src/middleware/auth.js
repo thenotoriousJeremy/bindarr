@@ -16,7 +16,7 @@ async function authenticateToken(req, res, next) {
   }
 
   if (!token) {
-    return res.status(401).json({ error: 'Access denied. No token provided.', code: SESSION_EXPIRED });
+    return res.status(401).json({ error: "You're not logged in", code: SESSION_EXPIRED });
   }
 
   try {
@@ -44,14 +44,14 @@ async function authenticateToken(req, res, next) {
       session = await db.get(`SELECT u.id AS user_id, ${columns} FROM users u WHERE u.api_key = ?`, [tokenHash]);
       if (session) {
         if (req.method !== 'GET') {
-          return res.status(403).json({ error: 'API keys are read-only. Use a login session for this request.' });
+          return res.status(403).json({ error: 'API keys can only read. Log in to make changes.' });
         }
         viaApiKey = true;
       }
     }
 
     if (!session) {
-      return res.status(401).json({ error: 'Invalid or expired session token.', code: SESSION_EXPIRED });
+      return res.status(401).json({ error: 'Your session has expired. Log in again.', code: SESSION_EXPIRED });
     }
 
     req.user = {
@@ -89,7 +89,7 @@ async function authenticateToken(req, res, next) {
     next();
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: 'Authentication error' });
+    res.status(500).json({ error: "Couldn't check your login" });
   }
 }
 
@@ -99,12 +99,12 @@ function requireAdmin(req, res, next) {
   // file on some other machine, and the admin surface reads other people's
   // accounts. Admin work needs an actual login.
   if (req.user && req.user.via_api_key) {
-    return res.status(403).json({ error: 'API keys cannot access admin endpoints. Use a login session.' });
+    return res.status(403).json({ error: "API keys can't be used for admin pages. Log in instead." });
   }
   if (req.user && req.user.role === 'admin') {
     next();
   } else {
-    res.status(403).json({ error: 'Access denied. Administrator privileges required.' });
+    res.status(403).json({ error: 'Only admins can do this' });
   }
 }
 
@@ -144,7 +144,7 @@ const authLimiter = rateLimit({
   limit: 20,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many attempts. Please try again later.' }
+  message: { error: 'Too many tries. Wait 15 minutes and try again.' }
 });
 
 // Password sign-in: the same ceiling, spent only by FAILED attempts. Guessing
@@ -156,7 +156,7 @@ const loginLimiter = rateLimit({
   skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many attempts. Please try again later.' }
+  message: { error: 'Too many tries. Wait 15 minutes and try again.' }
 });
 
 // Changing a password checks the current one, which is a password guess like any
@@ -172,7 +172,7 @@ const passwordLimiter = rateLimit({
   requestWasSuccessful: (req, res) => !(res.locals && res.locals.wrongPassword),
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many password attempts. Please try again later.' }
+  message: { error: 'Too many tries. Wait 15 minutes and try again.' }
 });
 
 // The card search proxies to the external Pokémon TCG API. The ceiling is
@@ -184,7 +184,7 @@ const searchLimiter = rateLimit({
   keyGenerator: perUserKey,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many searches. Please slow down and try again shortly.' }
+  message: { error: 'Too many searches. Wait a few minutes and try again.' }
 });
 
 // The camera scanner asks once for each card laid down, one a second at the very best.
@@ -196,7 +196,7 @@ const scanLimiter = rateLimit({
   keyGenerator: perUserKey,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many scans. Please slow down and try again shortly.', code: 'rate_limited' }
+  message: { error: 'Too many scans. Wait a few minutes and try again.', code: 'rate_limited' }
 });
 
 // An import's preview (POST /import with `preview`), which writes nothing.
@@ -212,7 +212,7 @@ const importLimiter = rateLimit({
   skip: isImportPreview,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many imports. Please wait before importing again.' }
+  message: { error: 'Too many imports. Wait an hour and try again.' }
 });
 
 // A preview looks every row up as the import itself would, and a person may read
@@ -225,7 +225,7 @@ const importPreviewLimiter = rateLimit({
   skip: (req) => !isImportPreview(req),
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many import previews. Please wait before trying again.' }
+  message: { error: 'Too many imports. Wait an hour and try again.' }
 });
 
 // Binder artwork uploads: each one is decoded and re-encoded by sharp.
@@ -235,7 +235,7 @@ const artUploadLimiter = rateLimit({
   keyGenerator: perUserKey,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many uploads. Please wait a while before uploading more artwork.' }
+  message: { error: 'Too many uploads. Wait an hour and try again.' }
 });
 
 // Public share links (routes/shared.js). No account, so per address. Each view
@@ -249,7 +249,7 @@ const shareLimiter = rateLimit({
   skip: (req) => /\/art\/[^/]+$/.test(req.path),
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many requests. Please try again in a minute.' }
+  message: { error: 'Too many requests. Wait a minute and try again.' }
 });
 
 // Friends' servers calling in (routes/friendExchange.js). No account either, so per
@@ -262,7 +262,7 @@ const friendExchangeLimiter = rateLimit({
   limit: 900,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many requests. Please try again in a minute.' }
+  message: { error: 'Too many requests. Wait a minute and try again.' }
 });
 
 // The things in Friends that make this server call an address a member gave it: using
@@ -274,7 +274,7 @@ const friendCallLimiter = rateLimit({
   keyGenerator: perUserKey,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many tries. Please wait a few minutes and try again.', code: 'rate_limited' }
+  message: { error: 'Too many tries. Wait a few minutes and try again.', code: 'rate_limited' }
 });
 
 module.exports = {

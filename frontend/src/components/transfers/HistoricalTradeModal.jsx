@@ -26,7 +26,7 @@ function CopyOptions({ copies, disabledFor, t }) {
           {t('historical.collectionCopy', {
             count: Number(copy.quantity) || 1,
             condition: copy.condition ? conditionLabel(t, copy.condition) : t('historical.unknownCondition'),
-            location: copy.location_name || t('transfer.unsortedLocation'),
+            location: copy.location_name || t('cards.unsorted'),
           })}
         </option>
       ))}
@@ -67,7 +67,7 @@ function CardItemEditor({ cards, items, onChange, direction, disabled }) {
       const { data } = await fetchJson(`/api/search?${params}`, { signal: req.signal });
       if (req.isLatest()) setRemoteCards(Array.isArray(data) ? data.slice(0, 20) : []);
     } catch (err) {
-      if (!isAbortError(err) && req.isLatest()) setError(apiErrorText(t, err?.body, 'historical.errSearch'));
+      if (!isAbortError(err) && req.isLatest()) setError(apiErrorText(t, err?.body, 'finder.noAnswer'));
     } finally {
       if (req.isLatest()) setSearching(false);
     }
@@ -111,13 +111,13 @@ function CardItemEditor({ cards, items, onChange, direction, disabled }) {
           className="input-control"
           value={query}
           onChange={(event) => { setQuery(event.target.value); setRemoteCards([]); }}
-          placeholder={t('historical.searchCards')}
-          aria-label={t('historical.searchCards')}
+          placeholder={t('deck.findCard')}
+          aria-label={t('deck.findCard')}
           onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); search(); } }}
           disabled={disabled}
         />
         <button type="button" className="btn btn-secondary" disabled={disabled || searching || !query.trim()} onClick={search}>
-          <Search size={14} /> {searching ? t('common.loading') : t('historical.search')}
+          <Search size={14} /> {searching ? t('common.loading') : t('common.search')}
         </button>
       </div>
       {error && <div role="alert" style={{ color: 'var(--accent-red)' }}>{error}</div>}
@@ -134,7 +134,7 @@ function CardItemEditor({ cards, items, onChange, direction, disabled }) {
               <span style={{ flex: 1, minWidth: 0 }}>
                 {cardName(card)}{' '}
                 <span style={{ color: 'var(--text-secondary)' }}>
-                  {[card.set_name, card.number && `#${card.number}`, card.entry_id != null && t('historical.ownedCount', { count: Number(card.quantity) || 1 })].filter(Boolean).join(' · ')}
+                  {[card.set_name, card.number && `#${card.number}`, card.entry_id != null && t('panel.have', { count: Number(card.quantity) || 1 })].filter(Boolean).join(' · ')}
                 </span>
               </span>
               <Plus size={13} aria-hidden="true" />
@@ -179,7 +179,7 @@ function CardItemEditor({ cards, items, onChange, direction, disabled }) {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                   <label style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>
-                    {t('transfer.quantity')}
+                    {t('card.quantity')}
                     <input
                       type="number"
                       className="input-control"
@@ -191,7 +191,7 @@ function CardItemEditor({ cards, items, onChange, direction, disabled }) {
                       style={{ width: '4.3rem', padding: '0.4rem' }}
                     />
                   </label>
-                  <button type="button" className="btn btn-secondary" aria-label={t('historical.removeCard')} title={t('historical.removeCard')} disabled={disabled}
+                  <button type="button" className="btn btn-secondary" aria-label={t('common.remove')} title={t('common.remove')} disabled={disabled}
                     onClick={() => onChange(current => current.filter((_, itemIndex) => itemIndex !== index))}>
                     <Trash2 size={14} />
                   </button>
@@ -201,7 +201,7 @@ function CardItemEditor({ cards, items, onChange, direction, disabled }) {
           })}
         </div>
       )}
-      {!items.length && <p style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', margin: 0 }}>{t('historical.noCards')}</p>}
+      {!items.length && <p style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', margin: 0 }}>{t('cards.empty')}</p>}
     </div>
   );
 }
@@ -260,7 +260,7 @@ export default function HistoricalTradeModal({
       completed_at: completedAt,
       message: message.trim() || null,
       items: [...givenItems.map(line('given')), ...receivedItems.map(line('received'))],
-    }), 'historical.errSave');
+    }), 'transfer.external.errSave');
   };
 
   const submitConfirm = () => attempt(
@@ -340,9 +340,9 @@ export default function HistoricalTradeModal({
             })}
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-secondary" disabled={saving} onClick={reject}>{t('historical.reject')}</button>
+            <button type="button" className="btn btn-secondary" disabled={saving} onClick={reject}>{t('friends.decline')}</button>
             <button type="button" className="btn btn-primary" disabled={saving} onClick={submitConfirm}>
-              <Check size={15} /> {saving ? t('historical.saving') : t('historical.confirm')}
+              <Check size={15} /> {saving ? t('common.saving') : t('historical.confirm')}
             </button>
           </div>
         </div>
@@ -350,14 +350,14 @@ export default function HistoricalTradeModal({
         <form onSubmit={submitCreate} style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.6rem' }}>
             <label className="form-group" style={{ margin: 0 }}>
-              {t('transfer.recipient')}
+              {t('trades.withWhom')}
               <select className="select-control" value={recipientId} onChange={event => setRecipientId(event.target.value)} required>
-                <option value="">{t('transfer.chooseUser')}</option>
+                <option value="">{t('trades.choosePerson')}</option>
                 {users.map(other => <option key={other.id} value={other.id}>{other.username}</option>)}
               </select>
             </label>
             <label className="form-group" style={{ margin: 0 }}>
-              {t('historical.completedDate')}
+              {t('trades.colWhen')}
               <input className="input-control" type="date" max={todayUtc()} value={completedAt} onChange={event => setCompletedAt(event.target.value)} required />
             </label>
           </div>
@@ -378,7 +378,7 @@ export default function HistoricalTradeModal({
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
             <button type="button" className="btn btn-secondary" disabled={saving} onClick={onClose}>{t('common.cancel')}</button>
             <button type="submit" className="btn btn-primary" disabled={saving || !recipientId || !givenItems.length || !receivedItems.length}>
-              {saving ? t('historical.saving') : t('historical.submit')}
+              {saving ? t('common.saving') : t('historical.submit')}
             </button>
           </div>
         </form>

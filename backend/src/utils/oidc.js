@@ -138,7 +138,7 @@ function validateIdTokenClaims(claims, { issuer, clientId, nonce, now = Date.now
     throw tokenError('OIDC ID token has no expiry.', 'id_token_rejected');
   }
   if (exp * 1000 + CLOCK_SKEW_SECONDS * 1000 < now) {
-    throw tokenError('OIDC ID token has expired. Please try logging in again.', 'id_token_expired');
+    throw tokenError('The OIDC ID token has expired. Log in again.', 'id_token_expired');
   }
 
   if (nonce && String(claims.nonce || '') !== String(nonce)) {
@@ -400,7 +400,7 @@ function parseJwtPayload(token) {
 async function exchangeCode({ code, stateToken, req }) {
   const stateData = verifyStateToken(stateToken);
   if (!stateData) {
-    throw tokenError('Invalid or expired OIDC state token. Please try logging in again.', 'state_invalid');
+    throw tokenError('The OIDC state token is wrong or has expired. Log in again.', 'state_invalid');
   }
 
   const discovery = await getDiscovery();

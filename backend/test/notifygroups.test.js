@@ -64,8 +64,8 @@ async function testTargets() {
   const [message, ...rest] = await check();
   assert.strictEqual(rest.length, 0);
   assert.strictEqual(message.type, 'wishlist_target');
-  assert.strictEqual(message.title, 'Umbreon is down to your price');
-  assert.match(message.body, /Umbreon · Test Set: \$500\.00 \(you'd pay up to \$500\.00\)/);
+  assert.strictEqual(message.title, 'Umbreon is down to your max price');
+  assert.match(message.body, /Umbreon · Test Set: \$500\.00 \(your max: \$500\.00\)/);
   await price(umbreon, 480);
   assert.deepStrictEqual(await check(Date.now() + 5 * DAY), [], 'it stays down: said once');
 
@@ -98,7 +98,7 @@ async function testTargets() {
   await db.run(`INSERT INTO fx_rates (rate_date, currency, rate, fetched_at) VALUES ('2026-01-01', 'USD', 1.2, '2026-01-01')`);
   assert.deepStrictEqual(await check(), [], '€10 is $12');
   await price(euro, 9);
-  assert.match((await check())[0].body, /€9\.00 \(you'd pay up to \$11\.00\)/);
+  assert.match((await check())[0].body, /€9\.00 \(your max: \$11\.00\)/);
 
   // Through the whole round, only for a channel that wants it; a sweep prices such cards.
   await price(euro, 20); await check();
@@ -109,7 +109,7 @@ async function testTargets() {
   assert.deepStrictEqual(await told(ann), []);
   await db.run(`UPDATE notification_channels SET events_wishlist = 1 WHERE user_id = ?`, [ann.id]);
   await notify.checkPriceMoves();
-  assert.deepStrictEqual(await titles(ann), ['Euro is down to your price']);
+  assert.deepStrictEqual(await titles(ann), ['Euro is down to your max price']);
   const swept = (await db.all(require('../src/utils/priceHelpers').WISHLIST_CARDS_SQL)).map(r => r.card_id);
   assert.ok(swept.includes(euro.id), 'a card with a limit on a buylist is priced too');
 }
@@ -133,7 +133,7 @@ async function testMemberTrades() {
   assert.match((await alpha.db.get(`SELECT error FROM notification_log WHERE user_id = ? ORDER BY id DESC`, [cat.id])).error, /blocked|private/i);
 
   await api('PUT', `/transfers/${id}/cancel`, ann);
-  assert.deepStrictEqual(await titles(cat), ['ann called off your trade']);
+  assert.deepStrictEqual(await titles(cat), ['ann canceled your trade']);
   ({ id } = await offer());
   await api('PUT', `/transfers/${id}/reject`, cat);
   assert.deepStrictEqual(await titles(ann), ['cat declined your offer']);
@@ -141,7 +141,7 @@ async function testMemberTrades() {
   const { transfer: counter } = await api('POST', `/transfers/${id}/counter`, cat, {
     offered_items: [{ type: 'card', id: c, quantity: 1 }], requested_items: [{ type: 'card', id: a, quantity: 1 }],
   });
-  assert.deepStrictEqual((await told(ann)).map(m => [m.title, m.body]), [['cat made you a counteroffer', 'You get: Shock\nYou give: Bolt']]);
+  assert.deepStrictEqual((await told(ann)).map(m => [m.title, m.body]), [['cat made a counteroffer', 'You get: Shock\nYou give: Bolt']]);
   await api('PUT', `/transfers/${counter.id}/accept`, ann);
   assert.strictEqual((await titles(cat)).pop(), 'ann accepted your offer');
   await offer({ transfer_type: 'gift', offered_items: [{ type: 'card', id: a, quantity: 1 }], requested_items: [] });
@@ -154,7 +154,7 @@ async function testMemberTrades() {
   const { id: recordId } = await record();
   const [written] = await told(cat);
   assert.deepStrictEqual([written.title, written.type], ['ann recorded a trade with you', 'trade_request']);
-  assert.match(written.body, /^You get: Bolt\nYou give: Shock\nConfirm it/);
+  assert.match(written.body, /^You get: Bolt\nYou give: Shock\nCheck it in Bindarr and confirm/);
   await api('PUT', `/transfers/history/${recordId}/reject`, cat);
   assert.deepStrictEqual(await titles(ann), ['cat declined the trade you recorded']);
 }
@@ -189,7 +189,7 @@ async function testFriendships() {
   await turnOn(alpha, dee.id, 'Dee');
   await channel(dee);
   await alpha.people.ask(cat.id, dee.id);
-  assert.deepStrictEqual(await titles(dee), ['You and Cat are friends now']);
+  assert.deepStrictEqual(await titles(dee), ['You and Cat are now friends']);
 
   await alpha.profile.save(ann.id, { open_here: 0 });   // asked first
   await alpha.people.ask(cat.id, ann.id);
@@ -198,12 +198,12 @@ async function testFriendships() {
   await alpha.people.ask(cat.id, ann.id);
   assert.deepStrictEqual(await titles(ann), [], 'taking it back and asking again is not said again that day');
   await alpha.people.accept(ann.id, (await linkOf(ann, 'Cat')).id);
-  assert.deepStrictEqual(await titles(cat), ['You and Ann are friends now']);
+  assert.deepStrictEqual(await titles(cat), ['You and Ann are now friends']);
   assert.deepStrictEqual(await titles(ann), []);
 
   await beta.people.useCode(ben.id, (await alpha.people.invite(ann.id)).code);
   await call(beta, ben.id, 'Ann');
-  assert.deepStrictEqual(await titles(ann), ['You and Ben are friends now'], 'somebody used their code');
+  assert.deepStrictEqual(await titles(ann), ['You and Ben are now friends'], 'somebody used their code');
   assert.deepStrictEqual(await titles(ben), [], 'who has just used one is looking at the page');
 }
 

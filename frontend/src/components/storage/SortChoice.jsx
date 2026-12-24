@@ -25,7 +25,7 @@ export default function SortChoice({ value, onChange }) {
   return (
     <fieldset className="sort-choice">
       <legend>{t('loc.pocketChoice')}</legend>
-      {option(!sorting, () => onChange([]), t('loc.keepPockets'), t('loc.keepPocketsHint'))}
+      {option(!sorting, () => onChange([]), t('places.sort.none'), t('loc.keepPocketsHint'))}
       {option(sorting, () => onChange(rules.current), t('loc.sortAutomatically'), t('loc.sortAutomaticallyHint'))}
       {sorting && <SortBuilder value={value} onChange={onChange} />}
     </fieldset>

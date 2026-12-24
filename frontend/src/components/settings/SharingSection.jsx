@@ -48,7 +48,7 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
       showToast(t(checked ? 'settings.sharingOn' : 'settings.sharingOff'));
     } catch (err) {
       setShareEnabled(!checked); // Revert
-      showToast(failureText(t, err, 'settings.errSharing'), { error: true });
+      showToast(failureText(t, err, 'common.errSave'), { error: true });
     } finally {
       setShareLoading(false);
     }
@@ -60,10 +60,10 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
     try {
       const { data } = await sendJson('/api/auth/settings', 'PUT', { share_locations: checked });
       onUpdateUser(data.user);
-      showToast(t(checked ? 'settings.locationsOn' : 'settings.locationsOff'));
+      showToast(t('common.saved'));
     } catch (err) {
       setShareLocations(!checked);
-      showToast(failureText(t, err, 'settings.errLocations'), { error: true });
+      showToast(failureText(t, err, 'common.errSave'), { error: true });
     } finally {
       setShareLoading(false);
     }
@@ -80,14 +80,14 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
       showToast(t(checked ? 'settings.tradesOn' : 'settings.tradesOff'));
     } catch (err) {
       setTradesEnabled(!checked);
-      showToast(failureText(t, err, 'settings.errTrades'), { error: true });
+      showToast(failureText(t, err, 'common.errSave'), { error: true });
     } finally {
       setTradesLoading(false);
     }
   };
 
   const handleRegenerateToken = async () => {
-    if (!await ask({ title: t('settings.askLinks'), text: t('settings.askLinksText'), yes: t('settings.askLinksYes'), no: t('settings.askLinksNo') })) return;
+    if (!await ask({ title: t('settings.askLinks'), text: t('settings.askLinksText'), yes: t('settings.regenerateLink') })) return;
 
     setShareLoading(true);
     try {
@@ -110,15 +110,13 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
 
   const [copiedType, setCopiedType] = useState(''); // 'collection', 'trade', 'wishlist'
 
-  // messageType is separate from type because the per-container rows key their
-  // "copied" tick by container id, while sharing one toast message.
-  const copyToClipboard = (url, type, messageType = type) => {
+  const copyToClipboard = (url, type) => {
     navigator.clipboard.writeText(url).then(() => {
       setCopiedType(type);
-      showToast(t(`settings.copied.${messageType}`));
+      showToast(t('settings.copied.collection'));
       setTimeout(() => setCopiedType(''), 2000);
     }).catch(() => {
-      showToast(t('settings.errCopy'), { error: true });
+      showToast(t('lists.errCopy'), { error: true });
     });
   };
 
@@ -152,7 +150,7 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
               />
               <button className="btn btn-secondary" onClick={() => copyToClipboard(shareUrl, 'collection')} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
                 {copiedType === 'collection' ? <Check size={14} style={{ color: 'var(--accent-green)' }} /> : <Clipboard size={14} />}
-                <span>{t('settings.copy')}</span>
+                <span>{t('common.copy')}</span>
               </button>
             </div>
           </div>
@@ -169,7 +167,7 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
               />
               <button className="btn btn-secondary" onClick={() => copyToClipboard(tradeUrl, 'trade')} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
                 {copiedType === 'trade' ? <Check size={14} style={{ color: 'var(--accent-green)' }} /> : <Clipboard size={14} />}
-                <span>{t('settings.copy')}</span>
+                <span>{t('common.copy')}</span>
               </button>
             </div>
           </div>
@@ -186,7 +184,7 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
               />
               <button className="btn btn-secondary" onClick={() => copyToClipboard(wishlistUrl, 'wishlist')} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
                 {copiedType === 'wishlist' ? <Check size={14} style={{ color: 'var(--accent-green)' }} /> : <Clipboard size={14} />}
-                <span>{t('settings.copy')}</span>
+                <span>{t('common.copy')}</span>
               </button>
             </div>
           </div>
@@ -195,11 +193,11 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
             {/* The three query strings go in as placeholders rather than as
                 <code> elements: that keeps the sentence one translatable unit
                 and stops a translator from accidentally localising a URL. */}
-            💡 <strong>{t('settings.tipLabel')}</strong> {t('settings.themeTip', {
+            {t('settings.themeTip', {
               theme: t(`look.name.${look}`),
-              lcars: '?theme=lcars',
-              light: '?theme=light',
-              dark: '?theme=dark',
+              lcars: 'theme=lcars',
+              light: 'theme=light',
+              dark: 'theme=dark',
             })}
           </div>
 
@@ -225,11 +223,11 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
                     </span>
                     <button
                       className="btn btn-secondary"
-                      onClick={() => copyToClipboard(`${origin}/share/${user?.share_token}?container=${loc.id}${themeQuery}`, `container-${loc.id}`, 'container')}
+                      onClick={() => copyToClipboard(`${origin}/share/${user?.share_token}?container=${loc.id}${themeQuery}`, `container-${loc.id}`)}
                       style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}
                     >
                       {copiedType === `container-${loc.id}` ? <Check size={14} style={{ color: 'var(--accent-green)' }} /> : <Clipboard size={14} />}
-                      <span>{t('settings.copy')}</span>
+                      <span>{t('common.copy')}</span>
                     </button>
                   </div>
                 ))}

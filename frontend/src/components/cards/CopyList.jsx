@@ -128,13 +128,13 @@ export default function CopyList({
             : await sendJson(`/api/collection/${ids[0]}`, 'DELETE'));
         }
       );
-      showToast(ids.length > 1 ? t('stack.deletedAll', { count: ids.length, name }) : t('collection.cardRemoved', { name }),
+      showToast(ids.length > 1 ? t('stack.deletedAll', { count: ids.length, name }) : t('toast.deleted', { name }),
         undoToast(trashUndo(data), { showToast, t, onDone: refresh }));
       onUpdate();
       return true;
     } catch (err) {
       console.error(err);
-      showToast(t(err.status ? 'collection.errDelete' : 'common.errBackend'), { error: true });
+      showToast(t(err.status ? 'apiError.deleteFailed' : 'common.errBackend'), { error: true });
       return false;
     }
   };
@@ -166,8 +166,8 @@ export default function CopyList({
   const editRow = useStableCallback(async (item, changes) => {
     try {
       const { data } = await sendJson('/api/collection/edit', 'POST', { entry_ids: idsOf(item), changes });
-      const skipped = Object.entries(data.skipped || {}).map(([reason, n]) => t(`bulkEdit.skipped.${reason}`, { count: n })).join(' ');
-      showToast(`${t('bulkEdit.done', { count: data.affected || 0 })}${skipped ? ` ${skipped}` : ''}`, undoToast(historyUndo(data), { showToast, t, onDone: refresh }));
+      const skipped = Object.entries(data.skipped || {}).map(([reason, n]) => t(`bulkEdit.skipped.${reason}`, { count: n }));
+      showToast([t('bulkEdit.done', { count: data.affected || 0 }), ...skipped].join(' · '), undoToast(historyUndo(data), { showToast, t, onDone: refresh }));
       refresh();
     } catch (err) {
       console.error(err);
@@ -180,11 +180,11 @@ export default function CopyList({
       const target = item.stack?.dominantId || item.entry_id;
       const { data } = await sendJson(`/api/collection/${target}`, 'PUT', { quantity, stack_entry_ids: idsOf(item) });
       const undo = trashUndo(data) || historyUndo({ history_batch: data.added_batch });
-      showToast(t(data.unplaced_copies ? 'stack.addedOneUnsorted' : 'inspector.entryUpdated'), undoToast(undo, { showToast, t, onDone: refresh }));
+      showToast(t(data.unplaced_copies ? 'stack.addedOneUnsorted' : 'common.saved'), undoToast(undo, { showToast, t, onDone: refresh }));
       refresh();
     } catch (err) {
       console.error(err);
-      showToast(apiErrorText(t, err.body, 'inspector.errUpdateGeneric'), { error: true });
+      showToast(apiErrorText(t, err.body, 'apiError.updateFailed'), { error: true });
     }
   });
 
@@ -311,21 +311,21 @@ export default function CopyList({
   );
   const filter = (
     <button type="button" className="finder-chip" aria-pressed={on > 0 || (filtering && !phone)} aria-expanded={filtering} data-filters="" onClick={() => setFiltering(!filtering)}>
-      <ListFilter size={16} aria-hidden="true" /> {t('cards.filter')}{on > 0 && <b>{formatCount(on)}</b>}
+      <ListFilter size={16} aria-hidden="true" /> {t('find.filter')}{on > 0 && <b>{formatCount(on)}</b>}
     </button>
   );
   const asks = (on > 0 || changed) && (
     <div className="cards-asked">
       <FilterChips chips={chips} set={set} />
       {save}
-      {chips.length > 1 && <button type="button" className="finder-link" onClick={clear}>{t('collection.clearFilters')}</button>}
+      {chips.length > 1 && <button type="button" className="finder-link" onClick={clear}>{t('common.clearFilters')}</button>}
     </div>
   );
   const about = !loading && here.length > 0 && (
     <span title={converted}>
       {on > 0
-        ? t(phone ? 'cards.someOfShort' : 'cards.someOf', { count: copiesIn(here), some: formatCount(count), price: worth })
-        : t(phone ? 'cards.countShort' : 'cards.count', { count, price: worth })}
+        ? t('cards.someOf', { count: copiesIn(here), some: formatCount(count), price: worth })
+        : t('cards.count', { count, price: worth })}
       {refreshing && !whole ? ` · ${t('collection.loadingMore')}` : ''}
     </span>
   );
@@ -366,7 +366,7 @@ export default function CopyList({
       {loading ? <div key="wait" className="spinner" /> : tiles.length === 0 ? (
         <div className="cards-none">
           {on > 0 ? (
-            <><p>{t('cards.noneFit')}</p><button type="button" className="btn btn-secondary" onClick={clear}>{t('collection.clearFilters')}</button></>
+            <><p>{t('cards.noneFit')}</p><button type="button" className="btn btn-secondary" onClick={clear}>{t('common.clearFilters')}</button></>
           ) : <p>{t(`cards.none.${kind}`)}</p>}
         </div>
       ) : view.viewMode === 'gallery' ? (
@@ -384,11 +384,11 @@ export default function CopyList({
           <table>
             <thead>
               <tr>
-                <th scope="col">{t('collection.colCard')}</th>
-                <th scope="col" className="copy-wide">{t('cards.colKind')}</th>
-                <th scope="col" className="copy-wide">{t('cards.colPlace')}</th>
-                <th scope="col" className="cards-num">{t('cards.colEach')}</th>
-                <th scope="col" className="cards-num">{t('trash.colCopies')}</th>
+                <th scope="col">{t('find.col.name')}</th>
+                <th scope="col" className="copy-wide">{t('panel.details')}</th>
+                <th scope="col" className="copy-wide">{t('nav.storage')}</th>
+                <th scope="col" className="cards-num">{t('find.price')}</th>
+                <th scope="col" className="cards-num">{t('importer.col.copies')}</th>
               </tr>
             </thead>
             <VirtualGrid ref={gridRef} items={tiles} renderItem={renderRow} as="tbody" spacer="rows" spacerColSpan={phone ? 3 : 5} />

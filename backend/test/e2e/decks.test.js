@@ -151,14 +151,14 @@ async function runTests() {
       const edh = await newDeck('Singleton', 'mtg', 'Commander / EDH', [['mtg-ring-cmr', 1], ['mtg-forest', 30]]);
       const again = await api('POST', `/decks/${edh}/cards`, { card_id: 'mtg-ring-c21', quantity: 1 });
       assert.strictEqual(again.status, 400);
-      assert.match(again.body.error, /more than 1 copy of Sol Ring/);
+      assert.match(again.body.error, /up to 1 copy of Sol Ring/);
       const pools = await api('POST', `/decks/${edh}/cards`, { card_id: 'mtg-pool', quantity: 2 });
       assert.strictEqual(pools.status, 400, 'a shockland is not a basic land');
 
       const modern = await newDeck('Four-of', 'mtg', 'Modern', [['mtg-ring-cmr', 4], ['mtg-pool', 2]]);
       const fifth = await api('POST', `/decks/${modern}/cards`, { card_id: 'mtg-ring-c21', quantity: 1 });
       assert.strictEqual(fifth.status, 400);
-      assert.match(fifth.body.error, /more than 4 copies/);
+      assert.match(fifth.body.error, /up to 4 copies/);
     });
 
     // F9-TC4: any printing. Magic decks accept it by default and count the other

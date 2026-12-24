@@ -316,9 +316,9 @@ async function computePlan() {
     try {
       targetSets = (await client.listSets('en')).map(s => ({ id: s.id, name: s.name }));
     } catch (e) {
-      throw fail(502, `Could not read the ${PROVIDER_LABEL[provider]} set list (${e.message}). Nothing was changed; try again later.`);
+      throw fail(502, `Couldn't load the set list from ${PROVIDER_LABEL[provider]} (${e.message}). Nothing was changed. Try again later.`);
     }
-    if (!targetSets.length) throw fail(502, `${PROVIDER_LABEL[provider]} returned no sets. Nothing was changed; try again later.`);
+    if (!targetSets.length) throw fail(502, `${PROVIDER_LABEL[provider]} sent no sets. Nothing was changed. Try again later.`);
     plan.targetSets = targetSets;
 
     const bySetNumber = await productMapBySetNumber(sources.map(s => s.set_id));

@@ -81,7 +81,7 @@ async function boot() {
 // load, so only a relaunch can try it again.
 export function startDevice() {
   // Never answer for one database out of the other (see needsReload).
-  if (needsReload()) return Promise.reject(new Error('Close the app and open it again.'));
+  if (needsReload()) return Promise.reject(new Error('Close the app and open it again'));
   if (!booting) booting = boot();
   else if (stopped) {
     stopped = false;

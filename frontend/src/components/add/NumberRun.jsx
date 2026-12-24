@@ -11,7 +11,7 @@ import { SUFFIX_NAMES, rapidSuffixHints } from '../../utils/rapidEntry';
 import { MAX_COPIES } from '../../utils/addFlow';
 import { adjustOwned } from '../../utils/setCompletion';
 import { CONDITIONS, conditionLabel, getPrintings, printingLabel, printingShort } from '../../utils/cardOptions';
-import { displayName, getLanguagesForGame, langName } from '../../utils/languages';
+import { displayName, getLanguagesForGame, langLabel, langName } from '../../utils/languages';
 import { codeOf } from '../../utils/setList';
 import { failureText } from '../../utils/apiError';
 import { formatCount, joinNames } from '../../utils/translate';
@@ -45,7 +45,7 @@ function Preview({ index, words, game, most }) {
       {read.map((one, i) => (one.cards ? (
         <span key={i}>
           <CardImage card={one.cards[0]} alt="" />
-          {one.cards.length > 1 ? t('finder.cards', { count: one.cards.length }) : displayName(one.cards[0])}
+          {one.cards.length > 1 ? t('cards.nCards', { count: one.cards.length }) : displayName(one.cards[0])}
         </span>
       ) : <span key={i} className="run-preview-none">{one.typed}?</span>))}
     </span>
@@ -63,7 +63,7 @@ function NumberRun({ active = true, offline = false, onChanged, onOpenSet, showT
   const [here, pickGame] = useOneGame();
   const route = parseSetParam(useTabParam('numbers'));
   const game = route?.game || here;
-  useAdoptGame(active, route?.game || null, 'set');
+  useAdoptGame(active, route?.game || null);
   useEffect(() => { if (route?.game && pickGame) pickGame(route.game); }, [route?.game, pickGame]);
 
   // Read again each time the page is come back to; in between it counts along itself.
@@ -179,14 +179,14 @@ function NumberRun({ active = true, offline = false, onChanged, onOpenSet, showT
       {languages.length > 1 && (listed || !taking) && (
         <Field label={t('card.language')}>
           <select className="select-control" value={lang} onChange={(e) => changeLanguage(e.target.value)}>
-            {languages.map(l => <option key={l.code} value={l.code}>{l.name}</option>)}
+            {languages.map(l => <option key={l.code} value={l.code}>{langLabel(l.code)}</option>)}
           </select>
         </Field>
       )}
       {!taking && (
         <Field label={t('add.where')}>
           <select className="select-control" value={box ? boxId : ''} onChange={(e) => setBoxId(e.target.value)}>
-            <option value="">{t('finder.place.none')}</option>
+            <option value="">{t('cards.unsorted')}</option>
             {boxes.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
         </Field>
@@ -195,8 +195,8 @@ function NumberRun({ active = true, offline = false, onChanged, onOpenSet, showT
   );
   const chosenText = [
     !taking && conditionLabel(t, condition), finish ? printingLabel(t, finish, game) : taking && t('run.anyFinish'),
-    languages.length > 1 && (listed || !taking) && langName(lang), !taking && (box ? box.name : t('finder.place.none')),
-  ].filter(Boolean).join(', ');
+    languages.length > 1 && (listed || !taking) && langLabel(lang), !taking && (box ? box.name : t('cards.unsorted')),
+  ].filter(Boolean).join(' · ');
 
   return (
     <div className="add-page run-page">
@@ -204,7 +204,7 @@ function NumberRun({ active = true, offline = false, onChanged, onOpenSet, showT
         <h2>{t('addMenu.rapid')}</h2>
         <div className="add-switch" role="group" aria-label={t('run.addOrTake')}>
           {[false, true].map(out => (
-            <button key={String(out)} type="button" className="finder-chip" aria-pressed={taking === out} onClick={() => { setTaking(out); setFinish(''); lineRef.current?.focus(); }}>{t(out ? 'run.takeOut' : 'common.add')}</button>
+            <button key={String(out)} type="button" className="finder-chip" aria-pressed={taking === out} onClick={() => { setTaking(out); setFinish(''); lineRef.current?.focus(); }}>{t(out ? 'common.remove' : 'common.add')}</button>
           ))}
         </div>
       </div>
@@ -215,7 +215,7 @@ function NumberRun({ active = true, offline = false, onChanged, onOpenSet, showT
           {/* No label around it: its list is part of it, and a click there would count as one on the field. */}
           <div className="add-field">
             <div className="add-panel-head">
-              <label htmlFor="run-set">{t('sets.pickLabel')}</label>
+              <label htmlFor="run-set">{t('panel.set')}</label>
               {phone && data && <span className="added-total">{t('finder.ofTotal', { n: owned, total })}</span>}
             </div>
             <SetPicker key={game} id="run-set" game={game} lang={listed ? lang : 'en'} mine={mine} chosen={setName} active={active} onPick={pickSet} inputRef={pickerRef} />
@@ -224,7 +224,7 @@ function NumberRun({ active = true, offline = false, onChanged, onOpenSet, showT
         </div>
         {/* Only the numbers are a form: Enter in the set's field is not meant for them. */}
         <form className="add-field" onSubmit={(e) => { e.preventDefault(); enter(); }}>
-          <label htmlFor="run-line">{t(phone ? 'run.numbersTap' : 'run.numbers')}</label>
+          <label htmlFor="run-line">{t('run.numbers')}</label>
           <div className="run-line">
             <input
               ref={lineRef} id="run-line" type="text" className="input-control" inputMode={phone && !letters ? 'numeric' : 'text'} enterKeyHint="done"
@@ -232,14 +232,14 @@ function NumberRun({ active = true, offline = false, onChanged, onOpenSet, showT
               value={text} onChange={(e) => setText(e.target.value)}
             />
             {phone && <button type="button" className="finder-chip" onClick={changePad} aria-label={t(letters ? 'run.padNumbers' : 'run.padLetters')}>{letters ? '123' : 'ABC'}</button>}
-            {phone && <button type="submit" className="btn btn-primary" disabled={!words.length}>{t(taking ? 'run.takeOut' : 'common.add')}</button>}
+            {phone && <button type="submit" className="btn btn-primary" disabled={!words.length}>{t(taking ? 'common.remove' : 'common.add')}</button>}
           </div>
         </form>
         <div className="run-under">
           {phone ? (
             <span className="run-hints">
               {hints.map(h => <button key={h.letter} type="button" className="finder-chip" disabled={!text.trim()} onClick={() => type(h.letter)}><b>{h.letter}</b> {printingShort(t, h.printing, game)}</button>)}
-              <button type="button" className="finder-chip" disabled={!text.trim()} aria-label={t('run.nextNumber')} onClick={() => type(' ')}>{t('run.next')}</button>
+              <button type="button" className="finder-chip" disabled={!text.trim()} aria-label={t('run.nextNumber')} onClick={() => type(' ')}>{t('common.next')}</button>
             </span>
           ) : (
             <span className="run-hints">
@@ -249,7 +249,7 @@ function NumberRun({ active = true, offline = false, onChanged, onOpenSet, showT
           )}
           {index && words.length > 0 ? <Preview index={index} words={words} game={game} most={phone ? 2 : 3} />
             : loading ? <span className="run-preview"><span className="spinner finder-spinner" /> {t('sets.loadingSet')}</span>
-              : error ? <span className="run-preview finder-note--bad">{failureText(t, error, 'sets.errLoad')} <button type="button" className="finder-link" onClick={refetch}>{t('finder.retry')}</button></span>
+              : error ? <span className="run-preview finder-note--bad">{failureText(t, error, 'sets.errLoad')} <button type="button" className="finder-link" onClick={refetch}>{t('common.retry')}</button></span>
                 : !chosen && words.length > 0 && <span className="run-preview">{t('run.setFirst')}</span>}
         </div>
       </div>
@@ -266,7 +266,7 @@ function NumberRun({ active = true, offline = false, onChanged, onOpenSet, showT
             <div key={n.id} className={`run-note${n.cards ? '' : ' run-note--bad'}`} role={n.cards ? 'group' : 'alert'}>
               {!n.cards && <CircleAlert size={18} aria-hidden="true" />}
               <p>{n.cards ? t('run.whichOne', { number: n.typed }) : <><b>{n.typed}</b> {n.text}</>}</p>
-              <button type="button" className="finder-link" onClick={() => run.dismiss(n.id)}>{t(n.cards ? 'run.noneOfThem' : 'loc.dismiss')}</button>
+              <button type="button" className="finder-link" onClick={() => run.dismiss(n.id)}>{t(n.cards ? 'run.noneOfThem' : 'common.dismiss')}</button>
               {n.cards && (
                 <ul>
                   {n.cards.map(card => (

@@ -40,12 +40,12 @@ respond.urls = [];
     // The right size with the wrong bytes is refused and nothing is installed.
     await assert.rejects(
       modelAssets.fetchAsset(asset, null, { fetchImpl: respond('HELLO WORLD') }),
-      /SHA-256 .* expected .* refusing to install it/);
+      /arrived damaged \(SHA-256 .* expected .*\)/);
     assert.ok(!fs.existsSync(dest), 'a refused download is not installed');
     assert.ok(!fs.existsSync(`${dest}.tmp`), 'nor left behind half-way');
 
     // The wrong size is still refused, as before.
-    await assert.rejects(modelAssets.fetchAsset(asset, null, { fetchImpl: respond('hello') }), /came back 5 bytes/);
+    await assert.rejects(modelAssets.fetchAsset(asset, null, { fetchImpl: respond('hello') }), /5 of 11 bytes/);
 
     // The pinned bytes are installed.
     assert.strictEqual(await modelAssets.fetchAsset(asset, null, { fetchImpl: respond('hello world') }), 'fetched');

@@ -26,7 +26,7 @@ function Cards({ title, cards }) {
             </li>
           ))}
         </ul>
-      ) : <p className="friend-hint">{t('friends.trade.nothing')}</p>}
+      ) : <p className="friend-hint">{t('trades.nothing')}</p>}
     </div>
   );
 }
@@ -42,10 +42,10 @@ function standing(trade) {
 function Trade({ trade, onAnswer, onSwap, act, onBlock, onVisit }) {
   const { t } = useT();
   const { name } = trade;
-  const cancel = async () => await ask({ title: t('friends.trade.askCancel', { name }), text: t('friends.trade.askCancelText'), yes: t('friends.trade.askCancelYes'), no: t('friends.trade.askCancelNo') })
+  const cancel = async () => await ask({ title: t('friends.trade.askCancel', { name }), text: t('friends.trade.askCancelText'), yes: t('friends.trade.callOff'), no: t('friends.trade.askCancelNo') })
     && act(() => sendJson(`/api/friends/trades/${trade.id}/cancel`, 'POST'), 'friends.trade.nowCancelled');
   const report = async () => {
-    const reason = await askText({ title: t('friends.trade.reportPrompt'), label: t('friends.trade.reportLabel'), optional: true, yes: t('friends.trade.reportSend') });
+    const reason = await askText({ title: t('friends.trade.reportPrompt'), label: t('friends.trade.reportLabel'), optional: true, yes: t('friends.report') });
     if (reason !== null) act(() => sendJson(`/api/friends/trades/${trade.id}/report`, 'POST', { reason }), 'friends.trade.reported');
   };
   return (
@@ -70,16 +70,16 @@ function Trade({ trade, onAnswer, onSwap, act, onBlock, onVisit }) {
         )}
       </header>
       <div className="friend-trade-sides">
-        <Cards title={t('friends.trade.youGet')} cards={trade.want} />
-        <Cards title={t('friends.trade.youGive')} cards={trade.give} />
+        <Cards title={t('trades.get')} cards={trade.want} />
+        <Cards title={t('trades.give')} cards={trade.give} />
       </div>
-      {trade.note && <blockquote><strong>{trade.mine ? t('friends.trade.you') : name}:</strong> {trade.note}</blockquote>}
-      {trade.answer && <blockquote><strong>{trade.mine ? name : t('friends.trade.you')}:</strong> {trade.answer}</blockquote>}
+      {trade.note && <blockquote><strong>{trade.mine ? t('trades.you') : name}:</strong> {trade.note}</blockquote>}
+      {trade.answer && <blockquote><strong>{trade.mine ? name : t('trades.you')}:</strong> {trade.answer}</blockquote>}
       <div className="friend-buttons">
         {trade.state === 'open' && !trade.mine && <button type="button" className="btn btn-primary" onClick={() => onAnswer(trade)}>{t('friends.trade.answer')}</button>}
         {trade.state === 'accepted' && !trade.done && <button type="button" className="btn btn-primary" onClick={() => onSwap(trade)}>{t('friends.trade.swapped')}</button>}
         {((trade.state === 'open' && trade.mine) || (trade.state === 'accepted' && !trade.done && !trade.their_done)) && (
-          <button type="button" className="btn btn-secondary" onClick={cancel}>{t(trade.state === 'open' ? 'friends.trade.takeBack' : 'friends.trade.callOff')}</button>
+          <button type="button" className="btn btn-secondary" onClick={cancel}>{t(trade.state === 'open' ? 'trades.takeBack' : 'friends.trade.callOff')}</button>
         )}
       </div>
     </article>
@@ -94,7 +94,7 @@ function AnswerDialog({ trade, act, onCounter, onClose }) {
   const [busy, setBusy] = useState(false);
   const say = async (yes) => {
     setBusy(true);
-    const sent = await act(() => sendJson(`/api/friends/trades/${trade.id}/answer`, 'POST', { yes, note }), yes ? 'friends.trade.nowAccepted' : 'friends.trade.nowDeclined');
+    const sent = await act(() => sendJson(`/api/friends/trades/${trade.id}/answer`, 'POST', { yes, note }), yes ? 'transfer.accepted' : 'transfer.rejected');
     if (sent) onClose(); else setBusy(false);
   };
   return (
@@ -102,13 +102,13 @@ function AnswerDialog({ trade, act, onCounter, onClose }) {
       <h3 id={title}>{t('friends.trade.answerTitle', { name: trade.name })}</h3>
       <p className="friend-hint">{t('friends.trade.answerHint')}</p>
       <div className="form-group">
-        <label htmlFor={field}>{t('friends.trade.note')}</label>
+        <label htmlFor={field}>{t('trades.noteFor')}</label>
         <textarea id={field} className="input-control" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} data-autofocus />
       </div>
       <div className="friend-buttons">
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => say(true)}>{t('friends.accept')}</button>
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => say(false)}>{t('friends.decline')}</button>
-        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => onCounter(trade)}>{t('friends.trade.counter')}</button>
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => onCounter(trade)}>{t('trades.counter')}</button>
       </div>
     </Modal>
   );
@@ -185,7 +185,7 @@ export default function Trades({ active, act, onBlock, onVisit, onCounter, onUpd
         <section key={key} className="friend-trades">
           <h3 className="friend-group">{t(`friends.trade.group.${key}`)}</h3>
           {list.map(trade => <Trade key={trade.id} trade={trade} act={does} onAnswer={setAnswering} onSwap={setSwapping} onBlock={onBlock} onVisit={onVisit} />)}
-          {key === 'over' && data.more && <button type="button" className="btn btn-secondary friend-older" onClick={() => setFinished(list.length + 50)}>{t('transfer.loadMore')}</button>}
+          {key === 'over' && data.more && <button type="button" className="btn btn-secondary friend-older" onClick={() => setFinished(list.length + 50)}>{t('find.more')}</button>}
           {key === 'over' && <button type="button" className="btn btn-secondary friend-older" onClick={clear}>{t('friends.trade.clear')}</button>}
         </section>
       ))}

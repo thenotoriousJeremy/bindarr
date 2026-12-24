@@ -1,38 +1,38 @@
 # Scanning
 
-Bindarr identifies a card from its artwork alone: there's no text recognition and nothing to type. It needs two downloads, neither bundled with the app.
+Bindarr recognizes cards by their artwork. It doesn't read text. To scan, you need to download two things first.
 
-## 1. The models
+## 1. The scanner
 
-Two small neural networks (about 10 MB) find the card in the frame and turn its art into a fingerprint. They're AGPL-3.0 (Bindarr is MIT), so you download them yourself: **People and server → Catalogs**, step 1, or
+Two small neural networks (about 10 MB) find the card in the picture and turn its art into a fingerprint. They're licensed under AGPL-3.0 (Bindarr is MIT), so they aren't included. Download them under **Admin → Scan catalogs**, or run:
 
 ```bash
 docker exec bindarr node scripts/fetch-models.mjs
 ```
 
-(`node scripts/fetch-models.mjs` in `backend/` outside Docker, then restart.) Without them, scanning says so instead of guessing.
+Outside Docker, run `node scripts/fetch-models.mjs` in `backend/`, then restart.
 
-## 2. A catalog per game
+## 2. A catalog for each game
 
-A catalog holds the fingerprint of every card in a game.
+A catalog has the fingerprint of every card in a game. You can use either kind, or both:
 
-- **Bindarr's catalogs** (People and server → Catalogs): one download per game, rebuilt weekly by this repository's CI and published as the [`scan-catalogs` release](https://github.com/thenotoriousJeremy/bindarr/releases/tag/scan-catalogs). Magic is about 33 MB, Pokémon about 8 MB, the others smaller. Afterwards Bindarr checks daily and downloads only new cards. The Pokémon catalogs use TCGdex's card ids, so they're offered only while TCGdex is your Pokémon provider.
-- **Build your own** on the same page, per game and language. It downloads every card's image and fingerprints it, which takes hours for a whole game. You can stop and resume it. Your own catalog and a downloaded one are searched together, and yours wins.
+- **Bindarr's catalogs**, in the same place. There's one download per game: about 33 MB for Magic, 8 MB for Pokémon, less for the others. New cards are added every week, and Bindarr checks for them once a day. They're built by this repository's CI and published as the [`scan-catalogs` release](https://github.com/thenotoriousJeremy/bindarr/releases/tag/scan-catalogs). The Pokémon ones use TCGdex's card ids, so they only work when your Pokémon cards come from TCGdex.
+- **Build your own**, per game and language. Bindarr downloads the picture of every card, which takes hours for a whole game. You can stop and resume at any time. If a card is in both kinds, yours is used.
 
-## Scanning
+## Scanning cards
 
-Scan from **+ Add → Scan with the camera**, or with the camera in the search box, over HTTPS ([why](install.md#ports-and-https)). Lay one card down at a time. A green line is drawn around the card Bindarr sees, and the label over the picture says what it is waiting for: the card closer, or still, or the next one. The list beside the camera has every card you scanned, and stays until you press **Done**, even when you look at another page in between.
+Open the scanner from **+ Add → Scan with camera** or the camera in the search box. It needs HTTPS ([why](install.md#ports-and-https)). Lay down one card at a time. Bindarr outlines the card it sees, and the label on the picture tells you what to do: move closer, hold still, or put down the next card. Every card you scan is listed next to the camera until you choose **Done**, even if you leave the page.
 
-**Camera** has the rest:
+**Camera** has these settings:
 
-- **Use**, **Zoom** and **Brightness**, as far as the camera has them. A phone's lenses are cameras of their own, so if the wrong one opened, pick another here or with **Switch camera**.
-- **How closely it looks**: Careful sends a larger picture and waits a little longer for the card to lie still. Quick is faster.
-- **Only these sets** narrows the search to the sets you are scanning, which is faster and more accurate.
-- **Card language**: the language the cards are printed in.
-- **If it keeps missing cards**: how much of the frame a card has to fill, how long it has to lie still, and what the last scan was made of.
+- **Camera**, **Zoom** and **Brightness**, if your camera supports them. Each lens of a phone counts as its own camera. If the wrong one opens, pick another here or with **Switch camera**.
+- **Matching**: **Thorough** sends a larger picture and waits a little longer for the card to lie still. **Fast** is quicker.
+- **Sets**: pick the sets you're scanning for faster and better matches.
+- **Card language**: the language your cards are printed in.
+- **Troubleshooting**: how much of the picture a card has to fill, how long it has to lie still, and details of the last scan.
 
-Bindarr scans the game you're in. When a card looks like one of another game you collect, it says which and offers to switch, with the camera still on. It can tell only for games that have a catalog.
+Bindarr scans the game you're in. If a card looks like it's from another game you collect, Bindarr says which and offers to switch. That only works for games with a catalog.
 
-A card that isn't in the catalog is reported as missing, with the nearest matches underneath, never guessed. How complete a catalog can be depends on the card data for that language: the Catalogs page shows what a catalog holds against what the provider lists.
+If a card isn't in the catalog, Bindarr says so and shows the closest matches. How complete a catalog can be depends on the card data for that language. The Scan catalogs page compares the two.
 
-The pipeline and its accuracy measurements are in [PROJECT.md](../PROJECT.md#image-identification-pipeline). Scanning on a phone with no server is covered in [MOBILE.md](../MOBILE.md#scanning-on-the-phone).
+How it works and how accurate it is: [PROJECT.md](../PROJECT.md#image-identification-pipeline). Scanning on a phone without a server: [MOBILE.md](../MOBILE.md#scanning-on-the-phone).

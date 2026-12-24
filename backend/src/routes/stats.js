@@ -54,7 +54,7 @@ const roundByCurrency = (byCurrency) => Object.fromEntries(
 );
 
 // 7. Get Collection Statistics & Analytics
-router.get('/stats', route('Failed to compute statistics', async (req, res) => {
+router.get('/stats', route("Couldn't load your numbers", async (req, res) => {
   const asked = games.asked(req.query);
   if (!asked) return res.status(400).json({ error: 'Invalid game' });
   const gameFilter = ofGames(asked);
@@ -356,7 +356,7 @@ const TIMELINE_POINTS = {
 // A bare array of { date, value }, which API key holders may read, so it stays as
 // it was. With ?detail=1 it is { points, change, recordedSince } for the
 // Home (utils/valueHistory.js valueTimeline).
-router.get('/stats/history', route('Failed to compute timeline history', async (req, res) => {
+router.get('/stats/history', route("Couldn't load your collection's history", async (req, res) => {
   const { period = '30d' } = req.query;
   const asked = games.asked(req.query);
   if (!asked) return res.status(400).json({ error: 'Invalid game' });
@@ -465,7 +465,7 @@ router.get('/stats/history', route('Failed to compute timeline history', async (
 //
 // Pair it with an API key (Settings -> API access): that credential is read-only
 // and does not expire, so an external tracker keeps working without a login.
-router.get('/stats/networth', route('Failed to compute net worth', async (req, res) => {
+router.get('/stats/networth', route("Couldn't add up your collection", async (req, res) => {
   const asked = games.asked(req.query);
   if (!asked) return res.status(400).json({ error: 'Invalid game' });
 
@@ -537,7 +537,7 @@ router.get('/stats/networth', route('Failed to compute net worth', async (req, r
 // many cards the collection has of each, what they are worth, how far prices moved that
 // in the last 30 days (null with no price recorded yet) and how many copies have no
 // place in storage. Most valuable first. Only games there are cards of.
-router.get('/stats/games', route('Failed to compare the games', async (req, res) => {
+router.get('/stats/games', route("Couldn't compare the games", async (req, res) => {
   const asked = games.asked(req.query);
   if (!asked) return res.status(400).json({ error: 'Invalid game' });
 
@@ -586,7 +586,7 @@ router.get('/stats/games', route('Failed to compare the games', async (req, res)
 const MOVED_SHARE = 0.2;
 const MOVED_LEAST = 1;
 const MOVED_SHOWN = 50;
-router.get('/stats/todo', route('Failed to look up what there is to do', async (req, res) => {
+router.get('/stats/todo', route("Couldn't load your to-do list", async (req, res) => {
   const asked = games.asked(req.query);
   if (!asked) return res.status(400).json({ error: 'Invalid game' });
   const me = req.user.id;
@@ -649,7 +649,7 @@ router.get('/stats/todo', route('Failed to look up what there is to do', async (
 
 // 7f. What the account menu says beside Trades and Notes: how many offers and recorded
 // trades they were sent wait for an answer, and how many notes they keep.
-router.get('/stats/waiting', route('Failed to count what waits', async (req, res) => {
+router.get('/stats/waiting', route("Couldn't count what's waiting", async (req, res) => {
   const me = req.user.id;
   res.json(await db.get(`
     SELECT
@@ -689,7 +689,7 @@ function marketAnchors(card, now) {
 }
 
 // Get Card Price History
-router.get('/cards/:id/price-history', route('Failed to retrieve price history', async (req, res) => {
+router.get('/cards/:id/price-history', route("Couldn't load the price history", async (req, res) => {
   const { id } = req.params;
   const rangeKey = String(req.query.range || '30d').toLowerCase();
   const days = PRICE_HISTORY_RANGES[rangeKey]; // undefined => 'all'

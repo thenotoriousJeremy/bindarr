@@ -24,7 +24,7 @@ export function ScanList({ session, boxes, offline, onChoose, onOpen, onDone, on
       {session.unit && (
         <p className="scan-from">
           {t('sealed.scanningFrom', { name: session.unit.name })}
-          <button type="button" className="finder-link" onClick={session.leaveUnit}>{t('sealed.scanningStop')}</button>
+          <button type="button" className="finder-link" onClick={session.leaveUnit}>{t('common.stop')}</button>
         </p>
       )}
       <div className="scan-rows">
@@ -36,11 +36,11 @@ export function ScanList({ session, boxes, offline, onChoose, onOpen, onDone, on
         <label className="add-field">
           <span>{t('add.where')}</span>
           <select className="select-control" value={box ? box.id : ''} disabled={offline} onChange={(e) => session.chooseBox(boxes.find(l => String(l.id) === e.target.value) || null)}>
-            <option value="">{t('finder.place.none')}</option>
+            <option value="">{t('cards.unsorted')}</option>
             {boxes.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
         </label>
-        <button type="button" className="btn btn-primary" onClick={onDone} disabled={!rows.length && !waiting}>{t('scan.done')}</button>
+        <button type="button" className="btn btn-primary" onClick={onDone} disabled={!rows.length && !waiting}>{t('common.done')}</button>
       </div>
     </>
   );
@@ -71,7 +71,7 @@ export function ScanTray({ session, how, onOpen, onDone }) {
           {!some && how}
         </span>
       </button>
-      {(rows.length > 0 || waiting > 0) && <button type="button" className="btn btn-primary" onClick={onDone}>{t('scan.done')}</button>}
+      {(rows.length > 0 || waiting > 0) && <button type="button" className="btn btn-primary" onClick={onDone}>{t('common.done')}</button>}
     </div>
   );
 }

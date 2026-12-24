@@ -27,8 +27,8 @@ export function ScanQuestion({ question, onChoose, onAnswer, disabled }) {
       <span className="scan-answers">
         {which && <button type="button" className="count-add" disabled={disabled} onClick={() => onChoose(question)}>{t('scan.choose')}</button>}
         {kind === 'again' && <button type="button" className="count-add" disabled={disabled} onClick={() => onAnswer(id, card)}>{t('scan.addMore', { count: times })}</button>}
-        {kind === 'failed' && <button type="button" className="count-add" disabled={disabled} onClick={() => onAnswer(id, card)}>{t('finder.retry')}</button>}
-        {!which && <button type="button" className="finder-link" onClick={() => onAnswer(id, null)}>{t(kind === 'again' ? 'scan.sameOne' : 'scan.leaveOut')}</button>}
+        {kind === 'failed' && <button type="button" className="count-add" disabled={disabled} onClick={() => onAnswer(id, card)}>{t('common.retry')}</button>}
+        {!which && <button type="button" className="finder-link" onClick={() => onAnswer(id, null)}>{t(kind === 'again' ? 'scan.sameOne' : 'loc.skip')}</button>}
       </span>
     </div>
   );
@@ -55,7 +55,7 @@ export default function ScanNote({ note, questions, values, offline, phone, onCh
       <div className="scan-said">
         {kind === 'added' ? <CircleCheck size={20} className="scan-ok" aria-hidden="true" /> : <span className="spinner finder-spinner" />}
         <p>
-          <b>{phone && kind === 'added' && !trouble ? t('scan.addedName', { name }) : name}</b>
+          <b>{phone && kind === 'added' && !trouble ? t('sets.addedOne', { name }) : name}</b>
           {trouble ? ` ${trouble}` : !phone && <small>{kind === 'added' ? t('scan.addedFrom', { from }) : from}</small>}
           {place && <small>{placeText(t, place)}</small>}
           <LangFallbackNote card={card} />

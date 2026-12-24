@@ -22,8 +22,8 @@ cd frontend && npm run lint    # warnings fail CI
 ```
 
 The pull request template has the checklist CI and review will hold the change
-to. In short: tests for new behaviour, user-facing text through the translation
-files, a new API route mounted for the phone app's device mode too (or answering
+to. In short: tests for new behavior, user-facing text through the translation
+files and written like the rest ([docs/WRITING.md](docs/WRITING.md)), a new API route mounted for the phone app's device mode too (or answering
 501 there), and tests that stay offline. Nothing may contact tcgcsv.com: prices
 come from the project's mirror.
 

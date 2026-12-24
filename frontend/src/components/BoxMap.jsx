@@ -37,7 +37,7 @@ function RowStrip({ compartment, cards, sortOrder, setsList, active, activeSlot,
     () => stripGradient(stripRuns(cards, stripRarityKey), cards.length, key => RARITY_STRIP_COLORS[key] || null),
     [cards]
   );
-  const tabs = useMemo(() => stripTabs(slots, sortOrder, setsList), [slots, sortOrder, setsList]);
+  const tabs = useMemo(() => stripTabs(t, slots, sortOrder, setsList), [t, slots, sortOrder, setsList]);
   // Top-level tabs get a label where there is room for one, left to right; the
   // last is pulled back inside the strip rather than hanging off its end.
   const labelled = useMemo(() => {
@@ -110,7 +110,7 @@ function RowStrip({ compartment, cards, sortOrder, setsList, active, activeSlot,
   return (
     <div className="box-map-row">
       <div className={`box-map-head ${active ? 'active' : ''}`}>
-        <b className="box-map-label">{compartment.display_label} {!!compartment.locked && <Lock size={12} role="img" aria-label={t('page.rowIsLocked')} />}</b>
+        <b className="box-map-label">{compartment.display_label} {!!compartment.locked && <Lock size={12} role="img" aria-label={t('compartment.locked')} />}</b>
         <span className="box-map-count">{cards.length ? t('page.fill', { count: cards.filter(Boolean).length, capacity: compartment.capacity }) : t('places.empty')}</span>
         {menu}
       </div>

@@ -30,11 +30,11 @@ import { COPY_FLAGS, conditionLabel, printingLabel } from '../../utils/cardOptio
 import { pickCopies, reachOf } from '../../utils/copyForm';
 import { placeOfCopy, placeText } from '../../utils/finder';
 import { gameInfo, gameOfCard } from '../../utils/games';
-import { displayName, setReference } from '../../utils/languages';
+import { displayName, langLabel, setReference } from '../../utils/languages';
 import { cardmarketUrl, searchUrl, tcgplayerUrl } from '../../utils/marketplaceLinks';
 import { openModals } from '../../utils/modalBehavior';
 import { sendJson } from '../../utils/request';
-import { resolveCardPrice } from '../../utils/resolveCardPrice';
+import { marketPrice, resolveCardPrice } from '../../utils/resolveCardPrice';
 import { isLandscape } from '../../utils/riftbound';
 import { groupCopies } from '../../utils/stackTiles';
 import { useApi } from '../../utils/useApi';
@@ -90,15 +90,15 @@ export default function CardPanel({ card, beside = false, edit = false, start, s
   return <Modal onClose={onClose} label={name} overlayClassName="modal-overlay modal-overlay--sheet modal-overlay--edge" className="card-panel">{inside}</Modal>;
 }
 
-// What kind of copy a line is: "Holofoil, Near Mint", "PSA 9, German, Signed".
+// What kind of copy a line is: "Holofoil · Near Mint", "PSA 9 · German · Signed".
 function kindText(t, copy, game) {
   const slab = copy.grader && copy.grader !== 'Raw';
   return [
     printingLabel(t, copy.printing, game),
     slab ? `${copy.grader} ${copy.grade ?? ''}`.trim() : conditionLabel(t, copy.condition),
-    copy.language && copy.language !== 'English' && copy.language,
+    copy.language !== 'English' && langLabel(copy.language),
     ...COPY_FLAGS.filter(flag => Number(copy[flag])).map(flag => t(`copyFlag.${flag}`)),
-  ].filter(Boolean).join(', ');
+  ].filter(Boolean).join(' · ');
 }
 
 function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onStep, onClose, onChanged, showToast, onViewStorage, onProposeTrade, onViewTrade }) {
@@ -161,7 +161,8 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
   const { data: history } = useApi(historyUrl(shown.card_id || shown.id));
   const points = history?.insufficientHistory ? [] : history?.data || [];
   const moved = points.length > 1 ? points.at(-1).price - points[0].price : 0;
-  const movedText = Math.abs(moved) >= 0.01 && t(moved > 0 ? 'panel.up' : 'panel.down', { amount: show(Math.abs(moved), shown.price_currency).text });
+  // A value set on the copy does not move with the market.
+  const movedText = !(shown.market_value > 0) && Math.abs(moved) >= 0.01 && t(moved > 0 ? 'panel.up' : 'panel.down', { amount: show(Math.abs(moved), shown.price_currency).text });
 
   // What was opened can be one pocket, or the slab apart from the others. Says so.
   const { data: every } = useApi(full ? `/api/collection?card_id=${encodeURIComponent(shown.card_id)}&fields=storage` : null, null, { deps: [ids] });
@@ -177,8 +178,8 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
   const tradeItems = [
     forTrade.length < ids.length && { key: 'more', label: t(ids.length > 1 ? 'stack.tradeMore' : 'panel.putUp'), Icon: Plus, onSelect: () => mark(known.filter(row => !Number(row.is_trade)).map(row => row.entry_id), { is_trade: true }, { count: 1 }) },
     ids.length > 1 && forTrade.length < ids.length && { key: 'all', label: t('panel.putUpAll', { count: ids.length }), Icon: Layers, onSelect: () => mark(ids, { is_trade: true }) },
-    forTrade.length > 0 && { key: 'fewer', label: t(ids.length > 1 ? 'stack.tradeFewer' : 'panel.takeBack'), Icon: Minus, onSelect: () => mark(forTrade.map(row => row.entry_id), { is_trade: false }, { count: 1 }) },
-    onProposeTrade && { key: 'propose', label: t('inspector.proposeTrade'), Icon: ArrowLeftRight, onSelect: () => { onProposeTrade(shown); if (!beside) onClose(); } },
+    forTrade.length > 0 && { key: 'fewer', label: t(ids.length > 1 ? 'stack.tradeFewer' : 'pick.untrade'), Icon: Minus, onSelect: () => mark(forTrade.map(row => row.entry_id), { is_trade: false }, { count: 1 }) },
+    onProposeTrade && { key: 'propose', label: t('friends.trade.ask'), Icon: ArrowLeftRight, onSelect: () => { onProposeTrade(shown); if (!beside) onClose(); } },
   ].filter(Boolean);
 
   const { tags, byId: tagById, create: createTag } = useTags();
@@ -213,7 +214,7 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
   const visit = (url) => window.open(url, '_blank', 'noopener');
   const more = [
     { items: [
-      owned && { key: 'sell', label: t('sale.sellCard'), Icon: HandCoins, onSelect: () => open('sell', { pool: ids }) },
+      owned && { key: 'sell', label: t('pick.sell'), Icon: HandCoins, onSelect: () => open('sell', { pool: ids }) },
       owned && has('grading') && { key: 'graded', label: t('panel.nowGraded'), Icon: Award, onSelect: () => change(null, { start: { grader: 'PSA' } }), disabled: !full },
       owned && !customId && { key: 'printing', label: t('scan.changePrinting'), Icon: Layers, onSelect: () => open('printing', { pool: ids }) },
       owned && { key: 'history', label: t('history.title'), Icon: History, onSelect: () => open('history') },
@@ -235,7 +236,7 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
     <>
       <div className="card-top">
         <div className={`card-face${isLandscape(face) ? ' card-face--wide' : ''}`}>
-          <button type="button" onClick={() => open('zoom')} aria-label={t('inspector.fullScreen')} title={t('inspector.zoomHint')}><CardImage card={face} /></button>
+          <button type="button" onClick={() => open('zoom')} aria-label={t('inspector.fullScreen')} title={t('inspector.fullScreen')}><CardImage card={face} /></button>
           <MenuButton label={t('panel.picture')} buttonClassName="card-face-menu" note={art.note} groups={[{ items: [
             shown.image_url_back && { key: 'flip', label: t('panel.turn'), Icon: FlipHorizontal2, onSelect: () => setBack(!back) },
             { key: 'zoom', label: t('inspector.fullScreen'), Icon: Maximize2, onSelect: () => open('zoom') },
@@ -244,7 +245,7 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
         </div>
         <div className="card-about">
           {!phone && <h2>{name}</h2>}
-          <p>{shown.set_name}{setReference(shown) ? `, ${setReference(shown)}` : ''}</p>
+          <p>{[shown.set_name, setReference(shown)].filter(Boolean).join(' · ')}</p>
           {price > 0 && <strong><Price value={price} currency={shown.price_currency} /></strong>}
           {movedText && <p className={`card-moved ${moved > 0 ? 'home-up' : 'home-down'}`}>{moved > 0 ? <TrendingUp size={16} aria-hidden="true" /> : <TrendingDown size={16} aria-hidden="true" />} {movedText}</p>}
           {owned && (
@@ -266,7 +267,7 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
       )}
       {note !== null ? (
         <form className="card-note" onSubmit={saveNote}>
-          <textarea className="input-control" rows={3} maxLength={4000} autoFocus aria-label={t('panel.note')} value={note} onChange={(e) => setNote(e.target.value)} placeholder={notes.length > 1 ? t('panel.notesDiffer') : t('inspector.notesPlaceholder')} />
+          <textarea className="input-control" rows={3} maxLength={4000} autoFocus aria-label={t('panel.note')} value={note} onChange={(e) => setNote(e.target.value)} placeholder={notes.length > 1 ? t('panel.notesDiffer') : undefined} />
           <span>
             <button type="button" className="btn btn-secondary" onClick={() => setNote(null)}>{t('common.cancel')}</button>
             <button type="submit" className="btn btn-primary" disabled={busy}>{t('common.save')}</button>
@@ -295,7 +296,7 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
             return (
               <li key={group.key}>
                 <div>
-                  <button type="button" className="card-kind" onClick={() => change(group)} title={t('panel.changeThis')}>{kind}{Number(one.is_trade) === 1 && <i>{t('inspector.forTrade')}</i>}</button>
+                  <button type="button" className="card-kind" onClick={() => change(group)} title={t('panel.changeThis')}>{kind}{Number(one.is_trade) === 1 && <i>{t('cards.trade')}</i>}</button>
                   {one.location_id && onViewStorage
                     ? <button type="button" className="card-place" onClick={() => onViewStorage(one)} title={t('inspector.viewInStorage')}><MapPin size={14} aria-hidden="true" /> {place}</button>
                     : <span className="card-place"><MapPin size={14} aria-hidden="true" /> {place}</span>}
@@ -328,7 +329,7 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
         {tabs.map(key => <button key={key} type="button" className="finder-chip" aria-pressed={at === key} onClick={() => onTab(key)}>{t(`panel.${key}`)}</button>)}
       </div>
       <div className="card-tab">
-        {at === 'prices' && <CardPrices card={shown} price={price} rows={full} />}
+        {at === 'prices' && <CardPrices card={shown} price={marketPrice(shown, shown.printing)} rows={full} />}
         {at === 'printings' && <CardPrintings card={shown} owned={owned} onAdd={(one) => open('add', { card: { ...one, game } })} onWrong={() => open('printing', { pool: ids })} showToast={showToast} />}
         {at === 'details' && <CardDetails card={shown} rows={full} onViewTrade={onViewTrade && ((trade) => { onViewTrade(trade); if (!beside) onClose(); })} />}
         {/* The panel has the card as it was opened, so it closes and the page reads it again. */}

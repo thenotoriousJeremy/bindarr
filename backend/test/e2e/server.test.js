@@ -74,7 +74,7 @@ async function runTests() {
     const rows = Array.from({ length: 5001 }, (_, i) => ({ card_id: `x-${i}`, name: 'Filler card name '.repeat(16), game: 'pokemon' }));
     const capped = await post('/api/import', { format: 'json', data: rows }, auth);
     assert.strictEqual(capped.status, 413, `5001-row import should be 413, got ${capped.status}`);
-    assert.match((await capped.json()).error, /at most 5000/, 'cap error names the limit');
+    assert.match((await capped.json()).error, /limit is 5000/, 'cap error names the limit');
     const containerText = Array.from({ length: 5001 }, (_, i) => `1 Card ${i} (abc) ${i + 1}`).join('\n');
     const cappedBox = await post('/api/import-container', { name: 'Box', data: containerText }, auth);
     assert.strictEqual(cappedBox.status, 413, `5001-row container import should be 413, got ${cappedBox.status}`);

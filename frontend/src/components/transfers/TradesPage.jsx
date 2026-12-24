@@ -67,7 +67,7 @@ function TradesPage({
   const [detailItem, setDetailItem] = useState(null);
   const [pastTradeModal, setPastTradeModal] = useState(null);
   const [historyTarget, setHistoryTarget] = useState(null);
-  useAdoptGame(active && page === 'new', composer.state.game, 'trade');
+  useAdoptGame(active && page === 'new', composer.state.game);
 
   const ownItems = useMemo(() => ownOfferItems(data.cards, data.sealed), [data.cards, data.sealed]);
   const ownItemsByKey = useMemo(() => new Map(ownItems.map(item => [`${item.type}:${item.id}`, item])), [ownItems]);
@@ -118,7 +118,7 @@ function TradesPage({
       if (body?.user) onUpdateUser?.(body.user);
       showToast?.(t('settings.tradesOn'));
     } catch (err) {
-      showError(err, 'settings.errTrades');
+      showError(err, 'common.errSave');
     } finally {
       setEnabling(false);
     }
@@ -223,7 +223,7 @@ function TradesPage({
 
   const cancelPastTrade = trade => run('historical.errCancel', async () => {
     await data.cancelPastTrade(trade.id);
-    showToast?.(t('historical.cancelled'));
+    showToast?.(t('friends.trade.nowCancelled'));
   });
 
   // Declining a recorded trade sent to you, from its row: what the review
@@ -333,7 +333,7 @@ function TradesPage({
           </div>
           <div className="cards-tools">
             {page === 'sales'
-              ? <button type="button" className="btn btn-primary" onClick={() => start({ type: 'sale' })}><Coins size={16} aria-hidden="true" /> {t('trades.recordSale')}</button>
+              ? <button type="button" className="btn btn-primary" onClick={() => start({ type: 'sale' })}><Coins size={16} aria-hidden="true" /> {t('sale.formTitle')}</button>
               : <button type="button" className="btn btn-primary" onClick={() => start()}><Plus size={16} aria-hidden="true" /> {t('trades.new')}</button>}
           </div>
         </div>

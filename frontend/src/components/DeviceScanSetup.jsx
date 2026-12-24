@@ -3,6 +3,7 @@ import { Camera, Download, Trash2, Check } from 'lucide-react';
 import { subscribe, getSnapshot, loadReleaseIndex } from '../device/scanAssets';
 import { downloadScanData, removeScanData, productMapStatus } from '../device/runtime';
 import { GAMES, isGameEnabled } from '../utils/games';
+import { calendarDateText } from '../utils/transferView';
 import { useT } from '../utils/i18n';
 
 // Scan data on the phone, for device mode: download, progress, remove.
@@ -17,7 +18,7 @@ const mb = (bytes) => `${Math.round(bytes / 1024 / 1024)} MB`;
 const label = (game) => (GAMES.find(g => g.value === game) || { label: game }).label;
 
 function DeviceScanSetup({ gate = false, children = null, showToast }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const state = useSyncExternalStore(subscribe, getSnapshot);
   // Bindarr's catalog list is fetched here, when scanning is looked at, and never
   // at launch (device/scanAssets.js).
@@ -90,8 +91,8 @@ function DeviceScanSetup({ gate = false, children = null, showToast }) {
               <div style={{ color: 'var(--text-strong)', fontWeight: 600, fontSize: '0.9rem' }}>{label(c.game)}</div>
               <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
                 {c.release
-                  ? t('deviceScan.weekly', { date: c.updatedAt ? new Date(c.updatedAt).toLocaleDateString() : '—' })
-                  : t('deviceScan.snapshot', { date: c.snapshot })}
+                  ? t('deviceScan.weekly', { date: c.updatedAt ? new Date(c.updatedAt).toLocaleDateString(locale, { dateStyle: 'medium' }) : '—' })
+                  : t('deviceScan.snapshot', { date: calendarDateText(c.snapshot, locale) })}
               </div>
             </div>
             {ready ? (
@@ -102,7 +103,7 @@ function DeviceScanSetup({ gate = false, children = null, showToast }) {
                 {!gate && (
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => remove(c.game)} disabled={!!busyName}
                     style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.75rem' }}>
-                    <Trash2 size={12} /> {t('deviceScan.remove')}
+                    <Trash2 size={12} /> {t('common.delete')}
                   </button>
                 )}
               </div>

@@ -43,7 +43,7 @@ export default function KeysSection({ user, onUpdateUser, showToast, deviceMode,
       showToast(t(okMessage));
     } catch (err) {
       console.error(err);
-      showToast(err.body?.error || t('settings.errKeys'), { error: true });
+      showToast(err.body?.error || t('common.errSave'), { error: true });
     } finally {
       setKeysLoading(false);
     }
@@ -51,7 +51,7 @@ export default function KeysSection({ user, onUpdateUser, showToast, deviceMode,
 
   const handleSaveKeys = (e) => {
     e.preventDefault();
-    if (Object.keys(typedKeys).length) putKeys(typedKeys, 'settings.keysUpdated');
+    if (Object.keys(typedKeys).length) putKeys(typedKeys, 'common.saved');
   };
 
   // Removing a key is deliberate, and it cannot be undone from here -- the saved
@@ -70,11 +70,11 @@ export default function KeysSection({ user, onUpdateUser, showToast, deviceMode,
     try {
       const { data } = await sendJson('/api/auth/settings', 'PUT', { graded_price_provider: next });
       onUpdateUser(data.user);
-      showToast(t('settings.gradedSourceSaved'));
+      showToast(t('common.saved'));
     } catch (err) {
       console.error(err);
       setGradedProvider(before);
-      showToast(err instanceof ApiError ? apiErrorText(t, err.body, 'settings.errGradedSource') : t('settings.errGradedSource'), { error: true });
+      showToast(err instanceof ApiError ? apiErrorText(t, err.body, 'common.errSave') : t('common.errSave'), { error: true });
     } finally {
       setKeysLoading(false);
     }
@@ -91,13 +91,16 @@ export default function KeysSection({ user, onUpdateUser, showToast, deviceMode,
           services", and a save each was a round trip each to set up an
           account once. */}
       <form onSubmit={handleSaveKeys} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-        <KeyField
-          id="settings-tcg-api-key" label={t('settings.apiKeyTitle')} hint={t('settings.apiKeyIntro')}
-          link="https://dev.pokemontcg.io" linkLabel={t('settings.apiKeyGetOne')}
-          configured={!!user?.has_tcg_api_key} onClear={() => handleClearKey('tcg_api_key')}
-          value={tcgApiKey} onChange={setTcgApiKey} disabled={keysLoading} t={t}
-          placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-        />
+        {/* Only a server can be set to pokemontcg.io. */}
+        {(!deviceMode || user?.has_tcg_api_key) && (
+          <KeyField
+            id="settings-tcg-api-key" label={t('settings.apiKeyTitle')} hint={t('settings.apiKeyIntro')}
+            link="https://dev.pokemontcg.io" linkLabel={t('settings.apiKeyGetOne')}
+            configured={!!user?.has_tcg_api_key} onClear={() => handleClearKey('tcg_api_key')}
+            value={tcgApiKey} onChange={setTcgApiKey} disabled={keysLoading} t={t}
+            placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+          />
+        )}
         <KeyField
           id="settings-psa-token" label={t('settings.psaTokenTitle')} hint={t('settings.psaTokenIntro')}
           link="https://www.psacard.com/publicapi/documentation" linkLabel={t('settings.psaTokenGetOne')}
@@ -144,7 +147,7 @@ export default function KeysSection({ user, onUpdateUser, showToast, deviceMode,
         >
           {keysLoading ? (
             <div className="spinner" style={{ width: '14px', height: '14px', margin: 0, borderWidth: '2px' }}></div>
-          ) : t('settings.saveKeys')}
+          ) : t('common.save')}
         </button>
       </form>
 

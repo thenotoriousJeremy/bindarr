@@ -32,7 +32,7 @@ export function Notes({ answer, error, offline, game, on }) {
       {error && (
         <p className="finder-note">
           <span>{offline ? t('finder.offlineNothing') : apiErrorText(t, error.body, 'finder.noAnswer')}</span>
-          <button type="button" className="finder-link" onClick={on.retry}>{t('finder.retry')}</button>
+          <button type="button" className="finder-link" onClick={on.retry}>{t('common.retry')}</button>
         </p>
       )}
       {list?.state === 'loading' && <p className="finder-note"><span className="spinner finder-spinner" aria-hidden="true" /> <span><Bold t={t} k="finder.listLoading" state={t('finder.listLoadingState', listOf)} /></span></p>}
@@ -66,7 +66,7 @@ export function LookingFor({ answer, game, on }) {
           {bad.map((b, i) => <Out key={`bad${i}`} bad line={withoutChip(q, b)} label={b.text}>{b.text}</Out>)}
         </div>
       )}
-      {bad.map((b, i) => <p key={i} className="finder-note finder-note--bad">{b.code === 'unknownKeyword' ? t('finder.noSuchFilter', b.params) : syntaxErrorText(t, b)} {t('finder.restCounts')}</p>)}
+      {bad.map((b, i) => <p key={i} className="finder-note finder-note--bad">{b.code === 'unknownKeyword' ? t('finder.noSuchFilter', b.params) : syntaxErrorText(t, b)}</p>)}
       {also.length > 0 && (
         <div className="finder-chips">
           <span>{t('finder.orMeant')}</span>
@@ -87,7 +87,7 @@ function Section({ section, first, on, listLoading, children }) {
       <div className="finder-head" role="presentation">
         <span><b>{heading}</b>{count != null && ` ${formatCount(count)}`}</span>
         {all && <button type="button" className="finder-link" onClick={() => on.seeAll(all, game)}>{all === 'all' && count != null ? t('finder.seeAll', { n: formatCount(count) }) : t('finder.seeMore')}</button>}
-        {key === 'newest' && <button type="button" className="finder-link" onClick={on.sets}>{t('finder.allSets')}</button>}
+        {key === 'newest' && <button type="button" className="finder-link" onClick={on.sets}>{t('sets.allSets')}</button>}
       </div>
       {fix && <Fixed t={t} fix={fix} />}
       {children}
@@ -106,7 +106,7 @@ function Printings({ name, of, rows, total, asking, sort, beside, row, on }) {
         {!beside && <button type="button" className="finder-back" onClick={on.names} aria-label={t('finder.backToNames')}><ArrowLeft size={20} aria-hidden="true" /></button>}
         <h3>{name}</h3>
         <select value={sort} onChange={(e) => on.sort(e.target.value)} aria-label={t('finder.sortPrintings')}>
-          {ORDERS.map(o => <option key={o} value={o}>{t(`finder.order.${o}`)}</option>)}
+          {ORDERS.map(o => <option key={o} value={o}>{t(`find.order.${o}`)}</option>)}
         </select>
       </div>
       <div role="rowgroup" aria-label={name}>{rows.map(row)}</div>
@@ -136,14 +136,14 @@ export function Nothing({ answer, offline, game, scope = 'all', on }) {
 }
 
 const Key = ({ children }) => <kbd>{children}</kbd>;
-function Keys({ empty, magic, exact }) {
+function Keys({ empty, magic }) {
   const { t } = useT();
   if (empty) return <p>{fillParts(t('finder.tip'), { a: <b key="a">charizard 151 holo</b>, b: <b key="b">006</b>, c: <b key="c">mew 151</b> })}</p>;
   return (
     <>
-      <span><Key>↑</Key> <Key>↓</Key> {t(magic ? 'finder.keys.name' : 'finder.keys.move')}</span>
+      <span><Key>↑</Key> <Key>↓</Key> {t('finder.keys.move')}</span>
       {magic && <span><Key>→</Key> {t('finder.keys.printings')}</span>}
-      {!magic && <span><Key>Enter</Key> {t(exact ? 'finder.keys.openExact' : 'finder.keys.open')}</span>}
+      {!magic && <span><Key>Enter</Key> {t('finder.keys.open')}</span>}
       <span><Key>+</Key> {t('finder.keys.add')}</span>
       <span><Key>Esc</Key> {t('finder.keys.close')}</span>
     </>
@@ -165,7 +165,7 @@ export default function FinderPanel({ id, rowId, chosen, line, game, answer, err
   const nothing = answer && settled && foundNothing(answer);
   return (
     <div className="finder-panel" aria-busy={!settled}>
-      <div id={id} role="grid" aria-label={t('finder.results')} className="finder-scroll" onScroll={on.scroll}>
+      <div id={id} role="grid" aria-label={t('find.title')} className="finder-scroll" onScroll={on.scroll}>
         <Notes answer={answer} error={error} offline={offline} game={game} on={on} />
         {!empty && answer && <LookingFor answer={answer} game={game} on={on} />}
         {!empty && answer?.hints?.length > 0 && (beside || !printings) && (
@@ -182,10 +182,10 @@ export default function FinderPanel({ id, rowId, chosen, line, game, answer, err
       {said ? (
         <div className="finder-said" role="status">
           <Check size={18} aria-hidden="true" /> <span>{said.text}</span>
-          {said.added && <button type="button" onClick={() => on.change(said)}>{t('finder.change')}</button>}
+          {said.added && <button type="button" onClick={() => on.change(said)}>{t('common.edit')}</button>}
           {said.undo && <button type="button" onClick={said.undo}><Undo2 size={15} aria-hidden="true" /> {t('toast.undo')}</button>}
         </div>
-      ) : !phone && <div className="finder-keys"><Keys empty={empty} magic={!!printings && beside} exact={!!answer?.chips?.length} /></div>}
+      ) : !phone && <div className="finder-keys"><Keys empty={empty} magic={!!printings && beside} /></div>}
     </div>
   );
 }

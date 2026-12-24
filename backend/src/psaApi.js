@@ -112,7 +112,7 @@ function normalizeCert(payload, certNumber) {
 // grader).
 async function lookupCert(certInput, token = '') {
   const cert_number = normalizeCertNumber(certInput);
-  if (!cert_number) throw new Refusal(400, 'A PSA certification number is required');
+  if (!cert_number) throw new Refusal(400, 'Enter a cert number');
 
   const cached = await db.get(`SELECT payload FROM psa_cert WHERE cert_number = ?`, [cert_number]);
   if (cached) {
@@ -125,9 +125,9 @@ async function lookupCert(certInput, token = '') {
     }
   }
 
-  if (!token) throw new Refusal(400, 'No PSA API token configured. Add one in Settings to look up certification numbers.', 'psa_no_key');
+  if (!token) throw new Refusal(400, 'Add a PSA key in Settings to look up cert numbers', 'psa_no_key');
 
-  const unknown = () => new Refusal(404, `PSA has no record of certification number ${cert_number}.`, 'psa_unknown', { number: cert_number });
+  const unknown = () => new Refusal(404, `PSA has no cert ${cert_number}`, 'psa_unknown', { number: cert_number });
   let data;
   try {
     const res = await psa.get(`/cert/GetByCertNumber/${cert_number}`, {
@@ -139,10 +139,10 @@ async function lookupCert(certInput, token = '') {
     const status = err.response?.status;
     // 403, not PSA's 401: a 401 from Bindarr means the caller's own session is
     // gone, and the app signs out on it. This is a token in Settings.
-    if (status === 401 || status === 403) throw new Refusal(403, 'PSA rejected the API token. Check it in Settings.', 'psa_key_refused');
+    if (status === 401 || status === 403) throw new Refusal(403, "PSA didn't accept your key. Check it in Settings.", 'psa_key_refused');
     if (status === 404) throw unknown();
-    if (status === 429) throw new Refusal(429, 'PSA rate limit reached. Try again later.', 'psa_limit');
-    throw new Refusal(502, `PSA lookup failed: ${err.message}`, 'psa_no_answer');
+    if (status === 429) throw new Refusal(429, "You've used up PSA's lookups for now. Try again later.", 'psa_limit');
+    throw new Refusal(502, `Can't reach PSA. Try again in a minute. (${err.message})`, 'psa_no_answer');
   }
 
   const normalized = normalizeCert(data, cert_number);

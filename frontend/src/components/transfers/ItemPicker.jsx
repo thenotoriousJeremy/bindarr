@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useState } from 'react';
-import { AlertTriangle, SlidersHorizontal, X } from 'lucide-react';
+import { AlertTriangle, ListFilter, X } from 'lucide-react';
 import { getFoilOverlayClass, getPrintingBadgeLabel, getPrintingBadgeStyle } from '../../utils/cardPrinting';
 import { getCardRarityBorder, getRarityBadgeLabel, getRarityBadgeStyle } from '../../utils/cardRarity';
 import { sortCardsByOrder } from '../../utils/cardSort';
@@ -142,37 +142,37 @@ export default function ItemPicker({
           aria-label={searchText}
           onChange={event => updateFilter('query', event.target.value)}
         />
-        <button type="button" className="finder-chip" aria-expanded={filtering} onClick={() => setFiltering(!filtering)}><SlidersHorizontal size={15} aria-hidden="true" /> {t('trades.filter')}</button>
+        <button type="button" className="finder-chip" aria-expanded={filtering} onClick={() => setFiltering(!filtering)}><ListFilter size={15} aria-hidden="true" /> {t('find.filter')}</button>
       </div>
       {filtering && <div className="trade-filters">
-        <TransferField id={`${idPrefix}-type`} label={t('transfer.filterType')}>
+        <TransferField id={`${idPrefix}-type`} label={t('panel.type')}>
           <select id={`${idPrefix}-type`} className="select-control" value={filters.type} onChange={event => updateFilter('type', event.target.value)}>
             <option value="all">{t('transfer.allItems')}</option>
-            <option value="card">{t('transfer.cardsOnly')}</option>
-            <option value="sealed">{t('transfer.sealedOnly')}</option>
+            <option value="card">{t('nav.cards')}</option>
+            <option value="sealed">{t('nav.sealed')}</option>
           </select>
         </TransferField>
         {!isRequest && (
-          <TransferField id={`${idPrefix}-location`} label={t('transfer.filterLocation')}>
+          <TransferField id={`${idPrefix}-location`} label={t('nav.storage')}>
             <select id={`${idPrefix}-location`} className="select-control" value={filters.location} onChange={event => updateFilter('location', event.target.value)}>
               <option value="">{t('transfer.anyLocation')}</option>
               {locationOptions.map(location => <option key={location.key} value={location.key}>{location.label}</option>)}
             </select>
           </TransferField>
         )}
-        <TransferField id={`${idPrefix}-sort`} label={t('collection.sortBy')}>
+        <TransferField id={`${idPrefix}-sort`} label={t('find.sort')}>
           <select id={`${idPrefix}-sort`} className="select-control" value={filters.sort} onChange={event => updateFilter('sort', event.target.value)}>
             <option value="name-asc">{t('collection.sort.name-asc')}</option>
             <option value="name-desc">{t('collection.sort.name-desc')}</option>
             <option value="qty-desc">{t('collection.sort.qty-desc')}</option>
             <option value="set-asc">{t('collection.sort.set-asc')}</option>
             <option value="number-asc">{t('collection.sort.number-asc')}</option>
-            {!isRequest && <option value="location-asc">{t('transfer.sortLocation')}</option>}
+            {!isRequest && <option value="location-asc">{t('nav.storage')}</option>}
           </select>
         </TransferField>
       </div>}
       <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-        {t('transfer.selectedCount', { count: Object.keys(selected).length })}
+        {t('bulk.selected', { count: Object.keys(selected).length })}
         {filteredItems.length > 0 && <span role="status">{` · ${t('transfer.shownCount', { count: filteredItems.length })}`}</span>}
       </div>
       {filteredItems.length === 0 ? (
@@ -243,7 +243,7 @@ export default function ItemPicker({
                   )}
                   {copies > 1 && checked && (
                     <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                      {t('transfer.quantity')}
+                      {t('card.quantity')}
                       <input
                         type="number"
                         className="input-control"
@@ -259,7 +259,7 @@ export default function ItemPicker({
                     <button type="button" className="btn btn-secondary" disabled={sealedTradeBusy}
                       style={{ alignSelf: 'flex-start', padding: '0.35rem 0.55rem', fontSize: '0.8rem' }}
                       onClick={() => onToggleSealedTrade(item)}>
-                      {item.is_trade ? t('transfer.unmarkTrade') : t('transfer.markTrade')}
+                      {item.is_trade ? t('pick.untrade') : t('panel.putUp')}
                     </button>
                   )}
                 </div>

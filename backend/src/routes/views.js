@@ -23,38 +23,38 @@ const VIEW_LIMIT = 100;
 function readName(value) {
   if (typeof value !== 'string' || !value.trim()) return { error: 'name is required' };
   const name = value.trim().replace(/\s+/g, ' ');
-  if (name.length > NAME_MAX) return { error: `A view name can be at most ${NAME_MAX} characters` };
+  if (name.length > NAME_MAX) return { error: `View names can have up to ${NAME_MAX} characters` };
   return { value: name };
 }
 
 function readConfig(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return { error: 'config must be an object' };
   const text = JSON.stringify(value);
-  if (text.length > CONFIG_MAX) return { error: 'This view holds too much to save' };
+  if (text.length > CONFIG_MAX) return { error: 'This view has too many filters to save' };
   return { value: text };
 }
 
 // The unique index refusing a second view of that name.
 function refuseDuplicate(error) {
   if (/UNIQUE constraint failed: saved_views\.user_id, saved_views\.name/.test(String(error && error.message))) {
-    throw new Refusal(409, 'You already have a view with that name', 'view_name_taken');
+    throw new Refusal(409, 'You already have a saved view with that name', 'view_name_taken');
   }
   throw error;
 }
 const shape = (row) => ({ id: row.id, name: row.name, position: row.position, config: JSON.parse(row.config) });
 
-router.get('/', route('Failed to load saved views', async (req, res) => {
+router.get('/', route("Couldn't load your views", async (req, res) => {
   const rows = await db.all(`SELECT id, name, config, position FROM saved_views WHERE user_id = ? ORDER BY position, id`, [req.user.id]);
   res.json({ views: rows.map(shape) });
 }));
 
-router.post('/', route('Failed to save the view', async (req, res) => {
+router.post('/', route("Couldn't save the view", async (req, res) => {
   const name = readName(req.body && req.body.name);
   if (name.error) return res.status(400).json({ error: name.error, code: 'invalid_view_name' });
   const config = readConfig(req.body && req.body.config);
   if (config.error) return res.status(400).json({ error: config.error, code: 'invalid_view_config' });
   const { count, last } = await db.get(`SELECT COUNT(*) AS count, MAX(position) AS last FROM saved_views WHERE user_id = ?`, [req.user.id]);
-  if (count >= VIEW_LIMIT) return res.status(400).json({ error: `You can save at most ${VIEW_LIMIT} views`, code: 'too_many_views', params: { max: VIEW_LIMIT } });
+  if (count >= VIEW_LIMIT) return res.status(400).json({ error: `You can save up to ${VIEW_LIMIT} views`, code: 'too_many_views', params: { max: VIEW_LIMIT } });
   const position = (last ?? -1) + 1;
   const result = await db.run(
     `INSERT INTO saved_views (user_id, name, config, position) VALUES (?, ?, ?, ?)`,
@@ -63,7 +63,7 @@ router.post('/', route('Failed to save the view', async (req, res) => {
   res.status(201).json({ view: { id: result.lastID, name: name.value, position, config: JSON.parse(config.value) } });
 }));
 
-router.put('/:id', route('Failed to update the view', async (req, res) => {
+router.put('/:id', route("Couldn't save the view", async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'Invalid view id' });
   const sets = [];
@@ -88,15 +88,15 @@ router.put('/:id', route('Failed to update the view', async (req, res) => {
   }
   if (!sets.length) return res.status(400).json({ error: 'Nothing to change' });
   const result = await db.run(`UPDATE saved_views SET ${sets.join(', ')} WHERE id = ? AND user_id = ?`, [...params, id, req.user.id]).catch(refuseDuplicate);
-  if (!result.changes) return res.status(404).json({ error: 'View not found' });
+  if (!result.changes) return res.status(404).json({ error: "Couldn't find that view" });
   res.json({ view: shape(await db.get(`SELECT id, name, config, position FROM saved_views WHERE id = ?`, [id])) });
 }));
 
-router.delete('/:id', route('Failed to delete the view', async (req, res) => {
+router.delete('/:id', route("Couldn't delete the view", async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'Invalid view id' });
   const batch = await trashThing('view', id, req.user.id);
-  if (!batch) return res.status(404).json({ error: 'View not found' });
+  if (!batch) return res.status(404).json({ error: "Couldn't find that view" });
   res.json({ message: 'View deleted', trash_batch: batch });
 }));
 

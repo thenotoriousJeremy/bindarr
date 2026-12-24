@@ -3,7 +3,7 @@ import { ArrowRight, ArrowUpDown } from 'lucide-react';
 import GameChips from '../GameChips';
 import UnpublishedSetsNotice from '../UnpublishedSetsNotice';
 import { gameLabel } from '../../utils/games';
-import { getLanguagesForGame } from '../../utils/languages';
+import { getLanguagesForGame, langLabel } from '../../utils/languages';
 import { SET_SORTS, collecting, setsShown } from '../../utils/setList';
 import { formatCount } from '../../utils/translate';
 import { useApi } from '../../utils/useApi';
@@ -35,11 +35,12 @@ function Collecting({ set, onOpen }) {
         <button type="button" onClick={() => onOpen(set)}>{set.name}</button>
         <span>{t('home.ofSet', { owned: formatCount(set.owned), total: formatCount(set.total) })}</span>
       </h3>
-      <p>{[set.series, set.year].filter(Boolean).join(', ')}</p>
+      <p>{[set.series, set.year].filter(Boolean).join(' · ')}</p>
       <span className="home-bar" aria-hidden="true"><i style={{ width: `${set.percent}%` }} /></span>
       <div>
-        <span>{t('home.toGo', { count: set.total - set.owned })}{about && `, ${about}`}</span>
-        <button type="button" className="finder-link" onClick={() => onOpen(set, 'missing')}>{t('sets.whatsMissing')} <ArrowRight size={16} aria-hidden="true" /></button>
+        <button type="button" className="finder-link" onClick={() => onOpen(set, 'missing')}>
+          {t('deck.status.short', { count: set.total - set.owned })}{about && ` · ${about}`} <ArrowRight size={16} aria-hidden="true" />
+        </button>
       </div>
     </li>
   );
@@ -73,13 +74,13 @@ export default function SetsOverview({ active, game, onGame, statsTrigger, onOpe
         <div className="cards-tools">
           <input type="search" className="input-control sets-search" value={typed} onChange={(e) => change(setTyped)(e.target.value)} placeholder={t('sets.pickPlaceholder')} aria-label={t('sets.pickPlaceholder')} />
           {game === 'pokemon' && (
-            <select className="select-control" value={lang} onChange={(e) => change(setLang)(e.target.value)} aria-label={t('sets.language')}>
-              {getLanguagesForGame('pokemon').map(l => <option key={l.code} value={l.code}>{l.name}</option>)}
+            <select className="select-control" value={lang} onChange={(e) => change(setLang)(e.target.value)} aria-label={t('scan.cardLanguage')}>
+              {getLanguagesForGame('pokemon').map(l => <option key={l.code} value={l.code}>{langLabel(l.code)}</option>)}
             </select>
           )}
           <label className="find-sort">
             <ArrowUpDown size={16} aria-hidden="true" />
-            <select className="select-control" value={sort} onChange={(e) => change(setSort)(e.target.value)} aria-label={t('collection.sortBy')}>
+            <select className="select-control" value={sort} onChange={(e) => change(setSort)(e.target.value)} aria-label={t('find.sort')}>
               {SET_SORTS.map(key => <option key={key} value={key}>{t(`sets.sort.${key}`)}</option>)}
             </select>
           </label>
@@ -91,7 +92,7 @@ export default function SetsOverview({ active, game, onGame, statsTrigger, onOpe
 
       <UnpublishedSetsNotice game={game} lang={lang} />
       <h3 className="sets-all">{t(startedOnly ? 'sets.yourSets' : 'sets.allSets')}</h3>
-      {error && <p className="home-note">{t('sets.errList')} <button type="button" className="finder-link" onClick={refetch}>{t('sets.retry')}</button></p>}
+      {error && <p className="home-note">{t('sets.errList')} <button type="button" className="finder-link" onClick={refetch}>{t('common.retry')}</button></p>}
       {pending && <p className="home-note" role="status">{t('sets.listPending', { game: gameLabel(game) })}</p>}
       {waiting && <div key="wait" className="spinner" />}
       {!waiting && !error && !pending && !list.length && <p className="home-note">{t(startedOnly && !typed ? 'sets.noOwnedSets' : 'sets.noSetMatches')}</p>}
@@ -102,7 +103,7 @@ export default function SetsOverview({ active, game, onGame, statsTrigger, onOpe
               {set.pictures?.length ? <span className="sets-picture"><img src={set.pictures[0]} alt="" loading="lazy" /></span> : <SetSymbol set={set} />}
               <span>
                 <b>{set.name}</b>
-                <small>{set.owned > 0 && set.total > 0 ? t('home.ofSet', { owned: formatCount(set.owned), total: formatCount(set.total) }) : [set.total > 0 && t('cards.nCards', { count: set.total }), !set.total && set.year].filter(Boolean).join(', ')}</small>
+                <small>{set.owned > 0 && set.total > 0 ? t('home.ofSet', { owned: formatCount(set.owned), total: formatCount(set.total) }) : [set.total > 0 && t('cards.nCards', { count: set.total }), !set.total && set.year].filter(Boolean).join(' · ')}</small>
               </span>
             </button>
           </li>

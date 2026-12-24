@@ -158,12 +158,12 @@ test('chips and places in words', () => {
   assert.equal(say({ k: 'st', val: 'trade' }), 'finder.chip.is.trade');
 
   const binder = { name: 'Kanto binder', binder: true, page: { idx: 1, label: '' }, slot: 6 };
-  assert.equal(placeText(t, null), 'finder.place.none');
+  assert.equal(placeText(t, null), 'cards.unsorted');
   assert.equal(placeText(t, binder), 'Kanto binder, finder.place.page(1), finder.place.slot(6)');
   assert.equal(placeText(t, { ...binder, page: { idx: 1, label: 'Trainers' } }), 'Kanto binder, Trainers, finder.place.slot(6)');
   assert.equal(placeText(t, { name: 'Box', binder: false, page: { idx: 2, label: '' }, slot: 30 }), 'Box, finder.place.row(2), finder.place.card(30)');
   assert.equal(placeText(t, { name: 'Box', binder: false, page: null, slot: null }), 'Box');
-  assert.equal(stackPlaceText(t, { place: null, places: 0, unplaced: 1 }, true), 'finder.place.justAdded(finder.place.none)');
+  assert.equal(stackPlaceText(t, { place: null, places: 0, unplaced: 1 }, true), 'finder.place.justAdded(cards.unsorted)');
   assert.equal(stackPlaceText(t, { place: { name: 'Box' }, places: 3, unplaced: 1 }), 'finder.place.andMore(Box, 2) · finder.place.loose(1)');
 });
 

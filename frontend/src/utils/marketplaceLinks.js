@@ -83,9 +83,6 @@ export function searchUrl(card) {
   return `https://www.tcgplayer.com/search/${line}/product?q=${encodeURIComponent(card.name)}`;
 }
 
-const isForeignPokemon = (card) =>
-  cardGame(card) === 'pokemon' && !!card?.language && card.language !== 'English';
-
 // Which marketplace the displayed price came from, and in what currency.
 //
 // Read off the row now (card_cache.price_source / price_currency) rather than
@@ -97,9 +94,9 @@ const SOURCE_NAMES = {
   tcgcsv: 'TCGplayer',
   // TCGplayer sells Pokémon in English and Japanese only, so a German, French, Korean
   // or Chinese card is priced off the English product for the same set and number.
-  // The qualifier travels with the name because it changes what the number means: it
-  // is the closest available quote, not this printing's.
-  'tcgcsv-en': 'TCGplayer (English printing)',
+  // priceSource says so (`english`), because it changes what the number means: it is the
+  // closest available quote, not this printing's.
+  'tcgcsv-en': 'TCGplayer',
   scryfall: 'TCGplayer',
   lorcast: 'TCGplayer',
   pokemontcg: 'TCGplayer',
@@ -127,18 +124,13 @@ export function priceSource(card) {
   // right but the card is not.
   const proxy = card.price_source === 'tcgcsv-en';
   if (currency === 'USD' && card.price_source !== 'tcgdex' && !card.price_source?.startsWith('pokemontcgapi-') && !proxy) return null;
-  return { name, currency };
+  return { name, currency, ...(proxy && { english: true }) };
 }
 
-// Why there is no link to the card, when there isn't one. The causes need different
-// words, because they call for different actions from the reader.
-export function noLinkReason(card) {
-  if (tcgplayerUrl(card) || cardmarketUrl(card)) return null;
-  // A game sold on neither has no link to be missing.
+// Whether a card was found on neither marketplace, which is why it has no price. False for
+// a game that is sold on neither (custom cards): nothing is missing there.
+export function notListed(card) {
+  if (tcgplayerUrl(card) || cardmarketUrl(card)) return false;
   const sold = gameInfo(cardGame(card))?.marketplaces;
-  if (sold && !sold.tcgplayer && !sold.cardmarket) return null;
-  if (isForeignPokemon(card)) {
-    return 'No marketplace product found for this printing — TCGplayer does not list it and TCGdex has no Cardmarket entry, which is also why there is no price.';
-  }
-  return 'No marketplace product found for this printing. It may not be sold individually, or its set may not be matched to a TCGplayer group yet.';
+  return !sold || !!(sold.tcgplayer || sold.cardmarket);
 }

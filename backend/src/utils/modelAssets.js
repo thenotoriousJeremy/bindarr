@@ -189,14 +189,14 @@ async function fetchAsset(a, onProgress, { fetchImpl = fetch } = {}) {
   }
   if (got !== a.bytes) {
     fs.rmSync(tmp, { force: true });
-    throw new Error(`${a.name} came back ${got} bytes, expected ${a.bytes} — refusing to install it`);
+    throw new Error(`${a.name} arrived damaged (${got} of ${a.bytes} bytes). Try again.`);
   }
   // Right size, wrong bytes is a different file: never handed to the ONNX or npz
   // parser, which are native code reading whatever they are given.
   const digest = hash.digest('hex');
   if (digest !== a.sha256) {
     fs.rmSync(tmp, { force: true });
-    throw new Error(`${a.name} has SHA-256 ${digest}, expected ${a.sha256} — refusing to install it`);
+    throw new Error(`${a.name} arrived damaged (SHA-256 ${digest}, expected ${a.sha256}). Try again.`);
   }
   fs.renameSync(tmp, dest);
   return 'fetched';
@@ -228,7 +228,7 @@ function start(what) {
         job.done = base;
       }
       job.phase = 'done';
-      job.message = `${fetched} file(s) downloaded, ${wanted.length - fetched} already present`;
+      job.message = `${fetched} files downloaded, ${wanted.length - fetched} already here`;
       // A newly installed catalog or model has to be picked up without a restart.
       try {
         const cvScan = require('../cvScan');

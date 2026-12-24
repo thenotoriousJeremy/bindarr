@@ -222,7 +222,7 @@ async function main() {
   // nothing, and says why.
   const none = await importCsv('Name,Set code,Collector number,Quantity,Scryfall ID\nSol Ring,C21,263,0,\nSol Ring,C21,263,a few,');
   assert.strictEqual(none.statusCode, 400);
-  assert.match(none.body.error, /no row has a quantity of 1 or more/);
+  assert.match(none.body.error, /quantity of 0/);
   assert.strictEqual((await db.get(`SELECT COUNT(*) n FROM collection`)).n, 4, 'nothing was added');
 
   // Bindarr's own JSON backup names no game; its card ids do. A Magic copy used to

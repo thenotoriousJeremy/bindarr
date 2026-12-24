@@ -13,7 +13,7 @@ const PROVIDER_NAMES = { tcgdex: 'TCGdex', pokemontcg: 'pokemontcg.io', pokemont
 // (tcgplayerCatalog.unpublishedSets). Read from the local TCGCSV cache, so it
 // costs no request. Other games: an empty list — their providers publish a
 // set ahead of its release, and TCGCSV is synced for their sealed product only.
-router.get('/tcgplayer-unpublished', route('Failed to list unpublished sets', async (req, res) => {
+router.get('/tcgplayer-unpublished', route("Couldn't load the missing sets", async (req, res) => {
   const game = req.query.game || 'pokemon';
   if (game !== 'pokemon') return res.json({ game, provider: null, count: 0, groups: [] });
   const provider = await require('../utils/pokemonProvider').providerFor('en');
@@ -21,7 +21,7 @@ router.get('/tcgplayer-unpublished', route('Failed to list unpublished sets', as
   res.json({ game, provider: PROVIDER_NAMES[provider] || provider, count: groups.length, groups });
 }));
 
-router.get('/', route('Failed to retrieve sets', async (req, res) => {
+router.get('/', route("Couldn't load the sets", async (req, res) => {
   const { game, lang } = req.query;
   if (game === 'pokemon' && await require('../utils/pokemonProvider').providerFor(lang) === 'pokemontcgapi') {
     return res.json(await require('../pokemontcgapi').listSets(lang));

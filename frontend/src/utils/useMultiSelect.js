@@ -108,7 +108,7 @@ export function useMultiSelect({ showToast, onChanged, guard, membersOf } = {}) 
     const blocked = guard && guard();
     if (blocked) { showToast(blocked); return; }
     const ids = Array.from(selectedIds);
-    if (ids.length === 0) { showToast(t('bulk.noneSelected')); return; }
+    if (ids.length === 0) { showToast(t('search.errNoneSelected')); return; }
     try {
       const res = await fetch('/api/collection/bulk', {
         method: 'POST',
@@ -130,7 +130,7 @@ export function useMultiSelect({ showToast, onChanged, guard, membersOf } = {}) 
       }
     } catch (err) {
       console.error(err);
-      showToast(t('bulk.errActionGeneric'), { error: true });
+      showToast(t('bulk.errAction'), { error: true });
     }
   };
 

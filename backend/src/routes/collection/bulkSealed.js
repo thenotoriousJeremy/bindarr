@@ -37,14 +37,14 @@ async function capacityError(unitId, userId, entryIds, rows) {
   }
   const currentCount = Math.max(0, progress.linked_cards - alreadySelected);
   if (currentCount + copiesIn(rows) > progress.expected_cards) {
-    return `This pack allows ${progress.expected_cards} linked cards`;
+    return `This pack only has ${progress.expected_cards} ${progress.expected_cards === 1 ? 'card' : 'cards'}`;
   }
   return null;
 }
 
 async function ownedUnit(userId, unitId) {
   const unit = await getOwnedUnit(userId, unitId);
-  if (!unit) throw new Refusal(400, 'Invalid sealed unit');
+  if (!unit) throw new Refusal(400, "Couldn't find that sealed product");
   return unit;
 }
 
@@ -54,7 +54,7 @@ async function linkCopies(ids, userId, unitId) {
   const conflicts = await conflictingSealedLinks(ids, userId, unitId);
   if (conflicts.length) {
     const products = [...new Set(conflicts.map(row => row.product_name))].join(', ');
-    throw new Refusal(409, `Some selected cards are already linked to another sealed product${products ? ` (${products})` : ''}. Unlink them first before linking to this one.`);
+    throw new Refusal(409, `Some of these cards came out of another product${products ? ` (${products})` : ''}. Unlink them first.`);
   }
   const rows = await selectOwned(
     `SELECT c.id, c.quantity, COALESCE(cc.price_trend, 0) AS price FROM collection c
@@ -102,19 +102,19 @@ async function recorded(ids, userId, unitId, write) {
 
 // Link, or unlink with value null, at the price the unit was bought for.
 async function setSealedUnit(ids, value, user) {
-  const unitId = readTargetId(value, 'Invalid sealed unit');
+  const unitId = readTargetId(value, "Couldn't find that sealed product");
   return db.withTransaction(() => recorded(ids, user.id, unitId, async () => {
     if (!unitId) {
       const changes = await updateOwned('sealed_unit_id = ?', [null], ids, user.id);
-      return { message: `Linked ${changes} card(s) to the sealed unit`, affected: changes };
+      return { message: `${changes} unlinked`, affected: changes };
     }
     const unit = await ownedUnit(user.id, unitId);
     const rows = await linkCopies(ids, user.id, unitId);
     if (unit.unit_price != null && rows.length) {
       const allocation = await allocateSealedUnitCost(unitId, user.id, unit.unit_price);
-      if (allocation.componentCount === 0) throw new Refusal(400, 'No cards or recipe components are linked to this sealed unit');
+      if (allocation.componentCount === 0) throw new Refusal(400, 'Add the cards that came out of it first');
     }
-    return { message: `Linked ${copiesIn(rows)} card copy/copies; allocated $${Number(unit.unit_price || 0).toFixed(2)} across the opened pack`, affected: rows.length };
+    return { message: `${copiesIn(rows)} linked, $${Number(unit.unit_price || 0).toFixed(2)} split across the pack`, affected: rows.length };
   }));
 }
 
@@ -128,7 +128,7 @@ async function linkSealedUnit(ids, value, user) {
     await ownedUnit(user.id, unitId);
     const rows = await linkCopies(ids, user.id, unitId);
     const allocation = await allocateSealedUnitCost(unitId, user.id, total, method);
-    return { message: `Linked ${allocation.cardCount} card copy/copies; allocated $${total.toFixed(2)} across ${allocation.componentCount} cards and sealed components`, affected: rows.length };
+    return { message: `${allocation.cardCount} linked, $${total.toFixed(2)} split across ${allocation.componentCount}`, affected: rows.length };
   }));
 }
 

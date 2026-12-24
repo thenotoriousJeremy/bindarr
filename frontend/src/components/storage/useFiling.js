@@ -31,7 +31,7 @@ export default function useFiling({ selectedLoc, unsortedCards, unsortedPile, re
 
   // The ones with an obvious place, all at once.
   const putAllAway = async (cards, count) => {
-    if (!await ask({ title: t('putAway.allTitle', { count }), text: t('putAway.allText'), yes: t('putAway.allYes'), safe: true })) return false;
+    if (!await ask({ title: t('putAway.allTitle', { count }), text: t('putAway.allText'), yes: t('cards.putAway'), safe: true })) return false;
     try {
       const { data } = await sendJson('/api/locations/put-away/all', 'POST', { entry_ids: idsOf(cards) });
       showToast(applyAllText(t, data), undoToast(looseUndo(data.entry_ids), { showToast, t, onDone: async () => { await refreshAll(); notifyChanged(); } }));

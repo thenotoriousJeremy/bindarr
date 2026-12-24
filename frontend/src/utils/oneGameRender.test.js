@@ -53,14 +53,14 @@ test('a container is for one game or for any, and says what leaving the others o
   const { default: ContainerGame } = await load('/src/components/storage/ContainerGame.jsx');
   const draw = (props) => () => render(ContainerGame, { onChange: noop, ...props });
   const own = await inGame('pokemon', draw({ value: 'pokemon', leaving: 2 }));
-  assert.match(plain(own), /Let other games in Only Pokémon cards go in it\. When you save, 2 cards from other games are taken out\./);
+  assert.match(plain(own), /Allow other games Holds Pokémon cards only · Saving moves 2 cards from other games to Unsorted/);
   assert.doesNotMatch(own, /checked=""|game-chips/);
   const any = await inGame('pokemon', draw({ value: 'any' }));
   assert.match(any, /checked=""/);
-  assert.match(plain(any), /Cards of any game can go in it\.$/);
+  assert.match(plain(any), /Holds cards from any game$/);
   assert.match(await inGame('', draw({ value: 'mtg' })), /aria-pressed="true">Magic</, 'All games: the one game is picked');
   assert.equal(await inGame('pokemon', draw({ value: 'any' }), OTHERS), '', 'nothing to ask with one game');
-  assert.match(await inGame('pokemon', draw({ value: 'mtg' }), OTHERS), /Only Magic cards/, 'but what is kept out is still said');
+  assert.match(await inGame('pokemon', draw({ value: 'mtg' }), OTHERS), /Magic cards only/, 'but what is kept out is still said');
 });
 
 test('containers only for another game are listed last, with that game', async () => {
@@ -68,10 +68,10 @@ test('containers only for another game are listed last, with that game', async (
   const locations = [{ id: 1, name: 'Rares', type: 'Box', game: 'mtg' }, { id: 2, name: 'Shelf', type: 'Box', game: 'any' }, { id: 3, name: 'Kanto', type: 'Binder', game: 'pokemon' }];
   const draw = () => plain(render(StorageOverview, { locations, loose: [], onOpen: noop, onOpenLoose: noop, onPutAway: noop, onNew: noop, onImport: noop }));
   const one = await inGame('pokemon', draw);
-  assert.match(one, /2 places.*Shelf.*Kanto.*For other games Rares.*Magic/);
+  assert.match(one, /2 binders and boxes.*Shelf.*Kanto.*Other games Rares.*Magic/);
   const all = await inGame('', draw);
-  assert.match(all, /3 places.*Rares.*Shelf.*Kanto/);
-  assert.doesNotMatch(all, /For other games/);
+  assert.match(all, /3 binders and boxes.*Rares.*Shelf.*Kanto/);
+  assert.doesNotMatch(all, /Other games/);
 });
 
 test('a card of another game keeps its place in a container, but faint', async () => {
@@ -108,7 +108,7 @@ test('a trade picks from the game the app is in, and says what there is of other
     filters: DEFAULT_PICKER_FILTERS, onPick: noop, onQuantity: noop, onFiltersChange: noop, onShowDetails: noop, emptyText: 'Nothing',
   });
   const own = await inGame('pokemon', picker);
-  assert.match(plain(own), /1 Pokémon item\. 2 from other games are in here too: 2 Magic\. Pokémon Everything/);
+  assert.match(plain(own), /1 Pokémon item · 2 Magic Pokémon All games/);
   assert.equal(own.match(/<article /g).length, 1);
   assert.match(own.split('<article ')[0], /Lightning Angel/, 'one picked before stays among those picked');
   assert.doesNotMatch(own, /id="offer-game"/);
@@ -120,14 +120,14 @@ test('the games side by side: cards, worth, change and what is not put away', as
   localStorage.setItem('bindarr_currency', 'USD');
   const games = [{ game: 'pokemon', cards: 1200, value: 4310.22, change: 186.4, unsorted: 24 }, { game: 'mtg', cards: 2, value: null, change: null, unsorted: 0 }];
   const text = plain(render(GamesTable, { games, currency: 'USD' }));
-  assert.match(text, /Pokémon 1,200 cards, 24 [^$]*\$4,310\.22 \+\$186\.40 \+\$186\.40 1,200 24/);
+  assert.match(text, /Pokémon 1,200 cards · 24 unsorted \$4,310\.22 \+\$186\.40 \+\$186\.40 1,200 24/);
   assert.match(text, /Magic: The Gathering 2 cards — — 2 0$/, 'no price is not nothing');
 });
 
 test('the scanner names the game a card looks like and offers to go on in it', async () => {
   const { default: OtherGame } = await load('/src/components/scanner/OtherGame.jsx');
   const html = render(OtherGame, { game: 'mtg', onSwitch: noop });
-  assert.match(plain(html), /This looks like a Magic card\. Switch to Magic$/);
+  assert.match(plain(html), /This looks like a Magic card Switch to Magic$/);
   assert.match(html, /role="status".*class="game-tile" data-game="mtg" aria-hidden="true"/);
 });
 
@@ -148,11 +148,11 @@ test('"Switched to Magic" goes once the game is changed again, and takes no othe
   const { saySwitched } = await load('/src/utils/useAdoptGame.js');
   const { dismissToast, getToast, showToast } = await load('/src/utils/toast.js');
   const t = (key, params) => `${key} ${Object.values(params)}`;
-  const say = () => saySwitched(t, { game: 'mtg', before: 'pokemon', what: 'list', back: noop });
+  const say = () => saySwitched(t, { game: 'mtg', before: 'pokemon', back: noop });
   try {
     setCurrentGame('mtg');
     say();
-    assert.deepEqual([getToast().message, getToast().actionLabel], ['game.switchedFor.list Magic', 'game.backTo Pokémon']);
+    assert.deepEqual([getToast().message, getToast().actionLabel], ['game.switched Magic', 'game.backTo Pokémon']);
     setCurrentGame('mtg');
     assert.ok(getToast(), 'still in Magic');
     setCurrentGame('pokemon');

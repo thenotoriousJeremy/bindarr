@@ -78,7 +78,7 @@ const waitFor = async (cond) => {
     await waitFor(async () => !catalog.state());
     const { last } = await catalog.summary('mtg');
     assert.strictEqual(last?.phase, 'error', 'mtg product map refused while off');
-    assert.match(last.message, /Instance Settings/);
+    assert.match(last.message, /in Admin/);
     assert.ok(requests.every(p => !['1', '71'].includes(categoryOf(p))), 'and fetched nothing for it');
     console.log('PASS: the Magic product map will not build while off');
 

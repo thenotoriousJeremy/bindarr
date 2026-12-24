@@ -49,12 +49,12 @@ export default function useContainerActions({
 
   const handleDeleteLocation = async (locId, name) => {
     if (selectedLoc && selectedLoc.id === locId && selectedLoc.locked) {
-      showToast(t('loc.lockedDelete'));
+      showToast(t('loc.isLocked'));
       return;
     }
     try {
       const { data } = await fetchJson(`/api/locations/${locId}`, { method: 'DELETE' });
-      showToast(t('loc.containerDeleted', { name }), undoToast(trashUndo(data), { showToast, t, onDone: async () => { await refreshAll(); notifyChanged(); } }));
+      showToast(t('toast.deleted', { name }), undoToast(trashUndo(data), { showToast, t, onDone: async () => { await refreshAll(); notifyChanged(); } }));
       if (activeLocationId === locId) setActiveLocationId(null);
       await refreshAll();
       notifyChanged();
@@ -66,15 +66,15 @@ export default function useContainerActions({
   const handleUpdateLocationFields = async (fields) => {
     if (!selectedLoc) return;
     if (selectedLoc.locked && !('locked' in fields)) {
-      showToast(t('loc.lockedSettings'));
+      showToast(t('loc.isLocked'));
       return;
     }
     try {
       const { data } = await sendJson(`/api/locations/${selectedLoc.id}`, 'PUT', fields);
-      showToast(evictedText(t, data, 'loc.containerUpdated', 'loc.containerUpdatedEvicted'));
+      showToast(evictedText(t, data, 'common.saved', 'loc.containerUpdatedEvicted'));
       await refreshAll();
       notifyChanged();
-    } catch (err) { showToast(failureText(t, err, 'loc.errUpdateContainer'), { error: true }); }
+    } catch (err) { showToast(failureText(t, err, 'common.errSave'), { error: true }); }
   };
 
   // Lock/unlock a whole container: filing (and overflow) skip it entirely.

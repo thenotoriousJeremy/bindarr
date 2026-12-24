@@ -12,6 +12,8 @@ import { pickLocale, translate, setActiveLocale } from './translate';
 import { withoutStaleReload, reloadForStaleBuild } from './chunkReload';
 import { keepLanguageOffline } from './registerSw';
 import { showToast } from './toast';
+import { nameCustomCards } from './games';
+import { useNameDictionaries } from './useNameDictionaries';
 import './i18n.css';
 
 // Every *.json in ../locales is picked up automatically, so a translator only has
@@ -41,6 +43,13 @@ export const localeName = (code, inLocale = code) => {
 
 const Ctx = createContext(null);
 
+// What follows the language outside components. Called before the render that shows it, so
+// prices and names in it are already right.
+const follow = (locale, dict) => {
+  setActiveLocale(locale);
+  nameCustomCards(translate(dict, en, locale, 'game.custom'), translate(dict, en, locale, 'game.customShort'));
+};
+
 // With a button, so a whole sentence stays up long enough to read.
 const sayWhy = (message, close) => showToast(message, { onAction: () => {}, actionLabel: close });
 
@@ -66,12 +75,16 @@ export function I18nProvider({ children }) {
     if (dict) return undefined;
     let live = true;
     const fallBack = () => {
-      setActiveLocale('en');
+      follow('en', en);
       setLanguage({ locale: 'en', dict: en });
     };
     const load = LOCALE_FILES[locale];
     if (!load) { fallBack(); return undefined; }
-    load().then(mod => { if (live) setLanguage({ locale, dict: mod.default || mod }); })
+    load().then(mod => {
+      if (!live) return;
+      follow(locale, mod.default || mod);
+      setLanguage({ locale, dict: mod.default || mod });
+    })
       .catch(() => {
         if (!live) return;
         sayWhy(translate(en, en, 'en', 'prefs.languageFallback', { language: localeName(locale, 'en') }),
@@ -95,8 +108,7 @@ export function I18nProvider({ children }) {
       wanted.current = next;
       const apply = (nextDict) => {
         localStorage.setItem('bindarr_ui_lang', next);
-        // Before the re-render, so prices in it are already in the new notation.
-        setActiveLocale(next);
+        follow(next, nextDict);
         setLanguage({ locale: next, dict: nextDict });
       };
       const load = LOCALE_FILES[next];
@@ -121,11 +133,17 @@ export function I18nProvider({ children }) {
     t: (key, vars) => translate(dict, en, locale, key, vars),
   }), [locale, dict]);
 
+  // Names of cards in other languages come from tables fetched on first use
+  // (nameDictionaries.js). A new value when they land redraws every view that shows text,
+  // with the English names it drew meanwhile. `t` stays the same one, so nothing loads again.
+  const namesReady = useNameDictionaries();
+  const shown = useMemo(() => ({ ...value, namesReady }), [value, namesReady]);
+
   // Hold the first paint until a non-English dictionary has landed, otherwise the
   // whole UI flashes English before swapping.
   if (!dict) return null;
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={shown}>{children}</Ctx.Provider>;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

@@ -49,8 +49,10 @@ async function main() {
   assert.strictEqual(ash.total_value, 60, 'owned card ($10) plus the slab at its graded value ($50), no wishlist ($100)');
   assert.strictEqual(ash.value_currency, 'USD');
   const boss = users.find(u => u.username === 'boss');
-  assert.strictEqual(boss.total_value, 0, 'an account with no cards is listed at zero');
+  assert.deepStrictEqual([boss.unique_cards, boss.total_cards, boss.total_value], [0, 0, 0], 'an account with no cards is listed at zero');
   assert.deepStrictEqual(users.map(u => u.username), ['ash', 'boss'], 'still ordered by username');
+  const { userCount, totalCards } = await require('../src/utils/collectionMetrics')(db);
+  assert.deepStrictEqual([userCount, totalCards], [2, 2], 'and adds no card to the total');
 
   console.log('adminusers.test.js: all assertions passed');
 }

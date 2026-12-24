@@ -18,10 +18,10 @@ const counted = (counts, say) => Object.entries(counts).sort((a, b) => b[1] - a[
 function labelOf(t, item, filing) {
   if (item.checked_out_qty > 0) return t('cards.label.out');
   if (item.grader && item.grader !== 'Raw') return `${item.grader} ${item.grade ?? ''}`.trim();
-  if (filing && item.location_id == null) return t('finder.place.none');
+  if (filing && item.location_id == null) return t('cards.unsorted');
   const flag = COPY_FLAGS.find(f => (item.stack ? item.stack.flags[f] : Number(item[f])));
   if (flag) return t(`copyFlag.${flag}`);
-  return (item.stack ? item.stack.trade : Number(item.is_trade)) ? t('pick.trade') : null;
+  return (item.stack ? item.stack.trade : Number(item.is_trade)) ? t('cards.trade') : null;
 }
 
 // One card in pictures: how many in the corner, then its number, what is not usual about

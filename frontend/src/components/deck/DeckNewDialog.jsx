@@ -34,7 +34,7 @@ function Preview({ preview, target, want, setWant }) {
   const { t } = useT();
   const money = useMoney();
   if (!preview) return <p className="home-note">{t('deck.pasteHint')}</p>;
-  if (preview.failed) return <p className="home-note">{t('deck.errPreview')}</p>;
+  if (preview.failed) return <p className="home-note">{t('importer.errRead')}</p>;
   const lines = preview.lines.filter(l => !l.outside);
   const total = lines.reduce((n, l) => n + l.quantity, 0);
   const have = lines.reduce((n, l) => n + l.have, 0);
@@ -45,15 +45,17 @@ function Preview({ preview, target, want, setWant }) {
     <>
       <h3>{t('deck.youHave', { have, total })}</h3>
       <p>
-        {missing > 0 && (price ? t('deck.missingAbout', { count: missing, price }) : t('deck.missingOnly', { count: missing }))}
-        {inMain < target && ` ${t('deck.moreToReach', { count: target - inMain, target })}`}
+        {[
+          missing > 0 && (price ? t('deck.missingAbout', { count: missing, price }) : t('deck.need', { count: missing })),
+          inMain < target && t('deck.moreToReach', { count: target - inMain, target }),
+        ].filter(Boolean).join(' · ')}
       </p>
       <ul>
         {lines.filter(l => l.have < l.quantity).map(l => (
           <li key={`${l.board} ${l.card_id}`}>
             <CircleAlert size={18} aria-hidden="true" />
             <span><b>{l.name}</b><small>{t('deck.lineHave', { where: `${l.set_name || ''} ${l.number || ''}`.trim(), have: l.have, total: l.quantity })}</small></span>
-            <b>{t('deck.nMore', { count: l.quantity - l.have })}</b>
+            <b>{t('deck.need', { count: l.quantity - l.have })}</b>
           </li>
         ))}
       </ul>
@@ -124,8 +126,8 @@ export default function DeckNewDialog({ form, showToast, onClose, onMade, onRead
         {pickGame && <GameChips feature="decks" value={game} onChange={pickGame} />}
         <div className="deck-fields">
           <label className="form-group">
-            {t('deck.deckName')}
-            <input className="input-control" value={name} onChange={(e) => set.name(e.target.value)} placeholder={t('deck.namePlaceholder')} required data-autofocus />
+            {t('common.name')}
+            <input className="input-control" value={name} onChange={(e) => set.name(e.target.value)} required data-autofocus />
           </label>
           <label className="form-group">
             {t('deck.rules')}
@@ -143,8 +145,8 @@ export default function DeckNewDialog({ form, showToast, onClose, onMade, onRead
           <b id="deck-from">{t('deck.startFrom')}</b>
           <div role="group" aria-labelledby="deck-from">
             {from(!paste, t('deck.startNothing'), () => set.paste(false))}
-            {from(paste, t('deck.startPaste'), () => set.paste(true))}
-            {offersPrecons(game) && !DEMO && from(false, t('deck.readyMade'), onReadyMade)}
+            {from(paste, t('deck.pasteList'), () => set.paste(true))}
+            {offersPrecons(game) && !DEMO && from(false, t('addMenu.precon'), onReadyMade)}
           </div>
         </div>
         {paste && (
@@ -165,7 +167,7 @@ export default function DeckNewDialog({ form, showToast, onClose, onMade, onRead
                   )}
                 </div>
               )}
-              <textarea className="input-control deck-text" rows={12} value={text} onChange={(e) => set.text(e.target.value)} placeholder={t('deck.importPlaceholder')} aria-label={t('deck.startPaste')} />
+              <textarea className="input-control deck-text" rows={12} value={text} onChange={(e) => set.text(e.target.value)} placeholder={t('deck.importPlaceholder')} aria-label={t('deck.pasteList')} />
               <p className="home-note">{t('deck.importSectionsHint')}</p>
             </div>
             <div className="deck-preview" aria-live="polite">

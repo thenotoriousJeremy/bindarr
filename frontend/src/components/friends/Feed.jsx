@@ -108,7 +108,7 @@ export default function Feed({ data, active, who, onWho, only = false, act, onBl
     ),
     hide: (post) => change(now => dropPost(now, post.id), () => sendJson(`/api/friends/posts/${post.id}/hide`, 'POST'))
       .then(() => showToast(t('friends.hidden'))),
-    remove: async (post) => await ask({ title: t('friends.askDelete'), text: t('friends.askDeleteText'), yes: t('friends.askDeleteYes') })
+    remove: async (post) => await ask({ title: t('friends.askDelete'), text: t('friends.askDeleteText'), yes: t('friends.deletePost') })
       && change(now => dropPost(now, post.id), () => sendJson(`/api/friends/posts/${post.id}`, 'DELETE')),
     unfollow: async (post) => { if (await act(() => sendJson('/api/friends/follow', 'DELETE'), 'friends.follow.ended', { name: post.name })) refetch(); },
     mute: async (post) => {
@@ -145,7 +145,7 @@ export default function Feed({ data, active, who, onWho, only = false, act, onBl
       {!feed && !error && <div className="spinner" aria-label={t('common.loading')} />}
       {error && (
         <p role="alert" className="friend-problem">
-          {apiErrorText(t, error.body, 'friends.errLoad')} <button type="button" className="btn btn-secondary" onClick={refetch}>{t('friends.retry')}</button>
+          {apiErrorText(t, error.body, 'friends.errLoad')} <button type="button" className="btn btn-secondary" onClick={refetch}>{t('common.retry')}</button>
         </p>
       )}
       {feed && posts.length === 0 && (only || others.length > 0) && (

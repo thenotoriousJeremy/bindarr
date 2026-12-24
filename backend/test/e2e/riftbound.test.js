@@ -197,7 +197,7 @@ async function main() {
       // A second copy of the Legend is refused (one owned; one Legend per deck).
       const second = await api('POST', `/api/decks/${deckId}/cards`, { card_id: SIG, quantity: 2 });
       assert.strictEqual(second.status, 400, second.text);
-      assert.ok(/more than 1 copy|only own/.test(second.json.error), second.text);
+      assert.ok(/up to 1 copy|only own/.test(second.json.error), second.text);
       const del = await api('DELETE', `/api/decks/${deckId}/cards/${encodeURIComponent(METAL)}`);
       assert.strictEqual(del.status, 200);
       assert.strictEqual((await api('GET', `/api/decks/${deckId}`)).json.cards.length, 1, 'removed by its ~ id');

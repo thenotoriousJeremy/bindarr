@@ -22,7 +22,7 @@ router.post('/', friendExchangeLimiter, async (req, res) => {
     return envelope ? res.json(envelope) : nothingHere(res);
   } catch (error) {
     console.error('friends: answering a call failed:', error);
-    return res.status(500).json({ error: 'Something went wrong.' });
+    return res.status(500).json({ error: 'Something went wrong' });
   }
 });
 

@@ -1,7 +1,7 @@
 // Work a request starts and does not wait for, and work several callers share.
 //
 // On a server this module does nothing: start() runs the work at once, as the
-// call site always did, and join() and away() hand back what they were given.
+// call site always did, and the others hand back what they were given.
 // db.js keeps every caller's statements apart with AsyncLocalStorage there.
 //
 // On a phone (embedded/index.js installs the device versions) a WebView has no
@@ -25,11 +25,17 @@
 //   away(fn)         runs fn, which does no database work (a pause, a fetch()),
 //                    with a background job's turn let go. axios requests already
 //                    are (embedded/index.js); this is for the rest.
+//   stillAway(fn)    fn starts an axios request from work away() is already
+//                    running, by when somebody else may hold the turn: theirs is
+//                    left alone. Only for a request that fn starts at once.
+//
+//   A slot, or a place in a line, is waited for before the turn or with the turn
+//   let go: whoever has it may need the turn to be done with it.
 //
 // CommonJS with no Node API, so the server and the phone's bundle both load it.
 'use strict';
 
-let device = null;   // { start, join, away }, from embedded/index.js
+let device = null;   // { start, join, away, stillAway }, from embedded/index.js
 
 function start(name, fn) {
   return device ? device.start(name, fn) : fn();
@@ -43,9 +49,13 @@ function away(fn) {
   return device ? device.away(fn) : fn();
 }
 
+function stillAway(fn) {
+  return device ? device.stillAway(fn) : fn();
+}
+
 // embedded/index.js only.
 function installDevice(impl) {
   device = impl;
 }
 
-module.exports = { start, join, away, installDevice };
+module.exports = { start, join, away, stillAway, installDevice };

@@ -282,7 +282,7 @@ async function testRoutes() {
   await db.run(`INSERT INTO deck_cards (deck_id, card_id, board, quantity) VALUES (?, 'mtg-bolt', 'side', 1)`, [second]);
   const refused = await call('PUT', `/decks/${second}/checkout`);
   assert.strictEqual(refused.status, 400);
-  assert.match(refused.body.details[0], /Missing 1x Lightning Bolt/);
+  assert.match(refused.body.details[0], /^1× Lightning Bolt$/);
   assert.strictEqual((await call('PUT', `/decks/${burn}/return`)).status, 200);
   assert.strictEqual((await db.get(`SELECT COUNT(*) AS n FROM deck_allocations WHERE deck_id = ?`, [burn])).n, 0);
 

@@ -18,13 +18,13 @@ export default function CustomCardActions({ cardId, onChanged, showToast }) {
   if (!card || card.id !== cardId || !card.can_edit) return null;
 
   const remove = async () => {
-    if (!await ask({ title: t('customCard.confirmDelete', { name: card.name }), yes: t('customCard.delete') })) return;
+    if (!await ask({ title: t('trash.askThing', { name: card.name }), text: t('trash.noWayBack'), yes: t('trash.deleteForever') })) return;
     try {
       await sendJson(`/api/custom-cards/${encodeURIComponent(cardId)}`, 'DELETE');
-      showToast?.(t('customCard.deleted'));
+      showToast?.(t('toast.deleted', { name: card.name }));
       onChanged?.(null);
     } catch (err) {
-      showToast?.(failureText(t, err, 'customCard.errDelete'), { error: true });
+      showToast?.(failureText(t, err, 'apiError.deleteFailed'), { error: true });
     }
   };
 
@@ -34,7 +34,7 @@ export default function CustomCardActions({ cardId, onChanged, showToast }) {
         <Pencil size={13} /> {t('customCard.edit')}
       </button>
       <button type="button" className="btn btn-secondary btn-sm" style={{ color: 'var(--accent-red)' }} onClick={remove}>
-        <Trash2 size={13} /> {t('customCard.delete')}
+        <Trash2 size={13} /> {t('trash.deleteForever')}
       </button>
       {editing && (
         <CustomCardForm card={card} showToast={showToast} onClose={() => setEditing(false)}

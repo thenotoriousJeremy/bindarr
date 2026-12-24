@@ -21,7 +21,7 @@ const MAX_FILE_ROWS = 20 * MAX_IMPORT_ROWS;
 // without the rest (utils/importPipeline completeCards).
 const COMPLETE_MS = { preview: 4000, import: 25000 };
 const tooManyRows = (res, count) => res.status(413).json({
-  error: `Too many rows (${count}). Import at most ${MAX_IMPORT_ROWS} at a time.`,
+  error: `Too many rows (${count}). The limit is ${MAX_IMPORT_ROWS} at a time.`,
   code: 'import_too_many_rows',
   params: { count, max: MAX_IMPORT_ROWS },
 });
@@ -147,9 +147,9 @@ const EXPORT_SELECTION_MAX = 50000;
 router.post('/export', route('Export failed', async (req, res) => {
   const raw = req.body && req.body.entry_ids;
   if (!Array.isArray(raw) || raw.length === 0) return res.status(400).json({ error: 'entry_ids is required' });
-  if (raw.length > EXPORT_SELECTION_MAX) return res.status(400).json({ error: `Cannot export more than ${EXPORT_SELECTION_MAX} rows at once.` });
+  if (raw.length > EXPORT_SELECTION_MAX) return res.status(400).json({ error: `You can export up to ${EXPORT_SELECTION_MAX} rows at once` });
   const ids = [...new Set(raw.map(n => Number(n)).filter(n => Number.isInteger(n) && n > 0))];
-  if (ids.length === 0) return res.status(400).json({ error: 'No valid entry_ids' });
+  if (ids.length === 0) return res.status(400).json({ error: "Those cards aren't in your collection anymore" });
   return sendExport(req, res, ids);
 }));
 
@@ -180,7 +180,7 @@ async function readPlace(raw, userId) {
   if ((typeof raw !== 'number' && typeof raw !== 'string') || !Number.isInteger(id) || id < 1) {
     return { error: "place must be 'file' or a container's id", code: 'import_invalid' };
   }
-  if (!(await ownedLocation(id, userId))) return { error: 'That container does not exist', code: 'import_place_gone' };
+  if (!(await ownedLocation(id, userId))) return { error: 'That binder or box was deleted', code: 'import_place_gone' };
   return { value: id };
 }
 
@@ -201,7 +201,7 @@ function importMessage({ count, wishlisted, noCopies, clamped, undated, unresolv
   // Named, not just counted: the list is what lets the user fix the file.
   const examples = unresolved.slice(0, 5).map(r => [r.name, r.set, r.number && `#${r.number}`].filter(Boolean).join(' ')).join(', ');
   const skipped = unresolved.length
-    ? ` ${unresolved.length} ${plural(unresolved.length, 'row', 'rows')} could not be matched to a card and ${plural(unresolved.length, 'was', 'were')} skipped (${examples}${unresolved.length > 5 ? ', …' : ''}). Check their set and card number, then import them again.`
+    ? ` ${unresolved.length} ${plural(unresolved.length, 'row', 'rows')} didn't match a card and ${plural(unresolved.length, 'was', 'were')} skipped (${examples}${unresolved.length > 5 ? ', …' : ''}). Check their set and card number, then import them again.`
     : '';
   const slabs = certConflicts.length
     ? ` ${certConflicts.length} graded ${plural(certConflicts.length, 'card', 'cards')} named a cert number already in your collection (or earlier in the file) and ${plural(certConflicts.length, 'was', 'were')} skipped (${certConflicts.slice(0, 5).map(c => `${c.grader} ${c.cert}`).join(', ')}).`
@@ -212,8 +212,8 @@ function importMessage({ count, wishlisted, noCopies, clamped, undated, unresolv
   const tags = tagsCreated ? ` ${tagsCreated} new ${plural(tagsCreated, 'tag was', 'tags were')} created.` : '';
   const here = already ? ` ${already} ${plural(already, 'copy was', 'copies were')} here from an earlier import.` : '';
   const out = leftOut ? ` ${leftOut} ${plural(leftOut, 'row was', 'rows were')} left out.` : '';
-  const unfiled = notPlaced ? ` ${notPlaced} ${plural(notPlaced, 'copy is', 'copies are')} not put away: the container is full or its rules refuse them.` : '';
-  return `Successfully imported ${count} items.${onWishlist}${here}${tags}${empty}${adjusted}${undatedText}${out}${skipped}${slabs}${unfiled}`;
+  const unfiled = notPlaced ? ` ${notPlaced} ${plural(notPlaced, 'copy is', 'copies are')} not put away: the binder or box is full or doesn't take them.` : '';
+  return `${count} imported.${onWishlist}${here}${tags}${empty}${adjusted}${undatedText}${out}${skipped}${slabs}${unfiled}`;
 }
 
 // Import endpoint: a card list merged into the collection.
@@ -242,7 +242,7 @@ router.post('/import', importLimiter, importPreviewLimiter, route({ error: 'Impo
   const body = req.body || {};
   const { format = 'internal', data } = body;
   if (!data) {
-    return res.status(400).json({ error: 'No data provided', code: 'import_empty' });
+    return res.status(400).json({ error: 'Nothing to import', code: 'import_empty' });
   }
 
   if (typeof format !== 'string') {
@@ -281,7 +281,7 @@ router.post('/import', importLimiter, importPreviewLimiter, route({ error: 'Impo
   const noCopies = items.filter(item => !(pipeline.statedCopies(item) >= 1)).length;
   items = items.filter(item => pipeline.statedCopies(item) >= 1);
   if (items.length === 0 && noCopies) {
-    return res.status(400).json({ error: 'No rows to import: no row has a quantity of 1 or more.', code: 'import_no_copies' });
+    return res.status(400).json({ error: 'Every row in this file has a quantity of 0', code: 'import_no_copies' });
   }
   if (items.length > MAX_IMPORT_ROWS) return tooManyRows(res, items.length);
 
@@ -290,7 +290,7 @@ router.post('/import', importLimiter, importPreviewLimiter, route({ error: 'Impo
   const totalCopies = items.reduce((n, item) => n + clampImportQuantity(item.quantity).copies, 0);
   if (totalCopies > MAX_IMPORT_COPIES) {
     return res.status(413).json({
-      error: `Too many copies (${totalCopies}). Import at most ${MAX_IMPORT_COPIES} at a time.`,
+      error: `Too many cards (${totalCopies}). The limit is ${MAX_IMPORT_COPIES} at a time.`,
       code: 'import_too_many_copies', params: { count: totalCopies, max: MAX_IMPORT_COPIES },
     });
   }
@@ -310,13 +310,13 @@ router.post('/import', importLimiter, importPreviewLimiter, route({ error: 'Impo
   if (plan.owned.length === 0 && plan.wanted.length === 0) {
     if (plan.certConflicts.length) {
       return res.status(409).json({
-        error: 'Every graded card in the file is already in your collection under its cert number.',
+        error: 'You already have every graded card in this file',
         code: 'import_certs_owned', cert_conflicts: plan.certConflicts, unresolved,
       });
     }
-    if (file.kind === 'text') return res.status(400).json({ error: 'No ManaBox cards matched Scryfall', code: 'manabox_no_match', unresolved });
+    if (file.kind === 'text') return res.status(400).json({ error: 'No cards matched', code: 'manabox_no_match', unresolved });
     return res.status(400).json({
-      error: 'None of the rows could be matched to a card. Each row needs a set and a card number (or a Bindarr card ID).',
+      error: 'No cards matched. Each row needs a set and a card number, or a Bindarr card ID.',
       code: 'import_no_match',
       unresolved,
     });
@@ -356,25 +356,25 @@ router.post('/import', importLimiter, importPreviewLimiter, route({ error: 'Impo
 }));
 
 // Build a physical box from matching, unfiled cards the user already owns.
-router.post('/import-container', importLimiter, route({ error: 'Failed to import container', code: 'import_failed' }, async (req, res) => {
+router.post('/import-container', importLimiter, route({ error: 'Import failed', code: 'import_failed' }, async (req, res) => {
   const { data, name } = req.body;
   const containerName = String(name || '').trim();
   if (!data || !containerName) {
-    return res.status(400).json({ error: 'Container name and ManaBox data are required' });
+    return res.status(400).json({ error: 'Enter a name and paste the ManaBox list' });
   }
 
   const items = parseManaboxText(data);
-  if (items.length === 0) return res.status(400).json({ error: 'No ManaBox cards found', code: 'manabox_empty' });
+  if (items.length === 0) return res.status(400).json({ error: 'This list has no cards', code: 'manabox_empty' });
   if (items.length > MAX_IMPORT_ROWS) return tooManyRows(res, items.length);
   const duplicate = await db.get(`SELECT id FROM locations WHERE name = ? AND user_id = ?`, [containerName, req.user.id]);
-  if (duplicate) return res.status(400).json({ error: 'A location with this name already exists', code: 'location_name_taken' });
+  if (duplicate) return res.status(400).json({ error: 'You already have a binder or box with that name', code: 'location_name_taken' });
 
   const { pairs } = await scryfallApi.bulkFetchByIdentifier(items.map(item => ({
     ...item,
     set_id: item.set_code,
     number: item.collector_number
   })));
-  if (pairs.length === 0) return res.status(400).json({ error: 'No ManaBox cards matched Scryfall', code: 'manabox_no_match' });
+  if (pairs.length === 0) return res.status(400).json({ error: 'No cards matched', code: 'manabox_no_match' });
 
   const requested = pairs.reduce((total, { row }) => total + row.quantity, 0);
   let locationId;
@@ -417,7 +417,7 @@ router.post('/import-container', importLimiter, route({ error: 'Failed to import
 
   const missing = requested - count;
   const skipped = missing ? ` ${missing} card${missing === 1 ? '' : 's'} not found in Unsorted.` : '';
-  res.status(201).json({ id: locationId, count, missing, message: `Created ${containerName} with ${count} cards.${skipped}` });
+  res.status(201).json({ id: locationId, count, missing, message: `${containerName} created with ${count} cards.${skipped}` });
 }));
 
 module.exports = router;

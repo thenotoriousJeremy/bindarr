@@ -43,7 +43,7 @@ export default function CardPrintings({ card, owned, onAdd, onWrong, showToast }
           ))}
         </ul>
       ) : <p className="add-hint">{t(error ? 'panel.errPrintings' : 'scan.noOtherPrintings')}</p>}
-      {owned && <button type="button" className="finder-link" onClick={onWrong}>{t('panel.otherPrinting')}</button>}
+      {owned && <button type="button" className="finder-link" onClick={onWrong}>{t('scan.changePrinting')}</button>}
     </>
   );
 }

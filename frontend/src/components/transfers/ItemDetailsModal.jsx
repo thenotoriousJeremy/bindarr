@@ -2,6 +2,7 @@ import { Package, X } from 'lucide-react';
 import { conditionLabel, printingLabel } from '../../utils/cardOptions';
 import { gameLabel } from '../../utils/games';
 import { useT } from '../../utils/i18n';
+import { langLabel } from '../../utils/languages';
 import { gradeText, itemLabel, provenanceText } from '../../utils/transferView';
 import CardImage from '../CardImage';
 import Modal from '../Modal';
@@ -13,21 +14,21 @@ export default function ItemDetailsModal({ item, onClose }) {
   const label = itemLabel(item) || t('transfer.unknownItem');
   const game = gameLabel(String(item.game || '').toLowerCase()) || item.game;
   const rows = (isCard ? [
-    [t('transfer.detailGame'), game],
-    [t('transfer.detailSet'), item.set_name],
-    [t('transfer.detailNumber'), item.number],
-    [t('transfer.detailRarity'), item.rarity],
-    [t('inspector.specSupertype'), item.type_line || item.supertype],
-    [t('inspector.specPrinting'), item.printing && printingLabel(t, item.printing, item.game)],
-    [t('inspector.specGrade'), gradeText(item)],
-    [t('inspector.specCondition'), gradeText(item) || !item.condition ? null : conditionLabel(t, item.condition)],
-    [t('inspector.specLanguage'), item.language],
+    [t('dash.game'), game],
+    [t('panel.set'), item.set_name],
+    [t('sort.by.number'), item.number],
+    [t('panel.rarity'), item.rarity],
+    [t('filter.field.supertype'), item.type_line || item.supertype],
+    [t('panel.finish'), item.printing && printingLabel(t, item.printing, item.game)],
+    [t('card.grade'), gradeText(item)],
+    [t('card.condition'), gradeText(item) || !item.condition ? null : conditionLabel(t, item.condition)],
+    [t('card.language'), langLabel(item.language)],
   ] : [
-    [t('transfer.detailGame'), game],
-    [t('transfer.detailType'), item.sealed_type],
-    [t('transfer.detailSet'), item.set_name],
-    [t('transfer.detailUnit'), item.unit_number ? t('sealed.unitLabel', { n: item.unit_number }) : null],
-    [t('transfer.detailOrigin'), item.origin_product_name && t('transfer.fromProduct', { product: item.origin_product_name })],
+    [t('dash.game'), game],
+    [t('panel.type'), item.sealed_type],
+    [t('panel.set'), item.set_name],
+    [t('transfer.detailUnit'), item.unit_number],
+    [t('transfer.detailOrigin'), item.origin_product_name],
     [t('transfer.detailAcquired'), provenanceText(t, item)],
     [t('sealed.expectedCards'), item.expected_cards],
     [t('sealed.expectedPacks'), item.expected_packs],
@@ -36,7 +37,7 @@ export default function ItemDetailsModal({ item, onClose }) {
   return (
     <Modal
       onClose={onClose}
-      label={t('transfer.itemDetails')}
+      label={t('panel.details')}
       className="glass-panel"
       style={{ maxWidth: '720px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.25rem', position: 'relative' }}
     >
@@ -61,7 +62,7 @@ export default function ItemDetailsModal({ item, onClose }) {
         </div>
         <div style={{ minWidth: 0, flex: '1 1 260px' }}>
           <div style={{ color: 'var(--text-muted)', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase' }}>
-            {t(isCard ? 'transfer.cardsOnly' : 'transfer.sealedOnly')}
+            {t(isCard ? 'nav.cards' : 'nav.sealed')}
           </div>
           <h2 style={{ color: 'var(--text-strong)', margin: '0.2rem 0 0.8rem', overflowWrap: 'anywhere' }}>{label}</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>

@@ -113,7 +113,7 @@ async function requestIsChecked() {
     await refused(body, 400, { error: 'entry_ids is required' });
   }
   await refused({ entry_ids: [1], action: 'burn' }, 400, { error: 'Invalid action' });
-  await refused({ entry_ids: ['x', null], action: 'delete' }, 400, { error: 'No valid entry_ids' });
+  await refused({ entry_ids: ['x', null], action: 'delete' }, 400, { error: "Those cards aren't in your collection anymore" });
 }
 
 async function fieldActions() {
@@ -125,28 +125,28 @@ async function fieldActions() {
 
   let res = await bulk(ids, 'trade');
   assert.match(res.body.history_batch, UUID);
-  assert.deepStrictEqual(res, { status: 200, body: { message: 'Updated 3 card(s)', affected: 3, changed: 2, skipped: {}, history_batch: res.body.history_batch } });
+  assert.deepStrictEqual(res, { status: 200, body: { message: 'Updated 3', affected: 3, changed: 2, skipped: {}, history_batch: res.body.history_batch } });
   assert.deepStrictEqual(await column([a, b, pika, theirs], 'is_trade'), [1, 1, 1, 0]);
   assert.deepStrictEqual((await newEvents()).map(e => [e.entry_id, e.event, e.changes, e.batch_id]),
     [a, pika].map(id => [id, 'edited', { is_trade: [0, 1] }, res.body.history_batch]));
 
   res = await bulk(ids, 'untrade');
-  assert.deepStrictEqual([res.body.message, res.body.changed], ['Updated 3 card(s)', 3]);
-  await answers(bulk(ids, 'untrade'), 200, { message: 'Updated 3 card(s)', affected: 3, changed: 0, skipped: {}, history_batch: null });
+  assert.deepStrictEqual([res.body.message, res.body.changed], ['Updated 3', 3]);
+  await answers(bulk(ids, 'untrade'), 200, { message: 'Updated 3', affected: 3, changed: 0, skipped: {}, history_batch: null });
   await newEvents();
 
-  await answers(bulk([theirs], 'trade'), 200, { message: 'Updated 0 card(s)', affected: 0, changed: 0, skipped: {}, history_batch: null });
+  await answers(bulk([theirs], 'trade'), 200, { message: 'Updated 0', affected: 0, changed: 0, skipped: {}, history_batch: null });
 
   res = await bulk(ids, 'printing', 'Reverse Holofoil');
   assert.deepStrictEqual(res.body, {
-    message: 'Set printing on 1 card(s); 2 skipped', affected: 1, changed: 1, skipped: { printing_not_in_game: 2 }, history_batch: res.body.history_batch,
+    message: 'Set printing on 1, skipped 2', affected: 1, changed: 1, skipped: { printing_not_in_game: 2 }, history_batch: res.body.history_batch,
   });
   res = await bulk([a], 'condition', 'Damaged');
-  assert.strictEqual(res.body.message, 'Set condition on 1 card(s)');
+  assert.strictEqual(res.body.message, 'Set condition on 1');
   res = await bulk([a], 'language', 'German');
-  assert.strictEqual(res.body.message, 'Set language on 1 card(s)');
+  assert.strictEqual(res.body.message, 'Set language on 1');
   res = await bulk([a], 'added_at', '2020-01-02');
-  assert.strictEqual(res.body.message, 'Set the date added on 1 card(s)');
+  assert.strictEqual(res.body.message, 'Set the date added on 1');
   assert.deepStrictEqual(await column([a], 'added_at'), ['2020-01-02 00:00:00']);
   await newEvents();
 
@@ -162,11 +162,11 @@ async function deleting() {
   const theirs = await copy('mtg-a', { user_id: bob });
   const res = await bulk([a, theirs], 'delete');
   assert.match(res.body.trash_batch, UUID);
-  assert.deepStrictEqual(res, { status: 200, body: { message: 'Deleted 1 card(s)', affected: 1, trash_batch: res.body.trash_batch } });
+  assert.deepStrictEqual(res, { status: 200, body: { message: '1 deleted', affected: 1, trash_batch: res.body.trash_batch } });
   assert.strictEqual(await row(a), undefined);
   assert.ok(await row(theirs));
   assert.deepStrictEqual((await newEvents()).map(e => [e.entry_id, e.event]), [[a, 'deleted']]);
-  await answers(bulk([theirs], 'delete'), 200, { message: 'Deleted 0 card(s)', affected: 0, trash_batch: null });
+  await answers(bulk([theirs], 'delete'), 200, { message: '0 deleted', affected: 0, trash_batch: null });
 }
 
 async function listType() {
@@ -176,13 +176,13 @@ async function listType() {
   const orphan = await copy('mtg-lost');
   await db.run(`PRAGMA foreign_keys = ON`);
   await refused({ entry_ids: [a], action: 'list_type', value: 'binder' }, 400, { error: 'Invalid list_type' });
-  await answers(bulk([a, b], 'list_type', 'collection'), 200, { message: 'Moved 2 card(s) to collection', affected: 2 });
+  await answers(bulk([a, b], 'list_type', 'collection'), 200, { message: '2 moved to collection', affected: 2 });
   assert.deepStrictEqual(await newEvents(), []);
 
   let res = await bulk([a, orphan], 'list_type', 'wishlist');
-  assert.deepStrictEqual(res.body, { message: 'Put 1 card(s) on your wishlist; 1 copy moved to the trash', affected: 1, wishlisted: 1, trash_batch: res.body.trash_batch });
+  assert.deepStrictEqual(res.body, { message: '1 added to your wishlist, 1 moved to the trash', affected: 1, wishlisted: 1, trash_batch: res.body.trash_batch });
   res = await bulk([b, await copy('mtg-b')], 'list_type', 'wishlist');
-  assert.strictEqual(res.body.message, 'Put 2 card(s) on your wishlist; 2 copies moved to the trash');
+  assert.strictEqual(res.body.message, '2 added to your wishlist, 2 moved to the trash');
   assert.ok(await row(orphan));
   await db.run(`DELETE FROM collection WHERE id = ?`, [orphan]);
   await newEvents();
@@ -195,11 +195,11 @@ async function purchaseSplit() {
   for (const value of [undefined, {}, { total: -1 }, { total: 'x' }]) {
     await refused({ entry_ids: [cheap], action: 'purchase_split', value }, 400, { error: 'total must be a non-negative number' });
   }
-  await refused({ entry_ids: [theirs], action: 'purchase_split', value: { total: 1 } }, 400, { error: 'No valid entries' });
+  await refused({ entry_ids: [theirs], action: 'purchase_split', value: { total: 1 } }, 400, { error: "Those cards aren't in your collection anymore" });
 
   let res = await bulk([cheap, dear, theirs], 'purchase_split', { total: '8' });
   assert.match(res.body.history_batch, UUID);
-  assert.deepStrictEqual(res.body, { message: 'Split $8.00 across 2 card(s) (by value)', affected: 2, history_batch: res.body.history_batch });
+  assert.deepStrictEqual(res.body, { message: '$8.00 split across 2 (by value)', affected: 2, history_batch: res.body.history_batch });
   assert.deepStrictEqual(await column([cheap, dear, theirs], 'purchase_price'), [2, 6, null]);
   assert.deepStrictEqual((await newEvents()).map(e => [e.entry_id, e.event, e.changes, e.batch_id]), [
     [cheap, 'edited', { purchase_price: [null, 2] }, res.body.history_batch],
@@ -207,7 +207,7 @@ async function purchaseSplit() {
   ]);
 
   res = await bulk([cheap, dear], 'purchase_split', { total: 8, method: 'equal' });
-  assert.strictEqual(res.body.message, 'Split $8.00 across 2 card(s) (evenly)');
+  assert.strictEqual(res.body.message, '$8.00 split across 2 (evenly)');
   assert.deepStrictEqual(await column([cheap, dear], 'purchase_price'), [4, 4]);
   await newEvents();
   // A batch is named even when no price changed.
@@ -217,7 +217,7 @@ async function purchaseSplit() {
 
   const unpriced = await copy('mtg-free');
   res = await bulk([unpriced], 'purchase_split', { total: 3 });
-  assert.strictEqual(res.body.message, 'Split $3.00 across 1 card(s) (evenly)');
+  assert.strictEqual(res.body.message, '$3.00 split across 1 (evenly)');
   await newEvents();
 
   const many = [];
@@ -235,17 +235,17 @@ async function decks() {
   const ids = [await copy('mtg-d1'), await copy('mtg-d1'), await copy('mtg-d2')];
   const inDeck = async (id) => (await db.all(`SELECT card_id, quantity, board FROM deck_cards WHERE deck_id = ? ORDER BY card_id`, [id])).map(r => [r.card_id, r.quantity, r.board]);
 
-  for (const value of [null, 'x', 0]) await refused({ entry_ids: ids, action: 'add_to_deck', value }, 400, { error: 'Invalid deck_id' });
-  await refused({ entry_ids: ids, action: 'add_to_deck', value: theirs }, 404, { error: 'Deck not found' });
+  for (const value of [null, 'x', 0]) await refused({ entry_ids: ids, action: 'add_to_deck', value }, 400, { error: "Couldn't find that deck" });
+  await refused({ entry_ids: ids, action: 'add_to_deck', value: theirs }, 404, { error: "Couldn't find that deck" });
   await rollsBack(`BEFORE INSERT ON deck_cards WHEN NEW.card_id = 'mtg-d2'`, { entry_ids: ids, action: 'add_to_deck', value: mine });
 
-  await answers(bulk(ids, 'add_to_deck', `${mine}`), 200, { message: 'Added 3 card(s) to deck', affected: 3, rejected: 0 });
+  await answers(bulk(ids, 'add_to_deck', `${mine}`), 200, { message: '3 added to the deck', affected: 3, rejected: 0 });
   assert.deepStrictEqual(await inDeck(mine), [['mtg-d1', 2, 'main'], ['mtg-d2', 1, 'main']]);
   // All refused, then some.
-  await answers(bulk(ids, 'add_to_deck', mine), 200, { message: 'You only own 2 copies of Deck One.', affected: 0, rejected: 2 });
+  await answers(bulk(ids, 'add_to_deck', mine), 200, { message: 'You only own 2 copies of Deck One', affected: 0, rejected: 2 });
   await card('mtg-d3', 'Deck Three');
   await answers(bulk([...ids, await copy('mtg-d3')], 'add_to_deck', mine), 200,
-    { message: 'Added 1 card(s). You only own 2 copies of Deck One.', affected: 1, rejected: 2 });
+    { message: '1 added. You only own 2 copies of Deck One', affected: 1, rejected: 2 });
 
   // A deck that is out takes the copies it was given.
   const out = await deck(alice, 1);
@@ -271,9 +271,9 @@ async function sealedUnits() {
 
   for (const action of ['set_sealed_unit', 'link_sealed_unit']) {
     const value = (unit) => (action === 'set_sealed_unit' ? unit : { unit_id: unit, total: 8 });
-    await refused({ entry_ids: [a], action, value: value(theirs) }, 400, { error: 'Invalid sealed unit' });
-    await refused({ entry_ids: [a], action, value: value(999999) }, 400, { error: 'Invalid sealed unit' });
-    await refused({ entry_ids: [a, d], action, value: value(small) }, 400, { error: 'This pack allows 1 linked cards' });
+    await refused({ entry_ids: [a], action, value: value(theirs) }, 400, { error: "Couldn't find that sealed product" });
+    await refused({ entry_ids: [a], action, value: value(999999) }, 400, { error: "Couldn't find that sealed product" });
+    await refused({ entry_ids: [a, d], action, value: value(small) }, 400, { error: 'This pack only has 1 card' });
   }
   for (const value of [undefined, {}, { unit_id: priced }, { unit_id: priced, total: -1 }, { total: 1 }]) {
     await refused({ entry_ids: [a], action: 'link_sealed_unit', value }, 400, { error: 'Invalid sealed unit or total' });
@@ -284,7 +284,7 @@ async function sealedUnits() {
 
   await db.run(`UPDATE collection SET purchase_price = 81.07 WHERE id = ?`, [a]);
   const linked = await answersWithBatch(bulk([a, d, bobs], 'set_sealed_unit', `${priced}`),
-    { message: 'Linked 3 card copy/copies; allocated $8.00 across the opened pack', affected: 2 });
+    { message: '3 linked, $8.00 split across the pack', affected: 2 });
   assert.deepStrictEqual(await links(), [priced, priced, null]);
   assert.deepStrictEqual((await column([a, d], 'purchase_price')).map(p => p.toFixed(3)), ['2.660', '2.670']);
   const [ofA, ofD] = await newEvents();
@@ -294,41 +294,41 @@ async function sealedUnits() {
 
   for (const action of ['set_sealed_unit', 'link_sealed_unit']) {
     await refused({ entry_ids: [a], action, value: action === 'set_sealed_unit' ? free : { unit_id: free, total: 1 } }, 409,
-      { error: 'Some selected cards are already linked to another sealed product (Priced). Unlink them first before linking to this one.' });
+      { error: 'Some of these cards came out of another product (Priced). Unlink them first.' });
   }
 
   // A value that is no id is a mistake, not "unlink".
   for (const value of ['box', {}, true]) {
-    await refused({ entry_ids: [a], action: 'set_sealed_unit', value }, 400, { error: 'Invalid sealed unit' });
+    await refused({ entry_ids: [a], action: 'set_sealed_unit', value }, 400, { error: "Couldn't find that sealed product" });
   }
 
   for (const value of [null, '', 0]) {
     await db.run(`UPDATE collection SET sealed_unit_id = ? WHERE id = ?`, [free, a]);
-    await answersWithBatch(bulk([a], 'set_sealed_unit', value), { message: 'Linked 1 card(s) to the sealed unit', affected: 1 });
+    await answersWithBatch(bulk([a], 'set_sealed_unit', value), { message: '1 unlinked', affected: 1 });
     assert.deepStrictEqual(await column([a], 'sealed_unit_id'), [null]);
   }
 
   // A copy already in the unit does not count twice against what it may hold.
   const only = await copy('mtg-a');
-  const once = { message: 'Linked 1 card copy/copies; allocated $0.00 across the opened pack', affected: 1 };
+  const once = { message: '1 linked, $0.00 split across the pack', affected: 1 };
   await answersWithBatch(bulk([only], 'set_sealed_unit', small), once);
   // Linked again: nothing changed, so nothing to undo.
   await answers(bulk([only], 'set_sealed_unit', small), 200, { ...once, history_batch: null });
 
   // No price on the unit: linked, nothing allocated.
   await answersWithBatch(bulk([a], 'set_sealed_unit', free),
-    { message: 'Linked 1 card copy/copies; allocated $0.00 across the opened pack', affected: 1 });
+    { message: '1 linked, $0.00 split across the pack', affected: 1 });
 
   const e = await copy('mtg-a');
   const f = await copy('mtg-a');
   const unit = await purchase(alice, 'Paid');
   await answersWithBatch(bulk([e, f], 'link_sealed_unit', { unit_id: `${unit}`, total: '6', method: 'equal' }),
-    { message: 'Linked 2 card copy/copies; allocated $6.00 across 2 cards and sealed components', affected: 2 });
+    { message: '2 linked, $6.00 split across 2', affected: 2 });
   assert.deepStrictEqual(await column([e, f], 'purchase_price'), [3, 3]);
   // Nothing of the caller's selected: the unit's cards are priced again.
   await newEvents();
   await answersWithBatch(bulk([bobs], 'link_sealed_unit', { unit_id: unit, total: 10, method: 'equal' }),
-    { message: 'Linked 2 card copy/copies; allocated $10.00 across 2 cards and sealed components', affected: 0 });
+    { message: '2 linked, $10.00 split across 2', affected: 0 });
   assert.deepStrictEqual(await column([e, f, bobs], 'purchase_price'), [5, 5, null]);
   assert.deepStrictEqual((await newEvents()).map(ev => [ev.entry_id, ev.changes]),
     [[e, { purchase_price: [3, 5] }], [f, { purchase_price: [3, 5] }]]);
@@ -433,7 +433,7 @@ async function moveToUnsorted() {
     const res = await bulk([loose, a, theirs], 'move', value);
     assert.match(res.body.history_batch, UUID);
     assert.deepStrictEqual(res.body, {
-      message: 'Moved 2 card(s)', affected: 2, container_full: false, rule_rejected: 0, history_batch: res.body.history_batch,
+      message: '2 moved', affected: 2, container_full: false, rule_rejected: 0, history_batch: res.body.history_batch,
       previous: [{ entry_id: a, location_id: box.id, compartment_id: box.page, position: 1000 }],
     });
     assert.deepStrictEqual(await where(a), [null, null, 0]);
@@ -443,7 +443,7 @@ async function moveToUnsorted() {
     }]);
   }
   await answers(bulk([loose], 'move', null), 200,
-    { message: 'Moved 1 card(s)', affected: 1, container_full: false, rule_rejected: 0, history_batch: null, previous: [] });
+    { message: '1 moved', affected: 1, container_full: false, rule_rejected: 0, history_batch: null, previous: [] });
 }
 
 async function moveToContainer() {
@@ -452,13 +452,13 @@ async function moveToContainer() {
   const bolt = await copy('mtg-b', { location_id: from.id, compartment_id: from.page, position: 1000 });
   const ring = await copy('mtg-a', { location_id: from.id, compartment_id: from.page, position: 2000 });
   const pika = await copy('pk-1', { location_id: from.id, compartment_id: from.page, position: 3000 });
-  await refused({ entry_ids: [ring], action: 'move', value: 999999 }, 400, { error: 'Invalid location ID' });
-  await refused({ entry_ids: [ring], action: 'move', value: -5 }, 400, { error: 'Invalid location ID' });
+  await refused({ entry_ids: [ring], action: 'move', value: 999999 }, 400, { error: "Couldn't find that binder or box" });
+  await refused({ entry_ids: [ring], action: 'move', value: -5 }, 400, { error: "Couldn't find that binder or box" });
   const theirs = (await db.run(`INSERT INTO locations (name, type, user_id) VALUES ('Bob box', 'Box', ?)`, [bob])).lastID;
-  await refused({ entry_ids: [ring], action: 'move', value: theirs }, 400, { error: 'Invalid location ID' });
+  await refused({ entry_ids: [ring], action: 'move', value: theirs }, 400, { error: "Couldn't find that binder or box" });
   // A value that is no id is a mistake, not "Unsorted".
   for (const value of ['unassign', 'box', {}, true]) {
-    await refused({ entry_ids: [ring], action: 'move', value }, 400, { error: 'Invalid location ID' });
+    await refused({ entry_ids: [ring], action: 'move', value }, 400, { error: "Couldn't find that binder or box" });
   }
   await rollsBack(`BEFORE UPDATE OF position ON collection WHEN NEW.id = ${bolt}`, { entry_ids: [ring, bolt], action: 'move', value: to.id });
 
@@ -467,7 +467,7 @@ async function moveToContainer() {
   assert.deepStrictEqual(res, {
     status: 200,
     body: {
-      message: "Moved 2 card(s); 1 did not match the container's rules",
+      message: "2 moved, 1 aren't allowed there",
       affected: 2, container_full: false, rule_rejected: 1, history_batch: res.body.history_batch,
     },
   });
@@ -480,7 +480,7 @@ async function moveToContainer() {
 
   // Already there: placed again, counted, and an event with nothing in it if nothing moved.
   res = await bulk([bolt], 'move', to.id);
-  assert.deepStrictEqual([res.body.message, res.body.affected], ['Moved 1 card(s)', 1]);
+  assert.deepStrictEqual([res.body.message, res.body.affected], ['1 moved', 1]);
   assert.strictEqual((await newEvents()).length, 1);
 
   await db.run(`UPDATE locations SET locked = 1`);
@@ -490,7 +490,7 @@ async function moveToContainer() {
   const picky = await copy('mtg-b');
   res = await bulk([loose, picky], 'move', full.id);
   assert.deepStrictEqual(res.body, {
-    message: 'Moved 0 card(s); 2 did not fit because the container is full',
+    message: "0 moved, 2 didn't fit",
     affected: 0, container_full: true, rule_rejected: 0, history_batch: null,
   });
   assert.deepStrictEqual(await where(loose), [null, null, 0]);

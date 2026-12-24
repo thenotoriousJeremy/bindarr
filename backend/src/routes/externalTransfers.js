@@ -54,7 +54,7 @@ function readDay(value, label) {
   return `${value} 12:00:00`;
 }
 
-const nameTaken = () => new T.TransferError(409, 'name_taken', 'A contact with that name already exists');
+const nameTaken = () => new T.TransferError(409, 'name_taken', 'You already have a contact with that name');
 
 // A member's contact names are unique, ignoring case (the unique index is on
 // user_id, name COLLATE NOCASE). Looked up before the write, so a taken name is a
@@ -279,7 +279,7 @@ async function saveExternalTransaction(user, {
   // Only a sale may name no contact.
   if (contactId != null) {
     const knownContact = await db.get(`SELECT id FROM external_contacts WHERE id = ? AND user_id = ?`, [contactId, user.id]);
-    if (!knownContact) throw T.notFound('Contact not found');
+    if (!knownContact) throw T.notFound("Couldn't find that contact");
   }
   await resolveReceivedCards(user, receivedItems);
 
@@ -294,7 +294,7 @@ async function saveExternalTransaction(user, {
       contact = await db.get(`SELECT id, name FROM external_contacts WHERE user_id = ? AND name = ? COLLATE NOCASE`, [user.id, contactName]);
     } else if (contactId != null) {
       contact = await db.get(`SELECT id, name FROM external_contacts WHERE id = ? AND user_id = ?`, [contactId, user.id]);
-      if (!contact) throw T.notFound('Contact not found');
+      if (!contact) throw T.notFound("Couldn't find that contact");
     }
 
     // What leaves is the member's own, checked the way an offer is: theirs under the
@@ -500,7 +500,7 @@ async function hydrateTransactions(transactions, userId) {
   });
 }
 
-router.get('/transfers/external/contacts', T.tradeRoute('Failed to retrieve contacts', async (req, res) => {
+router.get('/transfers/external/contacts', T.tradeRoute("Couldn't load your contacts", async (req, res) => {
   const contacts = await db.all(
     `SELECT c.id, c.name, c.created_at,
             (SELECT COUNT(*) FROM external_transactions t WHERE t.user_id = c.user_id AND t.contact_id = c.id) AS deals
@@ -512,7 +512,7 @@ router.get('/transfers/external/contacts', T.tradeRoute('Failed to retrieve cont
 
 // The name check and the write in one transaction, so nothing else on this
 // connection can take the name in between; the constraint is the backstop.
-router.post('/transfers/external/contacts', T.tradeRoute('Failed to create the contact', async (req, res) => {
+router.post('/transfers/external/contacts', T.tradeRoute("Couldn't create the contact", async (req, res) => {
   const name = optionalText(req.body?.name, 'name', 100);
   if (!name) throw T.invalid('name is required');
   const result = await withTransaction(async () => {
@@ -523,13 +523,13 @@ router.post('/transfers/external/contacts', T.tradeRoute('Failed to create the c
   res.status(201).json({ contact: { id: result.lastID, name } });
 }));
 
-router.put('/transfers/external/contacts/:id', T.tradeRoute('Failed to update the contact', async (req, res) => {
+router.put('/transfers/external/contacts/:id', T.tradeRoute("Couldn't save the contact", async (req, res) => {
   const id = T.positiveInt(req.params.id, 'contact id');
   const name = optionalText(req.body?.name, 'name', 100);
   if (!name) throw T.invalid('name is required');
   await withTransaction(async () => {
     const contact = await db.get(`SELECT id FROM external_contacts WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-    if (!contact) throw T.notFound('Contact not found');
+    if (!contact) throw T.notFound("Couldn't find that contact");
     // Its own name in another case is a rename, not a clash.
     await assertContactNameFree(req.user.id, name, id);
     await db.run(`UPDATE external_contacts SET name = ? WHERE id = ? AND user_id = ?`, [name, id, req.user.id])
@@ -539,17 +539,17 @@ router.put('/transfers/external/contacts/:id', T.tradeRoute('Failed to update th
 }));
 
 // The deals keep the name the contact had then (contact_name_snapshot).
-router.delete('/transfers/external/contacts/:id', T.tradeRoute('Failed to delete the contact', async (req, res) => {
+router.delete('/transfers/external/contacts/:id', T.tradeRoute("Couldn't delete the contact", async (req, res) => {
   const id = T.positiveInt(req.params.id, 'contact id');
   const batch = await trashThing('person', id, req.user.id);
-  if (!batch) throw T.notFound('Contact not found');
+  if (!batch) throw T.notFound("Couldn't find that contact");
   res.json({ message: 'Contact deleted', trash_batch: batch });
 }));
 
 // The member's deals, newest first, paged (utils/transferAssets readPage). A deal is
 // settled the moment it is recorded, so there is nothing open to carry on page one.
 // `type=sale` asks for the sales only, `type=deal` for the trades and gifts.
-router.get('/transfers/external', T.tradeRoute('Failed to retrieve the outside deals', async (req, res) => {
+router.get('/transfers/external', T.tradeRoute("Couldn't load your trades and sales", async (req, res) => {
   const { limit, cursor } = T.readPage(req.query, T.idCursor.parse);
   const { type } = req.query;
   if (type !== undefined && type !== 'sale' && type !== 'deal') throw T.invalid('type must be sale or deal');
@@ -564,7 +564,7 @@ router.get('/transfers/external', T.tradeRoute('Failed to retrieve the outside d
 
 // The sales in a line: how many there are, and what those since `since` (a UTC time;
 // without it, all of them) fetched and gained. A copy brought back is not counted.
-router.get('/transfers/external/sales', T.tradeRoute('Failed to add up the sales', async (req, res) => {
+router.get('/transfers/external/sales', T.tradeRoute("Couldn't add up the sales", async (req, res) => {
   const { since } = req.query;
   if (since !== undefined && Number.isNaN(Date.parse(since))) throw T.invalid('since must be a time');
   const { sales } = await db.get(`SELECT COUNT(*) AS sales FROM external_transactions WHERE user_id = ? AND transaction_type = 'sale'`, [req.user.id]);
@@ -580,7 +580,7 @@ router.get('/transfers/external/sales', T.tradeRoute('Failed to add up the sales
 // as typed. It is priced by sale_price on every given item (each copy's price) or
 // by sale_total, split across the copies by what they are worth (readSalePricing).
 // sold_on ('YYYY-MM-DD') is the day it was made, if not today.
-router.post('/transfers/external', T.tradeRoute('Failed to record the outside deal', async (req, res) => {
+router.post('/transfers/external', T.tradeRoute("Couldn't record it", async (req, res) => {
   const type = req.body?.transaction_type;
   const contactId = type === 'sale' && !present(req.body?.contact_id)
     ? null

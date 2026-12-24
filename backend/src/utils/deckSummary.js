@@ -43,7 +43,8 @@ function pictures(deck, rows) {
 }
 
 // The one place every copy the plan takes is kept, or null when they are spread out
-// or not put away. `row` names the page or row where it is one.
+// or not put away. `page` is the page or row where it is one, and `row` its English
+// name, for an app older than `page`.
 function placeOf(plan) {
   const copies = plan.flatMap(p => p.takes.map(t => t.copy));
   const [first] = copies;
@@ -53,6 +54,7 @@ function placeOf(plan) {
     location_id: first.location_id,
     name: first.location_name,
     type: first.location_type,
+    page: oneRow ? { idx: first.compartment_idx, label: first.compartment_label } : null,
     row: oneRow ? compartmentLabel({ label: first.compartment_label, idx: first.compartment_idx }, first.location_type) : null,
   };
 }

@@ -822,7 +822,7 @@ no data in the chosen language raises an *absent* error rather than a failure �
 per-language provider coverage is patchy enough that counting gaps as failures
 would abort every non-English build partway through.
 
-Admin → Catalogs drives it (`/api/admin/catalogs`, admin-only) and lists what
+Admin → Scan catalogs drives it (`/api/admin/catalogs`, admin-only) and lists what
 exists **with a denominator**, because "built, 3,297 cards" reads as complete and
 is not. English is counted against the `sets` table; a non-English total comes
 from the provider's own set list for that language, so Japanese Pokémon reads
@@ -922,7 +922,7 @@ provider code for hours with a read-only token and hand their files over as
 artifacts; only the two short jobs that create the release and publish to it can
 write.
 
-**Install** (`catalogReleases.js`, Admin → Catalogs → Bindarr's catalogs). The
+**Install** (`catalogReleases.js`, Admin → Scan catalogs → Bindarr's catalogs). The
 manifest first, then only the segments not on disk (or on disk at the wrong size),
 each refused as it streams once it runs past the manifest's size, then checked for
 SHA-256 and a clean decode before it is kept. A new generation downloads into
@@ -1294,9 +1294,9 @@ place go through `utils/mixedGames.js`.
 | Component | Role |
 |-----------|------|
 | `Login` | Auth screen (login/register) |
-| `home/HomePage` | Home: what the cards are worth (`home/ValueChart`), what there is to do (`home/Todo`), the newest and dearest cards, sets being collected. Its other page, "In numbers" (`/stats`, `home/HomeNumbers`), has what was paid and gained, and bars that open the cards behind them (`nav.showCards(filters)`) |
+| `home/HomePage` | Home: what the cards are worth (`home/ValueChart`), what there is to do (`home/Todo`), the newest and dearest cards, sets being collected. Its other page, "Stats" (`/stats`, `home/HomeNumbers`), has what was paid and gained, and bars that open the cards behind them (`nav.showCards(filters)`) |
 | `sets/SetsPage` | The Sets tab: `sets/SetsOverview`, and one set open at `/sets/:game/:set[/:lang]` (`sets/SetView`, its data and counting in `sets/useOneSet`) |
-| `add/ScanPage` | "Scan with the camera" (`/scan`). Keeps the session (`add/useScanSession`, its rules in `utils/scanSession.js`): the cards that went in, the questions still open and the box they go to |
+| `add/ScanPage` | "Scan with camera" (`/scan`). Keeps the session (`add/useScanSession`, its rules in `utils/scanSession.js`): the cards that went in, the questions still open and the box they go to |
 | `CameraScanner` | The scanner on that page: camera (`scanner/useCameraStream`), in-browser corner detection + dewarp and POST `/api/scan-match` (`scanner/useScanPipeline`), what a match means (`scanner/scanDecision`), the picker (`scanner/WhichCard`) and the Camera panel. Stays mounted, camera on, when the game changes |
 | `GameMenu` | The game the app is in, as the name at the top of every page, with the menu that switches it; `GamesDialog` picks which are shown |
 | `GameChips` | One game out of those shown, on a page that needs one while the app is in All games |
@@ -1304,10 +1304,10 @@ place go through `utils/mixedGames.js`.
 | `finder/Finder` | The search box in the header of every page, with its panel, keys and opened card |
 | `FindPage` | Everything a search found (`/find`): filters, three views, `+`/`−` on every card |
 | `AddMenu` | "+ Add" in the header: every way to add cards |
-| `add/NumberRun` | "Type a run of numbers" (`/numbers/pokemon/sv03.5`): the numbers typed against one set (`utils/numberRun.js`), sent one at a time (`add/useNumberRun.js`), and the list of what went in (`add/AddedList`, kept by `add/useAdding.js` here and on the scanner) |
-| `add/SlabPage` | "A graded slab" (`/slab`): what PSA says of a certificate number (`GET /api/collection/cert/:certNumber`) or a card found by hand, shown as the slab it is (`add/SlabCard`) before it goes in. `add/LabelScanner` reads the code on a label, where the browser can |
-| `add/ImportPage` | "Bring in a list" (`/import`): a file or pasted text (`add/ImportStart`), what the server found in it and the lines that need an answer (`add/ImportCheck`, `add/ImportAsks`), a CSV's columns where nobody knows them (`add/ColumnMapper`) and what became of it (`add/ImportDone`). The answers and the counts are `utils/collectionImport.js` |
-| `add/PreconPage` | "A ready-made deck" (`/precons/BloodRites_LCC`): MTGJSON's decks by name or set (`GET /api/precons`), one of them with what it is worth (`add/PreconDeck`, `/precons/deck`, `/precons/worth`), and what became of it (`add/PreconDone`) |
+| `add/NumberRun` | "Enter card numbers" (`/numbers/pokemon/sv03.5`): the numbers typed against one set (`utils/numberRun.js`), sent one at a time (`add/useNumberRun.js`), and the list of what went in (`add/AddedList`, kept by `add/useAdding.js` here and on the scanner) |
+| `add/SlabPage` | "Graded card" (`/slab`): what PSA says of a certificate number (`GET /api/collection/cert/:certNumber`) or a card found by hand, shown as the slab it is (`add/SlabCard`) before it goes in. `add/LabelScanner` reads the code on a label, where the browser can |
+| `add/ImportPage` | "Import cards" (`/import`): a file or pasted text (`add/ImportStart`), what the server found in it and the lines that need an answer (`add/ImportCheck`, `add/ImportAsks`), a CSV's columns where nobody knows them (`add/ColumnMapper`) and what became of it (`add/ImportDone`). The answers and the counts are `utils/collectionImport.js` |
+| `add/PreconPage` | "Precon deck" (`/precons/BloodRites_LCC`): MTGJSON's decks by name or set (`GET /api/precons`), one of them with what it is worth (`add/PreconDeck`, `/precons/deck`, `/precons/worth`), and what became of it (`add/PreconDone`) |
 | `SetPicker` | The field that finds a set by name or code, the ones collected first. On the Sets page and the one above |
 | `AccountMenu` | The round button in the header: the tabs not on the bar, settings, the server for its admin, help |
 | `HeaderMenu` | What those two and `GameMenu` are made of: a menu under its button, a sheet on a phone |
@@ -1328,7 +1328,7 @@ place go through `utils/mixedGames.js`.
 | `ContainerOverview` | "All cards": a container's cards in physical order, box rows split at dividers, binder pages with their pockets |
 | `CreateContainerModal` | New-container wizard |
 | `BinderArtworkEditor` | Binder artwork: upload, place over a page or spread, choose artwork pockets, print actual-size inserts (canvas pieces + `window.print()`) |
-| `DeckBuilder` | The Decks tab: owns the decks, the open deck and every write. `deck/DeckOverview` (tiles), `deck/DeckPage` (finder, cards, "Is it ready?") and the deck dialogs; what a deck's status, groups and curve are is in `utils/deckView.js`, and the list's own numbers come from `backend/src/utils/deckSummary.js` |
+| `DeckBuilder` | The Decks tab: owns the decks, the open deck and every write. `deck/DeckOverview` (tiles), `deck/DeckPage` (finder, cards, "Deck check") and the deck dialogs; what a deck's status, groups and curve are is in `utils/deckView.js`, and the list's own numbers come from `backend/src/utils/deckSummary.js` |
 | `deck/DeckOut` | Taking a deck out, putting it back, or seeing where it is: a list by place, with the page or row drawn on request |
 | `SortFilterBuilder` | Drag-and-drop sort scheme + filter rule builders |
 | `CatalogPanel` | Scan catalogs: what is built per game/language, coverage against the provider's own totals, build/stop with live progress |
@@ -1361,7 +1361,7 @@ only `decks.checked_out` changes.
 
 - `PUT /api/decks/:id/checkout` validates availability (owned minus copies locked by other checked-out decks) and sets the flag.
 - `GET /api/decks/:id/locations` returns, per card, the specific stored copies to pull (`entry_id`, container, compartment display, slot from `position`) plus any `missing` count.
-- `GET /api/collection` annotates each entry with `checked_out_qty` (`checkedOutAllocation` greedily allocates checked-out decks' requirements onto owned entries), so `CompartmentView` greys those copies with an "In Play" badge.
+- `GET /api/collection` annotates each entry with `checked_out_qty` (`checkedOutAllocation` greedily allocates checked-out decks' requirements onto owned entries), so `CompartmentView` greys those copies with a "Taken out" badge.
 - `deck/DeckOut` renders that payload as a list by place to tick off; nothing is written until it is confirmed (`{ partial: true }` when copies are missing), and `PUT /api/decks/:id/return` follows the same list back.
 
 ---

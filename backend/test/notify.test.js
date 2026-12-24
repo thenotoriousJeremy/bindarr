@@ -408,7 +408,7 @@ async function main() {
   await new Promise(r2 => setImmediate(r2));
   await new Promise(r2 => setTimeout(r2, 50));
   await notify.flush();
-  const adminMsgs = received.filter(m => m.body && m.body.event === 'backup_failed' || (m.body && m.body.title === 'Backup failed'));
+  const adminMsgs = received.filter(m => m.body && m.body.event === 'backup_failed' || (m.body && m.body.title === "Couldn't back up"));
   assert.strictEqual(adminMsgs.length, 2, "one message to each of alice's admin channels, once");
   assert.ok(!received.some(m => m.path === '/bob'), 'a member never receives instance failures');
   // A different source is a different event.

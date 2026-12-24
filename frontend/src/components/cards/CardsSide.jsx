@@ -38,7 +38,7 @@ export default function CardsSide({ at, counts, lists, tags, views, searches = [
         {entry('favorites', t('cards.favorites'), icon(Star), counts.favorites)}
       </ul>
       <Group title={t('nav.lists')} onAdd={onNewList} addLabel={t('lists.newList')}>
-        {entry('wishlist', t('collection.wishlist'), icon(Heart), counts.wishlist)}
+        {entry('wishlist', t('wishlist.defaultName'), icon(Heart), counts.wishlist)}
         {lists.map(l => entry(`lists/${l.id}`, l.name, icon(ListChecks), l.summary.wanted))}
       </Group>
       <Group title={t('tags.title')} onAdd={onTags} addLabel={t('cards.changeTags')}>

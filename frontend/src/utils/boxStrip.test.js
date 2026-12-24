@@ -4,6 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
+import en from '../locales/en.json' with { type: 'json' };
+import { translate } from './translate.js';
 
 // cardSort.js reads the shared order tables as plain `.json` modules; see
 // cardSort.test.js for why they are served this way.
@@ -18,6 +20,7 @@ register('data:text/javascript,' + encodeURIComponent(jsonAsModule), import.meta
 
 const { stripColorKey, stripRarityKey, stripRuns, stripGradient, stripTabs, rowSections, shelfTiles } = await import('./boxStrip.js');
 
+const t = (key, vars) => translate(en, en, 'en', key, vars);
 const mtg = (color_identity, rarity = 'common') => ({ game: 'mtg', supertype: 'MTG', color_identity, rarity, name: 'Card' });
 
 test('Magic cards are painted by colour identity', () => {
@@ -76,7 +79,7 @@ test('a row is one hard-stop gradient, with uncoloured runs left clear', () => {
 test('tabs sit at the dividers, top level labelled and deeper ones as ticks', () => {
   const sortOrder = JSON.stringify([{ by: 'color', divider: true }, { by: 'rarity', divider: true }]);
   const slots = [mtg(['W'], 'Common'), mtg(['W'], 'Rare'), mtg(['U'], 'Common'), mtg(['U'], 'Common'), null];
-  const tabs = stripTabs(slots, sortOrder);
+  const tabs = stripTabs(t, slots, sortOrder);
   assert.deepEqual(tabs.map(t => [t.index, t.depth, t.label, t.end, t.count]), [
     [0, 0, 'White', 2, 2],
     [1, 1, 'Rare', 2, 1],
@@ -85,16 +88,16 @@ test('tabs sit at the dividers, top level labelled and deeper ones as ticks', ()
 });
 
 test('a custom-order row has no tabs', () => {
-  assert.deepEqual(stripTabs([mtg(['W']), mtg(['U'])], 'custom'), []);
+  assert.deepEqual(stripTabs(t, [mtg(['W']), mtg(['U'])], 'custom'), []);
 });
 
 test('a row is shown one divider at a time, whole when nothing divides it', () => {
   const cards = [{ set_name: 'Base' }, { set_name: 'Base' }, { set_name: 'Jungle' }];
-  assert.deepEqual(rowSections(cards, '[{"by":"set","dir":"asc","divider":true}]'), [
+  assert.deepEqual(rowSections(t, cards, '[{"by":"set","dir":"asc","divider":true}]'), [
     { start: 0, end: 2, label: 'Base', count: 2 }, { start: 2, end: 3, label: 'Jungle', count: 1 },
   ]);
-  assert.deepEqual(rowSections(cards, 'custom'), [{ start: 0, end: 3, label: null, count: 3 }]);
-  assert.deepEqual(rowSections([], 'custom'), []);
+  assert.deepEqual(rowSections(t, cards, 'custom'), [{ start: 0, end: 3, label: null, count: 3 }]);
+  assert.deepEqual(rowSections(t, [], 'custom'), []);
 });
 
 test('the same card several times over is one tile, unless something stands between', () => {
