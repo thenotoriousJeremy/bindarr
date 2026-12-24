@@ -117,6 +117,16 @@ function testRules() {
   });
   assert.deepStrictEqual(mtg.cards[0].variants, []);
   assert.strictEqual(mtg.cards[0].owned, 0, 'a promo-set copy is not a copy of the main set card');
+  // What the page's filters read: lists as lists, and nothing said that is not known.
+  const [bear, thin] = buildCompletion({
+    game: 'mtg', set: { id: 'fdn', name: 'Foundations' }, owned: [],
+    cards: [
+      { id: 'x', number: '1', supertype: 'Creature', types: '["G"]', color_identity: '["G"]', cmc: 0, keywords: null, power: '2' },
+      { id: 'y', number: '2', types: 'not a list', cmc: null },
+    ],
+  }).cards;
+  assert.deepStrictEqual([bear.types, bear.color_identity, bear.cmc, bear.power, 'keywords' in bear], [['G'], ['G'], 0, '2', false]);
+  assert.ok(!('types' in thin) && !('cmc' in thin));
   console.log('PASS: counting rules');
 }
 

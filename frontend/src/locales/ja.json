@@ -881,6 +881,8 @@
   "sets.sort.name": "名前 A → Z",
   "sets.sort.percent": "コンプリートに近い順",
   "sets.more.other": "さらに {count} 件表示",
+  "sets.grayMissing": "不足分をグレー表示",
+  "sets.noDetails.other": "{count} 枚はレアリティやタイプがまだないため表示されていません",
   "sets.which": "表示するカード",
   "sets.show.all": "すべて {n}",
   "sets.show.owned": "所持 {n}",

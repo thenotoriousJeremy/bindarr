@@ -16,6 +16,8 @@ import { dateText } from './friendsView.js';
 import { langLabel } from './languages.js';
 
 export const FILTER_GROUPS = ['card', 'copy', 'money', 'shown'];
+// What can be asked of a card nobody has to own, as in an open set.
+export const CARD_FILTERS = ['words', 'rarity', 'type', 'category', 'cost', 'price'];
 
 // The copies that have each value: a Map of the value as text -> { value, n }.
 function countBy(rows, read) {
@@ -46,8 +48,9 @@ const most = (a, b) => b.n - a.n || a.label.localeCompare(b.label);
 const lowest = (a, b) => a.value - b.value;
 
 // `rows` are the copies of the page that is open: a value none of them has is not offered,
-// unless it is on. A filter with nothing to offer is not there at all.
-export function listFilters(t, { view, rows, places, tags, game }) {
+// unless it is on. A filter with nothing to offer is not there at all. `only` are the ids
+// to choose from where not all of them apply (CARD_FILTERS), or none for every one.
+export function listFilters(t, { view, rows, places, tags, game, only }) {
   // Values with names of their own, in their own order; or, with none given, whatever the
   // cards say, most copies first, each called `name(value)`.
   const choice = (id, group, label, key, read, known, order = most, name = String) => {
@@ -104,7 +107,7 @@ export function listFilters(t, { view, rows, places, tags, game }) {
       tick('stackCards', t('shared.stackDuplicates')),
       ...(view.stackCards ? [tick('stackByCondition', t('shared.separateByCondition')), tick('stackByPrinting', t('shared.separateByPrinting'))] : []),
     ] },
-  ].filter(f => f.kind !== 'choice' || f.options.length > (f.id === 'sealed' && !view.sealedLinkFilter.length ? 1 : 0));
+  ].filter(f => !only || only.includes(f.id)).filter(f => f.kind !== 'choice' || f.options.length > (f.id === 'sealed' && !view.sealedLinkFilter.length ? 1 : 0));
 }
 
 const said = (type, value) => (type === 'date' ? dateText(new Date(`${value}T12:00:00`)) : `${activeCurrencySymbol()}${value}`);

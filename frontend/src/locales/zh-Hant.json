@@ -881,6 +881,8 @@
   "sets.sort.name": "名稱 A → Z",
   "sets.sort.percent": "完成度最高",
   "sets.more.other": "再顯示 {count} 個",
+  "sets.grayMissing": "缺卡顯示為灰色",
+  "sets.noDetails.other": "{count} 張卡還沒有稀有度或類型，因此未顯示",
   "sets.which": "顯示哪些卡",
   "sets.show.all": "全部 {n}",
   "sets.show.owned": "持有 {n}",

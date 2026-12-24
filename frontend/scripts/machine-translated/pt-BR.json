@@ -3459,5 +3459,9 @@
   "shop.where": "7b6f2463:f2ff3ffc",
   "shop.ebay": "bacd4ebd:f2505b29",
   "scan.timer": "9e2ffdc1:cdeec2b3",
-  "scan.timerSound": "06ba1a06:2aff9ce5"
+  "scan.timerSound": "06ba1a06:2aff9ce5",
+  "sets.grayMissing": "2280d927:e584125f",
+  "sets.noDetails.one": "6df4d6d3:1b2a668e",
+  "sets.noDetails.many": "1a9ab34f:b2f448be",
+  "sets.noDetails.other": "1a9ab34f:b2f448be"
 }

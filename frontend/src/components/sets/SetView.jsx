@@ -1,11 +1,15 @@
-import { Suspense, useState } from 'react';
-import { ArrowLeft, ArrowUpDown, Copy, CopyPlus, Ellipsis, ExternalLink, Heart, MousePointerClick, RefreshCw } from 'lucide-react';
+import { Suspense, useMemo, useState } from 'react';
+import { ArrowLeft, ArrowUpDown, Copy, CopyPlus, Ellipsis, ExternalLink, Heart, ListFilter, MousePointerClick, RefreshCw } from 'lucide-react';
 import MenuButton from '../MenuButton';
+import FilterList, { FilterChips } from '../cards/FilterList';
 import SelectionBar, { SelectHead } from '../SelectionBar';
 import { useListAction } from '../useListAction';
 import SetTile from './SetTile';
 import { useOneSet } from './useOneSet';
 import { gameInfo } from '../../utils/games';
+import { CARD_FILTERS, chipsOf, listFilters } from '../../utils/cardFilters';
+import { FILTERS, filterCopies, filtersOn } from '../../utils/cardsView';
+import { compileCollectionFilter } from '../../utils/scryfallSyntax';
 import { failureText } from '../../utils/apiError';
 import { currencyTotals, listAsText } from '../../utils/listText';
 import { priceText } from '../../utils/formatPrice';
@@ -26,7 +30,10 @@ import { useWishlist } from '../../utils/useWishlist';
 // The card's pop-up is large, and only needed once a card is pressed.
 const OpenedCard = lazyWithReload(() => import('../finder/OpenedCard'));
 
+const NONE = [];
 const SHOW = ['all', 'owned', 'missing'];
+// Whether the cards that are missing are gray. Kept in this browser, for every set.
+const GRAY_KEY = 'set_gray_missing';
 
 // "September 2023", from the providers' 2023/09/22 or 2023-09-22.
 function monthOf(date, locale) {
@@ -44,11 +51,20 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
   const missingValue = useMissingValue();
   const [show, setShow] = useState(start);
   const [sort, setSort] = useState('number');
+  const [view, setView] = useState(FILTERS); // the Cards page's filters, those a card has
+  const [filtering, setFiltering] = useState(false);
+  const [gray, setGray] = useState(() => localStorage.getItem(GRAY_KEY) !== '0');
+  const grayOut = (on) => { setGray(on); localStorage.setItem(GRAY_KEY, on ? '1' : '0'); };
   const [everyFinish, setEveryFinish] = useState(false);
   const [selected, setSelected] = useState(null); // a Set of card ids while selecting
   const [opened, setOpened] = useState(null);
   const one = useOneSet({ game, set, lang, active, trigger: useShownTrigger(statsTrigger, active), onUpdate, showToast });
   const { data, error, adding } = one;
+  // As the filters read a card. All are of one set, whose name says nothing here: "151"
+  // is a number in it.
+  const cards = useMemo(() => (data?.cards || NONE).map(card => ({ ...card, set_name: null, price_trend: card.price })), [data]);
+  const syntax = useMemo(() => compileCollectionFilter(view.searchFilter), [view.searchFilter]);
+  const narrowed = useMemo(() => filterCopies(cards, view, { syntax }), [cards, view, syntax]);
   const list = useListAction({ game: data?.game, ids: [...(selected || [])], showToast, onDone: () => setSelected(null) });
 
   const open = useStableCallback((card) => {
@@ -79,9 +95,18 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
 
   const variants = everyFinish && !!data.summary.variants;
   const summary = variants ? data.summary.variants : data.summary.cards;
-  const shown = sortCards(filterCards(data.cards, { show, variants }), sort);
+  const narrow = (change) => setView(v => ({ ...v, ...change }));
+  const clear = () => setView(FILTERS);
+  const on = filtersOn(view);
+  // Cards of which only name and number are known yet (backend cardBrief.js): no rarity or
+  // type finds them.
+  const unknown = view.rarityFilter.length || view.typeFilter.length || view.supertypeFilter.length ? cards.filter(card => card.incomplete).length : 0;
+  const chips = chipsOf(t, listFilters(t, { view, rows: cards, places: NONE, tags: NONE, game: data.game, only: CARD_FILTERS }), view);
+  const shown = sortCards(filterCards(narrowed, { show, variants }), sort);
+  const shownMissing = shown.filter(card => !isComplete(card, variants));
   const missing = data.cards.filter(card => !isComplete(card, variants));
-  const counts = { all: data.cards.length, owned: data.cards.length - missing.length, missing: missing.length };
+  const counts = { all: narrowed.length, owned: filterCards(narrowed, { show: 'owned', variants }).length };
+  counts.missing = counts.all - counts.owned;
   const about = missingValue(summary);
   const finish = summary.missing === 0 ? t('sets.complete')
     : about ? `${t('sets.toFinish', { value: about })}${summary.unpriced_missing ? ` · ${t('sets.unpriced', { count: summary.unpriced_missing })}` : ''}` : t('sets.valueUnknown');
@@ -153,6 +178,12 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
         <div role="group" aria-label={t('sets.which')}>
           {SHOW.map(key => <button key={key} type="button" className="finder-chip" aria-pressed={show === key} onClick={() => setShow(key)}>{t(`sets.show.${key}`, { n: formatCount(counts[key]) })}</button>)}
         </div>
+        <button type="button" className="finder-chip" aria-pressed={on > 0 || (filtering && !phone)} aria-expanded={filtering} data-filters="" onClick={() => setFiltering(!filtering)}>
+          <ListFilter size={16} aria-hidden="true" /> {t('find.filter')}{on > 0 && <b>{formatCount(on)}</b>}
+        </button>
+        <label className="set-every">
+          <input type="checkbox" checked={gray} onChange={(e) => grayOut(e.target.checked)} /> {t('sets.grayMissing')}
+        </label>
         {data.game === 'pokemon' && (
           <label className="set-every" title={t(data.summary.variants ? 'sets.variantsHint' : 'sets.variantsUnavailable')}>
             <input type="checkbox" checked={variants} disabled={!data.summary.variants} onChange={(e) => setEveryFinish(e.target.checked)} /> {t('sets.variants')}
@@ -166,9 +197,22 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
         </label>
       </div>
 
+      {filtering && (
+        <FilterList view={view} set={narrow} clear={clear} rows={cards} places={NONE} tags={NONE} game={data.game} only={CARD_FILTERS} syntax={syntax} on={on} count={shown.length} phone={phone}
+          about={t('cards.nCards', { count: shown.length })} onClose={() => setFiltering(false)} />
+      )}
+      {on > 0 && (
+        <div className="cards-asked">
+          <FilterChips chips={chips} set={narrow} />
+          {chips.length > 1 && <button type="button" className="finder-link" onClick={clear}>{t('common.clearFilters')}</button>}
+        </div>
+      )}
+      {unknown > 0 && <p className="home-note">{t('sets.noDetails', { count: unknown })}</p>}
+      {syntax?.error && !filtering && <p role="alert" className="cards-bad">{t('cards.badSearch')}</p>}
+
       {selected && (
         <SelectHead small count={selected.size} total={shown.length} onAll={() => setSelected(new Set(shown.map(c => c.id)))} onDone={() => setSelected(null)}>
-          <button type="button" className="finder-link" disabled={none} onClick={() => setSelected(new Set(missing.map(c => c.id)))}>{t('sets.selectMissing')}</button>
+          <button type="button" className="finder-link" disabled={!shownMissing.length} onClick={() => setSelected(new Set(shownMissing.map(c => c.id)))}>{t('sets.selectMissing')}</button>
         </SelectHead>
       )}
       {selected?.size > 0 && (
@@ -179,8 +223,13 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
       )}
       {list.dialog}
 
-      {shown.length === 0 && <p className="find-empty">{t('sets.noCardsShown')}</p>}
-      <ul className="set-cards" onKeyDownCapture={(e) => cardKeys(e, selected ? {} : { choose: (id) => setSelected(new Set([id])) })}>
+      {shown.length === 0 && (
+        <div className="find-empty">
+          <p>{t('sets.noCardsShown')}</p>
+          {on > 0 && <button type="button" className="btn btn-secondary" onClick={clear}>{t('common.clearFilters')}</button>}
+        </div>
+      )}
+      <ul className={`set-cards${gray ? ' is-gray' : ''}`} onKeyDownCapture={(e) => cardKeys(e, selected ? {} : { choose: (id) => setSelected(new Set([id])) })}>
         {shown.map(card => (
           <SetTile key={card.id} card={card} variants={variants} phone={phone} selecting={!!selected} selected={!!selected?.has(card.id)}
             onOpen={open} onAdd={one.addOne} onRemove={one.removeOne} showToast={showToast} />

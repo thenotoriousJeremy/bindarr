@@ -881,6 +881,8 @@
   "sets.sort.name": "이름 A → Z",
   "sets.sort.percent": "완성에 가까운 순",
   "sets.more.other": "{count}개 더 보기",
+  "sets.grayMissing": "미보유 회색 표시",
+  "sets.noDetails.other": "카드 {count}장은 아직 희귀도나 타입 정보가 없어 표시되지 않아요",
   "sets.which": "표시할 카드",
   "sets.show.all": "전체 {n}",
   "sets.show.owned": "보유 {n}",

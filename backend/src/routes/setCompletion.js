@@ -34,7 +34,9 @@ const SET_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 const CARD_COLUMNS = `id, name, printed_name, number, supertype, rarity, image_url, image_url_back, language, set_id, set_name,
   price_trend, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_currency,
-  price_source, tcgplayer_product_id`;
+  price_source, tcgplayer_product_id,
+  -- What the page's filters and its search syntax read, as on the Cards page.
+  types, subtypes, cmc, color_identity, type_line, oracle_text, mana_cost, power, toughness, loyalty, keywords`;
 
 async function cardRows(ids) {
   const rows = [];
