@@ -1379,6 +1379,8 @@
   "scan.light": "补光灯",
   "scan.byItself": "自动添加",
   "scan.byItselfHint": "关闭后每张卡都需确认",
+  "scan.timer": "定时器",
+  "scan.timerSound": "倒计时声音",
   "scan.typeIt": "按名称搜索",
   "scan.flip": "切换",
   "scan.pause": "暂停扫描",

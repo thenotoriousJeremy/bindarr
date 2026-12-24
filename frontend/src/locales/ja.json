@@ -1379,6 +1379,8 @@
   "scan.light": "ライト",
   "scan.byItself": "自動追加",
   "scan.byItselfHint": "オフの場合は 1 枚ずつ確認します",
+  "scan.timer": "タイマー",
+  "scan.timerSound": "カウントダウン音",
   "scan.typeIt": "名前で検索",
   "scan.flip": "切替",
   "scan.pause": "スキャンを一時停止",

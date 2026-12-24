@@ -3438,5 +3438,7 @@
   "common.retry": "af273d95:d8b8392e",
   "find.order.old": "dfa2e03d:6e2ebdab",
   "shop.where": "4ece68ef:f2ff3ffc",
-  "shop.ebay": "772f279b:f2505b29"
+  "shop.ebay": "772f279b:f2505b29",
+  "scan.timer": "5c92ef7e:cdeec2b3",
+  "scan.timerSound": "b1373725:2aff9ce5"
 }

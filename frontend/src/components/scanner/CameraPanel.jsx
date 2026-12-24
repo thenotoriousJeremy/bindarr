@@ -50,7 +50,7 @@ function LastScan({ scan }) {
 // `settings` is useScanSettings's, `camera` useCameraStream's, `stats` what the detector
 // measures (null while it is paused), `lastScan` what LastScan shows.
 export default function CameraPanel({ game, settings, camera, stats, lastScan, onClose }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const closeRef = useRef(null);
   useEffect(() => { closeRef.current?.focus({ preventScroll: true }); }, []);
   const [setsOpen, setSetsOpen] = useState(false);
@@ -118,7 +118,16 @@ export default function CameraPanel({ game, settings, camera, stats, lastScan, o
           <p className={game === 'pokemon' ? 'scan-warning' : undefined}>{t(game === 'pokemon' ? 'scan.langNoCatalogPokemon' : 'scan.langNoCatalogMtg', { lang: langInText(scanLang) })}</p>
         )}
       </div>
-      <div className="scan-group"><Switch label={t('scan.byItself')} hint={t('scan.byItselfHint')} on={settings.autoAdd} onChange={settings.setAutoAdd} /></div>
+      <div className="scan-group">
+        <Switch label={t('scan.byItself')} hint={t('scan.byItselfHint')} on={settings.autoAdd} onChange={settings.setAutoAdd} />
+        {settings.autoAdd && (
+          <PanelSlider
+            id="scan-timer" label={t('scan.timer')} min="0" max="10" step="0.5" value={settings.timer} onChange={settings.setTimer}
+            says={settings.timer ? new Intl.NumberFormat(locale, { style: 'unit', unit: 'second', unitDisplay: 'short' }).format(settings.timer) : t('common.off')}
+          />
+        )}
+        {settings.autoAdd && settings.timer > 0 && <Switch label={t('scan.timerSound')} on={settings.timerSound} onChange={settings.setTimerSound} />}
+      </div>
       <div className="scan-group"><Switch label={t('scan.outline')} on={settings.showDetectOutline} onChange={settings.setShowDetectOutline} /></div>
       {settings.showLocalHint && <div className="scan-group scan-only-phone"><LocalCatalogHint onDismiss={settings.dismissLocalHint} /></div>}
       <details className="scan-group add-more">

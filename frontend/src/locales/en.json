@@ -1774,6 +1774,8 @@
   "scan.light": "Light",
   "scan.byItself": "Auto-add",
   "scan.byItselfHint": "When off, you confirm each card",
+  "scan.timer": "Timer",
+  "scan.timerSound": "Countdown sound",
   "scan.typeIt": "Search by name",
   "scan.flip": "Flip",
   "scan.pause": "Pause scanning",

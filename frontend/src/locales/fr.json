@@ -1601,6 +1601,8 @@
   "scan.light": "Lampe",
   "scan.byItself": "Ajout auto",
   "scan.byItselfHint": "Désactivé, tu confirmes chaque carte",
+  "scan.timer": "Minuteur",
+  "scan.timerSound": "Son du compte à rebours",
   "scan.typeIt": "Chercher par nom",
   "scan.flip": "Changer",
   "scan.pause": "Mettre le scan en pause",

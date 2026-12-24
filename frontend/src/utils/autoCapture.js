@@ -137,6 +137,24 @@ export function shouldCapture({
   return reading.steady >= minSteady && reading.fill >= minFill;
 }
 
+// How long the card may be out of sight, or too small, without the timer starting over: a
+// single look that misses it is no reason to.
+export const COUNT_GRACE_MS = 500;
+
+// The timer before the photo: the next state of the count, null while nothing is counted.
+// `status` is autoStatusKey's, `ms` how long the timer is, 0 for none. It starts once a card
+// lies still. A hand that shakes meanwhile does not start it over, for then a card held in
+// one would never be done; the photo still waits for the card to lie still (shouldCapture).
+export function nextCount(count, { status, now, ms }) {
+  if (!ms || !['ready', 'hold', 'closer', 'nocard'].includes(status)) return null;
+  if (!count || count.ms !== ms) return status === 'ready' ? { from: now, ms, seenAt: now } : null;
+  if (status === 'ready' || status === 'hold') return { ...count, seenAt: now };
+  return now - count.seenAt > COUNT_GRACE_MS ? null : count;
+}
+
+// What is left of it, in ms.
+export const countLeft = (count, now) => Math.max(0, count.from + count.ms - now);
+
 // What auto-scan is waiting for, as a label key + severity. Derived from the same
 // inputs as shouldCapture so the badge can never claim "Ready" while the trigger
 // is declining, which is how a user ends up thinking the scanner is broken.

@@ -1379,6 +1379,8 @@
   "scan.light": "燈光",
   "scan.byItself": "自動新增",
   "scan.byItselfHint": "關閉時每張卡都要你確認",
+  "scan.timer": "計時器",
+  "scan.timerSound": "倒數音效",
   "scan.typeIt": "用名稱搜尋",
   "scan.flip": "切換",
   "scan.pause": "暫停掃描",

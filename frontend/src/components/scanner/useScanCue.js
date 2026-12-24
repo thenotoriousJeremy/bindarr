@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 // What a scan is told by, at once: a click, a short buzz on a phone and a flash when the
 // photo is taken, so that the card can be moved before the answer is there; a low tone and
-// a red frame when it came to nothing. [flash, signal(kind)], `kind` and `flash` being
-// 'capture' or 'error'. The sound is made here, not loaded, and stays away where the browser
+// a red frame when it came to nothing. [flash, signal(kind), rise(ms)], `kind` and `flash` being
+// 'capture' or 'error'. Before it, while the timer runs, a tone rises to that click (rise). The sound is made here, not loaded, and stays away where the browser
 // lets none be made.
 const CUES = {
   capture: { ms: 400, wave: 'square', hz: 660, seconds: 0.05, buzz: 30 },
@@ -14,6 +14,7 @@ export function useScanCue() {
   const [flash, setFlash] = useState(null);
   const context = useRef(null);
   const timer = useRef(null);
+  const rising = useRef(null);  // stops the tone of the timer
 
   // One context for the session. Whatever state it is in but 'running' is silent, and there
   // are more of those than 'suspended': iOS has 'interrupted' (a call, another app's sound).
@@ -68,5 +69,40 @@ export function useScanCue() {
     } catch { /* no sound: the flash still says it */ }
   }, []);
 
-  return [flash, signal];
+  // A tone that climbs two octaves in `ms`, and stays up there until it is stopped: the photo
+  // waits for the next look at the card. rise(0) stops it.
+  const rise = useCallback((ms) => {
+    try { rising.current?.(); } catch { /* the sound is gone already */ }
+    rising.current = null;
+    if (!ms) return;
+    try {
+      const ctx = sound();
+      // Not made up for later: it would no longer end with the photo.
+      if (!ctx || ctx.state !== 'running') return;
+      const tone = ctx.createOscillator();
+      const volume = ctx.createGain();
+      const now = ctx.currentTime;
+      const top = now + ms / 1000;
+      tone.type = 'sine';
+      tone.frequency.setValueAtTime(220, now);
+      tone.frequency.exponentialRampToValueAtTime(880, top);
+      volume.gain.setValueAtTime(0.0001, now);
+      volume.gain.exponentialRampToValueAtTime(0.02, now + 0.05);
+      volume.gain.exponentialRampToValueAtTime(0.12, top);
+      tone.connect(volume);
+      volume.connect(ctx.destination);
+      tone.start(now);
+      tone.stop(top + 1.5); // the camera stood still, or the card is never held still
+      rising.current = () => {
+        // Faded in a moment, for a tone that is cut off crackles.
+        const loud = volume.gain.value;
+        volume.gain.cancelScheduledValues(ctx.currentTime);
+        volume.gain.setValueAtTime(loud, ctx.currentTime);
+        volume.gain.setTargetAtTime(0, ctx.currentTime, 0.01);
+        tone.stop(ctx.currentTime + 0.06);
+      };
+    } catch { /* no sound: the number still says it */ }
+  }, []);
+
+  return [flash, signal, rise];
 }

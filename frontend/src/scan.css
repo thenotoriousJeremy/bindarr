@@ -95,6 +95,41 @@
   50% { top: 100%; }
 }
 
+/* The timer before the photo. */
+.scan-count {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 5.5rem;
+  height: 5.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 2.5rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.scan-count svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.scan-count circle {
+  fill: none;
+  stroke: #4ade80;
+  stroke-width: 7;
+  stroke-dasharray: 1;
+  animation: scan-count linear forwards;
+}
+
+@keyframes scan-count {
+  to { stroke-dashoffset: 1; }
+}
+
 /* The photo is taken: the card can go. */
 .scan-flash {
   position: absolute;
