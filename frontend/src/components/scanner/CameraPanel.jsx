@@ -122,7 +122,7 @@ export default function CameraPanel({ game, settings, camera, stats, lastScan, o
         <Switch label={t('scan.byItself')} hint={t('scan.byItselfHint')} on={settings.autoAdd} onChange={settings.setAutoAdd} />
         {settings.autoAdd && (
           <PanelSlider
-            id="scan-timer" label={t('scan.timer')} min="0" max="10" step="0.5" value={settings.timer} onChange={settings.setTimer}
+            id="scan-timer" label={t('scan.timer')} min="0" max="5" step="0.25" value={settings.timer} onChange={settings.setTimer}
             says={settings.timer ? new Intl.NumberFormat(locale, { style: 'unit', unit: 'second', unitDisplay: 'short' }).format(settings.timer) : t('common.off')}
           />
         )}

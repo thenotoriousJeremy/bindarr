@@ -7,7 +7,7 @@ release also carries fuller notes on its
 ## [Unreleased]
 
 ### Added
-- **A timer for Auto-add** in the scanner, off until you set it under **Camera**. Once a card lies still, it counts down up to 10 seconds with a rising tone, then clicks and scans the card. Take the card away to cancel.
+- **A timer for Auto-add** in the scanner, off until you set it under **Camera**. Once a card lies still, it counts down up to 5 seconds, set in quarter-second steps, with a rising tone, then clicks and scans the card. Take the card away to cancel.
 
 ## [2.0.2] - 2026-12-24
 

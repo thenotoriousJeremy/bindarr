@@ -36,7 +36,7 @@ export function useScanSettings(scanGame) {
   const [autoAdd, setAutoAdd] = useStored('scan_auto_add', unlessOff);
   // How many seconds a card lies still before it is scanned and added, 0 for at once, and
   // whether they are heard.
-  const [timer, setTimer] = useStored('scan_timer', between(0, 10, 0));
+  const [timer, setTimer] = useStored('scan_timer', between(0, 5, 0));
   const [timerSound, setTimerSound] = useStored('scan_timer_sound', unlessOff);
   // The photo and the candidates behind the last scan, for working out a wrong match.
   const [showDebug, setShowDebug] = useStored('scan_debug', stored => stored === '1');
