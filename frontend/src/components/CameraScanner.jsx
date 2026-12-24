@@ -9,7 +9,7 @@ import OtherGame from './scanner/OtherGame';
 import ScanNote from './scanner/ScanNote';
 import WhichCard from './scanner/WhichCard';
 import { ScanList, ScanSheet, ScanTray } from './scanner/ScanSession';
-import { DetectOutline, ScanState } from './scanner/LiveOverlays';
+import { Countdown, DetectOutline, ScanState } from './scanner/LiveOverlays';
 import { buildFramedCanvas } from './scanner/scanFrame';
 import { copyOf, namedCards, takePhoto } from './scanner/scanMatch';
 import { sameCard, scanDecision } from './scanner/scanDecision';
@@ -64,7 +64,7 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
   const { autoAdd, scanLang, scanSetParam } = settings;
   const shownGames = useShownGames();
   const guide = useGuideGesture();
-  const [flash, signal] = useScanCue();
+  const [flash, signal, rise] = useScanCue();
 
   const [scanning, setScanning] = useState(true); // paused is a pause: every visit scans
   const [loading, setLoading] = useState(false);
@@ -97,17 +97,21 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
   const captureRef = useRef(null);
   const loadingRef = useRef(false);
   const captureBlockedRef = useRef(false);
+  const timerMsRef = useRef(0);
+  const onCountRef = useRef(null);
   const {
-    detectQuadStore, autoStateStore, detectStatsStore, detectorDown,
+    detectQuadStore, autoStateStore, detectStatsStore, countStore, detectorDown,
     autoArmed, capturedQuad, lastRawQuad, lastSig, capturedSig, changedFrames, lastCaptureAt, bestFrame,
     autoScanRef, minFillRef, minSteadyRef, showSettingsRef, refreshAutoState,
-  } = useScanPipeline({ cameraActive, autoScan: scanning, videoRef, buildFramedCanvas: framed, handleCaptureRef: captureRef, loadingRef, captureBlockedRef, t });
+  } = useScanPipeline({ cameraActive, autoScan: scanning, videoRef, buildFramedCanvas: framed, handleCaptureRef: captureRef, loadingRef, captureBlockedRef, timerMsRef, onCountRef, t });
   loadingRef.current = loading;
   captureBlockedRef.current = offline || !!asking || !!opened || listOpen;
   autoScanRef.current = scanning;
   showSettingsRef.current = panelOpen;
   minFillRef.current = settings.minFill;
   minSteadyRef.current = settings.minSteady;
+  timerMsRef.current = autoAdd ? settings.timer * 1000 : 0;
+  onCountRef.current = (ms) => rise(settings.timerSound ? ms : 0);
 
   // What a scan came to. The answer may be seconds away, so the box and "Add by itself" are
   // those of then (`newest`, below).
@@ -250,6 +254,7 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
                 >
                   {loading && <div className="scan-line" />}
                   {settings.showDetectOutline && <DetectOutline store={detectQuadStore} />}
+                  <Countdown store={countStore} />
                 </div>
               </div>
             </>

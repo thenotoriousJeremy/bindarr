@@ -2,6 +2,7 @@ import assert from 'node:assert';
 import {
   shouldCapture, shouldRearm, nextChangedFrames, nextSteady, autoStatusKey, worstCornerDrift,
   REARM_EMPTY_FRAMES, REARM_EMPTY_MS, REARM_DRIFT, MIN_RECAPTURE_MS, REARM_CHANGED_FRAMES,
+  nextCount, countLeft, COUNT_GRACE_MS,
 } from './autoCapture.js';
 
 const GATE = { minSteady: 3, minFill: 0.55 };
@@ -140,6 +141,24 @@ for (const reading of [good, { ...good, steady: 1 }, { ...good, fill: 0.1 }, { n
   assert.strictEqual(
     autoStatusKey(args) === 'ready', shouldCapture(args),
     `status and trigger agree for ${JSON.stringify(reading)}`);
+}
+
+// --- the timer before the photo -------------------------------------------------
+{
+  const ms = 2000;
+  const next = (count, status, now) => nextCount(count, { status, now, ms });
+  assert.strictEqual(nextCount(null, { status: 'ready', now: 0, ms: 0 }), null, 'no timer counts nothing');
+  assert.strictEqual(next(null, 'hold', 0), null, 'it starts once the card lies still');
+  const started = next(null, 'ready', 1000);
+  assert.strictEqual(countLeft(started, 1000), ms);
+  assert.strictEqual(countLeft(next(started, 'ready', 2500), 2500), 500, 'and runs from there');
+  assert.strictEqual(countLeft(next(started, 'hold', 2500), 2500), 500, 'a shaking hand does not start it over');
+  assert.strictEqual(countLeft(started, 9000), 0);
+  assert.ok(next(started, 'nocard', 1000 + COUNT_GRACE_MS), 'one look that misses the card is forgiven');
+  assert.strictEqual(next(started, 'nocard', 1001 + COUNT_GRACE_MS), null, 'a card taken away calls it off');
+  assert.strictEqual(next(started, 'closer', 1001 + COUNT_GRACE_MS), null, 'and so does one moved off');
+  for (const status of ['scanning', 'waiting', 'lift']) assert.strictEqual(next(started, status, 1100), null, `${status} calls it off at once`);
+  assert.strictEqual(nextCount(started, { status: 'ready', now: 1500, ms: 3000 }).from, 1500, 'another length starts afresh');
 }
 
 console.log('PASS: autoCapture.test.js');

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { requestDetect, stopDetect, smoothQuad, meanCornerDrift, DETECT_W } from '../../utils/cardDetector';
-import { shouldCapture, shouldRearm, nextChangedFrames, nextSteady, looksIn, autoStatusKey } from '../../utils/autoCapture';
+import { shouldCapture, shouldRearm, nextChangedFrames, nextSteady, looksIn, autoStatusKey, nextCount, countLeft } from '../../utils/autoCapture';
 import { createLiveValue } from '../../utils/liveValue';
 import { createFramePacer } from '../../utils/framePacer';
 import { STEADY_FRAMES_NEEDED, MIN_FILL } from './scanConstants';
@@ -31,7 +31,7 @@ const AUTO_BADGE = {
 
 export function useScanPipeline({
   cameraActive, autoScan, videoRef, buildFramedCanvas,
-  handleCaptureRef, loadingRef, captureBlockedRef, t,
+  handleCaptureRef, loadingRef, captureBlockedRef, timerMsRef, onCountRef, t,
 }) {
   // What auto-scan is waiting for, shown as a small pill. Without the old
   // countdown ring there is otherwise no feedback at all when it declines to
@@ -46,6 +46,10 @@ export function useScanPipeline({
   // so rendering never depends on a ref the detection loop mutates in place.
   const [detectStatsStore] = useState(() => createLiveValue(null));
   const setDetectStats = detectStatsStore.set;
+
+  // The timer before the photo, { from, ms, seconds } while it runs.
+  const [countStore] = useState(() => createLiveValue(null));
+  const count = useRef(null);           // autoCapture.nextCount's
 
   const outlineCanvas = useRef(null);   // one canvas, reused every update
   // The latest render's crop builder. The loop below outlives renders, and the
@@ -116,6 +120,7 @@ export function useScanPipeline({
   // Whether a look taken at `at` can be the one that fires, if it finds the card where the
   // last one did. Only such a look is worth keeping whole.
   const mayFire = (at) => autoArmed.current && !!lastRawQuad.current
+    && (!timerMsRef.current || (!!count.current && countLeft(count.current, Date.now()) <= 2 * (lastDetectMs.current || 0)))
     && nextSteady(steadyFrames.current, { drift: 0, sinceMs: at - lastLookAt.current }) >= minSteadyRef.current;
 
   // Auto-capture, edge triggered.
@@ -156,10 +161,29 @@ export function useScanPipeline({
     });
   };
 
+  const setCount = (next) => {
+    const last = count.current;
+    count.current = next;
+    // `from` tells one count from the next: a new one starts the sound and the ring again.
+    if (last?.from !== next?.from) onCountRef.current?.(next ? next.ms : 0);
+    const seconds = next && Math.ceil(countLeft(next, Date.now()) / 1000);
+    countStore.set(shown => (next
+      ? (shown?.from === next.from && shown.seconds === seconds ? shown : { from: next.from, ms: next.ms, seconds })
+      : null));
+  };
+  // Whether the timer lets the photo be taken now. Asked on every look, for it is the looks
+  // that start it and call it off.
+  const counted = () => {
+    if (!timerMsRef.current && !count.current) return true;
+    setCount(nextCount(count.current, { status: autoStatusKey(autoArgs()), now: Date.now(), ms: timerMsRef.current }));
+    return !timerMsRef.current || (!!count.current && countLeft(count.current, Date.now()) === 0);
+  };
+
   const tryAutoCapture = () => {
     refreshAutoState();
     if (!autoScanRef.current || !cameraActive) return;
-    if (!frameWorthCapturing()) return;
+    if (!counted() || !frameWorthCapturing()) return;
+    setCount(null);
     autoArmed.current = false;
     lastCaptureAt.current = Date.now();
     capturedQuad.current = lastRawQuad.current;
@@ -250,6 +274,7 @@ export function useScanPipeline({
         lastEngine.current = found.engine || 'none';
         setDetectQuad(q => q && null);   // already empty: no re-render
         refreshAutoState();
+        counted();
         return;
       }
       emptyFrames.current = 0;
@@ -336,12 +361,12 @@ export function useScanPipeline({
     };
     const pacer = createFramePacer(() => videoRef.current, takeFrame);
     pacer.lookIn(400);   // let the camera settle before the first look
-    return () => { stopped = true; pacer.stop(); stopDetect(); };
+    return () => { stopped = true; pacer.stop(); stopDetect(); setCount(null); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraActive, autoScan]);
 
   return {
-    detectQuadStore, autoStateStore, detectStatsStore, detectorDown,
+    detectQuadStore, autoStateStore, detectStatsStore, countStore, detectorDown,
     autoArmed, capturedQuad, lastRawQuad, lastSig, capturedSig, changedFrames,
     lastCaptureAt, bestFrame, autoScanRef, minFillRef, minSteadyRef, showSettingsRef,
     frameWorthCapturing, refreshAutoState,

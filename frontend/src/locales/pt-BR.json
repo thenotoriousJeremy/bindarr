@@ -1601,6 +1601,8 @@
   "scan.light": "Luz",
   "scan.byItself": "Adicionar sozinho",
   "scan.byItselfHint": "Desativado, você confirma cada carta",
+  "scan.timer": "Temporizador",
+  "scan.timerSound": "Som da contagem regressiva",
   "scan.typeIt": "Buscar pelo nome",
   "scan.flip": "Trocar",
   "scan.pause": "Pausar escaneamento",

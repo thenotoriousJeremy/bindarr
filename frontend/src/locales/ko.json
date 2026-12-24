@@ -1379,6 +1379,8 @@
   "scan.light": "조명",
   "scan.byItself": "자동 추가",
   "scan.byItselfHint": "끄면 카드마다 직접 확인해요",
+  "scan.timer": "타이머",
+  "scan.timerSound": "카운트다운 소리",
   "scan.typeIt": "이름으로 검색",
   "scan.flip": "전환",
   "scan.pause": "스캔 일시중지",

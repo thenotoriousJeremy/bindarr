@@ -1490,6 +1490,8 @@
   "scan.light": "Licht",
   "scan.byItself": "Automatisch hinzufügen",
   "scan.byItselfHint": "Aus: Du bestätigst jede Karte",
+  "scan.timer": "Timer",
+  "scan.timerSound": "Countdown-Ton",
   "scan.typeIt": "Nach Name suchen",
   "scan.flip": "Wechseln",
   "scan.pause": "Scannen pausieren",

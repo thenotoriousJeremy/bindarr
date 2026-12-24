@@ -29,6 +29,7 @@ Open the scanner from **+ Add → Scan with camera** or the camera in the search
 - **Matching**: **Thorough** sends a larger picture and waits a little longer for the card to lie still. **Fast** is quicker.
 - **Sets**: pick the sets you're scanning for faster and better matches.
 - **Card language**: the language your cards are printed in.
+- **Timer**, with **Auto-add** on: up to 5 seconds, in quarter-second steps, between the card lying still and the scan. The seconds count down on the picture while a tone rises, and a click tells you the card is scanned. Take the card away to cancel. **Countdown sound** turns the tone off, not the click.
 - **Troubleshooting**: how much of the picture a card has to fill, how long it has to lie still, and details of the last scan.
 
 Bindarr scans the game you're in. If a card looks like it's from another game you collect, Bindarr says which and offers to switch. That only works for games with a catalog.
