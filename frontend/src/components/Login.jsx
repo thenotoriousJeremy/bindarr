@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, Suspense } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, Suspense } from 'react';
 import { User, Lock, ArrowRight, Eye, EyeOff, Server, Shield, Smartphone, KeyRound } from 'lucide-react';
 import { isNative, canRunOnDevice, getServerUrl, setServerUrl, setDeviceMode } from '../apiBase';
 import { useT } from '../utils/i18n';
@@ -98,6 +98,7 @@ function Login({ onLoginSuccess }) {
   // selected by an earlier session would otherwise answer that fetch, and the
   // server login after it, from the on-device database.
   // Unless this page was loaded again to open one (openDevice below): then it goes on.
+  // Before the screen is drawn, not after: "Try the demo" pressed in between was undone.
   const goingOn = useRef(false);
   const chooseNothing = useStableCallback(() => {
     if (goingOn.current) return;
@@ -108,7 +109,7 @@ function Login({ onLoginSuccess }) {
     goingOn.current = true;
     openDevice({ demo: next === 'demo' });
   });
-  useEffect(() => { chooseNothing(); }, [chooseNothing]);
+  useLayoutEffect(() => { chooseNothing(); }, [chooseNothing]);
 
   useEffect(() => {
     if (!isNative || !oidcEnabled) return;
