@@ -98,9 +98,12 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
   const narrow = (change) => setView(v => ({ ...v, ...change }));
   const clear = () => setView(FILTERS);
   const on = filtersOn(view);
-  // Cards of which only name and number are known yet (backend cardBrief.js): no rarity or
-  // type finds them.
-  const unknown = view.rarityFilter.length || view.typeFilter.length || view.supertypeFilter.length ? cards.filter(card => card.incomplete).length : 0;
+  // Cards whose rarity or type is not known, when that is what is asked for: no choice
+  // finds them. `incomplete` is one known by name and number only (backend cardBrief.js).
+  const byKind = view.typeFilter.length || view.supertypeFilter.length;
+  const unknown = cards.filter(card => (view.rarityFilter.length > 0 && !card.rarity)
+    || (byKind && card.incomplete)
+    || (view.typeFilter.length > 0 && card.supertype === 'Pokémon' && !card.types?.length)).length;
   const chips = chipsOf(t, listFilters(t, { view, rows: cards, places: NONE, tags: NONE, game: data.game, only: CARD_FILTERS }), view);
   const shown = sortCards(filterCards(narrowed, { show, variants }), sort);
   const shownMissing = shown.filter(card => !isComplete(card, variants));

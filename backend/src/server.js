@@ -351,6 +351,13 @@ const scheduler = createScheduler({
       },
     },
     {
+      // Rarity and type for the Pokémon cards known only from a set list, a set at a
+      // time (pokemonDetails.js). With none lacking them it makes no request.
+      name: 'pokemon-details',
+      every: () => 24 * HOUR,
+      run: () => require('./pokemonDetails').fillAll(),
+    },
+    {
       // Bindarr's downloaded scan catalogs (catalogReleases.js): one small manifest
       // request per installed catalog, then only a delta the install lacks. Daily
       // because a check that finds nothing costs one request, and an install that

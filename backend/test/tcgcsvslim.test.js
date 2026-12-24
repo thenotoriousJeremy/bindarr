@@ -84,7 +84,15 @@ console.log('PASS: Pokémon keeps cards and sealed product, with their prices');
     { productId: 711362, name: 'Radiance - Booster Pack', number: null, imageUrl: 'https://img/b.jpg', groupId: 24819 },
   ]);
   const plain = slimResults('/tcgplayer/3/24819/products', rift);
-  assert.ok(!('ext' in plain[0]), 'Pokémon rows are as they were');
+  assert.ok(!('ext' in plain[0]), 'Pokémon rows carry no other fields');
+  const field = (name, value) => ({ name, value });
+  const pokemon = slimResults('/tcgplayer/3/1/products', [
+    { productId: 1, name: 'Oranguru', extendedData: [field('Number', '148/202'), field('Card Type', 'Colorless'), field('Stage', 'Basic'), field('HP', '120'), field('CardText', 'long')] },
+    { productId: 2, name: 'ピカチュウ', extendedData: [field('Number', '1'), field('HP', '60')] },
+    { productId: 3, name: 'Box', extendedData: [field('Card Type', 'x')] },
+  ]);
+  assert.deepStrictEqual(pokemon.map(p => [p.type, p.stage]), [['Colorless', 'Basic'], [undefined, 'Pokémon'], [undefined, undefined]],
+    'a Pokémon card keeps what it is; one with HP and nothing else is still a Pokémon');
 }
 console.log('PASS: Riftbound cards keep their card type, domain and stats, not their text');
 

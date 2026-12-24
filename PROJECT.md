@@ -160,6 +160,7 @@ and a failure is recorded and retried after an hour.
 | Job | Every | Notes |
 |-----|-------|-------|
 | `sets-refresh` | 7 days | Forced set refresh for all three games, set-cache reload, catalog auto-update. Run (forced) during startup when overdue; otherwise startup only fills empty set tables. The auto-update (`CATALOG_AUTO_UPDATE`) builds every catalog that is behind, the oldest-built first (`catalog.autoUpdates`), each as only the sets it is missing or that grew, within the scope it was built with (recorded in its meta), so no game waits behind another and a scoped catalog stays scoped. |
+| `pokemon-details` | 1 day | `pokemonDetails.fillAll`: rarity, type and stage for the Pokémon cards known only from a set list, a set at a time from TCGdex's GraphQL endpoint. No request when none lacks them. |
 | `sets-check` | 1 day | `utils/syncJobs.checkSets`: one set-list request per provider, so a new set appears within a day rather than at the next weekly refresh. `GET /api/sets/tcgplayer-unpublished` lists the TCGplayer groups no Pokémon set matches yet, which Sets shows as a notice. |
 | `scan-catalog-releases` | 1 day | `catalogReleases.updateInstalled`: one manifest request per installed Bindarr catalog, then only the delta segments it lacks; nothing at all with none installed. Off with `CATALOG_AUTO_UPDATE=0`. |
 | `tcgcsv-sync` | 1 hour | `tcgcsvApi.syncIfUpdated`, whose own gate reads `last-updated.txt` at most daily. A 403 cooldown is not an error. Off with `BINDARR_DISABLE_TCGCSV_SYNC=1`. |

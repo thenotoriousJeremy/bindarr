@@ -537,8 +537,10 @@ async function resolveItems(items, user, choices = new Map(), { only = false, be
 // refresh completes the rest, as it always has.
 async function completeCards(resolved, ms) {
   const ids = [...new Set([...resolved.values()].map(r => r.cardId).filter(Boolean))];
+  // One whose rarity was filled in with its set's (pokemonDetails.js) still has no price:
+  // its timestamp is the old one a set list's card gets.
   const thin = await db.all(
-    `SELECT id FROM card_cache WHERE game = 'pokemon' AND COALESCE(supertype, '') = '' AND id IN (SELECT value FROM json_each(?))`,
+    `SELECT id FROM card_cache WHERE game = 'pokemon' AND (COALESCE(supertype, '') = '' OR last_updated < '1970-01-02') AND id IN (SELECT value FROM json_each(?))`,
     [JSON.stringify(ids)]
   );
   // TCGdex's, which cost nothing to ask for: another source's may be paid for by the card.

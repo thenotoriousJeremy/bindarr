@@ -57,6 +57,24 @@ const setIdFor = (code, setCode) => `tcgp-${code}-${setCode}`;
 const coverageAsset = (code) => `pokemon-tcgplayer.${code}.json`;
 const stateKey = (code) => `pokemon-fallback-${code}`;
 
+const TYPES = ['Grass', 'Fire', 'Water', 'Lightning', 'Psychic', 'Fighting', 'Darkness', 'Metal', 'Fairy', 'Dragon', 'Colorless'];
+const TYPE_NAMES = new Map([...TYPES.map(t => [t.toLowerCase(), t]), ['dark', 'Darkness'], ['electric', 'Lightning'], ['lighnting', 'Lightning']]);
+
+// TCGplayer's card type ('Fire', 'Darkness Metal', 'Trainer - Item', 'Basic Fire Energy') and
+// stage, in the words TCGdex's cards use. A card it says nothing usable about has no kind.
+function kindOf({ type, stage }) {
+  const said = String(type || '');
+  if (/energy/i.test(said)) {
+    return { supertype: 'Energy', subtypes: /special/i.test(said) ? ['Special'] : /basic/i.test(said) ? ['Basic'] : [], types: [] };
+  }
+  const trainer = [[/supporter|^support$/i, 'Supporter'], [/stadium/i, 'Stadium'], [/tool/i, 'Pokémon Tool'],
+    [/machine|^tm$/i, 'Technical Machine'], [/item/i, 'Item']].find(([re]) => re.test(said));
+  if (trainer || /trainer/i.test(said)) return { supertype: 'Trainer', subtypes: trainer ? [trainer[1]] : [], types: [] };
+  const types = said.split(/[\s/]+/).map(w => TYPE_NAMES.get(w.toLowerCase())).filter(Boolean);
+  if (!types.length && !stage) return { supertype: '', subtypes: [], types: [] };
+  return { supertype: 'Pokémon', subtypes: stage && stage !== 'Pokémon' ? [stage] : [], types };
+}
+
 // TCGplayer's Pokémon finishes onto the app's price columns.
 function finishOf(subTypeName) {
   const s = String(subTypeName || '').toLowerCase();
@@ -394,6 +412,7 @@ async function materialize(lang, coverage, { force = false } = {}) {
     const quotes = quotesByProduct(prices);
     const rows = products.map(p => ({
       ...tcgcsvGames.normalizeProduct('pokemon', p, setId, g.name || '', { idFor, language: meta.name }),
+      ...kindOf(p),
       ...priceColumns(quotes.get(p.productId)),
     }));
     await db.withTransaction(async () => {
@@ -604,6 +623,6 @@ async function fallbackSets(lang) {
 }
 
 module.exports = {
-  isFallbackId, idFor, productIdOf, setIdFor, coverageAsset, finishOf, quotesByProduct,
+  kindOf, isFallbackId, idFor, productIdOf, setIdFor, coverageAsset, finishOf, quotesByProduct,
   computeCoverage, knownSetIds, loadCoverage, materialize, fillArtForCard, replacePokemontcgArt, ensure, refresh, getCardById, fallbackSets, activeLanguages, LANGS,
 };
