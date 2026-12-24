@@ -5,6 +5,7 @@
 // The stored strings are English and stay so: the collection table's CHECK
 // constraints, container filing rules, imports and exports all match on them.
 // Screens translate the label, never the value (frontend/src/utils/cardOptions.js).
+import { readRarity } from './cardSort.mjs';
 
 // Every finish a copy may be stored with (collection.printing). Which of them a
 // game offers is its registry entry's `printings` kind (shared/games.json), below.
@@ -34,7 +35,7 @@ const FOIL_RARITY = /holo|secret|ultra|shin(y|ing)|double rare|illustration|hype
 // finish. Only ever one of `finishes`, the ones the card's game has: a Yu-Gi-Oh! Ultra
 // Rare is no Holofoil (the game prints by edition), so it is the game's first.
 export function guessFinish(card, finishes) {
-  const guess = FOIL_RARITY.test(String(card?.rarity || '').toLowerCase()) ? 'Holofoil' : 'Normal';
+  const guess = FOIL_RARITY.test(readRarity(card?.rarity).words) ? 'Holofoil' : 'Normal';
   return finishes.includes(guess) ? guess : finishes[0];
 }
 

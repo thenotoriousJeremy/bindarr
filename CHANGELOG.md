@@ -8,6 +8,9 @@ release also carries fuller notes on its
 
 ### Fixed
 - **The language picker on the Sets page** shows its language on a phone again. It had shrunk to an empty circle.
+- **One Piece cards show their rarity and sort by it.** Their rarities are codes such as `SEC`, which Bindarr read as Common. Gundam's special printings (`C+` to `LR++`) had the same problem, and now sort above Legend Rare. If you keep a binder or box in rarity order, sort it again to move the cards already in it.
+- **Flesh and Blood's Majestic, Fabled and Marvel cards no longer say COM**, and Majestic has the gold border.
+- **Binder pages in the phone app's demo start at the first pocket.** Each page's first card was shown last.
 
 ## [2.0.1] - 2026-12-23
 

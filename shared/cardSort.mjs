@@ -65,9 +65,32 @@ export const RARITY_RANK = [
   ['common', 10],
 ];
 
+// One Piece's cards come with a code for their rarity ("SEC"), and so do Gundam's
+// special printings ("LR++"). A code holds none of the words above, so it is read as
+// the rarity it stands for. Only a whole value is one: "Rare" has an "r" in it too.
+const RARITY_CODES = new Map([
+  ['c', 'common'], ['uc', 'uncommon'], ['u', 'uncommon'], ['r', 'rare'], ['l', 'leader'], ['sr', 'super rare'],
+  ['pr', 'promo'], ['lr', 'legend rare'], ['sec', 'secret rare'], ['tr', 'treasure rare'],
+]);
+
+// A rarity as lower-case words, for everything that looks for one in it (the rank below,
+// a card's border and badge, its usual finish): { words, code, plus }. `code` is null
+// for a rarity that came in words. `plus` counts a code's plus signs: the same card in
+// a special printing.
+export function readRarity(rarity) {
+  const given = String(rarity || '').trim().toLowerCase();
+  const code = /^([a-z]{1,3})(\+*)$/.exec(given);
+  const words = code && RARITY_CODES.get(code[1]);
+  return words ? { words, code: given, plus: code[2].length } : { words: given, code: null, plus: 0 };
+}
+
+// Gundam's special printings, a common's included, are harder to get than its Legend
+// Rares, so a plus outweighs the whole step from Common to Legend Rare.
+const PLUS_RANK = 60;
+
 export function rarityRank(rarity) {
-  const r = String(rarity || '').toLowerCase();
-  for (const [keyword, rank] of RARITY_RANK) if (r.includes(keyword)) return rank;
+  const { words, plus } = readRarity(rarity);
+  for (const [keyword, rank] of RARITY_RANK) if (words.includes(keyword)) return rank + plus * PLUS_RANK;
   return 0;
 }
 
