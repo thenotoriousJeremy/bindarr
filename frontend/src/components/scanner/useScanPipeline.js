@@ -1,9 +1,9 @@
 import { useState, useRef, useEffect } from 'react';
 import { requestDetect, stopDetect, smoothQuad, meanCornerDrift, DETECT_W } from '../../utils/cardDetector';
-import { shouldCapture, shouldRearm, nextChangedFrames, autoStatusKey } from '../../utils/autoCapture';
+import { shouldCapture, shouldRearm, nextChangedFrames, nextSteady, looksIn, autoStatusKey } from '../../utils/autoCapture';
 import { createLiveValue } from '../../utils/liveValue';
 import { createFramePacer } from '../../utils/framePacer';
-import { STEADY_DRIFT, STEADY_FRAMES_NEEDED, MIN_FILL } from './scanConstants';
+import { STEADY_FRAMES_NEEDED, MIN_FILL } from './scanConstants';
 
 // The live detection loop and the auto-capture decision it drives, moved out of
 // CameraScanner unchanged (utils/autoCapture.js and cardSignature.js still hold
@@ -55,9 +55,12 @@ export function useScanPipeline({
   // crop with corners found in that stale one.
   const buildCanvas = useRef(buildFramedCanvas);
   buildCanvas.current = buildFramedCanvas;
+  const photoCanvas = useRef(null);     // one canvas as well, until a photo is made from it
+  const seenWhole = useRef(null);       // that canvas, while it holds the look being answered
   const smoothed = useRef(null);        // eased corners, what actually gets drawn
   const lastRawQuad = useRef(null);     // previous RAW detection, for drift
-  const steadyFrames = useRef(0);       // consecutive low-drift detections
+  const lastLookAt = useRef(0);         // when the look that saw it was taken
+  const steadyFrames = useRef(0);       // how long the card has lain still, in looks
   const degradedWarned = useRef(false); // logged the detector fallback once
   // No live detector at all (the worker itself failed to load), so auto-scan can
   // never fire. A manual shutter appears instead; the server finds the card.
@@ -110,6 +113,11 @@ export function useScanPipeline({
 
   const frameWorthCapturing = () => shouldCapture(autoArgs());
 
+  // Whether a look taken at `at` can be the one that fires, if it finds the card where the
+  // last one did. Only such a look is worth keeping whole.
+  const mayFire = (at) => autoArmed.current && !!lastRawQuad.current
+    && nextSteady(steadyFrames.current, { drift: 0, sinceMs: at - lastLookAt.current }) >= minSteadyRef.current;
+
   // Auto-capture, edge triggered.
   //
   // The rule is "one scan per card presented", not "a scan every N ms". Firing
@@ -157,7 +165,12 @@ export function useScanPipeline({
     capturedQuad.current = lastRawQuad.current;
     capturedSig.current = lastSig.current;
     changedFrames.current = 0;
-    handleCaptureRef.current?.();
+    // The canvas goes with the photo: Chrome takes one that is read back twice off the GPU,
+    // and drawing on it then takes four times as long.
+    const seen = seenWhole.current;
+    if (seen) photoCanvas.current = null;
+    seenWhole.current = null;
+    handleCaptureRef.current?.(seen);
   };
 
   // Live "where does the scanner think the card is" outline.
@@ -186,6 +199,7 @@ export function useScanPipeline({
     // nothing can fire would be paying ~1.5 inferences a second to animate a box.
     if (!cameraActive || !autoScan) { setDetectQuad(null); setAutoState(null); return; }
     refreshAutoState();
+    lastRawQuad.current = null;   // where a card lay before a pause says nothing about now
     let stopped = false;
 
     // Applied when the worker answers, not when the frame was submitted.
@@ -198,8 +212,9 @@ export function useScanPipeline({
       // contour fallback is carrying the outline. Silent degradation here looks
       // exactly like "the scanner got worse for no reason".
       if (found.runMs != null) lastRunMs.current = found.runMs;
-      if (detectStart.current) {
-        lastDetectMs.current = Math.round(performance.now() - detectStart.current);
+      const lookAt = detectStart.current;
+      if (lookAt) {
+        lastDetectMs.current = Math.round(performance.now() - lookAt);
         detectStart.current = 0;
       }
       if (found.degraded && !degradedWarned.current) {
@@ -242,17 +257,19 @@ export function useScanPipeline({
       // Drift is measured between RAW results; the smoothed quad is only what
       // gets drawn, and easing it would make everything look steady.
       const drift = meanCornerDrift(lastRawQuad.current, found.quad);
-      lastDrift.current = Number.isFinite(drift) ? drift : null;
+      const sinceMs = lookAt - lastLookAt.current;
+      lastLookAt.current = lookAt;
+      lastDrift.current = Number.isFinite(drift) ? drift / looksIn(sinceMs) : null;
       lastCorners.current = found.corners ?? null;
       lastEngine.current = found.engine || 'none';
       lastRawQuad.current = found.quad;
       smoothed.current = smoothQuad(smoothed.current, found.quad);
-      steadyFrames.current = drift < STEADY_DRIFT ? steadyFrames.current + 1 : 0;
+      steadyFrames.current = nextSteady(steadyFrames.current, { drift, sinceMs });
       bestFrame.current = {
         at: Date.now(),
         sharp: found.sharp || 0,
         fill: found.pick?.fill ?? 0,
-        steady: steadyFrames.current,
+        steady: Math.floor(steadyFrames.current),
       };
       // Card swapped without the frame ever emptying — a different quad in the
       // same place counts as a new card, otherwise feeding cards edge-to-edge
@@ -297,6 +314,17 @@ export function useScanPipeline({
           const at = performance.now();
           if (c && requestDetect(c, onDetectResult)) {
             detectStart.current = at;   // handing the frame over counts as well
+            // The photo is made from the picture the corners were found in: by the time they
+            // are here the camera shows a later one, and a card in a hand has moved on.
+            // Drawn while the detector is at work (the app's gets its frame in a microtask,
+            // queued before this one), so it holds nothing up.
+            seenWhole.current = null;
+            if (mayFire(at)) {
+              queueMicrotask(() => {
+                photoCanvas.current = buildCanvas.current(v, guideElement, 0, photoCanvas.current);
+                seenWhole.current = photoCanvas.current;
+              });
+            }
             return true;
           }
         }

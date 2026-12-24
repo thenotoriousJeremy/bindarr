@@ -655,6 +655,12 @@ time, and `utils/framePacer.js` starts the next with the camera's newest frame a
 soon as it is answered. Waiting for the next frame instead would round each one up
 to whole camera frames.
 
+The photo is taken once the card lies still, which is a speed kept up for a time
+(`autoCapture.nextSteady`) and not a number of detections: those are further apart on
+a slow phone, and counted one by one they took a steadier hand there than most people
+have. It is cut out of the picture its corners were found in, kept at full size while
+the detector works on it, not out of what the camera shows by then.
+
 Server side, `cvScan.match(buffer, game, topK, opts)`:
 
 1. **Dewarp.** An already-rectified upload (`cropped: true`) is only resized to
@@ -665,7 +671,9 @@ Server side, `cvScan.match(buffer, game, topK, opts)`:
    peaks are flat — nothing card-like in frame — and the raw frame is matched
    instead, which still recovers most of those.
 2. **Embed.** **milo** turns the 448 square into a 128-d L2-normalised vector.
-   One crop, one forward pass, reused by every catalog swept.
+   One crop, one forward pass, reused by every catalog swept. It is most of a scan's
+   time, so it runs on two threads where there are two cores: 104 ms instead of 195 on
+   a dual-core Pentium.
 3. **Sweep.** A brute-force dot product against each catalog (both sides are unit
    vectors, so the dot product *is* the cosine). 21,775 rows costs ~6 ms, which is
    why there is no ANN index here: building one would cost more than it saves.

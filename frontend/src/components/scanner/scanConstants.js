@@ -17,9 +17,8 @@ export const CROP_PAD = 0.05;
 // milo's input, and so the size of the crop the client uploads. Must match
 // cvScan's EMBED_SIZE — the catalog was embedded at this size.
 export const EMBED_SIZE = 448;
-// How still the corners must be, in normalised units, to count a frame as steady.
-export const STEADY_DRIFT = 0.012;
-// Consecutive steady frames before auto-capture will fire.
+// How long the card must lie still before auto-capture will fire, in looks
+// (autoCapture.nextSteady).
 export const STEADY_FRAMES_NEEDED = 3;   // default; adjustable in the camera's panel
 // How much of the guide crop the detected card must cover before auto-scan will
 // take the picture. This was 0.7 against the contour detector, where `fill` meant

@@ -14,6 +14,7 @@
 // https://huggingface.co/HanClinto/cornelius). Bindarr is MIT. Shipping this
 // enabled is a licensing decision, not just a technical one — see docs.
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const ort = require('onnxruntime-node');
@@ -76,9 +77,20 @@ const OTHERS_WAIT_MS = 1500;
 // two extra milo forward passes — ~100 ms of a ~255 ms scan. Removed for latency;
 // the git history has the implementation if that accuracy is wanted back.
 
-// ORT spends more time in thread handoff than in a 1M-param graph, so a single
-// intra-op thread is measurably faster here than the default fan-out.
-const SESSION_OPTS = { intraOpNumThreads: 1, interOpNumThreads: 1, executionMode: 'sequential' };
+// Two threads, where there are two cores. A scan is mostly milo's one run, which holds up the
+// whole server while it lasts, and a second thread nearly halves it: 195 ms to 104 on a
+// dual-core Pentium, for the same embedding to the last bit. With four it needs 99.
+//
+// Not spinning, which is ORT's default and no faster: the second thread would keep a core
+// busy waiting for more work, for up to 390 ms after every scan.
+//
+// A function, because `os` cannot be called on a phone (embedded/aliases.js).
+const sessionOptions = () => ({
+  intraOpNumThreads: Math.min(2, os.availableParallelism()),
+  interOpNumThreads: 1,
+  executionMode: 'sequential',
+  extra: { session: { intra_op: { allow_spinning: '0' } } },
+});
 
 // The two models are game-independent — a card is a card to the corner detector
 // and the embedder. Only the catalog differs, so sessions load once and catalogs
@@ -167,8 +179,8 @@ function builtLangs(game = 'mtg') {
 function loadModels() {
   if (!models) {
     models = Promise.all([
-      ort.InferenceSession.create(path.join(MODEL_DIR, 'cornelius.onnx'), SESSION_OPTS),
-      ort.InferenceSession.create(path.join(MODEL_DIR, 'milo.onnx'), SESSION_OPTS),
+      ort.InferenceSession.create(path.join(MODEL_DIR, 'cornelius.onnx'), sessionOptions()),
+      ort.InferenceSession.create(path.join(MODEL_DIR, 'milo.onnx'), sessionOptions()),
     ]).then(([corn, milo]) => ({ corn, milo }))
       .catch((err) => { models = null; throw err; });
   }
