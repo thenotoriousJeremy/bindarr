@@ -6,6 +6,9 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+### Changed
+- **Every notification can be closed**, not only the ones that say something went wrong.
+
 ## [2.0.1] - 2026-12-23
 
 ### Added
