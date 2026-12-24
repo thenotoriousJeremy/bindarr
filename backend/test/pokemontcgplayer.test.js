@@ -39,7 +39,7 @@ const PRODUCTS = {
     { productId: 3, name: 'Booster Box', number: null, imageUrl: null, groupId: 100 },
   ],
   200: [
-    { productId: 21, name: 'Pikachu', number: '1', rarity: 'Promo' },
+    { productId: 21, name: 'Pikachu', number: '1', rarity: 'Promo', type: 'Lightning', stage: 'Basic' },
     { productId: 22, name: 'Raichu', number: '2', imageUrl: null },
   ],
   300: [
@@ -128,6 +128,14 @@ async function main() {
   assert.strictEqual(pikachu.set_id, 'tcgp-en-wcd', "set ids carry the group's abbreviation");
   assert.strictEqual(pikachu.number, '1');
   assert.strictEqual(pikachu.rarity, 'Promo');
+  assert.deepStrictEqual([pikachu.supertype, pikachu.types, pikachu.subtypes], ['Pokémon', ['Lightning'], ['Basic']]);
+  const kind = (type, stage) => { const k = tcgplayer.kindOf({ type, stage }); return [k.supertype, k.types.join(), k.subtypes.join()]; };
+  assert.deepStrictEqual(kind('Trainer - Item'), ['Trainer', '', 'Item']);
+  assert.deepStrictEqual(kind('Trainer - Pokemon Tool'), ['Trainer', '', 'Pokémon Tool']);
+  assert.deepStrictEqual(kind('Basic Fire Energy'), ['Energy', '', 'Basic']);
+  assert.deepStrictEqual(kind('Darkness Metal', 'Stage 1'), ['Pokémon', 'Darkness,Metal', 'Stage 1']);
+  assert.deepStrictEqual(kind(undefined, 'Pokémon'), ['Pokémon', '', '']);
+  assert.deepStrictEqual(kind(), ['', '', ''], 'nothing said, nothing claimed');
   assert.strictEqual(pikachu.language, 'English');
   assert.strictEqual(pikachu.image_url, 'https://tcgplayer-cdn.tcgplayer.com/product/21_200w.jpg');
   const row21 = await db.get(`SELECT * FROM card_cache WHERE id = 'tcgplayer-21'`);

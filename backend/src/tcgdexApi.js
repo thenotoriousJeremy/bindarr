@@ -106,6 +106,16 @@ function extractPrices(pricing) {
 const SUPERTYPES = { Pokemon: 'Pokémon', Trainer: 'Trainer', Energy: 'Energy' };
 const spaceStage = (s) => String(s || '').replace(/(Stage)(\d)/, '$1 $2');
 
+// What kind of card it is, in the app's words. Shared with pokemonDetails.js.
+const kindOf = (card) => ({
+  supertype: SUPERTYPES[card.category] || card.category || '',
+  subtypes: card.stage ? [spaceStage(card.stage)] : [],
+  types: card.types || [],
+});
+
+// Several cards at once, for pokemonDetails.js.
+const graphql = (url, body) => tcgdex.post(url, body, { timeout: 20000 });
+
 // A full TCGdex card -> the card_cache shape the rest of the app speaks.
 function normalizeCard(card, lang) {
   const code = languages.toCode(lang);
@@ -119,9 +129,7 @@ function normalizeCard(card, lang) {
     // the UI knows it is already localized and shows it as-is.
     name,
     printed_name: name,
-    supertype: SUPERTYPES[card.category] || card.category || '',
-    subtypes: card.stage ? [spaceStage(card.stage)] : [],
-    types: card.types || [],
+    ...kindOf(card),
     rarity: card.rarity || 'Common',
     set_id: (card.set && card.set.id) || '',
     set_name: (card.set && card.set.name) || '',
@@ -710,6 +718,7 @@ async function learnEnglishName(card) {
 
 // `client` is exported for tests (stub the axios adapter), like tcgApi.tcgClient.
 module.exports = {
+  cardId, kindOf, graphql,
   searchCards, getCardById, getPrintingInLang, hydrateCard, listSets, getSetCards, fetchAndCacheSets, cacheCards, normalizeCard,
   updateCollectionPrices, learnEnglishName, providerId, idLanguage, client,
   // setIndex.listAllSets filters digital sets out of a build with these, and
