@@ -271,6 +271,14 @@ async function listAllSets(game, lang) {
 
 async function listAllSetsUncached(game, lang) {
   const code = langOf(lang);
+  // Custom cards: the sets are the ones somebody made here, all of them cached.
+  if (games.scansLocally(game)) {
+    const rows = await require('./db').all(
+      `SELECT DISTINCT set_id FROM card_cache WHERE game = ? AND language = ? AND set_id IS NOT NULL AND set_id != ''`,
+      [game, languages.toName(lang) || 'English']
+    );
+    return rows.map(r => r.set_id);
+  }
   if (game === 'mtg') {
     // Roots only — each fetch pulls the root's whole family (mtgSetFamilyQuery),
     // so listing children too would fetch them twice. A root counts when its

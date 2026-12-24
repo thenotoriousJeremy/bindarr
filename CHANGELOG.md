@@ -6,6 +6,12 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+### Added
+- **Scanning custom cards.** Build a catalog for Custom cards under People and server → Catalogs and the camera scanner recognises them from their pictures. It's built from the cards and pictures on your server, so nothing is downloaded.
+
+### Changed
+- A catalog build embeds a card's added picture (one uploaded on your server) before the provider's image, the same one the app shows.
+
 ## [2.0.1] - 2026-12-23
 
 ### Added

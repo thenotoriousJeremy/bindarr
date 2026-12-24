@@ -205,9 +205,10 @@
     "languages": ["en", "ja", "de", "fr", "es", "it", "pt", "ko", "ru", "zh-tw", "zh-cn"],
     "printings": "foil",
     "playset": 4,
-    "features": { "prices": false, "scan": false, "grading": false, "gradedPrices": false, "decks": false },
+    "features": { "prices": false, "scan": true, "grading": false, "gradedPrices": false, "decks": false },
     "deck": { "defaultFormat": "Casual", "defaultSize": 60 },
     "cardBack": "custom",
+    "scan": { "publishedIds": null, "source": "local" },
     "marketplaces": { "tcgplayer": false, "cardmarket": false, "tcgplayerSearchLine": null },
     "tcgplayerCategories": [],
     "psaBrand": null

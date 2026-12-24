@@ -136,9 +136,13 @@ async function resolveCandidate(cand, i, { game, langName, tcgApiKey }) {
       const card = parseCardRow(row);
       return { ...cand, name: card.name, set: card.set_id, number: card.number, card };
     }
+    // A custom card's picture is usually art added here (cardArt), not image_url,
+    // and its catalog was drawn from exactly those cards: any row names it.
     const row = await db.get(
-      `SELECT * FROM card_cache WHERE id = ? AND image_url IS NOT NULL AND image_url != '' LIMIT 1`,
-      [cand.cardId]
+      games.scansLocally(game)
+        ? `SELECT * FROM card_cache WHERE id = ? AND game = ? LIMIT 1`
+        : `SELECT * FROM card_cache WHERE id = ? AND image_url IS NOT NULL AND image_url != '' LIMIT 1`,
+      games.scansLocally(game) ? [cand.cardId, game] : [cand.cardId]
     );
     // A downloaded catalog (Bindarr's own release, or a ready-made one) names cards
     // this install may never have cached, which used to come back bare — and the

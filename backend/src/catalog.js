@@ -24,6 +24,7 @@
 // alone.
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { performance } = require('perf_hooks');
 const db = require('./db');
 const cardSets = require('./cardSets');
@@ -32,6 +33,7 @@ const cvScan = require('./cvScan');
 const pokemonProvider = require('./utils/pokemonProvider');
 const metrics = require('./utils/metrics');
 const games = require('./utils/games');
+const cardArt = require('./cardArt');
 // Where the models and catalogs live (CV_MODEL_DIR), and which embedding space a
 // catalog's vectors are in: both defined once, in modelAssets.
 const { MODEL_DIR, MODEL_ID } = require('./utils/modelAssets');
@@ -240,6 +242,11 @@ async function list() {
     // Always offer English even with an empty cache — that is exactly the state a
     // fresh install is in, and it is the case the build button exists for.
     if (!langs.some(l => l.language === 'English')) langs.unshift({ language: 'English', cached: 0, withArt: 0 });
+    // Cards whose only picture is art added here (every custom card, most often).
+    for (const [lang, n] of await addedArtCounts(game)) {
+      const l = langs.find(x => (x.language || 'English') === lang);
+      if (l) l.withArt += n;
+    }
     const claimed = await db.get(`SELECT SUM(total) t FROM sets WHERE game = ?`, [game]);
     for (const l of langs) {
       const lang = l.language || 'English';
@@ -358,12 +365,13 @@ async function listLanguages(game = 'pokemon') {
 //
 // Keyed by lowercased set_id, which is what the scan filter matches on.
 async function setCounts(game, lang = 'English') {
-  const rows = await db.all(
-    `SELECT id, LOWER(set_id) sid FROM card_cache
-      WHERE game = ? AND language = ? AND set_id IS NOT NULL AND set_id != ''
-        AND image_url IS NOT NULL AND image_url != ''`,
+  const added = addedArt();
+  const rows = (await db.all(
+    `SELECT id, LOWER(set_id) sid, CASE WHEN image_url IS NOT NULL AND image_url != '' THEN 1 ELSE 0 END art
+       FROM card_cache
+      WHERE game = ? AND language = ? AND set_id IS NOT NULL AND set_id != ''`,
     [game, lang]
-  );
+  )).filter(r => r.art || added.has(r.id));
   let embedded = null;
   try {
     const meta = readMeta(game, lang);
@@ -464,6 +472,8 @@ async function cachePhase(job) {
   const outcome = newOutcome();
   job.phase = 'cache';
   job.done = 0;
+  // Custom cards are all here already: there is nothing upstream to fetch.
+  if (games.scansLocally(job.game)) return outcome;
 
   // A whole-game English Magic build: one bulk file instead of ~950 searches.
   if (job.game === 'mtg' && !scoped && languages.isEnglish(job.lang) && process.env.CATALOG_SCRYFALL_BULK !== '0') {
@@ -622,6 +632,65 @@ function artKey(url) {
   return m ? m[1] : u;
 }
 
+// Art added on this install (cardArt: an upload, or art bundled in shared/), which
+// is the picture the app shows before image_url (CardImage) and so the one a
+// photo of the card should be compared with. Custom cards usually have nothing
+// else. The id list is cardArt's own cache, so this is no file probe per card.
+const addedArt = () => new Set(cardArt.listIds());
+const ADDED_ART = 'card-art:';
+
+// How many cards per language have added art and no image_url: list()'s
+// `withArt` counts image_url in SQL and would leave them out.
+async function addedArtCounts(game) {
+  const added = addedArt();
+  const counts = new Map();
+  if (!added.size) return counts;
+  for (const r of await db.all(
+    `SELECT id, language FROM card_cache WHERE game = ? AND (image_url IS NULL OR image_url = '')`, [game]
+  )) {
+    if (added.has(r.id)) counts.set(r.language || 'English', (counts.get(r.language || 'English') || 0) + 1);
+  }
+  return counts;
+}
+
+// What a card's front is embedded from: { url, src }, or null when it has no
+// picture. `url` is what the embedder loads; `src` is what the catalog records,
+// so the next build can tell whether the picture changed (artKey). Added art is
+// recorded with its file's time and size, so a replaced picture is embedded
+// again; a data: url (a picture stored in the row) by its hash rather than the
+// whole picture in the catalog's meta file.
+function artSource(row, added) {
+  if (added.has(row.id)) {
+    const file = cardArt.resolve(row.id);
+    if (file) {
+      try {
+        const st = fs.statSync(file);
+        return { url: ADDED_ART + row.id, src: `${ADDED_ART}${row.id}?${Math.round(st.mtimeMs)}-${st.size}` };
+      } catch { /* removed since it was listed: use image_url */ }
+    }
+  }
+  if (!row.image_url) return null;
+  const url = embedUrl(row);
+  if (url.startsWith('data:')) return { url, src: `data:sha256:${crypto.createHash('sha256').update(url).digest('hex')}` };
+  return { url, src: url };
+}
+
+// Loads what artSource named: added art and data: urls from here, anything else
+// downloaded.
+async function loadImage(url) {
+  if (url.startsWith(ADDED_ART)) {
+    const file = cardArt.resolve(url.slice(ADDED_ART.length));
+    if (!file) throw new Error('card art removed');
+    return fs.promises.readFile(file);
+  }
+  if (url.startsWith('data:')) {
+    const m = /^data:image\/[\w.+-]+;base64,(.+)$/s.exec(url);
+    if (!m) throw new Error('unreadable data url');
+    return Buffer.from(m[1], 'base64');
+  }
+  return fetchImage(url);
+}
+
 const imageProvider = (url) => {
   let host;
   try { host = new URL(url).hostname.toLowerCase(); } catch { return 'unknown'; }
@@ -693,7 +762,7 @@ async function fetchImage(url) {
 async function defaultEmbedder() {
   const pool = await require('./embedPool').createEmbedder(path.join(MODEL_DIR, 'milo.onnx'));
   return {
-    fetch: fetchImage,
+    fetch: loadImage,
     embed: (buf) => pool.embed(buf),
     close: () => pool.close(),
     size: pool.size,
@@ -729,21 +798,27 @@ async function embedPhase(job) {
     const bare = games.bareSetId(s);
     return [bare, `${job.game}-${bare}`];
   }) : [];
-  const rows = await db.all(
+  // Every card of the game, not only those with an image_url: a card whose only
+  // picture is added art (artSource) is embedded too.
+  const added = addedArt();
+  const rows = (await db.all(
     `SELECT id, image_url, image_url_back FROM card_cache
-      WHERE game = ? AND language = ? AND image_url IS NOT NULL AND image_url != ''
+      WHERE game = ? AND language = ?
         ${scoped ? `AND LOWER(set_id) IN (${setFilter.map(() => '?').join(',')})` : ''}
       ORDER BY id`,
     scoped ? [job.game, job.lang, ...setFilter.map(s => String(s).toLowerCase())] : [job.game, job.lang]
-  );
+  )).map(row => ({ ...row, art: artSource(row, added) })).filter(row => row.art);
   // One task per face to embed. A double-faced Magic card's back is its own row,
   // `{id}_back`, the shape the published catalog uses and cvScan already folds
   // back onto the card: only the front was embedded here, so a back photographed
   // with a locally built catalog matched nothing.
   const tasks = [];
   for (const row of rows) {
-    tasks.push({ id: row.id, url: embedUrl(row) });
-    if (row.image_url_back) tasks.push({ id: `${row.id}_back`, url: embedUrl({ ...row, image_url: row.image_url_back }) });
+    tasks.push({ id: row.id, ...row.art });
+    if (row.image_url_back) {
+      const back = embedUrl({ ...row, image_url: row.image_url_back });
+      tasks.push({ id: `${row.id}_back`, url: back, src: back });
+    }
   }
   job.phase = 'embed';
   job.total = tasks.length;
@@ -760,8 +835,8 @@ async function embedPhase(job) {
   let built = 0, reused = 0, failed = 0;
   const queue = [];
   for (const task of tasks) {
-    if (prev && prev.vecs.has(task.id) && artKey(prev.srcs.get(task.id)) === artKey(task.url)) {
-      ids.push(task.id); vecs.push(prev.vecs.get(task.id)); srcs[task.id] = task.url;
+    if (prev && prev.vecs.has(task.id) && artKey(prev.srcs.get(task.id)) === artKey(task.src)) {
+      ids.push(task.id); vecs.push(prev.vecs.get(task.id)); srcs[task.id] = task.src;
       reused++; job.done++;
     } else {
       queue.push(task);
@@ -799,7 +874,7 @@ async function embedPhase(job) {
       else {
         ids.push(settled.task.id);
         vecs.push(settled.vec);
-        srcs[settled.task.id] = settled.task.url;
+        srcs[settled.task.id] = settled.task.src;
         built++;
       }
       job.done++;
@@ -955,6 +1030,7 @@ async function setSignatures(game, lang) {
   const meta = readMeta(game, lang);
   const inCatalog = new Set((meta ? meta.ids : []).map(id => String(id).replace(/_back$/, '')));
   const per = new Map();   // bare set id -> { cached, art, embedded, claimed }
+  const added = addedArt();
   for (const r of await db.all(
     `SELECT id, LOWER(set_id) sid, CASE WHEN image_url IS NOT NULL AND image_url != '' THEN 1 ELSE 0 END art
        FROM card_cache WHERE game = ? AND language = ? AND set_id IS NOT NULL AND set_id != ''`, [game, lang]
@@ -962,7 +1038,7 @@ async function setSignatures(game, lang) {
     const sid = games.bareSetId(r.sid);
     const e = per.get(sid) || { cached: 0, art: 0, embedded: 0, claimed: null };
     e.cached++;
-    if (r.art) { e.art++; if (inCatalog.has(r.id)) e.embedded++; }
+    if (r.art || added.has(r.id)) { e.art++; if (inCatalog.has(r.id)) e.embedded++; }
     per.set(sid, e);
   }
   if (languages.isEnglish(lang)) {
