@@ -4,7 +4,8 @@ import GameChips from '../GameChips';
 import UnpublishedSetsNotice from '../UnpublishedSetsNotice';
 import { gameLabel } from '../../utils/games';
 import { getLanguagesForGame } from '../../utils/languages';
-import { SET_SORTS, collecting, setsShown } from '../../utils/setList';
+import { SET_SORTS, collecting, picturesOf, setsShown } from '../../utils/setList';
+import { useCardArtIndex } from '../../utils/cardArt';
 import { formatCount } from '../../utils/translate';
 import { useApi } from '../../utils/useApi';
 import { useMissingValue } from '../../utils/useMissingValue';
@@ -26,10 +27,11 @@ const MORE = 120;
 function Collecting({ set, onOpen }) {
   const { t } = useT();
   const about = useMissingValue()(set);
+  const pictures = picturesOf(set, useCardArtIndex());
   return (
     <li className="glass-panel sets-big">
       <button type="button" className="sets-fan" onClick={() => onOpen(set)} aria-label={set.name}>
-        {set.pictures.map(src => <img key={src} src={src} alt="" loading="lazy" />)}
+        {pictures.map(src => <img key={src} src={src} alt="" loading="lazy" />)}
       </button>
       <h3>
         <button type="button" onClick={() => onOpen(set)}>{set.name}</button>
@@ -54,6 +56,7 @@ export default function SetsOverview({ active, game, onGame, statsTrigger, onOpe
   const [startedOnly, setStartedOnly] = useState(false);
   const [most, setMost] = useState(FIRST);
   const { sets, pending, error, refetch } = useSetList(game, lang, { active });
+  const art = useCardArtIndex();
   const started = useApi(`/api/set-completion/started?game=${game}`, null, { deps: [useShownTrigger(statsTrigger, active)] });
   const mine = started.data?.sets?.[0]?.game === game || !started.data?.sets?.length ? started.data?.sets || [] : [];
 
@@ -99,7 +102,7 @@ export default function SetsOverview({ active, game, onGame, statsTrigger, onOpe
         {list.slice(0, most).map(set => (
           <li key={`${set.id}|${set.lang || ''}`}>
             <button type="button" className="glass-panel" onClick={() => onOpen({ ...set, lang: set.lang || lang })}>
-              {set.pictures?.length ? <span className="sets-picture"><img src={set.pictures[0]} alt="" loading="lazy" /></span> : <SetSymbol set={set} />}
+              {picturesOf(set, art).length ? <span className="sets-picture"><img src={picturesOf(set, art)[0]} alt="" loading="lazy" /></span> : <SetSymbol set={set} />}
               <span>
                 <b>{set.name}</b>
                 <small>{set.owned > 0 && set.total > 0 ? t('home.ofSet', { owned: formatCount(set.owned), total: formatCount(set.total) }) : [set.total > 0 && t('cards.nCards', { count: set.total }), !set.total && set.year].filter(Boolean).join(', ')}</small>

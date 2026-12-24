@@ -175,16 +175,28 @@ router.get('/started', route('Failed to list your sets', async (req, res) => {
     [req.user.id, ...asked]
   );
   const pictures = new Map();
+  // Cards with no image_url, whose picture may be art added on this install
+  // (cardArt: every custom card, usually). Which of them have some is the
+  // client's to know (its art index), so it gets their ids, a few spare.
+  const artless = new Map();
   for (const row of rows) {
-    if (!row.image_url) continue;
     const key = `${row.game}|${row.set_id}`;
+    if (!row.image_url) {
+      const ids = artless.get(key) || artless.set(key, []).get(key);
+      if (ids.length < PICTURES * 4 && !ids.includes(row.card_id)) ids.push(row.card_id);
+      continue;
+    }
     const shown = pictures.get(key) || pictures.set(key, []).get(key);
     if (shown.length < PICTURES && !shown.includes(row.image_url)) shown.push(row.image_url);
   }
   const sets = (await setCompletionProgress(rows))
     .filter(set => setListing.supports(set.game))
     .sort((a, b) => b.percent - a.percent)
-    .map(set => ({ ...set, pictures: pictures.get(`${set.game}|${set.setId}`) || [] }));
+    .map(set => ({
+      ...set,
+      pictures: pictures.get(`${set.game}|${set.setId}`) || [],
+      artless: (pictures.get(`${set.game}|${set.setId}`) || []).length < PICTURES ? artless.get(`${set.game}|${set.setId}`) || [] : [],
+    }));
   for (const set of sets.filter(s => s.ownedUnique < s.totalCards).slice(0, COLLECTING)) {
     const key = setListing.listingKey(set.game, set.setId, set.lang);
     const stored = await db.get(`SELECT card_ids FROM set_listings WHERE game = ? AND language = ? AND set_id = ?`, [set.game, key.lang, key.setId]);
