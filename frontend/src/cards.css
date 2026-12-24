@@ -721,8 +721,10 @@
   display: block;
 }
 
+/* As wide as what is chosen, so the buttons at the end of the row have room. */
 .list-table select.list-field {
   max-width: 13rem;
+  field-sizing: content;
 }
 
 .list-table td.cards-num span:not(.list-most) {

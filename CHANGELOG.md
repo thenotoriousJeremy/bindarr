@@ -6,6 +6,8 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-24
+
 ### Added
 - **Buy a list's missing cards on TCGplayer in every game.** Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited and Gundam lists have the button now too.
 - **Search eBay for a card**, from its menu or the new cart next to each card on a list. On a list, the search stops at your max price.

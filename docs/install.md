@@ -60,7 +60,7 @@ On the self-signed port the app runs without its offline mode (the service worke
 | Tag | Points at |
 | --- | --- |
 | `latest` | The newest release. |
-| `2.0`, `2.0.1` | A specific release. |
+| `2.0`, `2.0.2` | A specific release. |
 | `edge` | The newest `main` commit, including unreleased work. |
 | `sha-<short>` | One exact commit. |
 

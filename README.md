@@ -18,7 +18,7 @@ Scan cards with your phone, track prices, know which binder pocket each card is 
 
 ---
 
-![Bindarr on three phones: a binder page holding cards from nine games, the collection grid with prices, and the dashboard's value chart](docs/images/hero.png)
+![Bindarr, a self-hosted collection manager for trading cards. Three phones in front of a binder: a Lorcana collection's value over a year, a binder page with cards from nine games, and the camera scanning a Charizard](docs/images/hero.jpg)
 
 The [demo](https://thenotoriousjeremy.github.io/bindarr/) runs the real app on sample data. Edits aren't saved and scanning is off.
 
