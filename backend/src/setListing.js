@@ -108,7 +108,7 @@ async function listTcgdex(setId, code) {
   // stale, which makes the add route hydrate a card before it is kept.
   await cacheNew(cards, rows => tcgdexApi.cacheCards(rows, { incomplete: true }));
   // Their rarity and type, for the set's filters. The list is worth showing without.
-  await require('./pokemonDetails').fillSet(set.id, code)
+  await require('./pokemonDetails').fillSet(set.id, code, set.name)
     .catch(e => console.warn(`Set listing: no card details for ${set.id}: ${e.message}`));
   const asset = (u) => (u ? (/\.(png|webp|jpg)$/i.test(u) ? u : `${u}.png`) : '');
   return {

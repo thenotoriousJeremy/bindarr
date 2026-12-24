@@ -12,6 +12,7 @@ release also carries fuller notes on its
 
 ### Fixed
 - **Pokémon cards you don't own have their rarity and type**, also the Japanese ones and the ones only TCGplayer lists. Many had only a name and a number until you added them, so filters missed them. TCGplayer doesn't give the type of its Japanese cards.
+- **A card whose rarity isn't known no longer turns into a Common** when you add it. **None** means no rarity is printed on the card.
 
 ## [2.0.2] - 2026-12-24
 

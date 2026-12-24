@@ -130,7 +130,9 @@ function normalizeCard(card, lang) {
     name,
     printed_name: name,
     ...kindOf(card),
-    rarity: card.rarity || 'Common',
+    // A set list's card says Common until it is known (utils/cardBrief.js). One that came
+    // whole and has no rarity is not a Common.
+    rarity: card.rarity || (card.category ? null : 'Common'),
     set_id: (card.set && card.set.id) || '',
     set_name: (card.set && card.set.name) || '',
     number: card.localId != null ? String(card.localId) : '',
