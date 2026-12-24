@@ -34,7 +34,7 @@ function Values({ filter, view, set }) {
       {shown.map(o => (
         <Tick key={o.value} checked={isOn(o)} n={o.n} onChange={(on) => set({ [filter.key]: on ? [...picked, o.value] : picked.filter(v => String(v) !== String(o.value)) })}>{o.label}</Tick>
       ))}
-      {rest > 0 && <button type="button" className="finder-link" onClick={() => setAll(true)}>{t('filters.more', { count: formatCount(rest) })}</button>}
+      {rest > 0 && <button type="button" className="finder-link" onClick={() => setAll(true)}>{t('common.nMore', { count: formatCount(rest) })}</button>}
     </>
   );
 }
@@ -188,13 +188,13 @@ export default function FilterList({ view, set, clear, rows, places, tags, game,
     </section>
   );
   const done = <button type="button" className="btn btn-primary" onClick={onClose}>{t('cards.showN', { count })}</button>;
-  const wipe = on > 0 && <button type="button" className="finder-link" onClick={clear}>{t('collection.clearFilters')}</button>;
+  const wipe = on > 0 && <button type="button" className="finder-link" onClick={clear}>{t('common.clearFilters')}</button>;
 
   if (phone) {
     return (
-      <Modal onClose={onClose} label={t('cards.filter')} overlayClassName="modal-overlay modal-overlay--sheet" className="add-sheet find-sheet filter-sheet">
+      <Modal onClose={onClose} label={t('find.filter')} overlayClassName="modal-overlay modal-overlay--sheet" className="add-sheet find-sheet filter-sheet">
         <div className="add-sheet-head">
-          <div><h2>{t('cards.filter')}</h2>{about && <p>{about}</p>}</div>
+          <div><h2>{t('find.filter')}</h2>{about && <p>{about}</p>}</div>
           {wipe}
           <button type="button" className="finder-tool" onClick={onClose} aria-label={t('common.close')}><X size={20} aria-hidden="true" /></button>
         </div>
@@ -218,7 +218,7 @@ export default function FilterList({ view, set, clear, rows, places, tags, game,
     );
   }
   return (
-    <div className="filter-at"><section ref={box} className="glass-panel filter-panel" aria-label={t('cards.filter')}>
+    <div className="filter-at"><section ref={box} className="glass-panel filter-panel" aria-label={t('find.filter')}>
       {search}
       {typed.trim() ? found : <div className="filter-panes"><nav className="filter-names" aria-label={t('filters.all')}>{names}</nav>{setting}</div>}
       <div className="filter-foot">{wipe || <span />}{done}</div>

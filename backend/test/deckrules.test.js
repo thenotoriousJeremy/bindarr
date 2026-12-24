@@ -429,7 +429,7 @@ async function testEnforcement() {
   await put(edh, SOL_RING.id, 1);
   const second = await check(edh, SOL_RING.id, 2);
   assert.strictEqual(second.ok, false, 'a second Sol Ring is refused in Commander');
-  assert.match(second.error, /more than 1 copy of Sol Ring/);
+  assert.match(second.error, /up to 1 copy of Sol Ring/);
   assert.strictEqual((await check(edh, ringC21.id, 1)).ok, false, 'another printing of it counts by name');
   assert.strictEqual((await check(edh, FOREST.id, 40)).ok, true, 'forty Forests in Commander');
   assert.strictEqual((await check(edh, BREEDING_POOL.id, 2)).ok, false, 'Breeding Pool is no basic: singleton');
@@ -467,7 +467,7 @@ async function testEnforcement() {
   await own(userId, BREEDING_POOL.id, 2);
   const limited = await sideCheck(burn, BREEDING_POOL.id, 2);
   assert.strictEqual(limited.ok, false, 'six owned, but the deck and sideboard share the limit of four');
-  assert.match(limited.error, /more than 4 copies of Breeding Pool/);
+  assert.match(limited.error, /up to 4 copies of Breeding Pool/);
   await put(burn, BREEDING_POOL.id, 1, 'side');
   assert.strictEqual((await check(burn, BREEDING_POOL.id, 4)).ok, false, 'the deck sees the sideboard\'s copy too');
   assert.strictEqual((await check(burn, BREEDING_POOL.id, 3)).ok, true, 'setting the same count is no addition');

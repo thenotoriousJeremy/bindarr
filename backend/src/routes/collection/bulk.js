@@ -49,22 +49,22 @@ async function addCardsToDeck(deck, ids, userId) {
 
 function deckAnswer({ added, rejected }) {
   const message = rejected.length
-    ? (added ? `Added ${added} card(s). ${rejected[0]}` : rejected[0])
-    : `Added ${added} card(s) to deck`;
+    ? (added ? `${added} added. ${rejected[0]}` : rejected[0])
+    : `${added} added to the deck`;
   return { message, affected: added, rejected: rejected.length };
 }
 
 async function addToDeck(ids, value, user) {
   const deckId = parseInt(value, 10);
-  if (!deckId) throw new Refusal(400, 'Invalid deck_id');
+  if (!deckId) throw new Refusal(400, "Couldn't find that deck");
   const deck = await db.get(`SELECT id, checked_out FROM decks WHERE id = ? AND user_id = ?`, [deckId, user.id]);
-  if (!deck) throw new Refusal(404, 'Deck not found');
+  if (!deck) throw new Refusal(404, "Couldn't find that deck");
   return deckAnswer(await db.withTransaction(() => addCardsToDeck(deck, ids, user.id)));
 }
 
 async function trash(ids, value, user) {
   const { batchId, trashed } = await trashEntries(ids, user.id);
-  return { message: `Deleted ${trashed} card(s)`, affected: trashed, trash_batch: batchId };
+  return { message: `${trashed} deleted`, affected: trashed, trash_batch: batchId };
 }
 
 // The actions that only set fields: done by the edit engine (./edit.js), so they
@@ -78,7 +78,7 @@ function fieldAction(verb, changesFor) {
     // copy that already had the value is one of them.
     const applied = Math.max(0, result.matched - skipped);
     return {
-      message: `${verb} ${applied} card(s)${skipped ? `; ${skipped} skipped` : ''}`,
+      message: `${verb} ${applied}${skipped ? `, skipped ${skipped}` : ''}`,
       affected: applied,
       changed: result.affected,
       skipped: result.skipped,
@@ -106,12 +106,12 @@ async function listType(ids, value, user) {
   if (value === 'wishlist') {
     const { cards, trashed, batchId } = await moveCopiesToWishlist(ids, user.id);
     return {
-      message: `Put ${cards} card(s) on your wishlist; ${trashed} cop${trashed === 1 ? 'y' : 'ies'} moved to the trash`,
+      message: `${cards} added to your wishlist, ${trashed} moved to the trash`,
       affected: trashed, wishlisted: cards, trash_batch: batchId,
     };
   }
   const changes = await db.withTransaction(() => updateOwned('list_type = ?', [value], ids, user.id));
-  return { message: `Moved ${changes} card(s) to ${value}`, affected: changes };
+  return { message: `${changes} moved to ${value}`, affected: changes };
 }
 
 // Distribute a total price paid (a pack/deck) across the selected entries,
@@ -128,7 +128,7 @@ async function purchaseSplit(ids, value, user) {
      WHERE c.id IN (%IDS%) AND c.user_id = ?`,
     ids, user.id
   );
-  if (rows.length === 0) throw new Refusal(400, 'No valid entries');
+  if (rows.length === 0) throw new Refusal(400, "Those cards aren't in your collection anymore");
   const weighted = method === 'weighted' && rows.reduce((s, r) => s + (r.price || 0), 0) > 0;
   const shares = splitPrice(rows.map(r => r.price || 0), total, method);
   const historyBatch = newBatchId();
@@ -138,7 +138,7 @@ async function purchaseSplit(ids, value, user) {
       entry_id: r.id, card_id: r.card_id, event: 'edited', changes: diff(r, { purchase_price: shares[i] }),
     })).filter(e => Object.keys(e.changes).length), { batchId: historyBatch });
   });
-  return { message: `Split $${total.toFixed(2)} across ${rows.length} card(s) (${weighted ? 'by value' : 'evenly'})`, affected: rows.length, history_batch: historyBatch };
+  return { message: `$${total.toFixed(2)} split across ${rows.length} (${weighted ? 'by value' : 'evenly'})`, affected: rows.length, history_batch: historyBatch };
 }
 
 const ACTIONS = {
@@ -163,7 +163,7 @@ function readRequest({ entry_ids = [], action, value }) {
   if (!Array.isArray(entry_ids) || entry_ids.length === 0) throw new Refusal(400, 'entry_ids is required');
   if (!BULK_ACTIONS.includes(action)) throw new Refusal(400, 'Invalid action');
   const ids = [...new Set(entry_ids.map(n => parseInt(n, 10)).filter(Number.isInteger))];
-  if (ids.length === 0) throw new Refusal(400, 'No valid entry_ids');
+  if (ids.length === 0) throw new Refusal(400, "Those cards aren't in your collection anymore");
   return { run: ACTIONS[action], ids, value };
 }
 

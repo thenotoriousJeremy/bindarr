@@ -139,7 +139,7 @@ const CHARIZARD = {
   // two need different words, so the status must distinguish them.
   await assert.rejects(
     () => psaApi.lookupCert('99999999', ''),
-    (e) => e.status === 400 && /token/i.test(e.message),
+    (e) => e.status === 400 && /key/i.test(e.message),
     'uncached + no token must say the token is missing'
   );
   // Each of them has a code, which is what the page translates.

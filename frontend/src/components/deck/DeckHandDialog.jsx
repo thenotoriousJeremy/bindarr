@@ -47,7 +47,7 @@ export default function DeckHandDialog({ deck, game, onClose, onPreview }) {
       {game === 'mtg' && start.length > 0 && (
         <p className="home-note">
           {t('deck.landsSpells', { lands: inHand, spells: start.length - inHand })}
-          {usual && ` ${t('deck.commonSplit')}`}
+          {usual && ` · ${t('deck.commonSplit')}`}
         </p>
       )}
       <ul className="deck-hand">

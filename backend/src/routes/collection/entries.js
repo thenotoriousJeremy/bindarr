@@ -342,7 +342,7 @@ function readPagingInt(value, fallback) {
   return Number.isInteger(n) && n >= 0 ? n : null;
 }
 
-const listCollection = route('Failed to fetch collection', async (req, res) => {
+const listCollection = route("Couldn't load your collection", async (req, res) => {
   const listType = req.query.list_type || 'collection';
   const isTrade = req.query.is_trade;
   const compId = req.query.compartment_id;
@@ -436,7 +436,7 @@ const listCollection = route('Failed to fetch collection', async (req, res) => {
 // Express's :id(\\d+), because the on-device router (embedded/router.js) has no
 // inline patterns: anything not a number is passed on to whichever route owns
 // that /collection/<word>.
-const getEntry = route('Failed to fetch collection entry', async (req, res, next) => {
+const getEntry = route("Couldn't load the card", async (req, res, next) => {
   if (!/^\d+$/.test(req.params.id)) return next();
   const row = await db.get(`
     SELECT ${COLLECTION_FULL_COLUMNS}
@@ -448,7 +448,7 @@ const getEntry = route('Failed to fetch collection entry', async (req, res, next
     ${COLLECTION_TRADE_JOINS}
     WHERE c.id = ? AND c.user_id = ?
   `, [req.params.id, req.user.id]);
-  if (!row) return res.status(404).json({ error: 'Collection entry not found' });
+  if (!row) return res.status(404).json({ error: "That card isn't in your collection anymore" });
   const alloc = await checkedOutAllocation(req.user.id);
   res.json(formatCollectionRows([row], alloc, false, valuationOf(req.user))[0]);
 });
@@ -457,7 +457,7 @@ const getEntry = route('Failed to fetch collection entry', async (req, res, next
 // stack reads all of its copies at once to show what they are (finish, condition,
 // container, price paid...) and edit some of them. Other users' ids are dropped.
 const LOOKUP_MAX = 2000;
-const lookupEntries = route('Failed to fetch collection entries', async (req, res) => {
+const lookupEntries = route("Couldn't load the cards", async (req, res) => {
   const raw = req.body && req.body.entry_ids;
   if (!Array.isArray(raw) || raw.length === 0) return res.status(400).json({ error: 'entry_ids is required' });
   if (raw.length > LOOKUP_MAX) return res.status(400).json({ error: `Look up at most ${LOOKUP_MAX} entries at once` });
@@ -489,17 +489,17 @@ const lookupEntries = route('Failed to fetch collection entries', async (req, re
 // shared/gradedPriceProviders.mjs), each on the owner's own key. PokemonPriceTracker
 // prices slabs only; PokeInvest also prices an ungraded copy from what copies in
 // its condition sold for.
-const fetchMarketValue = route('Failed to fetch graded price', async (req, res) => {
+const fetchMarketValue = route("Couldn't load the graded price", async (req, res) => {
   const entry = await db.get(`
     SELECT c.id, c.grade, c.grader, c.condition, cc.name, cc.set_name, cc.number, cc.game, cc.tcgplayer_product_id,
            cc.price_currency
     FROM collection c JOIN card_cache cc ON cc.id = c.card_id
     WHERE c.id = ? AND c.user_id = ?`, [req.params.id, req.user.id]);
-  if (!entry) return res.status(404).json({ error: 'Collection entry not found', code: 'entry_not_found' });
+  if (!entry) return res.status(404).json({ error: "That card isn't in your collection anymore", code: 'entry_not_found' });
   const provider = readGradedPriceProvider(req.user.graded_price_provider);
   const graded = !!entry.grader && entry.grader !== 'Raw';
   if (!graded && !GRADED_PRICE_PROVIDERS[provider].pricesRaw) {
-    return res.status(400).json({ error: 'This copy is not graded. Graded prices apply to slabs only.' });
+    return res.status(400).json({ error: "This copy isn't graded, so it has no graded price" });
   }
   // market_value is read in the card's own currency, so a USD sale price is
   // converted to it here (a 409 when there is no exchange rate yet).
@@ -544,18 +544,18 @@ const fetchMarketValue = route('Failed to fetch graded price', async (req, res) 
 // Into the trash, so it can be undone (utils/collectionTrash.js). ?trash=0 skips
 // the trash, for a client undoing its own add: that copy never existed as far as
 // the user is concerned, and listing it in the trash would only be noise.
-const deleteEntry = route({ error: 'Failed to remove card', code: 'delete_failed' }, async (req, res) => {
+const deleteEntry = route({ error: "Couldn't delete the card", code: 'delete_failed' }, async (req, res) => {
   const { id } = req.params;
   if (req.query.trash === '0') {
     const result = await db.run(`DELETE FROM collection WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-    if (result.changes === 0) return res.status(404).json({ error: 'Collection entry not found', code: 'entry_not_found' });
-    return res.json({ message: 'Card removed from collection' });
+    if (result.changes === 0) return res.status(404).json({ error: "That card isn't in your collection anymore", code: 'entry_not_found' });
+    return res.json({ message: 'Card deleted' });
   }
   const { batchId, trashed } = await trashEntries([id], req.user.id);
   if (trashed === 0) {
-    return res.status(404).json({ error: 'Collection entry not found', code: 'entry_not_found' });
+    return res.status(404).json({ error: "That card isn't in your collection anymore", code: 'entry_not_found' });
   }
-  res.json({ message: 'Card removed from collection', trash_batch: batchId });
+  res.json({ message: 'Card deleted', trash_batch: batchId });
 });
 
 function register(router) {

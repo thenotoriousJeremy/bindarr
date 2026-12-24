@@ -53,7 +53,7 @@ function SealedPage({ active = true, statsTrigger, showToast, onUpdate, onPropos
           opening={opening} onAdd={() => setForm({})} onOpen={(p) => setTabParam('sealed', p.id)} onChanged={changed} showToast={showToast} />
       )}
       {form && (
-        <Modal onClose={close} label={t(form.id ? 'sealed.change' : 'sealed.addProduct')} closeOnBackdrop={false} className="add-sheet sealed-sheet">
+        <Modal onClose={close} label={t(form.id ? 'common.edit' : 'sealed.addProduct')} closeOnBackdrop={false} className="add-sheet sealed-sheet">
           <SealedPurchaseForm initial={form.id ? form : undefined} showToast={showToast} onCancel={close} onSaved={() => { close(); changed(); }} />
         </Modal>
       )}

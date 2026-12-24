@@ -424,7 +424,7 @@
 
 .finder-printings-head select,
 .find-sort select {
-  max-width: 11rem;
+  max-width: 13rem;
   height: 34px;
   padding: 0 0.5rem;
   border: 1px solid var(--border-glass-hover);

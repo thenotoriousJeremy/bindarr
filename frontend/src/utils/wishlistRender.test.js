@@ -32,7 +32,7 @@ test('the card panel has no wishlist-copy state: no badge, no "Obtained", the lo
   const html = render(CardPanel, { card: { ...OLD_WISHLIST_ROW, copies: [OLD_WISHLIST_ROW] }, onClose: noop, showToast: noop, onViewStorage: noop });
   assert.doesNotMatch(html, /Wishlist Item/i);
   assert.doesNotMatch(html, />Obtained</);
-  assert.match(html, /Not put away/, 'where the copy is, like any other copy');
+  assert.match(html, /Unsorted/, 'where the copy is, like any other copy');
 });
 
 test('the wishlist and a list both start on their own read, and the hint names the heart', async () => {
@@ -44,5 +44,5 @@ test('the wishlist and a list both start on their own read, and the hint names t
   assert.match(page, /class="spinner"/);
   const { default: ListPage, WishlistStartHint } = await load('/src/components/cards/ListPage.jsx');
   assert.match(render(ListPage, { listId: 3, showToast: noop }), /class="spinner"/);
-  assert.match(render(WishlistStartHint, {}), /Press the heart on any card/);
+  assert.match(render(WishlistStartHint, {}), /Tap the heart on any card/);
 });

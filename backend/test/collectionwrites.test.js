@@ -130,7 +130,7 @@ async function refusedMovesStayPut() {
   assert.deepStrictEqual(await where(pika), before, 'a card the container refuses stays where it was');
   assert.strictEqual((await where(shock)).location_id, mtgOnly, 'the card it accepts moves');
   assert.strictEqual(res.body.affected, 1, 'only the moved card counts as moved');
-  assert.match(res.body.message, /1 did not match the container's rules/);
+  assert.match(res.body.message, /1 aren't allowed there/);
   console.log('PASS: a bulk move leaves refused cards in place and reports them');
 }
 
@@ -306,7 +306,7 @@ async function clientSafeErrors() {
   try {
     const res = await api('POST', `/collection/${slab}/market-value/fetch`);
     assert.strictEqual(res.status, 500);
-    assert.strictEqual(res.body.error, 'Failed to fetch graded price');
+    assert.strictEqual(res.body.error, "Couldn't load the graded price");
     assert.ok(!JSON.stringify(res.body).includes('SQLITE'), 'the database error stays in the log');
   } finally {
     gradedPrices.fetchGradedPrice = real;

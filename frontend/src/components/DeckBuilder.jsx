@@ -159,9 +159,9 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   const saveDeck = async (changes) => {
     if (!activeDeck) return;
     try {
-      const { data } = await sendJson(`/api/decks/${activeDeck.id}`, 'PUT', { ...properties(activeDeck), ...changes });
+      await sendJson(`/api/decks/${activeDeck.id}`, 'PUT', { ...properties(activeDeck), ...changes });
       setDialog(null);
-      showToast(data.message);
+      showToast(t('common.saved'));
       // The answer to what counts as owned can change with any of it.
       await loadDeckDetails(activeDeck.id);
       fetchDecks({ quiet: true });
@@ -196,7 +196,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     await saveCard('', 'POST', {
       card_id: card.id, quantity: existing ? existing.quantity + 1 : 1, board: at, ...(unowned ? { allow_missing: true } : {}),
     }, {
-      done: t(at === 'side' ? 'deck.addedCardSide' : 'deck.addedCard', { name: displayName(card) }),
+      done: t(at === 'side' ? 'deck.addedCardSide' : 'sets.addedOne', { name: displayName(card) }),
       failed: 'inspector.errAddDeck',
     });
   };
@@ -225,7 +225,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
     const to = from === 'side' ? 'main' : 'side';
     await saveCard(`/${encodeURIComponent(card.id)}/move`, 'POST', { from, to, quantity: 1 }, {
       done: t(to === 'side' ? 'deck.movedToSideboard' : 'deck.movedToMain', { name: displayName(card) }),
-      failed: 'deck.errMove',
+      failed: 'loc.errMove',
     });
   };
 
@@ -238,7 +238,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
       showToast(t('deck.cardRemoved'), undoToast(undo, { showToast, t, onDone: () => loadDeckDetails(deckId) }));
       loadDeckDetails(deckId);
     } catch (err) {
-      showToast(failureText(t, err, 'loc.errRemoveCard'), { error: true });
+      showToast(failureText(t, err, 'addFlow.errRemove'), { error: true });
     }
   };
 
@@ -306,7 +306,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   // The game the active deck is built for (legacy decks default to Pokémon).
   const deckGame = activeDeck?.game || 'pokemon';
   const shown = activeDeck && String(activeDeck.id) === deckParam ? activeDeck : null;
-  useAdoptGame(active, shown ? deckGame : null, 'deck');
+  useAdoptGame(active, shown ? deckGame : null);
   // The rules its format holds it to, the same table the server enforces.
   const deckRules = rulesFor(deckGame, activeDeck?.format);
   // Judged off the deck's own copy of the card when it has one: a search result
@@ -382,7 +382,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
           <button type="button" className="btn btn-secondary btn-icon-only" onClick={() => setPreviewCard(null)} aria-label={t('common.close')}><X size={16} /></button>
           <CardImage card={previewCard} />
           <h4>{displayName(previewCard)}</h4>
-          <p>{previewCard.set_name} • #{previewCard.number} ({previewCard.rarity || 'Common'})</p>
+          <p>{[previewCard.set_name, previewCard.number && `#${previewCard.number}`, previewCard.rarity].filter(Boolean).join(' · ')}</p>
         </Modal>
       )}
     </div>

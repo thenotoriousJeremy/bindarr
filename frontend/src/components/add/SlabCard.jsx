@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react';
 import CardImage from '../CardImage';
 import Price from '../Price';
 import { GRADES, printingLabel } from '../../utils/cardOptions';
-import { displayName, getLanguagesForGame, setReference } from '../../utils/languages';
+import { displayName, getLanguagesForGame, langLabel, setReference } from '../../utils/languages';
 import { finishPrice, finishesOf, usualFinish } from '../../utils/addFlow';
 import { gradeWords, labelFinish, labelText, slabName } from '../../utils/slab';
 import { fillParts, formatCount } from '../../utils/translate';
@@ -70,12 +70,12 @@ export default function SlabCard({ card, cert, grader, number, language: start, 
       <form className="slab-form" onSubmit={add}>
         <div>
           <h3>{displayName(shown)}</h3>
-          <p className="slab-from">{[shown.set_name, shown.number && `#${shown.number}`, printingLabel(t, finish, card.game)].filter(Boolean).join(', ')}</p>
+          <p className="slab-from">{[shown.set_name, shown.number && `#${shown.number}`, printingLabel(t, finish, card.game)].filter(Boolean).join(' · ')}</p>
           {!held && <button type="button" className="finder-link" onClick={onWrong}>{t('scan.notThisOne')}</button>}
         </div>
         {cert && (
           <div>
-            <p><b>{[slabName(grader, grade), words].filter(Boolean).join(', ')}</b></p>
+            <p><b>{[slabName(grader, grade), words].filter(Boolean).join(' · ')}</b></p>
             <p className="slab-says">{labelText(cert)}</p>
             {cert.population > 0 && grade !== '' && (
               <p className="slab-says">{t(cert.population_higher > 0 ? 'slab.population' : 'slab.populationTop', { count: cert.population, higher: formatCount(cert.population_higher || 0) })}</p>
@@ -105,18 +105,18 @@ export default function SlabCard({ card, cert, grader, number, language: start, 
             <label className="add-field">
               <span>{t('card.language')}</span>
               <select className="select-control" value={language} onChange={(e) => changeLanguage(e.target.value)}>
-                {languages.map(l => <option key={l.code} value={l.name}>{l.name}</option>)}
+                {languages.map(l => <option key={l.code} value={l.name}>{langLabel(l.code)}</option>)}
               </select>
             </label>
           )}
           <label className="add-field">
-            <span>{t('slab.paid')}</span>
+            <span>{t('card.purchasePrice')}</span>
             <input className="input-control" type="number" inputMode="decimal" min="0" step="0.01" value={paid} onChange={(e) => setPaid(e.target.value)} placeholder={today ? t('addFlow.paidDefault') : '0.00'} />
           </label>
           <label className="add-field">
-            <span>{t('slab.where')}</span>
+            <span>{t('add.where')}</span>
             <select className="select-control" value={box ? box.id : ''} onChange={(e) => onBox(e.target.value)}>
-              <option value="">{t('finder.place.none')}</option>
+              <option value="">{t('cards.unsorted')}</option>
               {boxes.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
           </label>
@@ -124,7 +124,7 @@ export default function SlabCard({ card, cert, grader, number, language: start, 
         {problem && <p className="finder-note finder-note--bad" role="alert">{problem}</p>}
         {!held && (
           <button type="submit" className="btn btn-primary" disabled={busy || disabled}>
-            {busy ? <span className="spinner finder-spinner" /> : <Plus size={18} aria-hidden="true" />} {t('slab.addIt')}
+            {busy ? <span className="spinner finder-spinner" /> : <Plus size={18} aria-hidden="true" />} {t('common.add')}
           </button>
         )}
       </form>

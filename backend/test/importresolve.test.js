@@ -100,7 +100,7 @@ async function main() {
   assert.strictEqual(res.statusCode, 200, JSON.stringify(res.body));
   assert.strictEqual(res.body.count, 2, 'both Sprigatito copies are imported');
   assert.deepStrictEqual(res.body.unresolved.map(r => r.name), ["Iono's Voltorb", 'Parasect']);
-  assert.match(res.body.message, /2 rows could not be matched/);
+  assert.match(res.body.message, /2 rows didn't match a card/);
 
   const rows = await db.all(`
     SELECT c.card_id, cc.set_id, cc.number, cc.image_url

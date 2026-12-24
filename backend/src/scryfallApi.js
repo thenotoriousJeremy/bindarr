@@ -164,7 +164,7 @@ function normalizeCard(raw, lang) {
   const colors = raw.colors || face.colors || [];
   // The preferred currency first, then the other — and never a mix of the two in
   // one row. USD (TCGplayer) is preferred unless an admin chose Cardmarket in
-  // Instance Settings (#93), in which case this is the exact mirror image: EUR
+  // Server settings (#93), in which case this is the exact mirror image: EUR
   // first, USD only for a printing Cardmarket has no quote for.
   //
   // Scryfall quotes `usd` from TCGplayer and `eur` from Cardmarket, and which one it

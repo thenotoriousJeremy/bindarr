@@ -12,7 +12,10 @@ steps below once.
 
 **My Apps → Bindarr → TestFlight → Test Information → Beta App Review Information**
 
-- **Sign-in required**: off. The demo has no sign-in.
+- **Sign-in required**: off for the demo alone. To let the reviewer into a server too, turn it on
+  and enter the user name and password of an account made for them, on a server they can reach.
+  Turn Friends off for that account, or its page lists the server's other members, and
+  delete the account after the review. Add the paragraph under [A server to sign in to](#a-server-to-sign-in-to).
 - **Contact information**: your own.
 - **Review notes**: the text below.
 
@@ -42,6 +45,16 @@ ABOUT THE SIGN-IN SCREEN
 Bindarr is free, open source software that people host themselves. "My server" is for people who already run their own Bindarr server; accounts are made there, and we run no service and hold no accounts. "This device" uses the same app with no server and starts with an empty collection.
 
 A few features only exist when connected to a user's own server and so are not in the demo: public share links, several accounts, and notifications sent by the server.
+```
+
+## A server to sign in to
+
+Goes at the end of the review notes when there is an account for the reviewer. Use your
+own server's address, and leave the password out: it has its own field.
+
+```text
+SIGNING IN TO A SERVER (OPTIONAL)
+To see the app connected to a server, open the sign-in screen, choose "My server", enter https://YOUR-SERVER and sign in with the user name and password given above. The account has sample cards from ten games, binders, decks and custom cards. The server belongs to the developer and is for this review.
 ```
 
 ## The reply to Apple

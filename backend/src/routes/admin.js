@@ -20,7 +20,7 @@ const router = express.Router();
 
 router.use(authenticateToken, requireAdmin);
 
-router.get('/metrics', route('Failed to load metrics', async (req, res) => {
+router.get('/metrics', route("Couldn't load the metrics", async (req, res) => {
   if (!metrics.adminEnabled) return res.json({ enabled: false });
 
   res.json({
@@ -30,21 +30,21 @@ router.get('/metrics', route('Failed to load metrics', async (req, res) => {
   });
 }));
 
-router.post('/seed-cards', route('Failed to seed test cards', async (req, res) => {
+router.post('/seed-cards', route("Couldn't add test cards", async (req, res) => {
   // Seeding is for an empty account only. It used to clear every collection row in
   // the seed sets first, which also deleted real cards the admin owned from those
   // sets; nothing marks a row as seeded, so the only safe rule is not to seed over
   // existing data at all.
   const existing = await db.get(`SELECT COUNT(*) AS n FROM collection WHERE user_id = ?`, [req.user.id]);
   if (existing.n > 0) {
-    return res.status(409).json({ error: `Refusing to seed: this account already has ${existing.n} collection entries. Seed test data into an empty account instead.` });
+    return res.status(409).json({ error: `This account already has ${existing.n} cards. Test cards only go into an empty one.` });
   }
 
   let binder = await db.get(`SELECT id FROM locations WHERE user_id = ? AND type = 'Binder' LIMIT 1`, [req.user.id]);
   if (!binder) {
     const result = await db.run(`
       INSERT INTO locations (name, type, sort_order, user_id) VALUES (?, ?, ?, ?)
-    `, ['Binder Seed Box', 'Binder', 'custom', req.user.id]);
+    `, ['Test binder', 'Binder', 'custom', req.user.id]);
     await db.createCompartments(result.lastID, 12, 9);
     binder = { id: result.lastID };
   }
@@ -53,7 +53,7 @@ router.post('/seed-cards', route('Failed to seed test cards', async (req, res) =
   if (!box) {
     const result = await db.run(`
       INSERT INTO locations (name, type, sort_order, user_id) VALUES (?, ?, ?, ?)
-    `, ['Box Seed Box', 'Box', 'custom', req.user.id]);
+    `, ['Test box', 'Box', 'custom', req.user.id]);
     await db.createCompartments(result.lastID, 4, 40);
     box = { id: result.lastID };
   }
@@ -86,7 +86,7 @@ router.post('/seed-cards', route('Failed to seed test cards', async (req, res) =
         MOCK_POOL.push(parseCardRow(r));
       }
     } else {
-      return res.status(502).json({ error: 'Could not fetch seed card data from the card APIs, and local cache is empty. Try again shortly.' });
+      return res.status(502).json({ error: "Couldn't get any test cards. Try again in a minute." });
     }
   }
 
@@ -148,11 +148,11 @@ router.post('/seed-cards', route('Failed to seed test cards', async (req, res) =
     unsortedAdded++;
   }
 
-  res.json({ message: `Successfully seeded a large test collection: ${addedCount} cards for admin user (${unsortedAdded} left unsorted to try Assistant Mode on).` });
+  res.json({ message: `${addedCount} test cards added, ${unsortedAdded} of them unsorted` });
 }));
 
 // Get all users with their statistics
-router.get('/users', route('Failed to retrieve users list', async (req, res) => {
+router.get('/users', route("Couldn't load the users", async (req, res) => {
   const users = await db.all(`
     SELECT id, username, role, share_enabled, created_at
     FROM users
@@ -178,10 +178,10 @@ router.get('/users', route('Failed to retrieve users list', async (req, res) => 
 }));
 
 // Create a new user from Admin Panel
-router.post('/users', route('Failed to create user', async (req, res) => {
+router.post('/users', route("Couldn't create the user", async (req, res) => {
   const { username, password, role = 'member' } = req.body;
   if (!username || !password) {
-    return res.status(400).json({ error: 'Username and password are required' });
+    return res.status(400).json({ error: 'Enter a username and password' });
   }
 
   if (typeof username !== 'string' || typeof password !== 'string') {
@@ -189,18 +189,18 @@ router.post('/users', route('Failed to create user', async (req, res) => {
   }
   const cleanUsername = username.trim().toLowerCase();
   if (cleanUsername.length < 3) {
-    return res.status(400).json({ error: 'Username must be at least 3 characters' });
+    return res.status(400).json({ error: 'Usernames need at least 3 characters' });
   }
   if (password.length < 8) {
-    return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    return res.status(400).json({ error: 'Passwords need at least 8 characters' });
   }
   if (role !== 'member' && role !== 'admin') {
-    return res.status(400).json({ error: 'Invalid role specification' });
+    return res.status(400).json({ error: 'Unknown role' });
   }
 
   const existingUser = await db.get(`SELECT id FROM users WHERE username = ?`, [cleanUsername]);
   if (existingUser) {
-    return res.status(400).json({ error: 'Username is already taken' });
+    return res.status(400).json({ error: 'That username is taken' });
   }
 
   const passwordHash = await hashPassword(password);
@@ -214,32 +214,32 @@ router.post('/users', route('Failed to create user', async (req, res) => {
   await db.seedStarterLocations(created.lastID);
   await require('../friends/members').meetQuietly();
 
-  res.status(201).json({ message: `User "${cleanUsername}" created successfully.` });
+  res.status(201).json({ message: `User "${cleanUsername}" created` });
 }));
 
 // Update a user (Change password or Role) from Admin Panel
-router.put('/users/:id', route('Failed to update user', async (req, res) => {
+router.put('/users/:id', route("Couldn't save the user", async (req, res) => {
   const { id } = req.params;
   const { password, role } = req.body;
 
   const targetUser = await db.get(`SELECT id, username, role FROM users WHERE id = ?`, [id]);
   if (!targetUser) {
-    return res.status(404).json({ error: 'User not found' });
+    return res.status(404).json({ error: "Couldn't find that user" });
   }
 
   // Every field is checked before anything is written. The password used to be
   // saved (and the user signed out everywhere) before the role was even looked
   // at, so an edit refused for its role still changed the password.
   if (password !== undefined && (typeof password !== 'string' || password.length < 8)) {
-    return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    return res.status(400).json({ error: 'Passwords need at least 8 characters' });
   }
   if (role !== undefined) {
     if (role !== 'member' && role !== 'admin') {
-      return res.status(400).json({ error: 'Invalid role' });
+      return res.status(400).json({ error: 'Unknown role' });
     }
     // Block admin demoting themselves
     if (parseInt(id, 10) === req.user.id && role !== 'admin') {
-      return res.status(400).json({ error: 'You cannot demote yourself from Administrator role.' });
+      return res.status(400).json({ error: "You can't remove your own admin role" });
     }
   }
 
@@ -259,20 +259,20 @@ router.put('/users/:id', route('Failed to update user', async (req, res) => {
     }
   });
 
-  res.json({ message: 'User updated successfully' });
+  res.json({ message: 'User saved' });
 }));
 
 // Delete user from Admin Panel
-router.delete('/users/:id', route('Failed to delete user', async (req, res) => {
+router.delete('/users/:id', route("Couldn't delete the user", async (req, res) => {
   const { id } = req.params;
 
   if (parseInt(id, 10) === req.user.id) {
-    return res.status(400).json({ error: 'You cannot delete your own Administrator account.' });
+    return res.status(400).json({ error: "You can't delete your own account" });
   }
 
   const targetUser = await db.get(`SELECT id, username FROM users WHERE id = ?`, [id]);
   if (!targetUser) {
-    return res.status(404).json({ error: 'User not found' });
+    return res.status(404).json({ error: "Couldn't find that user" });
   }
 
   // One transaction. Their trades with other members outlive them (the history
@@ -289,7 +289,7 @@ router.delete('/users/:id', route('Failed to delete user', async (req, res) => {
   // Their binder artwork rows cascade with the user; the files do not.
   binderArtStore.removeUser(targetUser.id);
 
-  res.json({ message: `User "${targetUser.username}" and all their card collections/locations have been permanently deleted.` });
+  res.json({ message: `User "${targetUser.username}" and their collection deleted` });
 }));
 
 
@@ -304,7 +304,7 @@ router.delete('/users/:id', route('Failed to delete user', async (req, res) => {
 // per-set and whole-game ORB index endpoints, which asked the user to reason
 // about scan indexes, recall depth and set scoping to get a working scanner.
 // There is one thing to build now, and the list below says how complete it is.
-router.get('/catalogs', route('Could not list catalogs', async (req, res) => {
+router.get('/catalogs', route("Couldn't list catalogs", async (req, res) => {
   res.json({
     catalogs: await catalog.list(),
     progress: catalog.state(),
@@ -317,7 +317,7 @@ router.get('/catalogs', route('Could not list catalogs', async (req, res) => {
 // Separate from /catalogs because it costs a provider set list per language and
 // /catalogs is polled every second during a build. The panel asks for this once,
 // when the user opens the language section.
-router.get('/catalogs/languages', route('Could not list languages', async (req, res) => {
+router.get('/catalogs/languages', route("Couldn't list languages", async (req, res) => {
   res.json({ languages: await catalog.listLanguages(String(req.query.game || 'pokemon')) });
 }));
 
@@ -397,7 +397,7 @@ router.get('/catalogs/progress', (req, res) => {
 // Built weekly by this repository's CI and published as release assets
 // (catalogReleases.js): installing one downloads it whole once, updating fetches
 // only the week's delta. The alternative to building here, for every game.
-router.get('/catalog-releases', route('Could not list the downloadable catalogs', async (req, res) => {
+router.get('/catalog-releases', route("Couldn't list the downloadable catalogs", async (req, res) => {
   res.json(await require('../catalogReleases').status({ fresh: req.query.fresh === '1' }));
 }));
 
@@ -421,7 +421,7 @@ router.post('/catalog-releases/download', (req, res) => {
 
 router.delete('/catalog-releases/:key', (req, res) => {
   const releases = require('../catalogReleases');
-  if (releases.state()) return res.status(409).json({ error: 'a catalog download is running' });
+  if (releases.state()) return res.status(409).json({ error: 'A catalog is already downloading' });
   try {
     res.json({ removed: releases.remove(req.params.key) });
   } catch (e) {
@@ -439,7 +439,7 @@ router.post('/backups', async (req, res) => {
     res.status(201).json(meta);
   } catch (error) {
     console.error('BACKUP ERROR:', error);
-    res.status(500).json({ error: 'Backup failed', message: error.message });
+    res.status(500).json({ error: "Couldn't create a backup", message: error.message });
   }
 });
 
@@ -451,14 +451,14 @@ router.get('/backups/:file/download', (req, res) => {
   // that names a path rather than a file there.
   const full = resolveBackupFile(req.params.file);
   if (!full) {
-    return res.status(404).json({ error: 'Backup not found' });
+    return res.status(404).json({ error: "Couldn't find that backup" });
   }
   // sendFileAt, not res.download: Express 5's send refuses any path with a
   // dot-folder in it, and a database under ~/.local/share/... answered every
   // download with a 404. resolveBackupFile has already vetted the file itself.
   res.attachment(path.basename(full));
   sendFileAt(res, full, (err) => {
-    if (err && !res.headersSent) res.status(404).json({ error: 'Backup not found' });
+    if (err && !res.headersSent) res.status(404).json({ error: "Couldn't find that backup" });
   });
 });
 

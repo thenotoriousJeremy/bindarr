@@ -112,12 +112,11 @@ async function sync(key, job = {}) {
     throw new Error(`${key} is not published`);
   }
   if (manifest.model !== MODEL_ID) {
-    throw new Error(`${key} is built for scan model ${manifest.model}, and this version of Bindarr scans with ${MODEL_ID} — update Bindarr to use it`);
+    throw new Error(`${key} is for the scanner ${manifest.model}, but this Bindarr has ${MODEL_ID}. Update Bindarr to use it.`);
   }
   const langName = languages.toName(manifest.lang) || 'English';
   if (!(await fitsInstall(manifest.game, langName))) {
-    throw new Error(`${key} names cards by TCGdex id, and this install takes its Pokémon cards from another provider — `
-      + 'the model author\'s catalog (or a catalog built here) is the one to use');
+    throw new Error(`${key} only works when Pokémon cards come from TCGdex. Use HanClinto's catalog, or build your own.`);
   }
   const have = readState(key);
   const sameGeneration = have && have.generation === manifest.generation && have.model === manifest.model;
@@ -142,11 +141,11 @@ async function sync(key, job = {}) {
   let bytes = 0;
   try {
     for (const x of wanted) {
-      if (!/^[\w.-]+\.seg$/.test(x.name)) throw new Error(`refusing a segment named ${x.name}`);
+      if (!/^[\w.-]+\.seg$/.test(x.name)) throw new Error(`Can't use a catalog file named ${x.name}`);
       job.name = x.name;
       const data = await releaseAssets.fetchAsset(x.name, { maxBytes: x.bytes });
       if (data.length !== x.bytes || sha256(data) !== x.sha256) {
-        throw new Error(`${x.name} does not match its manifest (${data.length} bytes) — refusing to install it`);
+        throw new Error(`${x.name} arrived damaged (${data.length} bytes). Try again.`);
       }
       segments.decodeSegment(data);   // refuses anything that would not load
       const file = path.join(work, x.name);
@@ -210,8 +209,8 @@ function start(keys) {
     job.bytes = bytes;
     job.phase = failed.length && !downloaded ? 'error' : 'done';
     job.message = failed.length
-      ? `${failed.join('; ')}${downloaded ? `; ${downloaded} file(s) downloaded otherwise` : ''}`
-      : `${downloaded} file(s), ${(bytes / 1048576).toFixed(1)} MB`;
+      ? `${failed.join(', ')}${downloaded ? ` · ${downloaded} files downloaded` : ''}`
+      : `${downloaded} files, ${(bytes / 1048576).toFixed(1)} MB`;
     last = { ...job, finishedAt: Date.now() };
     current = null;
   })();

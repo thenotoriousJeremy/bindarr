@@ -57,7 +57,7 @@ function AdminMetricsPanel({ metricsData, metricsError, metricsLoading, onRefres
               <div className="metric-value">{formatCount(metricsData.collection.userCount)}</div>
             </div>
             <div className="glass-panel metric-card">
-              <div className="metric-header">{t('admin.metricsCards')}</div>
+              <div className="metric-header">{t('nav.cards')}</div>
               <div className="metric-value">{formatCount(metricsData.collection.totalCards)}</div>
             </div>
             <div className="glass-panel metric-card">
@@ -65,7 +65,7 @@ function AdminMetricsPanel({ metricsData, metricsError, metricsLoading, onRefres
               <div className="metric-value">{formatCount(metricsData.collection.uniqueCards)}</div>
             </div>
             <div className="glass-panel metric-card">
-              <div className="metric-header">{t('admin.metricsValue')}</div>
+              <div className="metric-header">{t('home.chart')}</div>
               <div className="metric-value">{formatValue(metricsData.collection.totalValue)}</div>
             </div>
             <div className="glass-panel metric-card">
@@ -158,9 +158,9 @@ function AdminMetricsPanel({ metricsData, metricsError, metricsLoading, onRefres
                   <thead>
                     <tr>
                       <th>{t('login.username')}</th>
-                      <th>{t('admin.metricsCards')}</th>
+                      <th>{t('nav.cards')}</th>
                       <th>{t('admin.metricsEntries')}</th>
-                      <th>{t('admin.metricsValue')}</th>
+                      <th>{t('home.chart')}</th>
                       <th>{t('admin.metricsAdded30d')}</th>
                     </tr>
                   </thead>
@@ -179,15 +179,15 @@ function AdminMetricsPanel({ metricsData, metricsError, metricsLoading, onRefres
               </div>
             </div>
             <div>
-              <h4 style={{ color: 'var(--text-strong)', marginBottom: '0.5rem' }}>{t('admin.metricsTypes')}</h4>
+              <h4 style={{ color: 'var(--text-strong)', marginBottom: '0.5rem' }}>{t('home.byType')}</h4>
               <div className="collection-table-wrapper" style={{ overflowX: 'auto' }}>
                 <table className="collection-table">
                   <thead>
                     <tr>
                       <th>{t('login.username')}</th>
-                      <th>{t('admin.metricsGame')}</th>
-                      <th>{t('admin.metricsType')}</th>
-                      <th>{t('admin.metricsCards')}</th>
+                      <th>{t('dash.game')}</th>
+                      <th>{t('panel.type')}</th>
+                      <th>{t('nav.cards')}</th>
                     </tr>
                   </thead>
                   <tbody>

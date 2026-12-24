@@ -22,7 +22,7 @@ export default function FromPack({ units, count, onPick, onClose }) {
               <span>{[
                 u.unit_price != null && formatPrice(u.unit_price), u.store,
                 u.expected_cards != null && t('sealed.linkedOfExpected', { linked: u.linked_cards, expected: u.expected_cards }),
-              ].filter(Boolean).join(', ')}</span>
+              ].filter(Boolean).join(' · ')}</span>
             </button>
           </li>
         ))}

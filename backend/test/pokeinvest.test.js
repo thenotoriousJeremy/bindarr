@@ -130,17 +130,17 @@ async function gradeMapping() {
   assert.strictEqual(tag.basis, 'TAG 10: median of 3 sales over 90 days');
 
   // A grade with no median of its own is refused, naming what is on record.
-  await refuses({ grade: 2 }, 404, /No PSA 2 sales.*PSA grades with sales: 10, 9\./, { spends: 1 });
+  await refuses({ grade: 2 }, 404, /no PSA 2 sales.*PSA grades with sales: 10, 9\./, { spends: 1 });
   // A BGS 10 is not a Black Label, and a CGC 9.5 with too few sales has no price.
-  await refuses({ grader: 'BGS', grade: 10 }, 404, /No BGS 10 sales.*BGS grades with sales: 9\.5, Black Label 10\./, { spends: 1 });
-  await refuses({ grader: 'CGC', grade: 9.5 }, 404, /No CGC 9\.5 sales.*CGC grades with sales: Pristine 10, 10\./, { spends: 1 });
+  await refuses({ grader: 'BGS', grade: 10 }, 404, /no BGS 10 sales.*BGS grades with sales: 9\.5, Black Label 10\./, { spends: 1 });
+  await refuses({ grader: 'CGC', grade: 9.5 }, 404, /no CGC 9\.5 sales.*CGC grades with sales: Pristine 10, 10\./, { spends: 1 });
 
   // Only Pristine on record: a plain CGC 10 is still not priced as one.
   next = () => ({ data: { ...PI_CARD, graded: [{ grader: 'CGC', grade: 'Pristine 10', median_usd: 15000, sales: 5, window_days: 90 }] } });
-  await refuses({ grader: 'CGC', grade: 10 }, 404, /No CGC 10 sales.*CGC grades with sales: Pristine 10\./, { spends: 1 });
+  await refuses({ grader: 'CGC', grade: 10 }, 404, /no CGC 10 sales.*CGC grades with sales: Pristine 10\./, { spends: 1 });
   // No sales for this grader at all: the graders that have some.
   next = () => ({ data: { ...PI_CARD, graded: [{ grader: 'PSA', grade: '10', median_usd: 100, sales: 3 }, { grader: 'BGS', grade: '9', median_usd: 50, sales: 3 }] } });
-  await refuses({ grader: 'TAG', grade: 9 }, 404, /No TAG 9 sales.*Graders with sales: PSA, BGS\./, { spends: 1 });
+  await refuses({ grader: 'TAG', grade: 9 }, 404, /no TAG 9 sales.*Graders with sales: PSA, BGS\./, { spends: 1 });
 
   // Read tolerantly: a numeric grade, a lower-case grader, a sale count missing
   // and no window still find the slab, and say less about it.
@@ -164,9 +164,9 @@ async function rawPrices() {
   assert.strictEqual(calls.length, 4);
   // A condition with too few sales is refused, naming the conditions that have some.
   await refuses({ grader: 'Raw', condition: 'Heavily Played' }, 404,
-    /No Heavily Played sales.*Conditions with sales: Near Mint, Lightly Played, Moderately Played\./, { spends: 1 });
+    /no Heavily Played sales.*Conditions with sales: Near Mint, Lightly Played, Moderately Played\./, { spends: 1 });
   // Damaged is not a condition PokeInvest splits sales into: refused unasked.
-  await refuses({ grader: 'Raw', condition: 'Damaged' }, 400, /not Damaged/);
+  await refuses({ grader: 'Raw', condition: 'Damaged' }, 400, /for Damaged copies/);
 
   // No median for Near Mint on its own: every ungraded sale's median, said so. A
   // played copy gets no such fallback, since it would overvalue it.
@@ -174,10 +174,10 @@ async function rawPrices() {
   const any = await price({ grader: 'Raw', condition: 'Near Mint' });
   assert.strictEqual(any.price, 949.5);
   assert.strictEqual(any.basis, 'Ungraded, any condition: median of 32 sales over 90 days');
-  await refuses({ grader: 'Raw', condition: 'Lightly Played' }, 404, /No Lightly Played sales on record at PokeInvest for Charizard\. Enter/, { spends: 1 });
+  await refuses({ grader: 'Raw', condition: 'Lightly Played' }, 404, /no Lightly Played sales for Charizard\. Enter/, { spends: 1 });
   // No ungraded sales at all.
   next = () => ({ data: { ...PI_CARD, ungraded: null } });
-  await refuses({ grader: 'Raw', condition: 'Near Mint' }, 404, /No Near Mint sales/, { spends: 1 });
+  await refuses({ grader: 'Raw', condition: 'Near Mint' }, 404, /no Near Mint sales/, { spends: 1 });
   next = () => ({ data: PI_CARD });
   console.log('PASS: ungraded copies read their own condition');
 }
@@ -185,13 +185,13 @@ async function rawPrices() {
 async function lookups() {
   calls.length = 0;
   // Nothing to look the card up by: refused, and no call spent.
-  await refuses({ tcgPlayerId: null }, 400, /TCGplayer product id/);
-  await refuses({ tcgPlayerId: '' }, 400, /TCGplayer product id/);
-  await refuses({ tcgPlayerId: 'base1-4' }, 400, /TCGplayer product id/);
-  await refuses({ tcgPlayerId: 0 }, 400, /TCGplayer product id/);
-  await refuses({ apiKey: '' }, 400, /No PokeInvest API key/);
+  await refuses({ tcgPlayerId: null }, 400, /isn't on TCGplayer/);
+  await refuses({ tcgPlayerId: '' }, 400, /isn't on TCGplayer/);
+  await refuses({ tcgPlayerId: 'base1-4' }, 400, /isn't on TCGplayer/);
+  await refuses({ tcgPlayerId: 0 }, 400, /isn't on TCGplayer/);
+  await refuses({ apiKey: '' }, 400, /Add a PokeInvest key/);
   await refuses({ game: 'mtg' }, 400, /Pokémon/);
-  await refuses({ grade: null }, 400, /numeric grade/);
+  await refuses({ grade: null }, 400, /grader and grade/);
   assert.strictEqual(calls.length, 0, 'not one of those spends a call');
   // The id as stored (an INTEGER column) or as text goes in the path as digits.
   await price({ tcgPlayerId: '42382' });
@@ -210,9 +210,9 @@ async function lookups() {
 
   // An answer that is not the documented card is not read as "no sales".
   next = () => ({ data: '<html><body>Gateway</body></html>' });
-  await refuses({}, 502, /could not read/, { spends: 1 });
+  await refuses({}, 502, /Couldn't read/, { spends: 1 });
   next = () => ({ data: { error: 'something else' } });
-  await refuses({}, 502, /could not read/, { spends: 1 });
+  await refuses({}, 502, /Couldn't read/, { spends: 1 });
   next = () => ({ data: PI_CARD });
   console.log('PASS: cards are looked up by TCGplayer product id, and only the card asked for is priced');
 }
@@ -222,23 +222,23 @@ async function errors() {
   // 401 is a missing, unknown or used-up key at PokeInvest: a 403 here, with its
   // own words, because a 401 from Bindarr signs the user out.
   failWith(httpError(401, { error: 'monthly quota exhausted' }));
-  await refuses({}, 403, /^PokeInvest refused the API key \(monthly quota exhausted\)\. Check it in Settings\.$/, { spends: 1 });
+  await refuses({}, 403, /^PokeInvest didn't accept your key \(monthly quota exhausted\)\. Check it in Settings\.$/, { spends: 1 });
   failWith(httpError(401, '<html>401</html>'));
-  await refuses({}, 403, /^PokeInvest refused the API key\. Check it in Settings\.$/, { spends: 1 });
+  await refuses({}, 403, /^PokeInvest didn't accept your key\. Check it in Settings\.$/, { spends: 1 });
   failWith(httpError(403, {}));
-  await refuses({}, 403, /refused the API key/, { spends: 1 });
+  await refuses({}, 403, /didn't accept your key/, { spends: 1 });
   failWith(httpError(429, {}));
-  await refuses({}, 429, /used its calls for the month.*Enter the value by hand/, { spends: 1 });
+  await refuses({}, 429, /lookups for this month.*enter the value by hand/, { spends: 1 });
   failWith(httpError(404, { error: 'card not found' }));
-  await refuses({}, 404, /no record of this card \(TCGplayer product 42382\)/, { spends: 1 });
+  await refuses({}, 404, /doesn't know this card \(TCGplayer 42382\)/, { spends: 1 });
   failWith(httpError(400, { message: 'bad card id' }));
-  await refuses({}, 400, /PokeInvest lookup failed: bad card id/, { spends: 1 });
+  await refuses({}, 400, /PokeInvest couldn't answer: bad card id/, { spends: 1 });
   failWith(httpError(503, { error: 'maintenance' }));
-  await refuses({}, 502, /PokeInvest lookup failed: maintenance/, { spends: 1 });
+  await refuses({}, 502, /PokeInvest couldn't answer: maintenance/, { spends: 1 });
   failWith(httpError(500, '<html>' + 'x'.repeat(5000) + '</html>'));
-  await refuses({}, 502, /^PokeInvest lookup failed: Request failed with status code 500$/, { spends: 1 });
+  await refuses({}, 502, /^Can't reach PokeInvest: Request failed with status code 500$/, { spends: 1 });
   failWith(Object.assign(new Error('timeout of 15000ms exceeded'), { code: 'ECONNABORTED' }));
-  await refuses({}, 502, /PokeInvest lookup failed: timeout/, { spends: 1 });
+  await refuses({}, 502, /Can't reach PokeInvest: timeout/, { spends: 1 });
   next = () => ({ data: PI_CARD });
   console.log('PASS: every failure is worded for the user, and a rejected key is never a 401');
 }
@@ -330,7 +330,7 @@ async function providerChoice() {
     // PokemonPriceTracker prices slabs only, as before: refused unasked.
     res = await api('POST', `/api/collection/${pptRaw}/market-value/fetch`, ppt.token);
     assert.strictEqual(res.status, 400);
-    assert.match(res.body.error, /not graded/);
+    assert.match(res.body.error, /isn't graded/);
     assert.strictEqual(pptCalls.length + calls.length, 1, 'no call spent on it');
 
     // The PokeInvest account: its slab, with its own key, one request.
@@ -358,7 +358,7 @@ async function providerChoice() {
     // A card with no TCGplayer product id: refused before a call, value untouched.
     res = await api('POST', `/api/collection/${piNoId}/market-value/fetch`, pi.token);
     assert.strictEqual(res.status, 400);
-    assert.match(res.body.error, /TCGplayer product id/);
+    assert.match(res.body.error, /isn't on TCGplayer/);
     assert.strictEqual(calls.length, 3);
     assert.strictEqual((await valueOf(piNoId)).market_value, null);
 
@@ -366,7 +366,7 @@ async function providerChoice() {
     next = () => { throw httpError(401, { error: 'unknown key' }); };
     res = await api('POST', `/api/collection/${piSlab}/market-value/fetch`, pi.token);
     assert.strictEqual(res.status, 403);
-    assert.match(res.body.error, /PokeInvest refused the API key \(unknown key\)/);
+    assert.match(res.body.error, /PokeInvest didn't accept your key \(unknown key\)/);
     assert.notStrictEqual(res.body.code, 'session_expired');
     assert.strictEqual((await valueOf(piSlab)).market_value, 26525, 'a failed fetch leaves the stored value alone');
     next = () => ({ data: PI_CARD });

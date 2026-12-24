@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
-import { LayoutGrid, List, MousePointerClick } from 'lucide-react';
+import { Check, LayoutGrid, List, MousePointerClick } from 'lucide-react';
 import { getFoilOverlayClass, getPrintingBadgeLabel, getPrintingBadgeStyle } from '../../utils/cardPrinting';
 import { getCardRarityBorder, getRarityBadgeStyle, getRarityBadgeLabel } from '../../utils/cardRarity';
 import { conditionLabel } from '../../utils/cardOptions';
@@ -27,6 +27,8 @@ function ActiveDraggable({ entryId, card, style, children, ...divProps }) {
       style={{ ...style, cursor: 'grab', ...(isDragging ? { opacity: 0.4 } : {}) }}
       {...attributes}
       {...listeners}
+      aria-roledescription={undefined}
+      aria-describedby={undefined}
       {...divProps}
     >
       {children}
@@ -88,10 +90,10 @@ export default function UnsortedQueue({
             className={`btn ${unsortedSelectMode ? 'btn-primary' : 'btn-secondary'}`}
             onClick={() => (unsortedSelectMode ? exitUnsortedSelectMode() : setUnsortedSelectMode(true))}
             style={{ fontSize: '0.7rem', padding: '0.2rem 0.5rem', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', height: '24px' }}
-            title={t('loc.toggleMultiSelect')}
+            title={t('pick.title')}
           >
             <MousePointerClick size={12} />
-            {t(unsortedSelectMode ? 'bulk.done' : 'collection.select')}
+            {t(unsortedSelectMode ? 'common.done' : 'collection.select')}
           </button>
           <div style={{ display: 'flex', background: 'var(--surface-2)', padding: '2px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)' }}>
             <button
@@ -130,15 +132,15 @@ export default function UnsortedQueue({
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.4rem' }}>
         <input
-          className="input-control" placeholder={t('loc.searchPlaceholder')} value={unsortedSearch}
+          className="input-control" placeholder={t('common.search')} value={unsortedSearch}
           onChange={(e) => setUnsortedSearch(e.target.value)} style={{ fontSize: '0.75rem', padding: '0.3rem 0.5rem' }}
         />
         <select className="select-control" value={unsortedSort} onChange={(e) => setUnsortedSort(e.target.value)} style={{ fontSize: '0.7rem', padding: '0.3rem 0.5rem' }}>
-          <option value="scanned-desc">{t('collection.sort.scanned-desc')}</option>
-          <option value="scanned-asc">{t('collection.sort.scanned-asc')}</option>
-          <option value="name-asc">{t('loc.sortAZ')}</option>
+          <option value="scanned-desc">{t('collection.sort.added-newest')}</option>
+          <option value="scanned-asc">{t('collection.sort.added-oldest')}</option>
+          <option value="name-asc">{t('collection.sort.name-asc')}</option>
           <option value="price-desc">{t('collection.sort.price-desc')}</option>
-          <option value="set-number">{t('loc.sortSetNumber')}</option>
+          <option value="set-number">{t('places.sort.set')}</option>
         </select>
       </div>
 
@@ -212,8 +214,8 @@ export default function UnsortedQueue({
                   
                   {/* Selected / Picked checkmark badge */}
                   {isHighlighted && (
-                    <div style={{ position: 'absolute', top: '4px', right: '4px', zIndex: 20, width: '20px', height: '20px', borderRadius: '50%', background: 'var(--accent-blue)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--on-blue)', fontSize: '0.75rem', fontWeight: 900 }}>
-                      ✓
+                    <div style={{ position: 'absolute', top: '4px', right: '4px', zIndex: 20, width: '20px', height: '20px', borderRadius: '50%', background: 'var(--accent-blue)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--on-blue)' }}>
+                      <Check size={12} strokeWidth={4} role="img" aria-label={t('catalog.selected')} />
                     </div>
                   )}
 
@@ -266,7 +268,7 @@ export default function UnsortedQueue({
                       textOverflow: 'ellipsis'
                     }}
                   >
-                    {isHighlighted ? '✓ ' : ''}{displayName(card)}
+                    {displayName(card)}
                   </div>
                   <div style={{ fontSize: '0.62rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{card.set_name || ''}</span>
@@ -320,15 +322,15 @@ export default function UnsortedQueue({
                   <CardImage card={card} loading="lazy" decoding="async" style={{ width: '100%', aspectRatio: 0.718, objectFit: 'cover', display: 'block' }} />
                   {foilClass && <div className={foilClass} style={{ borderRadius: '4px' }} />}
                   {isHighlighted && (
-                    <div style={{ position: 'absolute', inset: 0, background: 'rgba(255, 71, 71, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-strong)', fontWeight: 900, fontSize: '0.8rem' }}>
-                      ✓
+                    <div style={{ position: 'absolute', inset: 0, background: 'rgba(255, 71, 71, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-strong)' }}>
+                      <Check size={18} strokeWidth={4} role="img" aria-label={t('catalog.selected')} />
                     </div>
                   )}
                 </div>
 
                 <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
                   <div style={{ fontWeight: isHighlighted ? 700 : 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {isHighlighted ? '✓ ' : ''}{displayName(card)}
+                    {displayName(card)}
                   </div>
                   <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', display: 'flex', gap: '0.4rem', alignItems: 'center', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     <span>{card.set_name || t('loc.unknownSet')} {card.number ? `#${card.number}` : ''}</span>

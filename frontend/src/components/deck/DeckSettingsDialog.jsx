@@ -24,13 +24,13 @@ export default function DeckSettingsDialog({ deck, game, onSave, onClose }) {
       foot={(
         <>
           <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="button" className="btn btn-primary" disabled={!draft.name.trim()} onClick={() => onSave({ ...draft, target_size: parseInt(draft.target_size, 10) || 60 })}>{t('deck.saveProperties')}</button>
+          <button type="button" className="btn btn-primary" disabled={!draft.name.trim()} onClick={() => onSave({ ...draft, target_size: parseInt(draft.target_size, 10) || 60 })}>{t('common.save')}</button>
         </>
       )}
     >
       <div className="deck-fields">
         <label className="form-group">
-          {t('deck.deckName')}
+          {t('common.name')}
           <input className="input-control" value={draft.name} onChange={(e) => set('name')(e.target.value)} />
         </label>
         <label className="form-group">

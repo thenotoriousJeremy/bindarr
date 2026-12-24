@@ -1,6 +1,7 @@
 import { ArrowLeftRight, Gift } from 'lucide-react';
 import { conditionLabel, printingLabel } from '../../utils/cardOptions';
 import { useT } from '../../utils/i18n';
+import { langLabel } from '../../utils/languages';
 import {
   cardLocationLabel, costText, gradeText, otherParty, sameUser, timestampText, transferRole,
 } from '../../utils/transferView';
@@ -18,11 +19,11 @@ export function TransferItemRow({ item, me, location = null, showCost = true }) 
     ? [
       snapshot.set_name,
       snapshot.number && `#${snapshot.number}`,
-      snapshot.printing && `${t('transfer.printing')}: ${printingLabel(t, snapshot.printing, snapshot.game)}`,
+      snapshot.printing && printingLabel(t, snapshot.printing, snapshot.game),
       gradeText(snapshot) || (snapshot.condition && conditionLabel(t, snapshot.condition)),
-      snapshot.language,
+      langLabel(snapshot.language),
     ]
-    : [snapshot.sealed_type, snapshot.origin_product_name && t('transfer.fromProduct', { product: snapshot.origin_product_name })];
+    : [snapshot.sealed_type, snapshot.origin_product_name];
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', padding: '0.45rem 0', borderBottom: '1px solid var(--border-glass)' }}>
       <div style={{ minWidth: 0 }}>
@@ -32,13 +33,13 @@ export function TransferItemRow({ item, me, location = null, showCost = true }) 
         <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{details.filter(Boolean).join(' · ')}</div>
         {location && item.item_type === 'card' && (
           <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            {t('transfer.location')}: {cardLocationLabel(location, t)}
+            {t('nav.storage')}: {cardLocationLabel(location, t)}
           </div>
         )}
       </div>
       {showCost && (
         <span style={{ whiteSpace: 'nowrap', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-          {costText(cost, locale) ?? t('transfer.unknownCost')}
+          {costText(cost, locale) ?? t('panel.noPrice')}
         </span>
       )}
     </div>

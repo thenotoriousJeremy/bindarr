@@ -261,7 +261,7 @@ async function main() {
     body: JSON.stringify({ entry_ids: linkedEntries.map(row => row.id), action: 'set_sealed_unit', value: boosterUnit.id }),
   });
   assert.strictEqual(res.status, 409, 'cards linked to one product must not silently move to another');
-  assert.match((await res.json()).error, /already linked to another sealed product/i,
+  assert.match((await res.json()).error, /came out of another product/i,
     'the conflict response must explain why linking was rejected');
   const preservedLinks = await db.all(
     `SELECT id, sealed_unit_id FROM collection WHERE id IN (${linkedEntries.map(() => '?').join(',')})`,

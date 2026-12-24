@@ -7,6 +7,9 @@ request that adds or edits one.
 
 You do not need to be a programmer. If you can edit a text file, you can do this.
 
+To change the English texts, see [Writing for Bindarr](WRITING.md). Its table of
+terms also helps when you choose words in your own language.
+
 ## Add a new language
 
 1. Copy [`frontend/src/locales/en.json`](../frontend/src/locales/en.json) to a new
@@ -33,13 +36,12 @@ You do not need to be a programmer. If you can edit a text file, you can do this
    "nav.cards": "Karten",      ← de.json
    ```
 
-3. Open a pull request. That is the whole process. The language appears in
-   Settings, under Preferences, as soon as the file is merged - nobody has to
-   register it anywhere.
+3. Open a pull request. The language appears under Settings → Appearance as
+   soon as the file is merged.
 
 You can also send a partial file. Anything you have not translated falls back to
-English, key by key, so a file with twenty lines in it is genuinely useful and
-will be merged. Add the rest later, or let somebody else.
+English, key by key, so a file with twenty lines in it is useful and
+will be merged. Add the rest later, or leave it to someone else.
 
 ## The four rules
 
@@ -48,8 +50,8 @@ where it sits. You may move it to wherever your grammar wants it, but it has to
 survive, spelled identically.
 
 ```json
-"toast.welcomeBack": "Welcome back, {name}!"
-"toast.welcomeBack": "Willkommen zurück, {name}!"
+"toast.welcomeBack": "Welcome back, {name}"
+"toast.welcomeBack": "Willkommen zurück, {name}"
 ```
 
 **2. Finish a plural once you start it.** Some keys end in `.one` / `.other` -
@@ -75,11 +77,11 @@ of its three integer forms. A plural can also carry a
 `{count}`, in which case every form needs it:
 
 ```json
-"undo.restored.one":   "Restored {count} card.",
-"undo.restored.other": "Restored {count} cards."
+"undo.restored.one":   "{count} card restored",
+"undo.restored.other": "{count} cards restored"
 ```
 
-Where English leaves the number out for one ("Removed the copy just added."), your
+Where English leaves the number out for one ("Copy removed"), your
 form may still name it. Russian uses `.one` for 21 and 31 as well, so there it has to.
 
 Which forms your language needs is not a judgement call - it comes from
@@ -95,7 +97,7 @@ printed in, so they are never in these files to begin with.
 
 The same goes for anything a placeholder injects. `{theme}`, `{game}` and
 `{set}` are filled at runtime with values that are already correct - and a few
-placeholders carry literal code, like the `?theme=lcars` in
+placeholders carry literal code, like the `theme=lcars` in
 `settings.themeTip`. Move a placeholder wherever your grammar needs it, but
 never translate what it stands for.
 
@@ -134,7 +136,7 @@ To see it in the running app:
 npm run dev
 ```
 
-then pick your language in Settings, under Preferences. Watch for text that no
+then pick your language under Settings → Appearance. Watch for text that no
 longer fits its button - German and Russian commonly run 30% longer than English.
 If something overflows, say so in the pull request rather than shortening the
 translation into something unnatural; the layout is our problem to fix.
@@ -142,7 +144,7 @@ translation into something unnatural; the layout is our problem to fix.
 ## Texts a machine wrote
 
 Where nobody had translated a text yet, a machine did, so that the app is not half
-in English. Those texts are waiting for somebody who speaks the language, and ideally
+in English. Those texts are waiting for someone who speaks the language, and ideally
 plays the game, to read them: card-game terms are where a machine goes wrong.
 
 - **A text is wrong or sounds odd?** Correct it in your language's file. That is

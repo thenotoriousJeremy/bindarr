@@ -123,7 +123,9 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
   };
   const failed = (text) => { session.failed(text); signal('error'); };
 
-  const capture = async () => {
+  // `seen` is the picture the detector found the card in. Without one it is what the camera
+  // shows now.
+  const capture = async (seen) => {
     const video = videoRef.current;
     if (loading || offline || !cameraActive || !video) return;
     // The card in front of the camera has been looked at now, by whatever way: it is not
@@ -134,7 +136,7 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
     capturedSig.current = lastSig.current;
     changedFrames.current = 0;
 
-    const frame = framed(video, document.querySelector('.scan-card-guide'));
+    const frame = seen || framed(video, document.querySelector('.scan-card-guide'));
     if (!frame) { failed(t('scan.errNoFrame')); return; }
     signal('capture'); // the card can be taken away
     scanId.current += 1;
@@ -257,7 +259,7 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
                 <>
                   <TriangleAlert size={40} aria-hidden="true" />
                   <p role="alert">{t(cameraErrorKey, { origin: window.location.origin, port: window.location.port || '80' })}</p>
-                  <button type="button" className="btn btn-primary" onClick={newest.startCamera}><RefreshCw size={16} aria-hidden="true" /> {t('finder.retry')}</button>
+                  <button type="button" className="btn btn-primary" onClick={newest.startCamera}><RefreshCw size={16} aria-hidden="true" /> {t('common.retry')}</button>
                 </>
               ) : (
                 <>
@@ -282,10 +284,10 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
             {cameraActive && guide.guideMoved && <button type="button" className="scan-reset" onClick={guide.resetGuide}>{t('scan.resetBox')}</button>}
             <div className="scan-bar">
               {/* No live detector could be loaded, so nothing is ever photographed by itself. */}
-              {detectorDown && cameraActive && <BarButton Icon={Camera} label={t('scan.manualCapture')} title={t('scan.manualCaptureHint')} disabled={loading || offline} onClick={capture} />}
+              {detectorDown && cameraActive && <BarButton Icon={Camera} label={t('scan.manualCapture')} title={t('scan.manualCaptureHint')} disabled={loading || offline} onClick={() => capture()} />}
               {hasTorch && cameraActive && <BarButton Icon={Flashlight} label={t('scan.light')} on={isTorchOn} onClick={toggleTorch} />}
-              <BarButton Icon={Zap} label={t('scan.byItself')} short={t('scan.byItselfShort')} title={t('scan.byItselfHint')} on={autoAdd} onClick={() => settings.setAutoAdd(!autoAdd)} />
-              <BarButton Icon={Search} label={t('scan.typeIt')} short={t('scan.typeItShort')} onClick={typeIt} />
+              <BarButton Icon={Zap} label={t('scan.byItself')} short={t('scan.byItself')} title={t('scan.byItselfHint')} on={autoAdd} onClick={() => settings.setAutoAdd(!autoAdd)} />
+              <BarButton Icon={Search} label={t('scan.typeIt')} short={t('common.search')} onClick={typeIt} />
               {videoInputs.length > 1 && cameraActive && <BarButton Icon={SwitchCamera} label={t('scan.switchCamera')} short={t('scan.flip')} onClick={flip} />}
               <BarButton ref={panelButton} Icon={SlidersHorizontal} label={t('scan.camera')} aria-expanded={panelOpen} onClick={() => (panelOpen ? closePanel() : setPanelOpen(true))} />
             </div>

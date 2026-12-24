@@ -9,7 +9,7 @@ import { useT } from '../utils/i18n';
 export default function GameChips({ value, onChange, counts = {}, feature }) {
   const { t } = useT();
   return (
-    <div className="finder-chips game-chips" role="group" aria-label={t('finder.game')}>
+    <div className="finder-chips game-chips" role="group" aria-label={t('dash.game')}>
       {useShownGames().filter(game => !feature || hasFeature(game, feature)).map(game => (
         <button key={game} type="button" className="finder-chip" aria-pressed={game === value} onClick={() => onChange(game)}>
           {gameLabel(game, true)}{counts[game] > 0 && <b>{formatCount(counts[game])}</b>}

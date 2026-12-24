@@ -142,7 +142,7 @@ function finish(err, req, res) {
     const status = err.status || err.statusCode || 500;
     if (status >= 500) console.error(err);
     // Never a stack trace, the same rule as the server's error handler.
-    res.status(status).json({ error: status >= 500 ? 'Internal server error' : (err.message || 'Bad request') });
+    res.status(status).json({ error: status >= 500 ? 'Something went wrong on the server' : (err.message || 'Bad request') });
     return;
   }
   res.status(404).json({ error: `Cannot ${req.method} ${req.path}` });

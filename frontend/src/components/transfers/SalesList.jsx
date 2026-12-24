@@ -22,13 +22,13 @@ export default function SalesList({ list, target }) {
   if (list.error && !list.loaded) return <p role="alert" className="glass-panel home-panel">{apiErrorText(t, list.error.body, 'transfer.external.errLoad')}</p>;
   if (!list.loaded) return <div key="wait" className="spinner" aria-label={t('common.loading')} />;
   if (!list.items.length) return <div className="cards-none"><p><b>{t('trades.noSales')}</b></p><p>{t('trades.noSalesHint')}</p></div>;
-  const cols = { when: t('trades.colWhen'), to: t('trades.colTo'), sold: t('trades.colSold'), paid: t('trades.colPaid'), profit: t('trades.colProfit') };
+  const cols = { when: t('trades.colWhen'), to: t('trades.colTo'), sold: t('trades.colSold'), paid: t('panel.paid'), profit: t('trades.colProfit') };
   return (
     <>
       <div className="glass-panel cards-table trade-sales">
         <table>
           <thead><tr>
-            <th scope="col">{t('collection.colCard')}</th><th scope="col">{cols.when}</th><th scope="col">{cols.to}</th>
+            <th scope="col">{t('find.col.name')}</th><th scope="col">{cols.when}</th><th scope="col">{cols.to}</th>
             <th scope="col" className="cards-num">{cols.sold}</th><th scope="col" className="cards-num">{cols.paid}</th><th scope="col" className="cards-num">{cols.profit}</th>
           </tr></thead>
           <tbody>

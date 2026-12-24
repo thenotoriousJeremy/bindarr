@@ -39,7 +39,7 @@ function Side({ title, lines, onChange, onAdd }) {
           })}
         </ul>
       )}
-      <button type="button" className="btn btn-secondary" onClick={onAdd}><Plus size={15} aria-hidden="true" /> {t('friends.trade.addCards')}</button>
+      <button type="button" className="btn btn-secondary" onClick={onAdd}><Plus size={15} aria-hidden="true" /> {t('addMenu.title')}</button>
     </section>
   );
 }
@@ -85,7 +85,7 @@ export default function TradeDialog({ friend, want = [], give = [], insteadOf = 
   return (
     <Modal onClose={onClose} labelledBy={title} dirty={count > want.length + give.length || !!note.trim()} className="glass-panel friend-dialog">
       <header className="friend-dialog-head">
-        <h3 id={title}>{t(insteadOf ? 'friends.trade.counterTitle' : 'friends.trade.title', { name: friend.name })}</h3>
+        <h3 id={title}>{t(insteadOf ? 'friends.trade.counterTitle' : 'trades.tradeWith', { name: friend.name })}</h3>
         <button type="button" className="btn btn-secondary btn-icon-only" onClick={onClose} aria-label={t('common.close')}><X size={16} /></button>
       </header>
       {picking ? (
@@ -111,10 +111,10 @@ export default function TradeDialog({ friend, want = [], give = [], insteadOf = 
         </>
       ) : (
         <form onSubmit={send} className="friend-trade-form">
-          <Side title={t('friends.trade.youGet')} lines={sides.want.picks} onChange={change('want')} onAdd={() => setPicking('want')} />
-          <Side title={t('friends.trade.youGive')} lines={sides.give.picks} onChange={change('give')} onAdd={() => setPicking('give')} />
+          <Side title={t('trades.get')} lines={sides.want.picks} onChange={change('want')} onAdd={() => setPicking('want')} />
+          <Side title={t('trades.give')} lines={sides.give.picks} onChange={change('give')} onAdd={() => setPicking('give')} />
           <div className="form-group">
-            <label htmlFor={field}>{t('friends.trade.note')}</label>
+            <label htmlFor={field}>{t('trades.noteFor')}</label>
             <textarea id={field} className="input-control" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
             <span className="friend-hint">{t('friends.trade.noteHint')}</span>
           </div>

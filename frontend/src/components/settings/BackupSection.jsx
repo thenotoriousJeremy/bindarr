@@ -23,7 +23,7 @@ export default function BackupSection({ showToast, onDataChanged }) {
       await saveFile(await response.blob(), `bindarr_backup_${new Date().toISOString().slice(0, 10)}.json`);
     } catch (err) {
       console.error(err);
-      showToast(t('settings.errExportGeneric'), { error: true });
+      showToast(t('settings.errExport'), { error: true });
     }
   };
 
@@ -66,7 +66,7 @@ export default function BackupSection({ showToast, onDataChanged }) {
       await saveFile(blob, app ? `bindarr_collection_${app}.csv` : `bindarr_collection.${format === 'json' ? 'json' : 'csv'}`);
     } catch (err) {
       console.error(err);
-      showToast(t('settings.errExportGeneric'), { error: true });
+      showToast(t('settings.errExport'), { error: true });
     }
   };
 
@@ -167,7 +167,7 @@ export default function BackupSection({ showToast, onDataChanged }) {
             style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}
           >
             <Download size={14} />
-            <span>{t('importer.exportDownload')}</span>
+            <span>{t('common.download')}</span>
           </button>
         </div>
       </div>

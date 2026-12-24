@@ -55,7 +55,7 @@ export default function Modal({
   const request = async (source) => {
     const decision = closeDecision({ source, dirty, closeOnBackdrop });
     if (decision === 'ignore') return;
-    if (decision === 'confirm' && !await ask({ title: t('ask.discard'), text: t('ask.discardText'), yes: t('ask.discardYes'), no: t('ask.discardNo') })) return;
+    if (decision === 'confirm' && !await ask({ title: t('ask.discard'), yes: t('ask.discardYes'), no: t('ask.discardNo') })) return;
     onCloseRef.current && onCloseRef.current();
   };
   const requestRef = useRef(request);

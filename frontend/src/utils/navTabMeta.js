@@ -1,4 +1,4 @@
-import { Archive, Handshake, House, Layers, Library, NotebookPen, Package, Swords } from 'lucide-react';
+import { Archive, ArrowLeftRight, House, Layers, Library, NotebookPen, Package, Swords } from 'lucide-react';
 import FriendsIcon from '../components/friends/FriendsIcon';
 
 // Each tab's name and icon, in one place: for the menu (App.jsx), the account menu and the
@@ -10,7 +10,7 @@ export const NAV_TAB_META = {
   deckbuilder: ['nav.decks', Swords],
   storage: ['nav.storage', Archive],
   sealed: ['nav.sealed', Package],
-  trades: ['nav.trades', Handshake],
+  trades: ['nav.trades', ArrowLeftRight],
   friends: ['nav.friends', FriendsIcon],
   notes: ['nav.notes', NotebookPen],
 };

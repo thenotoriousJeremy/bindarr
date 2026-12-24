@@ -26,10 +26,10 @@ function Ask({ ask, answer, onYes, onOther, disabled }) {
         <span>
           {card && (
             <button type="button" className="finder-chip" aria-pressed={sure} disabled={disabled} onClick={() => onYes(ask, card, sure)} aria-label={t('importer.yesTo', { name: displayName(card), line })}>
-              <Check size={16} aria-hidden="true" /> {t('importer.yes')}
+              <Check size={16} aria-hidden="true" /> {t('common.yes')}
             </button>
           )}
-          <button type="button" className="finder-chip" disabled={disabled} onClick={() => onOther(ask)} aria-label={t('importer.anotherFor', { line })}>{t(card ? 'importer.another' : 'importer.findIt')}</button>
+          <button type="button" className="finder-chip" disabled={disabled} onClick={() => onOther(ask)} aria-label={t('importer.anotherFor', { line })}>{t(card ? 'importer.another' : 'common.search')}</button>
         </span>
       </span>
     </li>
@@ -49,7 +49,7 @@ export default function ImportAsks({ asks, answers, label, guess = 'importer.col
       <ul className="import-asks" aria-label={label}>
         {asks.slice(0, shown).map(ask => <Ask key={ask.key} ask={ask} answer={answers[ask.key]} onYes={onYes} onOther={onOther} disabled={disabled} />)}
       </ul>
-      {asks.length > shown && <button type="button" className="finder-link import-more" onClick={() => setShown(shown + AT_ONCE)}>{t('importer.showMore', { count: Math.min(AT_ONCE, asks.length - shown) })}</button>}
+      {asks.length > shown && <button type="button" className="finder-link import-more" onClick={() => setShown(shown + AT_ONCE)}>{t('sets.more', { count: Math.min(AT_ONCE, asks.length - shown) })}</button>}
     </>
   );
 }

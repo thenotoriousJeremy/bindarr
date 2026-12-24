@@ -15,7 +15,7 @@ export default function LoadMore({ list }) {
         </div>
       )}
       <button type="button" className="btn btn-secondary" disabled={list.loadingMore} onClick={() => list.loadMore()}>
-        {list.loadingMore ? t('common.loading') : t('transfer.loadMore')}
+        {list.loadingMore ? t('common.loading') : t('find.more')}
       </button>
     </div>
   );

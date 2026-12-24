@@ -16,7 +16,7 @@ export default function PricesSection({ user, onUpdateUser, showToast, onChanged
   const saveToAccount = (...keys) => {
     saveUiPrefs(user, storedPrefs(keys))
       .then(ui_prefs => { if (ui_prefs) onUpdateUser({ ...userRef.current, ui_prefs }); })
-      .catch(err => showToast(apiErrorText(t, err.body, 'prefs.errSave'), { error: true }));
+      .catch(err => showToast(apiErrorText(t, err.body, 'common.errSave'), { error: true }));
   };
 
   return (

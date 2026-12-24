@@ -22,11 +22,11 @@ export default function GamesTable({ games, currency }) {
         <thead>
           <tr>
             <th scope="col">{t('dash.game')}</th>
-            <th scope="col" className="games-wide">{t('dash.value')}</th>
-            <th scope="col">{t('dash.worth')}</th>
+            <td className="games-wide" />
+            <th scope="col">{t('dash.value')}</th>
             <th scope="col" className="games-wide">{t('dash.last30')}</th>
-            <th scope="col" className="games-wide">{t('dash.cards')}</th>
-            <th scope="col" className="games-wide">{t('finder.place.none')}</th>
+            <th scope="col" className="games-wide">{t('nav.cards')}</th>
+            <th scope="col" className="games-wide">{t('cards.unsorted')}</th>
           </tr>
         </thead>
         <tbody>
@@ -39,7 +39,7 @@ export default function GamesTable({ games, currency }) {
                   <span>
                     {gameLabel(row.game)}
                     <small className="games-narrow">
-                      {t('finder.cards', { count: row.cards })}{row.unsorted > 0 && <>, {t('finder.place.loose', { count: row.unsorted })}</>}
+                      {t('cards.nCards', { count: row.cards })}{row.unsorted > 0 && <> · {t('finder.place.loose', { count: row.unsorted })}</>}
                     </small>
                   </span>
                 </button>

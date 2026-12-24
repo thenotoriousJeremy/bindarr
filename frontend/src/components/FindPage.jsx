@@ -118,7 +118,7 @@ function NameTile({ row, game, onOpen }) {
       <button type="button" className="find-tile-open" onClick={() => onOpen(row)}>
         <CardImage card={{ name: row.name, game, image_url: row.picture }} alt="" loading="lazy" />
         <b>{row.name}</b>
-        <span className="find-tile-line"><span>{row.printings > 0 && t('finder.printings', { count: row.printings })}</span>{row.have > 0 && <b>{t('finder.haveN', { count: row.have })}</b>}</span>
+        <span className="find-tile-line"><span>{row.printings > 0 && t('finder.printings', { count: row.printings })}</span>{row.have > 0 && <b>{t('panel.have', { count: row.have })}</b>}</span>
       </button>
     </li>
   );
@@ -220,15 +220,15 @@ function Narrow({ line, answer, onLine }) {
     <>
       {(scope === 'all' || mine || missing) && (
         <fieldset className="find-choices">
-          <legend>{t('find.show')}</legend>
+          <legend>{t('cards.show')}</legend>
           <Choice {...choice('is', 'mine', 'mine', mine)} n={missing ? null : totals.cards}>{t('find.onlyMine')}</Choice>
-          <Choice {...choice('is', 'missing', 'missing', missing)} n={mine || answer.byName || totals.cards == null ? null : totals.all - totals.cards}>{t('find.onlyMissing')}</Choice>
+          <Choice {...choice('is', 'missing', 'missing', missing)} n={mine || answer.byName || totals.cards == null || totals.all < totals.cards ? null : totals.all - totals.cards}>{t('find.onlyMissing')}</Choice>
         </fieldset>
       )}
-      <Choices title={t('find.set')} items={facets.sets} more="find.moreSets">
+      <Choices title={t('panel.set')} items={facets.sets} more="common.nMore">
         {s => <Choice key={s.id} {...choice('set', s.id, s.name, s.on)} n={s.n}>{s.name}</Choice>}
       </Choices>
-      <Choices title={t('find.rarity')} items={facets.rarities} more="find.moreRarities">
+      <Choices title={t('panel.rarity')} items={facets.rarities} more="common.nMore">
         {r => <Choice key={r.value} {...choice('rarity', r.value, r.value, r.on)} n={r.n}>{r.value}</Choice>}
       </Choices>
       <Choices title={t('find.price')} items={facets.prices.map(p => ({ ...p, on: isPriceOn(chips, p) })).filter(p => p.n > 0 || p.on)}>
@@ -267,7 +267,7 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
   // Cards picked to do something with, as a Map of id -> card; null while none are being.
   const [picking, setPicking] = useState({ of: null, cards: null });
 
-  useAdoptGame(active, q ? game : null, 'search');
+  useAdoptGame(active, q ? game : null);
 
   const go = (change, options) => setTabParam('find', findParam({ game, q, scope, sort, ...change }), options);
   const where = offline ? 'mine' : scope;
@@ -389,7 +389,7 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
 
   return (
     <div className="find-page">
-      {wide && <aside className="find-side" aria-label={t('find.narrow')}>{narrow}</aside>}
+      {wide && <aside className="find-side" aria-label={t('find.filter')}>{narrow}</aside>}
       <section className="find-main" aria-busy={!first.settled}>
         {every && <GameChips value={game} onChange={(g) => go({ game: g })} counts={counts} />}
         <div className="find-head">
@@ -447,16 +447,16 @@ function FindPage({ active = true, statsTrigger = 0, offline = false, showToast,
         {game === 'riftbound' && <RiotNotice />}
       </section>
       {narrowing && !wide && narrow && (
-        <Modal onClose={() => setNarrowing(false)} label={t('find.narrow')} overlayClassName="modal-overlay modal-overlay--sheet" className="add-sheet find-sheet">
+        <Modal onClose={() => setNarrowing(false)} label={t('find.filter')} overlayClassName="modal-overlay modal-overlay--sheet" className="add-sheet find-sheet">
           <div className="add-sheet-head">
-            <h2>{t('find.narrow')}</h2>
+            <h2>{t('find.filter')}</h2>
             <button type="button" className="finder-tool" onClick={() => setNarrowing(false)} aria-label={t('common.close')}><X size={20} aria-hidden="true" /></button>
           </div>
           <div className="find-sheet-body">
             {phone && tools}
             {narrow}
           </div>
-          <button type="button" className="btn btn-primary" onClick={() => setNarrowing(false)}>{t('find.showResults', { count: answer.total })}</button>
+          <button type="button" className="btn btn-primary" onClick={() => setNarrowing(false)}>{t('cards.showN', { count: answer.total })}</button>
         </Modal>
       )}
       <OpenedCard what={opened} onClose={() => setOpened(null)} onChanged={askAgain} showToast={showToast} onShowCopy={(card) => { setOpened(null); nav.showCopy(card); }} onProposeTrade={onProposeTrade} onViewTrade={onViewTrade} />

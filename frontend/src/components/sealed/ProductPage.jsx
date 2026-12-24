@@ -38,7 +38,7 @@ export default function ProductPage({ active, statsTrigger, id, purchase, loadin
   // Its buyer has the list of what is in one to change; anybody else reads it.
   const recipe = useApi(purchase && !purchase.is_owner && purchase.template_id ? `/api/sealed/templates/${purchase.template_id}` : null, null, { deps: [shown] });
   const parts = purchase?.is_owner ? [] : recipe.data?.template?.components || [];
-  useAdoptGame(active, purchase?.game || null, 'sealed');
+  useAdoptGame(active, purchase?.game || null);
 
   const changed = () => { setVersion(v => v + 1); onChanged(); };
   const back = () => setTabParam('sealed', null);
@@ -66,8 +66,8 @@ export default function ProductPage({ active, statsTrigger, id, purchase, loadin
   }, 'sealed.errRefresh');
   const openAll = () => run(async () => {
     const { data } = await sendJson(`/api/sealed/purchases/${id}/open-all`, 'PUT');
-    showToast?.(t('sealed.markedOpen', { count: Number(data.opened) || 0 }));
-  }, 'sealed.errSave');
+    showToast?.(t('sealed.nOpened', { count: Number(data.opened) || 0 }));
+  }, 'common.errSave');
   const remove = async () => {
     try {
       const { data } = await sendJson(`/api/sealed/purchases/${id}`, 'DELETE');
@@ -87,7 +87,7 @@ export default function ProductPage({ active, statsTrigger, id, purchase, loadin
   const openable = list.filter(u => canOpen(u));
   const refreshable = !!(purchase.is_owner && purchase.product_id && purchase.sealed_count > 0);
   const menu = [
-    purchase.is_owner && { key: 'change', label: t('sealed.change'), Icon: Pencil, onSelect: () => onEdit(purchase) },
+    purchase.is_owner && { key: 'change', label: t('common.edit'), Icon: Pencil, onSelect: () => onEdit(purchase) },
     refreshable && { key: 'refresh', label: t('sealed.refreshMarketValue'), Icon: RefreshCw, disabled: busy, onSelect: refresh },
     openable.length > 1 && { key: 'all', label: t('sealed.markAllOpen'), Icon: PackageOpen, disabled: busy, onSelect: openAll },
     purchase.is_owner && { key: 'delete', label: t('common.delete'), Icon: Trash2, danger: true, onSelect: remove },
@@ -95,16 +95,16 @@ export default function ProductPage({ active, statsTrigger, id, purchase, loadin
 
   const facts = [
     !game && gameLabel(purchase.game),
-    purchase.sealed_type || t('sealed.otherType'),
+    purchase.sealed_type || t('addMenu.sealed'),
     purchase.set_name,
     !purchase.is_owner && t('sealed.boughtBy', { user: purchase.buyer_username }),
-    !purchase.is_owner && [purchase.store, dayText(purchase.purchase_date, locale), purchase.unit_price != null && t('sealed.each', { price: priceText(purchase.unit_price) })].filter(Boolean).join(', '),
+    !purchase.is_owner && [purchase.store, dayText(purchase.purchase_date, locale), purchase.unit_price != null && t('panel.each', { price: priceText(purchase.unit_price) })].filter(Boolean).join(' · '),
     purchase.is_claimed && t('sealed.claimedFromShared'),
     provenanceText(t, purchase),
     purchase.source_unit_id && (purchase.source_product_name
       ? t('sealed.unboxedFromProduct', { product: purchase.source_product_name, unit: purchase.source_unit_number })
       : t('sealed.unboxedNote')),
-    purchase.expected_cards_per_unit > 0 && t('sealed.cardCount', { count: Number(purchase.expected_cards_per_unit) }),
+    purchase.expected_cards_per_unit > 0 && t('cards.nCards', { count: Number(purchase.expected_cards_per_unit) }),
     purchase.contents_note,
     parts.length > 0 && `${t('sealed.contents')}: ${parts.map(c => `${c.quantity}× ${c.component_type === 'card' ? (c.card_id || t('sealed.componentCard')) : c.product_name}`).join(', ')}`,
     purchase.is_owner && purchase.notes,
@@ -114,8 +114,8 @@ export default function ProductPage({ active, statsTrigger, id, purchase, loadin
   const price = (
     <section className="glass-panel home-panel sealed-price">
       <header>
-        <h2>{t('sealed.price')}</h2>
-        <strong>{purchase.market_value == null ? t('sealed.unknown') : <Price value={purchase.market_value} currency={purchase.market_value_source === 'tcgcsv' ? 'USD' : undefined} />}</strong>
+        <h2>{t('find.price')}</h2>
+        <strong>{purchase.market_value == null ? t('panel.noPrice') : <Price value={purchase.market_value} currency={purchase.market_value_source === 'tcgcsv' ? 'USD' : undefined} />}</strong>
       </header>
       <p className="home-note">
         {purchase.market_value == null ? t('sealed.noValueHint') : t(purchase.market_value_source === 'tcgcsv' ? 'sealed.valueTcgplayer' : 'sealed.valueTyped', { date: valueSince })}

@@ -36,11 +36,11 @@ export default function ValuationSettings({ user, onUpdateUser, showToast, onCha
     try {
       const { data } = await sendJson('/api/auth/settings', 'PUT', changes);
       if (data?.user) onUpdateUser(data.user);
-      showToast(t('valuation.saved'));
+      showToast(t('common.saved'));
       onChanged?.();
       return true;
     } catch (err) {
-      showToast(apiErrorText(t, err?.body, 'valuation.errSave'), { error: true });
+      showToast(apiErrorText(t, err?.body, 'common.errSave'), { error: true });
       return false;
     } finally {
       setSaving(false);
@@ -118,7 +118,7 @@ export default function ValuationSettings({ user, onUpdateUser, showToast, onCha
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
             <button type="submit" className="btn btn-primary" disabled={saving || !changed || !saved.byCondition}
               style={{ fontSize: '0.8rem', padding: '0.4rem 0.9rem' }}>
-              {t('valuation.save')}
+              {t('common.save')}
             </button>
             <button type="button" className="btn btn-secondary" disabled={saving || atDefaults || !saved.byCondition}
               onClick={reset}
@@ -126,7 +126,6 @@ export default function ValuationSettings({ user, onUpdateUser, showToast, onCha
               <RotateCcw size={13} /> {t('valuation.reset')}
             </button>
           </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('valuation.sharesHint')}</div>
         </form>
 
         <SettingsSwitch

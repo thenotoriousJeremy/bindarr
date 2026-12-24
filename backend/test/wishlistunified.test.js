@@ -262,8 +262,11 @@ async function sharedWishlist() {
 
   // The collection view still reads his copies, and only those.
   await copy('pk-onix', bob);
+  await copy('pk-onix', bob);
   res = await api('GET', `/shared/${token}?list=collection`);
-  assert.deepStrictEqual(res.body.collection.map(c => c.card_id).sort(), ['pk-blast', 'pk-onix']);
+  assert.deepStrictEqual(res.body.collection.map(c => c.card_id).sort(), ['pk-blast', 'pk-onix', 'pk-onix']);
+  assert.strictEqual(res.body.stats.summary.totalCards, 3);
+  assert.strictEqual(res.body.stats.summary.uniqueCards, 2, 'two Onix are one card of the different ones');
   console.log('PASS: the public wishlist link shows the Wishlist');
 }
 

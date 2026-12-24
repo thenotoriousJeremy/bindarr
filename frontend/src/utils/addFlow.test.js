@@ -14,6 +14,7 @@ test('a card starts on the finish its rarity suggests, and only one its game has
   assert.equal(guessPrinting({ rarity: 'Common' }, 'pokemon'), 'Normal');
   assert.equal(guessPrinting({ rarity: 'mythic' }, 'mtg'), 'Normal');
   assert.equal(guessPrinting({ rarity: 'Secret Rare' }, 'mtg'), 'Holofoil', "Magic's foil");
+  assert.equal(guessPrinting({ rarity: 'SEC' }, 'onepiece'), 'Holofoil', "One Piece's code for a Secret Rare");
   assert.equal(guessPrinting({ rarity: 'Ultra Rare' }, 'yugioh'), 'Normal', 'Yu-Gi-Oh! prints by edition: no Holofoil to start on');
   assert.equal(guessPrinting(null, 'pokemon'), 'Normal');
   assert.deepEqual(finishesOf('yugioh'), ['Normal', '1st Edition']);

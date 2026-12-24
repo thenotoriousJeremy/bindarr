@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, ExternalLink, Heart, Library, MoreHorizontal, Pencil, Plus, Share2, Trash2, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, Heart, Library, MoreHorizontal, Pencil, Plus, Search, Share2, ShoppingCart, Trash2, X } from 'lucide-react';
 import CardImage from '../CardImage';
 import MenuButton from '../MenuButton';
 import MixedBar from '../MixedBar';
@@ -15,7 +15,8 @@ import { useMixedGames } from '../../utils/mixedGames';
 import { displayName, setCode } from '../../utils/languages';
 import { CONDITIONS, conditionLabel } from '../../utils/cardOptions';
 import { activeCurrencySymbol, priceText } from '../../utils/formatPrice';
-import { totalPrices } from '../../utils/convertPrice';
+import { convertPrice, totalPrices } from '../../utils/convertPrice';
+import { shopLinks } from '../../utils/marketplaceLinks';
 import { useFx } from '../../utils/useFx';
 import { usePhone } from '../../utils/useMediaQuery';
 import { copyText, currencyTotals, filterItems, inBudget, listAsText, summaryOf } from '../../utils/listText';
@@ -87,12 +88,17 @@ function Amount({ value, onSave, ...rest }) {
 // what it costs now, and "Got it".
 function Wanted({ item, game, faded, busy, onChange, onGotIt, onRemove }) {
   const { t } = useT();
-  const { show, currency } = useFx();
+  const { show, currency, fx } = useFx();
   const name = displayName(item.card);
   const most = item.price_max == null ? null : show(item.price_max, item.price_max_currency);
   const now = item.unit_price == null ? null : show(item.unit_price, item.price_currency);
   const fits = inBudget(now, most);
   const got = item.missing === 0;
+  // eBay's price filter is in dollars: no rate, no limit in the link.
+  const max = item.price_max == null ? null : convertPrice(item.price_max, item.price_max_currency || 'USD', 'USD', fx);
+  const shops = shopLinks({ ...item.card, game: gameOfItem(item) }, { max }).map(({ key, label, url, search }) => (
+    { key, label: t(label), Icon: search ? Search : ExternalLink, onSelect: () => window.open(url, '_blank', 'noopener') }
+  ));
   const setMost = (raw) => onChange(item, { price_max: raw === '' ? null : Number(raw), price_max_currency: currency });
   const setMany = (raw, field) => {
     const n = parseInt(raw, 10);
@@ -112,25 +118,27 @@ function Wanted({ item, game, faded, busy, onChange, onGotIt, onRemove }) {
           </div>
         </div>
       </td>
-      <td data-label={t('lists.colWhich')}>
-        <select className="select-control list-field" value={item.any_printing ? 'any' : 'one'} disabled={busy} title={t('lists.anyPrintingHint')} aria-label={`${t('lists.colWhich')}: ${name}`} onChange={(e) => onChange(item, { any_printing: e.target.value === 'any' })}>
+      <td data-label={t('bulkEdit.version')}>
+        <select className="select-control list-field" value={item.any_printing ? 'any' : 'one'} disabled={busy} title={t('lists.anyPrintingHint')} aria-label={`${t('bulkEdit.version')}: ${name}`} onChange={(e) => onChange(item, { any_printing: e.target.value === 'any' })}>
           <option value="one">{t('lists.thisOne')}</option><option value="any">{t('lists.anyOne')}</option>
         </select>
       </td>
       <td data-label={t('card.condition')}>
-        <select className="select-control list-field" value={item.condition_min || ''} disabled={busy} aria-label={`${t('card.condition')}: ${name}`} onChange={(e) => onChange(item, { condition_min: e.target.value || null })}>
+        <select className="select-control list-field" value={item.condition_min === CONDITIONS.at(-1) ? '' : item.condition_min || ''} disabled={busy} aria-label={`${t('card.condition')}: ${name}`} onChange={(e) => onChange(item, { condition_min: e.target.value || null })}>
           <option value="">{t('lists.anyCondition')}</option>
-          {CONDITIONS.map((c, i) => <option key={c} value={c}>{i ? t('lists.orBetter', { condition: conditionLabel(t, c) }) : conditionLabel(t, c)}</option>)}
+          {/* At least the worst condition is any condition. */}
+          {CONDITIONS.slice(0, -1).map((c, i) => <option key={c} value={c}>{i ? t('lists.orBetter', { condition: conditionLabel(t, c) }) : conditionLabel(t, c)}</option>)}
         </select>
       </td>
       <td data-label={t('lists.colWant')}><Amount value={item.quantity_wanted} onSave={setMany} min="1" max="9999" step="1" disabled={busy} className="input-control list-field list-count" aria-label={`${t('lists.wantedQty')}: ${name}`} /></td>
       <td className="cards-num" data-label={t('lists.colMost')}>
         <span className="list-most"><i aria-hidden="true">{activeCurrencySymbol()}</i><Amount value={most?.amount} onSave={setMost} min="0" step="any" inputMode="decimal" disabled={busy} placeholder="–" className="input-control list-field" aria-label={`${t('lists.colMost')}: ${name}`} /></span>
       </td>
-      <td className={`cards-num${fits ? ' list-good' : ''}`} data-label={t('lists.colNow')}><b>{now ? now.text : t('lists.noPrice')}</b>{fits && <span>{t('lists.inBudget')}</span>}</td>
+      <td className={`cards-num${fits ? ' list-good' : ''}`} data-label={t('find.price')}><b>{now ? now.text : t('lists.noPrice')}</b>{fits && <span>{t('lists.inBudget')}</span>}</td>
       <td>
         <div className="cards-row-acts">
           <button type="button" className="finder-chip" disabled={busy} onClick={() => onGotIt(item)} title={t(item.missing > 0 ? 'addFlow.gotItHint' : 'addFlow.gotItOneMoreHint', { count: Math.max(1, item.missing) })}><Check size={16} aria-hidden="true" /> {t('addFlow.gotIt')}</button>
+          <MenuButton label={`${t('shop.where')}: ${name}`} title={t('shop.where')} buttonClassName="finder-tool" groups={[{ items: shops }]}><ShoppingCart size={17} aria-hidden="true" /></MenuButton>
           <button type="button" className="finder-tool" disabled={busy} onClick={() => onRemove(item)} aria-label={`${t('lists.removeCard')}: ${name}`} title={t('lists.removeCard')}><X size={17} aria-hidden="true" /></button>
         </div>
       </td>
@@ -171,7 +179,7 @@ export default function ListPage({ listId, active = true, statsTrigger, showToas
   }, [error]);
 
   // A list of one game puts the app in it; one of any game shows its cards of the app's.
-  useAdoptGame(active, detail?.game || null, 'list');
+  useAdoptGame(active, detail?.game || null);
   const { shown, isOther, bar } = useMixedGames(detail?.items || NONE, gameOfItem, { only: detail?.game });
 
   // One write at a time: overlapping ones would each send what the same stale page says.
@@ -215,7 +223,7 @@ export default function ListPage({ listId, active = true, statsTrigger, showToas
       showToast(failureText(t, err, 'lists.errDelete'), { error: true });
       return;
     }
-    showToast(t('lists.deleted', { name: detail.name }), undoToast(trashUndo(data), { showToast, t, onDone: () => { onDeleted(listId); if (isDefault) wishlist.load({ force: true }); } }));
+    showToast(t('toast.deleted', { name: detail.name }), undoToast(trashUndo(data), { showToast, t, onDone: () => { onDeleted(listId); if (isDefault) wishlist.load({ force: true }); } }));
     if (isDefault) wishlist.load({ force: true });
     onDeleted();
   };
@@ -243,7 +251,7 @@ export default function ListPage({ listId, active = true, statsTrigger, showToas
     setBusy(false);
   };
 
-  if (gone) return <><CardsHead title="" onPick={onPick} /><GoneThing kind="list" id={listId} all={t('gone.allLists')} onAll={onGone} onBack={() => { refetch(); onChanged?.(); }} showToast={showToast} /></>;
+  if (gone) return <><CardsHead title="" onPick={onPick} /><GoneThing kind="list" id={listId} all={t('cards.all')} onAll={onGone} onBack={() => { refetch(); onChanged?.(); }} showToast={showToast} /></>;
   if (!detail) return <><CardsHead title="" onPick={onPick} />{!error && <div key="wait" className="spinner" />}</>;
 
   // ---------------------------------------------------------------- buying them
@@ -282,9 +290,7 @@ export default function ListPage({ listId, active = true, statsTrigger, showToas
   const onIt = new Set(detail.items.map(item => item.card_id));
   const about = shown.length > 0 && (
     <span title={converted}>
-      {t('cards.nCards', { count: s.wanted })}
-      {s.missing > 0 && price && `, ${t('lists.toBuy', { price })}`}
-      {s.unpriced > 0 && ` ${t('lists.unpriced', { count: s.unpriced })}`}
+      {[t('cards.nCards', { count: s.wanted }), s.missing > 0 && price && t('lists.toBuy', { price }), s.unpriced > 0 && t('lists.unpriced', { count: s.unpriced })].filter(Boolean).join(' · ')}
     </span>
   );
   const canBuy = toBuy.length > 0 && buyGame && productLine(buyGame);
@@ -299,7 +305,7 @@ export default function ListPage({ listId, active = true, statsTrigger, showToas
   return (
     <>
       <CardsHead title={detail.name} about={about} onPick={onPick}>
-        <button type="button" className="finder-chip" onClick={() => setDialog('add')}><Plus size={16} aria-hidden="true" /> {t('lists.addCards')}</button>
+        <button type="button" className="finder-chip" onClick={() => setDialog('add')}><Plus size={16} aria-hidden="true" /> {t('addMenu.title')}</button>
         {!phone && canBuy && <button type="button" className="finder-chip list-buy" onClick={buy}><ExternalLink size={16} aria-hidden="true" /> {t('lists.buy')}</button>}
         <MenuButton label={t('lists.menu')} buttonClassName="finder-tool" groups={[{ items: menu }]}><MoreHorizontal size={18} aria-hidden="true" /></MenuButton>
       </CardsHead>
@@ -314,15 +320,15 @@ export default function ListPage({ listId, active = true, statsTrigger, showToas
       {bar && <MixedBar {...bar} />}
       {items.length === 0 ? (
         <div className="cards-none">
-          {detail.items.length === 0 ? <><p><b>{t('lists.nothingOn', { name: detail.name })}</b></p><p>{t('lists.emptyList')}</p><button type="button" className="btn btn-primary" onClick={() => setDialog('add')}>{t('lists.findCard')}</button></> : <p>{t('lists.noFilterMatches')}</p>}
+          {detail.items.length === 0 ? <><p><b>{t('lists.nothingOn', { name: detail.name })}</b></p><p>{t('lists.emptyList')}</p><button type="button" className="btn btn-primary" onClick={() => setDialog('add')}>{t('addMenu.title')}</button></> : <p>{t('lists.noFilterMatches')}</p>}
         </div>
       ) : (
         <>
           <div className="glass-panel cards-table list-table">
             <table>
               <thead><tr>
-                <th scope="col">{t('collection.colCard')}</th><th scope="col">{t('lists.colWhich')}</th><th scope="col">{t('card.condition')}</th>
-                <th scope="col">{t('lists.colWant')}</th><th scope="col" className="cards-num">{t('lists.colMost')}</th><th scope="col" className="cards-num">{t('lists.colNow')}</th><th aria-hidden="true" />
+                <th scope="col">{t('find.col.name')}</th><th scope="col">{t('bulkEdit.version')}</th><th scope="col">{t('card.condition')}</th>
+                <th scope="col">{t('lists.colWant')}</th><th scope="col" className="cards-num">{t('lists.colMost')}</th><th scope="col" className="cards-num">{t('find.price')}</th><th aria-hidden="true" />
               </tr></thead>
               <tbody>
                 {items.map(item => (
@@ -336,7 +342,7 @@ export default function ListPage({ listId, active = true, statsTrigger, showToas
       )}
       {dialog === 'edit' && <EditList list={detail} onSave={saveList} onClose={() => setDialog(null)} />}
       {dialog === 'add' && (
-        <AddFinder title={t('lists.addTo', { name: detail.name })} game={detail.game} label={t('lists.want')} Icon={Heart} has={(card) => onIt.has(card.id)} onAdd={add} onClose={() => setDialog(null)}>
+        <AddFinder title={t('lists.addTo', { name: detail.name })} game={detail.game} label={t('common.add')} Icon={Heart} has={(card) => onIt.has(card.id)} onAdd={add} onClose={() => setDialog(null)}>
           {t('lists.anyHint')}
         </AddFinder>
       )}

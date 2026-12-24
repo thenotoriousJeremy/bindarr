@@ -31,7 +31,7 @@ export default function Older({ next, loading, load, onError }) {
 
   return (
     <button ref={end} type="button" className="btn btn-secondary friend-older" disabled={loading} onClick={() => fetchMore.current()}>
-      {t(loading ? 'common.loading' : 'transfer.loadMore')}
+      {t(loading ? 'common.loading' : 'find.more')}
     </button>
   );
 }

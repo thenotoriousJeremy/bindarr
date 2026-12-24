@@ -56,7 +56,7 @@ export default function PrintingPicker({ card, onPick, onCancel, showToast }) {
   if (printings === null) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-        <RefreshCw size={14} className="spin" /> {t('scan.fetchingCandidates')}
+        <RefreshCw size={14} className="spin" /> {t('finder.gettingPrintings')}
       </div>
     );
   }

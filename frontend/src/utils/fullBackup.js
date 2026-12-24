@@ -20,7 +20,7 @@ export function fullBackup(text) {
 
 // Put it back, once the person has said so. `done` runs after.
 export async function restoreBackup(backup, fileName, { t, showToast, done }) {
-  if (!await ask({ title: t('settings.askRestore', { file: fileName }), text: t('settings.askRestoreText'), yes: t('settings.askRestoreYes') })) return;
+  if (!await ask({ title: t('settings.askRestore', { file: fileName }), text: t('settings.askRestoreText'), yes: t('trash.putBack') })) return;
   showToast(t('settings.restoring'));
   try {
     const { data } = await sendJson('/api/backup/restore', 'POST', { backup: backupForUpload(backup, loadStoredUser()?.role) });
@@ -28,10 +28,10 @@ export async function restoreBackup(backup, fileName, { t, showToast, done }) {
     // An older backup's wishlist rows are wanted cards: they went on the Wishlist.
     showToast([
       restored,
-      data.wishlisted > 0 && t('settings.restoreWishlisted', { count: data.wishlisted }),
+      data.wishlisted > 0 && t('importer.doneWishlist', { count: data.wishlisted }),
       data.friends > 0 && t('friends.restored', { count: data.friends }),
       data.friends_kept && t('friends.restoreKept'),
-    ].filter(Boolean).join(' '));
+    ].filter(Boolean).join(' · '));
     done();
   } catch (err) {
     console.error(err);

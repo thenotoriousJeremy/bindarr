@@ -126,7 +126,7 @@ function Friends({ active = true, user, onUpdate, showToast }) {
     return error ? (
       <div className="friends-page">
         <p role="alert" className="friend-problem">
-          {apiErrorText(t, error.body, 'friends.errLoad')} <button type="button" className="btn btn-secondary" onClick={refetch}>{t('friends.retry')}</button>
+          {apiErrorText(t, error.body, 'friends.errLoad')} <button type="button" className="btn btn-secondary" onClick={refetch}>{t('common.retry')}</button>
         </p>
       </div>
     ) : <div className="spinner" aria-label={t('common.loading')} />;

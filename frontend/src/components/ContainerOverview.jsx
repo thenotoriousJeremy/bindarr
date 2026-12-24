@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Lock } from 'lucide-react';
 import { isBinderType } from '../utils/cardOptions';
+import { slotText } from '../utils/finder';
 import { displayName } from '../utils/languages';
 import { layoutPockets, pageColumns as resolvePageColumns } from '../utils/binderLayout';
 import { dividerStarts, groupByDividers } from '../utils/sortCategories';
@@ -20,7 +21,7 @@ function DividerChips({ cats }) {
   ));
 }
 
-function OverviewTile({ card, slot, selected, onCardClick, opacity, starts = EMPTY }) {
+function OverviewTile({ card, slot, binder = false, selected, onCardClick, opacity, starts = EMPTY }) {
   const { t } = useT();
   const name = displayName(card);
   return (
@@ -30,7 +31,7 @@ function OverviewTile({ card, slot, selected, onCardClick, opacity, starts = EMP
       style={{ opacity: selected ? Math.max(opacity, 0.55) : opacity }}
       onClick={() => onCardClick(card)}
       aria-label={name}
-      title={t('loc.overviewCardTitle', { name, slot })}
+      title={`${name} · ${slotText(t, binder, slot)}`}
     >
       {/* Card-shaped before its image arrives, so a long row does not jump about
           as the lazy images below the fold load in. */}
@@ -46,7 +47,7 @@ function OverviewTile({ card, slot, selected, onCardClick, opacity, starts = EMP
 // A box row: its cards in coverflow order, split at the dividers.
 function RowCards({ cards, sortOrder, setsList, tileMin, selectedIds, onCardClick, fade }) {
   const { t } = useT();
-  const groups = useMemo(() => groupByDividers(cards, sortOrder, setsList), [cards, sortOrder, setsList]);
+  const groups = useMemo(() => groupByDividers(t, cards, sortOrder, setsList), [t, cards, sortOrder, setsList]);
   return groups.map(group => (
     <div key={group.start} className="container-overview-group">
       {group.path.length > 0 && (
@@ -74,12 +75,13 @@ function RowCards({ cards, sortOrder, setsList, tileMin, selectedIds, onCardClic
 // A binder page: its pockets, empty ones included, with a label where a divider
 // starts — the page as it sits in the binder, at overview size.
 function PagePockets({ compartment, cards, location, setsList, tileMin, selectedIds, onCardClick, fade }) {
+  const { t } = useT();
   const cols = resolvePageColumns(compartment.capacity, location.page_columns);
   const pockets = useMemo(
     () => layoutPockets(cards, compartment.capacity, !!location.allow_stacking),
     [cards, compartment.capacity, location.allow_stacking]
   );
-  const starts = useMemo(() => dividerStarts(pockets, location.sort_order, setsList), [pockets, location.sort_order, setsList]);
+  const starts = useMemo(() => dividerStarts(t, pockets, location.sort_order, setsList), [t, pockets, location.sort_order, setsList]);
   return (
     <div className="container-overview-grid" style={{ gridTemplateColumns: `repeat(${cols}, ${tileMin}px)` }}>
       {pockets.map((card, i) => (card ? (
@@ -87,6 +89,7 @@ function PagePockets({ compartment, cards, location, setsList, tileMin, selected
           key={card.entry_id || `pocket-${i}`}
           card={card}
           slot={i + 1}
+          binder
           opacity={fade(card)}
           starts={starts[i]}
           selected={!!selectedIds?.has(card.entry_id)}
@@ -132,8 +135,8 @@ export default function ContainerOverview({
             <div className="container-overview-head">
               <strong>{c.display_label}</strong>
               {!!c.locked && <Lock size={11} aria-hidden="true" />}
-              <span>{c.count ?? cards.length} / {c.capacity}</span>
-              {!isBinder && free > 0 && <span className="container-overview-free">{t('loc.emptySlots', { count: free })}</span>}
+              <span>{c.count ?? cards.length}/{c.capacity}</span>
+              {!isBinder && free > 0 && <span className="container-overview-free">{t('places.emptyPockets', { count: free })}</span>}
               <button type="button" className="btn btn-secondary container-overview-open" onClick={() => onOpenCompartment(c.id)}>
                 {t(isBinder ? 'loc.openPage' : 'loc.openRow')}
               </button>

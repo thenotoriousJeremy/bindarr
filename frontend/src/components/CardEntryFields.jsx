@@ -1,6 +1,7 @@
 import { CONDITIONS, COPY_FLAGS, getPrintings, getLanguageNamesForGame, GRADERS, GRADES, conditionLabel, printingLabel } from '../utils/cardOptions';
 import { useT } from '../utils/i18n';
 import { gameInfo } from '../utils/games';
+import { langLabel } from '../utils/languages';
 
 // The most copies one add or edit may ask for. Mirrors the server's bound
 // (backend/src/utils/requestBounds.js), which refuses anything past it.
@@ -64,7 +65,7 @@ export default function CardEntryFields({
   );
   const Printing = (
     <div className="form-group">
-      <label>{t('card.printing')}</label>
+      <label>{t('panel.finish')}</label>
       <select className="select-control" value={printing} onChange={(e) => onPrinting(e.target.value)}>
         {isMixed('printing') && <option value="">{t('bulkEdit.mixed')}</option>}
         {printings.map(p => <option key={p.value} value={p.value}>{printingLabel(t, p.value, game)}</option>)}
@@ -77,7 +78,7 @@ export default function CardEntryFields({
       <label>{t('card.language')}</label>
       <select className="select-control" value={language} onChange={(e) => onLanguage(e.target.value)}>
         {isMixed('language') && <option value="">{t('bulkEdit.mixed')}</option>}
-        {gameLanguages.map(l => <option key={l} value={l}>{l}</option>)}
+        {gameLanguages.map(l => <option key={l} value={l}>{langLabel(l)}</option>)}
       </select>
     </div>
   );

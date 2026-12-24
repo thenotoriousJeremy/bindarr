@@ -75,7 +75,12 @@ dependency that `npx cap sync` wires into both projects like any other plugin):
   missing cards**) shows `native-cpu`, `native-xnnpack` or `native-coreml`. To pin one
   for comparison, set `localStorage['bindarr.nativeDetectorEngine']` to `cpu`,
   `xnnpack` or `coreml` (`auto` is the default) and reopen the scanner.
-- Frames cross the bridge as a ~30 KB JPEG of the 384×384 crop, not raw pixels.
+- Beside the engine's name are the time of a whole detection and, in brackets, of the
+  model alone: `native-xnnpack 48 ms (31)`. The web shows the same line, so opening
+  it in the phone's browser as well says which of the two is slower, and where.
+- Frames cross the bridge as a JPEG (a few dozen KB) of the 384×384 crop, not raw
+  pixels. It is made with `toDataURL`: `toBlob` encodes on the main thread too, but
+  only in its idle moments, so a busy page keeps every frame waiting.
   Everything after inference (the confidence gate, corner order, focus score, card
   signature) is `src/utils/detectResult.js`, shared with the wasm worker.
 - `src/utils/cardDetector.js` uses the plugin whenever it is present, and drops
@@ -113,10 +118,12 @@ the UI makes is answered in-process.
   rates, the trash purge, TCGCSV, the product map) runs as one unit from start to
   end, and so does work a request starts and does not wait for (a search's price
   refresh, a re-price after a settings change: `backend/src/utils/backgroundWork.js`).
-  A unit lets go while it downloads (any provider request it makes through axios)
-  and between its transactions, and a caller waiting on work someone else is
-  running lets go while it waits. A request's own provider calls happen
-  inside its turn, so a slow provider delays the next request, up to that
+  A unit lets go while it downloads (any provider request it makes through axios),
+  while it waits in a provider's line for its turn to ask, and between its
+  transactions, and a caller waiting on work someone else is running lets go while
+  it waits. Whatever else a job waits for (a free slot, say) comes before its unit:
+  whoever has it may need the database to be done. A request's own provider calls
+  happen inside its turn, so a slow provider delays the next request, up to that
   provider's timeout.
 - Card search, set lists and prices go straight from the phone to the providers,
   through the same native HTTP layer server mode uses. While the app is open:
@@ -144,13 +151,13 @@ What needs a server answers 501 "not on this device" in device mode, and is hidd
 or explained in the UI: **share links**, **other accounts and SSO**, **server
 backups and scan catalogs** (Admin), **contributed card art** and **uploaded binder
 artwork** (both decoded with `sharp`), **notifications** and the **health probe**.
-Instance settings (Pokémon data provider, Magic price source, refresh interval)
-move from People and server into Settings.
+Server settings (Pokémon data provider, Magic price source, refresh interval)
+move from Admin into Settings.
 
 ### Scanning on the phone
 
-Cards can be scanned after a one-time download (+ Add → Scan with the camera, or Settings →
-This Device): the two models (~8 MB, AGPL-3.0, fetched only when the owner presses
+Cards can be scanned after a one-time download (+ Add → Scan with camera, or Settings →
+Scan cards on this phone): the two models (~8 MB, AGPL-3.0, fetched only when the owner presses
 the button, from the same pinned, checksummed Hugging Face files
 `backend/scripts/fetch-models.mjs` uses) and that game's catalog. The catalog is
 Bindarr's own, from the weekly `scan-catalogs` release (PROJECT.md, "Published
@@ -195,17 +202,17 @@ matched to something else.
 
 ### Backups and moving to a server
 
-Settings → Collection Backup & Data → **Export full backup** saves the whole account
+Settings → Backup and export → **Export full backup** saves the whole account
 (storage and each copy's place in it, decks, lists, notes, sealed product and the
 recipes it follows, deals recorded with people outside Bindarr, friends and the key they
 know the account by, and the card data and price history behind them) through the share sheet.
-**Put a backup back** restores it, replacing what the account has. The same file restores on a
+**Restore a backup** restores it, replacing what the account has. The same file restores on a
 server, which is how a collection moves off the phone (`routes/backup.js`). The
 CSV/JSON exports remain for spreadsheets and other apps. Files for the share sheet
 are written to the app's cache in slices (`src/utils/saveFile.js`) and deleted
 afterwards; the next export clears anything an interrupted one left.
 
-Switching back: Settings → This Device → **Connect to a server instead**. The
+Switching back: Settings → This phone → **Connect to a server**. The
 on-device collection stays where it is; choosing **This device** again reopens it.
 
 ### The demo

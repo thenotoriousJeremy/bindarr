@@ -45,7 +45,7 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
       const { data } = await fetchJson(`/api/search?${params}`, { signal: req.signal });
       if (req.isLatest()) setCardResults(Array.isArray(data) ? data.slice(0, 20) : []);
     } catch (err) {
-      if (!isAbortError(err) && req.isLatest()) setError(apiErrorText(t, err?.body, 'transfer.external.errSearch'));
+      if (!isAbortError(err) && req.isLatest()) setError(apiErrorText(t, err?.body, 'finder.noAnswer'));
     } finally {
       if (req.isLatest()) setSearching(false);
     }
@@ -108,8 +108,8 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
           className="input-control"
           value={cardQuery}
           onChange={event => setCardQuery(event.target.value)}
-          placeholder={t('transfer.external.searchCards')}
-          aria-label={t('transfer.external.searchCards')}
+          placeholder={t('deck.findCard')}
+          aria-label={t('deck.findCard')}
           onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); searchCards(); } }}
         />
         <button type="button" className="btn btn-secondary" disabled={disabled || searching} onClick={searchCards}
@@ -141,11 +141,11 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
         <SealedCatalogPicker game={game} onPick={product => setSealedProduct({ ...product, game })} confirmManual />
         {sealedProduct && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.5rem', marginTop: '0.5rem' }}>
-            <label>{t('transfer.quantity')}<input className="input-control" type="number" min="1" max="100" value={sealedQuantity} onChange={event => setSealedQuantity(event.target.value)} /></label>
+            <label>{t('card.quantity')}<input className="input-control" type="number" min="1" max="100" value={sealedQuantity} onChange={event => setSealedQuantity(event.target.value)} /></label>
             <label>{t('transfer.external.originProduct')}<input className="input-control" value={originName} onChange={event => setOriginName(event.target.value)} /></label>
             <label>{t('transfer.external.originUnit')}<input className="input-control" type="number" min="1" value={originUnitNumber} onChange={event => setOriginUnitNumber(event.target.value)} /></label>
             <button type="button" className="btn btn-secondary" disabled={disabled} onClick={addReceivedSealed}>
-              <Plus size={14} /> {t('transfer.external.addReceived')}
+              <Plus size={14} /> {t('sealed.addProduct')}
             </button>
           </div>
         )}
@@ -156,7 +156,7 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
             <div key={`${item.type}:${item.card_id || item.product_name}:${index}`} className="glass-panel" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.5rem' }}>
               <span style={{ flex: 1, minWidth: 0, color: 'var(--text-strong)', fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.name || item.product_name}</span>
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
-                {t('transfer.quantity')}
+                {t('card.quantity')}
                 <input
                   type="number"
                   className="input-control"
@@ -171,8 +171,8 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
               <button
                 type="button"
                 className="btn btn-secondary"
-                aria-label={t('transfer.external.removeItem')}
-                title={t('transfer.external.removeItem')}
+                aria-label={t('common.remove')}
+                title={t('common.remove')}
                 disabled={disabled}
                 onClick={() => onItemsChange(current => current.filter(row => row !== item))}
               >
@@ -222,7 +222,7 @@ export function ExternalDealHistory({ list, expandedIds, onToggle }) {
                         <span style={{ color: 'var(--text-secondary)' }}>
                           {t(given ? 'transfer.external.givenItem' : 'transfer.external.receivedItem', { item: itemName(item, t) })}
                         </span>
-                        <span style={{ whiteSpace: 'nowrap', color: 'var(--text-secondary)' }}>{costText(cost, locale) ?? t('transfer.unknownCost')}</span>
+                        <span style={{ whiteSpace: 'nowrap', color: 'var(--text-secondary)' }}>{costText(cost, locale) ?? t('panel.noPrice')}</span>
                       </div>
                     );
                   })}

@@ -19,7 +19,7 @@ export default function ContainerGame({ value, onChange, leaving = 0 }) {
         <strong>{t('container.letOthersIn')}</strong>
         <span>
           {any ? t('container.takesAny') : t('container.takesOne', { game: gameLabel(value, true) })}
-          {leaving > 0 && ` ${t('container.othersLeave', { count: leaving })}`}
+          {leaving > 0 && ` · ${t('container.othersLeave', { count: leaving })}`}
         </span>
       </label>
       {!any && pickGame && <GameChips value={value} onChange={onChange} />}

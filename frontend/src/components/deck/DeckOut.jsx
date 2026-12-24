@@ -7,6 +7,9 @@ import { useApi } from '../../utils/useApi';
 import { fetchJson } from '../../utils/request';
 import { sortCardsByOrder } from '../../utils/cardSort';
 import { outPlan } from '../../utils/deckView';
+import { isBinderType } from '../../utils/cardOptions';
+import { slotText } from '../../utils/finder';
+import { keptOnPage } from './deckHelpers';
 
 // Slot number a stored position encodes (positions are slot * 1000).
 const slotOf = (position) => (position ? Math.floor(position / 1000) : null);
@@ -79,8 +82,9 @@ export default function DeckOut({ deck, mode, locations, cards, busy, onDone, on
 
   const where = (row) => {
     const slot = slotOf(row.position);
-    const at = row.compartment_display && slot ? t('deck.pageAt', { page: row.compartment_display, slot }) : row.compartment_display;
-    return at || [row.set_name, row.number && `#${row.number}`].filter(Boolean).join(' · ');
+    const at = keptOnPage(t, row);
+    if (at) return slot ? `${at}, ${slotText(t, isBinderType(row.location_type), slot)}` : at;
+    return [row.set_name, row.number && `#${row.number}`].filter(Boolean).join(' · ');
   };
 
   return (
@@ -89,14 +93,14 @@ export default function DeckOut({ deck, mode, locations, cards, busy, onDone, on
         <div className="cards-title">
           <h2>{t({ out: 'deck.outTitle', back: 'deck.backTitle', where: 'deck.whereTitle' }[mode], { name: deck.name })}</h2>
         </div>
-        <button type="button" className="finder-link deck-print-off" onClick={onCancel}>{t(mode === 'where' ? 'deck.close' : 'deck.notNow')}</button>
+        <button type="button" className="finder-link deck-print-off" onClick={onCancel}>{t(mode === 'where' ? 'deck.close' : 'common.cancel')}</button>
       </div>
 
       {total > 0 && mode !== 'where' && (
         <div className="deck-progress deck-print-off">
           <b>{t('deck.progress', { done: ticked, total })}</b>
           <span className="home-bar" aria-hidden="true"><i style={{ width: `${(ticked / total) * 100}%` }} /></span>
-          <span>{t(mode === 'back' ? 'deck.toPutBack' : 'deck.toFind', { count: found - ticked })}</span>
+          <span>{t('deck.toFind', { count: found - ticked })}</span>
         </div>
       )}
 
@@ -109,10 +113,10 @@ export default function DeckOut({ deck, mode, locations, cards, busy, onDone, on
             return (
               <section key={place.key} className="glass-panel">
                 <header>
-                  <h3>{place.id ? place.name : t('bulk.unassignedPile')}</h3>
-                  <span>{t('deck.nCards', { count: place.count })}</span>
+                  <h3>{place.id ? place.name : t('cards.unsorted')}</h3>
+                  <span>{t('cards.nCards', { count: place.count })}</span>
                   <button type="button" className="finder-link deck-print-off" onClick={() => tick(place.rows, !all)}>
-                    {t(all ? 'deck.untickAll' : place.type === 'Deck Box' ? 'deck.takeBox' : 'deck.tickAll')}
+                    {t(all ? 'deck.untickAll' : 'deck.tickAll')}
                   </button>
                 </header>
                 <ul>
@@ -130,7 +134,7 @@ export default function DeckOut({ deck, mode, locations, cards, busy, onDone, on
                 {pages.map(page => (
                   <div key={page.compartment_id} className="deck-print-off">
                     <button type="button" className="finder-link" aria-expanded={shown.has(page.compartment_id)} onClick={() => showPage(page.compartment_id)}>
-                      {t(shown.has(page.compartment_id) ? 'deck.hidePage' : 'deck.showPage', { page: page.compartment_display })}
+                      {t(shown.has(page.compartment_id) ? 'deck.hidePage' : 'deck.showPage', { page: keptOnPage(t, page) })}
                     </button>
                     {shown.has(page.compartment_id) && <Layout row={page} rows={place.rows.filter(r => r.compartment_id === page.compartment_id)} done={done} onToggle={toggle} />}
                   </div>
@@ -144,22 +148,22 @@ export default function DeckOut({ deck, mode, locations, cards, busy, onDone, on
           {missing.length > 0 && (
             <section className="glass-panel">
               <h3>{t('deck.stillMissing')}</h3>
-              <p className="home-note">{t('deck.stillMissingBody')}</p>
               <ul className="deck-missing">
                 {missing.map(card => (
                   <li key={card.card_id}>
                     <CircleAlert size={18} aria-hidden="true" />
-                    <span><b>{card.name}</b><small>{t('deck.nMore', { count: card.count })}</small></span>
+                    <span><b>{card.name}</b></span>
+                    <b>×{card.count}</b>
                   </li>
                 ))}
               </ul>
             </section>
           )}
           <section className="glass-panel deck-print-off">
-            {mode !== 'where' && <p>{t(mode === 'out' ? 'deck.outNote' : 'deck.backNote', { name: deck.name })}</p>}
+            {mode === 'out' && <p>{t('deck.outNote', { name: deck.name })}</p>}
             {mode !== 'where' && (
               <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onDone(missing.length > 0)}>
-                <Check size={16} aria-hidden="true" /> {t(mode === 'out' ? 'deck.haveAll' : 'deck.allBack')}
+                <Check size={16} aria-hidden="true" /> {t('common.done')}
               </button>
             )}
             <button type="button" className="btn btn-secondary" onClick={() => window.print()}>

@@ -244,7 +244,7 @@ function Notes({ showToast, active = true }) {
               style={{ paddingLeft: '2rem', width: '100%' }}
             />
           </div>
-          <select className="select-control" value={sort} onChange={e => setSort(e.target.value)} aria-label={t('collection.sortBy')} style={{ width: 'auto' }}>
+          <select className="select-control" value={sort} onChange={e => setSort(e.target.value)} aria-label={t('find.sort')} style={{ width: 'auto' }}>
             <option value="updated">{t('notes.sortUpdated')}</option>
             <option value="created">{t('notes.sortCreated')}</option>
             <option value="title">{t('notes.sortTitle')}</option>

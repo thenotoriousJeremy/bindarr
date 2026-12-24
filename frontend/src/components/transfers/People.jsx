@@ -29,7 +29,7 @@ function PersonDialog({ person, onSave, onClose }) {
       setBusy(false);
     }
   };
-  const title = t(person ? 'trades.renamePerson' : 'trades.newPerson');
+  const title = t(person ? 'common.rename' : 'trades.newPerson');
   return (
     <Modal onClose={onClose} label={title} dirty={name.trim() !== (person?.name || '') && !busy} className="glass-panel cards-dialog">
       <div className="add-sheet-head">
@@ -38,7 +38,7 @@ function PersonDialog({ person, onSave, onClose }) {
       </div>
       {!person && <p>{t('trades.personHint')}</p>}
       <form className="cards-save" onSubmit={save}>
-        <input className="input-control" data-autofocus value={name} onChange={(e) => setName(e.target.value)} maxLength={100} aria-label={t('trades.personName')} placeholder={t('trades.personName')} />
+        <input className="input-control" data-autofocus value={name} onChange={(e) => setName(e.target.value)} maxLength={100} aria-label={t('common.name')} placeholder={t('common.name')} />
         <button type="submit" className="btn btn-primary" disabled={!name.trim() || busy}>{t('common.save')}</button>
       </form>
       {error && <p role="alert" className="home-down">{error}</p>}
@@ -62,7 +62,7 @@ export default function People({ users, contacts, on, friends }) {
     <section className="glass-panel home-panel">
       <header>
         <h2>{t('trades.people')}</h2>
-        <button type="button" className="finder-chip" onClick={() => setAsked({})}><Plus size={15} aria-hidden="true" /> {t('trades.addPerson')}</button>
+        <button type="button" className="finder-chip" onClick={() => setAsked({})}><Plus size={15} aria-hidden="true" /> {t('common.add')}</button>
       </header>
       {!people.length && <p className="home-note">{t('trades.noPeople')}</p>}
       {(all ? people : people.slice(0, SHOWN)).map(({ key, name, about, person }) => (
@@ -71,16 +71,16 @@ export default function People({ users, contacts, on, friends }) {
             <Face name={name} /><span><b>{name}</b><small>{about}</small></span>
           </button>
           {person && (
-            <MenuButton label={t('trades.personMenu', { name })} buttonClassName="finder-tool" groups={[{ items: [
-              { key: 'rename', label: t('trades.renamePerson'), Icon: Pencil, onSelect: () => setAsked({ person }) },
-              { key: 'remove', label: t('trades.removePerson'), Icon: Trash2, danger: true, onSelect: () => remove(person) },
+            <MenuButton label={t('deck.cardMenu', { name })} buttonClassName="finder-tool" groups={[{ items: [
+              { key: 'rename', label: t('common.rename'), Icon: Pencil, onSelect: () => setAsked({ person }) },
+              { key: 'remove', label: t('common.remove'), Icon: Trash2, danger: true, onSelect: () => remove(person) },
             ] }]}>
               <Ellipsis size={18} aria-hidden="true" />
             </MenuButton>
           )}
         </div>
       ))}
-      {!all && people.length > SHOWN && <button type="button" className="finder-link" onClick={() => setAll(true)}>{t('trades.allPeople', { count: people.length })}</button>}
+      {!all && people.length > SHOWN && <button type="button" className="finder-link" onClick={() => setAll(true)}>{t('panel.showAll', { count: people.length })}</button>}
       {friends && <button type="button" className="finder-link" onClick={() => navigate(routePath('friends', 'trades'))}>{t('trades.friendsTrades')} <ArrowRight size={15} aria-hidden="true" /></button>}
       {asked && <PersonDialog person={asked.person} onClose={() => setAsked(null)} onSave={(name) => on.savePerson(asked.person, name)} />}
     </section>

@@ -60,7 +60,7 @@ On the self-signed port the app runs without its offline mode (the service worke
 | Tag | Points at |
 | --- | --- |
 | `latest` | The newest release. |
-| `2.0`, `2.0.1` | A specific release. |
+| `2.0`, `2.0.2` | A specific release. |
 | `edge` | The newest `main` commit, including unreleased work. |
 | `sha-<short>` | One exact commit. |
 
@@ -91,7 +91,7 @@ On Android, [join the test on Google Play](https://play.google.com/apps/testing/
 At sign-in, choose:
 
 - **My server**: connect to a Bindarr server you run.
-- **This device**: run Bindarr inside the app with no server. The collection stays on the phone, so export a full backup from Settings now and then; importing it on a server later moves the collection there. Share links, other accounts, trades between members and notifications need a server. See [MOBILE.md](../MOBILE.md#device-mode-no-server).
+- **This device**: run Bindarr inside the app with no server. The collection stays on the phone, so export a full backup from Settings now and then; importing it on a server later moves the collection there. Share links, other accounts, trades with other users and notifications need a server. See [MOBILE.md](../MOBILE.md#device-mode-no-server).
 - **Try the demo**: look around with sample cards, with no server and no collection of your own. It's deleted when you leave.
 
 If your server's certificate comes from a private CA, install that CA on the phone first:

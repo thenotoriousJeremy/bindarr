@@ -12,7 +12,7 @@ import { readAmount } from '../utils/sale';
 import { useEscape } from '../utils/a11y';
 import { tagChipStyle } from '../utils/useTags';
 import { getCardDisplayName } from '../utils/langHelper';
-import { langName } from '../utils/languages';
+import { langLabel } from '../utils/languages';
 import { takesGame } from '../utils/games';
 
 const MIXED = '__mixed';
@@ -91,7 +91,7 @@ const TableRow = memo(function TableRow({ row, place, places, columns, open, sel
     container: {
       text: place.split('\n')[0], about: place.replace('\n', ', '),
       value: row.location_id == null ? '' : String(row.location_id),
-      options: [['', t('finder.place.none')], ...places.filter(p => takesGame(p, game)).map(p => [String(p.id), p.name])],
+      options: [['', t('cards.unsorted')], ...places.filter(p => takesGame(p, game)).map(p => [String(p.id), p.name])],
       save: (id) => onMove(row, id ? Number(id) : null),
     },
     qty: slab ? { text: '1' } : {
@@ -106,8 +106,8 @@ const TableRow = memo(function TableRow({ row, place, places, columns, open, sel
     gain: { text: gain == null ? '–' : <span className={up < 0 ? 'home-down' : up > 0 ? 'home-up' : undefined}>{up < 0 ? '−' : up > 0 ? '+' : ''}<Price value={Math.abs(up)} currency={row.price_currency} /></span> },
     rarity: { text: row.rarity },
     language: {
-      text: langName(row.language || 'English'), value: row.language || 'English',
-      options: getLanguageNamesForGame(game).map(l => [l, langName(l)]),
+      text: langLabel(row.language || 'English'), value: row.language || 'English',
+      options: getLanguageNamesForGame(game).map(l => [l, langLabel(l)]),
       save: (language) => onEdit(row, { language }),
     },
     added: { text: String(row.added_at || '').slice(0, 10) },
@@ -214,7 +214,7 @@ export default function CollectionTable({
       <div className="table-head">
         <p>{t('table.hint')}</p>
         <Columns columns={columns} onColumns={onColumns} />
-        {!selectMode && <button type="button" className="finder-chip" onClick={onExport} title={t('table.exportHint')}><Download size={16} aria-hidden="true" /> {t('table.export')}</button>}
+        {!selectMode && <button type="button" className="finder-chip" onClick={onExport} title={t('table.exportHint')}><Download size={16} aria-hidden="true" /> {t('cards.export')}</button>}
       </div>
       <div className="glass-panel cell-table">
         <table>

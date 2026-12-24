@@ -163,7 +163,7 @@ async function testMoxfieldPreviewThenImport() {
   assert.strictEqual(r.count, 7);
   assert.strictEqual(r.tags_created, 2);
   assert.deepStrictEqual(r.unresolved.map(u => [u.row, u.name, u.reason]), [[6, 'Not A Card', 'not_found']]);
-  assert.match(r.message, /Successfully imported 7 items\. 2 new tags were created\./);
+  assert.match(r.message, /7 imported\. 2 new tags were created\./);
   assert.match(r.batch_id, /^[0-9a-f-]{36}$/);
 
   const rings = await copiesOf(owner, mtg('c21', '263'));

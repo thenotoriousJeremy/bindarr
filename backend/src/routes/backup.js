@@ -97,7 +97,7 @@ async function rowsWhereIn(table, column, values) {
   return out;
 }
 
-router.get('/backup', route('Backup failed', async (req, res) => {
+router.get('/backup', route("Couldn't create a backup", async (req, res) => {
   const uid = req.user.id;
   const locations = await db.all(`SELECT * FROM locations WHERE user_id = ?`, [uid]);
   const compartments = await rowsWhereIn('compartments', 'location_id', locations.map(l => l.id));
@@ -251,10 +251,10 @@ async function fetchMissingCards(ids, user) {
 router.post('/backup/restore', route('Restore failed. Nothing was changed.', async (req, res) => {
   const backup = req.body && req.body.backup;
   if (!isBackup(backup)) {
-    return res.status(400).json({ error: 'Not a Bindarr backup file.' });
+    return res.status(400).json({ error: "That's not a Bindarr backup" });
   }
   if (!(backup.version <= VERSION)) {
-    return res.status(400).json({ error: 'This backup was made by a newer Bindarr. Update this install first.' });
+    return res.status(400).json({ error: 'This backup is from a newer Bindarr. Update this one first.' });
   }
   const list = (key) => (Array.isArray(backup.data[key]) ? backup.data[key] : []);
   const uid = req.user.id;
@@ -269,8 +269,7 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
     const uncached = await uncachedCardIds(referencedCardIds(list));
     if (uncached.length > MAX_CARD_LOOKUPS) {
       return res.status(413).json({
-        error: `This backup names ${uncached.length} cards this server has not seen, and a restore looks up at most ${MAX_CARD_LOOKUPS}. `
-          + 'An admin can restore it: an admin\'s restore takes the card data from the file.',
+        error: `This backup has ${uncached.length} cards this server doesn't know yet. The limit is ${MAX_CARD_LOOKUPS}. An admin can restore it for you.`,
         code: 'restore_too_many_cards',
         params: { count: uncached.length, max: MAX_CARD_LOOKUPS },
       });
@@ -294,7 +293,7 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
     );
     if (claimedByOthers) {
       throw new Refusal(409,
-        'Some of your sealed purchases have units claimed by other users, and a restore would delete them. Nothing was changed.',
+        "Can't restore this backup. Other users have claimed some of your sealed products and would lose them.",
         'restore_claimed_units');
     }
 

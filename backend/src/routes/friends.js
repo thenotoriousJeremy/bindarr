@@ -44,13 +44,13 @@ const route = (work) => async (req, res) => {
     // Recording a trade moves copies by the rules every deal has.
     if (error instanceof TransferError) return respondError(res, error);
     console.error(`friends: ${req.method} ${req.path} failed:`, error);
-    return res.status(500).json({ error: 'Something went wrong. Please try again.' });
+    return res.status(500).json({ error: 'Something went wrong. Try again.' });
   }
 };
 
 const idOf = (raw) => {
   const id = Number(raw);
-  if (!Number.isInteger(id) || id <= 0) throw new Refused('Not found.', 404);
+  if (!Number.isInteger(id) || id <= 0) throw new Refused('Not found', 404);
   return id;
 };
 
@@ -58,13 +58,13 @@ const idOf = (raw) => {
 // business adding friends or telling them things.
 router.use((req, res, next) => {
   if (!req.user.via_api_key) return next();
-  return res.status(403).json({ error: 'API keys cannot reach Friends. Use a login session.', code: 'api_key_refused' });
+  return res.status(403).json({ error: "Friends doesn't work with an API key. Log in instead.", code: 'api_key_refused' });
 });
 
 // FRIENDS=off: the operator does not want it here. Only these two answer, to say so.
 router.use((req, res, next) => {
   if (mode() !== 'off' || (req.method === 'GET' && ['/', '/summary'].includes(req.path))) return next();
-  return res.status(403).json({ error: 'Friends is turned off on this server.', code: 'friends_off_here' });
+  return res.status(403).json({ error: 'Friends is off on this server', code: 'friends_off_here' });
 });
 
 const settingsOf = (profile) => ({
@@ -109,24 +109,24 @@ function checkedSettings(body) {
   const changes = {};
   if (body.name !== undefined) {
     changes.name = cleanName(body.name);
-    if (!changes.name) throw new Refused('Choose a name your friends will know you by.', 400, 'friend_name_needed');
+    if (!changes.name) throw new Refused('Enter a name for your friends to see', 400, 'friend_name_needed');
   }
   for (const key of ['listed', 'open_here', 'share_trades', 'carries']) if (body[key] !== undefined) changes[key] = flag(body[key]);
   if (body.games !== undefined) {
-    if (body.games !== null && (!Array.isArray(body.games) || !body.games.every(isGame))) throw new Refused('That is not a list of games.');
+    if (body.games !== null && (!Array.isArray(body.games) || !body.games.every(isGame))) throw new Refused("That's not a list of games");
     changes.games = body.games && JSON.stringify([...new Set(body.games)]);
   }
   if (body.opens !== undefined) {
-    if (!Array.isArray(body.opens) || !body.opens.every(what => shelf.OPENS.includes(what))) throw new Refused('That is not something to open.');
+    if (!Array.isArray(body.opens) || !body.opens.every(what => shelf.OPENS.includes(what))) throw new Refused("That's not something you can share");
     changes.opens = JSON.stringify([...new Set(body.opens)]);
   }
   if (body.ask_over !== undefined) {
     const amount = body.ask_over === null ? null : Number(body.ask_over);
-    if (amount !== null && !(amount >= 0 && amount < 1e9)) throw new Refused('That is not an amount.');
+    if (amount !== null && !(amount >= 0 && amount < 1e9)) throw new Refused("That's not an amount");
     changes.ask_over = amount;
   }
   if (body.ask_currency !== undefined) {
-    if (!/^[A-Z]{3}$/.test(String(body.ask_currency))) throw new Refused('That is not a currency.');
+    if (!/^[A-Z]{3}$/.test(String(body.ask_currency))) throw new Refused("That's not a currency");
     changes.ask_currency = body.ask_currency;
   }
   return changes;
@@ -144,7 +144,7 @@ router.put('/profile', route(async (req) => {
   } else if (body.closed === false) {
     await profiles.reopen(userId);
   } else if (body.enabled !== false && !before) {
-    throw new Refused('Turn on Friends first.', 409, 'friends_off');
+    throw new Refused('Turn on Friends first', 409, 'friends_off');
   }
   // Whatever was chosen, its owner knows about it now, and it is theirs to decide.
   await profiles.save(userId, { ...changes, by_server: 0 });
@@ -157,7 +157,7 @@ router.put('/profile', route(async (req) => {
 router.put('/picture', route(async (req) => {
   await people.profileOn(req.user.id);
   const image = pictures.clean((req.body || {}).image);
-  if (!image) throw new Refused('That picture cannot be used. It has to be a small square JPEG.', 400);
+  if (!image) throw new Refused("That picture can't be used. It has to be a small square JPEG.", 400);
   await pictures.set(req.user.id, image);
   return overview(req.user.id);
 }));
@@ -169,7 +169,7 @@ router.delete('/picture', route(async (req) => {
 // Any picture, by the id that whatever shows it was given (friends/pictures.js).
 router.get('/pictures/:id', route(async (req) => {
   const image = await pictures.imageOf(req.params.id);
-  if (!image) throw new Refused('Not found.', 404);
+  if (!image) throw new Refused('Not found', 404);
   return { image };
 }));
 
@@ -209,7 +209,7 @@ router.post('/people/:id/block', route((req) => people.block(req.user.id, idOf(r
 router.post('/people/:id/call', friendCallLimiter, route(async (req) => {
   const link = await ownLink(req.user.id, idOf(req.params.id));
   if (!link || !sync.callNow(link.id)) {
-    throw new Refused('There is no address to reach this friend at.', 409, 'friend_no_address');
+    throw new Refused("There's no address for this friend", 409, 'friend_no_address');
   }
 }));
 
@@ -223,7 +223,7 @@ router.delete('/people/:id', route((req) => people.remove(req.user.id, idOf(req.
 // Seeing what Jeremy, who makes Bindarr, posts: one way, from a public file.
 router.post('/follow', friendCallLimiter, route(async (req) => {
   await people.profileOn(req.user.id);
-  if (!follow.available()) throw new Refused('Following is turned off here.', 403);
+  if (!follow.available()) throw new Refused('Following is off on this server', 403);
   await follow.follow(req.user.id);
   return follow.state(req.user.id);
 }));
@@ -265,7 +265,7 @@ router.delete('/feed', route(async (req) => { await feed.clear(req.user.id); }))
 // A container, posted by hand.
 router.post('/shares', route((req) => share(req.user.id, idOf((req.body || {}).location_id), (req.body || {}).note)));
 
-const postGone = () => new Refused('That post is no longer there.', 404, 'friend_post_gone');
+const postGone = () => new Refused('That post was deleted', 404, 'friend_post_gone');
 
 router.get('/posts/:id', route(async (req) => {
   const post = await feed.open(req.user.id, idOf(req.params.id));
@@ -279,7 +279,7 @@ router.delete('/posts/:id', route(async (req) => {
 
 router.post('/posts/:id/approve', route(async (req) => {
   if (!(await composer.approve(req.user.id, idOf(req.params.id)))) {
-    throw new Refused('Those cards are no longer there to post.', 404, 'friend_cards_gone');
+    throw new Refused("Those cards aren't in your collection anymore", 404, 'friend_cards_gone');
   }
 }));
 
@@ -312,7 +312,7 @@ router.post('/trades/:id/report', route((req) => trading.report(req.user.id, idO
 
 router.get('/reports', requireAdmin, route(() => feed.reports()));
 router.delete('/reports/:id', requireAdmin, route(async (req) => {
-  if (!(await feed.dropReport(idOf(req.params.id)))) throw new Refused('Not found.', 404);
+  if (!(await feed.dropReport(idOf(req.params.id)))) throw new Refused('Not found', 404);
 }));
 
 module.exports = router;

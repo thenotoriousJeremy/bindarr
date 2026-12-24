@@ -68,7 +68,7 @@ export default function HomeNumbers({ stats, game, timeline, periods, chart, nav
     paid && { key: paid.gain < 0 ? 'loss' : 'gain', ...gain(paid.cards ? paid.gain : null), about: paid.cards && paid.worth == null ? t('fx.gainNeedsRate') : paid.cards ? t('home.worthNow', { price: priceText(paid.worth, unit) }) : t('home.nonePaid') },
     realized?.sold > 0 && {
       key: 'sold', ...gain(realized.gain),
-      about: realized.gain == null ? t('fx.gainNeedsRate') : [t('home.sold', { count: realized.sold, price: typed(realized.proceeds) }), realized.unknownCost > 0 && t('sale.realizedNoCost', { count: realized.unknownCost })].filter(Boolean).join(' '),
+      about: realized.gain == null ? t('fx.gainNeedsRate') : [t('home.sold', { count: realized.sold, price: typed(realized.proceeds) }), realized.unknownCost > 0 && t('sale.realizedNoCost', { count: realized.unknownCost })].filter(Boolean).join(' · '),
     },
   ].filter(Boolean);
 
@@ -88,7 +88,7 @@ export default function HomeNumbers({ stats, game, timeline, periods, chart, nav
     <div className="home">
       <div className="home-head">
         <div><h1>{t('home.numbers')}</h1></div>
-        <button type="button" className="finder-link" onClick={() => navigateUp('/')}><ArrowLeft size={16} aria-hidden="true" /> {t('home.back')}</button>
+        <button type="button" className="finder-link" onClick={() => navigateUp('/')}><ArrowLeft size={16} aria-hidden="true" /> {t('nav.home')}</button>
         {periods}
       </div>
       <dl className="home-tiles">

@@ -31,6 +31,9 @@ const PRODUCT_LINES = {
   mtg: 'Magic', pokemon: 'Pokemon', lorcana: 'Lorcana TCG',
   // Verified against the productLines endpoint on 2026-11-07 (productLineId 89).
   riftbound: 'Riftbound League of Legends Trading Card Game',
+  // The same endpoint on 2026-12-24 (ids 2, 68, 63, 62, 79, 86).
+  yugioh: 'YuGiOh', onepiece: 'One Piece Card Game', digimon: 'Digimon Card Game',
+  fab: 'Flesh & Blood TCG', swu: 'Star Wars Unlimited', gundam: 'Gundam Card Game',
 };
 
 // Null for a game with no verified product line. It used to fall back to Magic,

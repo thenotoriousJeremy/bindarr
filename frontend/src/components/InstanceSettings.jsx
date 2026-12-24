@@ -63,9 +63,9 @@ function InstanceSettings({ showToast, deviceMode = false }) {
       });
       applySettings(data);
       friendsStatus.check();   // the admin's own may have gone on or off with it
-      showToast(t('admin.settingsUpdated'));
+      showToast(t('common.saved'));
     } catch (err) {
-      showToast(failureText(t, err, 'admin.errSettings'), { error: true });
+      showToast(failureText(t, err, 'common.errSave'), { error: true });
     } finally {
       setSettingsLoading(false);
     }
@@ -126,7 +126,7 @@ function InstanceSettings({ showToast, deviceMode = false }) {
           <p style={{ margin: '0.4rem 0 0', fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
             {t(pokemonProvider === 'pokemontcgapi' ? 'admin.pokemontcgapiHint'
               : pokemontcg.closed ? 'admin.pokemonProviderHintClosed' : 'admin.pokemonProviderHintDated')}
-            {pokemontcg.switchedAt && ` ${t('migration.autoSwitched', { date: new Date(pokemontcg.switchedAt).toLocaleDateString(locale) })}`}
+            {pokemontcg.switchedAt && <><br />{t('migration.autoSwitched', { date: new Date(pokemontcg.switchedAt).toLocaleDateString(locale) })}</>}
           </p>
         </div>
         {/* Which marketplace Magic prices are read from first (#93). Scryfall
@@ -211,7 +211,7 @@ function InstanceSettings({ showToast, deviceMode = false }) {
           </div>
         )}
         <button type="submit" className="btn btn-primary" style={{ padding: '0.6rem', fontWeight: 700, alignSelf: 'flex-start' }} disabled={settingsLoading}>
-          {settingsLoading ? <div className="spinner" style={{ width: '14px', height: '14px', margin: 0, borderWidth: '2px' }}></div> : t('admin.saveSettings')}
+          {settingsLoading ? <div className="spinner" style={{ width: '14px', height: '14px', margin: 0, borderWidth: '2px' }}></div> : t('common.save')}
         </button>
       </form>
     </div>

@@ -123,7 +123,7 @@ const AFFILIATE_SEARCH =
   // must say so — the currency is right, the card is not.
   assert.deepStrictEqual(
     links.priceSource({ game: 'pokemon', language: 'German', price_trend: 4, price_source: 'tcgcsv-en', price_currency: 'USD' }),
-    { name: 'TCGplayer (English printing)', currency: 'USD' },
+    { name: 'TCGplayer', currency: 'USD', english: true },
     'a proxy price is labelled even though it is in the display currency'
   );
   // Scryfall quotes two marketplaces; EUR is Cardmarket's number, which is what a

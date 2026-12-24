@@ -3,7 +3,7 @@ import { parseSqliteUtc } from '../../utils/undo';
 import { priceText } from '../../utils/formatPrice';
 import { canOpenTradeHistory } from '../../utils/tradeAccess';
 import { receivedFromText } from '../../utils/transferView';
-import { translatedName } from '../../utils/languages';
+import { langLabel, translatedName } from '../../utils/languages';
 import { useApi } from '../../utils/useApi';
 import { isDeviceMode } from '../../apiBase';
 import { useT } from '../../utils/i18n';
@@ -33,8 +33,8 @@ function cameFrom(t, row) {
 function Pulled({ row }) {
   const { t } = useT();
   const about = [
-    row.sealed_product_type, row.sealed_product_set_name, row.sealed_unit_number && t('inspector.sealedUnit', { n: row.sealed_unit_number }),
-    row.sealed_product_store, row.sealed_product_date, row.sealed_product_unit_price != null && t('inspector.sealedUnitPrice', { price: priceText(row.sealed_product_unit_price) }),
+    row.sealed_product_type, row.sealed_product_set_name, row.sealed_unit_number && t('sealed.unitLabel', { n: row.sealed_unit_number }),
+    row.sealed_product_store, row.sealed_product_date, row.sealed_product_unit_price != null && t('panel.each', { price: priceText(row.sealed_product_unit_price) }),
   ].filter(Boolean).join(' · ');
   return (
     <div className="card-pulled">
@@ -71,11 +71,11 @@ export default function CardDetails({ card, rows, onViewTrade }) {
       <dl className="card-facts">
         {fact(t('panel.english'), translatedName(card))}
         {fact(t('panel.rarity'), card.rarity)}
-        {fact(t('panel.type'), kinds.length || card.game !== 'mtg' ? [riftbound && card.supertype, ...new Set(kinds)].filter(Boolean).join(', ') : t('inspector.colorless'))}
-        {riftbound && stats && fact(t('panel.numbers'), ['energy', 'might', 'power'].filter(k => stats[k] != null).map(k => `${t(`riftbound.${k}`)} ${stats[k]}`).join(', '))}
+        {fact(t('panel.type'), kinds.length || card.game !== 'mtg' ? [riftbound && card.supertype, ...new Set(kinds)].filter(Boolean).join(', ') : t('deck.chartColorless'))}
+        {riftbound && stats && fact(t('home.numbers'), ['energy', 'might', 'power'].filter(k => stats[k] != null).map(k => `${t(`riftbound.${k}`)} ${stats[k]}`).join(' · '))}
         {fact(t('panel.set'), card.set_name)}
-        {fact(t('card.language'), owned.length ? once(owned.map(row => row.language)).join(', ') : card.language)}
-        {fact(t('panel.cert'), once(owned.map(row => row.cert_number)).join(', '))}
+        {fact(t('card.language'), (owned.length ? once(owned.map(row => row.language)) : [card.language]).map(langLabel).join(', '))}
+        {fact(t('card.certNumber'), once(owned.map(row => row.cert_number)).join(', '))}
         {fact(t('panel.added'), added.length > 1 && day(added[0]) !== day(added.at(-1)) ? `${day(added[0])} – ${day(added.at(-1))}` : added.length && day(added[0]))}
         {fact(t('panel.artist'), card.artist)}
         {came.map(one => (
@@ -86,7 +86,7 @@ export default function CardDetails({ card, rows, onViewTrade }) {
           </div>
         ))}
         {many(decks).map(deck => fact(t('panel.inDeck', { name: deck.name }), [
-          deck.exact_qty > 0 && t('lists.deckQtyExact', { count: deck.exact_qty }),
+          deck.exact_qty > 0 && t('panel.nCopies', { count: deck.exact_qty }),
           deck.other_printings_qty > 0 && t('lists.deckQtyOther', { count: deck.other_printings_qty }),
         ].filter(Boolean).join(' · ')))}
       </dl>

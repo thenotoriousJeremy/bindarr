@@ -7,7 +7,7 @@ import { useCurrentGame, useIsShown } from '../../utils/currentGame';
 import { gameLabel, offersPrecons } from '../../utils/games';
 import { DECK_SORTS, decksShown } from '../../utils/deckView';
 
-const SORT_LABELS = { created_desc: 'deck.sortNewest', created_asc: 'deck.sortOldest', name_asc: 'deck.sortName', cards_desc: 'deck.sortMostCards' };
+const SORT_LABELS = { created_desc: 'common.newest', created_asc: 'common.oldest', name_asc: 'collection.sort.name-asc', cards_desc: 'deck.sortMostCards' };
 const STATUSES = ['all', 'ready', 'short', 'unfinished', 'rules', 'out'];
 const DEMO = !!import.meta.env?.VITE_DEMO;
 
@@ -38,7 +38,7 @@ export default function DeckOverview({ decks, loading, loadFailed, onRetry, busy
             </button>
           )}
           <button type="button" className="finder-chip decks-wide" onClick={onPaste}><Copy size={15} aria-hidden="true" /> {t('deck.pasteList')}</button>
-          {readyMade && <button type="button" className="finder-chip decks-wide" onClick={onReadyMade}><Package size={15} aria-hidden="true" /> {t('deck.readyMade')}</button>}
+          {readyMade && <button type="button" className="finder-chip decks-wide" onClick={onReadyMade}><Package size={15} aria-hidden="true" /> {t('addMenu.precon')}</button>}
           <button type="button" className="btn btn-primary" onClick={onNew}><Plus size={16} aria-hidden="true" /> {t('deck.newDeck')}</button>
         </div>
       </div>
@@ -47,9 +47,9 @@ export default function DeckOverview({ decks, loading, loadFailed, onRetry, busy
         <div className="decks-find">
           <input type="search" className="input-control" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('deck.filterPlaceholder')} aria-label={t('deck.filterPlaceholder')} />
           <select className="select-control" value={find.status} onChange={(e) => setFind({ ...find, status: e.target.value })} aria-label={t('deck.allStatuses')}>
-            {STATUSES.map(s => <option key={s} value={s}>{s === 'all' ? t('deck.allStatuses') : t(`deck.filter.${s}`)}</option>)}
+            {STATUSES.map(s => <option key={s} value={s}>{s === 'all' ? t('deck.allStatuses') : t(s === 'short' ? 'deck.filter.short' : `deck.status.${s}`)}</option>)}
           </select>
-          <select className="select-control" value={find.sort} onChange={(e) => setFind({ ...find, sort: e.target.value })} aria-label={t('collection.sortBy')}>
+          <select className="select-control" value={find.sort} onChange={(e) => setFind({ ...find, sort: e.target.value })} aria-label={t('find.sort')}>
             {DECK_SORTS.map(s => <option key={s} value={s}>{t(SORT_LABELS[s])}</option>)}
           </select>
         </div>
@@ -59,16 +59,16 @@ export default function DeckOverview({ decks, loading, loadFailed, onRetry, busy
         <div className="spinner" style={{ margin: '3rem auto' }} />
       ) : loadFailed && !decks.length ? (
         <EmptyState icon={Swords} title={t('deck.errLoadDecks')}>
-          <button type="button" className="btn btn-primary" onClick={onRetry}>{t('dash.retry')}</button>
+          <button type="button" className="btn btn-primary" onClick={onRetry}>{t('common.retry')}</button>
         </EmptyState>
       ) : !mine.length ? (
-        <EmptyState icon={Swords} title={app ? t('deck.emptyTitleGame', { game: gameLabel(app, true) }) : t('deck.emptyTitle')} body={t('deck.emptyBody')}>
+        <EmptyState icon={Swords} title={app ? t('deck.emptyTitleGame', { game: gameLabel(app, true) }) : t('deck.emptyTitle')}>
           <button type="button" className="btn btn-primary" onClick={onNew}><Plus size={16} aria-hidden="true" /> {t('deck.newDeck')}</button>
           <button type="button" className="btn btn-secondary" onClick={onPaste}>{t('deck.pasteList')}</button>
         </EmptyState>
       ) : !list.length ? (
-        <EmptyState icon={Search} title={t('deck.noMatches')} body={t('deck.noMatchesTry')}>
-          <button type="button" className="btn btn-secondary" onClick={() => setFind({ ...find, term: '', status: 'all' })}>{t('deck.clearFilters')}</button>
+        <EmptyState icon={Search} title={t('deck.noMatches')}>
+          <button type="button" className="btn btn-secondary" onClick={() => setFind({ ...find, term: '', status: 'all' })}>{t('common.clearFilters')}</button>
         </EmptyState>
       ) : (
         <ul className="deck-tiles">

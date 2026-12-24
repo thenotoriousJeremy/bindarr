@@ -171,7 +171,7 @@ async function main() {
   ], { tamper: 'lorcana-en.g1.2.seg' });
   last = await releases.updateInstalled();
   assert.strictEqual(last.phase, 'error');
-  assert.match(last.message, /does not match its manifest/);
+  assert.match(last.message, /arrived damaged/);
   assert.ok(!fs.existsSync(path.join(releases.ROOT, 'lorcana-en', 'lorcana-en.g1.2.seg')), 'a refused segment is not kept');
   assert.deepStrictEqual(releases.load('lorcana', 'English').ids, ['lorcana-1', 'lorcana-3', 'lorcana-4']);
 
@@ -186,11 +186,11 @@ async function main() {
   fs.appendFileSync(path.join(REL, g12), Buffer.alloc(4096));
   last = await releases.updateInstalled();
   assert.strictEqual(last.phase, 'error');
-  assert.match(last.message, /larger than the \d+ bytes expected/);
+  assert.match(last.message, /larger than expected \(over \d+ bytes\)/);
   streamed.add(g12);
   last = await releases.updateInstalled();
   assert.strictEqual(last.phase, 'error');
-  assert.match(last.message, /larger than the \d+ bytes expected/, 'without a Content-Length too');
+  assert.match(last.message, /larger than expected \(over \d+ bytes\)/, 'without a Content-Length too');
   streamed.delete(g12);
   assert.ok(!fs.existsSync(path.join(installedDir, g12)), 'nothing of it is kept');
   assert.deepStrictEqual(releases.load('lorcana', 'English').ids, ['lorcana-1', 'lorcana-3', 'lorcana-4']);
@@ -199,7 +199,7 @@ async function main() {
   publish('lorcana-en', 9, [{ seq: 0, base: true, ids: ['lorcana-9'] }], { model: 'milo2' });
   last = await releases.updateInstalled();
   assert.strictEqual(last.phase, 'error');
-  assert.match(last.message, /scan model milo2/);
+  assert.match(last.message, /scanner milo2/);
   assert.deepStrictEqual(releases.load('lorcana', 'English').ids, ['lorcana-1', 'lorcana-3', 'lorcana-4']);
 
   // 5. A new generation: the new base only, the old files go. What an earlier

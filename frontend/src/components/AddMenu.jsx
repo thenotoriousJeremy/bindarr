@@ -32,7 +32,7 @@ export default function AddMenu({ ref, onPick }) {
       {(entry, close) => ways.map(([way, Icon]) => (
         <button key={way} type="button" className="add-way" {...entry()} onClick={() => { close(way !== 'find'); onPick(way); }}>
           <span className="add-way-icon"><Icon size={18} aria-hidden="true" /></span>
-          <span><b>{t(`addMenu.${way}`)}</b><small>{t(way === 'find' && phone ? 'addMenu.findHintPhone' : `addMenu.${way}Hint`)}</small></span>
+          <span><b>{t(`addMenu.${way}`)}</b>{!(way === 'find' && phone) && <small>{t(`addMenu.${way}Hint`)}</small>}</span>
         </button>
       ))}
     </HeaderMenu>

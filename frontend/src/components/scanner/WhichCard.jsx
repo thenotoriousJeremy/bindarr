@@ -4,7 +4,7 @@ import { Camera, Search, X } from 'lucide-react';
 import Modal from '../Modal';
 import WhichList from './WhichList';
 import { findCards, namedCards, whichTitle } from './scanMatch';
-import { displayName, getLanguagesForGame } from '../../utils/languages';
+import { displayName, getLanguagesForGame, langLabel } from '../../utils/languages';
 import { failureText } from '../../utils/apiError';
 import { formatCount } from '../../utils/translate';
 import { LatestRequest, isAbortError } from '../../utils/request';
@@ -78,14 +78,14 @@ export default function WhichCard({ what, typing = false, camera = true, onPick,
         <Search size={18} className="finder-glass" aria-hidden="true" />
         <input className="finder-input" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} data-autofocus={typing || undefined} value={line} onChange={(e) => setLine(e.target.value)} placeholder={t('scan.typeHint')} aria-label={t('scan.typeHint')} />
         {asking && <span className="spinner finder-spinner" />}
-        {line && <button type="button" className="finder-tool" onClick={clear} aria-label={t('finder.clear')}><X size={18} aria-hidden="true" /></button>}
+        {line && <button type="button" className="finder-tool" onClick={clear} aria-label={t('common.clearSearch')}><X size={18} aria-hidden="true" /></button>}
         {camera && <button type="button" className="finder-tool" onClick={onClose} aria-label={t('scan.backToCamera')} title={t('scan.backToCamera')}><Camera size={18} aria-hidden="true" /></button>}
       </form>
       {languages.length > 1 && (
         <label className="which-lang">
           <span>{t('card.language')}</span>
           <select className="select-control" value={lang} onChange={changeLang}>
-            {languages.map(l => <option key={l.code} value={l.code}>{l.name}</option>)}
+            {languages.map(l => <option key={l.code} value={l.code}>{langLabel(l.code)}</option>)}
           </select>
         </label>
       )}

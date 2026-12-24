@@ -77,6 +77,6 @@ for (const item of wanted) {
 }
 console.log(`${fetched} file(s) downloaded, ${wanted.length - fetched} already present.`);
 if (!args.has('--catalogs') && !args.has('--catalogs-only')) {
-  console.log('Scanning needs a catalog as well as the models: build one from Admin → Catalogs,');
+  console.log('Scanning needs a catalog as well as the models: build one from Admin → Scan catalogs,');
   console.log('or pass --catalogs to also fetch the published MTG and Pokemon fallbacks.');
 }

@@ -45,12 +45,11 @@ export default function SealedCatalogPicker({ game, onPick, confirmManual = fals
   if (manual) {
     return (
       <div className="form-group">
-        <label>{t('sealed.productName')}</label>
+        <label>{t('common.name')}</label>
         <input
           className="input-control" value={manualName}
           onChange={(e) => { setManualName(e.target.value); if (!confirmManual) onPick({ product_id: null, name: e.target.value }); }}
           onKeyDown={confirmManual ? (e) => { if (e.key === 'Enter') { e.preventDefault(); if (manualName.trim()) onPick({ product_id: null, name: manualName.trim() }); } } : undefined}
-          placeholder={t('sealed.productNamePlaceholder')}
         />
         {confirmManual && (
           <button type="button" className="btn btn-primary btn-sm" style={{ marginTop: '0.4rem', marginRight: '0.4rem' }}
@@ -68,7 +67,7 @@ export default function SealedCatalogPicker({ game, onPick, confirmManual = fals
 
   return (
     <div className="form-group">
-      <label>{t('sealed.findProduct')}</label>
+      <label>{t('sealed.colProduct')}</label>
       <div style={{ display: 'flex', gap: '0.4rem' }}>
         <input
           className="input-control" value={query} style={{ minWidth: 0 }}

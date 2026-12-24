@@ -7,10 +7,10 @@ const CTRL = /mac|iphone|ipad/i.test(navigator.platform || '') ? '⌘' : 'Ctrl';
 // ways is an "or".
 const keysOf = (tabs) => [
   ['help.keysAnywhere', [
-    ['help.keyFind', ['/'], [CTRL, 'K']],
-    ['help.keyAdd', ['A']],
+    ['common.search', ['/'], [CTRL, 'K']],
+    ['addMenu.title', ['A']],
     ['help.keyTabs', ['1', '…', String(tabs)]],
-    ['help.keyClose', ['Esc']],
+    ['common.close', ['Esc']],
     ['help.keyList', ['?']],
   ]],
   ['help.keysSearch', [
@@ -23,9 +23,9 @@ const keysOf = (tabs) => [
   ['help.keysPage', [
     ['help.keyMove', ['←', '↑', '↓', '→']],
     ['help.keyOpen', ['Enter']],
-    ['help.keyPick', ['Space']],
+    ['collection.select', ['Space']],
     ['help.keyCount', ['+'], ['−']],
-    ['help.keyTrash', ['Delete']],
+    ['common.delete', ['Delete']],
   ]],
   ['help.keysCard', [
     ['help.keyStep', ['←'], ['→']],

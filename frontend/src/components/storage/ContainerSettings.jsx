@@ -19,13 +19,15 @@ export function CompartmentRulesModal({ rulesComp, setRulesComp, isBinderType, c
     <Modal onClose={() => setRulesComp(null)} label={t('loc.compartmentRulesTitle', { name: rulesComp.display_label })} closeOnBackdrop={false}
       className="glass-panel" style={{ width: '480px', maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', background: 'var(--bg-secondary)' }}>
         <h3 style={{ margin: 0 }}>{t('loc.compartmentRulesTitle', { name: rulesComp.display_label })}</h3>
-        <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', margin: 0 }}>
-          {t(isBinderType ? 'loc.compartmentRulesHintPage' : 'loc.compartmentRulesHintRow')}
-        </p>
-        <FilterBuilder value={compRuleDraft} onChange={setCompRuleDraft} setsList={setsList} fieldOptions={filterFieldOptions} />
+        {!compRuleDraft.length && (
+          <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', margin: 0 }}>
+            {t(isBinderType ? 'loc.compartmentRulesHintPage' : 'loc.compartmentRulesHintRow')}
+          </p>
+        )}
+        <FilterBuilder bare value={compRuleDraft} onChange={setCompRuleDraft} setsList={setsList} fieldOptions={filterFieldOptions} />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
           <button className="btn btn-secondary" onClick={() => setRulesComp(null)}>{t('common.cancel')}</button>
-          <button className="btn btn-primary" onClick={saveCompartmentRules}>{t('loc.saveRules')}</button>
+          <button className="btn btn-primary" onClick={saveCompartmentRules}>{t('common.save')}</button>
         </div>
     </Modal>
   );
@@ -60,12 +62,12 @@ export default function ContainerSettingsModal({
   const leaving = gameDraft === 'any' ? 0
     : cards.reduce((n, c) => n + ((c.game || LEGACY_GAME) === gameDraft ? 0 : c.quantity || 1), 0);
   return (
-    <Modal onClose={() => setShowRulesModal(false)} label={t('loc.containerSettings')} closeOnBackdrop={false}
+    <Modal onClose={() => setShowRulesModal(false)} label={t('settings.title')} closeOnBackdrop={false}
       className="glass-panel" style={{ width: '400px', maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto', overscrollBehavior: 'contain', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem', background: 'var(--bg-secondary)' }}>
-        <h3 style={{ margin: 0 }}>{t('loc.containerSettings')}</h3>
+        <h3 style={{ margin: 0 }}>{t('settings.title')}</h3>
 
         <label style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-          {t('loc.containerName')}
+          {t('common.name')}
           <input
             className="input-control"
             value={nameDraft}
@@ -90,7 +92,7 @@ export default function ContainerSettingsModal({
           </label>
 
           <label style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-            {t(isBinderType ? 'container.page.perLabel' : 'container.row.perLabel')}
+            {t(isBinderType ? 'places.pockets' : 'container.row.perLabel')}
             <input
               type="number"
               min="1"
@@ -113,7 +115,6 @@ export default function ContainerSettingsModal({
               capacity={capacityDraft}
               style={{ padding: '0.35rem 0.5rem', fontSize: '0.85rem' }}
             />
-            <span style={{ color: 'var(--text-muted)', fontSize: '0.68rem', lineHeight: 1.35 }}>{t('loc.pageColumnsHint')}</span>
           </label>
         )}
 
@@ -131,9 +132,6 @@ export default function ContainerSettingsModal({
             />
             <label htmlFor="allowStackingOpt" style={{ cursor: 'pointer', margin: 0, fontSize: '0.75rem', color: 'var(--text-primary)', lineHeight: 1.35 }}>
               <strong>{t('loc.allowStacking')}</strong>
-              <span style={{ display: 'block', color: 'var(--text-muted)', fontSize: '0.7rem' }}>
-                {t('loc.allowStackingHint')}
-              </span>
             </label>
           </div>
         )}
@@ -162,7 +160,7 @@ export default function ContainerSettingsModal({
                   return (
                     <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 4.5rem 4.5rem auto', gap: '0.35rem', alignItems: 'end' }}>
                       <label style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', fontSize: '0.65rem', color: 'var(--text-secondary)', minWidth: 0 }}>
-                        {t('loc.fixedSlotsSet')}
+                        {t('panel.set')}
                         <select className="select-control" value={row.set_id} onChange={(e) => update({ set_id: e.target.value })} style={{ fontSize: '0.75rem', padding: '0.3rem' }}>
                           <option value="">—</option>
                           {/* A saved set that is not listed (another game's, or gone from the catalogue) still shows, rather than reading as unset. */}
@@ -197,19 +195,20 @@ export default function ContainerSettingsModal({
 
         <div style={{ background: 'var(--surface-1)', borderRadius: 'var(--radius-sm)', padding: '0.4rem 0.55rem', fontSize: '0.72rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           {/* Label only: the count sits in the value beside it. */}
-          <span style={{ color: 'var(--text-muted)' }}>{t(selectedLoc.allow_stacking ? 'loc.slotsUsedLabel' : 'loc.cardsStoredLabel')}</span>
-          <strong style={{ fontSize: '0.9rem', color: 'var(--text-strong)' }}>{selectedLoc.total_cards || 0} / {selectedLoc.total_capacity || 0}</strong>
+          <span style={{ color: 'var(--text-muted)' }}>{t(selectedLoc.allow_stacking ? 'loc.slotsUsedLabel' : 'nav.cards')}</span>
+          <strong style={{ fontSize: '0.9rem', color: 'var(--text-strong)' }}>{selectedLoc.total_cards || 0}/{selectedLoc.total_capacity || 0}</strong>
         </div>
 
-        <div style={{ background: 'rgba(255, 170, 0, 0.1)', border: '1px solid #d97706', padding: '0.6rem 0.75rem', borderRadius: 'var(--radius-sm)', fontSize: '0.72rem', color: 'var(--text-primary)', lineHeight: 1.4 }}>
-          <strong>{t('loc.reorganizeWarningTitle')}</strong>
-          <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.1rem' }}>
-            <li>{t('loc.ruleNoteResort', { containerType: isBinderType ? t('loc.binderLower') : t('loc.boxLower') })}</li>
-            <li>{t('loc.ruleNoteFilter')}</li>
-            <li>{t(isBinderType ? 'loc.ruleNoteKeep' : 'loc.ruleNoteCustom')}</li>
-            <li>{t('loc.ruleNoteShrink', { compartment: isBinderType ? t('loc.pageLower') : t('loc.rowLower') })}</li>
-          </ul>
-        </div>
+        {selectedLoc.total_cards > 0 && (
+          <div style={{ background: 'rgba(255, 170, 0, 0.1)', border: '1px solid #d97706', padding: '0.6rem 0.75rem', borderRadius: 'var(--radius-sm)', fontSize: '0.72rem', color: 'var(--text-primary)', lineHeight: 1.4 }}>
+            <strong>{t('loc.reorganizeWarningTitle')}</strong>
+            <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.1rem' }}>
+              <li>{t('loc.ruleNoteResort')}</li>
+              <li>{t('loc.ruleNoteFilter')}</li>
+              <li>{t('loc.ruleNoteRemoved')}</li>
+            </ul>
+          </div>
+        )}
 
         {isBinderType ? <SortChoice value={sortDraft} onChange={setSortDraft} /> : (
           <>
@@ -224,7 +223,7 @@ export default function ContainerSettingsModal({
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem' }}>
           <button className="btn btn-secondary" onClick={() => setShowRulesModal(false)}>{t('common.cancel')}</button>
-          <button className="btn btn-primary" onClick={saveContainerSettings}>{t('admin.saveSettings')}</button>
+          <button className="btn btn-primary" onClick={saveContainerSettings}>{t('common.save')}</button>
         </div>
     </Modal>
   );

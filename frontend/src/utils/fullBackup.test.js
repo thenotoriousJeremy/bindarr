@@ -36,7 +36,7 @@ test('it replaces what is there only once that was said yes to', async () => {
   const yes = await restore(true, 200, { cards: 3, locations: 1, decks: 0, wishlisted: 2 });
   assert.deepEqual(yes.sent, [['/api/backup/restore', { backup: { format: 'bindarr-backup', data: { collection: [1] } } }]], 'a member sends what is their own');
   assert.equal(yes.done, 1);
-  assert.match(yes.said.at(-1), /^settings\.restoreOk .*"cards":3.*settings\.restoreWishlisted \{"count":2\}$/);
+  assert.match(yes.said.at(-1), /^settings\.restoreOk .*"cards":3.*importer\.doneWishlist \{"count":2\}$/);
 });
 
 test('a refusal says why, and nothing is read again', async () => {

@@ -236,7 +236,7 @@ function BinderArtworkEditor({ location, compartments, pageIndex, cardsByCompart
 
   const dirty = JSON.stringify({ target, ...draft }) !== saved;
 
-  const leave = async () => !dirty || ask({ title: t('ask.discard'), text: t('ask.discardText'), yes: t('ask.discardYes'), no: t('ask.discardNo') });
+  const leave = async () => !dirty || ask({ title: t('ask.discard'), yes: t('ask.discardYes'), no: t('ask.discardNo') });
 
   const switchTarget = async (next) => {
     if (next === target || !await leave()) return;
@@ -292,10 +292,10 @@ function BinderArtworkEditor({ location, compartments, pageIndex, cardsByCompart
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(apiErrorText(t, data, 'binderArt.errSave'));
+      if (!res.ok) throw new Error(apiErrorText(t, data, 'common.errSave'));
       setSaved(JSON.stringify({ target, ...draft }));
       onSaved();
-      showToast(t('binderArt.saved'));
+      showToast(t('common.saved'));
     } catch (err) {
       showToast(err.message, { error: true });
     } finally {
@@ -315,7 +315,7 @@ function BinderArtworkEditor({ location, compartments, pageIndex, cardsByCompart
     try {
       const res = await fetch(`/api/compartments/${anchor.id}/binder-art`, { method: 'DELETE' });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(apiErrorText(t, data, 'binderArt.errSave'));
+      if (!res.ok) throw new Error(apiErrorText(t, data, 'common.errSave'));
       const empty = { artwork: null, transform: null, mask: [], pocket };
       setDraft(empty);
       setSaved(JSON.stringify({ target, ...empty }));
@@ -399,7 +399,7 @@ function BinderArtworkEditor({ location, compartments, pageIndex, cardsByCompart
               </button>
             ))}
           </div>
-          <button type="button" className="btn btn-secondary btn-icon-only" onClick={close} aria-label={t('binderArt.close')} title={t('binderArt.close')} style={{ width: '30px', height: '30px', padding: 0 }}>
+          <button type="button" className="btn btn-secondary btn-icon-only" onClick={close} aria-label={t('common.close')} title={t('common.close')} style={{ width: '30px', height: '30px', padding: 0 }}>
             <X size={16} />
           </button>
         </div>
@@ -416,7 +416,7 @@ function BinderArtworkEditor({ location, compartments, pageIndex, cardsByCompart
                 </label>
               )}
               <label className="btn btn-secondary" style={{ cursor: busy ? 'wait' : 'pointer', fontSize: '0.75rem', padding: '0.35rem 0.7rem' }} title={t('binderArt.uploadHint')}>
-                {t(artwork ? 'binderArt.replace' : 'binderArt.upload')}
+                {t(artwork ? 'art.replace' : 'friends.picture.add')}
                 <input
                   type="file"
                   accept={TYPES.join(',')}
@@ -505,7 +505,7 @@ function BinderArtworkEditor({ location, compartments, pageIndex, cardsByCompart
                     >
                       {isArt && transform && <BinderArtPiece src={src} style={pocketImageStyle(rect, transform)} />}
                       {!isArt && card && <CardImage card={card} className="binder-art-card" alt="" draggable="false" />}
-                      {!isArt && !card && t('binderArt.card')}
+                      {!isArt && !card && t('find.col.name')}
                     </div>
                   );
                 }))}
@@ -539,7 +539,7 @@ function BinderArtworkEditor({ location, compartments, pageIndex, cardsByCompart
                 disabled={!slices.length || Object.keys(pieces).length < slices.length - packed.rejected.length}
                 onClick={() => window.print()}
               >
-                {t('binderArt.print')}
+                {t('deck.printList')}
               </button>
             </div>
             {!slices.length && <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('binderArt.noPockets')}</p>}
@@ -564,8 +564,8 @@ function BinderArtworkEditor({ location, compartments, pageIndex, cardsByCompart
               {t('binderArt.remove')}
             </button>
           )}
-          <button type="button" className="btn btn-secondary" style={{ fontSize: '0.75rem' }} onClick={close}>{t('binderArt.close')}</button>
-          <button type="button" className="btn btn-primary" style={{ fontSize: '0.75rem' }} disabled={!artwork || busy || !dirty} onClick={save}>{t('binderArt.save')}</button>
+          <button type="button" className="btn btn-secondary" style={{ fontSize: '0.75rem' }} onClick={close}>{t('common.close')}</button>
+          <button type="button" className="btn btn-primary" style={{ fontSize: '0.75rem' }} disabled={!artwork || busy || !dirty} onClick={save}>{t('common.save')}</button>
         </div>
     </Modal>
   );

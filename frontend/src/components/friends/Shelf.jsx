@@ -15,7 +15,7 @@ export function ShelfState({ friend, shown, error, refetch, showToast }) {
   if (error) {
     return (
       <p role="alert" className="friend-problem">
-        {apiErrorText(t, error.body, 'friends.errLoad')} <button type="button" className="btn btn-secondary" onClick={refetch}>{t('friends.retry')}</button>
+        {apiErrorText(t, error.body, 'friends.errLoad')} <button type="button" className="btn btn-secondary" onClick={refetch}>{t('common.retry')}</button>
       </p>
     );
   }
@@ -34,7 +34,7 @@ export function ShelfState({ friend, shown, error, refetch, showToast }) {
   return (
     <div className="friend-empty" role="status">
       <p>{t(shown.callable ? 'friends.notReached' : 'friends.waitsForCall', { name: friend.name })}</p>
-      {shown.callable && <button type="button" className="btn btn-secondary" onClick={again}>{t('friends.retry')}</button>}
+      {shown.callable && <button type="button" className="btn btn-secondary" onClick={again}>{t('common.retry')}</button>}
     </div>
   );
 }
@@ -50,10 +50,10 @@ function CardPage({ friend, ask, active, grid, empty }) {
   }
   return (
     <>
-      {shown.total > 0 && <p className="friend-hint">{t('friends.inAll', { count: shown.total })}</p>}
+      {shown.total > 0 && <p className="friend-hint">{t('cards.nCards', { count: shown.total })}</p>}
       {!shown.cards.length && !ask.from && <p className="friend-empty">{t(empty)}</p>}
       <CardGrid cards={shown.cards} {...grid} />
-      {shown.next && !more && <button type="button" className="btn btn-secondary friend-older" onClick={() => setMore(true)}>{t('transfer.loadMore')}</button>}
+      {shown.next && !more && <button type="button" className="btn btn-secondary friend-older" onClick={() => setMore(true)}>{t('find.more')}</button>}
       {shown.next && more && <CardPage friend={friend} ask={{ ...ask, from: shown.next }} active={active} grid={grid} empty={empty} />}
     </>
   );
@@ -76,14 +76,14 @@ export function ShelfCards({ friend, of, active = true, ...grid }) {
   return (
     <>
       <div className="friend-inline">
-        <input type="search" className="input-control" value={typed} maxLength={80} placeholder={t('friends.search')} aria-label={t('friends.search')} onChange={(e) => setTyped(e.target.value)} />
-        <select className="select-control" value={game} aria-label={t('friends.game')} onChange={(e) => setGame(e.target.value)}>
-          <option value="">{t('friends.allGames')}</option>
+        <input type="search" className="input-control" value={typed} maxLength={80} placeholder={t('deck.findCard')} aria-label={t('deck.findCard')} onChange={(e) => setTyped(e.target.value)} />
+        <select className="select-control" value={game} aria-label={t('dash.game')} onChange={(e) => setGame(e.target.value)}>
+          <option value="">{t('game.all')}</option>
           {gameOptions().map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
         </select>
-        <select className="select-control" value={sort} aria-label={t('friends.sort')} onChange={(e) => setSort(e.target.value)}>
+        <select className="select-control" value={sort} aria-label={t('find.sort')} onChange={(e) => setSort(e.target.value)}>
           <option value="new">{t('friends.sortNew')}</option>
-          <option value="name">{t('friends.sortName')}</option>
+          <option value="name">{t('collection.sort.name-asc')}</option>
         </select>
       </div>
       <CardPage key={`${of} ${q} ${game} ${sort}`} friend={friend} ask={ask} active={active} grid={grid} empty={q || game ? 'friends.nothingFound' : 'friends.nothingThere'} />

@@ -24,7 +24,7 @@ function readName(value) {
   if (typeof value !== 'string') return { error: 'name is required' };
   const name = value.trim().replace(/\s+/g, ' ');
   if (!name) return { error: 'name is required' };
-  if (name.length > NAME_MAX) return { error: `A tag name can be at most ${NAME_MAX} characters` };
+  if (name.length > NAME_MAX) return { error: `Tag names can have up to ${NAME_MAX} characters` };
   return { value: name };
 }
 
@@ -46,17 +46,17 @@ async function tagList(userId) {
   );
 }
 
-router.get('/', route('Failed to load tags', async (req, res) => {
+router.get('/', route("Couldn't load your tags", async (req, res) => {
   res.json({ tags: await tagList(req.user.id) });
 }));
 
-router.post('/', route('Failed to create the tag', async (req, res) => {
+router.post('/', route("Couldn't create the tag", async (req, res) => {
   const name = readName(req.body && req.body.name);
   if (name.error) return res.status(400).json({ error: name.error, code: 'invalid_tag_name' });
   const color = req.body && req.body.color;
   if (color != null && !COLOR.test(String(color))) return res.status(400).json({ error: 'color must look like #3B82F6' });
   const { count } = await db.get(`SELECT COUNT(*) AS count FROM tags WHERE user_id = ?`, [req.user.id]);
-  if (count >= TAG_LIMIT) return res.status(400).json({ error: `You can have at most ${TAG_LIMIT} tags`, code: 'too_many_tags', params: { max: TAG_LIMIT } });
+  if (count >= TAG_LIMIT) return res.status(400).json({ error: `You can have up to ${TAG_LIMIT} tags`, code: 'too_many_tags', params: { max: TAG_LIMIT } });
   const result = await db.run(
     `INSERT INTO tags (user_id, name, color, created_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)`,
     [req.user.id, name.value, color || '#3B82F6']
@@ -64,7 +64,7 @@ router.post('/', route('Failed to create the tag', async (req, res) => {
   res.status(201).json({ tag: { id: result.lastID, name: name.value, color: color || '#3B82F6', shared: 0, count: 0 } });
 }));
 
-router.put('/:id', route('Failed to update the tag', async (req, res) => {
+router.put('/:id', route("Couldn't save the tag", async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'Invalid tag id' });
   const sets = [];
@@ -86,16 +86,16 @@ router.put('/:id', route('Failed to update the tag', async (req, res) => {
   }
   if (!sets.length) return res.status(400).json({ error: 'Nothing to change' });
   const result = await db.run(`UPDATE tags SET ${sets.join(', ')} WHERE id = ? AND user_id = ?`, [...params, id, req.user.id]).catch(refuseDuplicate);
-  if (!result.changes) return res.status(404).json({ error: 'Tag not found' });
+  if (!result.changes) return res.status(404).json({ error: "Couldn't find that tag" });
   const tag = (await tagList(req.user.id)).find(t => t.id === id);
   res.json({ tag });
 }));
 
-router.delete('/:id', route('Failed to delete the tag', async (req, res) => {
+router.delete('/:id', route("Couldn't delete the tag", async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'Invalid tag id' });
   const batch = await trashThing('tag', id, req.user.id);
-  if (!batch) return res.status(404).json({ error: 'Tag not found' });
+  if (!batch) return res.status(404).json({ error: "Couldn't find that tag" });
   res.json({ message: 'Tag deleted', trash_batch: batch });
 }));
 

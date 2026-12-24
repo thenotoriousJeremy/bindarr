@@ -181,17 +181,17 @@ async function applyCopyChanges(user, entryIds, rawChanges, { count = null, even
   let version = null;
   if (changes.card_id) {
     version = await loadPrinting(changes.card_id, user);
-    if (!version) throw new Refusal(404, `Card ID ${changes.card_id} not found.`, 'card_not_found');
+    if (!version) throw new Refusal(404, `Couldn't find card ${changes.card_id}`, 'card_not_found');
   }
   let tagIds = null;
   if (changes.tags_add || changes.tags_remove) {
     const asked = [...new Set([...(changes.tags_add || []), ...(changes.tags_remove || [])])];
     const own = await db.all(`SELECT id FROM tags WHERE user_id = ? AND id IN (${holes(asked)})`, [user.id, ...asked]);
-    if (own.length !== asked.length) throw new Refusal(404, 'Tag not found', 'tag_not_found');
+    if (own.length !== asked.length) throw new Refusal(404, "Couldn't find that tag", 'tag_not_found');
     tagIds = asked;
   }
   if (changes.location_id) {
-    if (!(await ownedLocation(changes.location_id, user.id))) throw new Refusal(404, 'Container not found', 'location_not_found');
+    if (!(await ownedLocation(changes.location_id, user.id))) throw new Refusal(404, "Couldn't find that binder or box", 'location_not_found');
   }
 
   return db.withTransaction(async () => {
@@ -356,7 +356,7 @@ async function applyCopyChanges(user, entryIds, rawChanges, { count = null, even
   });
 }
 
-const editCopies = route({ error: 'Failed to edit the cards', code: 'edit_failed' }, async (req, res) => {
+const editCopies = route({ error: "Couldn't save the cards", code: 'edit_failed' }, async (req, res) => {
   const body = req.body || {};
   const result = await applyCopyChanges(req.user, body.entry_ids, body.changes, { count: body.count ?? null });
   res.json(result);

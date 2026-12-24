@@ -15,7 +15,7 @@ export default function SaveView({ view, own, suggest = '', said = 'views.saved'
   const put = async () => {
     try {
       await sendJson(`/api/views/${own.id}`, 'PUT', { config: view });
-      showToast(t('views.updated', { name: own.name }));
+      showToast(t('views.saved', { name: own.name }));
       onSaved(own.id);
     } catch (err) {
       showToast(failureText(t, err, 'views.errSave'), { error: true });

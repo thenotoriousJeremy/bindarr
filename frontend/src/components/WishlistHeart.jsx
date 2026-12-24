@@ -41,7 +41,7 @@ export default function WishlistHeart({ card, showToast, variant = 'overlay', co
         style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
       >
         <Heart size={size} fill={on ? 'currentColor' : 'none'} />
-        {t(on ? 'wishlist.onWishlist' : 'wishlist.want')}
+        {t(on ? 'wishlist.onWishlist' : 'wishlist.defaultName')}
       </button>
     );
   }

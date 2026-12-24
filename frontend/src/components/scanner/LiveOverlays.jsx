@@ -1,9 +1,10 @@
 import { memo } from 'react';
 import { Pause, Play } from 'lucide-react';
 import PanelSlider from './PanelSlider';
+import { STEADY_DRIFT } from '../../utils/autoCapture';
 import { useT } from '../../utils/i18n';
 import { useLiveValue } from './useLiveValue';
-import { CROP_PAD, STEADY_DRIFT } from './scanConstants';
+import { CROP_PAD } from './scanConstants';
 
 // The three things on the scanner that change on every detection, each subscribed to its own
 // live value from useScanPipeline. They are the only components a detection tick renders.

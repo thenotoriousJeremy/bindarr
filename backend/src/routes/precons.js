@@ -115,7 +115,7 @@ function deckEntries(deck) {
   })));
 }
 
-const upstreamError = (res, what) => res.status(502).json({ error: `Could not reach MTGJSON for ${what}. Try again later.` });
+const upstreamError = (res, what) => res.status(502).json({ error: `Can't reach MTGJSON for ${what}. Try again later.` });
 
 router.get('/', async (req, res) => {
   try {
@@ -134,10 +134,10 @@ router.get('/', async (req, res) => {
 
 router.get('/deck', async (req, res) => {
   const file = String(req.query.file || '');
-  if (!FILE_NAME.test(file)) return res.status(400).json({ error: 'A precon file name is required.' });
+  if (!FILE_NAME.test(file)) return res.status(400).json({ error: 'A precon file name is required' });
   try {
     const deck = await mtgjsonApi.getDeck(file);
-    if (!deck) return res.status(404).json({ error: 'MTGJSON lists no such deck.' });
+    if (!deck) return res.status(404).json({ error: "Couldn't find that deck on MTGJSON" });
     const entries = deckEntries(deck);
     res.json({
       ...deck, set_name: (await setNames()).get(deck.code) || null, copies: entries.reduce((n, e) => n + e.count, 0),
@@ -190,9 +190,9 @@ async function resolveEntries(entries) {
   return out;
 }
 
-router.get('/worth', searchLimiter, route('Failed to value this deck', async (req, res) => {
+router.get('/worth', searchLimiter, route("Couldn't add up this deck", async (req, res) => {
   const file = String(req.query.file || '');
-  if (!FILE_NAME.test(file)) return res.status(400).json({ error: 'A precon file name is required.' });
+  if (!FILE_NAME.test(file)) return res.status(400).json({ error: 'A precon file name is required' });
   let deck;
   try {
     deck = await mtgjsonApi.getDeck(file);
@@ -200,7 +200,7 @@ router.get('/worth', searchLimiter, route('Failed to value this deck', async (re
     console.error(`Loading MTGJSON deck ${file} failed:`, error.message);
     return upstreamError(res, 'this deck');
   }
-  if (!deck) return res.status(404).json({ error: 'MTGJSON lists no such deck.' });
+  if (!deck) return res.status(404).json({ error: "Couldn't find that deck on MTGJSON" });
   const entries = deckEntries(deck);
   const resolved = await resolveEntries(entries);
   const cards = await cardsById([...resolved.values()]);
@@ -227,9 +227,9 @@ router.get('/worth', searchLimiter, route('Failed to value this deck', async (re
 router.post('/import', importLimiter, route('Precon import failed', async (req, res) => {
   const { file, mode = 'collection', deck_box: deckBox = false, deck_name: deckName = '' } = req.body || {};
   if (!['collection', 'deck', 'both'].includes(mode)) {
-    return res.status(400).json({ error: "mode must be 'collection', 'deck' or 'both'." });
+    return res.status(400).json({ error: "mode must be 'collection', 'deck' or 'both'" });
   }
-  if (!FILE_NAME.test(String(file || ''))) return res.status(400).json({ error: 'A precon file name is required.' });
+  if (!FILE_NAME.test(String(file || ''))) return res.status(400).json({ error: 'A precon file name is required' });
   const toCollection = mode !== 'deck';
   const boxed = toCollection && deckBox === true;
   let locationId = (!boxed && req.body.location_id) || null;
@@ -237,7 +237,7 @@ router.post('/import', importLimiter, route('Precon import failed', async (req, 
 
   if (toCollection && locationId) {
     const loc = await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [locationId, req.user.id]);
-    if (!loc) return res.status(400).json({ error: 'Invalid location ID' });
+    if (!loc) return res.status(400).json({ error: "Couldn't find that binder or box" });
   }
 
   let deck;
@@ -247,13 +247,13 @@ router.post('/import', importLimiter, route('Precon import failed', async (req, 
     console.error(`Loading MTGJSON deck ${file} failed:`, error.message);
     return upstreamError(res, 'this deck');
   }
-  if (!deck) return res.status(404).json({ error: 'MTGJSON lists no such deck.' });
+  if (!deck) return res.status(404).json({ error: "Couldn't find that deck on MTGJSON" });
 
   const entries = deckEntries(deck);
   const copies = entries.reduce((n, e) => n + e.count, 0);
-  if (!entries.length) return res.status(400).json({ error: 'This deck lists no cards.' });
+  if (!entries.length) return res.status(400).json({ error: 'This deck has no cards' });
   if (copies > MAX_PRECON_COPIES) {
-    return res.status(413).json({ error: `Too many cards (${copies}). Import at most ${MAX_PRECON_COPIES} at a time.` });
+    return res.status(413).json({ error: `Too many cards (${copies}). The limit is ${MAX_PRECON_COPIES} at a time.` });
   }
 
   // Resolved before the transaction: a write transaction must not wait on the network.
@@ -262,7 +262,7 @@ router.post('/import', importLimiter, route('Precon import failed', async (req, 
     name: e.name, set: e.setCode, number: e.number, count: e.count, board: e.board,
   }));
   if (resolved.size === 0) {
-    return res.status(400).json({ error: 'None of the cards in this deck could be found on Scryfall.', unresolved });
+    return res.status(400).json({ error: "Couldn't find any of this deck's cards on Scryfall", unresolved });
   }
 
   let added = 0;
@@ -351,7 +351,7 @@ router.post('/import', importLimiter, route('Precon import failed', async (req, 
   });
 
   const skipped = unresolved.length
-    ? ` ${unresolved.length} card${unresolved.length === 1 ? '' : 's'} could not be found on Scryfall and ${unresolved.length === 1 ? 'was' : 'were'} skipped.`
+    ? ` ${unresolved.length} card${unresolved.length === 1 ? '' : 's'} not found on Scryfall.`
     : '';
   res.json({
     success: true,
@@ -361,7 +361,7 @@ router.post('/import', importLimiter, route('Precon import failed', async (req, 
     place,
     batch_id: added ? batchId : null,
     unresolved,
-    message: `Imported ${deck.name}.${skipped}`,
+    message: `${deck.name} imported.${skipped}`,
   });
 }));
 

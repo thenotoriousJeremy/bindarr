@@ -19,7 +19,7 @@ export default function CardGrid({ cards, mine = false, picked, onPick, showToas
           return (
             <div key={i} className={`friend-dialog-card${card.wanted ? ' is-wanted' : ''}${on ? ' is-picked' : ''}`}>
               <div className="friend-dialog-picture">
-                <button type="button" onClick={() => setEnlarged(card)} title={t('inspector.zoomHint')} aria-label={`${cardName(card)}: ${t('inspector.zoomHint')}`}>
+                <button type="button" onClick={() => setEnlarged(card)} title={t('inspector.fullScreen')} aria-label={`${cardName(card)}: ${t('inspector.fullScreen')}`}>
                   <Picture card={card} />
                 </button>
                 {!mine && <WishlistHeart card={{ id: card.id, name: cardName(card) }} showToast={showToast} />}
@@ -34,7 +34,7 @@ export default function CardGrid({ cards, mine = false, picked, onPick, showToas
               </div>
               <div className="friend-dialog-name">{cardName(card)}</div>
               <div className="friend-dialog-details">{cardDetails(t, card)}</div>
-              {card.trade && <div className="friend-for-trade">{t('friends.forTrade')}</div>}
+              {card.trade && <div className="friend-for-trade">{t('friends.shelf.trade')}</div>}
             </div>
           );
         })}

@@ -87,23 +87,23 @@ export function useCopies(card, { onChanged, onClose, showToast }) {
       ...Object.entries(data.skipped || {}).map(([reason, n]) => t(`bulkEdit.skipped.${reason}`, { count: n })),
       ...(data.container_full ? [t('panel.noRoom')] : []),
     ];
-    done(quiet && !notes.length ? null : [t('bulkEdit.done', { count: data.affected || 0 }), ...notes].join(' '), historyUndo(data));
-  }, 'inspector.errUpdate'));
+    done(quiet && !notes.length ? null : [t('bulkEdit.done', { count: data.affected || 0 }), ...notes].join(' · '), historyUndo(data));
+  }, 'apiError.updateFailed'));
 
   // Into the trash.
   const remove = useStableCallback((gone) => attempt(async () => {
     const { data } = gone.length > 1
       ? await sendJson('/api/collection/bulk', 'POST', { entry_ids: gone, action: 'delete' })
       : await sendJson(`/api/collection/${gone[0]}`, 'DELETE');
-    done(t('panel.trashed', { count: gone.length, name: card.name }), data?.trash_batch && { kind: 'trash', batch: data.trash_batch }, ids.filter(id => !gone.includes(id)));
-  }, 'collection.errDelete'));
+    done(t('stack.deletedAll', { count: gone.length, name: card.name }), data?.trash_batch && { kind: 'trash', batch: data.trash_batch }, ids.filter(id => !gone.includes(id)));
+  }, 'apiError.deleteFailed'));
 
   // One more like the copies of `group`.
   const addLike = useStableCallback((group) => attempt(async () => {
     const { data } = await sendJson(`/api/collection/${group.ids[0]}`, 'PUT', { quantity: group.count + 1, stack_entry_ids: group.ids });
     const made = (data.stack_entry_ids || []).filter(id => !ids.includes(id));
     done(t(data.unplaced_copies ? 'stack.addedOneUnsorted' : 'stack.addedOne'), historyUndo({ history_batch: data.added_batch }) || addedUndo(made), [...ids, ...made]);
-  }, 'inspector.errUpdate'));
+  }, 'apiError.updateFailed'));
 
   // Copies that came or went by another dialog, which said so itself.
   const settle = useStableCallback((left) => done(null, null, left));
