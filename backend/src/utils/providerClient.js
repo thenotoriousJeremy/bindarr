@@ -26,10 +26,18 @@
 //   metrics    every request is counted under the provider's name
 //              (utils/metrics), plus `hooks` for what a provider needs on top.
 //
+// On a phone, a background job stands in this line with its turn at the database let go
+// (utils/backgroundWork), from joining it to having its answer. One that kept its turn
+// would hold up the app through every wait here, and for good when the request ahead of
+// it is another job's, which needs a turn to go on. A provider with `hooks` is the
+// exception: they use the database, so its line lets go for the download only, and only
+// one job at a time may ask it (TCGCSV's: embedded/index.js, inTcgcsvTurn).
+//
 // The axios instance stays the provider's own `client` export, and every request
 // goes through `client.get` / `client.post` looked up at call time, so the tests
 // that stub `client.defaults.adapter` or replace `client.get` still drive it.
 const axios = require('axios');
+const backgroundWork = require('./backgroundWork');
 const metrics = require('./metrics');
 
 const { version } = require('../../package.json');
@@ -107,6 +115,7 @@ function createProviderClient({
     for (const [pattern, gap] of endpointGaps) if (pattern.test(p)) return { key: pattern.source, gap };
     return { key: 'default', gap: 0 };
   };
+  const inTurn = !!(hooks.before || hooks.error);
   const coolingDown = () => cooldownUntil > Date.now();
   const cooldownRemainingMs = () => Math.max(0, cooldownUntil - Date.now());
 
@@ -154,8 +163,9 @@ function createProviderClient({
     const { key } = endpointOf(url);
     lastAt = Date.now();
     lastByEndpoint.set(key, lastAt);
+    const start = () => (method === 'post' ? http.post(url, data, config) : http.get(url, config));
     try {
-      return await (method === 'post' ? http.post(url, data, config) : http.get(url, config));
+      return await (inTurn ? start() : backgroundWork.stillAway(start));
     } catch (error) {
       noteRateLimit(error);
       if (hooks.error) await hooks.error(error, { method, url });
@@ -167,11 +177,14 @@ function createProviderClient({
 
   function request(method, url, data, config, { interactive = false } = {}) {
     if (interactive && coolingDown()) return Promise.reject(cooldownError());
-    if (!serial) return send(method, url, data, config, interactive);
-    const run = queue.then(() => send(method, url, data, config, interactive));
-    // Keep the chain alive whatever this request's outcome.
-    queue = run.then(() => {}, () => {});
-    return run;
+    const ask = () => {
+      if (!serial) return send(method, url, data, config, interactive);
+      const run = queue.then(() => send(method, url, data, config, interactive));
+      // Keep the chain alive whatever this request's outcome.
+      queue = run.then(() => {}, () => {});
+      return run;
+    };
+    return inTurn ? ask() : backgroundWork.away(ask);
   }
 
   // Up to `tries` attempts of a request that hit a rate limit, each queued behind

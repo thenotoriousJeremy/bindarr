@@ -63,7 +63,7 @@ async function main() {
 
   const missing = await get('/api/admin/backups/nope.bak/download');
   assert.strictEqual(missing.status, 404);
-  assert.deepStrictEqual(await missing.json(), { error: 'Backup not found' });
+  assert.deepStrictEqual(await missing.json(), { error: "Couldn't find that backup" });
   console.log('PASS: admin backup downloads work from a dot-folder, as attachments');
 
   console.log('PASS: backupdownload.test.js');

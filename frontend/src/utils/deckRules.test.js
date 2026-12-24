@@ -75,27 +75,27 @@ for (const warning of [...warnings, ...pair, ...none, ...missing, ...overSide, .
 
 assert.strictEqual(
   ruleWarningText(t, { code: 'size_exact', expected: 100, actual: 7 }, 'Commander / EDH'),
-  'Commander / EDH decks have exactly 100 cards; this one has 7.'
+  'Commander / EDH needs exactly 100 cards (has 7)'
 );
 // Colour identity names the cards and their colours, and the plural follows the count.
 assert.strictEqual(
   ruleWarningText(t, { code: 'color_identity', identity: ['U', 'R'], cards: [{ name: 'Llanowar Elves', colors: ['G'] }] }),
-  "1 card is outside the commander's color identity (UR): Llanowar Elves (G)"
+  "1 card outside the commander's color identity (UR): Llanowar Elves (G)"
 );
 assert.strictEqual(
   ruleWarningText(t, overSide[0], 'Modern'),
-  'Modern allows a sideboard of up to 15 cards; this one has 16.'
+  '16 cards in the sideboard. Modern allows up to 15.'
 );
 assert.strictEqual(
   ruleWarningText(t, edhSide[1], 'Commander / EDH'),
-  'Only a companion can wait outside a Commander / EDH deck, and Pyroblast is not one.'
+  "Pyroblast isn't a companion, so it can't be in a Commander / EDH sideboard"
 );
 assert.strictEqual(
   ruleWarningText(t, twinSuns.find(w => w.code === 'sideboard_size'), 'Twin Suns'),
-  'Twin Suns decks have no sideboard; this one has 1 card in it.'
+  "Twin Suns decks can't have a sideboard. This one has 1 card in it."
 );
 // A long list is cut short rather than taking over the panel.
 const many = Array.from({ length: 9 }, (_, i) => ({ name: `Card ${i}`, colors: ['G'] }));
-assert.match(ruleWarningText(t, { code: 'color_identity', identity: [], cards: many }), /^9 cards .*\(colorless\).*Card 5 \(G\) \(\+3 more\)$/);
+assert.match(ruleWarningText(t, { code: 'color_identity', identity: [], cards: many }), /^9 cards .*\(colorless\).*Card 5 \(G\) \+3 more$/);
 
 console.log('deckRules self-check passed');

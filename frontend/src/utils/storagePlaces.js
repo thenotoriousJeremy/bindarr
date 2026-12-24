@@ -31,7 +31,7 @@ export function sortText(t, location) {
     try { rules = JSON.parse(order); } catch { rules = null; }
   }
   const by = [...new Set((rules || []).map(r => (r.by === 'color_identity' ? 'color' : r.by)).filter(field => FIELDS.includes(field)))];
-  if (!by.length) return t(isBinderType(location.type) ? 'places.ownPockets' : 'places.ownOrder');
+  if (!by.length) return t('places.ownPockets');
   if (by[0] === 'price' && rules[0].dir === 'desc') return t('places.dearest');
   return t('places.sortedBy', { fields: by.map(field => t(`places.field.${field}`)).join(', ') });
 }

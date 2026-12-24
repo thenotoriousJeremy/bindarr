@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, memo } from 'react';
-import { Shield, UserPlus, Key, Trash2, ToggleLeft, ToggleRight, Search, Users, HardDriveDownload, Download, Sparkles } from 'lucide-react';
+import { Shield, UserPlus, Key, Trash2, ToggleLeft, ToggleRight, Search, Users, HardDriveDownload, Download, FlaskConical, Sparkles } from 'lucide-react';
 import AdminMetricsPanel from './AdminMetricsPanel';
 import Modal from './Modal';
 import CatalogPanel from './CatalogPanel';
@@ -84,7 +84,7 @@ function AdminPanel({ showToast, onRunSetup }) {
       }
     } catch (err) {
       console.error(err);
-      showToast(t('admin.errSeedGeneric'), { error: true });
+      showToast(t('admin.errSeed'), { error: true });
     }
   };
 
@@ -124,7 +124,7 @@ function AdminPanel({ showToast, onRunSetup }) {
       await saveFile(await res.blob(), file);
     } catch (err) {
       console.error(err);
-      showToast(t('admin.errDownloadGeneric'), { error: true });
+      showToast(t('admin.errDownload'), { error: true });
     }
   };
 
@@ -141,7 +141,7 @@ function AdminPanel({ showToast, onRunSetup }) {
       }
     } catch (err) {
       console.error(err);
-      showToast(t('admin.errBackupGeneric'), { error: true });
+      showToast(t('admin.errBackup'), { error: true });
     } finally {
       setBackupLoading(false);
     }
@@ -186,7 +186,7 @@ function AdminPanel({ showToast, onRunSetup }) {
       });
 
       if (response.ok) {
-        showToast(t('admin.userCreated', { name: newUsername }));
+        showToast(t('sets.addedOne', { name: newUsername }));
         setNewUsername('');
         setNewPassword('');
         setNewRole('member');
@@ -198,7 +198,7 @@ function AdminPanel({ showToast, onRunSetup }) {
       }
     } catch (err) {
       console.error(err);
-      showToast(t('admin.errCreateUserGeneric'), { error: true });
+      showToast(t('admin.errCreateUser'), { error: true });
     } finally {
       setAddLoading(false);
     }
@@ -227,7 +227,7 @@ function AdminPanel({ showToast, onRunSetup }) {
       }
     } catch (err) {
       console.error(err);
-      showToast(t('admin.errRoleChangeGeneric'), { error: true });
+      showToast(t('admin.errRoleChange'), { error: true });
     }
   };
 
@@ -257,7 +257,7 @@ function AdminPanel({ showToast, onRunSetup }) {
       }
     } catch (err) {
       console.error(err);
-      showToast(t('settings.errPasswordUpdateGeneric'), { error: true });
+      showToast(t('settings.errPasswordUpdate'), { error: true });
     } finally {
       setPwdLoading(false);
     }
@@ -269,7 +269,7 @@ function AdminPanel({ showToast, onRunSetup }) {
       return;
     }
 
-    if (!await ask({ title: t('admin.askDelete', { name: user.username }), text: t('admin.askDeleteText'), yes: t('admin.askDeleteYes'), name: user.username })) return;
+    if (!await ask({ title: t('admin.askDelete', { name: user.username }), text: t('admin.askDeleteText'), yes: t('common.delete'), name: user.username })) return;
 
     try {
       const response = await fetch(`/api/admin/users/${user.id}`, {
@@ -277,7 +277,7 @@ function AdminPanel({ showToast, onRunSetup }) {
       });
 
       if (response.ok) {
-        showToast(t('admin.userDeleted', { name: user.username }));
+        showToast(t('toast.deleted', { name: user.username }));
         fetchUsers();
         fetchMetrics();
       } else {
@@ -286,7 +286,7 @@ function AdminPanel({ showToast, onRunSetup }) {
       }
     } catch (err) {
       console.error(err);
-      showToast(t('admin.errDeleteUserGeneric'), { error: true });
+      showToast(t('admin.errDeleteUser'), { error: true });
     }
   };
 
@@ -300,7 +300,6 @@ function AdminPanel({ showToast, onRunSetup }) {
       <div className="glass-panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h2 style={{ fontSize: '1.25rem', color: 'var(--text-strong)' }}>{t('account.people')}</h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{t('admin.subtitle')}</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
           {onRunSetup && (
@@ -319,9 +318,10 @@ function AdminPanel({ showToast, onRunSetup }) {
             type="button" 
             className="btn btn-secondary btn-sm" 
             onClick={handleSeedDatabase}
-            style={{ padding: '0.5rem 1rem', height: '34px', fontSize: '0.8rem', border: '1px solid var(--border-glass)' }}
+            style={{ padding: '0.5rem 1rem', height: '34px', fontSize: '0.8rem', border: '1px solid var(--border-glass)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
           >
-            🧪 {t('admin.generateTestCards')}
+            <FlaskConical size={14} aria-hidden="true" />
+            {t('admin.generateTestCards')}
           </button>
           
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--surface-1)', padding: '0.5rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)', height: '34px' }}>
@@ -343,14 +343,13 @@ function AdminPanel({ showToast, onRunSetup }) {
           </h3>
           <form onSubmit={handleAddUser} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div className="form-group" style={{ marginBottom: 0 }}>
-              <label htmlFor="admin-new-username">{t('admin.newUsername')}</label>
+              <label htmlFor="admin-new-username">{t('login.username')}</label>
               <input
                 id="admin-new-username"
                 type="text"
                 name="new-username"
                 autoComplete="off"
                 className="input-control"
-                placeholder={t('login.usernamePlaceholder')}
                 value={newUsername}
                 onChange={(e) => setNewUsername(e.target.value)}
                 required
@@ -358,7 +357,7 @@ function AdminPanel({ showToast, onRunSetup }) {
               />
             </div>
             <div className="form-group" style={{ marginBottom: 0 }}>
-              <label htmlFor="admin-new-password">{t('admin.initialPassword')}</label>
+              <label htmlFor="admin-new-password">{t('login.password')}</label>
               <input
                 id="admin-new-password"
                 type="password"
@@ -376,11 +375,11 @@ function AdminPanel({ showToast, onRunSetup }) {
               <label htmlFor="admin-new-role">{t('admin.role')}</label>
               <select id="admin-new-role" className="select-control" value={newRole} onChange={(e) => setNewRole(e.target.value)} disabled={addLoading}>
                 <option value="member">{t('admin.roleMember')}</option>
-                <option value="admin">{t('admin.roleAdministrator')}</option>
+                <option value="admin">{t('admin.roleAdmin')}</option>
               </select>
             </div>
             <button type="submit" className="btn btn-primary" style={{ padding: '0.6rem', fontWeight: 700 }} disabled={addLoading}>
-              {addLoading ? <div className="spinner" style={{ width: '14px', height: '14px', margin: 0, borderWidth: '2px' }}></div> : t('admin.createAccount')}
+              {addLoading ? <div className="spinner" style={{ width: '14px', height: '14px', margin: 0, borderWidth: '2px' }}></div> : t('login.setupSubmit')}
             </button>
           </form>
         </div>
@@ -426,7 +425,7 @@ function AdminPanel({ showToast, onRunSetup }) {
                   <tr>
                     <th>{t('admin.colFile')}</th>
                     <th className="hide-mobile">{t('admin.colCreated')}</th>
-                    <th>{t('admin.colSize')}</th>
+                    <th>{t('catalog.thSize')}</th>
                     <th>{t('admin.colActions')}</th>
                   </tr>
                 </thead>
@@ -460,7 +459,7 @@ function AdminPanel({ showToast, onRunSetup }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
             <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Shield size={18} style={{ color: 'var(--accent-yellow)' }} />
-              {t('admin.manageUsers')}
+              {t('admin.metricsUsers')}
             </h3>
             <div style={{ position: 'relative', width: '100%', maxWidth: '220px' }}>
               <input
@@ -489,9 +488,9 @@ function AdminPanel({ showToast, onRunSetup }) {
                   <tr>
                     <th>{t('login.username')}</th>
                     <th>{t('admin.role')}</th>
-                    <th className="hide-mobile">{t('admin.colCreatedAt')}</th>
-                    <th>{t('sets.colCards')}</th>
-                    <th>{t('admin.colPortfolio')}</th>
+                    <th className="hide-mobile">{t('admin.colCreated')}</th>
+                    <th>{t('nav.cards')}</th>
+                    <th>{t('dash.value')}</th>
                     <th>{t('admin.colActions')}</th>
                   </tr>
                 </thead>
@@ -518,7 +517,7 @@ function AdminPanel({ showToast, onRunSetup }) {
                       <td className="hide-mobile" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                         {new Date(user.created_at).toLocaleDateString(locale)}
                       </td>
-                      <td style={{ fontWeight: 600 }}>{t('admin.userCards', { count: user.total_cards })}</td>
+                      <td style={{ fontWeight: 600 }}>{(user.total_cards || 0).toLocaleString(locale)}</td>
                       <td style={{ fontWeight: 700, color: 'var(--accent-yellow)' }}>
                         {currencySymbol(user.value_currency)}{(user.total_value || 0).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
@@ -599,7 +598,7 @@ function AdminPanel({ showToast, onRunSetup }) {
                   {t('common.cancel')}
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={pwdLoading}>
-                  {pwdLoading ? <div className="spinner" style={{ width: '14px', height: '14px', margin: 0, borderWidth: '2px' }}></div> : t('admin.savePassword')}
+                  {pwdLoading ? <div className="spinner" style={{ width: '14px', height: '14px', margin: 0, borderWidth: '2px' }}></div> : t('common.save')}
                 </button>
               </div>
             </form>

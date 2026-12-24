@@ -17,7 +17,7 @@ export default function KeyField({ id, label, hint, link, linkLabel, configured,
         <label htmlFor={id}>{label}</label>
         <span style={{ fontSize: '0.75rem', fontWeight: 600, color: configured ? 'var(--accent-yellow)' : 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
           {configured && <Check size={12} />}
-          {t(configured ? 'settings.keyConfigured' : 'settings.keyNotSet')}
+          {t(configured ? 'common.saved' : 'panel.unsaid')}
         </span>
       </div>
       <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
@@ -52,16 +52,15 @@ export default function KeyField({ id, label, hint, link, linkLabel, configured,
             disabled={disabled}
             style={{ padding: '0.5rem 0.9rem', fontSize: '0.8rem', flexShrink: 0 }}
           >
-            {t('settings.keyClear')}
+            {t('common.remove')}
           </button>
         )}
       </div>
-      {/* The link carries a whole clause rather than sitting mid-sentence: a
-          translator gets two complete units instead of two fragments whose order
-          their language may not allow. */}
+      {/* The link has a line and a text of its own: the hint can be one sentence
+          without a full stop, and a translator gets no fragments. */}
       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.35rem', lineHeight: 1.45 }}>
-        {hint}{' '}
-        <a href={link} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent-yellow)', fontWeight: 600 }}>
+        {hint}
+        <a href={link} target="_blank" rel="noopener noreferrer" style={{ display: 'block', width: 'fit-content', color: 'var(--accent-yellow)', fontWeight: 600 }}>
           {linkLabel}
         </a>
       </div>

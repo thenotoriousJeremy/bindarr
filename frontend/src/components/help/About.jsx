@@ -46,11 +46,11 @@ function useVersion(showToast) {
       const { data } = await fetchJson('/api/settings/version?check=1');
       setServer(data);
       setReachable(true);
-      showToast(data.check_failed ? t('settings.updateNoGithub') : data.update_available ? t('settings.updateAvailable', { version: data.latest }) : t('settings.updateLatest'));
+      showToast(data.check_failed ? t('settings.updateGithubFailed') : data.update_available ? t('settings.updateAvailable', { version: data.latest }) : t('settings.updateRunningLatest'));
     } catch (err) {
       console.error(err);
       setReachable(false);
-      showToast(t('settings.updateNoServer'));
+      showToast(t('common.errBackend'));
     } finally {
       setChecking(false);
     }
@@ -62,7 +62,7 @@ function useVersion(showToast) {
     serverVersion: server?.version || (reachable ? 'unknown' : 'unreachable'),
     behind: APP_VERSION && server?.version && APP_VERSION !== server.version ? server.version : null,
     says: DEMO ? t('settings.updateDemo')
-      : !reachable ? t('settings.updateUnreachable')
+      : !reachable ? t('common.errBackend')
         : server?.check_failed ? t('settings.updateGithubFailed')
           : server?.update_available ? t('settings.updateAvailable', { version: server.latest })
             : server?.latest ? t('settings.updateRunningLatest') : t('settings.updateOnDemand'),
@@ -85,7 +85,7 @@ const bugReport = ({ version, serverVersion }) => issueUrl({
     `- Browser: ${navigator.userAgent}`,
     `- Screen: ${window.screen?.width}x${window.screen?.height}`,
     '',
-    '<!-- Screenshots help a lot. Please remove anything you would rather not share. -->',
+    '<!-- Screenshots help. Leave out anything private. -->',
   ].join('\n'),
 });
 
@@ -97,7 +97,7 @@ export default function About({ onPage, showToast }) {
 
   const copyDetails = () => {
     const text = `Bindarr app v${version || 'unknown'} | server v${serverVersion} | ${navigator.platform || 'unknown'} | ${navigator.userAgent}`;
-    navigator.clipboard?.writeText(text).then(() => showToast(t('settings.versionCopied'))).catch(() => showToast(t('settings.errCopyShort'), { error: true }));
+    navigator.clipboard?.writeText(text).then(() => showToast(t('lists.copied'))).catch(() => showToast(t('lists.errCopy'), { error: true }));
   };
 
   return (

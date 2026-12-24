@@ -53,12 +53,12 @@ const tradeRoute = (failure, handler) => route({ error: failure, code: 'server_e
 const invalid = (message) => new TransferError(400, 'invalid', message);
 const forbidden = (message) => new TransferError(403, 'forbidden', message);
 const notFound = (message = 'Not found') => new TransferError(404, 'not_found', message);
-const notPending = (message = 'This offer is no longer pending') => new TransferError(409, 'not_pending', message);
-const assetChanged = (message = 'An item changed after it was offered') => new TransferError(409, 'asset_changed', message);
-const unitClaimed = () => new TransferError(409, 'unit_claimed', 'Another member claimed this sealed unit');
+const notPending = (message = 'This offer was already answered') => new TransferError(409, 'not_pending', message);
+const assetChanged = (message = 'Something in this offer changed') => new TransferError(409, 'asset_changed', message);
+const unitClaimed = () => new TransferError(409, 'unit_claimed', "Another user claimed a sealed product in this offer, so it can't be traded");
 // `params` too, for apiErrorText's placeholder.
 const deckAllocated = (decks) => new TransferError(
-  409, 'deck_allocated', 'A checked-out deck holds these copies. Return the deck first.',
+  409, 'deck_allocated', "A card in this offer is in a deck you've taken out. Put the deck back first.",
   { decks, params: { decks: decks.join(', ') } }
 );
 
@@ -67,7 +67,7 @@ const deckAllocated = (decks) => new TransferError(
 // was handed out to read, so every /api/transfers route refuses one outright.
 function refuseApiKeys(req, res, next) {
   if (req.user && req.user.via_api_key) {
-    return res.status(403).json({ error: 'API keys cannot reach trades. Use a login session.', code: 'api_key_refused' });
+    return res.status(403).json({ error: "You can't trade with an API key. Log in instead.", code: 'api_key_refused' });
   }
   next();
 }
@@ -77,7 +77,7 @@ function refuseApiKeys(req, res, next) {
 async function assertTradesEnabled(userId) {
   const row = await db.get(`SELECT trades_enabled FROM users WHERE id = ?`, [userId]);
   if (!row || !row.trades_enabled) {
-    throw new TransferError(403, 'trades_disabled', 'Turn on trading with other members in Settings first.');
+    throw new TransferError(403, 'trades_disabled', 'Trading is off. You both need to turn it on in Settings.');
   }
 }
 
@@ -85,7 +85,7 @@ async function assertTradesEnabled(userId) {
 // trading off are the same 404, so ids cannot be probed for who has an account.
 async function tradingMember(userId) {
   const row = await db.get(`SELECT id, username FROM users WHERE id = ? AND trades_enabled = 1`, [userId]);
-  if (!row) throw notFound('Member not found');
+  if (!row) throw notFound("Couldn't find that user");
   return row;
 }
 
@@ -113,7 +113,7 @@ function parseItems(value, label, { required = false } = {}) {
   if (!Array.isArray(value) || (required && value.length === 0)) {
     throw invalid(`${label} must be a${required ? ' non-empty' : 'n'} array`);
   }
-  if (value.length > MAX_ENTRIES) throw invalid(`${label} cannot contain more than ${MAX_ENTRIES} entries`);
+  if (value.length > MAX_ENTRIES) throw invalid(`${label} can have up to ${MAX_ENTRIES} entries`);
   const items = value.map((item) => {
     if (!item || !['card', 'sealed'].includes(item.type)) {
       throw invalid(`${label} entries must have type 'card' or 'sealed'`);
@@ -125,7 +125,7 @@ function parseItems(value, label, { required = false } = {}) {
     };
   });
   if (items.reduce((sum, item) => sum + item.quantity, 0) > MAX_COPIES) {
-    throw invalid(`${label} cannot contain more than ${MAX_COPIES} copies`);
+    throw invalid(`${label} can have up to ${MAX_COPIES} copies`);
   }
   return items;
 }
@@ -137,7 +137,7 @@ function mergeItems(items) {
   for (const item of items) {
     const key = assetKey(item.type, item.id);
     const seen = merged.get(key);
-    if (seen && item.type === 'sealed') throw invalid('A sealed unit can only be listed once');
+    if (seen && item.type === 'sealed') throw invalid('A sealed product can only be in an offer once');
     if (seen) seen.quantity += item.quantity;
     else merged.set(key, { ...item });
   }
@@ -166,7 +166,7 @@ function readPage(query, parseCursor) {
   let cursor = null;
   if (query.cursor !== undefined && query.cursor !== '') {
     cursor = typeof query.cursor === 'string' ? parseCursor(query.cursor) : null;
-    if (!cursor) throw invalid('cursor is not one this list handed out');
+    if (!cursor) throw invalid("cursor isn't one this list handed out");
   }
   return { limit, cursor };
 }
@@ -281,7 +281,7 @@ function warningsFor(state, userId, outgoing) {
       card_name: name,
       copies_short: after,
       decks: need.decks,
-      message: `This may leave a checked-out deck short ${after} ${after === 1 ? 'copy' : 'copies'} of ${name}.`,
+      message: `A deck you've taken out would be missing ${after}× ${name}`,
     });
   }
   return warnings;
@@ -335,7 +335,7 @@ const CARD_COLUMNS = `c.*, cc.name, cc.printed_name, cc.set_name, cc.number, cc.
 
 async function loadCard(ownerId, item, { asOwner = true, requireMarked = false, settled = false } = {}) {
   const quantity = item.quantity || 1;
-  const gone = () => (settled ? assetChanged('A card in this offer is no longer available') : notFound('Card not found'));
+  const gone = () => (settled ? assetChanged("A card in this offer isn't available anymore") : notFound("Couldn't find that card"));
   const row = await db.get(
     `SELECT ${CARD_COLUMNS}
        FROM collection c
@@ -344,13 +344,13 @@ async function loadCard(ownerId, item, { asOwner = true, requireMarked = false, 
     [item.id, ownerId]
   );
   if (!row || (requireMarked && !row.is_trade)) throw gone();
-  if (row.cert_number && quantity !== 1) throw invalid('A graded card is one physical copy');
+  if (row.cert_number && quantity !== 1) throw invalid('A graded card is a single copy');
   const holding = (await deckHoldings([row.id])).get(row.id) || { held: 0, decks: [] };
   const free = Math.max(0, row.quantity - holding.held);
   // Someone else's copies a deck holds are, to the caller, simply not on offer.
   if (!asOwner && free === 0) throw gone();
-  if (quantity > row.quantity) throw assetChanged('Not enough copies remain');
-  if (quantity > free) throw asOwner ? deckAllocated(holding.decks) : assetChanged('Not enough copies remain');
+  if (quantity > row.quantity) throw assetChanged("There aren't enough copies left");
+  if (quantity > free) throw asOwner ? deckAllocated(holding.decks) : assetChanged("There aren't enough copies left");
   return {
     item_type: 'card',
     source_collection_id: row.id,
@@ -377,7 +377,7 @@ const SEALED_COLUMNS = `u.id AS unit_id, u.opened_at, u.is_trade, u.claimed_by_u
 // claimant's when someone claimed it, else its buyer's. A unit from the owner's own
 // purchase that another member claimed is not theirs to give: unit_claimed.
 async function loadSealed(ownerId, item, { asOwner = true, requireMarked = false, settled = false } = {}) {
-  const gone = () => (settled ? assetChanged('A sealed product in this offer is no longer available') : notFound('Sealed product not found'));
+  const gone = () => (settled ? assetChanged("A sealed product in this offer isn't available anymore") : notFound("Couldn't find that sealed product"));
   const row = await db.get(
     `SELECT ${SEALED_COLUMNS}
        FROM sealed_units u
@@ -400,7 +400,7 @@ async function loadSealed(ownerId, item, { asOwner = true, requireMarked = false
   }
   if (requireMarked && !row.is_trade) throw gone();
   if (row.opened_at) {
-    throw asOwner || settled ? assetChanged('Only unopened sealed products can change hands') : gone();
+    throw asOwner || settled ? assetChanged("You can't trade a product you've opened") : gone();
   }
   return {
     item_type: 'sealed',
@@ -478,7 +478,7 @@ async function moveSealedUnit(unitId, fromPurchaseId, toPurchaseId) {
       WHERE id = ? AND purchase_id = ? AND opened_at IS NULL`,
     [toPurchaseId, unitId, fromPurchaseId]
   );
-  if (moved.changes !== 1) throw assetChanged('A sealed product in this offer is no longer available');
+  if (moved.changes !== 1) throw assetChanged("A sealed product in this offer isn't available anymore");
   await db.run(`UPDATE sealed_purchases SET quantity = MAX(0, quantity - 1) WHERE id = ?`, [fromPurchaseId]);
 }
 

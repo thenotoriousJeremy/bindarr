@@ -2,7 +2,7 @@ import { Suspense, useState } from 'react';
 import { lazyWithReload } from '../../utils/lazyWithReload';
 import { conditionLabel } from '../../utils/cardOptions';
 import { priceText } from '../../utils/formatPrice';
-import { noLinkReason, priceSource } from '../../utils/marketplaceLinks';
+import { notListed, priceSource } from '../../utils/marketplaceLinks';
 import { loadStoredUser } from '../../utils/storedUser';
 import { historyUrl } from '../../utils/valueTimeline';
 import { fillParts } from '../../utils/translate';
@@ -66,10 +66,10 @@ export default function CardPrices({ card, price, rows }) {
       )}
       {!enough && <p className="add-hint">{loading ? t('common.loading') : t(error ? 'panel.noHistory' : 'priceHistory.insufficient')}</p>}
       <div className="card-ranges" role="group" aria-label={t('priceHistory.title')}>
-        {['30d', 'all'].map(key => <button key={key} type="button" className="finder-link" aria-pressed={range === key} onClick={() => setRange(key)}>{t(`priceHistory.range.${key}.label`)}</button>)}
+        {['30d', 'all'].map(key => <button key={key} type="button" className="finder-link" aria-pressed={range === key} onClick={() => setRange(key)}>{t(`home.period.${key}`)}</button>)}
       </div>
       <dl className="card-facts">
-        <div><dt>{from ? t('panel.marketAt', { source: from.name }) : t('panel.market')}</dt><dd>{price > 0 ? show(price, card.price_currency).text : t('panel.noPrice')}</dd></div>
+        <div><dt>{from ? t(from.english ? 'panel.marketAtEnglish' : 'panel.marketAt', { source: from.name }) : t('panel.market')}</dt><dd>{price > 0 ? show(price, card.price_currency).text : t('panel.noPrice')}</dd></div>
         {owned.length > 0 && worthOf(owned) !== show(price * owned.length, card.price_currency).amount && (
           <div><dt>{t('panel.yours', { count: owned.length })}</dt><dd>{priceText(worthOf(owned), currency)}</dd></div>
         )}
@@ -81,7 +81,7 @@ export default function CardPrices({ card, price, rows }) {
         )}
       </dl>
       {why && <p className="add-hint">{why}</p>}
-      {!(price > 0) && noLinkReason(card) && <p className="add-hint">{noLinkReason(card)}</p>}
+      {!(price > 0) && notListed(card) && <p className="add-hint">{t('panel.notListed')}</p>}
     </>
   );
 }

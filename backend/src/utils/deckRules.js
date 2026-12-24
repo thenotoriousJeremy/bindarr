@@ -39,7 +39,7 @@ async function validateDeckAddition({ deckId, userId, cardId, newQty, board = 'm
 
   const rules = await loadRules();
   const card = await client.get(`SELECT ${RULE_COLUMNS} FROM card_cache WHERE id = ?`, [cardId]);
-  if (!card) return { ok: false, error: 'Card not found' };
+  if (!card) return { ok: false, error: "Couldn't find that card" };
 
   const deck = await client.get(`SELECT game, format, any_printing FROM decks WHERE id = ? AND user_id = ?`, [deckId, userId]);
   const game = (deck && deck.game) || card.game || 'pokemon';
@@ -74,7 +74,7 @@ async function validateDeckAddition({ deckId, userId, cardId, newQty, board = 'm
     .filter(r => !isRow(r) && rules.sameCard(card, r, game, anyPrinting))
     .reduce((s, r) => s + r.quantity, 0);
   if (!allowMissing && sharing + qty > ownedQty) {
-    return { ok: false, error: `You only own ${ownedQty} ${ownedQty === 1 ? 'copy' : 'copies'} of ${card.name}.` };
+    return { ok: false, error: `You only own ${ownedQty} ${ownedQty === 1 ? 'copy' : 'copies'} of ${card.name}` };
   }
 
   // Copies of the same NAME already in the deck under a different card_id
@@ -84,7 +84,7 @@ async function validateDeckAddition({ deckId, userId, cardId, newQty, board = 'm
     .filter(r => !isRow(r) && rules.copyKey(r, game) === rules.copyKey(card, game))
     .reduce((s, r) => s + r.quantity, 0);
   if (other + qty > limit) {
-    return { ok: false, error: `Cannot have more than ${limit} ${limit === 1 ? 'copy' : 'copies'} of ${card.name}.` };
+    return { ok: false, error: `You can have up to ${limit} ${limit === 1 ? 'copy' : 'copies'} of ${card.name}` };
   }
 
   return { ok: true };

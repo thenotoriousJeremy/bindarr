@@ -2,13 +2,14 @@ import { useT } from '../utils/i18n';
 import { useApi } from '../utils/useApi';
 import { parseSqliteUtc } from '../utils/undo';
 import { conditionLabel, printingLabel } from '../utils/cardOptions';
+import { langLabel } from '../utils/languages';
 
 // Fields as the history names them, and how their values read.
 const FIELD_KEYS = {
-  condition: 'card.condition', printing: 'card.printing', language: 'card.language', purchase_price: 'card.purchasePrice',
-  notes: 'nav.notes', is_trade: 'inspector.listedInTrade', favorite: 'inspector.favorite', added_at: 'inspector.dateAdded',
-  grader: 'card.grader', grade: 'card.grade', cert_number: 'card.certNumber', market_value: 'inspector.copyValue',
-  location_id: 'inspector.storageContainer', card_id: 'bulkEdit.version', tags: 'tags.title',
+  condition: 'card.condition', printing: 'panel.finish', language: 'card.language', purchase_price: 'card.purchasePrice',
+  notes: 'nav.notes', is_trade: 'cards.trade', favorite: 'panel.favorite', added_at: 'sort.by.added_at',
+  grader: 'card.grader', grade: 'card.grade', cert_number: 'card.certNumber', market_value: 'dash.value',
+  location_id: 'nav.storage', card_id: 'bulkEdit.version', tags: 'tags.title',
   signed: 'copyFlag.signed', altered: 'copyFlag.altered', misprint: 'copyFlag.misprint', proxy: 'copyFlag.proxy',
 };
 const SHOWN = new Set(Object.keys(FIELD_KEYS));
@@ -17,9 +18,10 @@ function valueText(t, field, value, game) {
   if (value == null || value === '') return '—';
   if (field === 'condition') return conditionLabel(t, value);
   if (field === 'printing') return printingLabel(t, value, game);
-  if (['is_trade', 'favorite', 'signed', 'altered', 'misprint', 'proxy'].includes(field)) return t(Number(value) ? 'bulkEdit.yes' : 'bulkEdit.no');
+  if (field === 'language') return langLabel(value);
+  if (field === 'grader') return value === 'Raw' ? t('card.graderRaw') : String(value);
+  if (['is_trade', 'favorite', 'signed', 'altered', 'misprint', 'proxy'].includes(field)) return t(Number(value) ? 'common.yes' : 'common.no');
   if (field === 'tags') return Array.isArray(value) ? String(value.length) : String(value);
-  if (field === 'location_id') return t('history.containerChanged');
   return String(value);
 }
 
@@ -49,7 +51,7 @@ export default function CopyHistory({ entryId, game }) {
                 {fields.length > 0 && ev.event !== 'added' && (
                   <div style={{ color: 'var(--text-secondary)' }}>
                     {fields.map(([field, [before, after]]) => (
-                      <div key={field}>{t(FIELD_KEYS[field])}: {valueText(t, field, before, game)} → {valueText(t, field, after, game)}</div>
+                      <div key={field}>{field === 'location_id' ? t('history.containerChanged') : `${t(FIELD_KEYS[field])}: ${valueText(t, field, before, game)} → ${valueText(t, field, after, game)}`}</div>
                     ))}
                   </div>
                 )}

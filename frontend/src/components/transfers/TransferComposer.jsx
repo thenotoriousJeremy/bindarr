@@ -113,7 +113,7 @@ export default function TransferComposer({
     : member?.username || (isExternal && contacts.find(contact => String(contact.id) === String(recipient.id))?.name) || null;
   const kind = state.type === 'gift' ? (isExternal || !name) && state.giftDirection === 'received' ? 'toMe' : 'fromMe' : state.type;
   // Only somebody outside Bindarr can be said to have given something: a member offers it.
-  const kinds = [['trade', ArrowLeftRight, 'trades.swap'], ['fromMe', Gift, 'trades.giftFromMe'], !memberId && ['toMe', Gift, 'trades.giftToMe'], ['sale', Coins, 'sale.type']].filter(Boolean);
+  const kinds = [['trade', ArrowLeftRight, 'transfer.trade'], ['fromMe', Gift, 'trades.giftFromMe'], !memberId && ['toMe', Gift, 'trades.giftToMe'], ['sale', Coins, 'sale.type']].filter(Boolean);
   const pickKind = (key) => composer.setKind(key);
   const title = countering ? t('transfer.countering', { user: name })
     : isSale ? t('sale.formTitle')
@@ -164,8 +164,8 @@ export default function TransferComposer({
             >
               <option value="">{isSale ? t('sale.noBuyer') : t('trades.choosePerson')}</option>
               {access.canTrade && !isSale && users.length > 0 && (
-                <optgroup label={t('trades.here')}>
-                  {users.map(other => <option key={other.id} value={`user:${other.id}`}>{[other.username, other.for_trade > 0 && t('trades.binderCount', { count: other.for_trade })].filter(Boolean).join(' · ')}</option>)}
+                <optgroup label={t('friends.contact.here')}>
+                  {users.map(other => <option key={other.id} value={`user:${other.id}`}>{[other.username, other.for_trade > 0 && t('cards.nCards', { count: other.for_trade })].filter(Boolean).join(' · ')}</option>)}
                 </optgroup>
               )}
               <optgroup label={t('trades.outside')}>
@@ -180,8 +180,8 @@ export default function TransferComposer({
                 className="input-control"
                 value={state.newContactName}
                 maxLength={100}
-                placeholder={t('trades.personName')}
-                aria-label={t('trades.personName')}
+                placeholder={t('common.name')}
+                aria-label={t('common.name')}
                 onChange={event => composer.patch({ newContactName: event.target.value })}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') {
@@ -190,7 +190,7 @@ export default function TransferComposer({
                   }
                 }}
               />
-              <button type="button" className="btn btn-secondary" disabled={saving || !state.newContactName.trim()} onClick={addContact}>{t('trades.addPerson')}</button>
+              <button type="button" className="btn btn-secondary" disabled={saving || !state.newContactName.trim()} onClick={addContact}>{t('common.add')}</button>
             </div>
           )}
           {/* Without a saved contact, the buyer can still be named for this sale. */}
@@ -200,7 +200,7 @@ export default function TransferComposer({
                 onChange={event => composer.patch({ buyerName: event.target.value })} />
             </TransferField>
           )}
-          <div className="trade-kinds" role="group" aria-label={t('trades.kind')}>
+          <div className="trade-kinds" role="group" aria-label={t('panel.type')}>
             {kinds.map(([key, Icon, label]) => (
               <button key={key} type="button" className="finder-chip" aria-pressed={kind === key} onClick={() => pickKind(key)}><Icon size={15} aria-hidden="true" /> {t(label)}</button>
             ))}
@@ -272,7 +272,7 @@ export default function TransferComposer({
         <div className="trade-acts">
           <button type="submit" className="btn btn-primary" disabled={saving || loading || !ready}>
             {saving ? <RefreshCw size={15} className="spin-animation" /> : isSale ? <Coins size={15} /> : state.type === 'gift' ? <Gift size={15} /> : <ArrowLeftRight size={15} />}
-            {' '}{saving && !toMember ? t('sale.saving') : isSale ? t('sale.save') : !toMember ? t('trades.writeDown') : name ? t('trades.sendTo', { name }) : t('trades.send')}
+            {' '}{saving && !toMember ? t('common.saving') : isSale ? t('sale.save') : !toMember ? t('trades.writeDown') : name ? t('trades.sendTo', { name }) : t('trades.send')}
           </button>
         </div>
       </div>
@@ -305,8 +305,8 @@ function SalePricing({ composer, offered, ownItems, saving, ready }) {
   const priced = each ? lines.some(line => line.price != null) : total != null;
 
   return (
-    <section aria-label={t('sale.pricing')} style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-      <h4 style={{ color: 'var(--text-strong)', margin: 0 }}>{t('sale.pricing')}</h4>
+    <section aria-label={t('find.price')} style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+      <h4 style={{ color: 'var(--text-strong)', margin: 0 }}>{t('find.price')}</h4>
       <SalePricingMode value={state.salePricing} onChange={mode => composer.patch({ salePricing: mode })} disabled={saving} />
       {!each && (
         <TransferField id="transfer-sale-total" label={t('sale.total')}>
@@ -316,7 +316,7 @@ function SalePricing({ composer, offered, ownItems, saving, ready }) {
               value={state.saleTotal} onChange={event => composer.patch({ saleTotal: event.target.value })}
               style={{ maxWidth: '12rem' }} />
           </div>
-          <p style={{ ...hint, margin: '0.35rem 0 0' }}>{t('sale.totalHint')}</p>
+          <p style={{ ...hint, margin: '0.35rem 0 0' }}>{t('sale.shared')}</p>
         </TransferField>
       )}
       {each && lines.length > 0 && (
@@ -327,7 +327,7 @@ function SalePricing({ composer, offered, ownItems, saving, ready }) {
                 {line.copies > 1 ? `${line.copies}× ${line.name}` : line.name}
               </span>
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', margin: 0, color: 'var(--text-secondary)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
-                {line.copies > 1 ? t('sale.priceEach') : null}
+                {line.copies > 1 ? t('sale.pricingEach') : null}
                 <span aria-hidden="true">{symbol}</span>
                 <input
                   className="input-control"

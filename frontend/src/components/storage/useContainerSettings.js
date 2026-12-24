@@ -101,7 +101,7 @@ export default function useContainerSettings({
     if (capNum > 0 && compartments[0] && capNum !== compartments[0].capacity) {
       try {
         await sendJson(`/api/compartments/${compartments[0].id}?updateAll=true`, 'PATCH', { capacity: capNum });
-      } catch (err) { showToast(failureText(t, err, 'loc.errResizeRows'), { error: true }); }
+      } catch (err) { showToast(failureText(t, err, 'loc.errResize'), { error: true }); }
     }
 
     const targetCount = parseInt(countDraft, 10);
@@ -117,7 +117,7 @@ export default function useContainerSettings({
           ({ data: cut } = await sendJson(`/api/locations/${selectedLoc.id}/shrink`, 'POST', { count: targetCount }));
         }
       } catch (err) {
-        showToast(failureText(t, err, 'loc.errPageCount'), { error: true });
+        showToast(failureText(t, err, 'loc.errResize'), { error: true });
       }
     }
 

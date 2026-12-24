@@ -203,7 +203,7 @@ function start(game = 'pokemon') {
       // (tcgcsvApi.syncCategories); building from rows left over from before it was
       // turned off would show a catalog that no longer gets prices.
       if (game !== 'pokemon' && !(await tcgcsv.sealedExtraEnabled())) {
-        throw new Error('Turn on Magic/Lorcana sealed tracking in Instance Settings first');
+        throw new Error('Turn on Magic and Lorcana sealed prices in Admin first');
       }
       // A failed sync leaves the last complete version cached, which is enough to
       // build from; getGroups below throws only when nothing has ever synced.
@@ -260,7 +260,7 @@ function start(game = 'pokemon') {
         job.done++;
       }
       job.phase = job.cancelled ? 'stopped' : 'done';
-      job.message = `${job.rows.toLocaleString()} products mapped from ${job.done} groups`;
+      job.message = `${job.rows.toLocaleString()} products from ${job.done} sets`;
       console.log(`product map: ${job.message}`);
     } catch (e) {
       job.phase = 'error';
@@ -277,7 +277,7 @@ function start(game = 'pokemon') {
 function stop() {
   if (!current) return false;
   current.cancelled = true;
-  current.message = 'stopping…';
+  current.message = 'Stopping…';
   return true;
 }
 

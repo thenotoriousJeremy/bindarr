@@ -13,6 +13,6 @@ export async function exportCopies(ids, { showToast, t }) {
     await saveFile(await res.blob(), 'bindarr_collection_filtered.csv');
   } catch (err) {
     console.error(err);
-    showToast(t('settings.errExportGeneric'), { error: true });
+    showToast(t('settings.errExport'), { error: true });
   }
 }

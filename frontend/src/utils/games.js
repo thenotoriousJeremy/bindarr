@@ -158,6 +158,10 @@ export function defaultGame() {
 // Whether a container in storage takes cards of a game: most take any, some only one.
 export const takesGame = (container, game) => !game || !container.game || container.game === 'any' || container.game === game;
 
+// "Custom cards" is words where the other games have a name, so it follows the app's
+// language (utils/i18n.jsx).
+export const nameCustomCards = (label, short) => Object.assign(gameInfo('custom') || {}, { label, short });
+
 export const gameLabel = (game, short = false) => {
   const entry = GAMES.find(g => g.value === game);
   return entry ? (short ? entry.short : entry.label) : game;

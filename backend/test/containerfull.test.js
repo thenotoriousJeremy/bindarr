@@ -107,7 +107,7 @@ async function main() {
   assert.strictEqual(res.status, 200, JSON.stringify(res.body));
   assert.strictEqual(res.body.affected, 0);
   assert.strictEqual(res.body.container_full, true);
-  assert.match(res.body.message, /2 did not fit/);
+  assert.match(res.body.message, /2 didn't fit/);
   assert.strictEqual((await placementOf(filed)).compartment_id, lockedRow);
 
   console.log('containerfull ok');

@@ -11,25 +11,25 @@ const { route } = require('../../utils/route');
 // One transaction from the reads to the last write: a swap is two updates, and
 // with each committed on its own a failure between them left one card in both
 // places and the other in neither.
-const placeEntry = route('Failed to place card', async (req, res) => {
+const placeEntry = route("Couldn't place the card", async (req, res) => {
   const { id } = req.params;
   const { compartment_id, slot, swap_with } = req.body;
   const outcome = await db.withTransaction(async () => {
     const entry = await db.get(`SELECT * FROM collection WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-    if (!entry) return { status: 404, body: { error: 'Collection entry not found', code: 'entry_not_found' } };
+    if (!entry) return { status: 404, body: { error: "That card isn't in your collection anymore", code: 'entry_not_found' } };
 
     const comp = await db.get(`
       SELECT c.id, c.capacity, l.id AS loc_id, l.type AS loc_type, l.sort_order, l.foil_sorting, l.allow_stacking
       FROM compartments c JOIN locations l ON c.location_id = l.id
       WHERE c.id = ? AND l.user_id = ?`, [compartment_id, req.user.id]);
-    if (!comp) return { status: 400, body: { error: 'Invalid compartment' } };
-    if (comp.sort_order !== 'custom') return { status: 400, body: { error: 'Manual placement is only available in Custom order' } };
+    if (!comp) return { status: 400, body: { error: "Couldn't find that page or row" } };
+    if (comp.sort_order !== 'custom') return { status: 400, body: { error: 'Remove all sorting rules to arrange the cards by hand' } };
 
     const isBinder = isBinderType(comp.loc_type);
 
     if (swap_with) {
       const other = await db.get(`SELECT * FROM collection WHERE id = ? AND user_id = ?`, [swap_with, req.user.id]);
-      if (!other) return { status: 400, body: { error: 'Swap target not found' } };
+      if (!other) return { status: 400, body: { error: "Couldn't find the card to swap with" } };
       // Stacking container: dropping a copy onto its own twin joins that pocket
       // rather than trading places with it — trading two identical cards is a
       // no-op the user can see no result from.
@@ -56,7 +56,7 @@ const placeEntry = route('Failed to place card', async (req, res) => {
          WHERE compartment_id = ? AND user_id = ? AND id != ? AND position >= ? AND position < ?`,
         [compartment_id, req.user.id, entry.id, slot * 1000, (slot + 1) * 1000]);
       joinsStack = there.length > 0 && !!comp.allow_stacking && there.every(o => stackKey(o) === stackKey(entry));
-      if (there.length > 0 && !joinsStack) return { status: 409, body: { error: 'That pocket already holds a card' } };
+      if (there.length > 0 && !joinsStack) return { status: 409, body: { error: 'That pocket already has a card' } };
     }
 
     if (entry.compartment_id !== compartment_id && !joinsStack) {
@@ -96,7 +96,7 @@ const placeEntry = route('Failed to place card', async (req, res) => {
 // 4c. Undo a move to Unsorted: put each copy back where it was, if that slot can
 // still take it. Only copies still in Unsorted move; one the user has filed
 // somewhere since stays where they put it.
-const restorePlacement = route('Failed to put cards back', async (req, res) => {
+const restorePlacement = route("Couldn't put the cards back", async (req, res) => {
   const list = Array.isArray(req.body && req.body.placements) ? req.body.placements : null;
   if (!list || list.length === 0) return res.status(400).json({ error: 'placements is required' });
   if (list.length > 5000) return res.status(400).json({ error: 'Too many placements' });

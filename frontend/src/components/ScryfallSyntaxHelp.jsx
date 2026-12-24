@@ -56,7 +56,7 @@ const COPY_EXAMPLES = [
   ['is:proxy', 'syntaxHelp.ex.proxy'],
   ['is:unsorted   is:filed', 'syntaxHelp.ex.unsorted'],
   ['qty>=4', 'syntaxHelp.ex.quantity'],
-  ['paid<5', 'syntaxHelp.ex.paid'],
+  ['paid<5', 'card.purchasePrice'],
   ['value>=10', 'syntaxHelp.ex.value'],
   ['gain>0', 'syntaxHelp.ex.gain'],
   ['note:gift', 'syntaxHelp.ex.note'],
@@ -105,7 +105,7 @@ function ScryfallSyntaxHelp({ context = 'search', game, defaultOpen = false }) {
   const magicRows = MAGIC_EXAMPLES
     .filter(([, key]) => !inCollection || !SAID_FOR_COPIES.has(key))
     .map(([example, key]) => [example, `syntax.ex.${key === 'foil' ? (context === 'search' ? 'foilSearch' : 'foilCollection') : key}`]);
-  const intro = inCollection ? 'syntaxHelp.intro' : (context === 'deck' ? 'syntax.introCollection' : 'syntax.introSearch');
+  const intro = inCollection ? 'syntaxHelp.intro' : 'syntax.introSearch';
 
   return (
     <div style={{ fontSize: '0.75rem', minWidth: 0 }}>
@@ -113,7 +113,7 @@ function ScryfallSyntaxHelp({ context = 'search', game, defaultOpen = false }) {
         type="button"
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
-        title={t(inCollection ? 'syntaxHelp.toggleHint' : 'syntax.toggleHint')}
+        title={t('syntax.toggleHint')}
         style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', flexWrap: 'wrap', textAlign: 'left' }}
       >
         <HelpCircle size={13} />

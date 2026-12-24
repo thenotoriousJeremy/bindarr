@@ -1,7 +1,7 @@
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import CardImage from '../CardImage';
 import { conditionLabel, printingShort } from '../../utils/cardOptions';
-import { displayName, isEnglish, setReference } from '../../utils/languages';
+import { displayName, isEnglish, langLabel, setReference } from '../../utils/languages';
 import { totalPrices } from '../../utils/convertPrice';
 import { priceText } from '../../utils/formatPrice';
 import { placeText } from '../../utils/finder';
@@ -25,7 +25,7 @@ export function AddedTotal({ rows, values }) {
   const worth = useWorth(values)(rows);
   const count = copiesOf(rows);
   if (!count) return null;
-  return <span className="added-total">{worth ? t('added.total', { count, value: worth }) : t('finder.cards', { count })}</span>;
+  return <span className="added-total">{worth ? t('added.total', { count, value: worth }) : t('cards.nCards', { count })}</span>;
 }
 
 // The cards that went in since a page was opened, newest first, each with its copies to
@@ -45,8 +45,8 @@ export default function AddedList({ rows, values, numbers = false, less = 'addFl
         const slab = isSlab(copy);
         const about = [
           slab && slabName(copy.grader, copy.grade), printingShort(t, copy.printing, card.game), !slab && copy.condition && conditionLabel(t, copy.condition),
-          copy.language && !isEnglish(copy.language) && copy.language, place && placeText(t, place),
-        ].filter(Boolean).join(', ');
+          copy.language && !isEnglish(copy.language) && langLabel(copy.language), place && placeText(t, place),
+        ].filter(Boolean).join(' · ');
         const body = (
           <>
             <CardImage card={card} alt="" loading="lazy" />

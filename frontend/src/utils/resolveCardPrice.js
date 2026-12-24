@@ -17,3 +17,13 @@ export function resolveCardPrice(card, printing) {
   if (printing === 'Etched' && card.price_holofoil > 0) return card.price_holofoil;
   return card.price_trend || 0;
 }
+
+// The market's price for a finish, whatever its owner says a copy of it is worth. On a
+// copy `price_trend` is that worth; the server sends the market's price for the copy's
+// own finish beside it (routes/collection/entries.js).
+export function marketPrice(card, printing) {
+  if (!card) return 0;
+  if (card.market_price == null) return resolveCardPrice({ ...card, market_value: null }, printing);
+  if (printing === card.printing) return card.market_price;
+  return resolveCardPrice({ ...card, market_value: null, price_trend: card.market_price }, printing);
+}

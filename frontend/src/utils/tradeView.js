@@ -1,6 +1,7 @@
 // What an offer comes to, for the Trades page (components/transfers): its two sides from
 // the viewer's end, what each is worth and who would come out ahead. Pure.
 import { conditionLabel, printingLabel } from './cardOptions.js';
+import { langLabel } from './languages.js';
 import { roundMoney, totalPrices } from './convertPrice.js';
 import { marketValueCurrency } from './sealedValue.js';
 import { formatCount, joinNames } from './translate.js';
@@ -57,12 +58,12 @@ export const some = (names, t) => (names.length > 3
 export function itemDetails(t, item) {
   const what = item.item_snapshot || item;
   const facts = (item.item_type || item.type) === 'sealed'
-    ? [what.sealed_type, what.origin_product_name && t('transfer.fromProduct', { product: what.origin_product_name })]
+    ? [what.sealed_type, what.origin_product_name]
     : [
       what.set_name, what.number && `#${what.number}`,
       what.printing && what.printing !== 'Normal' && printingLabel(t, what.printing, what.game),
       gradeText(what) || (what.condition && conditionLabel(t, what.condition)),
-      what.language && what.language !== 'English' && what.language,
+      what.language !== 'English' && langLabel(what.language),
     ];
   return facts.filter(Boolean);
 }

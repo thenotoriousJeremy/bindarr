@@ -66,7 +66,7 @@ async function testOneServer() {
   await alpha.profile.turnOff(ann.id);
   assert.deepStrictEqual(await look(cat, 'Ann', cardsAsk()), { refused: true }, 'off is off');
   await alpha.profile.turnOn(ann.id, 'Ann');
-  await assert.rejects(alpha.visit(dee.id, await linkOf(cat, 'Ann'), cardsAsk()), /no longer there/, "somebody else's friend");
+  await assert.rejects(alpha.visit(dee.id, await linkOf(cat, 'Ann'), cardsAsk()), /no longer friends/, "somebody else's friend");
   await assert.rejects(look(cat, 'Ann', { view: 'secrets' }), /nothing like that/);
 }
 
@@ -193,8 +193,8 @@ async function testSharingAContainer() {
   await alpha.composer.compose(ann.id, { finish: true });
   assert.ok((await alpha.feed.page(ann.id)).posts.some(p => p.kind === 'shared'), 'and what happens to the cards leaves it alone');
 
-  await assert.rejects(alpha.share(cat.id, binder.id), /no longer there/, "somebody else's");
-  await assert.rejects(alpha.share(ann.id, (await container(ann, 'Empty')).id), /no cards/);
+  await assert.rejects(alpha.share(cat.id, binder.id), /find that binder/, "somebody else's");
+  await assert.rejects(alpha.share(ann.id, (await container(ann, 'Empty')).id), /It's empty/);
 }
 
 async function testABigContainer() {

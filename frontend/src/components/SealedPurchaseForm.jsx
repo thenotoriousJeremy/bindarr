@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { isDeviceMode } from '../apiBase';
 import { useT } from '../utils/i18n';
 import { localInputValue } from '../utils/addedAt';
 import { useFx } from '../utils/useFx';
@@ -69,10 +70,10 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
       const { data } = editing
         ? await sendJson(`/api/sealed/purchases/${initial.id}`, 'PUT', body)
         : await sendJson('/api/sealed/purchases', 'POST', body);
-      showToast?.(t(editing ? 'sealed.updated' : 'sealed.added'));
+      showToast?.(t(editing ? 'common.saved' : 'sealed.added'));
       onSaved?.(data.purchase);
     } catch (err) {
-      showToast?.(failureText(t, err, 'sealed.errSave'), { error: true });
+      showToast?.(failureText(t, err, 'common.errSave'), { error: true });
     } finally {
       setBusy(false);
     }
@@ -90,21 +91,21 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
       )}
       {!editing && <SealedCatalogPicker game={game} onPick={setProduct} />}
       {!editing && product && (
-        <p className="home-note">{t('sealed.selected')}: <strong>{product.name}</strong></p>
+        <p className="home-note"><strong>{product.name}</strong></p>
       )}
       {/* One already bought has its list of contents on its own page. */}
       {!editing && product?.name && <Contents productId={product.product_id} productName={product.name} game={game} showToast={showToast} />}
       <div className="sealed-fields">
         <div className="form-group">
           <label>{t('sealed.store')}</label>
-          <input className="input-control" value={store} onChange={(e) => setStore(e.target.value)} placeholder={t('sealed.storePlaceholder')} />
+          <input className="input-control" value={store} onChange={(e) => setStore(e.target.value)} />
         </div>
         <div className="form-group">
           <label>{t('sealed.purchaseDate')}</label>
           <input type="date" className="input-control" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} />
         </div>
         <div className="form-group">
-          <label>{t('sealed.quantity')}</label>
+          <label>{t('card.quantity')}</label>
           <input type="number" min="1" max="1000" className="input-control" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
         </div>
         <div className="form-group">
@@ -131,22 +132,25 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
         <input className="input-control" value={contentsNote} onChange={(e) => setContentsNote(e.target.value)} placeholder={t('sealed.contentsNotePlaceholder')} />
       </div>
       <div className="form-group">
-        <label>{t('sealed.notes')}</label>
+        <label>{t('nav.notes')}</label>
         <textarea className="input-control" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </div>
-      <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', color: 'var(--text-strong)' }}>
-        <input type="checkbox" checked={availableToAll} onChange={e => setAvailableToAll(e.target.checked)} />
-        <span>
-          <strong>{t('sealed.availableToAll')}</strong>
-          <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-            {t('sealed.availableToAllHint')}
+      {/* A phone on its own has nobody to share it with. */}
+      {!isDeviceMode() && (
+        <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', color: 'var(--text-strong)' }}>
+          <input type="checkbox" checked={availableToAll} onChange={e => setAvailableToAll(e.target.checked)} />
+          <span>
+            <strong>{t('sealed.anyoneCanOpen')}</strong>
+            <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+              {t('sealed.availableToAllHint')}
+            </span>
           </span>
-        </span>
-      </label>
+        </label>
+      )}
       <div className="sealed-form-foot">
         <button type="button" className="btn btn-secondary" onClick={onCancel}>{t('common.cancel')}</button>
         <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>
-          {t(editing ? 'common.save' : 'sealed.addPurchase')}
+          {t(editing ? 'common.save' : 'common.add')}
         </button>
       </div>
     </div>

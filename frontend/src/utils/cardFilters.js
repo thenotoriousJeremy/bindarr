@@ -13,6 +13,7 @@ import { CONDITIONS, COPY_FLAGS, GRADERS, conditionLabel, printingLabel, printin
 import { LEGACY_GAME, takesGame } from './games.js';
 import { activeCurrencySymbol } from './formatPrice.js';
 import { dateText } from './friendsView.js';
+import { langLabel } from './languages.js';
 
 export const FILTER_GROUPS = ['card', 'copy', 'money', 'shown'];
 
@@ -36,7 +37,7 @@ function unitNames(t, rows) {
   for (const item of rows) {
     if (item.sealed_unit_id == null || units.has(item.sealed_unit_id)) continue;
     const details = [item.sealed_product_store, item.sealed_product_date, item.sealed_unit_number ? t('sealed.unitLabel', { n: item.sealed_unit_number }) : null].filter(Boolean);
-    units.set(item.sealed_unit_id, [item.sealed_product_name || t('sealed.otherType'), ...details].join(' · '));
+    units.set(item.sealed_unit_id, [item.sealed_product_name || t('addMenu.sealed'), ...details].join(' · '));
   }
   return [...units].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
 }
@@ -48,16 +49,16 @@ const lowest = (a, b) => a.value - b.value;
 // unless it is on. A filter with nothing to offer is not there at all.
 export function listFilters(t, { view, rows, places, tags, game }) {
   // Values with names of their own, in their own order; or, with none given, whatever the
-  // cards say, most copies first.
-  const choice = (id, group, label, key, read, known, order = most) => {
+  // cards say, most copies first, each called `name(value)`.
+  const choice = (id, group, label, key, read, known, order = most, name = String) => {
     const counts = countBy(rows, read);
     const on = view[key].map(String);
-    const options = (known || [...counts.values()].map(({ value }) => ({ value: String(value), label: String(value) })))
+    const options = (known || [...counts.values()].map(({ value }) => ({ value: String(value), label: name(value) })))
       .map(o => ({ ...o, n: counts.get(String(o.value))?.n || 0 }))
       .filter(o => o.n > 0 || on.includes(String(o.value)));
     if (!known) options.sort(order);
     // One that is on but that no copy has any more (an old view) can still be taken off.
-    for (const value of view[key]) if (!options.some(o => String(o.value) === String(value))) options.push({ value, label: known ? '?' : String(value), n: 0 });
+    for (const value of view[key]) if (!options.some(o => String(o.value) === String(value))) options.push({ value, label: known ? '?' : name(value), n: 0 });
     return { id, group, label, kind: 'choice', key, options };
   };
   const tick = (key, label, hint) => ({ label, hint, on: view[key], put: (on) => ({ [key]: on }) });
@@ -66,23 +67,23 @@ export function listFilters(t, { view, rows, places, tags, game }) {
   const games = game ? [game] : [...countBy(rows, r => [r.game || LEGACY_GAME]).keys()];
   return [
     { id: 'words', group: 'card', label: t('filters.words'), kind: 'words' },
-    choice('set', 'card', t('collection.fSet'), 'setFilter', r => [r.set_name]),
-    choice('rarity', 'card', t('collection.fRarity'), 'rarityFilter', r => [r.rarity]),
+    choice('set', 'card', t('panel.set'), 'setFilter', r => [r.set_name]),
+    choice('rarity', 'card', t('panel.rarity'), 'rarityFilter', r => [r.rarity]),
     choice('type', 'card', t('collection.fType'), 'typeFilter', r => r.types || []),
-    choice('category', 'card', t('collection.fSupertype'), 'supertypeFilter', r => [r.supertype]),
-    choice('cost', 'card', t('collection.fManaValue'), 'cmcFilter', r => [r.cmc], null, lowest),
+    choice('category', 'card', t('filter.field.supertype'), 'supertypeFilter', r => [r.supertype]),
+    choice('cost', 'card', t('sort.by.cmc'), 'cmcFilter', r => [r.cmc], null, lowest),
 
     choice('condition', 'copy', t('card.condition'), 'conditionFilter', r => [r.condition], CONDITIONS.map(c => ({ value: c, label: conditionLabel(t, c) }))),
-    choice('finish', 'copy', t('card.printing'), 'printingFilter', r => [r.printing], printingsFor(games).map(p => ({ value: p.value, label: printingLabel(t, p.value, game || undefined) }))),
-    choice('language', 'copy', t('card.language'), 'languageFilter', r => [r.language]),
+    choice('finish', 'copy', t('panel.finish'), 'printingFilter', r => [r.printing], printingsFor(games).map(p => ({ value: p.value, label: printingLabel(t, p.value, game || undefined) }))),
+    choice('language', 'copy', t('card.language'), 'languageFilter', r => [r.language], null, most, langLabel),
     // Any graded comes first: slabs are asked for more often than one grader's.
     choice('graded', 'copy', t('card.grader'), 'graderFilter', r => (r.grader && r.grader !== 'Raw' ? ['__graded', r.grader] : ['Raw']),
       [{ value: '__graded', label: t('collection.anyGraded') }, ...GRADERS.map(g => ({ value: g, label: g === 'Raw' ? t('card.graderRaw') : g }))]),
     choice('marks', 'copy', t('copyFlag.group'), 'flagFilter', r => COPY_FLAGS.filter(f => Number(r[f])), COPY_FLAGS.map(f => ({ value: f, label: t(`copyFlag.${f}`) }))),
-    choice('place', 'copy', t('cards.colPlace'), 'locationFilter', r => [r.location_id || 'unassigned'],
+    choice('place', 'copy', t('nav.storage'), 'locationFilter', r => [r.location_id || 'unassigned'],
       [{ value: 'unassigned', label: t('cards.unsorted') }, ...places.filter(l => takesGame(l, game)).map(l => ({ value: l.id, label: l.name }))]),
     choice('tags', 'copy', t('tags.title'), 'tagFilter', r => r.tag_ids || [], tags.map(tag => ({ value: tag.id, label: tag.name }))),
-    { id: 'deck', group: 'copy', label: t('collection.fDecks'), kind: 'ticks', ticks: [
+    { id: 'deck', group: 'copy', label: t('nav.decks'), kind: 'ticks', ticks: [
       inDeck('in', t('collection.deckIn')), inDeck('none', t('collection.deckNone')), tick('notCheckedOutOnly', t('collection.notInCheckedOutDeck')),
     ] },
     { id: 'trade', group: 'copy', label: t('cards.trade'), kind: 'ticks', ticks: [tick('tradeOnly', t('cards.trade'))] },
@@ -90,18 +91,18 @@ export function listFilters(t, { view, rows, places, tags, game }) {
     { id: 'spares', group: 'copy', label: t('filters.spares'), kind: 'ticks', least: { key: 'minQty', label: t('collection.fMinQty') }, ticks: [
       tick('duplicatesOnly', t('filters.duplicates'), t('collection.duplicatesOnlyHint')), tick('sparesOnly', t('collection.sparesOnly'), t('collection.sparesOnlyHint')),
     ] },
-    choice('sealed', 'copy', t('collection.fSealedLink'), 'sealedLinkFilter', r => [r.sealed_unit_id ?? '__unlinked'],
+    choice('sealed', 'copy', t('transfer.detailOrigin'), 'sealedLinkFilter', r => [r.sealed_unit_id ?? '__unlinked'],
       [{ value: '__unlinked', label: t('collection.notLinkedToSealed') }, ...unitNames(t, rows)]),
 
     { id: 'price', group: 'money', label: t('find.price'), kind: 'range', type: 'money', min: 'minPriceFilter', max: 'maxPriceFilter' },
-    { id: 'paid', group: 'money', label: t('filters.paid'), kind: 'range', type: 'money', min: 'paidMin', max: 'paidMax' },
+    { id: 'paid', group: 'money', label: t('card.purchasePrice'), kind: 'range', type: 'money', min: 'paidMin', max: 'paidMax' },
     { id: 'gain', group: 'money', label: t('filters.gain'), kind: 'range', type: 'money', min: 'gainMin', max: 'gainMax' },
-    { id: 'added', group: 'money', label: t('filters.added'), kind: 'range', type: 'date', min: 'addedFrom', max: 'addedTo' },
+    { id: 'added', group: 'money', label: t('sort.by.added_at'), kind: 'range', type: 'date', min: 'addedFrom', max: 'addedTo' },
 
     // How they are drawn: neither a filter nor cleared with them.
     { id: 'stacks', group: 'shown', label: t('filters.stacks'), kind: 'ticks', ticks: [
-      tick('stackCards', t('filters.stack')),
-      ...(view.stackCards ? [tick('stackByCondition', t('collection.splitByCondition')), tick('stackByPrinting', t('collection.splitByPrinting'))] : []),
+      tick('stackCards', t('shared.stackDuplicates')),
+      ...(view.stackCards ? [tick('stackByCondition', t('shared.separateByCondition')), tick('stackByPrinting', t('shared.separateByPrinting'))] : []),
     ] },
   ].filter(f => f.kind !== 'choice' || f.options.length > (f.id === 'sealed' && !view.sealedLinkFilter.length ? 1 : 0));
 }
@@ -115,7 +116,7 @@ function rangeText(t, { type }, from, to) {
 
 // What one filter is set to: [{ label, off }], `off` the change that takes it away.
 export function setTo(t, filter, view) {
-  if (filter.kind === 'words') return view.searchFilter ? [{ label: `“${view.searchFilter}”`, off: { searchFilter: '' } }] : [];
+  if (filter.kind === 'words') return view.searchFilter ? [{ label: `"${view.searchFilter}"`, off: { searchFilter: '' } }] : [];
   if (filter.kind === 'choice') {
     return view[filter.key].map(value => ({
       label: filter.options.find(o => String(o.value) === String(value))?.label ?? String(value),

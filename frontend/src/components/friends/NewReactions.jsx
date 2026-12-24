@@ -23,7 +23,7 @@ export default function NewReactions({ posts, onOpen }) {
           </li>
         ))}
       </ul>
-      {!all && posts.length > FEW && <button type="button" className="btn btn-secondary friend-older" onClick={() => setAll(true)}>{t('transfer.loadMore')}</button>}
+      {!all && posts.length > FEW && <button type="button" className="btn btn-secondary friend-older" onClick={() => setAll(true)}>{t('find.more')}</button>}
     </section>
   );
 }

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import Modal from './Modal';
 import { useT } from '../utils/i18n';
-import { getLanguagesForGame } from '../utils/languages';
+import { getLanguagesForGame, langLabel } from '../utils/languages';
 import { apiErrorText } from '../utils/apiError';
 import { useApi } from '../utils/useApi';
 import { sendJson } from '../utils/request';
@@ -45,7 +45,7 @@ export default function CustomCardForm({ card = null, initial = {}, onSaved, onC
   const save = async (another) => {
     if (busy) return;
     if (!fields.name.trim() || !fields.set_name.trim()) { setError(t('customCard.errRequired')); return; }
-    if (picture && picture.size > MAX_PICTURE_BYTES) { setError(t('customCard.errPictureSize')); return; }
+    if (picture && picture.size > MAX_PICTURE_BYTES) { setError(t('art.tooLarge')); return; }
     setBusy(true);
     setError('');
     try {
@@ -61,7 +61,7 @@ export default function CustomCardForm({ card = null, initial = {}, onSaved, onC
           showToast?.(t('customCard.errPicture', { message: err.body?.error || err.message }));
         }
       }
-      const done = saved.existing ? 'customCard.exists' : card ? 'customCard.saved' : 'customCard.created';
+      const done = saved.existing ? 'customCard.exists' : card ? 'common.saved' : 'customCard.created';
       showToast?.(t(done, { name: saved.name }));
       if (another) {
         setFields((f) => ({ ...f, name: '', number: '' }));
@@ -71,7 +71,7 @@ export default function CustomCardForm({ card = null, initial = {}, onSaved, onC
       }
       onSaved(saved, { another });
     } catch (err) {
-      setError(apiErrorText(t, err.body, 'customCard.errSave'));
+      setError(apiErrorText(t, err.body, 'common.errSave'));
     } finally {
       setBusy(false);
     }
@@ -96,19 +96,19 @@ export default function CustomCardForm({ card = null, initial = {}, onSaved, onC
       </div>
       <p style={{ margin: '0 0 0.9rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{t('customCard.hint')}</p>
       <form onSubmit={(e) => { e.preventDefault(); save(false); }} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-        {text('name', t('customCard.name'), { maxLength: 200, required: true, 'data-autofocus': true })}
-        {text('set_name', t('customCard.set'), { maxLength: 100, required: true, list: 'custom-card-sets', autoComplete: 'off' })}
+        {text('name', t('common.name'), { maxLength: 200, required: true, 'data-autofocus': true })}
+        {text('set_name', t('panel.set'), { maxLength: 100, required: true, list: 'custom-card-sets', autoComplete: 'off' })}
         <datalist id="custom-card-sets">
           {(sets || []).map((s) => <option key={s.id} value={s.name} />)}
         </datalist>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.75rem' }}>
-          {text('number', t('customCard.number'), { maxLength: 30 })}
-          {text('rarity', t('customCard.rarity'), { maxLength: 50 })}
-          {text('type', t('customCard.type'), { maxLength: 50 })}
+          {text('number', t('table.number'), { maxLength: 30 })}
+          {text('rarity', t('panel.rarity'), { maxLength: 50 })}
+          {text('type', t('panel.type'), { maxLength: 50 })}
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label htmlFor="custom-card-language">{t('customCard.language')}</label>
+            <label htmlFor="custom-card-language">{t('card.language')}</label>
             <select id="custom-card-language" className="select-control" value={fields.language} onChange={set('language')}>
-              {getLanguagesForGame('custom').map((l) => <option key={l.code} value={l.name}>{l.name}</option>)}
+              {getLanguagesForGame('custom').map((l) => <option key={l.code} value={l.name}>{langLabel(l.code)}</option>)}
             </select>
           </div>
         </div>
@@ -128,7 +128,7 @@ export default function CustomCardForm({ card = null, initial = {}, onSaved, onC
             </button>
           )}
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {t(card ? 'common.save' : 'customCard.create')}
+            {t(card ? 'common.save' : 'common.create')}
           </button>
         </div>
       </form>

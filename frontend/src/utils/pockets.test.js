@@ -36,7 +36,7 @@ test('other containers are filed as before, and a taken pocket falls back to tha
   await fileAsShown(5, rec, { type: 'Box', sort_order: 'custom' }, { send: box.send });
   assert.deepEqual(box.sent, [put]);
 
-  const taken = sender(new ApiError(409, { error: 'That pocket already holds a card' }));
+  const taken = sender(new ApiError(409, { error: 'That pocket already has a card' }));
   assert.deepEqual(await fileAsShown(5, rec, binder, { send: taken.send }), { ok: 'PUT' });
   assert.deepEqual(taken.sent[1], put);
 

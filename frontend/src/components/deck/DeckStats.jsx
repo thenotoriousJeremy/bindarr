@@ -132,7 +132,7 @@ export default function DeckStats({ activeDeck, deckGame }) {
       {energyData.length > 0 && (
         <div className="deck-chart" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
           <h3 style={{ fontSize: '0.95rem', color: 'var(--text-strong)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <BarChart2 size={14} style={{ color: 'var(--accent-yellow)' }} /> {t(deckGame === 'mtg' ? 'deck.colorLandDist' : 'dash.typeDistribution')}
+            <BarChart2 size={14} style={{ color: 'var(--accent-yellow)' }} /> {t(deckGame === 'mtg' ? 'deck.colorLandDist' : 'home.byType')}
           </h3>
           <div style={{ width: '100%', height: '220px' }}>
             <Suspense fallback={<ChartFallback />}>

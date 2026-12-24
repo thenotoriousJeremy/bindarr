@@ -10,7 +10,7 @@ const router = express.Router();
 // it reveals nothing about the instance, and a shared collection (no session)
 // converts its prices with it too. Before the first successful fetch it answers
 // 200 with null rates, which the client reads as "show prices as quoted".
-router.get('/', route('Failed to read exchange rates', async (req, res) => {
+router.get('/', route("Couldn't read exchange rates", async (req, res) => {
   const fx = await fxRates.latestRates();
   // A day's rates never change once published; an hour of caching keeps a busy
   // shared page off the database without hiding the next day's for long.

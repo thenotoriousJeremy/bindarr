@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import Logo from './Logo';
 import RiotNotice from './RiotNotice';
-import { isBinderType } from '../utils/cardOptions';
+import { isBinderType, namedPages } from '../utils/cardOptions';
 import ContainerPages from './ContainerPages';
 import { artPocketsByPage } from '../utils/binderArtGeometry';
 import { useT } from '../utils/i18n';
@@ -24,7 +24,7 @@ function SharedContainer({ shareToken, containerId }) {
         const res = await fetch(`/api/shared/${shareToken}/containers/${containerId}`);
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          throw new Error(apiErrorText(t, errData, 'shared.errLoadContainer'));
+          throw new Error(apiErrorText(t, errData, 'shared.errLoad'));
         }
         setData(await res.json());
       } catch (err) {
@@ -74,18 +74,18 @@ function SharedContainer({ shareToken, containerId }) {
     );
   }
 
-  const { location, compartments = [], owner } = data;
+  const { location, compartments, owner } = data;
   return (
     <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
         <Logo size={34} />
         <div>
           <h1 style={{ margin: 0, fontSize: '1.2rem', color: 'var(--text-strong)' }}>{location.name}</h1>
-          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{t('shared.sharedBy')} {owner}</span>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{owner}</span>
         </div>
       </div>
 
-      <ContainerPages location={location} compartments={compartments} cards={data.cards || []} artByPage={artByPage} />
+      <ContainerPages location={location} compartments={namedPages(t, compartments, location.type)} cards={data.cards || []} artByPage={artByPage} />
       {JSON.stringify(data || {}).includes('"game":"riftbound"') && <RiotNotice style={{ textAlign: 'center', padding: '0 1rem 1.5rem' }} />}
     </div>
   );

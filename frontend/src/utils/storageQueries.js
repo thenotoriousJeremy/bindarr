@@ -157,14 +157,14 @@ export const applyAllText = (t, data) => {
   if (data && Number.isInteger(data.filed) && Number.isInteger(data.total)) {
     return t('loc.filedOfTotal', { count: data.total, filed: data.filed });
   }
-  return (data && typeof data.message === 'string' && data.message) || t('bulk.done');
+  return (data && typeof data.message === 'string' && data.message) || t('common.done');
 };
 
 // The toast after a ManaBox container import (POST /api/import-container): the
 // new container and its card count, plus the cards not found in Unsorted.
 export const importContainerText = (t, data, name) => {
-  if (!data || !Number.isInteger(data.count)) return (data && data.message) || t('bulk.done');
+  if (!data || !Number.isInteger(data.count)) return (data && data.message) || t('common.done');
   const created = t('loc.importedContainer', { count: data.count, name });
   const missing = Number(data.missing) || 0;
-  return missing > 0 ? `${created} ${t('loc.importedContainerMissing', { count: missing })}` : created;
+  return missing > 0 ? `${created} · ${t('loc.importedContainerMissing', { count: missing })}` : created;
 };

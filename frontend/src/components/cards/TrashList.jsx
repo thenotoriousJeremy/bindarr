@@ -29,7 +29,7 @@ function Copies({ batch }) {
     <div className="trash-card">
       <CardImage card={first} alt="" loading="lazy" />
       <div>
-        <b>{one ? names[0] : joinNames(names.slice(0, NAMES))}{!one && rest > 0 && ` ${t('trash.more', { count: rest })}`}</b>
+        <b>{one ? names[0] : joinNames(names.slice(0, NAMES))}{!one && rest > 0 && ` ${t('deck.andMore', { count: rest })}`}</b>
         {one && <span>{[first.set_name, first.number && `#${first.number}`].filter(Boolean).join(' · ')}</span>}
       </div>
     </div>
@@ -67,13 +67,10 @@ export default function TrashList({ source, onPick, onChanged, showToast }) {
   };
   // One row, or all of them. The one place where deleting asks: nothing gets it back.
   const remove = async (row) => {
-    const left = (row ? [row] : rows).map(one => daysLeft(one.expires_at));
-    const [from, to] = [Math.min(...left), Math.max(...left)];
     const things = row ? row.count || 1 : count;
     const title = row?.kind ? t('trash.askThing', { name: row.name || t(`trash.kind.${row.kind}`) })
       : t(rows.some(one => one.kind) && !row ? 'trash.askAll' : 'trash.ask', { count: things });
-    const text = `${from === to ? t('trash.goesIn', { count: to }) : t('trash.goesBetween', { from, to })} ${t('trash.noWayBack')}`;
-    if (!await ask({ title, text, yes: t('trash.deleteForever'), no: t('trash.keep', { count: things }) })) return;
+    if (!await ask({ title, text: t('trash.noWayBack'), yes: t('trash.deleteForever') })) return;
     setBusy(true);
     try {
       await sendJson(`/api/collection/trash${row ? `/${encodeURIComponent(row.batch_id)}` : ''}`, 'DELETE');
@@ -96,7 +93,7 @@ export default function TrashList({ source, onPick, onChanged, showToast }) {
         <div className="glass-panel cards-table">
           <table>
             <thead><tr>
-              <th scope="col">{t('trash.colWhat')}</th><th scope="col" className="cards-num">{t('trash.colCards')}</th>
+              <th scope="col">{t('trash.colWhat')}</th><th scope="col" className="cards-num">{t('nav.cards')}</th>
               <th scope="col">{t('trash.colDeleted')}</th><th scope="col">{t('trash.colGone')}</th><th aria-hidden="true" />
             </tr></thead>
             <tbody>
@@ -106,7 +103,7 @@ export default function TrashList({ source, onPick, onChanged, showToast }) {
                 return (
                   <tr key={row.batch_id}>
                     <td>{row.kind ? <Thing item={row} /> : <Copies batch={row} />}</td>
-                    <td className="cards-num" data-label={t('trash.colCards')}>{cards ?? ''}</td>
+                    <td className="cards-num" data-label={t('nav.cards')}>{cards ?? ''}</td>
                     <td data-label={t('trash.colDeleted')} title={day?.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}>{day && daysAgo(day, locale)}</td>
                     <td data-label={t('trash.colGone')}>{t('trash.daysLeft', { count: daysLeft(row.expires_at) })}</td>
                     <td>

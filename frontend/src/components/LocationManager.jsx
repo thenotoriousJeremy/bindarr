@@ -1,4 +1,4 @@
-import { memo, useCallback, useState, Suspense, useEffect } from 'react';
+import { memo, useCallback, useMemo, useState, Suspense, useEffect } from 'react';
 import { DndContext, DragOverlay, pointerWithin } from '@dnd-kit/core';
 import { ArrowLeft, Lock, X } from 'lucide-react';
 import OpenedCard from './finder/OpenedCard';
@@ -6,7 +6,8 @@ import MixedBar from './MixedBar';
 import { isOffline } from '../utils/offline';
 import { useMultiSelect } from '../utils/useMultiSelect';
 import { useStableHandlers } from '../utils/useStableCallback';
-import { isBinderType as computeIsBinder } from '../utils/cardOptions';
+import { isBinderType as computeIsBinder, namedPages } from '../utils/cardOptions';
+import { slotText } from '../utils/finder';
 import { displayName } from '../utils/languages';
 import { useCurrentGame } from '../utils/currentGame';
 import { takesGame, LEGACY_GAME } from '../utils/games';
@@ -42,13 +43,19 @@ const BinderArtworkEditor = lazyWithReload(() => import('./BinderArtworkEditor')
 
 const gameOf = (card) => card.game || LEGACY_GAME;
 const copiesOf = (card) => card.quantity || 1;
+// Only a mouse drags here (a finger picks a card, then its place), so there are no keys to
+// tell a screen reader about. dnd-kit would name some, in English.
+const MOUSE_ONLY = {
+  screenReaderInstructions: { draggable: '' },
+  announcements: { onDragStart() {}, onDragOver() {}, onDragEnd() {}, onDragCancel() {} },
+};
 
 function LocationManager({ active = true, statsTrigger, onUpdate, showToast, selectedLocationId, setSelectedLocationId, focusEntryId, onProposeTrade, onViewTrade }) {
   const { t } = useT();
   const { activeLocationId, setActiveLocationId, loose, openLoose, ours } = useStoragePlace();
 
   const {
-    locations, compartments, allCards, loading, setsList, notifyChanged, cardsReadRef,
+    locations, compartments: readCompartments, allCards, loading, setsList, notifyChanged, cardsReadRef,
     fetchLocations, fetchCompartments, refreshAll, refreshCards,
   } = useStorageData({
     activeLocationId, active, statsTrigger, onUpdate,
@@ -66,6 +73,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
 
   const selectedLoc = locations.find(l => l.id === activeLocationId);
   const isBinderType = computeIsBinder(selectedLoc?.type);
+  const compartments = useMemo(() => namedPages(t, readCompartments, selectedLoc?.type), [t, readCompartments, selectedLoc?.type]);
   const isCustom = selectedLoc?.sort_order === 'custom';
 
   const unsorted = useUnsortedQueue({ allCards, selectedLoc, setsList, showToast, notifyChanged, refreshAll });
@@ -77,7 +85,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
   // arming and bulk actions (guard); a successful action exits select mode.
   const storage = useMultiSelect({
     showToast,
-    guard: () => selectedLoc?.locked ? t('loc.lockedModifyCards') : null,
+    guard: () => selectedLoc?.locked ? t('loc.isLocked') : null,
     onChanged: () => { storage.exitSelectMode(); refreshAll(); notifyChanged(); },
   });
 
@@ -191,7 +199,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
   });
   // After the routing: the way back it offers is the one the URL has by then.
   const located = focusEntryId ? allCards.find(c => c.entry_id === focusEntryId) : null;
-  useAdoptGame(active, onlyGame || (located ? gameOf(located) : null), onlyGame ? 'box' : 'card');
+  useAdoptGame(active, onlyGame || (located ? gameOf(located) : null));
 
   // What the binder and the box layout both take.
   const panelProps = {
@@ -205,7 +213,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
 
   const keptPockets = useKeptPockets(isBinderType ? selectedLoc : null, compartments, setsList);
   const locatedAt = located?.location_id === activeLocationId ? compartments.find(c => c.id === located?.compartment_id) : null;
-  const locatedText = locatedAt && t('places.isOn', { name: displayName(located), page: locatedAt.display_label, n: Math.max(1, Math.floor((located.position || 0) / 1000)) });
+  const locatedText = locatedAt && `${displayName(located)} · ${locatedAt.display_label}, ${slotText(t, isBinderType, Math.max(1, Math.floor((located.position || 0) / 1000)))}`;
 
   if (loading) return <div className="spinner" />;
   if (walk) return <PutAway walk={walk} locations={locations} onStop={stopWalk} onAll={putAllAway} showToast={showToast} />;
@@ -244,6 +252,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
     <DndContext
       sensors={dndSensors}
       collisionDetection={pointerWithin}
+      accessibility={MOUSE_ONLY}
       // The dragged card travels as drag data: a card pulled OUT of a pocket is
       // not in the queue's list, so looking it up there would leave the overlay
       // empty for exactly the drags that move cards around inside the binder.
@@ -324,7 +333,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
       {!selectedLoc ? (loose ? (
         <div className="places">
           <button type="button" className="finder-link sets-back" onClick={() => navigateUp('/storage')}><ArrowLeft size={16} aria-hidden="true" /> {t('nav.storage')}</button>
-          <div className="cards-head"><div className="cards-title"><h2>{t('cards.unsorted')}</h2><p>{t('places.cards', { count: unsortedPile.length })}</p></div></div>
+          <div className="cards-head"><div className="cards-title"><h2>{t('cards.unsorted')}</h2><p>{t('cards.nCards', { count: unsortedPile.length })}</p></div></div>
           <div className="glass-panel storage-pile is-wide">{pile}</div>
         </div>
       ) : activeLocationId == null && (
@@ -390,8 +399,8 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
             {isBinderType && !isCustom && (selectedLoc.total_cards || 0) > 0 && !binderTipDismissed && (
               <div className="storage-note">
                 <span>{t('loc.sortedBinderTip')}</span>
-                {!selectedLoc.locked && <button type="button" className="finder-chip" onClick={openContainerSettings}>{t('loc.changeSorting')}</button>}
-                <button type="button" className="finder-tool" onClick={dismissBinderTip} title={t('loc.dismiss')} aria-label={t('loc.dismiss')}><X size={16} aria-hidden="true" /></button>
+                {!selectedLoc.locked && <button type="button" className="finder-chip" onClick={openContainerSettings}>{t('importer.change')}</button>}
+                <button type="button" className="finder-tool" onClick={dismissBinderTip} title={t('common.dismiss')} aria-label={t('common.dismiss')}><X size={16} aria-hidden="true" /></button>
               </div>
             )}
 

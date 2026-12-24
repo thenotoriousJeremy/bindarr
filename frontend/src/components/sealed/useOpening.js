@@ -24,7 +24,7 @@ export function useOpening({ showToast, onChanged }) {
       setOpeningUnit(null);
       onChanged();
     } catch (err) {
-      showToast?.(failureText(t, err, 'sealed.errSave'), { error: true });
+      showToast?.(failureText(t, err, 'common.errSave'), { error: true });
     }
   };
 
@@ -41,13 +41,13 @@ export function useOpening({ showToast, onChanged }) {
       const count = (type) => applied.filter(c => c.component_type === type).reduce((n, c) => n + (c.quantity || 1), 0);
       const undo = { onAction: () => reseal(next) };
       if (applied.length) {
-        showToast?.(t('sealed.recipeAppliedParts', { cards: t('sealed.cardCount', { count: count('card') }), packs: t('sealed.packCount', { count: count('product') }) }), undo);
+        showToast?.(t('sealed.recipeAppliedParts', { cards: t('cards.nCards', { count: count('card') }), packs: t('sealed.packCount', { count: count('product') }) }), undo);
         return;
       }
       showToast?.(t('sealed.openedOne', { name: purchase.product_name }), undo);
       if (hasFeature(purchase.game || LEGACY_GAME, 'scan')) scan(purchase, next);
     } catch (err) {
-      showToast?.(failureText(t, err, 'sealed.errSave'), { error: true });
+      showToast?.(failureText(t, err, 'common.errSave'), { error: true });
     } finally {
       setBusy(false);
     }

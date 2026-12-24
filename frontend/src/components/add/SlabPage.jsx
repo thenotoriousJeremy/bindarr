@@ -59,7 +59,7 @@ function SlabPage({ active = true, offline = false, onChanged, showToast, onShow
   // A label can be of another game than the app is in.
   const its = slab?.game && isGameEnabled(slab.game) ? slab.game : null;
   const game = its || here;
-  useAdoptGame(active, its, 'card');
+  useAdoptGame(active, its);
   useEffect(() => { if (its && pickGame) pickGame(its); }, [its, pickGame]);
 
   const [visit, setVisit] = useState(0);
@@ -164,7 +164,7 @@ function SlabPage({ active = true, offline = false, onChanged, showToast, onShow
     setPricing(null);
   };
   const beside = (row) => canPriceSlab({ ...row.copy, game: row.card.game }, user) && (
-    <button type="button" className="finder-link" disabled={offline || pricing !== null} onClick={() => price(row)}>{t(pricing === row.key ? 'slab.asking' : 'slab.whatWorth')}</button>
+    <button type="button" className="finder-link" disabled={offline || pricing !== null} onClick={() => price(row)}>{t(pricing === row.key ? 'slab.asking' : 'dash.value')}</button>
   );
   const unpriced = adding.rows.some(row => hasFeature(row.card.game, 'gradedPrices')) && !adding.rows.some(row => canPriceSlab({ ...row.copy, game: row.card.game, grade: 1 }, user));
 
@@ -187,7 +187,7 @@ function SlabPage({ active = true, offline = false, onChanged, showToast, onShow
             </div>
           </div>
           <label className="add-field">
-            <span>{t('slab.number')}</span>
+            <span>{t('card.certNumber')}</span>
             <span className="slab-number">
               <Hash size={18} aria-hidden="true" />
               <input
@@ -198,7 +198,7 @@ function SlabPage({ active = true, offline = false, onChanged, showToast, onShow
           </label>
           {/* Once a card is there, adding it is what comes next. */}
           <button type="submit" className={`btn ${card ? 'btn-secondary' : 'btn-primary'}`} disabled={grader === 'PSA' && (!number || !!slab?.asking)}>
-            <Search size={18} aria-hidden="true" /> {t(grader === 'PSA' ? 'slab.lookUp' : 'slab.find')}
+            <Search size={18} aria-hidden="true" /> {t(grader === 'PSA' ? 'slab.lookUp' : 'deck.findCard')}
           </button>
           {canReadLabels() && <button type="button" className="btn btn-secondary" onClick={() => setScanning(true)}><Camera size={18} aria-hidden="true" /> {t('slab.scan')}</button>}
           {phone && slab ? null : grader !== 'PSA' ? <p className="add-hint">{t('slab.keptOnly', { grader })}</p> : (
@@ -211,7 +211,7 @@ function SlabPage({ active = true, offline = false, onChanged, showToast, onShow
 
         {(slab || !phone) && <section ref={panel} className="glass-panel add-panel slab-panel" aria-label={t('slab.yours')}>
           {!slab && <p className="add-hint">{t('slab.start')}</p>}
-          {slab?.asking && <p className="add-hint" role="status"><span className="spinner finder-spinner" /> {t('slab.askingPsa')}</p>}
+          {slab?.asking && <p className="add-hint" role="status"><span className="spinner finder-spinner" /> {t('slab.asking')}</p>}
           {slab?.problem && (
             <>
               <p className="slab-problem" role="alert">{slab.problem} {/^psa_(no_key|key_refused)$/.test(slab.code || '') && toKeys}</p>
@@ -219,16 +219,16 @@ function SlabPage({ active = true, offline = false, onChanged, showToast, onShow
             </>
           )}
           {slab?.held && (
-            <p className="slab-held">{t('slab.held')} <button type="button" className="finder-link" onClick={() => setOpened({ ids: [slab.held] })}>{t('slab.showIt')}</button></p>
+            <p className="slab-held">{t('slab.held')} <button type="button" className="finder-link" onClick={() => setOpened({ ids: [slab.held] })}>{t('common.view')}</button></p>
           )}
           {cert && !card && (
             <>
-              <h3>{t(cards.length ? 'slab.pickPrinting' : 'slab.noCard')}</h3>
-              <p className="slab-says">{[slabName(cert.grader, cert.grade), labelText(cert)].join(', ')}</p>
+              <h3>{t(cards.length ? 'slab.pickPrinting' : 'scan.whichCard')}</h3>
+              <p className="slab-says">{[slabName(cert.grader, cert.grade), labelText(cert)].join(' · ')}</p>
               {cards.length > 0 ? <WhichList cards={cards} game={slab.game} onPick={pick} /> : (
                 <p className="add-hint">{!slab.game ? t('slab.notAGame') : !its ? t('slab.gameOff', { game: gameLabel(slab.game) }) : t(slab.unanswered ? 'slab.noAnswer' : 'slab.noMatch')}</p>
               )}
-              {its && <p className="add-hint">{byHand('slab.find')}</p>}
+              {its && <p className="add-hint">{byHand('deck.findCard')}</p>}
             </>
           )}
           {card && (

@@ -78,6 +78,6 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Bindarr uses the camera to scan and identify your trading cards.</string>
+	<string>Bindarr uses the camera to scan your trading cards.</string>
 </dict>
 </plist>

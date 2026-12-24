@@ -94,7 +94,7 @@ export default function DeckImportDialog({
         try {
           const addQty = Math.min(item.requestedQty, item.ownedQty);
           await addLine(item.card.id, addQty, item.board || 'main', item.commander);
-          addedCount++;
+          addedCount += addQty;
         } catch (err) {
           console.error(err);
         }
@@ -105,7 +105,7 @@ export default function DeckImportDialog({
           const cards = await search(parsed.name);
           if (cards.length > 0) {
             await addLine(pickDeckLineCard(cards, parsed, game).id, parsed.qty, parsed.board, parsed.commander);
-            addedCount++;
+            addedCount += parsed.qty;
           }
         } catch (err) {
           console.error(err);
@@ -127,13 +127,13 @@ export default function DeckImportDialog({
   const close = () => { setShowImportModal(false); setImportComparison(null); };
 
   return (
-    <DeckDialog title={t('deck.importTitle')} onClose={close} dirty={!!importText.trim()}
+    <DeckDialog title={t('deck.pasteList')} onClose={close} dirty={!!importText.trim()}
       foot={(
         <>
           <button type="button" className="btn btn-secondary" onClick={close}>{t('common.cancel')}</button>
           {!importComparison
             ? <button type="button" className="btn btn-primary" onClick={handleCompareImport} disabled={!importText.trim() || comparingImport}>{t('deck.compare')}</button>
-            : <button type="button" className="btn btn-primary" onClick={handleImportDeck}>{t('deck.importMatched')}</button>}
+            : <button type="button" className="btn btn-primary" onClick={handleImportDeck}>{t('pick.deck')}</button>}
         </>
       )}>
       <p className="home-note">{t('deck.pasteDecklistHint')}</p>
@@ -141,7 +141,7 @@ export default function DeckImportDialog({
         className="input-control deck-text"
         rows={8}
         placeholder={t('deck.importPlaceholder')}
-        aria-label={t('deck.importTitle')}
+        aria-label={t('deck.pasteList')}
         value={importText}
         onChange={e => { setImportText(e.target.value); setImportComparison(null); }}
       />
@@ -157,11 +157,11 @@ export default function DeckImportDialog({
               <li key={idx}>
                 <span>
                   <b>{item.rawName}</b>
-                  <small>{[t('deck.reqQuantity', { count: item.requestedQty }), item.board === 'side' && t('deck.sideboard')].filter(Boolean).join(', ')}</small>
+                  <small>{[t('deck.reqQuantity', { count: item.requestedQty }), item.board === 'side' && t('deck.sideboard')].filter(Boolean).join(' · ')}</small>
                 </span>
                 <b className={item.status === 'full' ? undefined : 'deck-need'}>
                   {item.status === 'full'
-                    ? t('deck.importOwned', { count: item.ownedQty })
+                    ? t('panel.have', { count: item.ownedQty })
                     : item.status === 'partial'
                       ? t('deck.importPartial', { owned: item.ownedQty, requested: item.requestedQty })
                       : t('deck.importMissing')}

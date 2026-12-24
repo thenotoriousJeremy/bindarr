@@ -50,7 +50,7 @@ async function assertPendingRoom(a, b) {
   );
   if (n >= MAX_PENDING_BETWEEN) {
     throw new T.TransferError(409, 'too_many_pending',
-      `There are already ${MAX_PENDING_BETWEEN} open offers between you two. Settle some first.`,
+      'You and this user have too many open offers. Answer or cancel one first.',
       { params: { max: MAX_PENDING_BETWEEN } });
   }
 }
@@ -59,7 +59,7 @@ async function assertPendingRoom(a, b) {
 // member who is neither side, or the wrong one, is refused (403).
 async function loadPendingTransfer(id, userId, role, message) {
   const transfer = await db.get(`SELECT * FROM user_transfers WHERE id = ?`, [id]);
-  if (!transfer) throw T.notFound('Offer not found');
+  if (!transfer) throw T.notFound("Couldn't find that offer");
   const side = transfer.proposer_id === userId ? 'proposer'
     : transfer.recipient_id === userId ? 'recipient' : null;
   if (side !== role) throw T.forbidden(message);
@@ -175,8 +175,8 @@ async function createTransfer({
   responseToTransferId = null, message = null, allowedRequestedItems = new Set(),
 }) {
   if (!['gift', 'trade'].includes(transferType)) throw T.invalid('transfer_type must be gift or trade');
-  if (transferType === 'gift' && requestedItems.length > 0) throw T.invalid('A gift cannot ask for items in return');
-  if (proposerId === recipientId) throw T.invalid('You cannot send an offer to yourself');
+  if (transferType === 'gift' && requestedItems.length > 0) throw T.invalid("A gift can't ask for items in return");
+  if (proposerId === recipientId) throw T.invalid("You can't send an offer to yourself");
   const recipient = await T.tradingMember(recipientId);
   const proposer = await db.get(`SELECT id, username FROM users WHERE id = ?`, [proposerId]);
   await assertPendingRoom(proposerId, recipientId);
@@ -231,7 +231,7 @@ async function acceptTransfer(transferId, userId) {
     const items = await db.all(`SELECT * FROM user_transfer_items WHERE transfer_id = ? ORDER BY id`, [transferId]);
     if (items.length === 0) throw T.assetChanged('This offer has no items');
     if (transfer.transfer_type === 'trade' && !items.some(item => item.from_user_id === transfer.recipient_id)) {
-      throw new T.TransferError(409, 'needs_counter', 'A one-sided trade has to be countered before it can be accepted');
+      throw new T.TransferError(409, 'needs_counter', "This offer doesn't ask for anything back. Counter it with what you want.");
     }
 
     // The copies of one entry, or the one unit, each item names.
@@ -255,7 +255,7 @@ async function acceptTransfer(transferId, userId) {
       // What was offered is what moves; the snapshot stays as it was offered.
       for (const item of group.items) {
         if (!T.sameAsset(group.type, JSON.parse(item.item_snapshot), group.asset.snapshot)) {
-          throw T.assetChanged('An item changed after it was offered');
+          throw T.assetChanged('Something in this offer changed');
         }
       }
       const { snapshot } = group.asset;
@@ -268,7 +268,7 @@ async function acceptTransfer(transferId, userId) {
         // Whether the OTHER member holds that slab is theirs to know.
         if (duplicate) {
           throw toUserId === userId
-            ? new T.TransferError(409, 'already_owned', 'You already own this graded card')
+            ? new T.TransferError(409, 'already_owned', 'A graded card in this offer is already in the other collection (same grader and cert number)')
             : T.assetChanged();
         }
       }
@@ -385,7 +385,7 @@ async function acceptTransfer(transferId, userId) {
 // The members the caller can trade with: everyone else who turned trading on.
 // Each says how often the two have traded (offers accepted and trades recorded after the
 // fact) and how many cards they marked for trade.
-router.get('/transfers/users', T.tradeRoute('Failed to retrieve members', async (req, res) => {
+router.get('/transfers/users', T.tradeRoute("Couldn't load the users", async (req, res) => {
   await T.assertTradesEnabled(req.user.id);
   const users = await db.all(
     `SELECT u.id, u.username,
@@ -405,7 +405,7 @@ router.get('/transfers/users', T.tradeRoute('Failed to retrieve members', async 
 // checked-out deck holds are not on offer, so `quantity` is the free copies. What each
 // is worth is by the caller's own way of valuing (`price_trend`, as the collection's rows
 // say it). Never the cost basis, nor a value its owner typed.
-router.get('/transfers/marked/:userId', T.tradeRoute('Failed to retrieve trade-marked items', async (req, res) => {
+router.get('/transfers/marked/:userId', T.tradeRoute("Couldn't load the cards for trade", async (req, res) => {
   await T.assertTradesEnabled(req.user.id);
   const userId = T.positiveInt(req.params.userId, 'userId');
   await T.tradingMember(userId);
@@ -446,19 +446,19 @@ router.get('/transfers/marked/:userId', T.tradeRoute('Failed to retrieve trade-m
 // Mark (or unmark) one of the caller's unopened sealed units for trade, like
 // is_trade on a card. Whose a unit is follows the claim rule (utils/sealedOwnership).
 // Not opt-in: marking is the caller's own business.
-router.put('/transfers/sealed/:unitId/trade', T.tradeRoute('Failed to update sealed trade status', async (req, res) => {
+router.put('/transfers/sealed/:unitId/trade', T.tradeRoute("Couldn't save the sealed product", async (req, res) => {
   const unitId = T.positiveInt(req.params.unitId, 'unitId');
   if (typeof req.body?.is_trade !== 'boolean') throw T.invalid('is_trade must be a boolean');
   const unit = await getOwnedUnit(req.user.id, unitId);
-  if (!unit) throw T.notFound('Sealed unit not found');
-  if (unit.opened_at) throw T.assetChanged('Opened sealed products cannot be marked for trade');
+  if (!unit) throw T.notFound("Couldn't find that sealed product");
+  if (unit.opened_at) throw T.assetChanged("You can't trade a product you've opened");
   await db.run(`UPDATE sealed_units SET is_trade = ? WHERE id = ?`, [req.body.is_trade ? 1 : 0, unitId]);
   res.json({ id: unitId, is_trade: req.body.is_trade });
 }));
 
 // The caller's offers, sent and received, newest first. Paged (utils/transferAssets
 // readPage): the first page also holds every open offer, however old.
-router.get('/transfers', T.tradeRoute('Failed to retrieve offers', async (req, res) => {
+router.get('/transfers', T.tradeRoute("Couldn't load your offers", async (req, res) => {
   const userId = req.user.id;
   const { limit, cursor } = T.readPage(req.query, T.idCursor.parse);
   const mine = `(t.proposer_id = ? OR t.recipient_id = ?)`;
@@ -476,7 +476,7 @@ router.get('/transfers', T.tradeRoute('Failed to retrieve offers', async (req, r
   res.json({ transfers: await hydrateTransfers(transfers, userId), next_cursor: nextCursor });
 }));
 
-router.post('/transfers', T.tradeRoute('Failed to create the offer', async (req, res) => {
+router.post('/transfers', T.tradeRoute("Couldn't create the offer", async (req, res) => {
   await T.assertTradesEnabled(req.user.id);
   const recipientId = T.positiveInt(req.body?.recipient_id, 'recipient_id');
   const offeredItems = T.parseItems(req.body?.offered_items, 'offered_items', { required: true });
@@ -496,7 +496,7 @@ router.post('/transfers', T.tradeRoute('Failed to create the offer', async (req,
 // The recipient answers with an offer of their own: the original is settled as
 // 'countered' and the counter goes back to its proposer. It may ask back anything the
 // original offered, marked for trade or not.
-router.post('/transfers/:id/counter', T.tradeRoute('Failed to create the counteroffer', async (req, res) => {
+router.post('/transfers/:id/counter', T.tradeRoute("Couldn't create the counteroffer", async (req, res) => {
   await T.assertTradesEnabled(req.user.id);
   const transferId = T.positiveInt(req.params.id, 'transfer id');
   const offeredItems = T.parseItems(req.body?.offered_items, 'offered_items', { required: true });
@@ -534,7 +534,7 @@ router.post('/transfers/:id/counter', T.tradeRoute('Failed to create the counter
   res.status(201).json({ transfer: await transferById(counterId, req.user.id) });
 }));
 
-router.put('/transfers/:id/accept', T.tradeRoute('Failed to accept the offer', async (req, res) => {
+router.put('/transfers/:id/accept', T.tradeRoute("Couldn't accept the offer", async (req, res) => {
   await T.assertTradesEnabled(req.user.id);
   const id = T.positiveInt(req.params.id, 'transfer id');
   const deckWarnings = await acceptTransfer(id, req.user.id);
@@ -560,10 +560,10 @@ function settleRoute(role, status, refusal, done, failure) {
 }
 
 router.put('/transfers/:id/reject', settleRoute(
-  'recipient', 'rejected', 'Only the recipient can reject this offer', 'Transfer rejected', 'Failed to reject the offer'
+  'recipient', 'rejected', 'Only the recipient can reject this offer', 'Transfer rejected', "Couldn't decline the offer"
 ));
 router.put('/transfers/:id/cancel', settleRoute(
-  'proposer', 'cancelled', 'Only the proposer can cancel this offer', 'Transfer cancelled', 'Failed to cancel the offer'
+  'proposer', 'cancelled', 'Only the proposer can cancel this offer', 'Transfer cancelled', "Couldn't cancel the offer"
 ));
 
 module.exports = router;

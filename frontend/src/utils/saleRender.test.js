@@ -52,54 +52,54 @@ test('the sale form shows each copy\'s worth and price paid, and waits for a pri
   const { SaleForm } = await load('/src/components/SellCopiesDialog.jsx');
   const html = render(SaleForm, { copies: COPIES, contacts: [{ id: 4, name: 'Card Shop' }], onSubmit: noop, onCancel: noop });
   for (const name of ['Pikachu', 'Eevee', 'Charizard']) assert.match(html, new RegExp(name));
-  assert.match(html, /LP, Holofoil · Worth \$8\.50, paid \$2\.00/, 'what the copy is worth to its owner');
-  assert.match(html, /Worth \$3\.00, no price paid/);
+  assert.match(html, /LP · Holofoil · Value \$8\.50 · paid \$2\.00/, 'what the copy is worth to its owner');
+  assert.match(html, /Value \$3\.00 · no price paid/);
   assert.match(html, /PSA 10/, 'a slab by its grade');
   assert.match(html, /<option value="4">Card Shop<\/option>/);
-  assert.match(html, /No buyer named/);
+  assert.match(html, />No buyer</);
   assert.match(html, /Someone else…/);
-  assert.match(html, /aria-pressed="true"[^>]*>One price for all/);
-  assert.match(html, /A price for each/);
+  assert.match(html, /aria-pressed="true"[^>]*>One total/);
+  assert.match(html, />Price each</);
   assert.match(html, /<input type="date"[^>]*max="\d{4}-\d\d-\d\d"/);
-  assert.match(inputLabelled(html, 'You got'), /placeholder="411\.50"/, 'the total suggested is what they are worth together');
-  assert.match(html, /Enter one price for all, or a price for each\./);
+  assert.match(inputLabelled(html, 'Sold for'), /placeholder="411\.50"/, 'the total suggested is what they are worth together');
+  assert.match(html, /Enter a total or a price for each/);
   assert.match(submitButton(html), /disabled=""/, 'nothing to record before a price');
-  assert.match(html, /They leave your cards\..*Sell 3 cards/);
-  assert.doesNotMatch(html, /You.{1,6}re up/, 'no sum before a price');
+  assert.match(html, /Sold cards leave your collection.*Sell 3 cards/);
+  assert.doesNotMatch(html, / gain</, 'no sum before a price');
 });
 
 test('the valuation settings show each share as percent off Near Mint', async () => {
   const { default: ValuationSettings } = await load('/src/components/ValuationSettings.jsx');
   const props = { onUpdateUser: noop, showToast: noop, onChanged: noop };
   const defaults = render(ValuationSettings, { ...props, user: USER });
-  assert.match(defaults, /Valuation/);
+  assert.match(defaults, /Card values/);
   const boxes = [['Lightly Played', '15'], ['Moderately Played', '25'], ['Heavily Played', '40'], ['Damaged', '60']];
   for (const [condition, percent] of boxes) {
-    const box = inputLabelled(defaults, `${condition}: percent off Near Mint`);
+    const box = inputLabelled(defaults, `${condition}: % off Near Mint`);
     assert.match(box, new RegExp(`value="${percent}"`), `${condition} at its default`);
     assert.doesNotMatch(box, /disabled/);
   }
-  assert.match(inputLabelled(defaults, 'Value copies by condition'), /checked=""/, 'on unless turned off');
-  assert.match(inputLabelled(defaults, 'Fill in price paid with the day.{1,6}s value when adding'), /checked=""/);
-  assert.match(defaults, /Reset to defaults/);
-  assert.match(defaults, /Card sites quote the Near Mint price/);
-  assert.match(defaults, /given what it is worth that day/);
+  assert.match(inputLabelled(defaults, 'Lower values for worn cards'), /checked=""/, 'on unless turned off');
+  assert.match(inputLabelled(defaults, 'Use today.{1,6}s price as the price paid'), /checked=""/);
+  assert.match(defaults, />Reset</);
+  assert.match(defaults, /Card prices are for Near Mint/);
+  assert.match(defaults, /their gain starts at zero/);
 
   const own = render(ValuationSettings, {
     ...props,
     user: { ...USER, value_by_condition: false, default_price_paid: false, condition_factors: { 'Damaged': 0.5, 'Lightly Played': 0.875 } },
   });
-  assert.doesNotMatch(inputLabelled(own, 'Value copies by condition'), /checked=""/);
-  assert.doesNotMatch(inputLabelled(own, 'Fill in price paid with the day.{1,6}s value when adding'), /checked=""/);
-  assert.match(inputLabelled(own, 'Damaged: percent off Near Mint'), /value="50"/);
-  assert.match(inputLabelled(own, 'Lightly Played: percent off Near Mint'), /value="12.5"/);
-  assert.match(inputLabelled(own, 'Damaged: percent off Near Mint'), /disabled=""/, 'the shares wait while condition is off');
+  assert.doesNotMatch(inputLabelled(own, 'Lower values for worn cards'), /checked=""/);
+  assert.doesNotMatch(inputLabelled(own, 'Use today.{1,6}s price as the price paid'), /checked=""/);
+  assert.match(inputLabelled(own, 'Damaged: % off Near Mint'), /value="50"/);
+  assert.match(inputLabelled(own, 'Lightly Played: % off Near Mint'), /value="12.5"/);
+  assert.match(inputLabelled(own, 'Damaged: % off Near Mint'), /disabled=""/, 'the shares wait while condition is off');
 });
 
 test('Settings has the currency and Valuation together', async () => {
   const { default: Settings } = await load('/src/components/Settings.jsx');
   const html = render(Settings, { user: USER, onUpdateUser: noop, showToast: noop, onLeaveDevice: noop, onDataChanged: noop });
-  const valuation = html.indexOf('>Valuation</h3>');
+  const valuation = html.indexOf('>Card values</h3>');
   const prices = html.indexOf('>Prices</h3>');
-  assert.ok(prices > 0 && valuation > prices, 'Prices, then Valuation');
+  assert.ok(prices > 0 && valuation > prices, 'Prices, then Card values');
 });

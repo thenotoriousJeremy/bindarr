@@ -24,7 +24,7 @@ function Loose({ cards, onPutAway, onOpen }) {
   const { data } = useApi(ids.length <= PLANNED ? `put-away:${ids.join()}` : null,
     async ({ signal }) => (await sendJson('/api/locations/put-away', 'POST', { entry_ids: ids }, { signal })).data);
   const choose = data ? data.cards.length - data.obvious : 0;
-  const about = data && [data.obvious > 0 && t('places.obvious', { count: data.obvious }), choose > 0 && !(phone && data.obvious) && t('places.choose', { count: choose })].filter(Boolean).join(' ');
+  const about = data && [data.obvious > 0 && t('places.obvious', { count: data.obvious }), choose > 0 && !(phone && data.obvious) && t('places.choose', { count: choose })].filter(Boolean).join(' · ');
   const title = t('home.loose', { count: ids.length });
   if (phone) {
     return (
@@ -32,14 +32,14 @@ function Loose({ cards, onPutAway, onOpen }) {
         <button type="button" className="btn btn-primary places-loose-go" onClick={onPutAway}>
           <Inbox size={24} aria-hidden="true" /><span><b>{title}</b>{about && <small>{about}</small>}</span><ArrowRight size={20} aria-hidden="true" />
         </button>
-        <button type="button" className="finder-link" onClick={onOpen}>{t('places.lookThrough')}</button>
+        <button type="button" className="finder-link" onClick={onOpen}>{t('common.view')}</button>
       </div>
     );
   }
   return (
     <section className="glass-panel places-loose">
       <span className="places-loose-icon"><Inbox size={24} aria-hidden="true" /></span>
-      <div><b>{title}</b>{about && <span>{about}</span>}<button type="button" className="finder-link" onClick={onOpen}>{t('places.lookThrough')}</button></div>
+      <div><b>{title}</b>{about && <span>{about}</span>}<button type="button" className="finder-link" onClick={onOpen}>{t('common.view')}</button></div>
       <div className="places-loose-cards" aria-hidden="true">{cards.slice(0, 6).map(card => <CardImage key={card.entry_id} card={card} alt="" loading="lazy" />)}</div>
       <button type="button" className="btn btn-primary" onClick={onPutAway}>{t('cards.putAway')} <ArrowRight size={18} aria-hidden="true" /></button>
     </section>
@@ -93,7 +93,7 @@ export default function StorageOverview({ locations, loose, onOpen, onOpenLoose,
           <span className="place-body">
             <span><b>{count} {lock}</b><span>{worth(location)}</span></span>
             {bar}
-            <span>{of ? `${kind}, ${of}` : kind}{how && <><br />{how}</>}</span>
+            <span>{of ? `${kind} · ${of}` : kind}{how && <><br />{how}</>}</span>
           </span>
         </a>
       </li>

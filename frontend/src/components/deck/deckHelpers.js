@@ -1,6 +1,7 @@
 // Pure pieces the deck views share: no state, no fetches, no JSX.
 import { defaultFormat, defaultTargetSize, defaultAnyPrinting, isMtgToken, isSideboard } from '../../utils/deckRules.js';
 import { RIFTBOUND_GROUPS, riftboundGroup } from '../../utils/riftbound.js';
+import { pageName } from '../../utils/cardOptions.js';
 
 // Total copies of a card (matched by name) already in a deck's card list.
 export const deckCountByName = (deckCards, name) =>
@@ -20,14 +21,17 @@ export const missingCopies = (card) => (card.missing_qty !== undefined
   ? card.missing_qty
   : Math.max(0, card.quantity - ((card.owned_qty || 0) - (card.locked_qty || 0))));
 
-// "×4 Red Binder · Page 1, Bulk Box": copies kept in one spot are counted together.
-export const formatCardLocations = (locations) => {
+// The page or row a copy of the pull list is on, or '' for one in no box.
+export const keptOnPage = (t, at) => pageName(t, { label: at.compartment_label, idx: at.compartment_idx, display_label: at.compartment_display }, at.location_type);
+
+// "×4 Red Binder, Page 1 · Bulk Box": copies kept in one spot are counted together.
+export const formatCardLocations = (t, locations) => {
   const spots = new Map();
-  for (const { take, location_name, compartment_display } of locations) {
-    const spot = `${location_name}${compartment_display ? ` · ${compartment_display}` : ''}`;
-    spots.set(spot, (spots.get(spot) || 0) + (take || 1));
+  for (const at of locations) {
+    const spot = at.location_id == null ? t('cards.unsorted') : [at.location_name, keptOnPage(t, at)].filter(Boolean).join(', ');
+    spots.set(spot, (spots.get(spot) || 0) + (at.take || 1));
   }
-  return [...spots].map(([spot, n]) => `${n > 1 ? `×${n} ` : ''}${spot}`).join(', ');
+  return [...spots].map(([spot, n]) => `${n > 1 ? `×${n} ` : ''}${spot}`).join(' · ');
 };
 
 // The pull list (GET /decks/:id/locations) names a card's copies once, whichever

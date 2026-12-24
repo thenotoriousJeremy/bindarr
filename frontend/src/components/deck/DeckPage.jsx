@@ -25,7 +25,7 @@ export default function DeckPage({
   const takesSide = offersSideboard(rules.sideboard) || sideCount > 0;
   const addTo = offersSideboard(rules.sideboard) && board === 'side' ? 'side' : 'main';
 
-  const cards = [deck.format, t('deck.nCards', { count: total })].filter(Boolean).join(', ');
+  const cards = [deck.format, t('cards.nCards', { count: total })].filter(Boolean).join(' · ');
   const about = sideCount > 0 ? t('deck.andSideboard', { cards, count: sideCount }) : cards;
   const takeLabel = t(out ? 'deck.itsBack' : 'deck.takeOut');
 
@@ -34,19 +34,19 @@ export default function DeckPage({
   const groups = [
     // A phone's header has room for two buttons.
     ...(phone ? [{ items: [
-      { key: 'copy', label: t('deck.copyText'), onSelect: onCopy },
+      { key: 'copy', label: t('cards.export'), onSelect: onCopy },
       { key: 'take', label: takeLabel, disabled: busy, onSelect: onTake },
     ] }] : []),
     { items: [
-      { key: 'rules', label: set(t('deck.menuRules'), `${deck.name}, ${deck.format}, ${deck.target_size}`), onSelect: () => onDialog('settings') },
+      { key: 'rules', label: set(t('deck.menuRules'), [deck.name, deck.format, deck.target_size].filter(Boolean).join(' · ')), onSelect: () => onDialog('settings') },
       { key: 'cover', label: set(t('deck.menuCover'), deck.cards.find(c => c.id === deck.cover_card_id)?.name), onSelect: () => onDialog('cover') },
       { key: 'label', label: set(t('deck.menuLabel'), deck.category), onSelect: () => onDialog('label') },
-      supportsAnyPrinting(game) && { key: 'any', label: set(t('deck.anyPrintingCounts'), t(deck.any_printing ? 'deck.on' : 'deck.off')), title: t('deck.anyPrintingHint'), onSelect: onAnyPrinting },
-      { key: 'where', label: set(t('deck.menuWhere'), place && (inOwnBox({ name: deck.name, place }) ? t('deck.inItsBox') : place.name)), onSelect: () => onDialog('where') },
+      supportsAnyPrinting(game) && { key: 'any', label: set(t('deck.anyPrintingCounts'), t(deck.any_printing ? 'common.on' : 'common.off')), title: t('deck.anyPrintingHint'), onSelect: onAnyPrinting },
+      { key: 'where', label: set(t('nav.storage'), place && (inOwnBox({ name: deck.name, place }) ? t('deck.inItsBox') : place.name)), onSelect: () => onDialog('where') },
     ].filter(Boolean) },
     { items: [
-      { key: 'paste', label: t('deck.menuPaste'), onSelect: () => onDialog('import') },
-      { key: 'collect', label: t('lists.collectAction'), title: t('lists.collectHint'), onSelect: () => onDialog('collect') },
+      { key: 'paste', label: t('deck.pasteList'), onSelect: () => onDialog('import') },
+      { key: 'collect', label: t('panel.addOne'), title: t('lists.collectHint'), onSelect: () => onDialog('collect') },
       { key: 'duplicate', label: t('deck.makeCopy'), onSelect: onDuplicate },
     ] },
     { items: [{ key: 'delete', danger: true, label: set(t('deck.deleteThis'), t('deck.deleteSub')), onSelect: onDelete }] },
@@ -70,7 +70,7 @@ export default function DeckPage({
         </div>
         <div className="cards-tools">
           <button type="button" className="btn btn-secondary" onClick={onHand} aria-label={t('deck.drawHand')}><Shuffle size={16} aria-hidden="true" /><span className="decks-wide">{t('deck.drawHand')}</span></button>
-          <button type="button" className="btn btn-secondary decks-wide" onClick={onCopy}><Copy size={16} aria-hidden="true" /> {t('deck.copyText')}</button>
+          <button type="button" className="btn btn-secondary decks-wide" onClick={onCopy}><Copy size={16} aria-hidden="true" /> {t('cards.export')}</button>
           <button type="button" className="btn btn-secondary decks-wide" onClick={onTake} disabled={busy}><DoorOpen size={16} aria-hidden="true" /> {takeLabel}</button>
           <MenuButton label={t('deck.more')} buttonClassName="btn btn-secondary btn-icon-only" menuClassName="kebab-dropdown deck-menu" groups={groups}>
             <Ellipsis size={18} aria-hidden="true" />

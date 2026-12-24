@@ -19,10 +19,10 @@ test('the create form asks for a name and a set, and can go straight on to the n
   const html = render(CustomCardForm, { initial: { set_name: 'Beyond the Gates' }, onSaved: noop, onClose: noop });
   assert.match(html, /role="dialog"/);
   assert.match(html, /value="Beyond the Gates"/);
-  for (const label of ['Card name', 'Set name', 'Collector number', 'Rarity', 'Card type', 'Language', 'Picture (optional)']) {
+  for (const label of ['Name', 'Set', 'Number', 'Rarity', 'Type', 'Language', 'Picture (optional)']) {
     assert.ok(html.includes(`>${label}</label>`), label);
   }
-  assert.match(html, /Create and start another/);
+  assert.match(html, /Create and add another/);
 });
 
 test('editing starts from the card and offers no "another"', async () => {
@@ -31,7 +31,7 @@ test('editing starts from the card and offers no "another"', async () => {
   const html = render(CustomCardForm, { card, onSaved: noop, onClose: noop });
   assert.match(html, /Edit custom card/);
   assert.match(html, /value="Kelon Burst"/);
-  assert.doesNotMatch(html, /Create and start another/);
+  assert.doesNotMatch(html, /Create and add another/);
 });
 
 test('a page that needs decks or scanning asks for a game when the app is in Custom cards', async () => {

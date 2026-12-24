@@ -90,9 +90,8 @@ async function usesTcgdex(lang) {
 function sunsetNotice(provider, now = clock.now()) {
   if (provider !== POKEMONTCG || pokemontcgClosed(now)) return null;
   const days = Math.ceil((SUNSET_AT - now) / 86400000);
-  return `Pokémon provider is pokemontcg.io, which stops serving on ${POKEMONTCG_SUNSET} (${days} days).`
-    + ' New API keys can no longer be registered. Switch to TCGdex in People and server → Instance Settings,'
-    + ' or Bindarr switches on that date by itself; it needs no key, and cards already cached keep working.';
+  return `pokemontcg.io shuts down on ${POKEMONTCG_SUNSET} (${days} days). Switch Pokémon cards to TCGdex in Admin,`
+    + ' or Bindarr does it that day. TCGdex needs no key, and your cards stay as they are.';
 }
 
 // Resolve policy to a client here as well, so a third provider cannot silently

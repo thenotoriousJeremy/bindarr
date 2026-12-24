@@ -18,7 +18,7 @@ export default function FriendLinkNotice() {
   if (!code) return null;
   const copy = () => navigator.clipboard.writeText(code)
     .then(() => showToast(t('friends.codeCopied')))
-    .catch(() => showToast(t('settings.errCopyShort'), { error: true }));
+    .catch(() => showToast(t('lists.errCopy'), { error: true }));
   return (
     <div role="note" style={{ marginBottom: '1.5rem', padding: '0.9rem 1rem', background: 'var(--surface-2)', border: '1px solid var(--border-glass-hover)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem', lineHeight: 1.5 }}>
       <strong style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-strong)' }}><UserPlus size={16} aria-hidden="true" /> {t('friends.linkTitle')}</strong>

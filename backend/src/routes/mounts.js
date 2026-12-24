@@ -95,7 +95,7 @@ const mountsFor = ({ public: publicRoutes }) => API_MOUNTS.filter(entry => !!ent
 // What the phone answers for a feature that needs a server. A distinct status, so
 // the app can tell "not on this device" from "broken" (or from a 404 typo).
 function notOnDevice(req, res) {
-  res.status(501).json({ error: 'Not available when Bindarr runs on this device.', deviceMode: true });
+  res.status(501).json({ error: 'This needs a Bindarr server', deviceMode: true });
 }
 
 // The paths a server-only entry is answered at on the phone.
@@ -123,7 +123,7 @@ function whenReady(isReady) {
   return (req, res, next) => {
     if (isReady()) return next();
     res.set('Retry-After', String(RETRY_AFTER_SECONDS));
-    res.status(503).json({ error: 'Bindarr is starting up. Try again in a few seconds.', starting: true });
+    res.status(503).json({ error: 'Bindarr is starting. Try again in a few seconds.', starting: true });
   };
 }
 

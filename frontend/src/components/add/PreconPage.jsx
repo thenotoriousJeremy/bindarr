@@ -38,7 +38,7 @@ function PreconPage({ active = true, offline = false, onChanged, showToast }) {
   const [done, setDone] = useState(null);
 
   const [game] = preconGames();
-  useAdoptGame(active, (file && !DEMO && game) || null, 'deck');
+  useAdoptGame(active, (file && !DEMO && game) || null);
 
   // From a card search that found decks as well (PreconMatches.jsx).
   useEffect(() => { if (active) { const from = takePrecons(); if (from) setText(from); } }, [active]);
@@ -91,7 +91,7 @@ function PreconPage({ active = true, offline = false, onChanged, showToast }) {
       {!offered && (
         <section className="glass-panel add-panel precon-other">
           <p>{t('precon.magicOnly')}</p>
-          {game && <button type="button" className="btn btn-primary" onClick={() => switchGame(game)}>{t('precon.switch', { game: gameLabel(game, true) })}</button>}
+          {game && <button type="button" className="btn btn-primary" onClick={() => switchGame(game)}>{t('scan.switchTo', { game: gameLabel(game, true) })}</button>}
         </section>
       )}
       {offered && done && <PreconDone done={done} busy={busy} onUndo={undo} onOpen={() => { setTabParam('deckbuilder', done.deck.id); goToTab('deckbuilder'); }} onSeeAll={() => navigate(routePath('collection'))} />}
@@ -104,20 +104,20 @@ function PreconPage({ active = true, offline = false, onChanged, showToast }) {
                   <Search size={18} aria-hidden="true" />
                   <input ref={field} type="search" className="input-control" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('precon.find')} aria-label={t('precon.find')} />
                 </div>
-                <select className="select-control" value={type} onChange={(e) => setType(e.target.value)} aria-label={t('precon.type')}>
-                  <option value="">{t('precon.allTypes')}</option>
+                <select className="select-control" value={type} onChange={(e) => setType(e.target.value)} aria-label={t('panel.type')}>
+                  <option value="">{t('sealed.allTypes')}</option>
                   {(data?.types || []).map(o => <option key={o.type} value={o.type}>{typeName(o.type)} ({o.count})</option>)}
                 </select>
               </div>
-              {error && <p className="add-hint" role="alert">{failureText(t, error, 'precon.errList')} <button type="button" className="finder-link" onClick={refetch}>{t('finder.retry')}</button></p>}
+              {error && <p className="add-hint" role="alert">{failureText(t, error, 'precon.errList')} <button type="button" className="finder-link" onClick={refetch}>{t('common.retry')}</button></p>}
               {!data && !error && <p className="add-hint add-waiting" role="status"><span className="spinner finder-spinner" /> {t('common.loading')}</p>}
-              {data && <p className="add-hint" role="status">{data.total > decks.length ? t('precon.narrow', { total: data.total, count: decks.length }) : t('precon.matches', { count: data.total })}</p>}
+              {data && <p className="add-hint" role="status">{data.total > decks.length ? t('precon.narrow', { total: data.total, count: decks.length }) : t('deck.count', { count: data.total })}</p>}
               <ul className="precon-list">
                 {decks.map(d => (
                   <li key={d.fileName}>
                     <button type="button" aria-current={d.fileName === file || undefined} onClick={() => open(d.fileName)}>
                       <PackageOpen size={20} aria-hidden="true" />
-                      <span><b>{d.name}</b><small>{[d.set_name || d.code, d.releaseDate?.slice(0, 4)].filter(Boolean).join(', ')}</small></span>
+                      <span><b>{d.name}</b><small>{[d.set_name || d.code, d.releaseDate?.slice(0, 4)].filter(Boolean).join(' · ')}</small></span>
                       <small>{d.type}</small>
                     </button>
                   </li>

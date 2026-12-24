@@ -4,6 +4,7 @@
 import { splitLine, without } from '../../../shared/cardFind.mjs';
 import { conditionLabel, isBinderType, printingShort } from './cardOptions.js';
 import { finishesOf, usualFinish } from './addFlow.js';
+import { langLabel } from './languages.js';
 
 // ---------------------------------------------------------------- the questions
 
@@ -170,7 +171,7 @@ export function chipText(t, chip, game, symbol = '$') {
     case 'year': return said('year', val);
     case 'fin': return said('finish', printingShort(t, val, game));
     case 'cond': return said('condition', conditionLabel(t, val));
-    case 'lang': return said('language', val);
+    case 'lang': return said('language', langLabel(val));
     case 'kind': return said(KIND[game] || 'type', val);
     case 'rar': return said('rarity', val);
     case 'over': case 'under': return said(k, `${symbol}${val}`);
@@ -182,15 +183,18 @@ export function chipText(t, chip, game, symbol = '$') {
   }
 }
 
-// Where a copy is: "Kanto binder, page 1, slot 6"; a page with a name of its own by
+// Which one on a binder's page or in a box's row: "pocket 6", "spot 6".
+export const slotText = (t, binder, n) => t(binder ? 'finder.place.slot' : 'finder.place.card', { n });
+
+// Where a copy is: "Kanto binder, page 1, pocket 6"; a page with a name of its own by
 // that name. `place` null is a copy in no box.
 export function placeText(t, place) {
-  if (!place) return t('finder.place.none');
+  if (!place) return t('cards.unsorted');
   const { name, page, slot, binder } = place;
   const parts = [name];
   if (page) {
     parts.push(page.label || t(binder ? 'finder.place.page' : 'finder.place.row', { n: page.idx }));
-    if (slot) parts.push(t(binder ? 'finder.place.slot' : 'finder.place.card', { n: slot }));
+    if (slot) parts.push(slotText(t, binder, slot));
   }
   return parts.join(', ');
 }

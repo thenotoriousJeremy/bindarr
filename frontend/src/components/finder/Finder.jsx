@@ -202,7 +202,7 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
     game: (r) => {
       switchGame(r.game);
       edit(line);
-      saySwitched(t, { game: r.game, before: game, what: 'search', back: () => switchGame(game) });
+      saySwitched(t, { game: r.game, before: game, back: () => switchGame(game) });
     },
   };
   // Enter on a name opens it: a copy they have, else the first of its printings.
@@ -338,7 +338,7 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
             onKeyDown={onKeyDown}
           />
           {line ? (
-            <button type="button" className="finder-tool" onClick={() => { edit(''); input.current?.focus(); }} aria-label={t('finder.clear')} title={t('finder.clear')}><X size={18} aria-hidden="true" /></button>
+            <button type="button" className="finder-tool" onClick={() => { edit(''); input.current?.focus(); }} aria-label={t('common.clearSearch')} title={t('common.clearSearch')}><X size={18} aria-hidden="true" /></button>
           ) : !phone && <kbd className="finder-hint" aria-hidden="true">/</kbd>}
           <button type="button" className="finder-tool" onClick={on.scan} aria-label={t('finder.scan')} title={t('finder.scan')}><Camera size={19} aria-hidden="true" /></button>
         </div>

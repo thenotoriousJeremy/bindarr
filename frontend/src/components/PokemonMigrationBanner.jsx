@@ -91,7 +91,7 @@ function OwnCardsNotice({ member }) {
     setDismissed(true);
   };
   return (
-    <NoticeLine action={<button type="button" className="btn btn-secondary btn-sm" style={BTN} onClick={dismiss}>{t('migration.dismiss')}</button>}>
+    <NoticeLine action={<button type="button" className="btn btn-secondary btn-sm" style={BTN} onClick={dismiss}>{t('common.dismiss')}</button>}>
       {t(member ? 'migration.memberNotice' : 'migration.deviceNotice', { count: notice.cards })}
       {notice.unpriced > 0 && ` ${t('migration.unpriced', { count: notice.unpriced })}`}
     </NoticeLine>
@@ -143,8 +143,8 @@ function Unresolved({ items }) {
       <table className="collection-table">
         <thead>
           <tr>
-            <th>{t('migration.colCard')}</th>
-            <th>{t('migration.colSet')}</th>
+            <th>{t('find.col.name')}</th>
+            <th>{t('panel.set')}</th>
             <th>{t('migration.colReason')}</th>
             <th className="hide-mobile">{t('migration.colOwners')}</th>
           </tr>
@@ -324,7 +324,7 @@ export default function PokemonMigrationBanner({ showToast, onProviderChanged })
         )}
       </div>
 
-      {result?.noop && <p style={HINT}>{t('migration.noop')}</p>}
+      {result?.noop && <p style={HINT}>{t('migration.nothingToDo')}</p>}
       {lastRun && !report && (
         <p style={{ ...HINT, color: 'var(--text-muted)' }}>
           {t('migration.lastRun', { count: lastRun.summary?.ids || 0, date: new Date(`${lastRun.applied_at}Z`).toLocaleString(locale), file: lastRun.backup_file || '' })}

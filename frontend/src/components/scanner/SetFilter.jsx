@@ -13,7 +13,7 @@ export default function SetFilter({ game, settings }) {
   return (
     <div className="scan-sets">
       <p>
-        {scanSetCodes.length ? t('scan.setsFiltered', { count: selectedSetCount, codes: scanSetCodes.length }) : t('scan.setsAllHint')}
+        {scanSetCodes.length ? t('scan.nSets', { count: selectedSetCount || scanSetCodes.length }) : t('scan.setsAllHint')}
         {scanSetCodes.length > 0 && <> <button type="button" className="finder-link" onClick={() => { persistSets([]); setSetInput(''); }}>{t('bulk.clear')}</button></>}
       </p>
       <input type="search" className="input-control" value={setInput} onChange={(e) => setSetInput(e.target.value)} aria-label={t('scan.filterBySet')} placeholder={t(game === 'mtg' ? 'scan.setSearchMtg' : 'scan.setSearchPokemon')} />

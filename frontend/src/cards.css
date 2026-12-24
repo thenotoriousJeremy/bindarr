@@ -83,12 +83,8 @@
 }
 
 @media (hover: hover) {
-  .cards-entry:hover {
+  .cards-entry:not([aria-current]):hover {
     background: var(--surface-2);
-  }
-
-  .cards-entry[aria-current]:hover {
-    background: var(--surface-3);
   }
 }
 
@@ -726,7 +722,7 @@
 }
 
 .list-table select.list-field {
-  max-width: 11rem;
+  max-width: 13rem;
 }
 
 .list-table td.cards-num span:not(.list-most) {

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useT } from '../../utils/i18n';
-import { isBinderType } from '../../utils/cardOptions';
+import { isBinderType, namedPages } from '../../utils/cardOptions';
 import { boxCopies, showable } from '../../utils/friendsView';
 import ContainerPages from '../ContainerPages';
 import CardGrid from './CardGrid';
@@ -11,13 +11,11 @@ export default function FriendBox({ box, cards, ...grid }) {
   const { t } = useT();
   const [asCards, setAsCards] = useState(false);
   const binder = isBinderType(box.type);
-  const pages = useMemo(() => box.pages.map(({ i, label, capacity }) => ({
-    id: i, idx: i, capacity, label, display_label: label || t(binder ? 'loc.pageName' : 'friends.boxRow', { number: i }),
-  })), [box, binder, t]);
+  const pages = useMemo(() => namedPages(t, box.pages.map(({ i, label, capacity }) => ({ id: i, idx: i, capacity, label })), box.type), [box, t]);
   const copies = useMemo(() => boxCopies(showable(cards)), [cards]);
   return (
     <div className="friend-box">
-      <div className="friend-buttons" role="group" aria-label={t('friends.boxView')}>
+      <div className="friend-buttons" role="group" aria-label={t('find.view')}>
         {[[false, binder ? 'friends.asPages' : 'friends.asRows'], [true, 'friends.asCards']].map(([value, label]) => (
           <button key={label} type="button" className={`btn ${asCards === value ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={asCards === value} onClick={() => setAsCards(value)}>
             {t(label)}

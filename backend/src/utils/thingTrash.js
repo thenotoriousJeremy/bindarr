@@ -162,14 +162,14 @@ async function makeRoom(kind, roots, userId) {
     // One default list each, and there is a new one.
     if (kind === 'list' && row.is_default && await db.get(`SELECT 1 FROM card_lists WHERE user_id = ? AND is_default = 1`, [userId])) row.is_default = 0;
     if (kind === 'page' && !(await db.get(`SELECT 1 FROM locations WHERE id = ? AND user_id = ?`, [row.location_id, userId]))) {
-      throw new Refusal(409, 'The container this was in is gone. Put that back first.', 'trash_place_gone');
+      throw new Refusal(409, 'Its binder or box is in the trash too. Restore that first.', 'trash_place_gone');
     }
     if (kind === 'artwork') {
       if (!(await db.get(`SELECT 1 FROM compartments WHERE id = ?`, [row.compartment_id]))) {
-        throw new Refusal(409, 'The page this was on is gone. Put that back first.', 'trash_page_gone');
+        throw new Refusal(409, 'Its page is in the trash too. Restore that first.', 'trash_page_gone');
       }
       if (await db.get(`SELECT 1 FROM binder_art_layers WHERE compartment_id = ?`, [row.compartment_id])) {
-        throw new Refusal(409, 'That page has other artwork now.', 'trash_art_taken');
+        throw new Refusal(409, 'That page has new artwork. Remove it first.', 'trash_art_taken');
       }
     }
   }

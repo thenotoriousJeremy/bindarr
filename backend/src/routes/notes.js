@@ -6,7 +6,7 @@ const { route } = require('../utils/route');
 const router = express.Router();
 
 // List notes, pinned first then most recently updated.
-router.get('/notes', route('Failed to fetch notes', async (req, res) => {
+router.get('/notes', route("Couldn't load your notes", async (req, res) => {
   const notes = await db.all(
     `SELECT * FROM notes WHERE user_id = ? ORDER BY pinned DESC, updated_at DESC`,
     [req.user.id]
@@ -15,13 +15,13 @@ router.get('/notes', route('Failed to fetch notes', async (req, res) => {
 }));
 
 // Create note.
-router.post('/notes', route('Failed to create note', async (req, res) => {
+router.post('/notes', route("Couldn't create the note", async (req, res) => {
   const { title = '', body = '' } = req.body;
   if (typeof title !== 'string' || typeof body !== 'string') {
     return res.status(400).json({ error: 'title and body must be text' });
   }
   if (!title.trim() && !body.trim()) {
-    return res.status(400).json({ error: 'Note is empty' });
+    return res.status(400).json({ error: 'Write something first' });
   }
   const result = await db.run(
     `INSERT INTO notes (user_id, title, body) VALUES (?, ?, ?)`,
@@ -32,7 +32,7 @@ router.post('/notes', route('Failed to create note', async (req, res) => {
 }));
 
 // Update note. Only the fields present in the body change.
-router.put('/notes/:id', route('Failed to update note', async (req, res) => {
+router.put('/notes/:id', route("Couldn't save the note", async (req, res) => {
   const { title, body, pinned } = req.body;
   const sets = [];
   const params = [];
@@ -40,7 +40,7 @@ router.put('/notes/:id', route('Failed to update note', async (req, res) => {
   if (body !== undefined) { sets.push('body = ?'); params.push(body); }
   if (pinned !== undefined) { sets.push('pinned = ?'); params.push(pinned ? 1 : 0); }
   if (sets.length === 0) {
-    return res.status(400).json({ error: 'Nothing to update' });
+    return res.status(400).json({ error: 'Nothing to change' });
   }
   sets.push(`updated_at = CURRENT_TIMESTAMP`);
   params.push(req.params.id, req.user.id);
@@ -49,16 +49,16 @@ router.put('/notes/:id', route('Failed to update note', async (req, res) => {
     params
   );
   if (result.changes === 0) {
-    return res.status(404).json({ error: 'Note not found' });
+    return res.status(404).json({ error: "Couldn't find that note" });
   }
   const note = await db.get(`SELECT * FROM notes WHERE id = ?`, [req.params.id]);
   res.json({ note });
 }));
 
 // Delete note.
-router.delete('/notes/:id', route('Failed to delete note', async (req, res) => {
+router.delete('/notes/:id', route("Couldn't delete the note", async (req, res) => {
   const batch = await trashThing('note', req.params.id, req.user.id);
-  if (!batch) return res.status(404).json({ error: 'Note not found' });
+  if (!batch) return res.status(404).json({ error: "Couldn't find that note" });
   res.json({ success: true, trash_batch: batch });
 }));
 

@@ -29,7 +29,7 @@ export function SharedDonut({ data, colorKey }) {
   return (
     <Donut
       items={data.map(d => ({ name: d.name, value: d.value, color: d[colorKey] }))}
-      label={t('dash.cards')}
+      label={t('nav.cards')}
       innerRadius={50}
       outerRadius={80}
       legend

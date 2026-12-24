@@ -54,10 +54,10 @@ test('the copies are listed by kind and place, and those that cannot be read say
   const show = (copies) => render(CardPanel, { card: { ...CARD, member_ids: [7, 8, 9], copies }, onClose: noop, showToast: noop }).replace(/<!-- -->/g, '');
   const html = show([CARD, { ...CARD, entry_id: 8, is_trade: 1 }, { ...CARD, entry_id: 9, grader: 'PSA', grade: 9, signed: 1, location_id: 2, location_name: 'Slabs', location_type: 'Box', compartment_idx: 1, position: 4000 }]);
   assert.match(html, /You have 3/);
-  assert.match(html, /Normal, Near Mint</);
+  assert.match(html, /Normal · Near Mint</);
   assert.match(html, /Near Mint<i>For Trade<\/i>/i);
-  assert.match(html, /Normal, PSA 9, Signed/);
-  assert.match(html, /Slabs, row 1, card 4/);
+  assert.match(html, /Normal · PSA 9 · Signed/);
+  assert.match(html, /Slabs, row 1, spot 4/);
   assert.match(show(undefined), /class="spinner"/);
   assert.match(show([]), /role="status"/);
 });
@@ -66,7 +66,7 @@ test('a card you have none of can be added or wanted, and shows its printings', 
   const { default: CardPanel } = await load('/src/components/card/CardPanel.jsx');
   const html = render(CardPanel, { card: { id: 'sv1-25', name: 'Pikachu', game: 'pokemon', set_name: 'Scarlet & Violet', number: '25', price_trend: 1.5 }, onClose: noop, showToast: noop });
   assert.match(html, /You don&#x27;t have this card/);
-  assert.match(html, /Add one/);
+  assert.match(html, /Add to collection/);
   assert.match(html, /aria-pressed="true">Printings/);
   assert.doesNotMatch(html, /aria-label="Favorite"/);
 });
@@ -75,11 +75,30 @@ test('the form that changes copies asks which, where there are several', async (
   const { default: CopyForm } = await load('/src/components/card/CopyForm.jsx');
   const rows = [CARD, { ...CARD, entry_id: 8, condition: 'Damaged' }];
   const show = (props) => render(CopyForm, { rows, pool: [7], copies: { busy: false }, onClose: noop, showToast: noop, ...props }).replace(/<!-- -->/g, '');
-  assert.match(show({}), /You have 2\. Change.*aria-pressed="true">Just this one.*>Both</s);
+  assert.match(show({}), /Copies to edit.*aria-pressed="true">This one.*>Both</s);
   assert.doesNotMatch(show({}), /Mixed/);
   assert.match(show({ how: 'all' }), /Mixed.*Save 2 copies/s);
-  assert.doesNotMatch(show({ rows: [CARD] }), /Just this one/);
-  assert.match(show({ start: { grader: 'PSA' } }), /Certificate/);
+  assert.doesNotMatch(show({ rows: [CARD] }), /This one/);
+  assert.match(show({ start: { grader: 'PSA' } }), /Cert number/);
+});
+
+test('a value of your own is the copy\'s, not the market\'s', async () => {
+  const { default: CardPanel } = await load('/src/components/card/CardPanel.jsx');
+  const { default: CopyForm } = await load('/src/components/card/CopyForm.jsx');
+  // As the server sends a copy: `price_trend` is what it is worth to its owner.
+  const copy = (more) => ({ ...CARD, market_price: 1.5, ...more });
+  const prices = (row) => render(CardPanel, { card: { ...row, copies: [row] }, onClose: noop, showToast: noop }).replace(/<!-- -->/g, '').match(/<dl class="card-facts">.*?<\/dl>/s)[0];
+  const own = prices(copy({ market_value: 40, market_value_source: 'manual', price_trend: 40 }));
+  assert.match(own, /Market price<\/dt><dd>\$1\.50</);
+  assert.match(own, /Your copy<\/dt><dd>\$40\.00</);
+  // Worth less for its condition: the market's price is still the one quoted.
+  const played = prices(copy({ condition: 'Heavily Played', price_trend: 0.75 }));
+  assert.match(played, /Market price<\/dt><dd>\$1\.50</);
+  assert.match(played, /Your copy<\/dt><dd>\$0\.75</);
+  assert.doesNotMatch(prices(copy()), /Your copy/, 'worth what the market says, so it is said once');
+  // An empty value means the market's: that is what the empty field shows.
+  const form = render(CopyForm, { rows: [copy({ market_value: 40, price_trend: 40 })], pool: [7], copies: { busy: false }, onClose: noop, showToast: noop });
+  assert.match(form.replace(/<!-- -->/g, ''), /Custom value<\/span>.*?<input[^>]*placeholder="\$?1\.50"[^>]*value="40"/s);
 });
 
 test('a value fetched for a copy names the service it came from, linked', async () => {
@@ -89,15 +108,15 @@ test('a value fetched for a copy names the service it came from, linked', async 
     .replace(/<!-- -->/g, '');
   // An ungraded copy PokeInvest priced from its sales.
   assert.match(show({ market_value: 820, market_value_source: 'pokeinvest' }),
-    /Value via <a href="https:\/\/www\.pokeinvest\.io"[^>]*>PokeInvest<\/a>\./);
+    /Price from <a href="https:\/\/www\.pokeinvest\.io"[^>]*>PokeInvest<\/a>/);
   // A slab, from either service, by name rather than its stored id.
   assert.match(show({ grader: 'PSA', grade: 10, market_value: 26525, market_value_source: 'pokeinvest' }),
-    /Graded price via <a href="https:\/\/www\.pokeinvest\.io"[^>]*>PokeInvest<\/a>\./);
+    /Graded price from <a href="https:\/\/www\.pokeinvest\.io"[^>]*>PokeInvest<\/a>/);
   assert.match(show({ grader: 'BGS', grade: 9.5, market_value: 450, market_value_source: 'pokemonpricetracker' }),
-    /Graded price via <a href="https:\/\/www\.pokemonpricetracker\.com"[^>]*>PokemonPriceTracker<\/a>\./);
+    /Graded price from <a href="https:\/\/www\.pokemonpricetracker\.com"[^>]*>PokemonPriceTracker<\/a>/);
   // Any other word as it was stored (an imported file's), and the owner's own.
-  assert.match(show({ market_value: 3, market_value_source: 'tcgplayer' }), /Value via tcgplayer\./);
-  assert.match(show({ market_value: 3, market_value_source: 'manual' }), /Your value for this copy\./);
+  assert.match(show({ market_value: 3, market_value_source: 'tcgplayer' }), /Price from tcgplayer/);
+  assert.match(show({ market_value: 3, market_value_source: 'manual' }), /Your own value/);
 });
 
 test('the full-screen zoom keeps only its own darker backdrop', async () => {

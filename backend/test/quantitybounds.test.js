@@ -143,7 +143,7 @@ async function main() {
     data: Array.from({ length: 6 }, () => ({ card_id: 'mtg-d', quantity: 9999, game: 'mtg' }))
   });
   assert.strictEqual(res.status, 413, 'six rows of 9,999 is more copies than one import writes');
-  assert.match(res.body.error, /Too many copies \(59994\)/);
+  assert.match(res.body.error, /Too many cards \(59994\)/);
   assert.strictEqual(await copiesOf('mtg-d'), 0, 'and nothing was written');
 
   console.log('quantitybounds ok');

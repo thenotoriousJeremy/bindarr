@@ -90,16 +90,16 @@ function providerError(err) {
   // 403, not the provider's 401: a 401 from Bindarr means the caller's own
   // session is gone, and the app signs out on it. This is a key in Settings.
   if (status === 401 || status === 403) {
-    return new GradedPriceError(403, 'The graded-price API key was rejected. Check it in Settings.');
+    return new GradedPriceError(403, "PokemonPriceTracker didn't accept your key. Check it in Settings.");
   }
   if (status === 429) {
-    return new GradedPriceError(429, detail || 'Graded-price API limit reached. Enter the value by hand, or try again tomorrow.');
+    return new GradedPriceError(429, detail || "You've used up PokemonPriceTracker's lookups for today. Try again tomorrow, or enter the value by hand.");
   }
   if (status === 404) {
-    return new GradedPriceError(404, detail || 'The graded-price provider has no record of this card.');
+    return new GradedPriceError(404, detail || "PokemonPriceTracker doesn't know this card. Enter the value by hand.");
   }
-  if (detail) return new GradedPriceError(status >= 500 ? 502 : 400, `Graded-price lookup failed: ${detail}`);
-  return new GradedPriceError(502, `Graded-price lookup failed: ${err.message}`);
+  if (detail) return new GradedPriceError(status >= 500 ? 502 : 400, `PokemonPriceTracker couldn't answer: ${detail}`);
+  return new GradedPriceError(502, `Can't reach PokemonPriceTracker: ${err.message}`);
 }
 
 async function query(params, apiKey) {
@@ -126,7 +126,7 @@ async function inCurrency(result, currency) {
   const converted = convert(result.price, result.currency, currency, await require('./fxRates').latestRates());
   if (converted == null) {
     throw new GradedPriceError(409,
-      `This card is priced in ${currency} and there is no exchange rate yet to convert the ${result.currency} sale price. Try again after the daily rate update, or enter the value by hand.`);
+      `There's no exchange rate from ${result.currency} to ${currency} yet. Try again tomorrow, or enter the value by hand.`);
   }
   return {
     ...result,
@@ -145,17 +145,17 @@ async function inCurrency(result, currency) {
 // Omitted, the value comes back in USD, labelled as such.
 async function fetchGradedPrice({ game, name, setName, number, grader, grade, tcgPlayerId, apiKey, currency }) {
   if (game && !require('./utils/games').hasFeature(game, 'gradedPrices')) {
-    throw new GradedPriceError(400, 'Automatic graded prices cover Pokémon only. Enter the value by hand for this card.');
+    throw new GradedPriceError(400, 'Graded prices only cover Pokémon. Enter the value by hand.');
   }
   const key = gradeKey(grader, grade);
   if (!key) {
-    throw new GradedPriceError(400, 'This copy needs a grader and a numeric grade before a graded price can be looked up.');
+    throw new GradedPriceError(400, 'Set the grader and grade first');
   }
   if (!apiKey) {
-    throw new GradedPriceError(400, 'No graded-price API key configured. Add one in Settings, or enter the value by hand.');
+    throw new GradedPriceError(400, 'Add a PokemonPriceTracker key in Settings, or enter the value by hand');
   }
   if (!tcgPlayerId && !name) {
-    throw new GradedPriceError(400, 'This card has nothing to look up: no TCGplayer id and no name.');
+    throw new GradedPriceError(400, "There's no way to look this card up. Enter the value by hand.");
   }
 
   // Exact id first — one card, no ambiguity, and the cheapest request there is.
@@ -173,13 +173,13 @@ async function fetchGradedPrice({ game, name, setName, number, grader, grade, tc
   }
 
   if (!cards.length) {
-    throw new GradedPriceError(404, `No price data found for ${name || tcgPlayerId}.`);
+    throw new GradedPriceError(404, `There are no prices for ${name || tcgPlayerId}. Enter the value by hand.`);
   }
 
   // An id lookup returns the one card asked for; only a name search needs sorting out.
   const card = cards.length === 1 ? cards[0] : pickCard(cards, number);
   if (!card) {
-    throw new GradedPriceError(404, `Found ${cards.length} cards named ${name} but none numbered ${number}. Enter the value by hand.`);
+    throw new GradedPriceError(404, `None of the ${cards.length} cards called ${name} is #${number}. Enter the value by hand.`);
   }
 
   const byGrade = card.ebay?.salesByGrade || {};
@@ -193,8 +193,8 @@ async function fetchGradedPrice({ game, name, setName, number, grader, grade, tc
       .join(', ');
     throw new GradedPriceError(
       404,
-      `No ${grader} ${grade} sales on record for ${card.name || name}.` +
-      (have ? ` Recorded grades: ${have}. Enter the value by hand.` : ' Enter the value by hand.')
+      `No ${grader} ${grade} sales yet for ${card.name || name}.` +
+      (have ? ` Grades with sales: ${have}. Enter the value by hand.` : ' Enter the value by hand.')
     );
   }
 

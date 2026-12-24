@@ -61,7 +61,7 @@ export function useCardActions({ game, chips, answered, onChanged, say }) {
       } catch (err) {
         console.error(err);
         one.pressed -= by;
-        say({ text: err.body?.code === 'no_copy' ? t('addFlow.noCopyToRemove') : apiErrorText(t, err.body, by > 0 ? 'search.errAddCard' : 'addFlow.errRemove') });
+        say({ text: err.body?.code === 'no_copy' ? t('addFlow.noCopyToRemove') : apiErrorText(t, err.body, by > 0 ? 'apiError.addFailed' : 'addFlow.errRemove') });
       }
       if (--one.waiting === 0) one.until = changed();
     });
@@ -116,7 +116,7 @@ export function useCardActions({ game, chips, answered, onChanged, say }) {
         ({ data } = await sendJson(`/api/collection/${one.ids[0]}`, 'DELETE'));
       }
       return {
-        text: count > 0 ? t('finder.said.removed', { name, count }) : t('finder.said.trashed', { name }),
+        text: count > 0 ? t('finder.said.removed', { name, count }) : t('toast.deleted', { name }),
         undo: takeBack(data.trash_batch && { kind: 'trash', batch: data.trash_batch }),
       };
     });

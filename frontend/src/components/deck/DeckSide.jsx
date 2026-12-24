@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { CircleAlert, CircleCheck, Heart } from 'lucide-react';
+import { CircleAlert, CircleCheck, ListChecks } from 'lucide-react';
 import RiotNotice from '../RiotNotice';
 import { useT } from '../../utils/i18n';
 import { displayName } from '../../utils/languages';
+import { formatCount } from '../../utils/translate';
 import { deckWarnings, isBasicEnergyOrLand, isOutsideDeck, isSideboard, offersSideboard, ruleWarningText } from '../../utils/deckRules';
 import { copiesIn, costBuckets } from '../../utils/deckView';
 import { missingCopies } from './deckHelpers';
@@ -70,15 +71,15 @@ export default function DeckSide({ deck, game, rules, onWant }) {
           {warnings.length === 0
             ? line(true, t('deck.legalIn', { format: rules.format }))
             : warnings.map((w, i) => <li key={`${w.code}-${i}`} className="is-bad"><CircleAlert size={18} aria-hidden="true" /><span>{ruleWarningText(t, w, rules.format)}</span></li>)}
-          {line(!sizeBroken, sizeBroken ? t('deck.sizeOf', { total, count: target }) : t('deck.nCards', { count: total }))}
+          {line(!sizeBroken, sizeBroken ? t('deck.cardsOfTarget', { total, count: target }) : t('cards.nCards', { count: total }))}
           {shortCount === 0
             ? line(true, t('deck.hasEvery'))
-            : line(false, t('deck.status.short', { count: shortCount }),
-              short.slice(0, SHORT_NAMED).map(c => `${missingCopies(c)} ${displayName(c)}`).join(', ') + (short.length > SHORT_NAMED ? ` ${t('deck.andMore', { count: short.length - SHORT_NAMED })}` : ''))}
+            : line(false, [t('deck.status.short', { count: shortCount }), price].filter(Boolean).join(' · '),
+              short.slice(0, SHORT_NAMED).map(c => `${missingCopies(c)}× ${displayName(c)}`).join(', ') + (short.length > SHORT_NAMED ? ` ${t('deck.andMore', { count: short.length - SHORT_NAMED })}` : ''))}
         </ul>
         {shortCount > 0 && (
-          <button type="button" className="btn btn-primary" onClick={onWant} title={t('lists.missingHint')}>
-            <Heart size={16} aria-hidden="true" /> {price ? t('deck.wantThemFor', { price }) : t('deck.wantThem')}
+          <button type="button" className="btn btn-primary" onClick={onWant}>
+            <ListChecks size={16} aria-hidden="true" /> {t('deck.wantThem')}
           </button>
         )}
       </section>
@@ -87,13 +88,13 @@ export default function DeckSide({ deck, game, rules, onWant }) {
         <summary>{t('deck.moreNumbers')}</summary>
         <dl>
           <dt>{t('deck.uniqueCards')}</dt>
-          <dd>{game === 'mtg' ? t('deck.titlesCount', { count: unique }) : t('deck.speciesCount', { count: unique })}</dd>
+          <dd>{formatCount(unique)}</dd>
           <dt>{t(game === 'mtg' ? 'deck.basicLands' : 'deck.basicEnergy')}</dt>
-          <dd>{t(game === 'mtg' ? 'deck.basicLandsCount' : 'deck.basicEnergyCount', { count: basics })}</dd>
+          <dd>{formatCount(basics)}</dd>
           {(offersSideboard(rules.sideboard) || side.length > 0) && (
             <>
-              <dt>{t('deck.sideboardLabel')}</dt>
-              <dd>{sideMax > 0 ? t('deck.cardsOfTarget', { total: sideCount, count: sideMax }) : t('deck.sideboardCards', { count: sideCount })}</dd>
+              <dt>{t('deck.sideboard')}</dt>
+              <dd>{sideMax > 0 ? t('deck.cardsOfTarget', { total: sideCount, count: sideMax }) : t('cards.nCards', { count: sideCount })}</dd>
             </>
           )}
         </dl>

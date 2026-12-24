@@ -5,13 +5,13 @@
 const { entryHistory, undoBatch, BATCH_ID } = require('../../utils/collectionHistory');
 const { route } = require('../../utils/route');
 
-const getHistory = route('Failed to load the history', async (req, res, next) => {
+const getHistory = route("Couldn't load the history", async (req, res, next) => {
   if (!/^\d+$/.test(req.params.id)) return next();
   const limit = Number(req.query.limit) || 100;
   res.json({ events: await entryHistory(req.user.id, Number(req.params.id), { limit }) });
 });
 
-const undo = route('Failed to undo', async (req, res) => {
+const undo = route("Couldn't undo that", async (req, res) => {
   if (!BATCH_ID.test(req.params.batch)) return res.status(400).json({ error: 'Invalid batch id' });
   const result = await undoBatch(req.user.id, req.params.batch);
   if (!result || !result.found) return res.status(404).json({ error: 'Nothing to undo', code: 'undo_not_found' });

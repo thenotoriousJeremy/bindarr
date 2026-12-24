@@ -26,7 +26,7 @@ const router = express.Router();
 
 const perUser = (windowMs, limit) => rateLimit({
   windowMs, limit, keyGenerator: (req) => `user:${req.user.id}`, standardHeaders: true, legacyHeaders: false,
-  message: { error: 'Too many searches. Please slow down and try again shortly.' },
+  message: { error: 'Too many searches. Wait a few minutes and try again.' },
 });
 // One request per pause in typing, answered here; and the ones that reach a source.
 const typing = perUser(5 * 60 * 1000, 1500);
@@ -50,25 +50,25 @@ const answer = (failure, read) => route(failure, async (req, res) => {
 
 const SORTS = ['best', 'new', 'cheap', 'dear', 'name', 'added'];
 
-router.get('/', answer('Failed to search', ({ query, ...ask }) => finder.find({
+router.get('/', answer("Couldn't search", ({ query, ...ask }) => finder.find({
   ...ask, have: count(query.have, 3, 10), limit: count(query.limit, 8, 30), recent: text(query.recent, 600).split(',').filter(Boolean),
 })));
 
-router.get('/every', answer('Failed to search every game', ({ query, game, ...ask }, asked) => finder.every({
+router.get('/every', answer("Couldn't search every game", ({ query, game, ...ask }, asked) => finder.every({
   ...ask, games: asked, have: count(query.have, 2, 10), limit: count(query.limit, 3, 30),
 })));
 
-router.get('/printings', answer('Failed to find the printings', ({ query, ...ask }) => finder.printings({
+router.get('/printings', answer("Couldn't find the printings", ({ query, ...ask }) => finder.printings({
   ...ask, name: text(query.name, 200), limit: count(query.limit, 8, 60), offset: count(query.offset, 0, 100000),
   sort: oneOf(query.sort, ['cheap', 'dear', 'new', 'old']),
 })));
 
-router.get('/all', answer('Failed to list the results', ({ query, ...ask }) => finder.page({
+router.get('/all', answer("Couldn't list the results", ({ query, ...ask }) => finder.page({
   ...ask, scope: oneOf(query.scope, ['all', 'mine', 'wanted']), sort: oneOf(query.sort, SORTS),
   limit: count(query.limit, 60, 120), offset: count(query.offset, 0, 100000),
 })));
 
-router.get('/elsewhere', route('Failed to search the other games', async (req, res) => {
+router.get('/elsewhere', route("Couldn't search the other games", async (req, res) => {
   res.json({ games: await finder.elsewhere({ q: text(req.query.q, 200), others: games.asked({ games: req.query.games }) || [] }) });
 }));
 

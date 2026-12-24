@@ -84,16 +84,16 @@ assert.strictEqual(checkSearchSyntax('t:elf (c:g').code, 'unbalancedParens');
 assert.strictEqual(checkSearchSyntax('o:"draw a card').code, 'unterminatedQuote');
 assert.deepStrictEqual(checkSearchSyntax('otaq:ramp').params, { keyword: 'otaq:' });
 // Search & Add is unchanged: Scryfall has none of the collection's keywords.
-assert.deepStrictEqual(checkSearchSyntax('t:elf cond:nm'), { code: 'unknownKeyword', params: { keyword: 'cond:' }, message: 'Unsupported: "cond:" is not a Scryfall search keyword.' });
+assert.deepStrictEqual(checkSearchSyntax('t:elf cond:nm'), { code: 'unknownKeyword', params: { keyword: 'cond:' }, message: '"cond:" isn\'t a Scryfall keyword' });
 assert.strictEqual(checkSearchSyntax('tag:"to grade"').code, 'unknownKeyword');
 assert.strictEqual(checkSearchSyntax('added<30d').code, 'unknownKeyword');
 
 // --- Messages ----------------------------------------------------------------
 const t = (key, vars) => (en[key] ?? key).replace(/\{(\w+)\}/g, (whole, k) => (vars && vars[k] != null ? vars[k] : whole));
-assert.strictEqual(syntaxErrorText(t, checkSearchSyntax('otaq:ramp')), 'Unsupported: "otaq:" is not a Scryfall search keyword.');
-assert.strictEqual(syntaxErrorText(t, compileCollectionFilter('cond:mint').error), '"mint" is not a condition. Use nm, lp, mp, hp or dmg.');
-assert.strictEqual(syntaxErrorText(t, compileCollectionFilter('print:gold').error), '"gold" is not a finish. Use normal, foil, reverse, etched, 1st or promo.');
-assert.strictEqual(syntaxErrorText(t, compileCollectionFilter('added<30').error), '"30" is not a date. Use a date like 2026-01-31, 2026-01 or 2026, or an age like 30d, 6w, 3m or 1y.');
+assert.strictEqual(syntaxErrorText(t, checkSearchSyntax('otaq:ramp')), '"otaq:" isn\'t a Scryfall keyword');
+assert.strictEqual(syntaxErrorText(t, compileCollectionFilter('cond:mint').error), '"mint" isn\'t a condition. Use nm, lp, mp, hp or dmg.');
+assert.strictEqual(syntaxErrorText(t, compileCollectionFilter('print:gold').error), '"gold" isn\'t a finish. Use normal, foil, reverse, etched, 1st or promo.');
+assert.strictEqual(syntaxErrorText(t, compileCollectionFilter('added<30').error), '"30" isn\'t a date. Use one like 2026-01-31, 2026-01 or 2026, or an age like 30d, 6w, 3m or 1y.');
 // A code with no locale text falls back to the English the parser or server sent.
 assert.strictEqual(syntaxErrorText(t, { code: 'notAKey', error: 'From the server.' }), 'From the server.');
 assert.strictEqual(syntaxErrorText(t, null), '');

@@ -103,7 +103,7 @@ async function moveCopiesToWishlist(entryIds, userId) {
 function readPurchasePrice(value) {
   if (value === undefined || value === null || value === '') return { value: null };
   const n = typeof value === 'number' || typeof value === 'string' ? Number(value) : NaN;
-  if (!Number.isFinite(n) || n < 0) return { error: 'purchase_price must be a number of 0 or more' };
+  if (!Number.isFinite(n) || n < 0) return { error: 'Enter a price of 0 or more' };
   return { value: n };
 }
 
@@ -141,7 +141,7 @@ function readGrading(grader, grade, certNumber) {
   if (!GRADERS.includes(grader)) return { error: `Invalid grader. One of: ${GRADERS.join(', ')}`, code: 'invalid_grader' };
   const raw = grader === 'Raw';
   const number = raw || grade == null || grade === '' ? null : Number(grade);
-  if (number != null && !(number > 0 && number <= 10)) return { error: 'grade must be between 0 and 10', code: 'invalid_grade' };
+  if (number != null && !(number > 0 && number <= 10)) return { error: 'Enter a grade from 1 to 10', code: 'invalid_grade' };
   return { value: { grader, grade: number, cert: raw || !certNumber ? null : String(certNumber).trim() } };
 }
 
@@ -151,7 +151,7 @@ function readGrading(grader, grade, certNumber) {
 function readMarketValue(raw) {
   if (raw === null || raw === '') return { value: null };
   const n = Number(raw);
-  if (!Number.isFinite(n) || n < 0) return { error: 'market_value must be a number of 0 or more', code: 'invalid_market_value' };
+  if (!Number.isFinite(n) || n < 0) return { error: 'Enter a value of 0 or more', code: 'invalid_market_value' };
   return { value: n };
 }
 
@@ -162,7 +162,7 @@ async function certInUse(userId, { grader, cert }, entryId) {
     [userId, grader, cert, entryId]
   ));
 }
-const certInUseMessage = ({ grader, cert }) => `${grader} cert ${cert} is already in your collection.`;
+const certInUseMessage = ({ grader, cert }) => `${grader} cert ${cert} is already in your collection`;
 
 // Whether two cards are printings of one card: they share a name, printed or not.
 function sameCardName(a, b) {

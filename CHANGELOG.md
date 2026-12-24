@@ -6,6 +6,31 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+### Changed
+- **Every text in the app is rewritten in plain words**, with about a third fewer of them. Explanations that said nothing new are gone, and errors say what to do next.
+- **One name for each thing.** Containers, locations and places are now your binders and boxes, copies that aren't in one are **Unsorted**, a deck is **taken out** and **put back**, People and server is **Admin**, and Look is **Appearance**.
+- **Symbols where they're shorter**: `17/165`, `×4`, `≥`, `−$12.50`, `Low → high`.
+- **The heart only means your wishlist.** The button that lists a deck's missing cards has a list icon now.
+- **The docs are rewritten the same way**, the user guide and the friends guide above all.
+- **The ten other languages are redone from the new English**, with one name for each thing there too. A machine wrote them, so corrections are welcome. See [Translating](docs/TRANSLATING.md).
+
+### Fixed
+- **The phone app and the demo don't freeze anymore** when a search has many cards to look up, or when you search while prices are updating.
+- A custom value isn't called the market price anymore. A card's **Prices** tab shows both.
+- **Admin** shows 0 cards for a user who has none. It said 1.
+- The **Custom cards** tile in Settings and the selected row at the side of **Cards** are readable again.
+- Search doesn't show a negative number of missing cards when a set's card list couldn't be loaded.
+- **More of the app is in your language**: the pages and rows of a binder or box, **Unsorted**, **Custom cards**, the languages of your cards, and the names on dividers. They were always in English.
+- Sort rules can be moved with the keyboard: Space, the arrow keys, Space again.
+- Dropdowns on a phone don't cut off longer texts anymore, such as the order of a new binder in German.
+- A shared collection counts its **different cards** right, and lists each card once under **Most valuable**.
+- The name of a divider in a binder isn't cut off anymore.
+- A card in another language has the same name everywhere. Some pages kept the English one until you came back to them.
+
+### For developers
+- [docs/WRITING.md](docs/WRITING.md) has the rules for texts and the table of names.
+- Server errors are worded differently. Clients should check `code`, not the text.
+
 ## [2.0.1] - 2026-12-23
 
 ### Added

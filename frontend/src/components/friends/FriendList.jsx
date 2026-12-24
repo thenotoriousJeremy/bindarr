@@ -74,7 +74,7 @@ export default function FriendList({ data, active, refetch, act, onBlock, onVisi
   const edit = (friend, changes, said) => act(() => sendJson(url(friend), 'PUT', changes), said, { name: friend.name });
   const drop = (friend, said) => act(() => sendJson(url(friend), 'DELETE'), said, { name: friend.name });
   const rename = async (friend) => {
-    const name = await askText({ title: t('friends.renamePrompt', { name: friend.own_name }), label: t('friends.renameLabel'), value: friend.nickname || friend.own_name, optional: true, yes: t('common.save') });
+    const name = await askText({ title: t('friends.renamePrompt', { name: friend.own_name }), label: t('common.name'), value: friend.nickname || friend.own_name, optional: true, yes: t('common.save') });
     if (name !== null) edit(friend, { nickname: name.trim() === friend.own_name ? '' : name });
   };
   const call = async (friend) => {
@@ -90,7 +90,7 @@ export default function FriendList({ data, active, refetch, act, onBlock, onVisi
       : { key: 'mute', label: t('friends.mute'), Icon: BellOff, run: () => edit(friend, { muted: true }, 'friends.nowMuted') },
     friend.address && { key: 'call', label: t('friends.call'), Icon: RefreshCw, run: () => call(friend) },
     { key: 'remove', label: t('friends.remove'), Icon: UserMinus, danger: true, run: async () => {
-      if (await ask({ title: t('friends.askRemove', { name: friend.name }), text: t('friends.askRemoveText'), yes: t('common.remove') })) drop(friend, 'friends.removed');
+      if (await ask({ title: t('friends.askRemove', { name: friend.name }), text: t('friends.askRemoveText'), yes: t('common.remove') })) drop(friend, 'lists.removed');
     } },
     { key: 'block', label: t('friends.block'), Icon: Ban, danger: true, run: () => onBlock(friend) },
   ];
@@ -103,7 +103,7 @@ export default function FriendList({ data, active, refetch, act, onBlock, onVisi
           <>
             {button(t('friends.accept'), () => act(() => sendJson(url(friend, '/accept'), 'POST'), 'friends.nowFriends', { name: friend.name }), 'primary')}
             {button(t('friends.decline'), () => drop(friend))}
-            <ActionMenu label={t('friends.friendMenu', { name: friend.name })} items={[{ key: 'block', label: t('friends.block'), Icon: Ban, danger: true, run: () => onBlock(friend) }]} />
+            <ActionMenu label={t('deck.cardMenu', { name: friend.name })} items={[{ key: 'block', label: t('friends.block'), Icon: Ban, danger: true, run: () => onBlock(friend) }]} />
           </>
         )}
       </Group>
@@ -111,12 +111,12 @@ export default function FriendList({ data, active, refetch, act, onBlock, onVisi
         {friend => (
           <>
             {button(t('friends.keep'), () => edit(friend, { fresh: false }), 'primary')}
-            <ActionMenu label={t('friends.friendMenu', { name: friend.name })} items={menu(friend)} />
+            <ActionMenu label={t('deck.cardMenu', { name: friend.name })} items={menu(friend)} />
           </>
         )}
       </Group>
       <Group title={t('friends.view.people')} friends={by('friends').filter(friend => !friend.fresh)} onOpen={(friend) => onVisit({ friend: friend.id })}>
-        {friend => <ActionMenu label={t('friends.friendMenu', { name: friend.name })} items={menu(friend)} />}
+        {friend => <ActionMenu label={t('deck.cardMenu', { name: friend.name })} items={menu(friend)} />}
       </Group>
       <Group title={t('friends.asked')} friends={by('asked')}>
         {friend => button(t('common.cancel'), () => drop(friend))}

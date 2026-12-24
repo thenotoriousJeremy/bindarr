@@ -169,7 +169,7 @@ function CardsPage({ active = true, ask = null, onAsked, statsTrigger, onUpdate,
         onGone={() => go(null, { replace: true })} onDeleted={(back) => { go(back ? `lists/${back}` : null, { replace: !back }); loadLists(); }} />
     ) : (
       <>
-        <CardsHead title={t('collection.wishlist')} onPick={onPick} />
+        <CardsHead title={t('wishlist.defaultName')} onPick={onPick} />
         {listsData ? <WishlistStartHint /> : <div className="spinner" />}
       </>
     );

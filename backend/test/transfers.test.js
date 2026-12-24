@@ -433,12 +433,12 @@ async function testOptInAndApiKeys() {
   assert.deepStrictEqual(expect(await call('PUT', `/api/transfers/${toBen.id}/reject`, ben), 200, 'rejecting after opting out'),
     { message: 'Transfer rejected' });
   assert.deepStrictEqual(expect(await call('PUT', `/api/transfers/history/${toConfirm.id}/reject`, ben), 200,
-    'declining a record after opting out'), { message: 'Historical trade rejected' });
+    'declining a record after opting out'), { message: 'Trade declined' });
   await db.run(`UPDATE users SET trades_enabled = 0 WHERE id = ?`, [ann]);
   assert.deepStrictEqual(expect(await call('PUT', `/api/transfers/${second.id}/cancel`, ann), 200, 'cancelling after opting out'),
     { message: 'Transfer cancelled' });
   assert.deepStrictEqual(expect(await call('DELETE', `/api/transfers/history/${toWithdraw.id}`, ann), 200,
-    'withdrawing a record after opting out'), { message: 'Historical trade cancelled' });
+    'withdrawing a record after opting out'), { message: 'Trade canceled' });
   console.log('PASS: a member who turns trading off still sees, rejects and cancels what they have, records included');
 
   const paths = ['/api/transfers', '/api/transfers/users', `/api/transfers/marked/${ann}`, '/api/transfers/history',

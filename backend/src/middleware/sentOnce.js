@@ -38,7 +38,7 @@ async function sentOnce(req, res, next) {
   const back = req.get(BACK) === '1';
   const mine = [req.user.id, key];
   const name = mine.join('/');
-  const busy = () => res.status(409).json({ error: 'This change is still being made.', code: 'change_running' });
+  const busy = () => res.status(409).json({ error: 'This change is still being saved', code: 'change_running' });
   if (running.has(name)) return busy();
   running.add(name);
   const over = () => running.delete(name);
@@ -53,18 +53,18 @@ async function sentOnce(req, res, next) {
         if (back) return res.json(never ? { made: false } : { made: true, answer });
         return res.status(before.status).json(answer);
       }
-      return res.status(409).json({ error: 'The server stopped while it made this change, so it may have been made already.', code: 'change_unsure' });
+      return res.status(409).json({ error: 'The server stopped during this change. Check whether it was saved.', code: 'change_unsure' });
     }
     if (back) {
       await db.run(`UPDATE sent_changes SET status = 410, answer_json = ? WHERE user_id = ? AND change_key = ?`,
-        [JSON.stringify({ error: 'This change was taken back.', code: 'taken_back' }), ...mine]);
+        [JSON.stringify({ error: 'This change was undone', code: 'taken_back' }), ...mine]);
       over();
       return res.json({ made: false });
     }
   } catch (err) {
     over();
     console.error('Failed to note a change:', err);
-    return res.status(500).json({ error: 'Failed to make the change' });
+    return res.status(500).json({ error: "Couldn't save the change" });
   }
 
   const answer = res.json.bind(res);

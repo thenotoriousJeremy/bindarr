@@ -1,7 +1,8 @@
-import { CircleAlert, CircleCheck, DoorOpen, Heart, MapPin, Pencil, Undo2 } from 'lucide-react';
+import { CircleAlert, CircleCheck, DoorOpen, ListChecks, MapPin, Pencil, Undo2 } from 'lucide-react';
 import CardImage from '../CardImage';
 import { useT } from '../../utils/i18n';
 import { gameLabel } from '../../utils/games';
+import { pageName } from '../../utils/cardOptions';
 import { deckStatus, inOwnBox } from '../../utils/deckView';
 import { useMoney } from './deckActions';
 
@@ -20,10 +21,10 @@ export default function DeckTile({ deck, showGame, onOpen, onReturn, onWant, bus
   const about = [
     showGame && gameLabel(deck.game || 'pokemon', true),
     deck.format,
-    total < target && status !== 'out' ? t('deck.soFar', { count: total, target }) : t('deck.nCards', { count: total }),
+    total < target && status !== 'out' ? t('deck.soFar', { count: total, target }) : t('cards.nCards', { count: total }),
     total >= target && value,
-  ].filter(Boolean).join(', ');
-  const statusText = status === 'short' ? t('deck.status.short', { count: deck.short_count })
+  ].filter(Boolean).join(' · ');
+  const statusText = status === 'short' ? [t('deck.status.short', { count: deck.short_count }), short].filter(Boolean).join(' · ')
     : status === 'out' && deck.checked_out_at
       ? t('deck.status.outSince', { date: new Date(deck.checked_out_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }) })
       : status && t(`deck.status.${status}`);
@@ -41,7 +42,7 @@ export default function DeckTile({ deck, showGame, onOpen, onReturn, onWant, bus
         {status && <span className={`deck-status deck-status--${status}`}><Icon size={16} aria-hidden="true" /> {statusText}</span>}
         {status === 'short' && (
           <button type="button" className="finder-link" onClick={() => onWant(deck.id)}>
-            <Heart size={15} aria-hidden="true" /> {short ? t('deck.wantThemFor', { price: short }) : t('deck.wantThem')}
+            <ListChecks size={15} aria-hidden="true" /> {t('deck.wantThem')}
           </button>
         )}
         {status === 'out' && (
@@ -51,7 +52,7 @@ export default function DeckTile({ deck, showGame, onOpen, onReturn, onWant, bus
         )}
         {status === 'ready' && deck.place && (
           <span className="deck-place">
-            <MapPin size={15} aria-hidden="true" /> {inOwnBox(deck) ? t('deck.inItsBox') : [deck.place.name, deck.place.row].filter(Boolean).join(', ')}
+            <MapPin size={15} aria-hidden="true" /> {inOwnBox(deck) ? t('deck.inItsBox') : [deck.place.name, pageName(t, { ...deck.place.page, display_label: deck.place.row }, deck.place.type)].filter(Boolean).join(', ')}
           </span>
         )}
       </div>

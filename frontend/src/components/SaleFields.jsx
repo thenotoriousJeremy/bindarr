@@ -12,7 +12,7 @@ const MODES = [['total', 'sale.pricingTotal'], ['each', 'sale.pricingEach']];
 export function SalePricingMode({ value, onChange, disabled = false }) {
   const { t } = useT();
   return (
-    <div role="group" aria-label={t('sale.pricing')} className="sale-mode">
+    <div role="group" aria-label={t('find.price')} className="sale-mode">
       {MODES.map(([mode, key]) => <button key={mode} type="button" className="finder-chip" aria-pressed={value === mode} disabled={disabled} onClick={() => onChange(mode)}>{t(key)}</button>)}
     </div>
   );

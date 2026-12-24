@@ -75,7 +75,7 @@ export default function SellCopiesDialog({ entryIds, head, onDone, onClose, show
       const recorded = t('sale.recorded', { count });
       const undo = data?.trash_batch ? { kind: 'trash', batch: data.trash_batch } : null;
       showToast?.(
-        data?.warnings?.length ? `${recorded} ${t('transfer.external.deckWarning')}` : recorded,
+        data?.warnings?.length ? `${recorded} · ${t('transfer.external.deckWarning')}` : recorded,
         undoToast(undo, { showToast, t, onDone: () => onDone?.({ ...data, undone: true }) })
       );
       onDone?.(data);
@@ -157,7 +157,7 @@ export function SaleForm({ copies, contacts = [], saving = false, error = '', on
     ahead.copies > 0 && (ahead.copies === count
       ? t(`sale.${way}`, { amount: priceText(Math.abs(ahead.gain)) })
       : t(`sale.${way}On`, { amount: priceText(Math.abs(ahead.gain)), count: ahead.copies })),
-  ].filter(Boolean).join(' ');
+  ].filter(Boolean).join(' · ');
   const placeholderTotal = copies.reduce((sum, copy) => sum + worth(copy).amount * copiesOf(copy), 0);
   const money = (label, value, placeholder, onChange, props) => (
     <div className="copy-money">
@@ -171,20 +171,20 @@ export function SaleForm({ copies, contacts = [], saving = false, error = '', on
     <form onSubmit={(event) => { event.preventDefault(); if (request && !saving) onSubmit(request); }}>
       <div className="copy-fields sale-who">
         <label className="add-field">
-          <span>{t('sale.to')}</span>
+          <span>{t('trades.colTo')}</span>
           <select className="select-control" value={contactId} onChange={(event) => { setContactId(event.target.value); touched(); }}>
             <option value="">{t('sale.noBuyer')}</option>
             {contacts.map(contact => <option key={contact.id} value={String(contact.id)}>{contact.name}</option>)}
-            <option value={OTHER}>{t('sale.otherBuyer')}</option>
+            <option value={OTHER}>{t('trades.someoneElse')}</option>
           </select>
         </label>
         <label className="add-field">
-          <span>{t('sale.when')}</span>
+          <span>{t('trades.colWhen')}</span>
           <input type="date" className="input-control" value={soldOn} max={today} required onChange={(event) => { setSoldOn(event.target.value); touched(); }} />
         </label>
         {other && (
           <label className="add-field sale-name">
-            <span>{t('sale.theirName')}</span>
+            <span>{t('common.name')}</span>
             <input className="input-control" value={buyerName} maxLength={100} data-autofocus onChange={(event) => { setBuyerName(event.target.value); touched(); }} />
           </label>
         )}
@@ -194,8 +194,8 @@ export function SaleForm({ copies, contacts = [], saving = false, error = '', on
         <SalePricingMode value={pricing} onChange={(mode) => { setPricing(mode); touched(); }} disabled={saving} />
         {pricing === 'total' && (
           <div className="add-field">
-            <span aria-hidden="true">{t('sale.got')}</span>
-            {money(t('sale.got'), total, placeholderTotal, setTotal, { 'data-autofocus': '' })}
+            <span aria-hidden="true">{t('trades.colSold')}</span>
+            {money(t('trades.colSold'), total, placeholderTotal, setTotal, { 'data-autofocus': '' })}
           </div>
         )}
       </div>
@@ -204,7 +204,7 @@ export function SaleForm({ copies, contacts = [], saving = false, error = '', on
         {copies.map((copy) => {
           const key = keyOf(copy);
           const name = getCardDisplayName(copy.name, copy.language, copy.printed_name, copy.game) || copy.card_id;
-          const kind = [gradeText(copy) || (copy.condition !== 'Near Mint' && conditionShort(t, copy.condition)), copy.printing && copy.printing !== 'Normal' && printingLabel(t, copy.printing, copy.game)].filter(Boolean).join(', ');
+          const kind = [gradeText(copy) || (copy.condition !== 'Near Mint' && conditionShort(t, copy.condition)), copy.printing && copy.printing !== 'Normal' && printingLabel(t, copy.printing, copy.game)].filter(Boolean).join(' · ');
           const n = copiesOf(copy);
           const paid = copy.purchase_price != null && copy.purchase_price !== '' && priceText(copy.purchase_price);
           return (
@@ -227,7 +227,7 @@ export function SaleForm({ copies, contacts = [], saving = false, error = '', on
       <div className="copy-form-foot">
         <p>{t('sale.leave')}</p>
         <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={saving}>{t('common.cancel')}</button>
-        <button type="submit" className="btn btn-primary" disabled={saving || !request}>{saving ? t('sale.saving') : t('sale.sellN', { count })}</button>
+        <button type="submit" className="btn btn-primary" disabled={saving || !request}>{saving ? t('common.saving') : t('sale.sellN', { count })}</button>
       </div>
     </form>
   );

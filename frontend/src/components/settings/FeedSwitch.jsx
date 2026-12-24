@@ -20,7 +20,7 @@ export default function FeedSwitch({ showToast }) {
       await sendJson('/api/friends/profile', 'PUT', on ? { closed: false } : { enabled: false });
       await friendsStatus.check();
     } catch (err) {
-      showToast(apiErrorText(t, err.body, 'prefs.errSave'), { error: true });
+      showToast(apiErrorText(t, err.body, 'common.errSave'), { error: true });
     } finally {
       setSaving(false);
     }

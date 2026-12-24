@@ -21,7 +21,7 @@ export function SelectHead({ count, total, of = total, onAll, onDone, small, chi
       <div className="cards-tools">
         {children}
         <button type="button" className="finder-link" onClick={onAll} disabled={!total}>{t(phone || small ? 'pick.allShort' : 'pick.all', { count: formatCount(total) })}</button>
-        {onDone && <button type="button" className="btn btn-secondary" onClick={onDone}>{t('bulk.done')}</button>}
+        {onDone && <button type="button" className="btn btn-secondary" onClick={onDone}>{t('common.done')}</button>}
       </div>
     </div>
   );

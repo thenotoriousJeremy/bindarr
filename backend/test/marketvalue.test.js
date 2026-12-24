@@ -144,9 +144,9 @@ async function runAuth(token, method = 'GET') {
   };
   const base = { game: 'pokemon', name: 'Charizard', setName: 'Base Set', number: '4', grader: 'PSA', grade: 10, apiKey: 'k' };
   await refuses({ ...base, game: 'mtg' }, 'pok');
-  await refuses({ ...base, grader: 'Raw', grade: null }, 'grader and a numeric grade');
-  await refuses({ ...base, grade: null }, 'grader and a numeric grade');
-  await refuses({ ...base, apiKey: '' }, 'no graded-price api key');
+  await refuses({ ...base, grader: 'Raw', grade: null }, 'grader and grade');
+  await refuses({ ...base, grade: null }, 'grader and grade');
+  await refuses({ ...base, apiKey: '' }, 'pokemonpricetracker key');
 
   // --- 5. Graded prices: the happy path, against a stubbed transport -----------
   const realGet = gradedPrices.client.get;
@@ -190,7 +190,7 @@ async function runAuth(token, method = 'GET') {
     assert.strictEqual(other.price, 300, 'the number picks the printing, not the name');
 
     // No match, and a grade with no sales, are refusals rather than a silent zero.
-    await refuses({ ...base, number: '99', apiKey: 'testkey' }, 'none numbered');
+    await refuses({ ...base, number: '99', apiKey: 'testkey' }, 'is #99');
     await refuses({ ...base, number: '11', grade: 9, apiKey: 'testkey' }, 'no psa 9 sales');
     // And the refusal says which grades DO have sales, so it ends in a decision.
     await assert.rejects(
@@ -203,7 +203,7 @@ async function runAuth(token, method = 'GET') {
     gradedPrices.client.get = async () => { const e = new Error('x'); e.response = { status: 401 }; throw e; };
     await assert.rejects(
       () => gradedPrices.fetchGradedPrice({ ...base, apiKey: 'revoked' }),
-      (e) => e.status === 403 && /rejected/.test(e.message)
+      (e) => e.status === 403 && /didn't accept/.test(e.message)
     );
   } finally {
     gradedPrices.client.get = realGet;

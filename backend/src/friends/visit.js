@@ -17,7 +17,7 @@ const { profileOf } = require('./profile');
 
 const asked = (raw) => {
   const ask = shelf.cleanAsk(raw);
-  if (!ask) throw new Refused('There is nothing like that to look at.');
+  if (!ask) throw new Refused("There's nothing like that here");
   return ask;
 };
 
@@ -33,7 +33,7 @@ async function visit(userId, id, raw) {
   const profile = await profileOn(userId);
   const ask = asked(raw);
   const link = await ownLink(userId, id);
-  if (!link || link.status !== 'friends') throw new Refused('That friend is no longer there.', 404, 'friend_gone');
+  if (!link || link.status !== 'friends') throw new Refused("You're no longer friends", 404, 'friend_gone');
   if (link.local_user_id) {
     const other = await profileOf(link.local_user_id);
     const theirs = other && other.enabled && await linkTo(other.user_id, profile.public_key);

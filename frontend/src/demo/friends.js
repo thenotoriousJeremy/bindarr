@@ -15,7 +15,7 @@ const PEOPLE = [
 const POSTS = [
   { friend: 1, ago: 25 * MINUTE, kind: 'added', cards: [16, 18, 17, 19, 10, 8, 12, 0], wants: [18], unread: true },
   { friend: 2, ago: 5 * HOUR, kind: 'opened', cards: [20, 14, 22], wants: [], unread: true },
-  { friend: 1, ago: 22 * HOUR, kind: 'shared', cards: [16, 18, 17, 19, 10, 8, 12, 0, 14, 20], wants: [], box: 1, note: 'Finally laid out my favourites. What do you think?' },
+  { friend: 1, ago: 22 * HOUR, kind: 'shared', cards: [16, 18, 17, 19, 10, 8, 12, 0, 14, 20], wants: [], box: 1, note: 'Finally laid out my favorites. What do you think?' },
   { friend: null, ago: DAY + 2 * HOUR, kind: 'added', cards: [7, 9, 3, 11, 5], wants: [], reactions: [{ name: 'Robin', reaction: 'fire' }, { name: 'Sam', reaction: 'fire' }, { name: 'Kim', reaction: 'wow' }] },
   { friend: 3, ago: 2 * DAY, kind: 'received', cards: [23], wants: [], reaction: 'heart' },
 ];
@@ -27,7 +27,7 @@ const cardOf = (row) => ({
 });
 
 // A friend's binder, as a post or their shelf has it: one card in each pocket.
-const BOXES = [{ id: 1, name: 'Favourites', type: 'Binder' }, { id: 2, name: 'Trade box', type: 'Box' }];
+const BOXES = [{ id: 1, name: 'Favorites', type: 'Binder' }, { id: 2, name: 'Trade box', type: 'Box' }];
 const boxOf = (id) => ({
   ...BOXES.find(box => box.id === id), stacking: false,
   pages: id === 1 ? [1, 2, 3].map(i => ({ i, capacity: 9 })) : [{ i: 1, capacity: 100 }],
@@ -53,7 +53,7 @@ function shelfOf(ask, collection) {
 
 const TRADES = [
   { friend: 2, mine: false, state: 'open', ago: 40 * MINUTE, give: [18], want: [20, 14], note: 'I can bring them on Friday.', news: true },
-  { friend: 1, mine: true, state: 'accepted', ago: DAY, give: [9], want: [16], note: 'For my deck!', answer: 'Sure, I will post it tomorrow.' },
+  { friend: 1, mine: true, state: 'accepted', ago: DAY, give: [9], want: [16], note: 'For my deck!', answer: 'Sure, I\'ll post it tomorrow.' },
   { friend: 3, mine: true, state: 'declined', ago: 3 * DAY, give: [], want: [23], answer: 'Sorry, not that one.' },
 ];
 const tradesOf = (collection, now) => TRADES.map((trade, index) => {
@@ -127,5 +127,5 @@ export function friendsAnswer(method, url, collection = [], now = Date.now()) {
     return say(summary(posts));
   }
   if (/^\/posts\/\d+\/(reaction|hide)$/.test(what)) return say({ success: true });
-  return say({ error: 'This is a demo: nothing you change is saved.' }, 403);
+  return say({ error: "The demo doesn't save changes" }, 403);
 }

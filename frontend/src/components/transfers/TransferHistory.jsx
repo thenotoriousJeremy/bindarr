@@ -157,7 +157,7 @@ export default function TransferHistory({
           {(past.length > 0 || !historical.loaded) && (
             <h4 style={{ margin: '0.4rem 0 0', color: 'var(--text-strong)' }}>{t('historical.title')}</h4>
           )}
-          <LoadError list={historical} fallbackKey="historical.errLoad" />
+          <LoadError list={historical} fallbackKey="transfer.external.errLoad" />
           {waiting(historical) ? <p style={muted}>{t('common.loading')}</p> : past.map(trade => (
             <PastTradeRow
               key={`past-${trade.id}`}

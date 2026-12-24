@@ -89,7 +89,7 @@ function setupRefusal(req, code) {
 
 const SETUP_ERRORS = {
   setup_code_required: 'Enter the setup code from the server log to create the owner account.',
-  setup_code_invalid: 'That setup code is not the one in the server log.',
+  setup_code_invalid: "That's not the setup code in the server log",
 };
 
 // Said once at boot (server.js), while there is no account yet.
@@ -165,7 +165,7 @@ function webBindingCookie(req) {
 // Initiate OIDC / SSO authorization code flow
 router.get('/oidc/login', authLimiter, async (req, res) => {
   if (!oidc.isOidcEnabled()) {
-    return res.status(404).json({ error: 'OIDC authentication is not enabled.' });
+    return res.status(404).json({ error: 'Single sign-on is off on this server' });
   }
 
   // The Android/iOS app opens this in the system browser and says so with
@@ -174,7 +174,7 @@ router.get('/oidc/login', authLimiter, async (req, res) => {
   let nativeChallenge;
   if (req.query.client === 'native') {
     if (!oidc.isValidNativeChallenge(req.query.challenge)) {
-      return res.status(400).json({ error: 'A native app login requires a valid challenge.' });
+      return res.status(400).json({ error: 'A native app login requires a valid challenge' });
     }
     nativeChallenge = req.query.challenge;
   }
@@ -204,14 +204,14 @@ router.get('/oidc/login', authLimiter, async (req, res) => {
   } catch (error) {
     const { log } = oidc.describeFetchError(error);
     console.error('OIDC login initiation failed:', log);
-    res.status(500).json({ error: 'Failed to initiate OIDC login' });
+    res.status(500).json({ error: "Couldn't start single sign-on" });
   }
 });
 
 // Handle OIDC / SSO callback from identity provider
 router.get('/oidc/callback', authLimiter, async (req, res) => {
   if (!oidc.isOidcEnabled()) {
-    return res.status(404).json({ error: 'OIDC authentication is not enabled.' });
+    return res.status(404).json({ error: 'Single sign-on is off on this server' });
   }
 
   const { code, state, error, error_description } = req.query;
@@ -362,7 +362,7 @@ router.get('/oidc/callback', authLimiter, async (req, res) => {
 // response shape as POST /login, so sign-in completes through the same path.
 router.post('/oidc/exchange', authLimiter, route('Login failed', async (req, res) => {
   if (!oidc.isOidcEnabled()) {
-    return res.status(404).json({ error: 'OIDC authentication is not enabled.' });
+    return res.status(404).json({ error: 'Single sign-on is off on this server' });
   }
 
   const { code, verifier } = req.body || {};
@@ -375,15 +375,15 @@ router.post('/oidc/exchange', authLimiter, route('Login failed', async (req, res
     res.clearCookie(oidc.WEB_BINDING_COOKIE, { path: oidc.WEB_BINDING_PATH });
   }
   if (!userId) {
-    return res.status(400).json({ error: 'This sign-in link is invalid or has expired. Please try again.' });
+    return res.status(400).json({ error: 'That login expired. Start again.' });
   }
 
   const user = await db.get(`SELECT * FROM users WHERE id = ?`, [userId]);
   if (!user) {
-    return res.status(400).json({ error: 'This sign-in link is invalid or has expired. Please try again.' });
+    return res.status(400).json({ error: 'That login expired. Start again.' });
   }
   const token = await generateSession(user.id);
-  res.json({ message: 'Login successful', token, user: await sessionUser(user) });
+  res.json({ message: 'Logged in', token, user: await sessionUser(user) });
 }));
 
 // The user object the client is handed -- by every sign-in path, GET /me and a
@@ -453,18 +453,18 @@ function valuationSettings(user) {
 // adoption looks the account up by that name.
 const OWNER_USERNAME = 'admin';
 
-router.post('/bootstrap', authLimiter, route('Failed to create the owner account', async (req, res) => {
+router.post('/bootstrap', authLimiter, route("Couldn't create the admin account", async (req, res) => {
   const { password } = req.body;
   if (!password || typeof password !== 'string') {
-    return res.status(400).json({ error: 'A password is required' });
+    return res.status(400).json({ error: 'Enter a password' });
   }
   if (password.length < 8) {
-    return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    return res.status(400).json({ error: 'Passwords need at least 8 characters' });
   }
 
   const row = await db.get(`SELECT COUNT(*) as count FROM users`);
   if (row.count > 0) {
-    return res.status(409).json({ error: 'This instance is already set up. Log in instead.' });
+    return res.status(409).json({ error: 'This server is already set up. Log in instead.' });
   }
   const refusal = setupRefusal(req, req.body.setup_code);
   if (refusal) {
@@ -475,7 +475,7 @@ router.post('/bootstrap', authLimiter, route('Failed to create the owner account
   // Checked again after the hash: two requests racing past the count above
   // would otherwise both create an owner.
   if ((await db.get(`SELECT COUNT(*) as count FROM users`)).count > 0) {
-    return res.status(409).json({ error: 'This instance is already set up. Log in instead.' });
+    return res.status(409).json({ error: 'This server is already set up. Log in instead.' });
   }
   const shareToken = crypto.randomBytes(16).toString('hex');
   const result = await db.run(`
@@ -503,26 +503,26 @@ function isCredential(value) {
 }
 
 // Register a new user
-router.post('/register', authLimiter, route('Failed to register', async (req, res) => {
+router.post('/register', authLimiter, route("Couldn't create the account", async (req, res) => {
   if (!REGISTRATION_ENABLED) {
-    return res.status(403).json({ error: 'Registration is disabled. Ask an administrator for an account.', code: 'registration_disabled' });
+    return res.status(403).json({ error: 'Sign-ups are closed. Ask an admin for an account.', code: 'registration_disabled' });
   }
   const { username, password } = req.body;
   if (!isCredential(username) || !isCredential(password)) {
-    return res.status(400).json({ error: 'Username and password are required' });
+    return res.status(400).json({ error: 'Enter a username and password' });
   }
 
   const cleanUsername = username.trim().toLowerCase();
   if (cleanUsername.length < 3) {
-    return res.status(400).json({ error: 'Username must be at least 3 characters' });
+    return res.status(400).json({ error: 'Usernames need at least 3 characters' });
   }
   if (password.length < 8) {
-    return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    return res.status(400).json({ error: 'Passwords need at least 8 characters' });
   }
 
   const existingUser = await db.get(`SELECT id FROM users WHERE username = ?`, [cleanUsername]);
   if (existingUser) {
-    return res.status(400).json({ error: 'Username is already taken', code: 'username_taken' });
+    return res.status(400).json({ error: 'That username is taken', code: 'username_taken' });
   }
 
   const passwordHash = await hashPassword(password);
@@ -539,7 +539,7 @@ router.post('/register', authLimiter, route('Failed to register', async (req, re
   const token = await generateSession(result.lastID);
 
   res.status(201).json({
-    message: 'Registration successful',
+    message: 'Account created',
     token,
     user: await sessionUser({ id: result.lastID, username: cleanUsername, role: 'member', share_token: shareToken, share_enabled: 0, share_locations: 0 })
   });
@@ -549,7 +549,7 @@ router.post('/register', authLimiter, route('Failed to register', async (req, re
 router.post('/login', loginLimiter, route('Login failed', async (req, res) => {
   const { username, password } = req.body;
   if (!isCredential(username) || !isCredential(password)) {
-    return res.status(400).json({ error: 'Username and password are required' });
+    return res.status(400).json({ error: 'Enter a username and password' });
   }
 
   const cleanUsername = username.trim().toLowerCase();
@@ -559,26 +559,26 @@ router.post('/login', loginLimiter, route('Login failed', async (req, res) => {
   // this takes does not say which usernames are taken.
   const valid = await checkPassword(password, user ? user.password_hash : null);
   if (!user || !valid) {
-    return res.status(401).json({ error: 'Invalid username or password', code: 'invalid_credentials' });
+    return res.status(401).json({ error: 'Wrong username or password', code: 'invalid_credentials' });
   }
 
   const token = await generateSession(user.id);
 
   res.json({
-    message: 'Login successful',
+    message: 'Logged in',
     token,
     user: await sessionUser(user)
   });
 }));
 
 // Logout user
-router.post('/logout', authenticateToken, route('Logout failed', async (req, res) => {
+router.post('/logout', authenticateToken, route("Couldn't log out", async (req, res) => {
   // The session this request came in on. Stored hashed, so it is the hash the
   // middleware already computed that names the row.
   if (req.sessionTokenHash) {
     await db.run(`DELETE FROM sessions WHERE token = ?`, [req.sessionTokenHash]);
   }
-  res.json({ message: 'Logged out successfully' });
+  res.json({ message: 'Logged out' });
 }));
 
 // Get current user profile. The same secret-free shape as a sign-in (sessionUser):
@@ -587,7 +587,7 @@ router.post('/logout', authenticateToken, route('Logout failed', async (req, res
 //
 // trades_enabled is read here: the authentication gate (middleware/auth.js) does
 // not carry it on req.user.
-router.get('/me', authenticateToken, route('Failed to load your profile', async (req, res) => {
+router.get('/me', authenticateToken, route("Couldn't load your profile", async (req, res) => {
   const row = await db.get(`SELECT trades_enabled FROM users WHERE id = ?`, [req.user.id]);
   const user = { ...req.user, trades_enabled: row ? row.trades_enabled : 0 };
   res.json({ user: { id: req.user.id, ...(await sessionUser(user)), oidc_sub: req.user.oidc_sub } });
@@ -600,7 +600,7 @@ router.get('/me', authenticateToken, route('Failed to load your profile', async 
 router.get('/api-key', authenticateToken, (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.status(410).json({
-    error: 'An API key is shown only once, when it is created. Replace the key to get a new one.',
+    error: 'API keys are only shown once. Replace this one to get a new key.',
     code: 'api_key_shown_once'
   });
 });
@@ -609,14 +609,14 @@ router.get('/api-key', authenticateToken, (req, res) => {
 // tracker needs a credential that outlives a login session. The response is the
 // only time the key is ever shown: only its hash is kept. Losing it means
 // replacing it, which read-only is what keeps cheap.
-router.post('/api-key', authenticateToken, route('Failed to create API key', async (req, res) => {
+router.post('/api-key', authenticateToken, route("Couldn't create API key", async (req, res) => {
   const key = `bnd_${crypto.randomBytes(24).toString('hex')}`;
   await db.run(`UPDATE users SET api_key = ? WHERE id = ?`, [hashApiKey(key), req.user.id]);
   res.set('Cache-Control', 'no-store');
   res.json({ api_key: key });
 }));
 
-router.delete('/api-key', authenticateToken, route('Failed to revoke API key', async (req, res) => {
+router.delete('/api-key', authenticateToken, route("Couldn't delete the API key", async (req, res) => {
   await db.run(`UPDATE users SET api_key = NULL WHERE id = ?`, [req.user.id]);
   res.json({ message: 'API key revoked' });
 }));
@@ -631,7 +631,7 @@ const PROVIDER_KEY_UPDATES = {
 
 // Update settings (password, sharing). passwordLimiter counts the wrong current
 // passwords a password change is sent with, per account.
-router.put('/settings', authenticateToken, passwordLimiter, route('Failed to update settings', async (req, res) => {
+router.put('/settings', authenticateToken, passwordLimiter, route("Couldn't save the settings", async (req, res) => {
   const { current_password, password, share_enabled, share_locations, trades_enabled, regenerate_share_token,
     value_by_condition, default_price_paid } = req.body;
 
@@ -687,7 +687,7 @@ router.put('/settings', authenticateToken, passwordLimiter, route('Failed to upd
     const value = req.body[field];
     if (value === undefined) continue;
     if (value !== null && typeof value !== 'string') {
-      return res.status(400).json({ error: 'API keys must be text.' });
+      return res.status(400).json({ error: 'API keys must be text' });
     }
     keyUpdates.push([sql, (value || '').trim()]);
   }
@@ -700,7 +700,7 @@ router.put('/settings', authenticateToken, passwordLimiter, route('Failed to upd
 
   if (password !== undefined) {
     if (typeof password !== 'string' || password.length < 8) {
-      return res.status(400).json({ error: 'Password must be at least 8 characters' });
+      return res.status(400).json({ error: 'Passwords need at least 8 characters' });
     }
     const currentUser = await db.get(`SELECT password_hash FROM users WHERE id = ?`, [req.user.id]);
     // 400, never 401: a 401 here read as "your session has expired", and the app
@@ -708,7 +708,7 @@ router.put('/settings', authenticateToken, passwordLimiter, route('Failed to upd
     if (typeof current_password !== 'string' || !current_password
       || !(await checkPassword(current_password, currentUser.password_hash))) {
       res.locals.wrongPassword = true;   // what passwordLimiter counts
-      return res.status(400).json({ error: 'Current password is incorrect', code: 'wrong_password' });
+      return res.status(400).json({ error: "That's not your current password", code: 'wrong_password' });
     }
     const newHash = await hashPassword(password);
     await db.run(`UPDATE users SET password_hash = ? WHERE id = ?`, [newHash, req.user.id]);
@@ -773,7 +773,7 @@ router.put('/settings', authenticateToken, passwordLimiter, route('Failed to upd
   // which is what the app saves in place of the one it had.
   const updatedUser = await db.get(`SELECT id, username, role, share_token, share_enabled, share_locations, tcg_api_key, psa_api_token, graded_price_api_key, pokeinvest_api_key, graded_price_provider, api_key, nav_tabs, ui_prefs, trades_enabled, value_by_condition, condition_factors, default_price_paid FROM users WHERE id = ?`, [req.user.id]);
   res.json({
-    message: 'Settings updated successfully',
+    message: 'Settings saved',
     user: await sessionUser(updatedUser)
   });
 }));

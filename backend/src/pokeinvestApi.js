@@ -106,7 +106,7 @@ function pickGraded(card, grader, grade, cardName) {
   const onRecord = sameGrader.length
     ? ` ${grader} grades with sales: ${sameGrader.join(', ')}.`
     : (graders.length ? ` Graders with sales: ${graders.join(', ')}.` : '');
-  throw new GradedPriceError(404, `No ${grader} ${grade} sales on record at PokeInvest for ${cardName}.${onRecord} Enter the value by hand.`);
+  throw new GradedPriceError(404, `PokeInvest has no ${grader} ${grade} sales for ${cardName}.${onRecord} Enter the value by hand.`);
 }
 
 // An ungraded copy, at its own condition: the value set on a copy is used as it
@@ -128,7 +128,7 @@ function pickUngraded(card, condition, cardName) {
   }
   const have = Object.keys(CONDITION_KEYS).filter(c => medianOf(byCondition[CONDITION_KEYS[c]]) != null);
   throw new GradedPriceError(404,
-    `No ${condition} sales on record at PokeInvest for ${cardName}.` +
+    `PokeInvest has no ${condition} sales for ${cardName}.` +
     (have.length ? ` Conditions with sales: ${have.join(', ')}.` : '') +
     ' Enter the value by hand.');
 }
@@ -153,17 +153,17 @@ function providerError(err, tcgPlayerId) {
   // is missing, unknown OR used up for the month, so its own words come along
   // when it gives any: they are what tells those apart.
   if (status === 401 || status === 403) {
-    return new GradedPriceError(403, `PokeInvest refused the API key${detail ? ` (${detail})` : ''}. Check it in Settings.`);
+    return new GradedPriceError(403, `PokeInvest didn't accept your key${detail ? ` (${detail})` : ''}. Check it in Settings.`);
   }
   if (status === 429) {
     return new GradedPriceError(429,
-      `This PokeInvest key has used its calls for the month${detail ? ` (${detail})` : ''}. Enter the value by hand, or fetch it again next month.`);
+      `You've used up PokeInvest's lookups for this month${detail ? ` (${detail})` : ''}. Try again next month, or enter the value by hand.`);
   }
   if (status === 404) {
-    return new GradedPriceError(404, `PokeInvest has no record of this card (TCGplayer product ${tcgPlayerId}). Enter the value by hand.`);
+    return new GradedPriceError(404, `PokeInvest doesn't know this card (TCGplayer ${tcgPlayerId}). Enter the value by hand.`);
   }
-  if (detail) return new GradedPriceError(status >= 500 ? 502 : 400, `PokeInvest lookup failed: ${detail}`);
-  return new GradedPriceError(502, `PokeInvest lookup failed: ${err.message}`);
+  if (detail) return new GradedPriceError(status >= 500 ? 502 : 400, `PokeInvest couldn't answer: ${detail}`);
+  return new GradedPriceError(502, `Can't reach PokeInvest: ${err.message}`);
 }
 
 // A TCGplayer product id as a path segment: digits, no leading zeros. Null for
@@ -185,29 +185,29 @@ function productId(value) {
 // question.
 async function fetchPokeInvestPrice({ game, name, grader, grade, condition, tcgPlayerId, apiKey, currency }) {
   if (game && !require('./utils/games').hasFeature(game, 'gradedPrices')) {
-    throw new GradedPriceError(400, 'PokeInvest prices Pokémon cards only. Enter the value by hand for this card.');
+    throw new GradedPriceError(400, 'PokeInvest only covers Pokémon. Enter the value by hand.');
   }
   const graded = !!grader && grader !== 'Raw';
   const gradeNumber = Number(grade);
   if (graded) {
     if (!GRADERS.includes(grader)) {
-      throw new GradedPriceError(400, `PokeInvest does not price ${grader} slabs. Enter the value by hand.`);
+      throw new GradedPriceError(400, `PokeInvest doesn't cover ${grader} slabs. Enter the value by hand.`);
     }
     if (!(gradeNumber > 0)) {
-      throw new GradedPriceError(400, 'This copy needs a grader and a numeric grade before a graded price can be looked up.');
+      throw new GradedPriceError(400, 'Set the grader and grade first');
     }
   }
   const ungradedCondition = condition || 'Near Mint';
   if (!graded && !CONDITION_KEYS[ungradedCondition]) {
     throw new GradedPriceError(400,
-      `PokeInvest prices ungraded copies in Near Mint, Lightly Played, Moderately Played or Heavily Played condition, not ${ungradedCondition}. Enter the value by hand.`);
+      `PokeInvest has no prices for ${ungradedCondition} copies. Enter the value by hand.`);
   }
   if (!apiKey) {
-    throw new GradedPriceError(400, 'No PokeInvest API key configured. Add one in Settings, or enter the value by hand.');
+    throw new GradedPriceError(400, 'Add a PokeInvest key in Settings, or enter the value by hand');
   }
   const id = productId(tcgPlayerId);
   if (!id) {
-    throw new GradedPriceError(400, 'PokeInvest looks cards up by their TCGplayer product id, and this card has none. Enter the value by hand.');
+    throw new GradedPriceError(400, "PokeInvest can't look this card up because it isn't on TCGplayer. Enter the value by hand.");
   }
 
   let card;
@@ -217,7 +217,7 @@ async function fetchPokeInvestPrice({ game, name, grader, grade, condition, tcgP
     throw providerError(err, id);
   }
   if (!card || typeof card !== 'object' || Array.isArray(card) || !('graded' in card || 'ungraded' in card)) {
-    throw new GradedPriceError(502, 'PokeInvest sent an answer Bindarr could not read. Enter the value by hand, or try again later.');
+    throw new GradedPriceError(502, "Couldn't read PokeInvest's answer. Try again later, or enter the value by hand.");
   }
   // A bare number is also how PokeInvest writes its own card ids (the number in a
   // card page's URL), and nothing says which of the two it read ours as. The
@@ -227,7 +227,7 @@ async function fetchPokeInvestPrice({ game, name, grader, grade, condition, tcgP
   const answered = card.tcgplayer_id == null ? '' : String(card.tcgplayer_id).trim();
   if (answered && answered !== id && Number(answered) !== Number(id)) {
     throw new GradedPriceError(404,
-      `PokeInvest answered TCGplayer product ${id} with a different card${theirName ? ` (${theirName})` : ''}. Enter the value by hand.`);
+      `PokeInvest answered with a different card${theirName ? ` (${theirName})` : ''}. Enter the value by hand.`);
   }
 
   const cardName = theirName || name || `TCGplayer product ${id}`;

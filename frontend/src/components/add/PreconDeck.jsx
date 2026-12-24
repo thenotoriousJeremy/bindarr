@@ -3,6 +3,7 @@ import CardImage from '../CardImage';
 import { failureText } from '../../utils/apiError';
 import { takesGame } from '../../utils/games';
 import { useT } from '../../utils/i18n';
+import { formatCount } from '../../utils/translate';
 import { useApi } from '../../utils/useApi';
 import { useFx } from '../../utils/useFx';
 
@@ -24,13 +25,13 @@ export default function PreconDeck({ file, active = true, busy, disabled, refuse
   const [boxId, setBoxId] = useState('');
   const [name, setName] = useState(null);
 
-  if (error) return <p className="add-hint" role="alert">{failureText(t, error, 'precon.errDeck')} <button type="button" className="finder-link" onClick={refetch}>{t('finder.retry')}</button></p>;
+  if (error) return <p className="add-hint" role="alert">{failureText(t, error, 'precon.errDeck')} <button type="button" className="finder-link" onClick={refetch}>{t('common.retry')}</button></p>;
   if (!deck) return <p className="add-hint add-waiting" role="status"><span className="spinner finder-spinner" /> {t('common.loading')}</p>;
 
   const boxes = (Array.isArray(locations) ? locations : []).filter(l => takesGame(l, 'mtg'));
   const facts = [
     ...(deck.kinds ? ['creatures', 'spells', 'lands'].filter(k => deck.kinds[k] > 0).map(k => [t(`precon.${k}`), deck.kinds[k]]) : []),
-    ...(value?.have > 0 ? [[t('precon.have'), t('precon.haveCount', { count: value.have })]] : []),
+    ...(value?.have > 0 ? [[t('precon.have'), formatCount(value.have)]] : []),
   ];
   const submit = (e) => {
     e.preventDefault();
@@ -49,9 +50,9 @@ export default function PreconDeck({ file, active = true, busy, disabled, refuse
         {deck.cover && <CardImage card={deck.cover} alt="" />}
         <div>
           <h3>{deck.name}</h3>
-          <p>{[deck.set_name || deck.code, deck.releaseDate?.slice(0, 4)].filter(Boolean).join(', ')}</p>
+          <p>{[deck.set_name || deck.code, deck.releaseDate?.slice(0, 4)].filter(Boolean).join(' · ')}</p>
           <p>
-            {[deck.type, t('precon.cardCount', { count: deck.copies })].filter(Boolean).join(', ')}
+            {[deck.type, t('cards.nCards', { count: deck.copies })].filter(Boolean).join(' · ')}
             {value?.worth ? <><br /><b>{t('precon.worth', { amount: show(value.worth, value.currency).text })}</b></> : null}
             {value?.worth && value.unpriced > 0 ? <small> {t('precon.unpriced', { count: value.unpriced })}</small> : null}
           </p>
@@ -66,7 +67,7 @@ export default function PreconDeck({ file, active = true, busy, disabled, refuse
             <h4>{t(`precon.board.${b}`)}</h4>
             <ul>
               {deck.boards[b].map((c, i) => (
-                <li key={i}><span>{c.count}</span> <span>{c.name}{(c.isFoil || c.isEtched) && <small> {t('precon.foil')}</small>}</span> <small>{c.setCode} {c.number}</small></li>
+                <li key={i}><span>{c.count}</span> <span>{c.name}{(c.isFoil || c.isEtched) && <small> {t('printing.foil')}</small>}</span> <small>{c.setCode} {c.number}</small></li>
               ))}
             </ul>
           </div>
@@ -80,21 +81,21 @@ export default function PreconDeck({ file, active = true, busy, disabled, refuse
       </div>
       {cards && !box && (
         <label className="add-field">
-          <span>{t('importer.where')}</span>
+          <span>{t('add.where')}</span>
           <select className="select-control" value={boxId} onChange={(e) => setBoxId(e.target.value)} disabled={busy}>
-            <option value="">{t('finder.place.none')}</option>
+            <option value="">{t('cards.unsorted')}</option>
             {boxes.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
         </label>
       )}
       {(asDeck || (cards && box)) && (
         <label className="add-field">
-          <span>{t('precon.itsName')}</span>
+          <span>{t('common.name')}</span>
           <input type="text" className="input-control" value={name ?? deck.name} maxLength={100} onChange={(e) => setName(e.target.value)} disabled={busy} />
         </label>
       )}
       <button type="submit" className="btn btn-primary" disabled={busy || disabled || !(cards || asDeck)}>
-        {busy && <span className="spinner finder-spinner" />} {t(busy ? 'precon.importing' : 'precon.add')}
+        {busy && <span className="spinner finder-spinner" />} {t(busy ? 'search.adding' : 'precon.add')}
       </button>
       {refused && <p className="import-problem" role="alert">{refused.text}</p>}
     </form>

@@ -23,7 +23,7 @@ router.get('/status', async (req, res) => {
   try {
     res.json(await migration.status());
   } catch (error) {
-    sendError(res, error, 'Could not read the migration status');
+    sendError(res, error, "Couldn't load the migration");
   }
 });
 
@@ -33,7 +33,7 @@ router.get('/preview', async (req, res) => {
   try {
     res.json(await migration.preview());
   } catch (error) {
-    sendError(res, error, 'Could not build the migration preview');
+    sendError(res, error, "Couldn't check your cards");
   }
 });
 
@@ -50,7 +50,7 @@ router.post('/apply', async (req, res) => {
   } catch (error) {
     // Every failure that reaches here happened before the commit: the backup, or
     // the transaction, which has rolled back.
-    sendError(res, error, 'The migration failed and was rolled back; nothing was changed.');
+    sendError(res, error, "Couldn't migrate. Nothing was changed.");
   }
 });
 
@@ -65,7 +65,7 @@ router.post('/revert', async (req, res) => {
     res.json(await migration.revert(runId));
     require('../utils/backgroundWork').start('scan catalog provider', () => require('../catalogReleases').applyProvider()).catch(() => {});
   } catch (error) {
-    sendError(res, error, 'The undo failed and was rolled back; nothing was changed.');
+    sendError(res, error, "Couldn't undo the migration. Nothing was changed.");
   }
 });
 

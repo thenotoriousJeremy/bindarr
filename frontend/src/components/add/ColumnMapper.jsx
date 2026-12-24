@@ -46,7 +46,7 @@ export default function ColumnMapper({ headers = [], samples = [], columns, game
       <div className="import-foot">
         <p>{!ready && t('importer.mapNeeded')}</p>
         <button type="button" className="btn btn-secondary" onClick={onCancel}>{t('common.cancel')}</button>
-        <button type="submit" className="btn btn-primary" disabled={!ready}>{t('importer.readThisWay')}</button>
+        <button type="submit" className="btn btn-primary" disabled={!ready}>{t('importer.readList')}</button>
       </div>
     </form>
   );

@@ -61,7 +61,7 @@ export default function TagPicker({ tags, value, onChange, onCreate, label, show
           <input className="input-control" value={name} onChange={(e) => setName(e.target.value)} maxLength={40}
             placeholder={t('tags.newPlaceholder')} aria-label={t('tags.newPlaceholder')} style={{ fontSize: '0.78rem', padding: '0.3rem 0.5rem', flex: 1 }} />
           <button type="submit" className="btn btn-secondary" disabled={busy || !name.trim()} style={{ fontSize: '0.75rem', padding: '0.3rem 0.6rem', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-            <Plus size={12} /> {t('tags.add')}
+            <Plus size={12} /> {t('common.add')}
           </button>
         </form>
       )}

@@ -45,9 +45,9 @@ function Shelf({ row, rows, section, cards, cardsOf, slot, onSeek, onOpen, stora
     <section className="glass-panel box-shelf">
       <header>
         <h3>{section?.label ? t('places.inRow', { name: section.label, row: row.display_label }) : row.display_label}</h3>
-        <span>{t('places.cards', { count: section?.count || 0 })}{section && `. ${sortText(t, location)}`}</span>
-        <button type="button" className="finder-chip" disabled={!back} onClick={() => onSeek(...back)} aria-label={t('compartment.prevCard')}><ArrowLeft size={16} aria-hidden="true" /></button>
-        <button type="button" className="finder-chip" disabled={!on} onClick={() => onSeek(...on)} aria-label={t('compartment.nextCard')}><ArrowRight size={16} aria-hidden="true" /></button>
+        <span>{t('cards.nCards', { count: section?.count || 0 })}{section && ` · ${sortText(t, location)}`}</span>
+        <button type="button" className="finder-chip" disabled={!back} onClick={() => onSeek(...back)} aria-label={t('panel.previous')}><ArrowLeft size={16} aria-hidden="true" /></button>
+        <button type="button" className="finder-chip" disabled={!on} onClick={() => onSeek(...on)} aria-label={t('panel.next')}><ArrowRight size={16} aria-hidden="true" /></button>
       </header>
       {!section ? <p className="home-note">{t('compartment.emptyRow')}</p> : (
         <ul style={{ gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))` }}>
@@ -74,7 +74,7 @@ function Shelf({ row, rows, section, cards, cardsOf, slot, onSeek, onOpen, stora
                   {copies > 1 && <span className="shelf-n">×{copies}</span>}
                   <b>{displayName(card)}</b>
                   <span><span>{[card.number && `#${card.number}`, finish].filter(Boolean).join(' ')}</span>{card.price_trend > 0 && <strong>{show(card.price_trend, card.price_currency).text}</strong>}</span>
-                  <small>{out ? t('deck.inPlayShort') : t('places.nth', { n: first + 1 })}</small>
+                  <small>{out ? t('deck.status.out') : t('places.nth', { n: first + 1 })}</small>
                 </button>
               </li>
             );
@@ -102,7 +102,7 @@ export default function BoxViewPanel({
   const width = useElementWidth(ref);
   const row = compartments.find(c => c.id === activeCompartmentId) || compartments[0];
   const cards = (row && cardsByCompartment.get(row.id)) || EMPTY;
-  const sections = useMemo(() => rowSections(cards, selectedLoc.sort_order, setsList), [cards, selectedLoc.sort_order, setsList]);
+  const sections = useMemo(() => rowSections(t, cards, selectedLoc.sort_order, setsList), [t, cards, selectedLoc.sort_order, setsList]);
   if (compartments.length === 0) return <p className="home-note">{t('loc.noCompartments')}</p>;
 
   const cardsOf = (one) => cardsByCompartment.get(one.id) || EMPTY;
@@ -119,7 +119,7 @@ export default function BoxViewPanel({
       containerLocked={!!selectedLoc.locked}
       canRemove={compartments.length > 1}
       onRename={async () => {
-        const newLabel = await askText({ title: t('loc.promptRename', { name: c.display_label }), label: t('loc.renameLabel'), value: c.label || '', optional: true, yes: t('common.save') });
+        const newLabel = await askText({ title: t('loc.promptRename', { name: c.display_label }), label: t('common.name'), value: c.label || '', optional: true, yes: t('common.save') });
         if (newLabel !== null) handleRenameCompartment(c.id, newLabel);
       }}
       onEditRules={openCompartmentRules}

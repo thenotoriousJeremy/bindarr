@@ -2,6 +2,8 @@
 // by, kept apart from the screen so the sort can be tested. A row is a grid tile
 // (one copy, or a stack with `stack` totals from stackCollectionRows).
 
+import { langLabel } from './languages.js';
+
 const CONDITION_RANK = { 'Near Mint': 0, 'Lightly Played': 1, 'Moderately Played': 2, 'Heavily Played': 3, 'Damaged': 4 };
 
 const count = (row) => Number(row.quantity) || 1;
@@ -28,21 +30,21 @@ const numberSort = (v) => {
 // key -> { label (translation key), short (the heading, where shorter), sort(row) -> comparable,
 // align }, in the order they are drawn.
 export const COLUMNS = {
-  card: { label: 'table.name', sort: r => String(r.name || '').toLowerCase() },
-  set: { label: 'table.set', sort: r => String(r.set_name || '').toLowerCase() },
+  card: { label: 'common.name', sort: r => String(r.name || '').toLowerCase() },
+  set: { label: 'panel.set', sort: r => String(r.set_name || '').toLowerCase() },
   number: { label: 'table.number', short: 'table.no', sort: r => numberSort(r.number) },
-  finish: { label: 'table.finish', sort: r => String(r.printing || '') },
+  finish: { label: 'panel.finish', sort: r => String(r.printing || '') },
   condition: { label: 'card.condition', short: 'table.cond', sort: r => CONDITION_RANK[r.condition] ?? 9 },
-  container: { label: 'table.where', sort: r => String(r.location_name || '').toLowerCase() },
-  qty: { label: 'table.quantity', short: 'table.qty', sort: count, align: 'right' },
-  paid: { label: 'table.paid', sort: eachPaid, align: 'right' },
-  value: { label: 'bulkEdit.worth', sort: eachValue, align: 'right' },
+  container: { label: 'nav.storage', sort: r => String(r.location_name || '').toLowerCase() },
+  qty: { label: 'card.quantity', short: 'table.qty', sort: count, align: 'right' },
+  paid: { label: 'panel.paid', sort: eachPaid, align: 'right' },
+  value: { label: 'dash.value', sort: eachValue, align: 'right' },
   gain: { label: 'table.gain', sort: eachGain, align: 'right' },
-  rarity: { label: 'table.rarity', sort: r => String(r.rarity || '').toLowerCase() },
-  language: { label: 'card.language', sort: r => String(r.language || '') },
-  added: { label: 'inspector.dateAdded', sort: r => String(r.added_at || '') },
+  rarity: { label: 'panel.rarity', sort: r => String(r.rarity || '').toLowerCase() },
+  language: { label: 'card.language', sort: r => langLabel(r.language) },
+  added: { label: 'sort.by.added_at', sort: r => String(r.added_at || '') },
   tags: { label: 'tags.title', sort: r => (Array.isArray(r.tag_names) ? r.tag_names.join(',').toLowerCase() : '') },
-  notes: { label: 'table.notes', sort: r => String(r.notes || '').toLowerCase() },
+  notes: { label: 'nav.notes', sort: r => String(r.notes || '').toLowerCase() },
 };
 export const COLUMN_KEYS = Object.keys(COLUMNS);
 export const DEFAULT_COLUMNS = ['card', 'set', 'number', 'finish', 'condition', 'container', 'qty', 'paid', 'value', 'gain'];

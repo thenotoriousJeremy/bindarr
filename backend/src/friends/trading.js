@@ -25,8 +25,8 @@ const { COPIES_MAX, LINES_MAX, OPEN_MAX, apply, cleanSide, itemOf } = require('.
 const PAGE = 50;                 // finished ones; what still waits for somebody is all shown
 const GRADED = /^(PSA|BGS|CGC|SGC|TAG)(?: (.+))?$/;
 
-const gone = () => new Refused('That trade is no longer there.', 404, 'friend_trade_gone');
-const moved = () => new Refused('That trade has changed meanwhile. Look at it again.', 409, 'friend_trade_changed');
+const gone = () => new Refused('That trade is gone', 404, 'friend_trade_gone');
+const moved = () => new Refused('This trade changed while you were looking. Check it again.', 409, 'friend_trade_changed');
 
 const nameOf = (card) => card.printed || card.name;
 
@@ -55,7 +55,7 @@ async function pick(userId, cards) {
       if (n > 0) { taken.set(id, (taken.get(id) || 0) + n); need -= n; }
     }
     if (need > 0) {
-      throw new Refused(`You do not have ${nameOf(card)} as this trade has it, or a checked-out deck holds it.`, 409, 'friend_trade_short', { card: nameOf(card) });
+      throw new Refused(`You don't have that copy of ${nameOf(card)} anymore, or it's in a deck you've taken out`, 409, 'friend_trade_short', { card: nameOf(card) });
     }
   }
   return [...taken].map(([id, quantity]) => ({ type: 'card', id, quantity }));
@@ -83,14 +83,14 @@ const own = async (userId, id) => {
 async function offer(userId, linkId, { give: rawGive, want: rawWant, note, insteadOf = null }) {
   const [give, want] = [cleanSide(rawGive), cleanSide(rawWant)];
   const asked = [rawGive, rawWant].map(side => (Array.isArray(side) ? side.length : 0));
-  if (!give.length && !want.length) throw new Refused('Choose at least one card.', 400, 'friend_trade_empty');
+  if (!give.length && !want.length) throw new Refused('Pick at least one card', 400, 'friend_trade_empty');
   if (asked[0] !== give.length || asked[1] !== want.length) {
-    throw new Refused(`A trade can hold ${LINES_MAX} different cards and ${COPIES_MAX} copies on each side.`, 400, 'friend_trade_big', { lines: LINES_MAX, copies: COPIES_MAX });
+    throw new Refused(`Each side can have up to ${LINES_MAX} different cards and ${COPIES_MAX} copies`, 400, 'friend_trade_big', { lines: LINES_MAX, copies: COPIES_MAX });
   }
   const link = await db.withTransaction(async () => {
     const profile = await profileOn(userId);
     const friend = await ownLink(userId, linkId);
-    if (!friend || friend.status !== 'friends') throw new Refused('That friend is no longer there.', 404, 'friend_gone');
+    if (!friend || friend.status !== 'friends') throw new Refused("You're no longer friends", 404, 'friend_gone');
     await pick(userId, give);
     if (insteadOf) {
       const other = await own(userId, insteadOf);
@@ -98,7 +98,7 @@ async function offer(userId, linkId, { give: rawGive, want: rawWant, note, inste
       await set(profile, friend, other, { state: 'declined' });
     }
     const { n } = await db.get(`SELECT COUNT(*) AS n FROM friend_trades WHERE link_id = ? AND mine = 1 AND state = 'open'`, [friend.id]);
-    if (n >= OPEN_MAX) throw new Refused('Wait for an answer to your other requests first.', 409, 'friend_trade_many');
+    if (n >= OPEN_MAX) throw new Refused('You have too many open offers. Wait for an answer first.', 409, 'friend_trade_many');
     const now = Date.now();
     const { lastID } = await db.run(
       `INSERT INTO friend_trades (user_id, link_id, trade_id, mine, state, at, changed_at, note, give, want) VALUES (?, ?, ?, 1, 'open', ?, ?, ?, ?, ?)`,

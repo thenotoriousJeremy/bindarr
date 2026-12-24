@@ -1,13 +1,13 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useDroppable, useDraggable } from '@dnd-kit/core';
-import { Plus } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import { getPrintingBadgeStyle, getPrintingBadgeLabel, getFoilOverlayClass } from '../utils/cardPrinting';
 import { getCardRarityBorder, getRarityBadgeLabel, getRarityBadgeStyle } from '../utils/cardRarity';
 import { priceText } from '../utils/formatPrice';
 import { getSortCategories, changedCategories } from '../utils/sortCategories';
 import { useFx } from '../utils/useFx';
 import { isBinderType, conditionLabel } from '../utils/cardOptions';
-import { displayName } from '../utils/languages';
+import { displayName, langLabel } from '../utils/languages';
 import { useLongPress } from '../utils/useLongPress';
 import { pageColumns as resolvePageColumns, layoutPockets } from '../utils/binderLayout';
 import CardImage from './CardImage';
@@ -56,6 +56,8 @@ function ActiveDragDropPocket({ dropId, dropData, dragId, dragCard, style, child
       }}
       {...attributes}
       {...listeners}
+      aria-roledescription={undefined}
+      aria-describedby={undefined}
       {...divProps}
     >
       {children}
@@ -114,11 +116,13 @@ export function FocusedCardInfo({ card, slotNumber, moveSelect = null }) {
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
           <div style={{ minWidth: 0 }}>
             <strong style={{ fontSize: '0.85rem' }}>
-              #{slotNumber || 1} | {isEmpty ? t('compartment.emptySlot') : isDivider ? (card.label || t('compartment.divider')) : displayName(card)}
+              {slotNumber || 1} · {isEmpty ? t('places.empty') : isDivider ? (card.label || t('sort.divider')) : displayName(card)}
             </strong>
-            <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
-              {isEmpty ? t('compartment.emptySlotHint') : isDivider ? t('compartment.dividerHint') : `${card.set_name || ''} ${card.number ? `• #${card.number}` : ''}`}
-            </div>
+            {!isEmpty && !isDivider && (
+              <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                {[card.set_name, card.number && `#${card.number}`].filter(Boolean).join(' · ')}
+              </div>
+            )}
           </div>
           {moveSelect}
         </div>
@@ -135,13 +139,13 @@ export function FocusedCardInfo({ card, slotNumber, moveSelect = null }) {
                 {getPrintingBadgeLabel(card.printing, t)}
               </span>
             )}
-            {card.printing === 'Normal' && <span style={infoChipStyle}>{t('compartment.printingNormal')}</span>}
-            {card.supertype && <span style={{ ...infoChipStyle, color: 'var(--text-strong)' }} title={t('compartment.supertype')}>{card.supertype}</span>}
+            {card.printing === 'Normal' && <span style={infoChipStyle}>{t('printing.normal')}</span>}
+            {card.supertype && <span style={{ ...infoChipStyle, color: 'var(--text-strong)' }} title={t('filter.field.supertype')}>{card.supertype}</span>}
             {(card.types || []).length > 0 && <span style={infoChipStyle} title={t('compartment.types')}>{card.types.join(' / ')}</span>}
             {(card.subtypes || []).length > 0 && <span style={infoChipStyle} title={t('compartment.subtypes')}>{card.subtypes.join(' / ')}</span>}
             {card.condition && <span style={infoChipStyle}>{conditionLabel(t, card.condition)}</span>}
-            {card.language && card.language !== 'English' && <span style={infoChipStyle}>{card.language}</span>}
-            {card.quantity > 1 && <span style={{ ...infoChipStyle, color: 'var(--text-strong)' }}>x{card.quantity}</span>}
+            {card.language && card.language !== 'English' && <span style={infoChipStyle}>{langLabel(card.language)}</span>}
+            {card.quantity > 1 && <span style={{ ...infoChipStyle, color: 'var(--text-strong)' }}>&times;{card.quantity}</span>}
             {card.price_trend > 0 && (
               <span style={{ ...infoChipStyle, color: 'var(--accent-yellow)', marginLeft: 'auto' }}>
                 {t('compartment.value', { price: show(card.price_trend, card.price_currency).text })}
@@ -257,7 +261,7 @@ export default function CompartmentView({
   // out, or every copy in play.
   const outLabel = (card) => (pullMode ? t('compartment.pulled')
     : card.checked_out_qty < card.quantity ? t('compartment.partlyOut', { out: card.checked_out_qty, total: card.quantity })
-      : t('deck.inPlayShort'));
+      : t('deck.status.out'));
 
   // Long-press arms selection (shared gesture, mirrors CopyList). Coexists
   // with the swipe/coverflow touch handlers because a >10px move cancels it. A
@@ -494,7 +498,7 @@ export default function CompartmentView({
             let lastCats = [];
             return pockets.map((card, i) => {
               const pos = i + 1;
-              const cats = getSortCategories(card, sortOrder, setsList);
+              const cats = getSortCategories(t, card, sortOrder, setsList);
               const newDividers = changedCategories(cats, lastCats);
               if (cats.length > 0) lastCats = cats;
 
@@ -557,10 +561,10 @@ export default function CompartmentView({
                     </div>
                   )}
                   {selectMode && (
-                    <div style={{ position: 'absolute', top: '3px', left: '3px', zIndex: 25, width: '18px', height: '18px', borderRadius: '50%', background: isSelected(card.entry_id) ? 'var(--accent-blue)' : 'rgba(0,0,0,0.6)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-strong)', fontSize: '0.65rem', fontWeight: 900 }}>{isSelected(card.entry_id) ? '✓' : ''}</div>
+                    <div style={{ position: 'absolute', top: '3px', left: '3px', zIndex: 25, width: '18px', height: '18px', borderRadius: '50%', background: isSelected(card.entry_id) ? 'var(--accent-blue)' : 'rgba(0,0,0,0.6)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-strong)', }}>{isSelected(card.entry_id) && <Check size={12} strokeWidth={4} aria-hidden="true" />}</div>
                   )}
                   {newDividers.length > 0 && (
-                    <div style={{ position: 'absolute', top: 0, left: 0, transform: 'translateY(-100%)', display: 'flex', flexDirection: 'column', gap: '2px', paddingBottom: '2px', zIndex: 20 }}>
+                    <div style={{ position: 'absolute', top: 0, left: 0, right: 0, transform: 'translateY(-100%)', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px', paddingBottom: '2px', zIndex: 20, pointerEvents: 'none' }}>
                       {newDividers.map((div, dIdx) => (
                         <div key={dIdx} className="set-divider-label" title={div.label} style={{ position: 'relative', top: 'auto', left: 'auto', backgroundColor: div.color }}>{div.label}</div>
                       ))}
@@ -568,7 +572,7 @@ export default function CompartmentView({
                   )}
 
                   {isTarget && (
-                    <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'var(--accent-green)', color: 'var(--on-green)', width: '30px', height: '30px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '1rem', boxShadow: '0 4px 10px rgba(0,0,0,0.5)' }}>✓</div>
+                    <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'var(--accent-green)', color: 'var(--on-green)', width: '30px', height: '30px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px rgba(0,0,0,0.5)' }}><Check size={18} strokeWidth={3} aria-hidden="true" /></div>
                   )}
                 </DroppablePocket>
               ) : (
@@ -588,9 +592,6 @@ export default function CompartmentView({
                     ? <BinderArtPiece src={artPockets.get(i).src} style={artPockets.get(i).style} />
                     : keptPockets?.get(i) && !placementMode ? <KeptPocket {...keptPockets.get(i)} onOpen={onKeptCard} />
                       : <span className="slot-number">{pos}</span>}
-                  {isTarget && (
-                    <div style={{ color: 'var(--accent-green)', fontWeight: 'bold', fontSize: '0.8rem', marginTop: '0.5rem' }}>{t('compartment.pull')}</div>
-                  )}
                   {placementMode && pickedEntryId && !isTarget && (
                     <div style={{ color: 'var(--accent-blue)', fontWeight: 'bold', fontSize: '0.7rem', marginTop: '0.4rem' }}>{t('compartment.place')}</div>
                   )}
@@ -611,7 +612,7 @@ export default function CompartmentView({
               onChange={(e) => { if (e.target.value) onMoveCard(activeCard.entry_id, parseInt(e.target.value, 10)); }}
               style={{ fontSize: '0.65rem', padding: '0.15rem 0.3rem', width: '110px', flexShrink: 0 }}
             >
-              <option value="">{t('compartment.moveTo')}</option>
+              <option value="">{t('pick.put')}</option>
               {moveTargets.filter(t => t.id !== compartment.id).map(t => (
                 <option key={t.id} value={t.id}>{t.display_label}</option>
               ))}
@@ -644,7 +645,7 @@ export default function CompartmentView({
     for (let i = 0; i <= renderLimit; i++) {
       const card = filledCardsBox[i];
       if (card) {
-        const cats = getSortCategories(card, sortOrder, setsList);
+        const cats = getSortCategories(t, card, sortOrder, setsList);
         const newDividers = changedCategories(cats, currentCats);
         newDividers.forEach(div => {
           renderedCards.push({
@@ -742,7 +743,7 @@ export default function CompartmentView({
               className="box-coverflow-nav left"
               disabled={activeCardIndex <= 0}
               onClick={() => setCoverflowActiveIndex(prev => Math.max(0, prev - 1))}
-              aria-label={t('compartment.prevCard')}
+              aria-label={t('panel.previous')}
             >
               &larr;
             </button>
@@ -788,10 +789,7 @@ export default function CompartmentView({
                       }}
                     >
                       <div style={{ width: '100%', height: '100%', background: 'rgba(0,0,0,0.3)', border: '2px dashed rgba(255,255,255,0.1)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', borderRadius: '5px' }}>
-                        <span style={{ color: 'rgba(255,255,255,0.3)', fontSize: '0.8rem', fontWeight: 'bold' }}>Slot {card.__slotNumber}</span>
-                        {isTarget && (
-                          <div style={{ color: 'var(--accent-green)', fontWeight: 'bold', fontSize: '1rem', marginTop: '0.5rem' }}>{t('compartment.pull')}</div>
-                        )}
+                        <span style={{ color: 'rgba(255,255,255,0.3)', fontSize: '0.8rem', fontWeight: 'bold' }}>{card.__slotNumber}</span>
                       </div>
                     </div>
                   );
@@ -851,11 +849,11 @@ export default function CompartmentView({
                       </div>
                     )}
                     {selectMode && (
-                      <div style={{ position: 'absolute', top: '4px', left: '4px', zIndex: 25, width: '20px', height: '20px', borderRadius: '50%', background: isSelected(card.entry_id) ? 'var(--accent-blue)' : 'rgba(0,0,0,0.6)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-strong)', fontSize: '0.7rem', fontWeight: 900 }}>{isSelected(card.entry_id) ? '✓' : ''}</div>
+                      <div style={{ position: 'absolute', top: '4px', left: '4px', zIndex: 25, width: '20px', height: '20px', borderRadius: '50%', background: isSelected(card.entry_id) ? 'var(--accent-blue)' : 'rgba(0,0,0,0.6)', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-strong)', }}>{isSelected(card.entry_id) && <Check size={13} strokeWidth={4} aria-hidden="true" />}</div>
                     )}
                     
                     {isTarget && (
-                      <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'var(--accent-green)', color: 'var(--on-green)', width: '40px', height: '40px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '1.5rem', boxShadow: '0 4px 10px rgba(0,0,0,0.5)' }}>✓</div>
+                      <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'var(--accent-green)', color: 'var(--on-green)', width: '40px', height: '40px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px rgba(0,0,0,0.5)' }}><Check size={24} strokeWidth={3} aria-hidden="true" /></div>
                     )}
                   </div>
                 );
@@ -867,7 +865,7 @@ export default function CompartmentView({
               className="box-coverflow-nav right"
               disabled={activeCardIndex >= renderedCards.length - 1}
               onClick={() => setCoverflowActiveIndex(prev => Math.min(renderedCards.length - 1, prev + 1))}
-              aria-label={t('compartment.nextCard')}
+              aria-label={t('panel.next')}
             >
               &rarr;
             </button>
@@ -885,7 +883,7 @@ export default function CompartmentView({
                 onChange={(e) => { if (e.target.value) onMoveCard(activeCard.entry_id, parseInt(e.target.value, 10)); }}
                 style={{ fontSize: '0.65rem', padding: '0.15rem 0.3rem', width: '110px', flexShrink: 0 }}
               >
-                <option value="">{t('compartment.moveTo')}</option>
+                <option value="">{t('pick.put')}</option>
                 {moveTargets.filter(t => t.id !== compartment.id).map(t => (
                   <option key={t.id} value={t.id}>{t.display_label}</option>
                 ))}

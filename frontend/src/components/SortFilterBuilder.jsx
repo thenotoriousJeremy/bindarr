@@ -2,12 +2,19 @@ import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, us
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, X, Plus } from 'lucide-react';
-import { LANGUAGE_NAMES } from '../utils/languages';
+import { printingLabel } from '../utils/cardOptions';
+import { LANGUAGE_NAMES, langLabel } from '../utils/languages';
 import { useT } from '../utils/i18n';
+
+// A rule's dropdowns, each as wide as what is chosen in it: nothing is cut off on a phone, and
+// a short rule still fits on one line.
+const FITTED = { flex: '1 1 auto', minWidth: 0, maxWidth: '100%', fieldSizing: 'content', padding: '0.2rem' };
+const SNUG = { ...FITTED, flex: '0 1 auto' };
 
 // Sortable item wrapper
 function SortableItem({ id, children }) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id });
+  const { t } = useT();
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition } = useSortable({ id });
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -21,8 +28,8 @@ function SortableItem({ id, children }) {
     border: '1px solid rgba(255, 255, 255, 0.1)'
   };
   return (
-    <div ref={setNodeRef} style={style} {...attributes}>
-      <div {...listeners} style={{ cursor: 'grab', display: 'flex', alignItems: 'center', touchAction: 'none' }}>
+    <div ref={setNodeRef} style={style}>
+      <div ref={setActivatorNodeRef} {...attributes} {...listeners} aria-roledescription={undefined} aria-label={t('page.moveConfirm')} style={{ cursor: 'grab', display: 'flex', alignItems: 'center', touchAction: 'none' }}>
         <GripVertical size={16} color="var(--text-muted)" />
       </div>
       <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -60,6 +67,18 @@ export function SortBuilder({ value, onChange }) {
       const newIndex = items.findIndex((i) => i.id === over.id);
       onChange(arrayMove(items, oldIndex, newIndex));
     }
+  };
+
+  // For a screen reader: how to move a rule, and where it is while it moves.
+  const at = (id) => t('sort.dragAt', { n: items.findIndex(i => i.id === id) + 1, total: items.length });
+  const accessibility = {
+    screenReaderInstructions: { draggable: t('sort.dragHint') },
+    announcements: {
+      onDragStart: ({ active }) => at(active.id),
+      onDragOver: ({ over }) => over && at(over.id),
+      onDragEnd: ({ over }) => over && at(over.id),
+      onDragCancel: ({ active }) => at(active.id),
+    },
   };
 
   const addCriteria = () => {
@@ -100,13 +119,13 @@ export function SortBuilder({ value, onChange }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
       <label style={{ fontSize: '0.75rem', fontWeight: 'bold' }}>{t('sort.title')}</label>
       <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{t('sort.hint')}</span>
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd} accessibility={accessibility}>
         <SortableContext items={items.map(i => i.id)} strategy={verticalListSortingStrategy}>
           {items.map((item, idx) => (
             <SortableItem key={item.id} id={item.id}>
               <select
                 className="select-control"
-                style={{ flex: 1, padding: '0.2rem' }}
+                style={FITTED}
                 value={item.by}
                 onChange={(e) => updateCriteria(item.id, { by: e.target.value })}
               >
@@ -119,7 +138,7 @@ export function SortBuilder({ value, onChange }) {
                 return (
                   <select
                     className="select-control"
-                    style={{ width: '130px', padding: '0.2rem' }}
+                    style={FITTED}
                     value={item.dir}
                     onChange={(e) => updateCriteria(item.id, { dir: e.target.value })}
                   >
@@ -170,6 +189,12 @@ export function SortBuilder({ value, onChange }) {
   );
 }
 
+// What a rule's value is called. Rarities and types are the card's own words.
+const valueLabel = (t, field, value) => {
+  if (field === 'language') return langLabel(value);
+  return field === 'printing' ? printingLabel(t, value) : value;
+};
+
 // Stored field names; labels come from "filter.field.<name>".
 // Language is a per-copy field (like printing), so a container can be reserved for
 // one language — "Japanese only" is the whole point of a JP binder. The filing
@@ -218,12 +243,9 @@ export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', ...(bare ? {} : { borderTop: '1px solid var(--border-glass)', paddingTop: '1rem' }) }}>
       {!bare && <label style={{ fontSize: '0.75rem', fontWeight: 'bold' }}>{t('filter.title')}</label>}
-      {!bare && <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{t('filter.hint')}</span>}
 
       {!bare && rules.length === 0 && (
-        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontStyle: 'italic', padding: '0.5rem 0' }}>
-          {t('filter.noRules')}
-        </div>
+        <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('places.anyCard')}</span>
       )}
 
       {rules.map((rule) => {
@@ -244,7 +266,7 @@ export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {
           <div key={rule.id} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap', background: 'var(--surface-2)', padding: '0.4rem', borderRadius: '4px', border: '1px solid var(--border-glass)' }}>
             <select
               className="select-control"
-              style={{ width: '80px', padding: '0.2rem', color: rule.action === 'exclude' ? 'var(--accent-red)' : 'var(--accent-green)' }}
+              style={{ ...SNUG, color: rule.action === 'exclude' ? 'var(--accent-red)' : 'var(--accent-green)' }}
               value={rule.action}
               onChange={(e) => updateRule(rule.id, { action: e.target.value })}
             >
@@ -253,7 +275,7 @@ export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {
             </select>
             <select
               className="select-control"
-              style={{ flex: 1, minWidth: '100px', padding: '0.2rem' }}
+              style={FITTED}
               value={rule.field}
               onChange={(e) => updateRule(rule.id, { field: e.target.value })}
             >
@@ -261,7 +283,7 @@ export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {
             </select>
             <select
               className="select-control"
-              style={{ width: '90px', padding: '0.2rem' }}
+              style={SNUG}
               value={rule.operator}
               onChange={(e) => updateRule(rule.id, { operator: e.target.value })}
             >
@@ -274,12 +296,12 @@ export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {
               options.length > 0 && rule.operator === 'equals' ? (
                 <select
                   className="select-control"
-                  style={{ flex: 1, minWidth: '100px', padding: '0.2rem' }}
+                  style={FITTED}
                   value={rule.value || ''}
                   onChange={(e) => updateRule(rule.id, { value: e.target.value })}
                 >
                   <option value="">{t('filter.selectValue')}</option>
-                  {options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                  {options.map(opt => <option key={opt} value={opt}>{valueLabel(t, rule.field, opt)}</option>)}
                 </select>
               ) : (
                 <>
@@ -304,8 +326,8 @@ export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {
               className="btn btn-secondary"
               style={{ padding: '0.2rem', minWidth: 'auto' }}
               onClick={() => removeRule(rule.id)}
-              aria-label={t('filter.removeRule')}
-              title={t('filter.removeRule')}
+              aria-label={t('sort.removeRule')}
+              title={t('sort.removeRule')}
             >
               <X size={14} />
             </button>
@@ -313,7 +335,7 @@ export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {
         );
       })}
       <button type="button" className="btn btn-secondary" style={{ alignSelf: 'flex-start', padding: '0.3rem 0.6rem', fontSize: '0.7rem' }} onClick={addRule}>
-        <Plus size={14} style={{ marginRight: '4px' }} /> {t('filter.addRule')}
+        <Plus size={14} style={{ marginRight: '4px' }} /> {t('sort.addRule')}
       </button>
     </div>
   );

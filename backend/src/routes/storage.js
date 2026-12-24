@@ -131,7 +131,7 @@ async function resolveCompartmentInsertPosition(locationId, beforeId = null, aft
 }
 
 // 1. Get Storage Locations with Compartment Summaries
-router.get('/locations', route('Failed to retrieve locations', async (req, res) => {
+router.get('/locations', route("Couldn't load your binders and boxes", async (req, res) => {
   // Subqueries, not a joined SUM: joining compartments to collection fans each
   // compartment row out once per card, which inflated total_capacity by the
   // card count. Correlated aggregates keep each sum independent.
@@ -189,13 +189,13 @@ async function looseEntries(req) {
 }
 
 // 1b. Where the cards that are in no container go, across all of them (utils/putAway).
-router.post('/locations/put-away', route('Failed to work out where the cards go', async (req, res) => {
+router.post('/locations/put-away', route("Couldn't work out where the cards go", async (req, res) => {
   const { places } = await planPutAway(db, req.user.id, await looseEntries(req));
   res.json({ cards: places, obvious: places.filter(p => p.recommended).length });
 }));
 
 // The same, done: every card with an obvious place is filed there, the rest stay.
-router.post('/locations/put-away/all', route('Failed to put the cards away', async (req, res) => {
+router.post('/locations/put-away/all', route("Couldn't put the cards away", async (req, res) => {
   const result = await db.withTransaction(async () => {
     const { places, plan } = await planPutAway(db, req.user.id, await looseEntries(req));
     const placements = places.filter(p => p.recommended).map(({ entry, recommended }) => ({
@@ -230,7 +230,7 @@ function normalizePageColumns(value) {
   return n;
 }
 
-router.post('/locations', route('Failed to create location', async (req, res) => {
+router.post('/locations', route("Couldn't create it", async (req, res) => {
   const { name, type, sort_order, foil_sorting = 'normals_first', rule_type = 'any', rule_config, compartmentPlan, game = 'any', fixed_slots, page_columns } = req.body;
 
   if (!name || !type) {
@@ -277,7 +277,7 @@ router.post('/locations', route('Failed to create location', async (req, res) =>
   // Every page or row is a row inserted while the transaction below holds the
   // database, so the plan is bounded the way a request body is.
   if (compartmentCount > MAX_COMPARTMENTS) {
-    return res.status(400).json({ error: `A container can have at most ${MAX_COMPARTMENTS} pages or rows` });
+    return res.status(400).json({ error: `It can have up to ${MAX_COMPARTMENTS} pages or rows` });
   }
   // The container and its compartments land together or not at all: a failure
   // between the two INSERTs used to leave a container with no pages, which
@@ -294,20 +294,20 @@ router.post('/locations', route('Failed to create location', async (req, res) =>
     return result.lastID;
   });
   if (!locationId) {
-    return res.status(400).json({ error: 'A location with this name already exists', code: 'location_name_taken' });
+    return res.status(400).json({ error: 'You already have a binder or box with that name', code: 'location_name_taken' });
   }
 
-  res.status(200).json({ message: 'Location created', id: locationId });
+  res.status(200).json({ message: 'Binder or box created', id: locationId });
 }));
 
-router.get('/locations/:id', route('Failed to retrieve location', async (req, res) => {
+router.get('/locations/:id', route("Couldn't load this binder or box", async (req, res) => {
   const { id } = req.params;
   const loc = await db.get(`SELECT * FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-  if (!loc) return res.status(404).json({ error: 'Location not found' });
+  if (!loc) return res.status(404).json({ error: "Couldn't find that binder or box" });
   res.json(loc);
 }));
 
-router.put('/locations/:id', route('Failed to update location', async (req, res) => {
+router.put('/locations/:id', route("Couldn't save it", async (req, res) => {
   const { id } = req.params;
   const { name, type, sort_order, foil_sorting, rule_type, rule_config, game, locked, allow_stacking, fixed_slots, page_columns } = req.body;
   if (type !== undefined && !LOCATION_TYPES.includes(type)) {
@@ -351,12 +351,12 @@ router.put('/locations/:id', route('Failed to update location', async (req, res)
   // none of it happens.
   const outcome = await db.withTransaction(async () => {
     const loc = await db.get(`SELECT id, sort_order, foil_sorting FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-    if (!loc) return { status: 404, body: { error: 'Location not found' } };
+    if (!loc) return { status: 404, body: { error: "Couldn't find that binder or box" } };
 
     if (name) {
       const dup = await db.get(`SELECT id FROM locations WHERE name = ? AND user_id = ? AND id != ?`, [name, req.user.id, id]);
       if (dup) {
-        return { status: 400, body: { error: 'A location with this name already exists', code: 'location_name_taken' } };
+        return { status: 400, body: { error: 'You already have a binder or box with that name', code: 'location_name_taken' } };
       }
     }
 
@@ -416,36 +416,36 @@ router.put('/locations/:id', route('Failed to update location', async (req, res)
       }
       await unfile(refused, req.user.id);
     }
-    return { status: 200, body: { message: 'Location updated', evicted: refused.length } };
+    return { status: 200, body: { message: 'Binder or box saved', evicted: refused.length } };
   });
   res.status(outcome.status).json(outcome.body);
 }));
 
-router.delete('/locations/:id', route('Failed to delete location', async (req, res) => {
+router.delete('/locations/:id', route("Couldn't delete it", async (req, res) => {
   const { id } = req.params;
   const batch = await trashThing('place', id, req.user.id);
-  if (!batch) return res.status(404).json({ error: 'Location not found' });
-  res.json({ message: 'Location deleted successfully (any stored cards moved to Unsorted)', trash_batch: batch });
+  if (!batch) return res.status(404).json({ error: "Couldn't find that binder or box" });
+  res.json({ message: 'Binder or box deleted. Its cards are in Unsorted.', trash_batch: batch });
 }));
 
 // 6b. Manage Compartments
-router.get('/locations/:id/compartments', route('Failed to retrieve compartments', async (req, res) => {
+router.get('/locations/:id/compartments', route("Couldn't load the pages", async (req, res) => {
   const { id } = req.params;
   const loc = await db.get(`SELECT * FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-  if (!loc) return res.status(404).json({ error: 'Location not found' });
+  if (!loc) return res.status(404).json({ error: "Couldn't find that binder or box" });
   const compartments = await loadCompartments(db, id, req.user.id);
   res.json(compartments.map(c => ({ ...c, display_label: compartmentLabel(c, loc.type) })));
 }));
 
 // Cut a container down to its first `count` pages or rows. The rest go to the trash as
 // one batch, and what they held to Unsorted.
-router.post('/locations/:id/shrink', route('Failed to remove those pages', async (req, res) => {
+router.post('/locations/:id/shrink', route("Couldn't remove those pages", async (req, res) => {
   const { id } = req.params;
   const count = Number((req.body || {}).count);
   if (!Number.isInteger(count) || count < 1) return res.status(400).json({ error: 'count must be a positive integer' });
   const outcome = await db.withTransaction(async () => {
     const loc = await db.get(`SELECT id, name FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-    if (!loc) throw new Refusal(404, 'Location not found');
+    if (!loc) throw new Refusal(404, "Couldn't find that binder or box");
     const removed = (await loadCompartmentOrder(loc.id)).slice(count);
     if (!removed.length) return { removed: 0, moved: 0, trash_batch: null };
     const { n } = await db.get(
@@ -457,11 +457,11 @@ router.post('/locations/:id/shrink', route('Failed to remove those pages', async
   res.json(outcome);
 }));
 
-router.post('/locations/:id/compartments', route('Failed to add compartment', async (req, res) => {
+router.post('/locations/:id/compartments', route("Couldn't add the page or row", async (req, res) => {
   const { id } = req.params;
   const { before_id, after_id, idx, capacity } = req.body || {};
   const loc = await db.get(`SELECT id, type FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-  if (!loc) return res.status(404).json({ error: 'Location not found' });
+  if (!loc) return res.status(404).json({ error: "Couldn't find that binder or box" });
 
   // The order is read inside the transaction it is rewritten in: read before it,
   // two pages added at once could each renumber the pages from an order that no
@@ -481,7 +481,7 @@ router.post('/locations/:id/compartments', route('Failed to add compartment', as
   res.status(201).json({ ...created, display_label: compartmentLabel(created, loc.type) });
 }));
 
-router.patch('/compartments/:id/reorder', route('Failed to reorder compartment', async (req, res) => {
+router.patch('/compartments/:id/reorder', route("Couldn't move the page or row", async (req, res) => {
   const { id } = req.params;
   const { location_id, idx, before_id, after_id } = req.body || {};
   const current = await db.get(`
@@ -490,16 +490,16 @@ router.patch('/compartments/:id/reorder', route('Failed to reorder compartment',
     JOIN locations l ON l.id = cp.location_id
     WHERE cp.id = ? AND l.user_id = ?
   `, [id, req.user.id]);
-  if (!current) return res.status(404).json({ error: 'Compartment not found' });
+  if (!current) return res.status(404).json({ error: "Couldn't find that page or row" });
   if (current.compartment_locked || current.container_locked) {
-    return res.status(400).json({ error: 'This page is locked. Unlock it before moving or reordering.', code: 'page_locked' });
+    return res.status(400).json({ error: 'This page is locked. Unlock it first.', code: 'page_locked' });
   }
 
   const targetLocationId = Number(location_id || current.location_id);
   const targetLocation = await db.get(`SELECT * FROM locations WHERE id = ? AND user_id = ?`, [targetLocationId, req.user.id]);
-  if (!targetLocation) return res.status(404).json({ error: 'Target location not found' });
+  if (!targetLocation) return res.status(404).json({ error: "Couldn't find that binder or box" });
   if (targetLocation.locked) {
-    return res.status(400).json({ error: 'The destination binder is locked. Unlock it before moving a page there.', code: 'binder_locked' });
+    return res.status(400).json({ error: 'That binder is locked. Unlock it first.', code: 'binder_locked' });
   }
 
   if (current.location_id !== targetLocationId) {
@@ -520,9 +520,10 @@ router.patch('/compartments/:id/reorder', route('Failed to reorder compartment',
     }
     if (invalid.length > 0) {
       const preview = invalid.slice(0, 3).map(name => `"${name}"`).join(', ');
-      const suffix = invalid.length > 3 ? ', ...' : '';
+      const suffix = invalid.length > 3 ? '…' : '';
       return res.status(400).json({
-        error: `This page contains cards that do not match the destination binder rules: ${preview}${suffix}. Move those cards first or choose another binder.`
+        error: `That binder doesn't allow some cards on this page: ${preview}${suffix}. Move them first, or pick another binder.`,
+        code: 'page_not_allowed',
       });
     }
   }
@@ -533,13 +534,13 @@ router.patch('/compartments/:id/reorder', route('Failed to reorder compartment',
   let insertAt = destinationOrder.length;
   if (before_id !== null && before_id !== undefined) {
     const beforeId = Number(before_id);
-    if (beforeId === Number(id)) return res.json({ message: 'Compartment already in that position', moved: false });
+    if (beforeId === Number(id)) return res.json({ message: "It's already there", moved: false });
     const found = destinationOrder.findIndex(compartmentId => Number(compartmentId) === beforeId);
     if (found === -1) return res.status(400).json({ error: 'before_id not found in target binder' });
     insertAt = found;
   } else if (after_id !== null && after_id !== undefined) {
     const afterId = Number(after_id);
-    if (afterId === Number(id)) return res.json({ message: 'Compartment already in that position', moved: false });
+    if (afterId === Number(id)) return res.json({ message: "It's already there", moved: false });
     const found = destinationOrder.findIndex(compartmentId => Number(compartmentId) === afterId);
     if (found === -1) return res.status(400).json({ error: 'after_id not found in target binder' });
     insertAt = found + 1;
@@ -571,19 +572,19 @@ router.patch('/compartments/:id/reorder', route('Failed to reorder compartment',
     }
   });
 
-  res.json({ message: 'Compartment reordered successfully', moved: true, location_id: targetLocationId });
+  res.json({ message: 'Page or row moved', moved: true, location_id: targetLocationId });
 }));
 
-router.put('/locations/:id/compartments/:comp_id', route('Failed to update compartment', async (req, res) => {
+router.put('/locations/:id/compartments/:comp_id', route("Couldn't save the page or row", async (req, res) => {
   const { id, comp_id } = req.params;
   const { label, capacity, rule_config, assignedFilters, locked } = req.body;
   const loc = await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-  if (!loc) return res.status(404).json({ error: 'Location not found' });
+  if (!loc) return res.status(404).json({ error: "Couldn't find that binder or box" });
   // The location check alone does not cover comp_id: the assignment rewrite
   // below keys on comp_id only, so a caller pairing their own location with
   // someone else's compartment id would rewrite that compartment's filters.
   const comp = await db.get(`SELECT id FROM compartments WHERE id = ? AND location_id = ?`, [comp_id, id]);
-  if (!comp) return res.status(404).json({ error: 'Compartment not found' });
+  if (!comp) return res.status(404).json({ error: "Couldn't find that page or row" });
 
   let ruleConfigJson;
   if (rule_config !== undefined) {
@@ -611,16 +612,16 @@ router.put('/locations/:id/compartments/:comp_id', route('Failed to update compa
     if (Array.isArray(assignedFilters)) await replaceFilters(comp_id, assignedFilters);
   });
 
-  res.json({ message: 'Compartment updated successfully' });
+  res.json({ message: 'Page or row saved' });
 }));
 
-router.delete('/locations/:id/compartments/:comp_id', route('Failed to delete compartment', async (req, res) => {
+router.delete('/locations/:id/compartments/:comp_id', route("Couldn't delete the page or row", async (req, res) => {
   const { id, comp_id } = req.params;
   const loc = await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-  if (!loc) return res.status(404).json({ error: 'Location not found' });
+  if (!loc) return res.status(404).json({ error: "Couldn't find that binder or box" });
   // Same pairing as the PUT above: a compartment id from anywhere else is not found.
   const batch = await deletePage(comp_id, req.user.id, loc.id);
-  res.json({ message: 'Compartment deleted successfully (cards inside moved to Unsorted)', trash_batch: batch });
+  res.json({ message: 'Page or row deleted. Its cards are in Unsorted.', trash_batch: batch });
 }));
 
 // Flat compartment routes (compartment id is globally unique). The storage UI
@@ -638,9 +639,9 @@ function deletePage(compId, userId, locationId = null) {
   return db.withTransaction(async () => {
     const comp = await db.get(`SELECT * FROM compartments WHERE id = ?`, [compId]);
     const loc = comp && await db.get(`SELECT id, name FROM locations WHERE id = ? AND user_id = ?`, [comp.location_id, userId]);
-    if (!loc || (locationId !== null && loc.id !== locationId)) throw new Refusal(404, 'Compartment not found');
+    if (!loc || (locationId !== null && loc.id !== locationId)) throw new Refusal(404, "Couldn't find that page or row");
     const { n } = await db.get(`SELECT COUNT(*) AS n FROM compartments WHERE location_id = ?`, [loc.id]);
-    if (n <= 1) throw new Refusal(400, 'Cannot delete the last compartment of a location', 'last_compartment');
+    if (n <= 1) throw new Refusal(400, 'It needs at least one page or row', 'last_compartment');
     return trashRows('page', [comp], userId, { name: loc.name });
   });
 }
@@ -654,12 +655,12 @@ async function replaceFilters(compartmentId, filters) {
   }
 }
 
-router.patch('/compartments/:id', route('Failed to update compartment', async (req, res) => {
+router.patch('/compartments/:id', route("Couldn't save the page or row", async (req, res) => {
   const { id } = req.params;
   const updateAll = req.query.updateAll === 'true';
   const { label, capacity, rule_config, locked } = req.body;
   const comp = await getOwnedCompartment(id, req.user.id);
-  if (!comp) return res.status(404).json({ error: 'Compartment not found' });
+  if (!comp) return res.status(404).json({ error: "Couldn't find that page or row" });
 
   let ruleConfigJson;
   if (rule_config !== undefined) {
@@ -696,27 +697,27 @@ router.patch('/compartments/:id', route('Failed to update compartment', async (r
     await unfile(refused, req.user.id);
     return refused.length;
   });
-  res.json({ message: 'Compartment updated', evicted });
+  res.json({ message: 'Page or row saved', evicted });
 }));
 
-router.delete('/compartments/:id', route('Failed to delete compartment', async (req, res) => {
+router.delete('/compartments/:id', route("Couldn't delete the page or row", async (req, res) => {
   const batch = await deletePage(req.params.id, req.user.id);
-  res.json({ message: 'Compartment deleted (cards inside moved to Unsorted)', trash_batch: batch });
+  res.json({ message: 'Page or row deleted. Its cards are in Unsorted.', trash_batch: batch });
 }));
 
 // Recommendation endpoints
-router.post('/locations/:id/recommend', route('Failed to compute recommendation', async (req, res) => {
+router.post('/locations/:id/recommend', route("Couldn't find a spot for this card", async (req, res) => {
   const { id } = req.params;
   const { entry_id, card_id, printing = 'Normal', language = 'English' } = req.body;
   const location = await db.get(`SELECT * FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-  if (!location) return res.status(404).json({ error: 'Location not found' });
+  if (!location) return res.status(404).json({ error: "Couldn't find that binder or box" });
 
   // A copy the user has (entry_id) is placed by everything the container may sort by,
   // when it was added or whether it is a favorite included.
   const copy = entry_id != null ? (await loadEntries([entry_id], req.user.id)).get(String(entry_id)) : null;
-  if (entry_id != null && !copy) return res.status(404).json({ error: 'Collection entry not found' });
+  if (entry_id != null && !copy) return res.status(404).json({ error: "That card isn't in your collection anymore" });
   const cardMetadata = copy || await db.get(`SELECT name, set_id, set_name, number, types, subtypes, price_trend, price_normal, price_holofoil, price_reverse_holofoil, supertype, rarity, game, cmc, color_identity FROM card_cache WHERE id = ?`, [card_id]);
-  if (!cardMetadata) return res.status(404).json({ error: 'Card not found in cache' });
+  if (!cardMetadata) return res.status(404).json({ error: "Couldn't find that card" });
   if (!copy) {
     cardMetadata.printing = printing;
     cardMetadata.language = language;
@@ -732,11 +733,11 @@ router.post('/locations/:id/recommend', route('Failed to compute recommendation'
   res.json(recommendation);
 }));
 
-router.post('/locations/:id/recommend-batch', route('Failed to compute batch recommendations', async (req, res) => {
+router.post('/locations/:id/recommend-batch', route("Couldn't find spots for these cards", async (req, res) => {
   const { id } = req.params;
   const { entry_ids = [] } = req.body;
   const location = await db.get(`SELECT * FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-  if (!location) return res.status(404).json({ error: 'Location not found' });
+  if (!location) return res.status(404).json({ error: "Couldn't find that binder or box" });
   if (!Array.isArray(entry_ids) || entry_ids.length === 0) return res.status(400).json({ error: 'entry_ids is required' });
 
   const recommendations = [];
@@ -768,11 +769,11 @@ router.post('/locations/:id/recommend-batch', route('Failed to compute batch rec
   res.json(recommendations);
 }));
 
-router.post('/locations/:id/apply-all', route('Failed to apply batch', async (req, res) => {
+router.post('/locations/:id/apply-all', route("Couldn't put the cards away", async (req, res) => {
   const { id } = req.params;
   const { entry_ids = [] } = req.body;
   const location = await db.get(`SELECT * FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-  if (!location) return res.status(404).json({ error: 'Location not found' });
+  if (!location) return res.status(404).json({ error: "Couldn't find that binder or box" });
   if (!Array.isArray(entry_ids) || entry_ids.length === 0) {
     return res.status(400).json({ error: 'entry_ids is required' });
   }
@@ -809,10 +810,10 @@ router.post('/locations/:id/apply-all', route('Failed to apply batch', async (re
     return placements.length;
   });
 
-  res.json({ message: `Filed ${filed} of ${entry_ids.length} card(s).`, filed, total: entry_ids.length });
+  res.json({ message: `${filed}/${entry_ids.length} put away`, filed, total: entry_ids.length });
 }));
 
-router.post('/locations/:id/resort', route('Failed to re-sort container', async (req, res) => {
+router.post('/locations/:id/resort', route("Couldn't sort the cards", async (req, res) => {
   const { id } = req.params;
   const locate = () => db.get(`SELECT * FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
   // Planned before the write transaction, so the database is free while it runs:
@@ -822,7 +823,7 @@ router.post('/locations/:id/resort', route('Failed to re-sort container', async 
   // health checks included, for half a minute.
   const mark = await writeCount();
   const location = await locate();
-  if (!location) return res.status(404).json({ error: 'Location not found' });
+  if (!location) return res.status(404).json({ error: "Couldn't find that binder or box" });
   let resort = await planResort(db, location);
 
   // One transaction for every write. The re-sort empties every slot before
@@ -856,7 +857,7 @@ router.post('/locations/:id/resort', route('Failed to re-sort container', async 
     await rebalanceCompartments(db, plan.touched().filter(compId => !own.has(compId)));
     return placed.map(p => ({ ...p, was: was.get(p.entry.entry_id) }));
   });
-  if (!results) return res.status(404).json({ error: 'Location not found' });
+  if (!results) return res.status(404).json({ error: "Couldn't find that binder or box" });
 
   res.json(results);
 }));
@@ -864,14 +865,14 @@ router.post('/locations/:id/resort', route('Failed to re-sort container', async 
 // Take a re-sort back: { copies: [{ id, was, now }] }, each with the place it had and the
 // one the re-sort gave it, both { compartment_id, position } as /resort answered them.
 // All of it or nothing: with a copy filed, moved or added since, the old slots may be taken.
-router.post('/locations/:id/resort/undo', route('Failed to undo the re-sort', async (req, res) => {
+router.post('/locations/:id/resort/undo', route("Couldn't undo the sorting", async (req, res) => {
   const copies = Array.isArray(req.body?.copies) ? req.body.copies : [];
   const placed = (place) => place && (place.compartment_id === null || Number.isInteger(place.compartment_id)) && Number.isFinite(place.position);
   if (!copies.length || !copies.every(c => c && Number.isInteger(c.id) && placed(c.was) && placed(c.now))) return res.status(400).json({ error: 'copies must say where each copy was and is' });
   const restored = await db.withTransaction(async () => {
     const loc = await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [req.params.id, req.user.id]);
-    if (!loc) throw new Refusal(404, 'Location not found');
-    const changed = () => new Refusal(409, 'The cards here were moved again since', 'resort_changed');
+    if (!loc) throw new Refusal(404, "Couldn't find that binder or box");
+    const changed = () => new Refusal(409, "Cards here have moved since, so the old order can't be restored", 'resort_changed');
     const pages = new Set((await loadCompartmentOrder(loc.id)).map(c => c.id));
     if (copies.some(c => c.was.compartment_id !== null && !pages.has(c.was.compartment_id))) throw changed();
     const byId = new Map(copies.map(c => [c.id, c]));

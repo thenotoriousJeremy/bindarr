@@ -60,7 +60,7 @@ export default function SetupFriends({ data, user, onChanged, showToast }) {
           ? <FollowCard follow={data.follow} onChanged={onChanged} showToast={showToast} />
           : <FollowOffer follow={data.follow} onChanged={onChanged} showToast={showToast} />}
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAdding(true)}><UserPlus size={14} aria-hidden="true" /> {t('friends.add')}</button>
-        {data.mode === 'on' && <p className="friend-hint">{data.address ? t('setup.friends.reachable', { address: data.address }) : t('setup.friends.unreachable')}</p>}
+        {data.mode === 'on' && <p className="friend-hint">{data.address ? t('setup.friends.reachable', { address: data.address }) : t('friends.addressNone')}</p>}
       </div>
       {adding && <AddFriendDialog data={data} code={null} onAdded={added} onClose={() => setAdding(false)} onMade={onChanged} showToast={showToast} />}
     </>

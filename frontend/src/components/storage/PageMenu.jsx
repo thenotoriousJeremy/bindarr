@@ -29,7 +29,6 @@ export default function PageMenu(props) {
     setDialog(which);
   };
   const groups = pageActions(props).map(group => ({
-    label: t(group.label),
     items: group.items.map(item => ({
       ...item,
       label: t(item.label, item.vars),
@@ -39,7 +38,7 @@ export default function PageMenu(props) {
     })),
   }));
   const name = compartment.display_label;
-  const label = t('page.actions', { name });
+  const label = t('deck.cardMenu', { name });
   const lockedNote = containerLocked ? t('page.containerLockedNote')
     : compartment.locked ? t(kind === 'row' ? 'page.rowLockedNote' : 'page.pageLockedNote') : null;
 

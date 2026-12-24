@@ -62,7 +62,7 @@ const newEvents = async () => {
 // The answer of an edit that changed nothing about stacks or placement.
 const saved = (extra = {}) => ({
   history_batch: null,
-  message: 'Collection entry updated successfully',
+  message: 'Card saved',
   placement: null,
   container_full: false,
   rule_rejected: false,
@@ -113,7 +113,7 @@ const order = async (page) => (await db.all(`SELECT id FROM collection WHERE com
 async function requestIsChecked() {
   const entry = await copy('mtg-a');
   const theirs = await copy('mtg-a', { user_id: bob });
-  const notFound = { error: 'Collection entry not found', code: 'entry_not_found' };
+  const notFound = { error: "That card isn't in your collection anymore", code: 'entry_not_found' };
   await refused(999999, { notes: 'x' }, 404, notFound);
   await refused(theirs, { notes: 'x' }, 404, notFound);
   // Not found is said before anything about the body.
@@ -125,17 +125,17 @@ async function requestIsChecked() {
   await refused(entry, { condition: 'Mint', printing: 'Shiny' }, 400, { error: 'Invalid condition' });
   await refused(entry, { printing: 'Shiny' }, 400, { error: 'Invalid printing' });
   await refused(entry, { printing: 'Reverse Holofoil', list_type: 'nope' }, 400,
-    { error: 'Reverse Holofoil is not a finish mtg cards come in.', code: 'printing_not_in_game', params: { printing: 'Reverse Holofoil', game: 'mtg' } });
+    { error: "mtg cards don't come in Reverse Holofoil", code: 'printing_not_in_game', params: { printing: 'Reverse Holofoil', game: 'mtg' } });
   await refused(entry, { list_type: 'nope', game: 'chess' }, 400, { error: 'Invalid list_type. One of: collection, wishlist' });
   await refused(entry, { game: 'chess', purchase_price: -1 }, 400, { error: 'Invalid game' });
-  await refused(entry, { purchase_price: -1, added_at: 'x' }, 400, { error: 'purchase_price must be a number of 0 or more' });
+  await refused(entry, { purchase_price: -1, added_at: 'x' }, 400, { error: 'Enter a price of 0 or more' });
   await refused(entry, { added_at: 'x', grader: 'ACME' }, 400, { error: 'added_at must be a date and time that is not in the future', code: 'invalid_added_at' });
   await refused(entry, { grader: 'ACME', market_value: -1 }, 400, { error: 'Invalid grader. One of: Raw, PSA, BGS, CGC, SGC, TAG' });
-  for (const grade of [0, 11, 'ten']) await refused(entry, { grader: 'PSA', grade }, 400, { error: 'grade must be between 0 and 10' });
+  for (const grade of [0, 11, 'ten']) await refused(entry, { grader: 'PSA', grade }, 400, { error: 'Enter a grade from 1 to 10' });
   for (const value of [-1, 'lots']) {
-    await refused(entry, { market_value: value, sealed_unit_id: 'x' }, 400, { error: 'market_value must be a number of 0 or more', code: 'invalid_market_value' });
+    await refused(entry, { market_value: value, sealed_unit_id: 'x' }, 400, { error: 'Enter a value of 0 or more', code: 'invalid_market_value' });
   }
-  for (const unit of ['x', 0, -2, 1.5]) await refused(entry, { sealed_unit_id: unit }, 404, { error: 'Sealed unit not found' });
+  for (const unit of ['x', 0, -2, 1.5]) await refused(entry, { sealed_unit_id: unit }, 404, { error: "Couldn't find that sealed product" });
 
   await refused(entry, { language: 'Klingon', list_type: 'nope' }, 400, { error: 'Invalid language', code: 'invalid_language' });
   // A value the copy already has can be saved as it is, whatever it is.
@@ -189,7 +189,7 @@ async function gradingAndValue() {
   const other = await copy('mtg-a');
   await newEvents();
   await refused(other, { grader: 'PSA', grade: 9, cert_number: '123', notes: 'x' }, 409,
-    { error: 'PSA cert 123 is already in your collection.', code: 'cert_in_use', params: { grader: 'PSA', cert: '123' } });
+    { error: 'PSA cert 123 is already in your collection', code: 'cert_in_use', params: { grader: 'PSA', cert: '123' } });
   await ok(other, { grader: 'BGS', cert_number: '123' }, { history_batch: true });
   await ok(entry, { grader: 'Raw', grade: 10, cert_number: '999' }, { history_batch: true });
   assert.deepStrictEqual(await pick(entry, ['grader', 'grade', 'cert_number']), { grader: 'Raw', grade: null, cert_number: null });
@@ -228,7 +228,7 @@ async function languageAndPrinting() {
   // A provider that fails stops the edit.
   inLanguage = () => { throw new Error('provider down'); };
   const broken = await copy('mtg-a');
-  await refused(broken, { language: 'German', notes: 'x' }, 500, { error: 'Failed to update entry', code: 'update_failed' });
+  await refused(broken, { language: 'German', notes: 'x' }, 500, { error: "Couldn't save the card", code: 'update_failed' });
   inLanguage = () => ({ id: 'mtg-a-ja' });
 
   // Another printing of the same card, which wins over the language's printing.
@@ -241,10 +241,10 @@ async function languageAndPrinting() {
   inLanguage = () => null;
 
   const target = await copy('mtg-a');
-  await refused(target, { card_id: 'mtg-none' }, 404, { error: 'Card ID mtg-none not found.', code: 'card_not_found' });
-  await refused(target, { card_id: null }, 404, { error: 'Card ID  not found.', code: 'card_not_found' });
-  await refused(target, { card_id: 'pk-1' }, 400, { error: 'A printing can only be changed to one from the same game.', code: 'printing_other_game' });
-  await refused(target, { card_id: 'mtg-b' }, 400, { error: 'Lightning Bolt is a different card. Pick a printing of Sol Ring.' });
+  await refused(target, { card_id: 'mtg-none' }, 404, { error: "Couldn't find card mtg-none", code: 'card_not_found' });
+  await refused(target, { card_id: null }, 404, { error: "Couldn't find card ", code: 'card_not_found' });
+  await refused(target, { card_id: 'pk-1' }, 400, { error: 'Pick a printing from the same game', code: 'printing_other_game' });
+  await refused(target, { card_id: 'mtg-b' }, 400, { error: "That's Lightning Bolt. Pick a printing of Sol Ring." });
   // The printed name counts as a name of the card.
   await ok(target, { card_id: 'mtg-printed' }, { history_batch: true });
 
@@ -265,7 +265,7 @@ async function languageAndPrinting() {
   cardApi.hydrate = async () => { await db.run(`DELETE FROM collection WHERE id = ?`, [gone]); };
   const res = await put(gone, { card_id: 'mtg-a2' });
   cardApi.hydrate = async () => {};
-  assert.deepStrictEqual(res, { status: 404, body: { error: 'Collection entry not found', code: 'entry_not_found' } });
+  assert.deepStrictEqual(res, { status: 404, body: { error: "That card isn't in your collection anymore", code: 'entry_not_found' } });
   assert.deepStrictEqual(await newEvents(), []);
 }
 
@@ -306,10 +306,10 @@ async function moving() {
     await newEvents();
   }
 
-  await refused(entry, { location_id: 999999 }, 404, { error: 'Location not found' });
+  await refused(entry, { location_id: 999999 }, 404, { error: "Couldn't find that binder or box" });
   const bobs = (await db.run(`INSERT INTO locations (name, type, user_id) VALUES ('Bob box', 'Box', ?)`, [bob])).lastID;
   const bobsPage = (await db.run(`INSERT INTO compartments (location_id, idx, capacity) VALUES (?, 1, 5)`, [bobs])).lastID;
-  await refused(entry, { location_id: bobs }, 404, { error: 'Location not found' });
+  await refused(entry, { location_id: bobs }, 404, { error: "Couldn't find that binder or box" });
 
   // compartment_id on its own brings that compartment's container with it.
   await ok(entry, { compartment_id: away.page }, { history_batch: true });
@@ -317,8 +317,8 @@ async function moving() {
   await ok(entry, { compartment_id: null }, { history_batch: true });
   assert.deepStrictEqual(await where(entry), { location_id: away.id, compartment_id: null, position: 0 });
   await newEvents();
-  await refused(entry, { compartment_id: bobsPage }, 404, { error: 'Compartment not found' });
-  await refused(entry, { compartment_id: 999999 }, 404, { error: 'Compartment not found' });
+  await refused(entry, { compartment_id: bobsPage }, 404, { error: "Couldn't find that page or row" });
+  await refused(entry, { compartment_id: 999999 }, 404, { error: "Couldn't find that page or row" });
 
   // Rules that refuse the card.
   const picky = await container('Pokemon only', 'Box', { game: 'pokemon' });
@@ -419,7 +419,7 @@ async function wishlist() {
   await db.run(`PRAGMA foreign_keys = OFF`);
   const orphan = await copy('mtg-lost');
   await db.run(`PRAGMA foreign_keys = ON`);
-  await refused(orphan, { list_type: 'wishlist' }, 422, { error: 'This card could not be put on your wishlist.', code: 'wishlist_failed' });
+  await refused(orphan, { list_type: 'wishlist' }, 422, { error: "Couldn't add this card to your wishlist", code: 'wishlist_failed' });
   await db.run(`DELETE FROM collection WHERE id = ?`, [orphan]);
 }
 
@@ -432,13 +432,13 @@ async function sealedLinks() {
   const second = await purchase(alice, 'Box B');
   const theirs = await purchase(bob, 'Box C');
   const entry = await copy('mtg-a');
-  await refused(entry, { sealed_unit_id: theirs, notes: 'x' }, 404, { error: 'Sealed unit not found' });
+  await refused(entry, { sealed_unit_id: theirs, notes: 'x' }, 404, { error: "Couldn't find that sealed product" });
   await ok(entry, { sealed_unit_id: String(mine) }, { history_batch: true });
   assert.strictEqual((await row(entry)).sealed_unit_id, mine);
   await ok(entry, { sealed_unit_id: mine });
   await newEvents();
   await refused(entry, { sealed_unit_id: second, grader: 'PSA', cert_number: '123' }, 409,
-    { error: 'This card is already linked to another sealed product (Box A). Unlink it first before linking to this one.' });
+    { error: 'This card came out of another product (Box A). Unlink it first.' });
   for (const unlink of [null, '']) {
     await db.run(`UPDATE collection SET sealed_unit_id = ? WHERE id = ?`, [mine, entry]);
     await ok(entry, { sealed_unit_id: unlink }, { history_batch: true });
@@ -454,7 +454,7 @@ async function failureRollsBack() {
   const entry = await copy('mtg-roll', { location_id: home.id, compartment_id: home.page, position: 1000 });
   await db.run(`CREATE TRIGGER fail_copy BEFORE INSERT ON collection WHEN NEW.card_id = 'mtg-roll'
                 BEGIN SELECT RAISE(ABORT, 'disk full'); END`);
-  await refused(entry, { location_id: away.id, condition: 'Damaged', quantity: 3 }, 500, { error: 'Failed to update entry', code: 'update_failed' });
+  await refused(entry, { location_id: away.id, condition: 'Damaged', quantity: 3 }, 500, { error: "Couldn't save the card", code: 'update_failed' });
   await db.run(`DROP TRIGGER fail_copy`);
 }
 

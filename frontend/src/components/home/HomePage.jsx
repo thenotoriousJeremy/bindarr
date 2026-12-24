@@ -66,7 +66,7 @@ function HomePage({ active = true, statsTrigger, nav, onUpdate, showToast, onPro
     return (
       <div className="cards-none">
         <p>{statsQuery.error.status ? t('dash.errStats') : t('common.errBackend')}</p>
-        <button type="button" className="btn btn-primary" onClick={statsQuery.refetch}>{t('dash.retry')}</button>
+        <button type="button" className="btn btn-primary" onClick={statsQuery.refetch}>{t('common.retry')}</button>
       </div>
     );
   }
@@ -104,9 +104,9 @@ function HomePage({ active = true, statsTrigger, nav, onUpdate, showToast, onPro
       <div className="home-head">
         <div>
           <h1 title={summary.converted ? t('fx.convertedTotal', { currency: summary.valueCurrency, date: summary.fxDate }) : undefined}>{worthText(summary)}</h1>
-          <p>{t('home.cards', { count: summary.totalCards })} <Moved timeline={timeline} period={period} currency={summary.valueCurrency} /></p>
+          <p>{t('cards.nCards', { count: summary.totalCards })} <Moved timeline={timeline} period={period} currency={summary.valueCurrency} /></p>
         </div>
-        <button type="button" className="finder-link" onClick={() => navigate(routePath('dashboard', 'stats'))}>{t('home.more')} <ArrowRight size={16} aria-hidden="true" /></button>
+        <button type="button" className="finder-link" onClick={() => navigate(routePath('dashboard', 'stats'))}>{t('home.numbers')} <ArrowRight size={16} aria-hidden="true" /></button>
         {periods}
       </div>
       {chart}
@@ -137,13 +137,13 @@ function HomePage({ active = true, statsTrigger, nav, onUpdate, showToast, onPro
             <section className="glass-panel home-panel">
               <header>
                 <h2>{t('home.collecting')}</h2>
-                <button type="button" className="finder-link" onClick={() => nav.goTab('sets')}>{t('home.allSets')} <ArrowRight size={16} aria-hidden="true" /></button>
+                <button type="button" className="finder-link" onClick={() => nav.goTab('sets')}>{t('sets.allSets')} <ArrowRight size={16} aria-hidden="true" /></button>
               </header>
               {collecting.map(set => (
                 <button key={`${set.game}|${set.setId}`} type="button" className="home-row home-set" onClick={() => nav.openSet(set)}>
                   <span><b>{set.setName}</b><b>{t('home.ofSet', { owned: set.ownedUnique, total: set.totalCards })}</b></span>
                   <span className="home-bar" aria-hidden="true"><i style={{ width: `${set.percent}%` }} /></span>
-                  <small>{t('home.toGo', { count: set.totalCards - set.ownedUnique })}</small>
+                  <small>{t('deck.status.short', { count: set.totalCards - set.ownedUnique })}</small>
                 </button>
               ))}
             </section>

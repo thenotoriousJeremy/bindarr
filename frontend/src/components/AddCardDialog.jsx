@@ -101,7 +101,7 @@ export default function AddCardDialog({ card, start = {}, box = null, onWrong, o
         console.error(err);
         // A rejected cert number (already in the collection) explains itself; the
         // generic message would send the user back to re-type a correct number.
-        why = apiErrorText(t, err.body, err.body ? 'search.errAddDb' : 'search.errSave');
+        why = apiErrorText(t, err.body, 'apiError.addFailed');
         break;
       }
     }
@@ -117,7 +117,7 @@ export default function AddCardDialog({ card, start = {}, box = null, onWrong, o
     else if (box && results.some(r => r.rule_rejected)) message = `${name} ${t('run.notTaken', { place: box.name })}`;
     else if (box && added.unplaced > 0) message = `${name} ${t('run.noRoom', { place: box.name, count: added.unplaced })}`;
     else if (done.length > 1) message = t('addFlow.addedFinishes', { name, finishes });
-    else message = t('search.addedToCollection', { name });
+    else message = t('sets.addedOne', { name });
     // The printing that was added, which another language may have made another card.
     const lines = done.map(({ printing }, i) => ({ copy: { printing, condition, language }, ids: results[i].ids?.length ? results[i].ids : [results[i].id], data: results[i] }));
     const said = { card: shown, copies: n, lines };
@@ -132,14 +132,14 @@ export default function AddCardDialog({ card, start = {}, box = null, onWrong, o
       <Modal onClose={onClose} labelledBy={titleId} overlayClassName="modal-overlay modal-overlay--sheet" className="add-card-dialog">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
           <div style={{ minWidth: 0 }}>
-            <h3 id={titleId} style={{ color: 'var(--text-strong)', fontSize: '1.25rem', margin: 0 }}>{t('search.addCardTitle')}</h3>
+            <h3 id={titleId} style={{ color: 'var(--text-strong)', fontSize: '1.25rem', margin: 0 }}>{t('panel.addOne')}</h3>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '0.25rem 0 0', overflowWrap: 'anywhere' }}>
               {getCardDisplayName(shown.name, language, shown.printed_name, game)}
               {translatedName(shown) && <span style={{ color: 'var(--text-muted)' }}> ({translatedName(shown)})</span>}
               {' '}({shown.set_name}
               {/* Code only where the set name isn't readable to an English speaker. */}
               {!isEnglish(shown.language) && setCode(shown) ? ` / ${setCode(shown)}` : ''}
-              {shown.number ? ` • #${shown.number}` : ''})
+              {shown.number ? ` · #${shown.number}` : ''})
             </p>
             {onWrong && <button type="button" className="finder-link" onClick={onWrong}>{t('scan.notThisOne')}</button>}
           </div>
@@ -150,7 +150,7 @@ export default function AddCardDialog({ card, start = {}, box = null, onWrong, o
 
         <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', background: 'var(--surface-1)', padding: '0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)' }}>
           {/* Tap the art to enlarge, same as the collection inspector. */}
-          <button type="button" className="add-card-art" onClick={() => setZoom(true)} aria-label={t('inspector.fullScreen')} title={t('inspector.zoomHint')}>
+          <button type="button" className="add-card-art" onClick={() => setZoom(true)} aria-label={t('inspector.fullScreen')} title={t('inspector.fullScreen')}>
             <CardImage card={shown} />
             <Maximize2 size={11} aria-hidden="true" />
           </button>
@@ -159,7 +159,7 @@ export default function AddCardDialog({ card, start = {}, box = null, onWrong, o
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t('search.tcgMarketPrice', { printing: printingLabel(t, finish, game) })}</div>
               <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--accent-yellow)' }}><Price value={resolveCardPrice(shown, finish)} currency={shown.price_currency} /></div>
             </>)}
-            {shown.rarity && <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('search.rarityLabel')} <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{shown.rarity}</span></div>}
+            {shown.rarity && <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{t('panel.rarity')} <span style={{ color: 'var(--text-strong)', fontWeight: 600 }}>{shown.rarity}</span></div>}
           </div>
         </div>
 

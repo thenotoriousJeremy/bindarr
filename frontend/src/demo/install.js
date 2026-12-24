@@ -51,7 +51,7 @@ window.fetch = (input, opts = {}) => {
     const { body, status } = friendsAnswer(method, path + (url.includes('?') ? url.slice(url.indexOf('?')) : ''), routes['/api/collection']);
     return Promise.resolve(json(body, status));
   }
-  if (method === 'GET' && path === '/api/set-completion') return Promise.resolve(json({ error: 'The demo knows the cards of its collection only, not whole sets.' }, 404));
+  if (method === 'GET' && path === '/api/set-completion') return Promise.resolve(json({ error: 'The demo only knows the cards in its collection' }, 404));
   if (method === 'GET' && (path.startsWith('/api/stats') || path === '/api/set-completion/started')) return Promise.resolve(json(demoStats(path, query, sample) || {}));
   if (method === 'GET' && path === '/api/locations') return Promise.resolve(json(demoLocations(sample)));
   if (method === 'POST' && /^\/api\/locations\/(put-away|\d+\/recommend)$/.test(path)) return Promise.resolve(json(demoPutAway(path, JSON.parse(opts.body || '{}'), sample)));
@@ -60,7 +60,7 @@ window.fetch = (input, opts = {}) => {
   // Said where + and − are, rather than counting a card that is not kept. The same for a
   // trade.
   if (method !== 'GET' && /^\/api\/(collection(\/\d+)?$|transfers)/.test(path)) {
-    return Promise.resolve(json({ error: 'Demo mode: changes are not saved.' }, 403));
+    return Promise.resolve(json({ error: "The demo doesn't save changes" }, 403));
   }
 
   if (method === 'POST' && path === '/api/notes') {
@@ -93,7 +93,7 @@ window.fetch = (input, opts = {}) => {
     const listish = /\/(collection|locations|decks|sets|search|users|compartments|notes|lists|tags)/.test(path);
     return Promise.resolve(json(listish ? [] : {}));
   }
-  return Promise.resolve(json({ message: 'Demo mode: changes are not saved.' }));
+  return Promise.resolve(json({ message: "The demo doesn't save changes" }));
 };
 
 // Persistent, dismissible banner so it's always clear this is a sample build and
@@ -104,9 +104,8 @@ function banner() {
   const el = document.createElement('div');
   el.id = 'demo-banner';
   el.innerHTML =
-    '<span><strong>Demo</strong> &mdash; sample data, nothing you change is saved. '
-    + 'Live features (card scanner, adding cards, import &amp; export, price sync) are disabled.</span>'
-    + '<button aria-label="Dismiss">×</button>';
+    '<span><strong>Demo</strong> &middot; Changes aren\'t saved. Scanning, adding cards, import and export are off.</span>'
+    + '<button aria-label="Close">×</button>';
   el.style.cssText =
     'position:fixed;left:0;right:0;bottom:0;z-index:9999;display:flex;gap:1rem;'
     + 'align-items:center;justify-content:center;padding:0.6rem 1rem;font-size:0.85rem;'

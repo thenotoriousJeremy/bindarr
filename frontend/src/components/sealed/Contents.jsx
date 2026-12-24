@@ -117,7 +117,7 @@ export default function Contents({ productId, productName, game, showToast, onSa
       setCardHasMore(results.length === 60);
     } catch (err) {
       if (isAbortError(err) || !req.isLatest()) return;
-      showToast?.(t('sealed.errCardSearch'), { error: true });
+      showToast?.(t('finder.noAnswer'), { error: true });
     } finally {
       if (req.isLatest()) setCardSearchBusy(false);
     }
@@ -167,11 +167,11 @@ export default function Contents({ productId, productName, game, showToast, onSa
       });
       setExistingId(data.template.id);
       setDirty(false);
-      showToast?.(t('sealed.recipeSaved'));
+      showToast?.(t('common.saved'));
       loadKnownCounts();
       onSaved?.();
     } catch (err) {
-      showToast?.(failureText(t, err, 'sealed.errSave'), { error: true });
+      showToast?.(failureText(t, err, 'common.errSave'), { error: true });
     } finally {
       setSaving(false);
     }
@@ -204,10 +204,10 @@ export default function Contents({ productId, productName, game, showToast, onSa
                 ) : <small>{t('sealed.componentCard')}</small>}
               </span>
               <span className="sealed-stepper">
-                <button type="button" onClick={() => updateQuantity(i, Math.max(1, (Number(c.quantity) || 1) - 1))} disabled={Number(c.quantity) <= 1} aria-label={t('sealed.oneLess', { name: c.label })}><Minus size={14} aria-hidden="true" /></button>
+                <button type="button" onClick={() => updateQuantity(i, Math.max(1, (Number(c.quantity) || 1) - 1))} disabled={Number(c.quantity) <= 1} aria-label={t('addFlow.removeOne', { name: c.label })}><Minus size={14} aria-hidden="true" /></button>
                 <input type="number" min="1" max="1000" value={c.quantity} aria-label={t('sealed.howMany', { name: c.label })}
                   onChange={(e) => updateQuantity(i, e.target.value)} onBlur={() => c.quantity === '' && updateQuantity(i, '1')} />
-                <button type="button" onClick={() => updateQuantity(i, (Number(c.quantity) || 1) + 1)} aria-label={t('sealed.oneMore', { name: c.label })}><Plus size={14} aria-hidden="true" /></button>
+                <button type="button" onClick={() => updateQuantity(i, (Number(c.quantity) || 1) + 1)} aria-label={t('finder.addOneMore', { name: c.label })}><Plus size={14} aria-hidden="true" /></button>
               </span>
               <button type="button" className="finder-tool" onClick={() => removeComponent(i)} title={t('common.delete')} aria-label={`${t('common.delete')}: ${c.label}`}>
                 <Trash2 size={16} aria-hidden="true" />
@@ -231,7 +231,7 @@ export default function Contents({ productId, productName, game, showToast, onSa
       {adding !== null && (
         <div className="finder-chips">
           <button type="button" className="finder-chip" aria-pressed={adding === 'card'} onClick={() => setAdding('card')}>{t('sealed.addCardComponent')}</button>
-          <button type="button" className="finder-chip" aria-pressed={adding === 'product'} onClick={() => setAdding('product')}>{t('sealed.addProductComponent')}</button>
+          <button type="button" className="finder-chip" aria-pressed={adding === 'product'} onClick={() => setAdding('product')}>{t('sealed.colProduct')}</button>
         </div>
       )}
 
@@ -240,10 +240,10 @@ export default function Contents({ productId, productName, game, showToast, onSa
           <div>
             <input className="input-control" value={cardQuery} onChange={(e) => setCardQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); searchCards(1); } }}
-              placeholder={t('sealed.cardSearchPlaceholder')} aria-label={t('sealed.cardSearchPlaceholder')} />
+              placeholder={t('deck.findCard')} aria-label={t('deck.findCard')} />
             <input className="input-control" value={cardSet} onChange={(e) => setCardSet(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); searchCards(1); } }}
-              placeholder={t('sealed.cardSetPlaceholder')} aria-label={t('sealed.cardSetPlaceholder')} />
+              placeholder={t('filter.field.set_id')} aria-label={t('filter.field.set_id')} />
             <button type="button" className="btn btn-secondary" disabled={cardSearchBusy} onClick={() => searchCards(1)}>{t('common.search')}</button>
           </div>
           {(cardResults.length > 0 || cardHasMore) && (
@@ -255,7 +255,7 @@ export default function Contents({ productId, productName, game, showToast, onSa
               ))}
               {cardHasMore && (
                 <button type="button" className="finder-link" disabled={cardSearchBusy} onClick={() => searchCards(cardPage + 1)}>
-                  {cardSearchBusy ? t('common.loading') : t('sealed.loadMoreCards')}
+                  {cardSearchBusy ? t('common.loading') : t('find.more')}
                 </button>
               )}
             </div>
@@ -265,7 +265,7 @@ export default function Contents({ productId, productName, game, showToast, onSa
       {adding === 'product' && <SealedCatalogPicker game={game} onPick={addProduct} confirmManual />}
 
       {dirty && (
-        <button type="button" className="btn btn-primary" disabled={saving} onClick={save}>{t('sealed.saveRecipe')}</button>
+        <button type="button" className="btn btn-primary" disabled={saving} onClick={save}>{t('common.save')}</button>
       )}
     </div>
   );

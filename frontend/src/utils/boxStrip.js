@@ -59,14 +59,14 @@ export function stripGradient(runs, total, colorOf) {
 // that gets a labelled tab); deeper breaks, a rarity change inside a set say,
 // are drawn as ticks. A tab covers the slots up to the next break at its depth
 // or above, which is what its tooltip counts.
-export function stripTabs(slots, sortOrder, setsList = []) {
+export function stripTabs(t, slots, sortOrder, setsList = []) {
   const tabs = [];
   let lastCats = [];
   let lastFilled = -1;
   slots.forEach((card, index) => {
     if (!card) return;
     lastFilled = index;
-    const cats = getSortCategories(card, sortOrder, setsList);
+    const cats = getSortCategories(t, card, sortOrder, setsList);
     const changed = changedCategories(cats, lastCats);
     if (cats.length > 0) lastCats = cats;
     if (changed.length === 0) return;
@@ -82,9 +82,9 @@ export function stripTabs(slots, sortOrder, setsList = []) {
 
 // A row's cards as what its tabs name: one section per tab, or the whole row where
 // nothing divides it. [{ start, end, label, count }], `label` null for an unnamed one.
-export function rowSections(cards, sortOrder, setsList = []) {
+export function rowSections(t, cards, sortOrder, setsList = []) {
   if (!cards.length) return [];
-  const tabs = stripTabs(cards, sortOrder, setsList).filter(tab => tab.depth === 0);
+  const tabs = stripTabs(t, cards, sortOrder, setsList).filter(tab => tab.depth === 0);
   const sections = tabs.map(({ index, end, label, count }) => ({ start: index, end, label, count }));
   const from = tabs.length ? tabs[0].index : cards.length;
   if (from > 0) sections.unshift({ start: 0, end: from, label: null, count: cards.slice(0, from).filter(Boolean).length });

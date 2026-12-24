@@ -219,7 +219,7 @@ async function main() {
   for (const [q, code] of ERRORS) { assert.strictEqual(codeOf(() => parseQuery(q)), code, `${JSON.stringify(q)} -> ${code}`); checks++; }
   const unknown = (() => { try { parseQuery('t:elf otaq:ramp'); } catch (e) { return e; } })();
   assert.deepStrictEqual(unknown.params, { keyword: 'otaq:' });
-  assert.ok(/otaq:/.test(unknown.message) && /Unsupported/.test(unknown.message), 'the message names the key');
+  assert.strictEqual(unknown.message, '"otaq:" isn\'t a Scryfall keyword', 'the message names the key');
 
   // ---- 5. Evaluation over stored rows.
   const EXPECT = [
@@ -373,7 +373,7 @@ async function main() {
     assert.deepStrictEqual(caught.params, params, `${q} params`);
     checks++;
   }
-  assert.ok(/Unsupported/.test(new QuerySyntaxError('unsupportedKeyword', { keyword: 'otag:' }).message));
+  assert.ok(/otag:.*only works when you search all cards/.test(new QuerySyntaxError('unsupportedKeyword', { keyword: 'otag:' }).message));
   // The parse alone accepts them: card search sends them on to Scryfall.
   for (const [q] of LOCAL_ERRORS.filter(([, code]) => code !== 'invalidLanguage')) assert.doesNotThrow(() => parseQuery(q), q);
 
@@ -643,9 +643,9 @@ async function main() {
   assert.strictEqual(codeOf(() => parseQuery('cond:', { collection: true })), 'emptyValue');
   assert.strictEqual(codeOf(() => parseQuery('otaq:ramp', { collection: true })), 'unknownKeyword', 'an unknown keyword is unknown here too');
   const message = (q) => { try { compileFilter(q, inCollection); } catch (e) { return e.message; } return null; };
-  assert.strictEqual(message('cond:mint'), '"mint" is not a condition. Use nm, lp, mp, hp or dmg.');
-  assert.strictEqual(message('finish:gold'), '"gold" is not a finish. Use normal, foil, reverse, etched, 1st or promo.');
-  assert.strictEqual(message('added:soon'), '"soon" is not a date. Use a date like 2026-01-31, 2026-01 or 2026, or an age like 30d, 6w, 3m or 1y.');
+  assert.strictEqual(message('cond:mint'), '"mint" isn\'t a condition. Use nm, lp, mp, hp or dmg.');
+  assert.strictEqual(message('finish:gold'), '"gold" isn\'t a finish. Use normal, foil, reverse, etched, 1st or promo.');
+  assert.strictEqual(message('added:soon'), '"soon" isn\'t a date. Use one like 2026-01-31, 2026-01 or 2026, or an age like 30d, 6w, 3m or 1y.');
   checks += 6;
 
   // ---- 10. The conditions and finishes are the ones a copy can be stored with

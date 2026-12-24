@@ -3,7 +3,7 @@ import { Check, MapPin } from 'lucide-react';
 import CardImage from '../CardImage';
 import PlaceIcon from './PlaceIcon';
 import { layoutPockets, pageColumns } from '../../utils/binderLayout';
-import { conditionLabel, isBinderType, printingLabel } from '../../utils/cardOptions';
+import { conditionLabel, isBinderType, namedPages, printingLabel } from '../../utils/cardOptions';
 import { failureText } from '../../utils/apiError';
 import { displayName } from '../../utils/languages';
 import { LEGACY_GAME, takesGame } from '../../utils/games';
@@ -15,10 +15,10 @@ import { useT } from '../../utils/i18n';
 
 const AHEAD = 7; // cards shown as next up
 
-// "151 #143, Reverse, Lightly Played"
+// "151 #143 · Reverse · Lightly Played"
 function cardLine(t, card) {
   return [`${card.set_name || ''}${card.number ? ` #${card.number}` : ''}`.trim(), card.printing && card.printing !== 'Normal' && printingLabel(t, card.printing, card.game),
-    card.grader && card.grader !== 'Raw' ? `${card.grader} ${card.grade || ''}`.trim() : card.condition && conditionLabel(t, card.condition)].filter(Boolean).join(', ');
+    card.grader && card.grader !== 'Raw' ? `${card.grader} ${card.grade || ''}`.trim() : card.condition && conditionLabel(t, card.condition)].filter(Boolean).join(' · ');
 }
 
 // The page a card goes on, small, with its pocket marked. A pocket that is taken means the
@@ -99,7 +99,7 @@ export default function PutAway({ walk, locations, onStop, onAll, showToast }) {
   const known = !!spot && !spot.why;
   // Read again after each card: a full page may have made another.
   const pages = useApi(placeId ? `/api/locations/${placeId}/compartments` : null, null, { deps: [at] }).data;
-  const page = known && Array.isArray(pages) ? pages.find(p => p.id === spot.compartment_id) : null;
+  const page = known && Array.isArray(pages) ? namedPages(t, pages, place?.type).find(p => p.id === spot.compartment_id) : null;
   const pick = choosing || !placeId;
 
   const next = (put) => {
@@ -132,16 +132,15 @@ export default function PutAway({ walk, locations, onStop, onAll, showToast }) {
   return (
     <div className="put-away">
       <div className="cards-head">
-        <div className="cards-title"><h2>{t(review ? 'putAway.orderTitle' : 'putAway.title')}</h2>{into && <p>{locations.find(l => l.id === into)?.name}</p>}</div>
+        <div className="cards-title"><h2>{t(review ? 'places.menu.order' : 'putAway.title')}</h2>{into && <p>{locations.find(l => l.id === into)?.name}</p>}</div>
         <div className="cards-tools">
           {!review && !into && rest.length > 1 && <button type="button" className="finder-link" onClick={() => onAll(rest.map(c => c.entry), rest.length)}>{t('putAway.all', { count: rest.length })}</button>}
-          <button type="button" className="finder-link" onClick={onStop}>{t('putAway.stop')}</button>
+          <button type="button" className="finder-link" onClick={onStop}>{t('common.stop')}</button>
         </div>
       </div>
       <div className="put-progress">
-        <b>{t('putAway.of', { n: at + 1, total: cards.length })}</b>
-        <span className="home-bar" role="img" aria-label={t('putAway.of', { n: at + 1, total: cards.length })}><i style={{ width: `${(at + 1) / cards.length * 100}%` }} /></span>
-        <span>{t('putAway.left', { count: cards.length - at - 1 })}</span>
+        <b>{t('finder.ofTotal', { n: at + 1, total: cards.length })}</b>
+        <span className="home-bar" role="img" aria-label={t('finder.ofTotal', { n: at + 1, total: cards.length })}><i style={{ width: `${(at + 1) / cards.length * 100}%` }} /></span>
       </div>
       {review && <p className="home-note">{t('putAway.reviewHint')}</p>}
 
@@ -150,7 +149,7 @@ export default function PutAway({ walk, locations, onStop, onAll, showToast }) {
         <div>
           <section className="glass-panel put-spot" aria-live="polite">
             <div>
-              <p className="put-line">{displayName(entry)}, {cardLine(t, entry)}</p>
+              <p className="put-line">{displayName(entry)} · {cardLine(t, entry)}</p>
               {pick ? (
                 <>
                   <h3>{t('putAway.where')}</h3>
@@ -165,7 +164,7 @@ export default function PutAway({ walk, locations, onStop, onAll, showToast }) {
               ) : (
                 <>
                   <b>{place?.name || spot?.location_name}</b>
-                  {known && <h3>{page?.display_label}<br />{t('loc.slotNumber', { n: slot })}</h3>}
+                  {known && <h3>{page?.display_label}<br />{t(binder ? 'loc.slotNumber' : 'places.nth', { n: slot })}</h3>}
                   {!spot && <div className="spinner" />}
                   {spot?.why && <p role="alert">{t(spot.why)}</p>}
                   {known && <p>{spot.after && <>{t('putAway.after')} {neighbor(spot.after)}</>}{spot.after && spot.before && ', '}{spot.before && <>{t(spot.after ? 'putAway.beforeToo' : 'putAway.before')} {neighbor(spot.before)}</>}
@@ -173,7 +172,7 @@ export default function PutAway({ walk, locations, onStop, onAll, showToast }) {
                 </>
               )}
               <div className="put-buttons">
-                {!pick && <button type="button" className="btn btn-primary" disabled={!known || busy} onClick={putIn}><Check size={18} aria-hidden="true" /> {t('putAway.itsIn')}</button>}
+                {!pick && <button type="button" className="btn btn-primary" disabled={!known || busy} onClick={putIn}><Check size={18} aria-hidden="true" /> {t('common.done')}</button>}
                 {!review && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => next(false)}>{t('loc.skip')}</button>}
               </div>
               {!review && placeId && (
@@ -184,7 +183,7 @@ export default function PutAway({ walk, locations, onStop, onAll, showToast }) {
           </section>
           {ahead.length > 0 && (
             <div className="put-next">
-              <h4>{t('putAway.next')}</h4>
+              <h4>{t('common.next')}</h4>
               <div>{ahead.map(c => <CardImage key={c.entry.entry_id} card={c.entry} alt={displayName(c.entry)} />)}</div>
             </div>
           )}

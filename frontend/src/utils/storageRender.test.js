@@ -22,9 +22,9 @@ const card = (id, more) => ({ entry_id: id, card_id: `base1-${id}`, name: `Card 
 test('the overview says how full a place is, what it is worth and what is not put away', async () => {
   const { default: StorageOverview } = await load('/src/components/storage/StorageOverview.jsx');
   const draw = (props) => plain(render(StorageOverview, { locations: [kanto], loose: [], onOpen: noop, onOpenLoose: noop, onPutAway: noop, onNew: noop, onImport: noop, ...props }));
-  assert.match(draw(), /1 place .*Kanto 9 of 18 \$12\.50.*You choose the pockets/);
-  assert.doesNotMatch(draw(), /put away/);
-  assert.match(draw({ loose: [card(1)] }), /1 card isn&#x27;t put away.*Put them away/);
+  assert.match(draw(), /1 binder or box .*Kanto 9\/18 \$12\.50.*Arranged by hand/);
+  assert.doesNotMatch(draw(), /unsorted/i);
+  assert.match(draw({ loose: [card(1)] }), /1 unsorted card.*Put away/);
   assert.match(draw({ locations: [] }), /New binder or box$/);
 });
 
@@ -32,27 +32,27 @@ test('an open binder can be arranged and selected from, unless it is locked', as
   const { default: ContainerHead } = await load('/src/components/storage/ContainerHead.jsx');
   const draw = (props) => render(ContainerHead, { location: kanto, locations: [kanto], cards: [card(1)], shownCards: [card(1)], isBinder: true, isCustom: true, looks: [], storage: picks, looseCount: 4, showToast: noop, ...props });
   const open = plain(draw());
-  assert.match(open, /Storage Kanto 9 of 18, worth \$12\.50 Not put away 4 Arrange Select Binder menu/);
+  assert.match(open, /Storage Kanto 9\/18 · \$12\.50 Unsorted \(4\) Arrange Select Binder options/);
   assert.equal(draw({ location: { ...kanto, locked: 1 } }).match(/disabled=""/g).length, 2);
-  assert.doesNotMatch(plain(draw({ isCustom: false, looseCount: 0 })), /Arrange|Not put away/);
-  assert.match(plain(draw({ storage: { ...picks, selectMode: true, selectedIds: new Set([1]) } })), /1 of 1 chosen/);
+  assert.doesNotMatch(plain(draw({ isCustom: false, looseCount: 0 })), /Arrange|Unsorted/);
+  assert.match(plain(draw({ storage: { ...picks, selectMode: true, selectedIds: new Set([1]) } })), /1\/1 selected/);
 });
 
 test('a card being put away shows which one it is and how many are left', async () => {
   const { default: PutAway } = await load('/src/components/storage/PutAway.jsx');
   const draw = (cards, more) => plain(render(PutAway, { walk: { cards, ...more }, locations: [kanto], onStop: noop, onAll: noop, showToast: noop }));
   const spot = { location_id: 3, compartment_id: 1, position: 2000 };
-  assert.match(draw([{ entry: card(1), recommended: spot, choices: [] }, { entry: card(2), recommended: spot, choices: [] }]), /Put all 2 away at once.*1 of 2 1 left.*Card 1.*Kanto.*It&#x27;s in.*Skip.*Put it somewhere else.*Next up/);
+  assert.match(draw([{ entry: card(1), recommended: spot, choices: [] }, { entry: card(2), recommended: spot, choices: [] }]), /Put all 2 away.*1\/2.*Card 1.*Kanto.*Done.*Skip.*Choose another spot.*Next/);
   const none = draw([{ entry: card(1), recommended: null, choices: [3] }]);
   assert.match(none, /Where does it go\? Kanto/);
-  assert.doesNotMatch(none, /It&#x27;s in/);
-  assert.doesNotMatch(draw([{ entry: card(1), recommended: spot, choices: [] }], { into: 3, review: true }), /Skip|somewhere else/);
+  assert.doesNotMatch(none, /Done/);
+  assert.doesNotMatch(draw([{ entry: card(1), recommended: spot, choices: [] }], { into: 3, review: true }), /Skip|another spot/);
 });
 
 test('every kind of container can still be made', async () => {
   const { default: CreateContainerModal } = await load('/src/components/CreateContainerModal.jsx');
   const html = plain(render(CreateContainerModal, { onClose: noop, onCreate: noop }));
-  assert.match(html, /Binder Box Toploaders Slab box Deck box Other.*Name.*Pages.*Pockets on a page.*Keep it sorted.*What goes in it.*Make it/);
+  assert.match(html, /Binder Box Toploaders Slab box Deck box Other.*Name.*Pages.*Pockets per page.*Order.*Allowed cards.*Create/);
 });
 
 test('a preset is known by its rules', async () => {

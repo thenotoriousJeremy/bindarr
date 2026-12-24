@@ -257,7 +257,7 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
                 <>
                   <TriangleAlert size={40} aria-hidden="true" />
                   <p role="alert">{t(cameraErrorKey, { origin: window.location.origin, port: window.location.port || '80' })}</p>
-                  <button type="button" className="btn btn-primary" onClick={newest.startCamera}><RefreshCw size={16} aria-hidden="true" /> {t('finder.retry')}</button>
+                  <button type="button" className="btn btn-primary" onClick={newest.startCamera}><RefreshCw size={16} aria-hidden="true" /> {t('common.retry')}</button>
                 </>
               ) : (
                 <>
@@ -284,8 +284,8 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
               {/* No live detector could be loaded, so nothing is ever photographed by itself. */}
               {detectorDown && cameraActive && <BarButton Icon={Camera} label={t('scan.manualCapture')} title={t('scan.manualCaptureHint')} disabled={loading || offline} onClick={capture} />}
               {hasTorch && cameraActive && <BarButton Icon={Flashlight} label={t('scan.light')} on={isTorchOn} onClick={toggleTorch} />}
-              <BarButton Icon={Zap} label={t('scan.byItself')} short={t('scan.byItselfShort')} title={t('scan.byItselfHint')} on={autoAdd} onClick={() => settings.setAutoAdd(!autoAdd)} />
-              <BarButton Icon={Search} label={t('scan.typeIt')} short={t('scan.typeItShort')} onClick={typeIt} />
+              <BarButton Icon={Zap} label={t('scan.byItself')} short={t('scan.byItself')} title={t('scan.byItselfHint')} on={autoAdd} onClick={() => settings.setAutoAdd(!autoAdd)} />
+              <BarButton Icon={Search} label={t('scan.typeIt')} short={t('common.search')} onClick={typeIt} />
               {videoInputs.length > 1 && cameraActive && <BarButton Icon={SwitchCamera} label={t('scan.switchCamera')} short={t('scan.flip')} onClick={flip} />}
               <BarButton ref={panelButton} Icon={SlidersHorizontal} label={t('scan.camera')} aria-expanded={panelOpen} onClick={() => (panelOpen ? closePanel() : setPanelOpen(true))} />
             </div>

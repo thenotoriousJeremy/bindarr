@@ -16,7 +16,7 @@ export const SECTION_TITLES = {
   sharing: 'settings.sharingTitle',
   backup: 'settings.backupTitle',
   notifications: 'notify.title',
-  password: 'settings.securityTitle',
+  password: 'login.password',
   keys: 'settings.keysTitle',
   device: 'settings.deviceTitle',
   scanning: 'deviceScan.title',
