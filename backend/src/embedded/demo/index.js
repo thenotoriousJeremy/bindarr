@@ -66,7 +66,7 @@ async function addPlace(userId, { name, type, game, pages, size, sort = 'custom'
   // The next free pocket, page after page. Order in a page is slot * 1000 (utils/placement).
   const pocket = () => {
     const at = next++;
-    return { location_id: place.lastID, compartment_id: made[Math.floor(at / size)].id, position: (at % size) * 1000 };
+    return { location_id: place.lastID, compartment_id: made[Math.floor(at / size)].id, position: (at % size + 1) * 1000 };
   };
   return { id: place.lastID, pocket };
 }
@@ -215,8 +215,8 @@ async function addFriends(userId) {
   const page = (days, name, ids) => ({
     k: 'post', id: keys.randomId(12), at: now - Math.round(days * DAY), kind: SHARED, note: 'All of these are for trade.', count: ids.length, distinct: ids.length,
     box: { name, type: 'Binder', columns: 3, pages: [{ i: 1, capacity: 9 }] },
-    cards: ids.map((id, slot) => shelfCard({
-      ...byId.get(id), card_id: id, printing: 'Holofoil', condition: 'Near Mint', is_trade: 1, page: 1, position: slot * 1000,
+    cards: ids.map((id, i) => shelfCard({
+      ...byId.get(id), card_id: id, printing: 'Holofoil', condition: 'Near Mint', is_trade: 1, page: 1, position: (i + 1) * 1000,
     }, { place: true })),
   });
   // The one with the newest post last: news goes on top as it comes in.

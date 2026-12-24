@@ -1,6 +1,8 @@
+import { readRarity } from '../../../shared/cardSort.mjs';
+
 // Confetti for a rare or valuable card. Fetched on first use: most adds never need it.
 const special = (card, words, price) => {
-  const rarity = String(card.rarity || '').toLowerCase();
+  const { words: rarity } = readRarity(card.rarity);
   return words.some(word => rarity.includes(word)) || card.price_trend > price;
 };
 const shower = (options) => {
