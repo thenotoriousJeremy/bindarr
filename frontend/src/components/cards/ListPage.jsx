@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, ExternalLink, Heart, Library, MoreHorizontal, Pencil, Plus, Share2, Trash2, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, Heart, Library, MoreHorizontal, Pencil, Plus, Search, Share2, ShoppingCart, Trash2, X } from 'lucide-react';
 import CardImage from '../CardImage';
 import MenuButton from '../MenuButton';
 import MixedBar from '../MixedBar';
@@ -15,7 +15,8 @@ import { useMixedGames } from '../../utils/mixedGames';
 import { displayName, setCode } from '../../utils/languages';
 import { CONDITIONS, conditionLabel } from '../../utils/cardOptions';
 import { activeCurrencySymbol, priceText } from '../../utils/formatPrice';
-import { totalPrices } from '../../utils/convertPrice';
+import { convertPrice, totalPrices } from '../../utils/convertPrice';
+import { shopLinks } from '../../utils/marketplaceLinks';
 import { useFx } from '../../utils/useFx';
 import { usePhone } from '../../utils/useMediaQuery';
 import { copyText, currencyTotals, filterItems, inBudget, listAsText, summaryOf } from '../../utils/listText';
@@ -87,12 +88,17 @@ function Amount({ value, onSave, ...rest }) {
 // what it costs now, and "Got it".
 function Wanted({ item, game, faded, busy, onChange, onGotIt, onRemove }) {
   const { t } = useT();
-  const { show, currency } = useFx();
+  const { show, currency, fx } = useFx();
   const name = displayName(item.card);
   const most = item.price_max == null ? null : show(item.price_max, item.price_max_currency);
   const now = item.unit_price == null ? null : show(item.unit_price, item.price_currency);
   const fits = inBudget(now, most);
   const got = item.missing === 0;
+  // eBay's price filter is in dollars: no rate, no limit in the link.
+  const max = item.price_max == null ? null : convertPrice(item.price_max, item.price_max_currency || 'USD', 'USD', fx);
+  const shops = shopLinks({ ...item.card, game: gameOfItem(item) }, { max }).map(({ key, label, url, search }) => (
+    { key, label: t(label), Icon: search ? Search : ExternalLink, onSelect: () => window.open(url, '_blank', 'noopener') }
+  ));
   const setMost = (raw) => onChange(item, { price_max: raw === '' ? null : Number(raw), price_max_currency: currency });
   const setMany = (raw, field) => {
     const n = parseInt(raw, 10);
@@ -132,6 +138,7 @@ function Wanted({ item, game, faded, busy, onChange, onGotIt, onRemove }) {
       <td>
         <div className="cards-row-acts">
           <button type="button" className="finder-chip" disabled={busy} onClick={() => onGotIt(item)} title={t(item.missing > 0 ? 'addFlow.gotItHint' : 'addFlow.gotItOneMoreHint', { count: Math.max(1, item.missing) })}><Check size={16} aria-hidden="true" /> {t('addFlow.gotIt')}</button>
+          <MenuButton label={`${t('shop.where')}: ${name}`} title={t('shop.where')} buttonClassName="finder-tool" groups={[{ items: shops }]}><ShoppingCart size={17} aria-hidden="true" /></MenuButton>
           <button type="button" className="finder-tool" disabled={busy} onClick={() => onRemove(item)} aria-label={`${t('lists.removeCard')}: ${name}`} title={t('lists.removeCard')}><X size={17} aria-hidden="true" /></button>
         </div>
       </td>

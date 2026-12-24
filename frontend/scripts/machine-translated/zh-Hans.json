@@ -2943,5 +2943,7 @@
   "common.view": "4e1449e7:dcc839a4",
   "common.create": "cde2cd07:4759498a",
   "common.retry": "b8784c8d:d8b8392e",
-  "find.order.old": "7dc07a67:6e2ebdab"
+  "find.order.old": "7dc07a67:6e2ebdab",
+  "shop.where": "5d2adc5c:f2ff3ffc",
+  "shop.ebay": "629abd80:f2505b29"
 }

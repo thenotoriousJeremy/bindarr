@@ -83,6 +83,31 @@ export function searchUrl(card) {
   return `https://www.tcgplayer.com/search/${line}/product?q=${encodeURIComponent(card.name)}`;
 }
 
+// An eBay search for the card: eBay has no page per card, so this is only ever labelled
+// a search. `max` is the most to pay, in US dollars like ebay.com's price filter.
+// The game's name keeps out other games' cards of the same name; custom cards say their
+// set instead.
+export function ebaySearchUrl(card, { max = null } = {}) {
+  if (!card?.name) return null;
+  const game = cardGame(card);
+  const words = game === 'custom' ? [card.name, card.set_name] : [gameInfo(game)?.short, card.name, card.number];
+  const query = [`_nkw=${encodeURIComponent(words.filter(Boolean).join(' '))}`];
+  if (Number(max) > 0) query.push(`_udhi=${Number(max).toFixed(2)}`);
+  return `https://www.ebay.com/sch/i.html?${query.join('&')}`;
+}
+
+// Where to look for the card, for a menu: [{ key, label, url }], `label` a translation key.
+// The shops that have a page for it come first, then the eBay search.
+export function shopLinks(card, { max = null } = {}) {
+  const product = tcgplayerUrl(card);
+  const search = !product && !cardmarketUrl(card) ? searchUrl(card) : null;
+  return [
+    { key: 'shop', label: product ? 'inspector.viewOnTcgplayer' : 'inspector.searchTcgplayer', url: product || search, search: !product },
+    { key: 'market', label: 'panel.onCardmarket', url: cardmarketUrl(card) },
+    { key: 'ebay', label: 'shop.ebay', url: ebaySearchUrl(card, { max }), search: true },
+  ].filter(link => link.url);
+}
+
 // Which marketplace the displayed price came from, and in what currency.
 //
 // Read off the row now (card_cache.price_source / price_currency) rather than

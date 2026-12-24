@@ -31,7 +31,7 @@ import { pickCopies, reachOf } from '../../utils/copyForm';
 import { placeOfCopy, placeText } from '../../utils/finder';
 import { gameInfo, gameOfCard } from '../../utils/games';
 import { displayName, langLabel, setReference } from '../../utils/languages';
-import { cardmarketUrl, searchUrl, tcgplayerUrl } from '../../utils/marketplaceLinks';
+import { shopLinks } from '../../utils/marketplaceLinks';
 import { openModals } from '../../utils/modalBehavior';
 import { sendJson } from '../../utils/request';
 import { marketPrice, resolveCardPrice } from '../../utils/resolveCardPrice';
@@ -209,8 +209,6 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
 
   // ---------------------------------------------------------------- what else there is
 
-  const shop = tcgplayerUrl(shown) ? [tcgplayerUrl(shown), t('inspector.viewOnTcgplayer')]
-    : !cardmarketUrl(shown) && searchUrl(shown) ? [searchUrl(shown), t('inspector.searchTcgplayer')] : null;
   const visit = (url) => window.open(url, '_blank', 'noopener');
   const more = [
     { items: [
@@ -219,10 +217,7 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
       owned && !customId && { key: 'printing', label: t('scan.changePrinting'), Icon: Layers, onSelect: () => open('printing', { pool: ids }) },
       owned && { key: 'history', label: t('history.title'), Icon: History, onSelect: () => open('history') },
     ].filter(Boolean) },
-    { items: [
-      shop && { key: 'shop', label: shop[1], Icon: shop[0] === searchUrl(shown) ? Search : ExternalLink, onSelect: () => visit(shop[0]) },
-      cardmarketUrl(shown) && { key: 'market', label: t('panel.onCardmarket'), Icon: ExternalLink, onSelect: () => visit(cardmarketUrl(shown)) },
-    ].filter(Boolean) },
+    { items: shopLinks(shown).map(({ key, label, url, search }) => ({ key, label: t(label), Icon: search ? Search : ExternalLink, onSelect: () => visit(url) })) },
     { items: [owned && { key: 'trash', label: t('panel.toTrash', { count: ids.length }), Icon: Trash2, danger: true, onSelect: () => copies.remove(ids) }].filter(Boolean) },
   ].filter(group => group.items.length);
 

@@ -80,3 +80,10 @@ test('nothing to buy gives no link, and a list too long for a URL gives text onl
   const fits = buildMassEntry(many.slice(0, 50), { game: 'mtg' });
   assert.ok(fits.url && fits.url.length <= MAX_URL_LENGTH);
 });
+
+test('every game that is sold on TCGplayer has its product line', async () => {
+  const { GAMES } = await import('./games.js');
+  for (const g of GAMES.filter(g => g.marketplaces?.tcgplayer)) assert.ok(productLine(g.value), g.value);
+  assert.equal(productLine('custom'), null);
+  assert.match(buildMassEntry([{ quantity: 1, name: 'Briar', productId: 7 }], { game: 'fab' }).url, /productline=Flesh%20%26%20Blood%20TCG&c=1-7$/);
+});

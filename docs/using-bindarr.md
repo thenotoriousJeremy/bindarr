@@ -94,7 +94,7 @@ The first search in a game downloads its card list, which takes a few seconds. Y
 
 **Sets.** The three sets you're closest to finishing come first, then every set in the game. **Started** hides the sets you have nothing from. In an open set, every card has − and +, and so does every finish if you turn on **Count every finish**. + adds a Near Mint copy in the set's language. − moves one to the trash. Select cards to add one of each. **Add all missing**, in the set's options, adds everything you don't have yet.
 
-**Lists and the wishlist.** They're at the side of **Cards**. On a phone, tap the page's name. For each card, set this printing or any, the lowest condition you'd accept, how many you want and your max price. The price turns green when it's at or below that. **Add cards** searches without leaving the list, **Buy on TCGplayer** opens the missing cards there, and the options menu copies the list as text. Max prices aren't shown on a shared wishlist.
+**Lists and the wishlist.** They're at the side of **Cards**. On a phone, tap the page's name. For each card, set this printing or any, the lowest condition you'd accept, how many you want and your max price. The price turns green when it's at or below that. **Add cards** searches without leaving the list, **Buy on TCGplayer** opens the missing cards there, the cart next to a card looks for it on TCGplayer, Cardmarket and eBay (up to your max price), and the options menu copies the list as text. Max prices aren't shown on a shared wishlist.
 
 **Got it** adds the copies you still wanted to your collection, in the language and lowest condition on the list. Cards you have enough of leave the wishlist. Undo reverses both.
 

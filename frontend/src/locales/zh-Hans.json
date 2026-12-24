@@ -1525,6 +1525,8 @@
   "lists.haveSome": "已有 {owned}/{wanted}",
   "lists.toBuy": "买齐需 {price}",
   "lists.buy": "在 TCGplayer 购买",
+  "shop.where": "购买渠道",
+  "shop.ebay": "在 eBay 中搜索",
   "lists.copyText": "复制为文本",
   "lists.share": "复制分享链接",
   "lists.linkCopied": "链接已复制。拿到链接的人都能看你的心愿单。",

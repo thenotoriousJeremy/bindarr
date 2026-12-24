@@ -6,6 +6,10 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+### Added
+- **Buy a list's missing cards on TCGplayer in every game.** Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited and Gundam lists have the button now too.
+- **Search eBay for a card**, from its menu or the new cart next to each card on a list. On a list, the search stops at your max price.
+
 ### Changed
 - **A server with two or more cores matches a scan faster**: on a small one it takes about 0.1 seconds instead of 0.2.
 - **Every text in the app is rewritten in plain words**, with about a third fewer of them. Explanations that said nothing new are gone, and errors say what to do next.

@@ -1763,6 +1763,8 @@
   "lists.haveSome": "{owned}/{wanted} possédées",
   "lists.toBuy": "{price} à acheter",
   "lists.buy": "Acheter sur TCGplayer",
+  "shop.where": "Où acheter",
+  "shop.ebay": "Rechercher sur eBay",
   "lists.copyText": "Copier en texte",
   "lists.share": "Copier le lien de partage",
   "lists.linkCopied": "Lien copié. Toute personne qui l'a peut voir ta liste de souhaits.",

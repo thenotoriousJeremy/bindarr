@@ -1525,6 +1525,8 @@
   "lists.haveSome": "{owned}/{wanted} 所持",
   "lists.toBuy": "購入するには {price}",
   "lists.buy": "TCGplayer で購入",
+  "shop.where": "購入先",
+  "shop.ebay": "eBayで検索",
   "lists.copyText": "テキストとしてコピー",
   "lists.share": "共有リンクをコピー",
   "lists.linkCopied": "リンクをコピーしました。リンクを知っている人は誰でもほしいものリストを見られます。",

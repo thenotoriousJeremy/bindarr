@@ -1644,6 +1644,8 @@
   "lists.haveSome": "{owned}/{wanted} vorhanden",
   "lists.toBuy": "{price} zum Kaufen",
   "lists.buy": "Bei TCGplayer kaufen",
+  "shop.where": "Wo kaufen",
+  "shop.ebay": "Bei eBay suchen",
   "lists.copyText": "Als Text kopieren",
   "lists.share": "Link zum Teilen kopieren",
   "lists.linkCopied": "Link kopiert. Wer ihn hat, kann deine Wunschliste sehen.",

@@ -1882,6 +1882,8 @@
   "lists.haveSome": "Есть {owned}/{wanted}",
   "lists.toBuy": "Докупить на {price}",
   "lists.buy": "Купить на TCGplayer",
+  "shop.where": "Где купить",
+  "shop.ebay": "Искать на eBay",
   "lists.copyText": "Скопировать текстом",
   "lists.share": "Копировать ссылку",
   "lists.linkCopied": "Ссылка скопирована. По ней виден ваш список желаний.",
