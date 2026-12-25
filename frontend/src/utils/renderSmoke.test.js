@@ -201,6 +201,12 @@ test('the shared Toast component never renders an object', async () => {
   assert.doesNotMatch(render(Toast, { toast: null }), TOAST_PILL);
 });
 
+test('every toast can be closed', async () => {
+  const { default: Toast } = await load('/src/components/Toast.jsx');
+  assert.match(render(Toast, { toast: 'Saved' }), /Saved.*toast-close/);
+  assert.match(render(Toast, { toast: { message: 'Removed', onAction: noop } }), /Removed.*toast-action-btn.*toast-close/, 'next to its own button');
+});
+
 // Every view App lazy-loads, with the props App gives it.
 const VIEWS = {
   'home/HomePage': { statsTrigger: 0, nav: {}, onUpdate: noop, showToast: noop },

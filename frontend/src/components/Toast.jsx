@@ -30,7 +30,7 @@ function Message({ toast, onDismiss }) {
           {toast.actionLabel || t('toast.undo')}
         </button>
       )}
-      {error && <button type="button" className="toast-close" onClick={close} aria-label={t('common.close')}><X size={18} aria-hidden="true" /></button>}
+      <button type="button" className="toast-close" onClick={close} aria-label={t('common.close')}><X size={18} aria-hidden="true" /></button>
     </div>
   );
 }
