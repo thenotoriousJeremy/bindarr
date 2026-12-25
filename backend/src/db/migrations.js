@@ -1190,6 +1190,12 @@ async function addCollectionManagement(addColumns) {
   // The most a card on a list may cost, in the currency it was typed in.
   await addColumns('card_list_items', { price_max: 'REAL', price_max_currency: 'TEXT' });
   await addColumns('external_transaction_items', { sale_price: 'REAL' });
+  // Each given line's whole copy and lot (utils/saleEntry), kept after the trash purges
+  // the copy. A line recorded without it takes it from its copy while that is still in
+  // the trash; every boot, so none is missed before the purge.
+  await addColumns('external_transaction_items', { entry_json: 'TEXT' });
+  const filled = await require('../utils/saleEntry').backfillFromTrash();
+  if (filled) console.log(`Kept the copy and lot of ${filled} deal line(s) from the trash.`);
   // CHECK constraints a release widened: a database made before keeps its old one
   // until the table is rebuilt (rebuildTable). After every addColumns call on each.
   await widenCheck('collection', 'printing', require('../../../shared/copyAttributes.mjs').PRINTINGS);

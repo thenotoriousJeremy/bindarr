@@ -48,7 +48,7 @@ const CARD_JSON_COLUMNS = {
   collection_events: ['changes'],
   user_transfer_items: ['item_snapshot'],
   historical_trade_items: ['item_snapshot'],
-  external_transaction_items: ['item_snapshot'],
+  external_transaction_items: ['item_snapshot', 'entry_json'],
   pokemon_id_migration_undo: ['data'],
   compartments: ['rule_config'],
   locations: ['rule_config', 'fixed_slots'],
