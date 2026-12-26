@@ -14,6 +14,7 @@ release also carries fuller notes on its
 - **Every message can be closed**, not only the ones that say something went wrong. Thanks [@nunezruj88](https://github.com/nunezruj88) ([#245](https://github.com/thenotoriousJeremy/bindarr/pull/245)).
 
 ### Fixed
+- **A binder's fixed pockets and filing rules offer Pokémon sets in every language**, not only the English ones. Thanks [@ragingivy](https://github.com/ragingivy) ([#258](https://github.com/thenotoriousJeremy/bindarr/pull/258)).
 - **Pokémon cards you don't own have their rarity and type**, also the Japanese ones and the ones only TCGplayer lists. Many had only a name and a number until you added them, so filters missed them. TCGplayer doesn't give the type of its Japanese cards.
 - **A card whose rarity isn't known no longer turns into a Common** when you add it. **None** means no rarity is printed on the card.
 

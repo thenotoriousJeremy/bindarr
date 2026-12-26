@@ -234,14 +234,16 @@ const SET_VALUES = {
 };
 
 // A rule's value. For a Pokémon set, another language than English lists all its sets.
-function RuleValue({ rule, options: known, setsList, onChange }) {
+// `game` is the game the container takes; one of another game has no use for them.
+function RuleValue({ rule, options: known, setsList, game, onChange }) {
   const { t } = useT();
   const [lang, setLang] = useState('en');
-  const byLanguage = !!SET_VALUES[rule.field] && setsList.some(s => s.game === 'pokemon');
+  const byLanguage = !!SET_VALUES[rule.field] && (!game || game === 'any' || game === 'pokemon') && setsList.some(s => s.game === 'pokemon');
   const sets = useSetsIn(byLanguage ? lang : 'en', setsList);
   let options = byLanguage && lang !== 'en' ? [...new Set(sets.map(SET_VALUES[rule.field]))] : known;
   // What a rule already says is always one of them, such as a set of another game.
-  if (rule.value && options.length > 0 && !options.some(o => String(o) === String(rule.value))) options = [rule.value, ...options];
+  // Also while another language's list is on its way, or the rule would look unset.
+  if (rule.value && (options.length > 0 || byLanguage) && !options.some(o => String(o) === String(rule.value))) options = [rule.value, ...options];
 
   // Equals on an enumerable field: real <select> so the choices show on click. datalist
   // only surfaced on typing (looked empty). contains/numeric operators keep free text +
@@ -280,7 +282,7 @@ function RuleValue({ rule, options: known, setsList, onChange }) {
 }
 
 // `bare` leaves out its own heading, for a form that has one.
-export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {}, bare = false }) {
+export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {}, bare = false, game }) {
   const { t } = useT();
   const rules = withIds(value);
 
@@ -341,7 +343,7 @@ export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {
               {FILTER_OPERATORS.map(o => <option key={o.value} value={o.value}>{t(`filter.op.${o.key}`)}</option>)}
             </select>
             {rule.operator !== 'exists' && (
-              <RuleValue rule={rule} options={options} setsList={setsList} onChange={(v) => updateRule(rule.id, { value: v })} />
+              <RuleValue rule={rule} options={options} setsList={setsList} game={game} onChange={(v) => updateRule(rule.id, { value: v })} />
             )}
             <button
               type="button"

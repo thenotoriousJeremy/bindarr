@@ -68,6 +68,8 @@ test('a pocket is kept for the number its place in the binder gives it', async (
   assert.deepEqual(sets, ['a', 'b']);
   assert.deepEqual(pockets.map(p => [p.page, p.pocket, p.set, p.number]), [[7, 0, 'a', 1], [7, 1, 'a', 2], [8, 1, 'b', 1], [8, 2, 'b', 2]]);
   assert.deepEqual(pocketNumbers({ fixed_slots: null }, pages).pockets, []);
+  // The card list of a set is read in the language it was picked from; English when none is kept.
+  assert.deepEqual(pocketNumbers({ fixed_slots: [{ set_id: 'SV2a', lang: 'ja' }, { set_id: 'b', start_slot: 3 }] }, pages).langs, { SV2a: 'ja', b: 'en' });
 });
 
 test('places keep apart by color, and say how full and how sorted they are', async () => {

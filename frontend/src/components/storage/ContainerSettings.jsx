@@ -15,7 +15,7 @@ import { useSetsIn } from '../../utils/useSetsIn';
 // handlers live in LocationManager; these only render them.
 
 // Per-compartment filing-rule editor.
-export function CompartmentRulesModal({ rulesComp, setRulesComp, isBinderType, compRuleDraft, setCompRuleDraft, setsList, filterFieldOptions, saveCompartmentRules }) {
+export function CompartmentRulesModal({ rulesComp, setRulesComp, isBinderType, compRuleDraft, setCompRuleDraft, setsList, filterFieldOptions, saveCompartmentRules, game }) {
   const { t } = useT();
   return (
     <Modal onClose={() => setRulesComp(null)} label={t('loc.compartmentRulesTitle', { name: rulesComp.display_label })} closeOnBackdrop={false}
@@ -26,7 +26,7 @@ export function CompartmentRulesModal({ rulesComp, setRulesComp, isBinderType, c
             {t(isBinderType ? 'loc.compartmentRulesHintPage' : 'loc.compartmentRulesHintRow')}
           </p>
         )}
-        <FilterBuilder bare value={compRuleDraft} onChange={setCompRuleDraft} setsList={setsList} fieldOptions={filterFieldOptions} />
+        <FilterBuilder bare value={compRuleDraft} onChange={setCompRuleDraft} setsList={setsList} fieldOptions={filterFieldOptions} game={game} />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
           <button className="btn btn-secondary" onClick={() => setRulesComp(null)}>{t('common.cancel')}</button>
           <button className="btn btn-primary" onClick={saveCompartmentRules}>{t('common.save')}</button>
@@ -251,7 +251,7 @@ export default function ContainerSettingsModal({
             <SortBuilder value={sortDraft} onChange={setSortDraft} />
           </>
         )}
-        <FilterBuilder value={filterDraft} onChange={setFilterDraft} setsList={setsList} fieldOptions={filterFieldOptions} />
+        <FilterBuilder value={filterDraft} onChange={setFilterDraft} setsList={setsList} fieldOptions={filterFieldOptions} game={gameDraft} />
         <ContainerGame value={gameDraft} onChange={setGameDraft} leaving={leaving} />
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem' }}>
