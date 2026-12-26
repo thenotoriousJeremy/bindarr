@@ -209,6 +209,12 @@ async function runTests() {
       assert.ok(added.every(r => r.quantity === 1));
       assert.strictEqual(added.filter(r => r.card_id === 'mtg-bolt-a').length, 4);
 
+      // One Undo takes the whole deck out again, and a second add puts it back.
+      const undone = await alice('POST', `/api/collection/history/${res.json.history_batch}/undo`);
+      assert.strictEqual(undone.json.restored, 6, undone.text);
+      assert.strictEqual((await db.get(`SELECT COUNT(*) AS n FROM collection WHERE user_id = ?`, [aliceId])).n, before);
+      await alice('POST', `/api/decks/${deckId}/add-to-collection`, { location_id: loc });
+
       // Now owned: the missing list rebuilds empty.
       await alice('POST', `/api/decks/${deckId}/missing-list`);
       assert.strictEqual((await db.get(`SELECT COUNT(*) AS n FROM card_list_items WHERE list_id = ?`, [missingListId])).n, 0);

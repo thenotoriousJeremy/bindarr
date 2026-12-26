@@ -10,6 +10,7 @@ const {
   LIST_KINDS, CONDITIONS, parseQuantity, summarize, summarizeByGame, sameCard,
 } = require('../utils/listOwnership');
 const { route } = require('../utils/route');
+const { newBatchId } = require('../utils/collectionHistory');
 
 // Named card lists (wishlists, buylists, missing lists) and the deck/collection
 // actions that feed them. Mounted at /api, so every path is spelled in full —
@@ -503,6 +504,7 @@ router.post('/decks/:id/add-to-collection', route("Couldn't add the deck to your
 
   const unplaced = [];
   let copies = 0;
+  const batchId = newBatchId();
   await db.withTransaction(async () => {
     for (const c of cards) {
       const result = await collection.addCardToCollection(req.user, {
@@ -511,7 +513,7 @@ router.post('/decks/:id/add-to-collection', route("Couldn't add the deck to your
         language: c.language || 'English',
         game: c.game || cardApi.gameOf(c.card_id),
         location_id: locationId,
-      }, { resolvedCard: resolved.get(c.card_id) });
+      }, { resolvedCard: resolved.get(c.card_id), batchId });
       copies += result.ids.length;
       if (result.container_full || result.rule_rejected) unplaced.push(c.card_id);
     }
@@ -523,6 +525,8 @@ router.post('/decks/:id/add-to-collection', route("Couldn't add the deck to your
     // Cards a full or rule-restricted container could not take; they were
     // added to the unassigned pile instead, the same as a single add.
     unplaced: unplaced.length,
+    // What an Undo takes back (utils/collectionHistory).
+    history_batch: batchId,
   });
 }));
 

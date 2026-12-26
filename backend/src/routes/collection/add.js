@@ -127,7 +127,7 @@ function defaultPricePaid(user, card, copy) {
 // A copy is always on the collection: an add that says list_type 'wishlist' wants
 // the card rather than holds it, and the routes below send it to the default
 // Wishlist instead (wantInstead), never here.
-async function addCardToCollection(user, body, { resolvedCard = null } = {}) {
+async function addCardToCollection(user, body, { resolvedCard = null, batchId = null } = {}) {
   const {
     card_id,
     condition = 'Near Mint',
@@ -233,10 +233,11 @@ async function addCardToCollection(user, body, { resolvedCard = null } = {}) {
     if (plan) await rebalanceCompartments(db, plan.touched());
 
     await recordPrice(cardId, card.price_trend);
+    // With a batch id the adds are one action an Undo can take back.
     await recordEvents(req.user.id, insertedIds.map(entryId => ({
       entry_id: entryId, card_id: cardId, event: sealedUnitId != null ? 'opened' : 'added',
-      changes: { printing: [null, printing], condition: [null, condition], purchase_price: [null, paid] },
-    })));
+      changes: { ...(batchId ? { created: [null, true] } : {}), printing: [null, printing], condition: [null, condition], purchase_price: [null, paid] },
+    })), { batchId });
 
     const noRoom = placements.filter(p => p.full).length;
     return {
