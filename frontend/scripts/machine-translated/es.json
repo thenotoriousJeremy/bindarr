@@ -2684,7 +2684,7 @@
   "settings.notBackup": "9b2e9eea:4bb092af",
   "settings.restoring": "cba38b93:5a4918e0",
   "settings.askRestore": "98f40eaf:5328d9d7",
-  "settings.askRestoreText": "2e73a3ef:ea3c0980",
+  "settings.askRestoreText": "d013b3de:e8aa732b",
   "settings.restoreOk": "9b98d91a:afbbd294",
   "settings.restoreFailed": "63a44454:06fa222c",
   "settings.gradedKeyGetOne": "b63ab22f:826066f5",
@@ -3472,5 +3472,6 @@
   "login.errBadAnswer": "045b6bef:479d6f99",
   "admin.passwordUpdatedKey": "fceb827d:16410627",
   "settings.passwordUpdatedKey": "44f73e22:728270d8",
-  "apiError.friendBoxUnshared": "fd7b27bb:05111499"
+  "apiError.friendBoxUnshared": "fd7b27bb:05111499",
+  "settings.restoreArtMissing": "909a6e47:56caf600"
 }

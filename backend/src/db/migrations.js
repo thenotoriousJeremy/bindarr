@@ -504,10 +504,12 @@ async function createCoreTables(addColumns) {
   );
   // A channel from before these two groups gets them if it was sent price moves. One
   // that was switched to server problems only stays that way.
-  const groups = await addColumns('notification_channels', {
-    events_wishlist: 'INTEGER NOT NULL DEFAULT 1', events_friends: 'INTEGER NOT NULL DEFAULT 1',
+  await withTransaction(async () => {
+    const groups = await addColumns('notification_channels', {
+      events_wishlist: 'INTEGER NOT NULL DEFAULT 1', events_friends: 'INTEGER NOT NULL DEFAULT 1',
+    });
+    for (const column of groups) await run(`UPDATE notification_channels SET ${column} = events_price`);
   });
-  for (const column of groups) await run(`UPDATE notification_channels SET ${column} = events_price`);
 }
 
 // The price sweeps' clocks and settings, and the tables their providers cache in.
@@ -612,13 +614,16 @@ async function addProviderSettings(addColumns) {
   // "Already has data" is read off the Pokémon set catalogue and card cache, not
   // off `users`: this migration runs before the startup set sync, so a brand new
   // database genuinely has neither, while any install that has ever run has both.
-  if ((await addColumns('app_settings', { pokemon_provider: `TEXT DEFAULT 'tcgdex'` })).length) {
+  // With its column in one transaction, as every backfill that runs once is: a stop
+  // between the two would skip it for good.
+  await withTransaction(async () => {
+    if (!(await addColumns('app_settings', { pokemon_provider: `TEXT DEFAULT 'tcgdex'` })).length) return;
     await run(`
       UPDATE app_settings SET pokemon_provider = 'pokemontcg'
        WHERE (SELECT COUNT(*) FROM sets WHERE game = 'pokemon') > 0
           OR (SELECT COUNT(*) FROM card_cache WHERE game = 'pokemon') > 0
     `);
-  }
+  });
   // The way off that pin before pokemontcg.io shuts down: the admin-run card-id
   // migration (pokemonMigration.js). A run, the old -> new id log it can be
   // reported and reversed from, and the before-images an exact undo needs.
@@ -699,17 +704,19 @@ async function addCardColumns(addColumns) {
   // columns are added makes the catch-up sweep shortly after this boot do it, so a
   // collection can be filtered by rules text straight after the upgrade instead of
   // up to a day later.
-  const missingRulesText = await addColumns('card_cache', {
-    type_line: 'TEXT',
-    mana_cost: 'TEXT',
-    power: 'TEXT',
-    toughness: 'TEXT',
-    loyalty: 'TEXT',
-    keywords: 'TEXT',
+  await withTransaction(async () => {
+    const missingRulesText = await addColumns('card_cache', {
+      type_line: 'TEXT',
+      mana_cost: 'TEXT',
+      power: 'TEXT',
+      toughness: 'TEXT',
+      loyalty: 'TEXT',
+      keywords: 'TEXT',
+    });
+    if (missingRulesText.length) {
+      await run(`UPDATE app_settings SET mtg_prices_swept_at = NULL`);
+    }
   });
-  if (missingRulesText.length) {
-    await run(`UPDATE app_settings SET mtg_prices_swept_at = NULL`);
-  }
 
   // Which marketplace a row's prices came from, and in what currency.
   //
@@ -719,13 +726,14 @@ async function addCardColumns(addColumns) {
   // the inspector say which number it is showing, instead of inferring it from
   // whether a Cardmarket URL happens to exist.
   await addColumns('card_cache', { price_currency: `TEXT DEFAULT 'USD'` });
-  if ((await addColumns('card_cache', { price_source: 'TEXT' })).length) {
+  await withTransaction(async () => {
+    if (!(await addColumns('card_cache', { price_source: 'TEXT' })).length) return;
     // Backfill from what each row's id already tells us: TCGdex is the only source
     // that ever wrote EUR, and its ids are prefixed. No network needed.
     await run(`UPDATE card_cache SET price_source = 'scryfall', price_currency = 'USD' WHERE id LIKE 'mtg-%'`);
     await run(`UPDATE card_cache SET price_source = 'tcgdex', price_currency = 'EUR' WHERE id LIKE 'tcgdex-%'`);
     await run(`UPDATE card_cache SET price_source = 'pokemontcg', price_currency = 'USD' WHERE price_source IS NULL AND game = 'pokemon'`);
-  }
+  });
 
   // The currency each price point was recorded in. A card's currency can change
   // under it — an admin switching the MTG price source (#93), or a printing that
@@ -739,13 +747,14 @@ async function addCardColumns(addColumns) {
   // now a card's currency only moved in the rare USD/EUR fallback case, so its
   // current currency is what its history was recorded in for all but a handful
   // of points.
-  if ((await addColumns('price_history', { currency: 'TEXT' })).length) {
+  await withTransaction(async () => {
+    if (!(await addColumns('price_history', { currency: 'TEXT' })).length) return;
     await run(`
       UPDATE price_history
          SET currency = (SELECT price_currency FROM card_cache WHERE card_cache.id = price_history.card_id)
        WHERE currency IS NULL
     `);
-  }
+  });
   // TCGplayer's own product id, which is what turns a link into the actual card.
   // The stored `tcgplayer_url` above is NOT reliably a product page: Scryfall
   // hands back a name search whenever it has no product for a printing (6,109 of
@@ -754,7 +763,8 @@ async function addCardColumns(addColumns) {
   //
   // Provider-agnostic on purpose: Scryfall publishes it as `tcgplayer_id`, and
   // the Pokémon rows get theirs from the TCGCSV catalogue mapping.
-  if ((await addColumns('card_cache', { tcgplayer_product_id: 'INTEGER' })).length) {
+  await withTransaction(async () => {
+    if (!(await addColumns('card_cache', { tcgplayer_product_id: 'INTEGER' })).length) return;
     // Backfill from the URLs already cached, rather than re-fetching 100k+ rows
     // from Scryfall to learn something we are already holding: a product-page URL
     // literally contains the id. Runs once, inside the column-added branch, so a
@@ -777,7 +787,7 @@ async function addCardColumns(addColumns) {
         [needle, skip, needle, needle, skip]
       );
     }
-  }
+  });
   // The back face of a double-faced Magic card (transform, modal DFC, reversible),
   // which has no single image — `image_url` only ever held the front, so the back
   // was unviewable (#103). Null for every single-faced card and every other game.
@@ -842,7 +852,8 @@ async function addSealedColumns(addColumns) {
     source_unit_number: 'INTEGER',
   });
   await addColumns('sealed_template_components', { expected_cards: 'INTEGER' });
-  if ((await addColumns('sealed_templates', { expected_cards: 'INTEGER' })).length) {
+  await withTransaction(async () => {
+    if (!(await addColumns('sealed_templates', { expected_cards: 'INTEGER' })).length) return;
     await run(
       `UPDATE sealed_templates
           SET expected_cards = (
@@ -855,7 +866,7 @@ async function addSealedColumns(addColumns) {
              WHERE p.template_id = sealed_templates.id AND p.expected_cards IS NOT NULL
           )`
     );
-  }
+  });
   await migrateSealedTemplatesToShared();
   await create('idx_sealed_templates_user', 'idx_sealed_templates_global_product', 'idx_sealed_templates_global_name');
 
@@ -1102,43 +1113,46 @@ async function addDeckFormats(addColumns) {
   // game has a reliable "same card" (Magic's oracle id, Lorcana's full name), and on
   // for the Magic and Lorcana decks that already exist — that is the fix: owning a
   // different printing of Sol Ring stops reading as not owning it.
-  if ((await addColumns('decks', { any_printing: 'INTEGER NOT NULL DEFAULT 0' })).length) {
+  await withTransaction(async () => {
+    if (!(await addColumns('decks', { any_printing: 'INTEGER NOT NULL DEFAULT 0' })).length) return;
     await run(`UPDATE decks SET any_printing = 1 WHERE game IN ('mtg', 'lorcana')`);
-  }
+  });
   // The card(s) leading a Commander-style deck, whose colour identity every other
   // card is checked against.
   await addColumns('deck_cards', { is_commander: 'INTEGER NOT NULL DEFAULT 0' });
   // The copies a checked-out deck holds (schema.js has the table). Whether the
   // table existed before this boot decides the backfill below.
-  const hadAllocations = await get(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'deck_allocations'`);
-  await create('deck_allocations', 'idx_deck_allocations_deck');
-  if (!hadAllocations) {
-    // Decks checked out before this table existed held their copies implicitly:
-    // availability was worked out per request. Give them the same copies the old
-    // storage view greyed out — exact printing, filed copies first, newest first —
-    // handed out in checkout order. Rows are single copies by now (splitStackedRows
-    // above), so the n-th copy of a card goes to the deck whose running total of
-    // that card first reaches n.
-    await run(`
-      INSERT OR IGNORE INTO deck_allocations (entry_id, deck_id, card_id, quantity)
-      SELECT e.entry_id, r.deck_id, r.card_id, 1
-      FROM (
-        SELECT d.user_id, dc.deck_id, dc.card_id, dc.quantity,
-               SUM(dc.quantity) OVER (PARTITION BY d.user_id, dc.card_id ORDER BY d.checked_out_at, d.id) AS upto
-        FROM deck_cards dc JOIN decks d ON d.id = dc.deck_id
-        WHERE d.checked_out = 1 AND dc.quantity > 0
-      ) r
-      JOIN (
-        SELECT c.id AS entry_id, c.user_id, c.card_id,
-               ROW_NUMBER() OVER (
-                 PARTITION BY c.user_id, c.card_id
-                 ORDER BY (c.location_id IS NOT NULL) DESC, c.added_at DESC, c.id DESC
-               ) AS rn
-        FROM collection c WHERE c.list_type = 'collection'
-      ) e ON e.user_id = r.user_id AND e.card_id = r.card_id
-         AND e.rn > r.upto - r.quantity AND e.rn <= r.upto
-    `);
-  }
+  await withTransaction(async () => {
+    const hadAllocations = await get(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'deck_allocations'`);
+    await create('deck_allocations', 'idx_deck_allocations_deck');
+    if (!hadAllocations) {
+      // Decks checked out before this table existed held their copies implicitly:
+      // availability was worked out per request. Give them the same copies the old
+      // storage view greyed out — exact printing, filed copies first, newest first —
+      // handed out in checkout order. Rows are single copies by now (splitStackedRows
+      // above), so the n-th copy of a card goes to the deck whose running total of
+      // that card first reaches n.
+      await run(`
+        INSERT OR IGNORE INTO deck_allocations (entry_id, deck_id, card_id, quantity)
+        SELECT e.entry_id, r.deck_id, r.card_id, 1
+        FROM (
+          SELECT d.user_id, dc.deck_id, dc.card_id, dc.quantity,
+                 SUM(dc.quantity) OVER (PARTITION BY d.user_id, dc.card_id ORDER BY d.checked_out_at, d.id) AS upto
+          FROM deck_cards dc JOIN decks d ON d.id = dc.deck_id
+          WHERE d.checked_out = 1 AND dc.quantity > 0
+        ) r
+        JOIN (
+          SELECT c.id AS entry_id, c.user_id, c.card_id,
+                 ROW_NUMBER() OVER (
+                   PARTITION BY c.user_id, c.card_id
+                   ORDER BY (c.location_id IS NOT NULL) DESC, c.added_at DESC, c.id DESC
+                 ) AS rn
+          FROM collection c WHERE c.list_type = 'collection'
+        ) e ON e.user_id = r.user_id AND e.card_id = r.card_id
+           AND e.rn > r.upto - r.quantity AND e.rn <= r.upto
+      `);
+    }
+  });
 }
 
 // Performance indexes and the trash.

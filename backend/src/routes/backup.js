@@ -8,8 +8,8 @@
 // This file holds the rows themselves.
 //
 // Restore REPLACES the account's collection, storage, decks, lists, notes and
-// sealed product. A merge
-// would have to decide which of two binders called "Main Binder" a copy belongs in,
+// sealed product, and empties its trash: undoing an old delete would add the copies
+// a second time. A merge would have to decide which of two binders called "Main Binder" a copy belongs in,
 // and every way of guessing files cards somewhere their owner did not put them.
 // Sealed recipes are the exception: shared, one per product (#168), so the file's
 // are matched to the server's rather than replacing them (see the restore).
@@ -47,6 +47,9 @@ const { wantCards } = require('../utils/defaultWishlist');
 const { boardOf } = require('../utils/deckBoards');
 const { route, Refusal } = require('../utils/route');
 const friendsBackup = require('../friends/backup');
+const artBackup = require('../utils/binderArtBackup');
+const { syncDeckAllocation } = require('../utils/deckAllocation');
+const { insertRows } = require('../utils/insertRows');
 
 const router = express.Router();
 
@@ -69,7 +72,7 @@ const ORGANIZER_TABLES = ['tags', 'collection_tags', 'saved_views', 'collection_
 
 // Every table a restore writes.
 const RESTORED_TABLES = ['locations', 'compartments', 'compartment_assignments', 'collection', 'decks',
-  'deck_cards', 'notes', 'card_cache', 'price_history', 'tcgplayer_product', 'sealed_templates',
+  'deck_cards', 'deck_allocations', 'notes', 'card_cache', 'price_history', 'tcgplayer_product', 'sealed_templates',
   'sealed_template_components', 'sealed_purchases', 'sealed_units', 'card_lists', 'card_list_items',
   ...EXTERNAL_TABLES, ...ORGANIZER_TABLES];
 
@@ -130,6 +133,8 @@ router.get('/backup', route("Couldn't create a backup", async (req, res) => {
   const collectionTags = await rowsWhereIn('collection_tags', 'collection_id', collection.map(c => c.id));
   const savedViews = await db.all(`SELECT * FROM saved_views WHERE user_id = ? ORDER BY position, id`, [uid]);
   const events = await db.all(`SELECT * FROM collection_events WHERE user_id = ? ORDER BY id`, [uid]);
+  // Which copies each deck that is out holds.
+  const allocations = await rowsWhereIn('deck_allocations', 'deck_id', decks.map(d => d.id));
 
   // The cards those rows name, so the backup restores onto an install that has
   // never cached them — a new phone, or a server that has never seen this game.
@@ -158,7 +163,8 @@ router.get('/backup', route("Couldn't create a backup", async (req, res) => {
     exported_at: new Date().toISOString(),
     data: {
       locations, compartments, compartment_assignments: assignments, collection,
-      decks, deck_cards: deckCards, notes,
+      decks, deck_cards: deckCards, deck_allocations: allocations, notes,
+      ...(await artBackup.dump(uid)),
       sealed_templates: sealedTemplates, sealed_template_components: sealedComponents,
       sealed_purchases: sealedPurchases, sealed_units: sealedUnits,
       card_lists: lists, card_list_items: listItems,
@@ -170,20 +176,20 @@ router.get('/backup', route("Couldn't create a backup", async (req, res) => {
   });
 }));
 
-// Insert one row with only the columns this schema has (`shape`, from shapeOf),
-// overriding some. A reference the caller does not override would carry the
+// One row as this schema takes it: only the columns it has (`shape`, from shapeOf),
+// some overridden. A reference the caller does not override would carry the
 // source install's id across, so it is written as NULL (top of this file).
-async function insert(shape, row, overrides = {}, verb = 'INSERT') {
+function valuesFor(shape, row, overrides = {}) {
   const values = { ...row };
   for (const ref of shape.refs) values[ref] = null;
   Object.assign(values, overrides);
-  const names = shape.cols.filter(c => c in values);
-  const result = await db.run(
-    `${verb} INTO ${shape.table} (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
-    names.map(n => values[n])
-  );
-  return result.lastID;
+  return Object.fromEntries(shape.cols.filter(c => c in values).map(c => [c, values[c]]));
 }
+
+// Rows from valuesFor, in as few statements as they fit (utils/insertRows.js).
+// Answers their new ids, for a plain INSERT.
+const insertAll = (shape, rows, verb) => insertRows(shape.table, rows, verb);
+const insert = async (shape, row, overrides, verb) => (await insertAll(shape, [valuesFor(shape, row, overrides)], verb))[0];
 
 // A copy's link to the record of how it came in: a trade or gift between two
 // accounts, a trade recorded after the fact, or (from a backup without the
@@ -215,8 +221,8 @@ function referencedCardIds(list) {
   ].filter(id => typeof id === 'string' && id))];
 }
 
-// The ids in `ids` that card_cache does not hold.
-async function uncachedCardIds(ids) {
+// The ids in `ids` that card_cache holds.
+async function cachedCardIds(ids) {
   const known = new Set();
   for (let i = 0; i < ids.length; i += CHUNK) {
     const part = ids.slice(i, i + CHUNK);
@@ -224,7 +230,7 @@ async function uncachedCardIds(ids) {
       known.add(row.id);
     }
   }
-  return ids.filter(id => !known.has(id));
+  return known;
 }
 
 // Bring each card the install does not hold into card_cache from its provider.
@@ -266,7 +272,9 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
 
   let fetchedCards = null;
   if (!trusted) {
-    const uncached = await uncachedCardIds(referencedCardIds(list));
+    const ids = referencedCardIds(list);
+    const cached = await cachedCardIds(ids);
+    const uncached = ids.filter(id => !cached.has(id));
     if (uncached.length > MAX_CARD_LOOKUPS) {
       return res.status(413).json({
         error: `This backup has ${uncached.length} cards this server doesn't know yet. The limit is ${MAX_CARD_LOOKUPS}. An admin can restore it for you.`,
@@ -279,9 +287,10 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
   const shape = {};
   for (const t of RESTORED_TABLES) shape[t] = await shapeOf(t);
   const counts = {};
-  const cardKnown = async (id) => !!(await db.get(`SELECT 1 FROM card_cache WHERE id = ?`, [id]));
+  const art = await artBackup.prepare(uid, backup.data);
+  const written = [];   // artwork files, to remove again if nothing is kept
 
-  await db.withTransaction(async () => {
+  const replace = () => db.withTransaction(async () => {
     // Replacing the account's sealed purchases deletes their units, and a unit
     // another account has claimed is that account's box. sealed.js refuses to
     // delete such a purchase; a restore, which deletes all of them, is refused
@@ -299,25 +308,27 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
 
     // Shared card data first, from an admin's file only (top of this file): the
     // collection's card_id references card_cache.
-    for (const row of trusted ? list('card_cache') : []) {
-      if (row && row.id) await insert(shape.card_cache, row, {}, 'INSERT OR IGNORE');
+    for (const [table, key] of [['card_cache', 'id'], ['price_history', 'card_id'], ['tcgplayer_product', 'card_id']]) {
+      if (!trusted) break;
+      await insertAll(shape[table], list(table).filter(r => r && r[key]).map(r => valuesFor(shape[table], r)), 'INSERT OR IGNORE');
     }
-    for (const row of trusted ? list('price_history') : []) {
-      if (row && row.card_id) await insert(shape.price_history, row, {}, 'INSERT OR IGNORE');
-    }
-    for (const row of trusted ? list('tcgplayer_product') : []) {
-      if (row && row.card_id) await insert(shape.tcgplayer_product, row, {}, 'INSERT OR IGNORE');
-    }
+    // Which of the cards the file names this install holds now.
+    const known = await cachedCardIds([...new Set([
+      ...referencedCardIds(list), ...(trusted ? list('custom_cards') : []).map(r => r && r.card_id).filter(Boolean),
+    ])]);
+    const cardKnown = (id) => known.has(id);
 
     // Who made each custom card, and the sets they are in.
     for (const row of trusted ? list('custom_cards') : []) {
-      if (!row || !(await cardKnown(row.card_id))) continue;
+      if (!row || !cardKnown(row.card_id)) continue;
       await db.run(`INSERT OR IGNORE INTO custom_cards (card_id, created_by, created_at) VALUES (?, ?, ?)`,
         [row.card_id, row.mine ? uid : null, row.created_at]);
     }
     const customSets = new Set((trusted ? list('card_cache') : [])
       .filter(c => c && c.game === 'custom' && c.set_id).map(c => c.set_id));
     for (const setId of customSets) await require('../customApi').syncSet(setId);
+
+    const keptArt = await artBackup.keep(uid, art);
 
     // Then out with this account's own rows. Compartments and their filing rules
     // go with their locations (ON DELETE CASCADE); deck cards with their decks;
@@ -329,6 +340,8 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
     await db.run(`DELETE FROM decks WHERE user_id = ?`, [uid]);
     await db.run(`DELETE FROM notes WHERE user_id = ?`, [uid]);
     await db.run(`DELETE FROM locations WHERE user_id = ?`, [uid]);
+    await db.run(`DELETE FROM collection_trash WHERE user_id = ?`, [uid]);
+    await db.run(`DELETE FROM trash_items WHERE user_id = ?`, [uid]);
     if (hasDeals) {
       await db.run(`DELETE FROM external_transactions WHERE user_id = ?`, [uid]);
       await db.run(`DELETE FROM external_contacts WHERE user_id = ?`, [uid]);
@@ -352,6 +365,9 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
       if (compartmentId == null) continue;
       await insert(shape.compartment_assignments, row, { compartment_id: compartmentId }, 'INSERT OR IGNORE');
     }
+    const artMissing = await artBackup.restore(uid, art, {
+      kept: keptArt, compMap, locations: list('locations'), compartments: list('compartments'), written,
+    });
 
     // Sealed product before the collection, whose copies can name the unit they
     // were opened from. A purchase that was itself opened out of another unit
@@ -382,7 +398,7 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
     }
     for (const row of list('sealed_template_components')) {
       if (!createdTemplates.has(row.template_id)) continue;   // an existing recipe keeps its own
-      if (row.card_id && !(await cardKnown(row.card_id))) continue;
+      if (row.card_id && !cardKnown(row.card_id)) continue;
       await insert(shape.sealed_template_components, row, { template_id: templateMap.get(row.template_id) });
     }
     const purchaseMap = new Map();
@@ -452,14 +468,16 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
     let copies = 0;
     const wanted = [];
     const copyMap = new Map();
+    const fileIds = [];
+    const copyRows = [];
     for (const row of list('collection')) {
-      const known = await db.get(`SELECT 1 FROM card_cache WHERE id = ?`, [row.card_id]);
-      if (!known) { skipped++; continue; }
+      if (!cardKnown(row.card_id)) { skipped++; continue; }
       if (row.list_type === 'wishlist') {
         wanted.push({ card_id: row.card_id, quantity: row.quantity, notes: row.notes, added_at: row.added_at });
         continue;
       }
-      copyMap.set(row.id, await insert(shape.collection, row, {
+      fileIds.push(row.id);
+      copyRows.push(valuesFor(shape.collection, row, {
         user_id: uid,
         list_type: 'collection',
         location_id: row.location_id == null ? null : (locMap.get(row.location_id) ?? null),
@@ -473,6 +491,7 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
       }));
       copies++;
     }
+    (await insertAll(shape.collection, copyRows)).forEach((id, i) => copyMap.set(fileIds[i], id));
     for (const row of list('external_transaction_items')) {
       const itemId = dealItemMap.get(row.id);
       const copyId = row.source_collection_id == null ? null : copyMap.get(row.source_collection_id);
@@ -488,12 +507,11 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
       if (!row || typeof row.name !== 'string') continue;
       tagMap.set(row.id, await insert(shape.tags, row, { user_id: uid }));
     }
-    for (const row of list('collection_tags')) {
+    await insertAll(shape.collection_tags, list('collection_tags').flatMap((row) => {
       const copyId = copyMap.get(row && row.collection_id);
       const tagId = tagMap.get(row && row.tag_id);
-      if (copyId == null || tagId == null) continue;
-      await insert(shape.collection_tags, row, { collection_id: copyId, tag_id: tagId }, 'INSERT OR IGNORE');
-    }
+      return copyId == null || tagId == null ? [] : [valuesFor(shape.collection_tags, row, { collection_id: copyId, tag_id: tagId })];
+    }), 'INSERT OR IGNORE');
     for (const row of list('saved_views')) {
       if (!row || typeof row.name !== 'string' || typeof row.config !== 'string') continue;
       await insert(shape.saved_views, row, { user_id: uid }, 'INSERT OR IGNORE');
@@ -501,11 +519,10 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
     // A copy's history follows it to its new id. Events of copies the backup does
     // not hold (deleted before it was made) have nothing to belong to and stay out;
     // none of it can be undone across a restore, so the batches go.
-    for (const row of list('collection_events')) {
+    await insertAll(shape.collection_events, list('collection_events').flatMap((row) => {
       const copyId = copyMap.get(row && row.entry_id);
-      if (copyId == null) continue;
-      await insert(shape.collection_events, row, { user_id: uid, entry_id: copyId, batch_id: null });
-    }
+      return copyId == null ? [] : [valuesFor(shape.collection_events, row, { user_id: uid, entry_id: copyId, batch_id: null })];
+    }));
     const deckMap = new Map();
     for (const row of list('decks')) {
       deckMap.set(row.id, await insert(shape.decks, row, { user_id: uid }));
@@ -513,10 +530,31 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
     // A card's board comes back as it was. A backup from before sideboards has
     // none, and every card in it was the main deck's; a board this schema does
     // not know is read as the main deck rather than losing the card to the CHECK.
-    for (const row of list('deck_cards')) {
+    await insertAll(shape.deck_cards, list('deck_cards').flatMap((row) => {
       const deckId = deckMap.get(row.deck_id);
-      if (deckId == null || !(await cardKnown(row.card_id))) continue;
-      await insert(shape.deck_cards, row, { deck_id: deckId, board: boardOf(row.board) }, 'INSERT OR IGNORE');
+      return deckId == null || !cardKnown(row.card_id)
+        ? [] : [valuesFor(shape.deck_cards, row, { deck_id: deckId, board: boardOf(row.board) })];
+    }), 'INSERT OR IGNORE');
+    // What the decks that are out hold. A backup from before this was in the file
+    // takes free copies as a checkout would, and a deck that finds none is returned
+    // rather than left out with nothing.
+    if (has('deck_allocations')) {
+      await insertAll(shape.deck_allocations, list('deck_allocations').flatMap((row) => {
+        const entryId = copyMap.get(row && row.entry_id);
+        const deckId = deckMap.get(row && row.deck_id);
+        return entryId == null || deckId == null
+          ? [] : [valuesFor(shape.deck_allocations, row, { entry_id: entryId, deck_id: deckId })];
+      }), 'INSERT OR IGNORE');
+    } else {
+      const out = await db.all(`SELECT id FROM decks WHERE user_id = ? AND checked_out = 1 ORDER BY checked_out_at IS NULL, checked_out_at, id`, [uid]);
+      for (const { id } of out) {
+        await syncDeckAllocation(id, uid);
+        await db.run(
+          `UPDATE decks SET checked_out = 0, checked_out_at = NULL
+            WHERE id = ? AND NOT EXISTS (SELECT 1 FROM deck_allocations WHERE deck_id = ?)`,
+          [id, id]
+        );
+      }
     }
     // Lists after decks: a deck's missing-cards list points at the deck. Items
     // naming a card the backup could not supply are skipped, as copies are.
@@ -527,12 +565,10 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
         deck_id: row.deck_id == null ? null : (deckMap.get(row.deck_id) ?? null),
       }));
     }
-    for (const row of list('card_list_items')) {
+    await insertAll(shape.card_list_items, list('card_list_items').flatMap((row) => {
       const listId = listMap.get(row.list_id);
-      if (listId == null) continue;
-      if (!(await db.get(`SELECT 1 FROM card_cache WHERE id = ?`, [row.card_id]))) continue;
-      await insert(shape.card_list_items, row, { list_id: listId }, 'INSERT OR IGNORE');
-    }
+      return listId == null || !cardKnown(row.card_id) ? [] : [valuesFor(shape.card_list_items, row, { list_id: listId })];
+    }), 'INSERT OR IGNORE');
     const onWishlist = wanted.length ? await wantCards(uid, wanted) : null;
     for (const row of list('notes')) {
       await insert(shape.notes, row, { user_id: uid });
@@ -550,8 +586,15 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
       external_deals: dealMap.size,
       ...(await friendsBackup.restore(uid, backup.data.friends)),
       ...(fetchedCards ? { fetched_cards: fetchedCards.fetched } : {}),
+      ...(artMissing ? { art_missing: artMissing } : {}),
     });
   });
+  try {
+    await replace();
+  } catch (err) {
+    for (const id of written) require('../utils/binderArtStore').remove(uid, id);
+    throw err;
+  }
 
   // The in-memory set order compartment sorting reads may now be missing sets
   // the restored cards belong to; cheap to reload.

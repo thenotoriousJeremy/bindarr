@@ -59,13 +59,18 @@ async function placeCopies({ locationId, userId, copies, overflow = true }) {
   if (!location) return { placements: copies.map(unplaced), plan: null };
 
   const metadata = new Map();
+  const cardIds = [...new Set(copies.map(c => c.card_id))];
+  for (let i = 0; i < cardIds.length; i += 500) {
+    const part = cardIds.slice(i, i + 500);
+    for (const row of await db.all(`SELECT id, name, set_id, set_name, number, types, subtypes, price_trend, price_normal, price_holofoil, price_reverse_holofoil, supertype, rarity, game, cmc, color_identity FROM card_cache WHERE id IN (${part.map(() => '?').join(',')})`, part)) {
+      const { id, ...card } = row;
+      metadata.set(id, card);
+    }
+  }
   const plan = await FilingPlan.open(db, location);
   const placements = [];
   for (const copy of copies) {
     const cardId = copy.card_id;
-    if (!metadata.has(cardId)) {
-      metadata.set(cardId, await db.get(`SELECT name, set_id, set_name, number, types, subtypes, price_trend, price_normal, price_holofoil, price_reverse_holofoil, supertype, rarity, game, cmc, color_identity FROM card_cache WHERE id = ?`, [cardId]));
-    }
     const cached = metadata.get(cardId);
     const cardMetadata = cached ? { ...cached } : { name: cardId || '', types: [] };
     // card_cache has no id column selected above, and a stacking container matches

@@ -17,6 +17,7 @@ Every setting is an optional environment variable. Set them in your compose file
 | `HTTPS_PORT` | `3443` in Docker, off otherwise | HTTPS port. `""` serves HTTP only. |
 | `SSL_CERT_PATH`, `SSL_KEY_PATH` | | Your own certificate instead of the generated self-signed one. |
 | `DB_PATH` | `/app/database/bindarr.db` in Docker | The SQLite file. A relative path is read from `backend/`. |
+| `SQLITE_CACHE_MB` | `64` | Memory SQLite may use for the database, in MB. Lower it on a very small machine. |
 | `PUBLIC_BASE_URL` | | The address users reach Bindarr at behind a proxy, e.g. `https://cards.example.com`. Used for share links and SSO, and allowed as a CORS origin. Also settable in Admin. |
 | `TRUST_PROXY` | | The number of reverse proxies in front of Bindarr (usually `1`), so rate limits see the real client address. Leave unset when clients connect directly. `true` means `1`. |
 | `CORS_ORIGIN` | | More allowed origins, comma-separated. Localhost and private-network origins are always allowed. |

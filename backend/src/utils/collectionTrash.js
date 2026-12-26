@@ -25,12 +25,15 @@
 // tables above, so one added later is covered too.
 const crypto = require('crypto');
 const db = require('../db');
-const { isBinderType, stackKey, STACK_KEY_SQL, occupancySql, rebalanceCompartmentByScheme } = require('./compartmentSort');
+const { isBinderType, stackKey, rebalanceCompartmentByScheme } = require('./compartmentSort');
 const { wantCards } = require('./defaultWishlist');
+const { insertRows } = require('./insertRows');
 
 const TRASH_DAYS = 30;
 const BATCH_ID = /^[0-9a-f-]{36}$/;
 const CHUNK = 500;
+// Copies placed and written together by restoreBatch.
+const RESTORE_AT_ONCE = 100;
 const UNSORTED = { location_id: null, compartment_id: null, position: 0 };
 // The columns a restored copy takes from placementFor() and the request, not
 // from its trashed row: already known to name rows that exist.
@@ -114,20 +117,40 @@ async function readReferences(table) {
 // no longer exists, before the row goes back. A NULL anywhere in a reference
 // already satisfies it; one that cannot be cleared (NOT NULL) means the row cannot
 // go back at all: false. `vouched` names columns the caller has checked itself.
-async function clearDanglingReferences(refs, row, vouched = new Set()) {
+// `known` remembers what was found (rememberParents), for a caller with many rows.
+async function clearDanglingReferences(refs, row, vouched = new Set(), known = null) {
   for (const ref of refs) {
     if (ref.from.every(c => vouched.has(c))) continue;
     const key = ref.from.map(c => row[c]);
     if (key.some(v => v == null)) continue;
-    const found = !ref.parentGone && await db.get(
+    const found = !ref.parentGone && (known?.has(parentKey(ref, key)) || await db.get(
       `SELECT 1 FROM ${quoteIdent(ref.table)} WHERE ${ref.to.map(c => `${quoteIdent(c)} = ?`).join(' AND ')} LIMIT 1`,
       key
-    );
+    ));
     if (found) continue;
     if (!ref.clearable) return false;
     for (const c of ref.from) row[c] = null;
   }
   return true;
+}
+
+const parentKey = (ref, key) => JSON.stringify([ref.table, ref.to, key]);
+
+// Look up in one query each what the single-column references of `rows` point at.
+// Only what is there is remembered; the rest is asked about row by row.
+async function rememberParents(refs, rows, known = new Set()) {
+  for (const ref of refs) {
+    if (ref.parentGone || ref.from.length !== 1) continue;
+    const values = [...new Set(rows.map(r => r[ref.from[0]]).filter(v => v != null))];
+    const column = quoteIdent(ref.to[0]);
+    for (const part of chunks(values)) {
+      const found = new Set((await db.all(
+        `SELECT ${column} AS v FROM ${quoteIdent(ref.table)} WHERE ${column} IN (${part.map(() => '?').join(',')})`, part
+      )).map(r => r.v));
+      for (const v of part) if (found.has(v)) known.add(parentKey(ref, [v]));
+    }
+  }
+  return known;
 }
 
 // Move the user's copies with these ids into the trash as one batch. Ids that are
@@ -165,15 +188,13 @@ async function trashEntries(entryIds, userId, { event = 'deleted' } = {}) {
     }
 
     const batchId = crypto.randomUUID();
-    for (const row of rows) {
+    await insertRows('collection_trash', rows.map((row) => {
       const rowLinks = links.get(row.id);
-      await db.run(
-        `INSERT INTO collection_trash (entry_id, batch_id, user_id, card_id, row_json, links_json)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [row.id, batchId, userId, row.card_id, JSON.stringify(row),
-          Object.keys(rowLinks).length ? JSON.stringify(rowLinks) : null]
-      );
-    }
+      return {
+        entry_id: row.id, batch_id: batchId, user_id: userId, card_id: row.card_id, row_json: JSON.stringify(row),
+        links_json: Object.keys(rowLinks).length ? JSON.stringify(rowLinks) : null,
+      };
+    }));
     for (const part of chunks(owned)) {
       await db.run(`DELETE FROM collection WHERE id IN (${part.map(() => '?').join(',')}) AND user_id = ?`, [...part, userId]);
     }
@@ -184,6 +205,42 @@ async function trashEntries(entryIds, userId, { event = 'deleted' } = {}) {
   });
 }
 
+// The containers copies go back into, each read once and then kept up to date as
+// copies are placed, so a large undo does not ask again for every copy.
+function placeView(userId) {
+  const locations = new Map();
+  const comps = new Map();
+  return {
+    async location(id) {
+      if (!locations.has(id)) {
+        locations.set(id, await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [id, userId]) || null);
+      }
+      return locations.get(id);
+    },
+    // The page or row, with `copies` (what is in it), or null when it is gone.
+    async comp(id) {
+      if (!comps.has(id)) {
+        const comp = await db.get(
+          `SELECT c.id, c.capacity, l.id AS loc_id, l.type AS loc_type, l.allow_stacking, l.sort_order, l.foil_sorting
+             FROM compartments c JOIN locations l ON l.id = c.location_id
+            WHERE c.id = ? AND l.user_id = ?`,
+          [id, userId]
+        );
+        if (comp) {
+          comp.copies = await db.all(
+            `SELECT card_id, printing, language, position, quantity FROM collection WHERE compartment_id = ? AND user_id = ?`,
+            [id, userId]
+          );
+        }
+        comps.set(id, comp || null);
+      }
+      return comps.get(id);
+    },
+    // Read again what has been asked: an insert failed after its copy was placed.
+    forget() { comps.clear(); },
+  };
+}
+
 // Where a restored copy goes: back to its old slot when that slot can still take
 // it, otherwise Unsorted. Called row by row, after the rows before it went back,
 // so two copies from one batch cannot both claim the last free slot.
@@ -191,33 +248,24 @@ async function trashEntries(entryIds, userId, { event = 'deleted' } = {}) {
 // `resort`: undoing a move. A binder page that sorts itself closed the gap the copy
 // left, so its old slot holds the next card; the copy goes back in front of that one
 // and the page is sorted again.
-async function placementFor(row, userId, { resort = false } = {}) {
+async function placementFor(row, userId, { resort = false, view = placeView(userId) } = {}) {
   if (!row.compartment_id) {
     if (!row.location_id) return UNSORTED;
-    const loc = await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [row.location_id, userId]);
+    const loc = await view.location(row.location_id);
     return loc ? { location_id: loc.id, compartment_id: null, position: row.position || 0 } : UNSORTED;
   }
 
-  const comp = await db.get(
-    `SELECT c.id, c.capacity, l.id AS loc_id, l.type AS loc_type, l.allow_stacking, l.sort_order, l.foil_sorting
-       FROM compartments c JOIN locations l ON l.id = c.location_id
-      WHERE c.id = ? AND l.user_id = ?`,
-    [row.compartment_id, userId]
-  );
+  const comp = await view.comp(row.compartment_id);
   if (!comp) return UNSORTED;
 
   const key = stackKey(row);
-  const stacks = !!comp.allow_stacking && !!(await db.get(
-    `SELECT 1 FROM collection WHERE compartment_id = ? AND user_id = ? AND ${STACK_KEY_SQL} = ? LIMIT 1`,
-    [comp.id, userId, key]
-  ));
+  const stacks = !!comp.allow_stacking && comp.copies.some(c => stackKey(c) === key);
   if (!stacks) {
-    const used = await db.get(
-      `SELECT ${occupancySql(!!comp.allow_stacking)} AS n
-         FROM collection WHERE compartment_id = ? AND user_id = ?`,
-      [comp.id, userId]
-    );
-    if (used.n >= comp.capacity) return UNSORTED;
+    // As occupancySql counts it: pockets used when stacking, else copies.
+    const used = comp.allow_stacking
+      ? new Set(comp.copies.map(stackKey)).size
+      : comp.copies.reduce((n, c) => n + (Number(c.quantity) || 0), 0);
+    if (used >= comp.capacity) return UNSORTED;
   }
 
   const inOrder = {
@@ -229,10 +277,7 @@ async function placementFor(row, userId, { resort = false } = {}) {
     // past the end of a page that has since shrunk: the copy goes to Unsorted.
     const position = Number(row.position) || 0;
     if (position < 1000 || position > comp.capacity * 1000) return UNSORTED;
-    const occupants = await db.all(
-      `SELECT card_id, printing, language FROM collection WHERE compartment_id = ? AND user_id = ? AND position = ?`,
-      [comp.id, userId, position]
-    );
+    const occupants = comp.copies.filter(c => Number(c.position) === position);
     if (occupants.some(o => !comp.allow_stacking || stackKey(o) !== key)) {
       return resort && comp.sort_order !== 'custom' ? inOrder : UNSORTED;
     }
@@ -263,15 +308,23 @@ async function allocationWanted(alloc, userId) {
   return need.quantity > 0 && held.n + (alloc.quantity || 1) <= need.quantity;
 }
 
-// Put back what pointed at the copy `entryId`, from the rows snapshotted when it
-// was trashed. A row the delete cascaded away comes back whole, less any link of
-// its own whose row has gone meanwhile. A row the delete only unlinked (ON DELETE
-// SET NULL: a trade's or a deal's record of the copy, shared with another account
-// in a trade) is still there and gets the link back, unless it points somewhere
-// else by now; inserting that row again would at best do nothing, and at worst
-// bring back a record that was deleted since.
-async function restoreLinks(links, entryId, userId) {
-  for (const [table, rows] of Object.entries(links || {})) {
+// Put back what pointed at each copy, from the rows snapshotted when it was
+// trashed (`copies`: { links, entryId }, in the order they went back). A row the
+// delete cascaded away comes back whole, less any link of its own whose row has
+// gone meanwhile. A row the delete only unlinked (ON DELETE SET NULL: a trade's or
+// a deal's record of the copy, shared with another account in a trade) is still
+// there and gets the link back, unless it points somewhere else by now; inserting
+// that row again would at best do nothing, and at worst bring back a record that
+// was deleted since.
+async function restoreLinks(copies, userId) {
+  const byTable = new Map();
+  for (const { links, entryId } of copies) {
+    for (const [table, rows] of Object.entries(links || {})) {
+      if (!byTable.has(table)) byTable.set(table, []);
+      for (const child of rows) byTable.get(table).push({ child, entryId });
+    }
+  }
+  for (const [table, children] of byTable) {
     const info = await db.all(`PRAGMA table_info(${quoteIdent(table)})`);
     if (info.length === 0) continue; // table dropped since
     const cols = new Set(info.map(c => c.name));
@@ -280,28 +333,35 @@ async function restoreLinks(links, entryId, userId) {
     const unlinked = refs
       .filter(ref => ref.table === 'collection' && ref.from.length === 1 && ref.onDelete === 'SET NULL')
       .map(ref => ref.from[0]);
-    for (const child of rows) {
+    const known = await rememberParents(refs, children.map(c => c.child));
+    const back = [];
+    for (const { child, entryId } of children) {
       const relink = unlinked.filter(c => child[c] === entryId);
       if (relink.length) {
         await relinkRow(table, key, child, relink, entryId);
         continue;
       }
+      // Each allocation counts the ones before it, so these go in one at a time.
       if (table === 'deck_allocations' && !(await allocationWanted(child, userId))) continue;
       const row = {};
       for (const c of Object.keys(child)) if (cols.has(c)) row[c] = child[c];
       // Its other parent (a deck, a tag) is gone: the link has nothing to point at.
-      if (!(await clearDanglingReferences(refs, row))) continue;
-      const names = Object.keys(row);
-      try {
-        await db.withTransaction(() => db.run(
-          `INSERT OR IGNORE INTO ${quoteIdent(table)} (${names.map(quoteIdent).join(', ')})
-           VALUES (${names.map(() => '?').join(', ')})`,
-          names.map(c => row[c])
-        ));
-      } catch (err) {
-        console.warn(`Trash restore: dropped a ${table} link:`, err.message);
-      }
+      if (!(await clearDanglingReferences(refs, row, undefined, known))) continue;
+      if (table === 'deck_allocations') await insertLinks(table, [row]);
+      else back.push(row);
     }
+    await insertLinks(table, back);
+  }
+}
+
+// All at once, or where one is refused, each by itself so it alone is dropped.
+async function insertLinks(table, rows) {
+  if (!rows.length) return;
+  try {
+    await db.withTransaction(() => insertRows(table, rows, 'INSERT OR IGNORE'));
+  } catch (err) {
+    if (rows.length === 1) console.warn(`Trash restore: dropped a ${table} link:`, err.message);
+    else for (const row of rows) await insertLinks(table, [row]);
   }
 }
 
@@ -341,46 +401,72 @@ async function restoreBatch(batchId, userId) {
 
     const columns = new Set((await db.all(`PRAGMA table_info(collection)`)).map(c => c.name));
     const references = await referencesOf('collection');
+    const view = placeView(userId);
     const touched = new Map();
     let restored = 0;
     let skipped = 0;
     let unsorted = 0;
     const wanted = [];
+    const homeless = [];   // their binder or box is not there now
 
+    const copies = [];
     for (const t of trashed) {
       const row = JSON.parse(t.row_json);
       if (row.list_type === 'wishlist') {
         wanted.push({ card_id: row.card_id, quantity: row.quantity, notes: row.notes, added_at: row.added_at });
-        continue;
+      } else {
+        copies.push({ t, row });
       }
-      const place = await placementFor(row, userId);
-      const values = { ...row, id: t.entry_id, user_id: userId, location_id: place.location_id, compartment_id: place.compartment_id, position: place.position };
-      // A sealed purchase deleted meanwhile, a trade's record removed: keep the
-      // card, drop the link (top of this file). Placement is checked already.
-      if (!(await clearDanglingReferences(references, values, PLACED))) {
-        console.warn(`Trash restore: entry ${t.entry_id} could not be restored: a row it cannot do without is gone`);
-        skipped++;
-        continue;
-      }
-      const names = Object.keys(values).filter(c => columns.has(c));
-      try {
-        // Its own savepoint, so one copy that cannot come back (the same slab was
-        // added again since, so its cert is taken) does not keep the rest out.
-        await db.withTransaction(() => db.run(
-          `INSERT INTO collection (${names.map(quoteIdent).join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
-          names.map(c => values[c])
-        ));
-      } catch (err) {
-        console.warn(`Trash restore: entry ${t.entry_id} could not be restored:`, err.message);
-        skipped++;
-        continue;
-      }
-      restored++;
-      await require('./collectionHistory').recordEvents(userId, [{ entry_id: t.entry_id, card_id: row.card_id, event: 'restored' }]);
-      if (row.compartment_id && !place.compartment_id) unsorted++;
-      if (place.rebalance) touched.set(place.compartment_id, place.rebalance);
-      if (t.links_json) await restoreLinks(JSON.parse(t.links_json), t.entry_id, userId);
     }
+    const known = await rememberParents(references.filter(ref => !ref.from.every(c => PLACED.has(c))), copies.map(c => c.row));
+
+    // Place a few copies and write them together. When the database refuses one
+    // (the same slab was added again since, so its cert is taken), those few are
+    // done again one by one, so it does not keep the rest out.
+    const putBack = async (part) => {
+      const ready = [];
+      let dropped = 0;
+      for (const { t, row } of part) {
+        const place = await placementFor(row, userId, { view });
+        const values = { ...row, id: t.entry_id, user_id: userId, location_id: place.location_id, compartment_id: place.compartment_id, position: place.position };
+        // A sealed purchase deleted meanwhile, a trade's record removed: keep the
+        // card, drop the link (top of this file). Placement is checked already.
+        if (!(await clearDanglingReferences(references, values, PLACED, known))) {
+          console.warn(`Trash restore: entry ${t.entry_id} could not be restored: a row it cannot do without is gone`);
+          dropped++;
+          continue;
+        }
+        if (place.compartment_id) (await view.comp(place.compartment_id)).copies.push(values);
+        ready.push({ t, row, place, values: Object.fromEntries(Object.entries(values).filter(([c]) => columns.has(c))) });
+      }
+      try {
+        // Its own savepoint, so a refusal undoes these copies alone.
+        await db.withTransaction(() => insertRows('collection', ready.map(c => c.values)));
+      } catch (err) {
+        view.forget();
+        if (part.length > 1) {
+          for (const one of part) await putBack([one]);
+          return;
+        }
+        console.warn(`Trash restore: entry ${part[0].t.entry_id} could not be restored:`, err.message);
+        skipped++;
+        return;
+      }
+      skipped += dropped;
+      restored += ready.length;
+      await require('./collectionHistory').recordEvents(userId, ready.map(({ t, row }) => ({ entry_id: t.entry_id, card_id: row.card_id, event: 'restored' })));
+      for (const { t, row, place } of ready) {
+        if (row.compartment_id && !place.compartment_id) unsorted++;
+        if (place.rebalance) touched.set(place.compartment_id, place.rebalance);
+        const gone = row.compartment_id
+          ? !place.compartment_id && !(await view.comp(row.compartment_id))
+          : !!row.location_id && !place.location_id;
+        if (gone) homeless.push({ ...row, id: t.entry_id });
+      }
+      await restoreLinks(ready.filter(c => c.t.links_json).map(c => ({ links: JSON.parse(c.t.links_json), entryId: c.t.entry_id })), userId);
+    };
+    for (let i = 0; i < copies.length; i += RESTORE_AT_ONCE) await putBack(copies.slice(i, i + RESTORE_AT_ONCE));
+    if (homeless.length) await require('./thingTrash').awaitPlace(homeless, userId);
 
     for (const [compId, scheme] of touched) {
       await rebalanceCompartmentByScheme(db, compId, scheme.sort_order, scheme.foil_sorting);

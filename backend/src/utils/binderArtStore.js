@@ -19,6 +19,14 @@ const MAX_EDGE = 6000;
 // 12 MB photo or scan holds; the 256 it used to be was a gigabyte of RGBA for one
 // decode, which a small file could ask for.
 const MAX_INPUT_PIXELS = 8000 * 8000;
+// A ceiling on what one account can park on disk. Each layer references one
+// artwork, so this is far above anything a real binder needs.
+const MAX_ARTWORKS_PER_USER = 200;
+// Mask coordinates are bounded by the widest page the binder UI can draw
+// (MAX_PAGE_COLUMNS in storage.js is 12) with room for tall pages.
+const MAX_GRID = 64;
+// The phone app has no filesystem (embedded/shims/fs.js), so no artwork.
+const supported = !fs.noFiles;
 const FORMATS = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
 const badImage = (message) => new Refusal(400, message);
@@ -91,6 +99,57 @@ function removeUser(userId) {
   fs.rmSync(path.join(ROOT, String(user)), { recursive: true, force: true });
 }
 
+const posInt = (v) => {
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+
+function finiteIn(value, min, max) {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= min && n <= max ? n : null;
+}
+
+// Validate a layer body. Returns { layer } or { error }.
+function parseLayer(body) {
+  const b = body || {};
+  const artworkId = posInt(b.artwork_id);
+  if (!artworkId) return { error: 'Pick a picture first' };
+  const x = finiteIn(b.x_mm, -5000, 5000);
+  const y = finiteIn(b.y_mm, -5000, 5000);
+  const width = finiteIn(b.width_mm, 5, 5000);
+  const rotationRaw = Number(b.rotation_deg ?? 0);
+  if (x == null || y == null || width == null || !Number.isFinite(rotationRaw)) {
+    return { error: "The artwork's position or size is out of range" };
+  }
+  const rotation = ((rotationRaw % 360) + 360) % 360;
+  const pocketW = finiteIn(b.pocket_w_mm ?? 63, 20, 200);
+  const pocketH = finiteIn(b.pocket_h_mm ?? 88, 20, 200);
+  const gap = finiteIn(b.gap_mm ?? 0, 0, 30);
+  if (pocketW == null || pocketH == null || gap == null) {
+    return { error: 'Pockets can be 20 to 200 mm, with 0 to 30 mm between them' };
+  }
+  const spread = b.spread ? 1 : 0;
+  if (!Array.isArray(b.mask) || b.mask.length > MAX_GRID * MAX_GRID * 2) {
+    return { error: 'Pick the pockets for the artwork' };
+  }
+  const seen = new Set();
+  const mask = [];
+  for (const entry of b.mask) {
+    const side = entry && entry.side === 'right' ? 'right' : 'left';
+    const row = Number(entry && entry.row);
+    const col = Number(entry && entry.col);
+    if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || col < 0 || row >= MAX_GRID || col >= MAX_GRID) {
+      return { error: "One of those pockets isn't on the page" };
+    }
+    if (side === 'right' && !spread) continue; // no right page without a spread
+    const key = `${side}:${row}:${col}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    mask.push({ side, row, col });
+  }
+  return { layer: { artworkId, x, y, width, rotation, spread, mask, pocketW, pocketH, gap } };
+}
+
 function presentLayer(row) {
   let mask = [];
   try { mask = JSON.parse(row.mask || '[]'); } catch { mask = []; }
@@ -141,5 +200,5 @@ onArtworkGone(dropIfUnused);
 
 module.exports = {
   prepare, write, resolve, remove, removeUser, presentLayer, layersForLocation, dropIfUnused,
-  ROOT, MAX_UPLOAD_BYTES, MAX_INPUT_PIXELS,
+  posInt, parseLayer, supported, ROOT, MAX_UPLOAD_BYTES, MAX_INPUT_PIXELS, MAX_ARTWORKS_PER_USER,
 };

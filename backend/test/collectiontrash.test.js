@@ -253,6 +253,34 @@ async function main() {
   res = await call(alice, 'POST', `/api/locations/${binder.locId}/shrink`, { count: 1 });
   assert.deepStrictEqual([res.body.removed, res.body.moved], [2, 2], 'pages 2 and 3 held two copies');
   console.log('PASS: cutting a container down says how many copies moved');
+
+  // --- a copy restored while its binder is still in the trash ------------------------------
+  const { trashEntries, restoreBatch } = require('../src/utils/collectionTrash');
+  const { trashThing, restoreThing } = require('../src/utils/thingTrash');
+  const wait = await makeContainer(alice, 'Waiting', 'Binder', 1, 9);
+  const at = { locId: wait.locId, compId: wait.comps[0] };
+  const early = await addCopy(alice, 'c1', { ...at, position: 1000 });
+  const taken = await addCopy(alice, 'c2', { ...at, position: 2000 });
+  const { batchId: copies } = await trashEntries([early, taken], alice);
+  const newer = await addCopy(alice, 'c3', { ...at, position: 2000 });   // took the second pocket
+  const binderBatch = await trashThing('place', wait.locId, alice);
+  assert.strictEqual((await restoreBatch(copies, alice)).unsorted, 2);
+  await restoreThing(binderBatch, alice);
+  const where = async (id) => { const r = await rowOf(id); return [r.compartment_id, r.position]; };
+  assert.deepStrictEqual(await where(early), [wait.comps[0], 1000], 'filed again with its binder');
+  assert.deepStrictEqual(await where(newer), [wait.comps[0], 2000]);
+  assert.deepStrictEqual(await where(taken), [null, 0], 'its pocket went to another card');
+  console.log('PASS: a copy restored before its binder goes back with it');
+
+  // --- more copies than are written at once, one of which cannot come back -----------------
+  const many = [];
+  for (let i = 0; i < 230; i++) many.push(await addCopy(alice, 'c4', {}, i === 150 ? { grader: 'PSA', cert_number: '77' } : {}));
+  const { batchId } = await trashEntries(many, alice);
+  await addCopy(alice, 'c4', {}, { grader: 'PSA', cert_number: '77' });
+  const outcome = await restoreBatch(batchId, alice);
+  assert.deepStrictEqual([outcome.restored, outcome.skipped], [229, 1]);
+  assert.strictEqual((await db.get(`SELECT COUNT(*) AS n FROM collection_events WHERE event = 'restored' AND entry_id >= ?`, [many[0]])).n, 229);
+  console.log('PASS: one refused copy does not keep a large batch out');
 }
 
 main()
