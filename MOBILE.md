@@ -111,6 +111,10 @@ the UI makes is answered in-process.
   `db.js` and its migrations run unchanged. The file lives in the app's private
   storage (iOS: `Library/CapacitorDatabase`), which the OS includes in device
   backups. The downloaded scan data is kept out of them (below).
+- CI runs the built bundle on that adapter once, in Node with a stand-in for the
+  plugin (`frontend/scripts/device-smoke.mjs`: start, save a card, restore a
+  backup, open again). The native plugin itself only runs on a phone; the iOS
+  workflow opens the demo in a simulator.
 - A WebView has no async context, so `db.js` cannot tell a transaction's own
   statements from anyone else's there. Requests and the background jobs therefore
   take turns, first come first served (`backend/src/embedded/units.js`): every job
