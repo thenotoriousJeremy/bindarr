@@ -366,6 +366,7 @@ module.exports = {
     )
   `,
   idx_sealed_units_purchase: `CREATE INDEX IF NOT EXISTS idx_sealed_units_purchase ON sealed_units(purchase_id)`,
+  idx_sealed_purchases_source_unit: `CREATE INDEX IF NOT EXISTS idx_sealed_purchases_source_unit ON sealed_purchases(source_unit_id)`,
 
   // A reusable "recipe" for what a product actually contains (TCGCSV publishes no
   // contents data, so this is typed in once by the user and matched to every
