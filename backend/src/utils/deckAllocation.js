@@ -335,8 +335,21 @@ function syncDeckAllocation(deckId, userId) {
   });
 }
 
+// Copies changed printing (their card_id): the checked-out decks that held them,
+// or list what they are now, work out their holdings again. A held copy its deck
+// no longer accepts is let go, and the deck takes a free one if there is one.
+async function syncDecksFor(userId, entryIds, cardIds) {
+  const decks = await db.all(`
+    SELECT d.id FROM decks d WHERE d.user_id = ? AND d.checked_out = 1 AND (
+      EXISTS (SELECT 1 FROM deck_allocations a WHERE a.deck_id = d.id AND a.entry_id IN (SELECT value FROM json_each(?)))
+      OR EXISTS (SELECT 1 FROM deck_cards dc WHERE dc.deck_id = d.id AND dc.card_id IN (SELECT value FROM json_each(?))))
+  `, [userId, JSON.stringify(entryIds), JSON.stringify(cardIds)]);
+  for (const deck of decks) await syncDeckAllocation(deck.id, userId);
+}
+
 module.exports = {
   DeckAllocationError,
+  syncDecksFor,
   planDeck,
   planDecks,
   deckAvailability,

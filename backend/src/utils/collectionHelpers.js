@@ -157,16 +157,20 @@ function normalizeRuleConfig(rule_config) {
   return JSON.stringify(rule_config);
 }
 
+// Which copies a lower quantity removes first: a copy a checked-out deck holds
+// only when no other is left, then unplaced copies, so one already filed into a
+// binder stays, then the newest.
+const TRIM_ORDER = `EXISTS (SELECT 1 FROM deck_allocations da WHERE da.entry_id = collection.id),
+    (location_id IS NULL) DESC, id DESC`;
+
 // The rows identical to this one: same card, same printing details, same list.
-// Ordered as trim candidates — unplaced copies
-// first, then newest — so a copy already filed into a binder is the last one
-// removed. The edited row itself is excluded: it is never the row deleted.
+// Ordered as trim candidates (TRIM_ORDER). The edited row itself is excluded: it is never the row deleted.
 async function stackSiblings(dbClient, userId, row, entryId) {
   return dbClient.all(`
     SELECT id, quantity FROM collection
     WHERE user_id = ? AND card_id = ? AND condition = ? AND printing = ?
       AND language = ? AND list_type = ? AND id != ?
-    ORDER BY (location_id IS NULL) DESC, id DESC
+    ORDER BY ${TRIM_ORDER}
   `, [userId, row.card_id, row.condition, row.printing, row.language, row.list_type, entryId]);
 }
 
@@ -205,7 +209,7 @@ async function setTileQuantity(database, userId, entryId, target, memberIds) {
   const siblings = await dbClient.all(`
     SELECT id, quantity FROM collection
     WHERE user_id = ? AND id != ? AND id IN (SELECT value FROM json_each(?))
-    ORDER BY (location_id IS NULL) DESC, id DESC
+    ORDER BY ${TRIM_ORDER}
   `, [userId, entryId, JSON.stringify(memberIds)]);
   return reconcileStack(dbClient, userId, row, siblings, target);
 }

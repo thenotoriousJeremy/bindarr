@@ -109,6 +109,7 @@ async function undoBatch(userId, batchId) {
     const touched = new Set();
     const made = new Set();
     const undoEvents = [];
+    const reprinted = [];
     for (const event of events) {
       const changes = event.changes ? JSON.parse(event.changes) : {};
       if (Array.isArray(changes.made_place)) made.add(changes.made_place[1]);
@@ -139,6 +140,7 @@ async function undoBatch(userId, batchId) {
       if (sets.length) {
         await db.run(`UPDATE collection SET ${sets.join(', ')} WHERE id = ? AND user_id = ?`, [...params, row.id, userId]);
         if (row.compartment_id && Object.keys(back).some(f => SORTED_BY.has(f))) touched.add(row.compartment_id);
+        if (back.card_id) reprinted.push({ id: row.id, card_id: back.card_id[1] });
       }
       // What a sealed link made the boxes inside that unit cost (bulkSealed.js).
       for (const [id, [was, now]] of Object.entries(changes.sealed_prices || {})) {
@@ -190,6 +192,7 @@ async function undoBatch(userId, batchId) {
       [userId, batchId]
     );
     if (touched.size) await rebalanceCompartments(db, [...touched]);
+    if (reprinted.length) await require('./deckAllocation').syncDecksFor(userId, reprinted.map(r => r.id), reprinted.map(r => r.card_id));
     // A container an import made for these copies goes with them, unless something is in
     // it by now.
     for (const id of made) {

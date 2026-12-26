@@ -37,6 +37,7 @@ const { placeCopies, ownedLocation } = require('../../utils/collectionHelpers');
 const { recordEvents, diff, newBatchId, SORTED_BY } = require('../../utils/collectionHistory');
 const { route, Refusal } = require('../../utils/route');
 const { selfSorting } = require('./bulkMove');
+const { syncDecksFor } = require('../../utils/deckAllocation');
 const {
   CONDITIONS, PRINTINGS, COPY_FLAGS, readPurchasePrice, readAddedAt, cardIdForLanguage, printingAllowed,
   chunks, holes, readGrading, readMarketValue, certInUse, certInUseMessage, sameCardName, placedAt,
@@ -355,6 +356,8 @@ async function applyCopyChanges(user, entryIds, rawChanges, { count = null, even
       }
     }
     const recorded = [...events.values()].filter(e => Object.keys(e.changes).length);
+    const reprinted = recorded.filter(e => e.changes.card_id);
+    if (reprinted.length) await syncDecksFor(user.id, reprinted.map(e => e.entry_id), reprinted.map(e => e.changes.card_id[1]));
     await recordEvents(user.id, recorded, { batchId });
     return {
       affected: recorded.length,
