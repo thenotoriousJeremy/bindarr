@@ -34,7 +34,7 @@ async function testOnOneServer() {
   assert.deepStrictEqual([got.mine, got.note, got.want[0].qty, got.give[0].name], [false, 'For my deck?', 2, 'Shock'], 'each side reads it as its own');
 
   await assert.rejects(alpha.trading.answer(ann.id, asked.id, true), /changed/, 'nobody answers their own request');
-  await assert.rejects(alpha.trading.answer(ann.id, got.id, true), /no longer there/, "or somebody else's");
+  await assert.rejects(alpha.trading.answer(ann.id, got.id, true), /trade is gone/, "or somebody else's");
   await alpha.trading.answer(cat.id, got.id, true, 'Sure');
   assert.strictEqual(await news(cat), 0, 'answering is having seen it');
   assert.deepStrictEqual([(await latest(ann)).state, (await latest(ann)).answer, await news(ann)], ['accepted', 'Sure', 1]);
@@ -103,8 +103,8 @@ async function testWordsThatCross() {
 
 async function testWhatCannotBeOffered() {
   await assert.rejects(offer(ann, 'Ben', {}), /at least one/);
-  await assert.rejects(offer(ann, 'Ben', { give: [named(bolt, { qty: 5 })] }), /do not have Bolt/);
-  await assert.rejects(offer(ann, 'Ben', { give: [named(bolt, { condition: 'Damaged' })] }), /do not have Bolt/);
+  await assert.rejects(offer(ann, 'Ben', { give: [named(bolt, { qty: 5 })] }), /don't have that copy of Bolt/);
+  await assert.rejects(offer(ann, 'Ben', { give: [named(bolt, { condition: 'Damaged' })] }), /don't have that copy of Bolt/);
   await assert.rejects(offer(ann, 'Ben', { want: Array(41).fill(named(shock)) }), /40 different/);
   const { lastID: deck } = await alpha.db.run(`INSERT INTO decks (user_id, name, checked_out) VALUES (?, 'Red', 1)`, [ann.id]);
   const { id } = await alpha.db.get(`SELECT id FROM collection WHERE user_id = ? AND card_id = ?`, [ann.id, bolt.id]);
@@ -116,7 +116,7 @@ async function testWhatCannotBeOffered() {
   const asked = await offer(ann, 'Cat', { give: [named(bolt)], want: [named(shock)] });
   await alpha.trading.answer(cat.id, (await latest(cat)).id, true);
   await alpha.trash.trashEntries([id], ann.id, { event: 'sold' });
-  await assert.rejects(alpha.trading.complete(member(ann), asked.id, true), /do not have Bolt/);
+  await assert.rejects(alpha.trading.complete(member(ann), asked.id, true), /don't have that copy of Bolt/);
   assert.strictEqual((await latest(ann)).done, false);
   await alpha.trading.cancel(ann.id, asked.id);
   assert.strictEqual((await latest(cat)).state, 'cancelled');
@@ -136,7 +136,7 @@ async function testAGradedCard() {
   await alpha.db.run(`DELETE FROM collection WHERE user_id = ?`, [cat.id]);
   await add(alpha, cat.id, bolt);
   await add(alpha, cat.id, bolt, { grader: 'PSA', grade: '9', cert_number: '123' });
-  await assert.rejects(offer(cat, 'Ann', { give: [named(bolt, { grade: 'PSA 10' })] }), /do not have/);
+  await assert.rejects(offer(cat, 'Ann', { give: [named(bolt, { grade: 'PSA 10' })] }), /don't have/);
   const asked = await offer(cat, 'Ann', { give: [named(bolt, { grade: 'PSA 9' })] });
   await alpha.trading.answer(ann.id, (await latest(ann)).id, true);
   await alpha.trading.complete(member(cat), asked.id, true);

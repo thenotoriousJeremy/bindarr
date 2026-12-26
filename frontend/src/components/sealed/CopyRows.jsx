@@ -11,14 +11,14 @@ import { useT } from '../../utils/i18n';
 export default function CopyRows({ purchase, units, selected, onSelect, opening, onOpenUnit, onReseal, onLink, onChanged, showToast, onProposeTrade, onSell }) {
   const { t, locale } = useT();
   const { fx, currency } = useFx();
-  const bought = [dayText(purchase.purchase_date, locale), purchase.unit_price != null && priceText(purchase.unit_price)].filter(Boolean).join(', ');
+  const bought = [dayText(purchase.purchase_date, locale), purchase.unit_price != null && priceText(purchase.unit_price)].filter(Boolean).join(' · ');
 
   const forTrade = async (unit) => {
     try {
       await sendJson(`/api/transfers/sealed/${unit.id}/trade`, 'PUT', { is_trade: !unit.is_trade });
       onChanged();
     } catch (err) {
-      showToast?.(failureText(t, err, 'sealed.errSave'), { error: true });
+      showToast?.(failureText(t, err, 'common.errSave'), { error: true });
     }
   };
 
@@ -34,9 +34,9 @@ export default function CopyRows({ purchase, units, selected, onSelect, opening,
           const sealedSub = bought && t('sealed.boughtOn', { what: bought });
           const openedSub = unit.can_view_cards && [
             unit.expected_cards > 0 ? t('sealed.linkedOfExpected', { linked: unit.linked_cards, expected: unit.expected_cards })
-              : unit.linked_cards > 0 ? t('sealed.cardCount', { count: unit.linked_cards }) : t('sealed.noLinkedCards'),
-            worthText && t('sealed.worthToday', { price: worthText }),
-          ].filter(Boolean).join(', ');
+              : unit.linked_cards > 0 ? t('cards.nCards', { count: unit.linked_cards }) : t('cards.empty'),
+            worthText && t('home.worthNow', { price: worthText }),
+          ].filter(Boolean).join(' · ');
           const about = [
             units.length > 1 && t('sealed.unitLabel', { n: unit.unit_number }),
             unit.claimed_by_username && !unit.claimed_by_me && t('sealed.claimedBy', { user: unit.claimed_by_username }),
@@ -46,7 +46,7 @@ export default function CopyRows({ purchase, units, selected, onSelect, opening,
           const items = [
             canOpen(unit) && { key: 'open', label: t(mine ? 'sealed.openOne' : 'sealed.openAndClaim'), Icon: PackageOpen, disabled: opening.busy, onSelect: () => onOpenUnit(unit) },
             !unit.opened_at && mine && onSell && { key: 'sell', label: t('sealed.sellOne'), Icon: HandCoins, onSelect: () => onSell(unit) },
-            !unit.opened_at && mine && onProposeTrade && { key: 'trade', label: t('inspector.proposeTrade'), Icon: ArrowLeftRight, onSelect: () => onProposeTrade(unit) },
+            !unit.opened_at && mine && onProposeTrade && { key: 'trade', label: t('friends.trade.ask'), Icon: ArrowLeftRight, onSelect: () => onProposeTrade(unit) },
             unit.opened_at && unit.can_view_cards && { key: 'scan', label: t('sealed.scanMore'), Icon: Camera, onSelect: () => opening.scan(purchase, unit) },
             unit.opened_at && unit.can_view_cards && { key: 'link', label: t('sealed.linkCards'), Icon: Link2, onSelect: () => onLink(unit) },
             unit.opened_at && unit.can_toggle && { key: 'reseal', label: t('sealed.sealAgain'), Icon: Lock, onSelect: () => onReseal(unit) },
@@ -61,7 +61,7 @@ export default function CopyRows({ purchase, units, selected, onSelect, opening,
                 : <span className="sealed-unit-name">{text}</span>}
               {!unit.opened_at && mine && onProposeTrade && (
                 <button type="button" className="finder-chip" aria-pressed={!!unit.is_trade} onClick={() => forTrade(unit)}>
-                  <ArrowLeftRight size={15} aria-hidden="true" /> {t('sealed.forTrade')}
+                  <ArrowLeftRight size={15} aria-hidden="true" /> {t('cards.trade')}
                 </button>
               )}
               {gain != null && <b className={gain < 0 ? 'home-down' : 'home-up'}>{gain < 0 ? '−' : '+'}{priceText(Math.abs(gain))}</b>}

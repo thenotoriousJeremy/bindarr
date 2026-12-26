@@ -7,7 +7,7 @@ import { IMPORT_APPS, appName, gamesOf, guessesFor, leftOut, lineOf, tally } fro
 import { GAMES, gameLabel, isGameEnabled, takesGame } from '../../utils/games';
 import { conditionLabel, printingLabel, printingShort } from '../../utils/cardOptions';
 import { fillParts, formatCount, joinNames } from '../../utils/translate';
-import { langCode } from '../../utils/languages';
+import { langCode, langLabel } from '../../utils/languages';
 import { useT } from '../../utils/i18n';
 
 const NONE = [];
@@ -38,10 +38,10 @@ function Rows({ rows, total, places }) {
   const { t } = useT();
   const [shown, setShown] = useState(ROWS);
   const about = (m) => [
-    m.wishlist ? t('importer.wishlistRow') : m.printing && printingShort(t, m.printing, m.game), !m.wishlist && m.condition && conditionLabel(t, m.condition), m.language,
+    m.wishlist ? t('wishlist.defaultName') : m.printing && printingShort(t, m.printing, m.game), !m.wishlist && m.condition && conditionLabel(t, m.condition), langLabel(m.language),
     m.grader && `${m.grader} ${m.grade ?? ''}`.trim(), m.trade > 0 && t('importer.forTrade', { count: m.trade }),
-    ...m.flags.map(f => t(`copyFlag.${f}`)), m.favorite && t('importer.favorite'), ...m.tags, places && m.place,
-  ].filter(Boolean).join(', ');
+    ...m.flags.map(f => t(`copyFlag.${f}`)), m.favorite && t('panel.favorite'), ...m.tags, places && m.place,
+  ].filter(Boolean).join(' · ');
   const more = Math.min(ROWS, rows.length - shown);
   return (
     <>
@@ -55,7 +55,7 @@ function Rows({ rows, total, places }) {
           </li>
         ))}
       </ul>
-      {more > 0 ? <button type="button" className="finder-link import-more" onClick={() => setShown(shown + ROWS)}>{t('importer.showMore', { count: more })}</button>
+      {more > 0 ? <button type="button" className="finder-link import-more" onClick={() => setShown(shown + ROWS)}>{t('sets.more', { count: more })}</button>
         : total > rows.length && <p className="add-hint">{t('importer.moreRows', { count: total - rows.length })}</p>}
     </>
   );
@@ -161,7 +161,7 @@ export default function ImportCheck({ preview, readAs, answers, game, locations,
           <div className="import-foot">
             <p>
               {outside > 0 && <>{t('importer.unanswered')} <button type="button" className="finder-link" onClick={onSave}>{t('importer.saveThem')}</button></>}
-              {asks.some(ask => ask.off === 'failed') && <> {t('importer.sourceDown')} <button type="button" className="finder-link" disabled={busy} onClick={onAgain}>{t('finder.retry')}</button></>}
+              {asks.some(ask => ask.off === 'failed') && <> {t('importer.sourceDown')} <button type="button" className="finder-link" disabled={busy} onClick={onAgain}>{t('common.retry')}</button></>}
             </p>
             {guessed.length > 1 && <button type="button" className="btn btn-secondary" disabled={busy} onClick={yesToAll}>{t('importer.yesToAll', { count: guessed.length })}</button>}
           </div>
@@ -194,10 +194,10 @@ export default function ImportCheck({ preview, readAs, answers, game, locations,
 
       <div className="import-end">
         <label className="add-field">
-          <span>{t('importer.where')}</span>
+          <span>{t('add.where')}</span>
           <select className="select-control" value={place} onChange={(e) => setPlace(e.target.value)} disabled={busy}>
             {places.length > 0 && <option value="file">{t('importer.whereFile')}</option>}
-            <option value="">{t('finder.place.none')}</option>
+            <option value="">{t('cards.unsorted')}</option>
             {boxes.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
         </label>

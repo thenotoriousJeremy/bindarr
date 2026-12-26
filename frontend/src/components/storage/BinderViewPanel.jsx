@@ -141,10 +141,10 @@ export default function BinderViewPanel({
             className="select-control"
             value=""
             onChange={(e) => { if (e.target.value) handleMoveCard(activeCard.entry_id, parseInt(e.target.value, 10)); }}
-            aria-label={t('compartment.moveTo')}
+            aria-label={t('pick.put')}
             style={{ fontSize: '0.65rem', padding: '0.15rem 0.3rem', width: '110px', flexShrink: 0 }}
           >
-            <option value="">{t('compartment.moveTo')}</option>
+            <option value="">{t('pick.put')}</option>
             {compartments.filter(t => t.id !== activeCard.compartment_id).map(t => (
               <option key={t.id} value={t.id}>{t.display_label}</option>
             ))}

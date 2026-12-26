@@ -122,7 +122,7 @@ async function runTests() {
   assert.strictEqual(asMember.status, 413, `a member's 110 MB restore is too large: ${JSON.stringify(asMember)}`);
   const asAdmin = await postSized(srv.port, '/api/backup/restore', admin.headers, size);
   assert.strictEqual(asAdmin.status, 400, `an admin's is within the limit: ${JSON.stringify(asAdmin).slice(0, 200)}`);
-  assert.match(asAdmin.body, /Not a Bindarr backup file/);
+  assert.match(asAdmin.body, /not a Bindarr backup/);
   console.log('PASS: SEC-03 - restores are limited before parsing, with a smaller body limit for members');
 
   // --- SEC-16: card art up to 8 MB ------------------------------------------------------
@@ -147,14 +147,14 @@ async function runTests() {
 
   // --- SEC-17: what the global error handler calls a body problem ------------------------
   r = await srv.request('POST', '/api/notes', { as: admin, body: '{"title": "unterminated' });
-  assert.deepStrictEqual([r.status, r.json && r.json.error], [400, 'Request body is not valid JSON']);
+  assert.deepStrictEqual([r.status, r.json && r.json.error], [400, "The request body isn't valid JSON"]);
   r = await srv.request('POST', '/api/notes', { as: admin, body: '{}', headers: { 'Content-Type': 'application/json; charset=ebcdic' } });
   assert.deepStrictEqual([r.status, r.json && r.json.error], [415, 'Bad request body'], 'body-parser errors keep their wording');
   // The admin backup download was the one route that handed send's 404 to the
   // global handler; it answers for itself now (backupdownload.test.js has the
   // dot-folder case).
   r = await srv.request('GET', '/api/admin/backups/missing.bak/download', { as: admin });
-  assert.deepStrictEqual([r.status, r.json], [404, { error: 'Backup not found' }]);
+  assert.deepStrictEqual([r.status, r.json], [404, { error: "Couldn't find that backup" }]);
   console.log('PASS: SEC-17 - body-parser errors keep their wording; a missing backup is not a bad request body');
 
   await srv.stop();

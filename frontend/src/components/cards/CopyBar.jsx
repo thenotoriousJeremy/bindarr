@@ -39,10 +39,10 @@ export default function CopyBar({ picks, rows, places, here = null, game, stamp,
 
   const actions = [
     {
-      key: 'put', label: t('pick.put'), short: t('pick.putShort'), Icon: MapPin, main: true,
+      key: 'put', label: t('pick.put'), short: t('page.moveConfirm'), Icon: MapPin, main: true,
       groups: [{ items: [
         ...boxes.map(place => ({ key: place.id, label: place.name, onSelect: () => runBulk('move', place.id) })),
-        { key: 'none', label: t('finder.place.none'), onSelect: () => runBulk('move', null), disabled: !chosen.some(row => row.location_id != null) },
+        { key: 'none', label: t('cards.unsorted'), onSelect: () => runBulk('move', null), disabled: !chosen.some(row => row.location_id != null) },
       ] }],
     },
     own.length > 0 && {
@@ -50,18 +50,18 @@ export default function CopyBar({ picks, rows, places, here = null, game, stamp,
       groups: [{ items: own.map(deck => ({ key: deck.id, label: deck.name, onSelect: () => runBulk('add_to_deck', deck.id) })) }],
     },
     list.action,
-    { key: 'trade', label: t(listed ? 'pick.untrade' : 'pick.trade'), Icon: ArrowLeftRight, onSelect: () => runBulk(listed ? 'untrade' : 'trade', null) },
-    { key: 'edit', label: t('pick.edit'), Icon: Pencil, main: true, onSelect: () => setDialog('edit') },
+    { key: 'trade', label: t(listed ? 'pick.untrade' : 'panel.putUp'), Icon: ArrowLeftRight, onSelect: () => runBulk(listed ? 'untrade' : 'trade', null) },
+    { key: 'edit', label: t('common.edit'), Icon: Pencil, main: true, onSelect: () => setDialog('edit') },
     { key: 'sell', label: t('pick.sell'), Icon: Coins, onSelect: () => setDialog('sell') },
     { key: 'export', label: t('cards.export'), Icon: Download, title: t('cards.exportHint'), onSelect: () => exportCopies(ids, { showToast, t }) },
-    { key: 'delete', label: t('bulk.delete'), Icon: Trash2, danger: true, onSelect: () => runBulk('delete', null) },
+    { key: 'delete', label: t('common.delete'), Icon: Trash2, danger: true, onSelect: () => runBulk('delete', null) },
     units.length > 0 && { key: 'pack', label: t('pick.fromPack'), Icon: PackageOpen, rare: true, onSelect: () => setDialog('pack') },
   ];
 
   const close = () => setDialog(null);
   return (
     <>
-      {chosen.length > 0 && <SelectionBar about={t('cards.countShort', { count: chosen.length, price })} actions={actions} onClear={clearSelection} />}
+      {chosen.length > 0 && <SelectionBar about={t('cards.count', { count: chosen.length, price })} actions={actions} onClear={clearSelection} />}
       {dialog && createPortal(
         dialog === 'edit' ? <BulkEditDialog rows={chosen} showToast={showToast} onClose={close} onApplied={done} />
           : dialog === 'sell' ? <SellCopiesDialog entryIds={ids} showToast={showToast} onClose={close} onDone={done} />

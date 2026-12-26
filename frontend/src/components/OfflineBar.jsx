@@ -34,8 +34,8 @@ function What({ one, places, decks, sending, onTakeBack }) {
   const Icon = ICONS[kind];
   const names = [...new Set((one.rows || []).map(row => displayName(row)))];
   const count = one.makes?.length || one.count || one.ids?.length || one.cards?.length || 1;
-  const name = names.length === 1 && (one.rows.length >= count || one.makes || !one.ids) ? names[0] : t('waiting.cards', { count });
-  const place = kind === 'move' && (one.value == null ? t('loc.paneUnsorted') : (places || []).find(x => x.id === Number(one.value))?.name || t('waiting.container'));
+  const name = names.length === 1 && (one.rows.length >= count || one.makes || !one.ids) ? names[0] : t('cards.nCards', { count });
+  const place = kind === 'move' && (one.value == null ? t('cards.unsorted') : (places || []).find(x => x.id === Number(one.value))?.name || t('waiting.container'));
   const deckId = kind === 'deck' ? one.deck : Number(one.value);
   const deck = (decks || []).find(x => x.id === deckId)?.name || t('waiting.deck');
   const said = {
@@ -63,11 +63,11 @@ function What({ one, places, decks, sending, onTakeBack }) {
       <Icon size={20} aria-hidden="true" />
       <span>
         <b>{said}</b>
-        <small>{why || [card && `${card.set_name || ''} #${card.number}`.trim(), ago(one.at, locale)].filter(Boolean).join(', ')}</small>
+        <small>{why || [card && `${card.set_name || ''} #${card.number}`.trim(), ago(one.at, locale)].filter(Boolean).join(' · ')}</small>
       </span>
       <button
         type="button" className="btn btn-secondary btn-icon" disabled={sending} onClick={() => onTakeBack(one)}
-        aria-label={t(refused ? 'waiting.dismiss' : 'waiting.takeBack', { what: said })} title={t(refused ? 'common.close' : 'waiting.takeBackShort')}
+        aria-label={t(refused ? 'waiting.dismiss' : 'waiting.takeBack', { what: said })} title={t(refused ? 'common.close' : 'toast.undo')}
       >
         {refused ? <X size={18} aria-hidden="true" /> : <Undo2 size={18} aria-hidden="true" />}
       </button>
@@ -101,7 +101,7 @@ function WaitingList({ items, offline, onClose, onChanged }) {
         <button type="button" className="btn btn-secondary btn-icon" onClick={onClose} aria-label={t('common.close')}><X size={18} aria-hidden="true" /></button>
       </div>
       {refused.length > 0 && <><h3>{t('waiting.refusedTitle')}</h3>{list(refused)}</>}
-      {rest.length > 0 && <>{refused.length > 0 && <h3>{t('waiting.restTitle')}</h3>}{list(rest)}</>}
+      {rest.length > 0 && <>{refused.length > 0 && <h3>{t('waiting.title')}</h3>}{list(rest)}</>}
       {!items.length && <p>{t('waiting.none')}</p>}
       {items.length > 0 && <button type="button" className="btn btn-primary" data-autofocus disabled={busy} onClick={tryNow}><RefreshCw size={16} aria-hidden="true" /> {t('waiting.tryNow')}</button>}
       {offline && <p className="waiting-note">{t('waiting.needsConnection')}</p>}
@@ -119,7 +119,7 @@ export default function OfflineBar({ offline, onChanged }) {
   const left = items.length - refused;
 
   useEffect(() => waiting.onFlushed(({ sent, refused: no }) => {
-    if (no) showToast(t('waiting.someRefused', { count: no }), { error: true, onAction: () => setOpen(true), actionLabel: t('waiting.look') });
+    if (no) showToast(t('waiting.someRefused', { count: no }), { error: true, onAction: () => setOpen(true), actionLabel: t('common.view') });
     else if (sent) showToast(t('waiting.sent', { count: sent }));
     onChanged();
   }), [t, onChanged]);
@@ -146,12 +146,12 @@ export default function OfflineBar({ offline, onChanged }) {
           <Icon size={18} aria-hidden="true" />
           <span role="status">
             {offline
-              ? <><b>{t('offline.title')}</b> <span className="offline-long">{t('offline.goOn')}</span><span className="offline-short">{t('offline.goOnShort')}</span></>
+              ? <><b>{t('offline.title')}</b> · <span className="offline-long">{t('offline.goOn')}</span><span className="offline-short">{t('offline.goOnShort')}</span></>
               : left ? t('waiting.sending', { count: left }) : t('waiting.someRefused', { count: refused })}
           </span>
           {items.length > 0 && (
             <button type="button" onClick={() => setOpen(true)}>
-              {left ? t('waiting.count', { count: left }) : t('waiting.look')} <ChevronRight size={16} aria-hidden="true" />
+              {left ? t('waiting.count', { count: left }) : t('common.view')} <ChevronRight size={16} aria-hidden="true" />
             </button>
           )}
         </div>

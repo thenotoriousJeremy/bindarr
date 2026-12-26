@@ -84,10 +84,10 @@ function readImportFile({ format = 'internal', data, preset = null, mapping = nu
     try {
       items = typeof data === 'string' ? JSON.parse(data) : data;
     } catch {
-      return fail(400, { error: 'data is not valid JSON' });
+      return fail(400, { error: "data isn't valid JSON" });
     }
     if (!Array.isArray(items) || !items.every(item => item && typeof item === 'object' && !Array.isArray(item))) {
-      return fail(400, { error: 'Invalid data payload', code: 'import_invalid' });
+      return fail(400, { error: "Couldn't read that file", code: 'import_invalid' });
     }
     return { kind: 'json', ownFormat: true, items: items.map((item, i) => ({ ...item, row: i + 1, raw: item })) };
   }
@@ -104,12 +104,12 @@ function readImportFile({ format = 'internal', data, preset = null, mapping = nu
     // a Lorcana one): nothing in the lines says.
     const listGame = games.isGame(game) ? game : null;
     if (listGame) for (const item of items) item.game = listGame;
-    if (items.length === 0) return fail(400, { error: 'No ManaBox cards found', code: 'manabox_empty' });
+    if (items.length === 0) return fail(400, { error: 'This list has no cards', code: 'manabox_empty' });
     // A list marks its foils and says nothing of the rest, which may only come in one.
     for (const item of items) item.finish_said = item.printing !== 'Normal';
     return { kind: 'text', ownFormat: false, items: items.filter(item => !item.loose), game: listGame || 'mtg', loose };
   }
-  const noHeaders = fail(400, { error: 'CSV file is empty or missing headers', code: 'csv_no_headers' });
+  const noHeaders = fail(400, { error: 'That CSV is empty or has no header row', code: 'csv_no_headers' });
   if (typeof data !== 'string') return noHeaders;
   const file = csv.parseCsvImport(data, { preset: preset || (csv.presetById(kind) ? kind : null), mapping, game });
   if (!file.headers.length || !file.rowCount) return noHeaders;
@@ -537,8 +537,10 @@ async function resolveItems(items, user, choices = new Map(), { only = false, be
 // refresh completes the rest, as it always has.
 async function completeCards(resolved, ms) {
   const ids = [...new Set([...resolved.values()].map(r => r.cardId).filter(Boolean))];
+  // One whose rarity was filled in with its set's (pokemonDetails.js) still has no price:
+  // its timestamp is the old one a set list's card gets.
   const thin = await db.all(
-    `SELECT id FROM card_cache WHERE game = 'pokemon' AND COALESCE(supertype, '') = '' AND id IN (SELECT value FROM json_each(?))`,
+    `SELECT id FROM card_cache WHERE game = 'pokemon' AND (COALESCE(supertype, '') = '' OR last_updated < '1970-01-02') AND id IN (SELECT value FROM json_each(?))`,
     [JSON.stringify(ids)]
   );
   // TCGdex's, which cost nothing to ask for: another source's may be paid for by the card.

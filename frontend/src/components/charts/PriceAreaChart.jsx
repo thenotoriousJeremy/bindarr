@@ -11,7 +11,7 @@ export default function PriceAreaChart({ data, currency }) {
     <LineChart
       points={data.map(d => ({ x: d.ts, y: d.price, title: new Date(d.ts).toLocaleDateString(locale) }))}
       label={t('priceHistory.title')}
-      seriesName={t('priceHistory.market')}
+      seriesName={t('panel.market')}
       color="var(--accent-yellow)"
       format={(v) => show(v, currency).text}
     />

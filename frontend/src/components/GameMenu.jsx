@@ -19,7 +19,7 @@ function Games({ game, shown, entry, onPick, onChoose }) {
   const all = data?.byGame && shown.map(of).reduce((sum, x) => ({ cards: sum.cards + x.cards, value: sum.value + x.value }), NONE);
   // No currency: the prices are in several, with no rates to add them up by.
   const counted = (x) => x && (
-    <span className="game-row-count">{t('finder.cards', { count: x.cards })}{x.cards > 0 && data.currency && <><br />{priceText(x.value, data.currency)}</>}</span>
+    <span className="game-row-count">{t('cards.nCards', { count: x.cards })}{x.cards > 0 && data.currency && <><br />{priceText(x.value, data.currency)}</>}</span>
   );
   const row = (value, name, numbers, look) => {
     const on = value === game;

@@ -272,6 +272,112 @@ async function testJoiningSharedWorkDoesNotDeadlock() {
   assert.strictEqual(await count(`SELECT COUNT(*) n FROM notes WHERE title = 'written by the shared work'`), 1);
 }
 
+// A provider's axios instance whose answers take a moment, for what follows.
+const slowly = (config) => sleep(20).then(() => ({ data: config.url, status: 200, statusText: 'OK', headers: {}, config }));
+
+// A job with two downloads at once lets its own turn go, and only its own. The
+// second download starts in the same breath as the first, when whoever was next has
+// been given the turn but has not started: that turn is not the job's to let go.
+async function testASecondDownloadLetsNobodyElsesTurnGo() {
+  const provider = require('axios').create({ adapter: slowly });
+  const order = [];
+  const busy = gate();
+  const two = embedded.background('two downloads', async () => {
+    await Promise.all([provider.get('/a'), provider.get('/b')]);
+    order.push('two downloads');
+  });
+  const next = embedded.background('next', async () => {
+    order.push('next starts');
+    await busy.promise;
+    order.push('next ends');
+  });
+  const request = call('POST', '/api/notes', { title: 'behind the next job' }).then(() => order.push('request'));
+  await sleep(80);
+  assert.deepStrictEqual(order, ['next starts'], 'the next job keeps its turn to itself');
+  busy.open();
+  assert.notStrictEqual(await within(Promise.all([two, next, request]), 2000), 'still waiting');
+  assert.deepStrictEqual(order.slice(0, 2), ['next starts', 'next ends']);
+}
+
+// Most providers take one request at a time (utils/providerClient), so a job or a
+// request may have to wait for another job's. Whoever is asking needs the turn back to
+// carry on once the answer is in: a job that kept its own turn while it stood in line,
+// or a line that only moved on once that turn was back, would wait for ever.
+let askedProvider = null;
+embedded.app.post('/api/__device-lock-test/ask', async (req, res) => {
+  const { data } = await askedProvider.get('/by-a-request');
+  res.json({ data });
+});
+async function testWaitingForAProviderDoesNotDeadlock() {
+  const { createProviderClient } = require('../src/utils/providerClient');
+  const first = gate();
+  const sent = [];
+  askedProvider = createProviderClient({ name: 'locktest', log: { warn: () => {} } });
+  askedProvider.client.defaults.adapter = async (config) => {
+    sent.push(config.url);
+    if (sent.length === 1) await first.promise;
+    return slowly(config);
+  };
+  const order = [];
+  const job = (name) => embedded.background(name, async () => {
+    await askedProvider.get(`/${name}`);
+    await db.withTransaction(() => db.run(`INSERT INTO notes (user_id, title) VALUES (1, ?)`, [`${name} answered`]));
+    order.push(name);
+  });
+  const jobs = [job('one'), job('two'), job('three')];
+  await sleep(20);
+  const during = await within(call('POST', '/api/notes', { title: 'while they wait' }), 1000);
+  assert.notStrictEqual(during, 'still waiting', 'a request is answered while one job downloads and two wait in line');
+  assert.strictEqual(during.status, 201);
+  assert.deepStrictEqual(sent, ['/one'], 'still one request at a time');
+
+  // A request does keep its turn while it stands in the same line.
+  const asking = call('POST', '/api/__device-lock-test/ask', {});
+  await sleep(20);
+  first.open();
+  const all = await within(Promise.all([asking, ...jobs]), 2000);
+  assert.notStrictEqual(all, 'still waiting', 'jobs and a request that ask one provider all get their answers');
+  assert.deepStrictEqual([all[0].status, all[0].json], [200, { data: '/by-a-request' }]);
+  assert.deepStrictEqual(sent, ['/one', '/two', '/three', '/by-a-request']);
+  assert.deepStrictEqual(order.sort(), ['one', 'three', 'two']);
+  assert.strictEqual(await count(`SELECT COUNT(*) n FROM notes WHERE title LIKE '% answered'`), 3);
+
+  // Paused after a 429, a job waits the pause out with its turn let go.
+  askedProvider = createProviderClient({ name: 'locktest', log: { warn: () => {} }, attempts: 2 });
+  let tries = 0;
+  askedProvider.client.defaults.adapter = async (config) => {
+    if (tries++) return slowly(config);
+    throw Object.assign(new Error('Request failed with status code 429'), { config, response: { status: 429, headers: { 'retry-after': '1' }, data: {} } });
+  };
+  const paused = embedded.background('paused', () => askedProvider.getRetried('/later'));
+  await sleep(50);
+  const meanwhile = await within(call('POST', '/api/notes', { title: 'during the pause' }), 500);
+  assert.notStrictEqual(meanwhile, 'still waiting', 'a request is answered while a job waits out a pause');
+  assert.strictEqual((await within(paused, 3000)).data, '/later');
+}
+
+// A page of results asks for more look-ups than are made at once (finder/lookup).
+// Those that wait for one of the others to be done wait without a turn.
+async function testMoreLookUpsThanAreMadeAtOnce() {
+  const lookup = require('../src/finder/lookup');
+  const provider = require('axios').create({ adapter: slowly });
+  const made = [];
+  lookup.start(Array.from({ length: 20 }, (_, i) => ({
+    key: `test|${i}`,
+    run: async () => {
+      await provider.get(`/card/${i}`);
+      await db.run(`INSERT INTO notes (user_id, title) VALUES (1, ?)`, [`looked up ${i}`]);
+      made.push(i);
+    },
+  })));
+  const res = await within(call('POST', '/api/notes', { title: 'during the look-ups' }), 1000);
+  assert.notStrictEqual(res, 'still waiting', 'the app answers while the look-ups are made');
+  assert.strictEqual(res.status, 201);
+  assert.notStrictEqual(await within(lookup.settled(), 3000), 'still waiting', 'and every look-up is made');
+  assert.strictEqual(made.length, 20);
+  assert.strictEqual(await count(`SELECT COUNT(*) n FROM notes WHERE title LIKE 'looked up %'`), 20);
+}
+
 async function main() {
   try {
     ({ token } = await embedded.start({ background: false }));
@@ -282,6 +388,9 @@ async function main() {
     await testAbortedWhileQueuedNeverRuns();
     await testDownloadsLetTheTurnGo();
     await testJoiningSharedWorkDoesNotDeadlock();
+    await testASecondDownloadLetsNobodyElsesTurnGo();
+    await testWaitingForAProviderDoesNotDeadlock();
+    await testMoreLookUpsThanAreMadeAtOnce();
   } finally {
     await cleanup();
   }

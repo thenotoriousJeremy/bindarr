@@ -266,7 +266,7 @@ async function downloadTo(url, name, bytes, { sha256 = null, acceptSizes = [] } 
   const size = await sizeOf(part);
   if (size !== bytes && !acceptSizes.includes(size)) {
     await Filesystem.deleteFile(at(part)).catch(() => {});
-    throw new Error(`${name} downloaded ${size} bytes, expected ${bytes}`);
+    throw new Error(`${name} arrived damaged (${size} of ${bytes} bytes). Try again.`);
   }
   let data = null;
   if (sha256) {
@@ -274,7 +274,7 @@ async function downloadTo(url, name, bytes, { sha256 = null, acceptSizes = [] } 
     const digest = await sha256Hex(data);
     if (digest !== sha256) {
       await Filesystem.deleteFile(at(part)).catch(() => {});
-      throw new Error(`${name} has SHA-256 ${digest}, expected ${sha256}`);
+      throw new Error(`${name} arrived damaged (SHA-256 ${digest}, expected ${sha256}). Try again.`);
     }
   }
   await Filesystem.deleteFile(at(name)).catch(() => {});
@@ -301,15 +301,15 @@ async function syncRelease(game) {
   if (!res.ok) throw new Error(`${key}.json: HTTP ${res.status}`);
   const manifest = await readCappedJson(res, MANIFEST_MAX_BYTES, `${key}.json`);
   if (!manifest || !Array.isArray(manifest.segments) || !manifest.segments.length) return false;
-  if (manifest.model !== release.model) throw new Error(`${key} is built for another scan model; update the app to use it`);
+  if (manifest.model !== release.model) throw new Error(`Update the app to use the ${key} catalog`);
   const have = installed.get(game);
   const onDisk = new Set(have && have.generation === manifest.generation ? have.segments.map(s => s.name) : []);
   for (const s of manifest.segments) {
     if (onDisk.has(s.name)) continue;
-    if (!/^[\w.-]+\.seg$/.test(s.name)) throw new Error(`refusing a segment named ${s.name}`);
+    if (!/^[\w.-]+\.seg$/.test(s.name)) throw new Error(`Can't use a catalog file named ${s.name}`);
     // A segment's SHA-256 is what stands between a bad download and a catalog
     // that scores every card wrong: one the manifest gives none for is refused.
-    if (!/^[0-9a-f]{64}$/.test(String(s.sha256 || ''))) throw new Error(`${s.name} has no SHA-256 in ${key}.json`);
+    if (!/^[0-9a-f]{64}$/.test(String(s.sha256 || ''))) throw new Error(`Can't check ${s.name}: ${key}.json has no SHA-256 for it`);
     busy = { name: s.name, fraction: 0 };
     emit();
     const data = await downloadTo(`${release.base}/${s.name}`, s.name, s.bytes, { sha256: s.sha256 });
@@ -363,7 +363,7 @@ export async function downloadForGame(game) {
         present.delete(npz.name);
       }
     } else {
-      if (!npz) throw new Error(`No scan catalog is published for ${game}`);
+      if (!npz) throw new Error(`There's no scan catalog for ${game} yet`);
       if (!present.has(npz.name)) {
         busy = { name: npz.name, fraction: 0 };
         emit();
@@ -428,7 +428,7 @@ export async function readBytes(name) {
   if (Capacitor.isNativePlatform()) {
     const { uri } = await Filesystem.getUri(at(name));
     const res = await fetch(Capacitor.convertFileSrc(uri));
-    if (!res.ok) throw new Error(`${name}: ${res.status}`);
+    if (!res.ok) throw new Error(`Couldn't read ${name} (${res.status})`);
     return new Uint8Array(await res.arrayBuffer());
   }
   const { data } = await Filesystem.readFile(at(name));
@@ -447,10 +447,10 @@ export async function loadCatalog(game) {
     return { cat, ids, n: rows, dim, local: true };
   }
   const c = snapshotFor(game);
-  if (!c || !present.has(c.name)) throw new Error(`No ${game} scan catalog on this device`);
+  if (!c || !present.has(c.name)) throw new Error(`The ${game} scan catalog isn't downloaded yet`);
   const npz = await loadNpz(await readBytes(c.name));
   if (!npz.embeddings || npz.embeddings.error || !npz.card_ids || npz.card_ids.error) {
-    throw new Error(`${c.name} is not a scan catalog`);
+    throw new Error(`${c.name} isn't a scan catalog`);
   }
   const [n, dim] = npz.embeddings.shape;
   return { cat: npz.embeddings.data, ids: npz.card_ids.data, n, dim, local: false };

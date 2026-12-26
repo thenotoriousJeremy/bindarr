@@ -21,15 +21,15 @@ export default function DeckCopyDialog({ deck, rules, format, setFormat, onClose
 
   const copy = () => navigator.clipboard.writeText(text)
     .then(() => showToast(t('deck.copied')))
-    .catch(() => showToast(t('deck.errCopy'), { error: true }));
+    .catch(() => showToast(t('lists.errCopy'), { error: true }));
 
   const save = () => saveFile(new Blob([text], { type: 'text/plain' }), safeFileName(`${deck.name}.txt`))
-    .catch((err) => { console.error(err); showToast(t('deck.errCopy'), { error: true }); });
+    .catch((err) => { console.error(err); showToast(t('common.errSave'), { error: true }); });
 
   // TCGplayer Mass Entry with the list already filled in (its `c` link parameter).
   // Still copied, for a list too long to fit in a link.
   const openMassEntry = () => {
-    if (!text) { showToast(t('deck.nothingToBuy')); return; }
+    if (!text) { showToast(t('lists.missingNone')); return; }
     // Per card, both boards' copies against the copies owned.
     const { url } = buildMassEntry(buylistNeeds(deck.cards), { game });
     navigator.clipboard.writeText(text).catch(() => {});
@@ -38,22 +38,22 @@ export default function DeckCopyDialog({ deck, rules, format, setFormat, onClose
   };
 
   return (
-    <DeckDialog title={t('deck.copyText')} onClose={onClose}
+    <DeckDialog title={t('cards.export')} onClose={onClose}
       foot={(
         <>
           {chosen === 'buylist' && <button type="button" className="btn btn-secondary" onClick={openMassEntry}>{t('deck.copyOpenTcg')}</button>}
           <button type="button" className="btn btn-secondary" onClick={save}>{t('deck.saveFile')}</button>
-          <button type="button" className="btn btn-primary" onClick={copy}>{t('deck.copy')}</button>
+          <button type="button" className="btn btn-primary" onClick={copy}>{t('common.copy')}</button>
         </>
       )}>
-      <div className="deck-choices" role="group" aria-label={t('deck.copyText')}>
+      <div className="deck-choices" role="group" aria-label={t('cards.export')}>
         {formats.map(([key, label]) => (
           <button key={key} type="button" className="finder-chip" aria-pressed={chosen === key} onClick={() => setFormat(key)}>{t(label)}</button>
         ))}
       </div>
       {chosen === 'buylist' && <p className="home-note">{t('deck.buylistHint')}</p>}
       {chosen !== 'buylist' && deck.cards.some(isSideboard) && <p className="home-note">{t('deck.exportSideboardHint')}</p>}
-      <textarea readOnly className="input-control deck-text" rows={12} value={text} aria-label={t('deck.copyText')} />
+      <textarea readOnly className="input-control deck-text" rows={12} value={text} aria-label={t('cards.export')} />
     </DeckDialog>
   );
 }

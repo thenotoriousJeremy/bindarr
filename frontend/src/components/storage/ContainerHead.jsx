@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowUpDown, BookOpen, Ellipsis, GalleryHorizontal, Image as ImageIcon, Inbox, LayoutGrid, ListChecks, Lock, LockOpen, Minus, Move, Plus, RectangleVertical, Settings, Trash2, Users } from 'lucide-react';
+import { ArrowLeft, ArrowUpDown, BookOpen, Ellipsis, GalleryHorizontal, Image as ImageIcon, Inbox, LayoutGrid, Lock, LockOpen, Minus, MousePointerClick, Move, Plus, RectangleVertical, Settings, Trash2, Users } from 'lucide-react';
 import CopyBar from '../cards/CopyBar';
 import ShareDialog from '../friends/ShareDialog';
 import MenuButton from '../MenuButton';
@@ -34,11 +34,11 @@ export default function ContainerHead({
 
   const groups = [
     { items: [
-      { key: 'settings', Icon: Settings, label: t('places.menu.settings'), hint: t('places.menu.settingsHint'), disabled: locked, onSelect: onSettings },
+      { key: 'settings', Icon: Settings, label: t('settings.title'), hint: t('places.menu.settingsHint'), disabled: locked, onSelect: onSettings },
       { key: 'resort', Icon: ArrowUpDown, label: t('places.menu.order'), hint: isCustom ? undefined : t('places.menu.orderHint'), disabled: locked || held === 0, onSelect: onResort },
       { key: 'add', Icon: Plus, label: t(isBinder ? 'places.menu.addPage' : 'places.menu.addRow'), disabled: locked, onSelect: () => onAddCompartment() },
     ] },
-    { label: t('places.menu.show'), items: looks.map(({ key, on, pick }) => ({ key, Icon: LOOKS[key], label: t(`places.look.${key}`), checked: on, onSelect: pick })) },
+    { label: t('common.view'), items: looks.map(({ key, on, pick }) => ({ key, Icon: LOOKS[key], label: t(`places.look.${key}`), checked: on, onSelect: pick })) },
     { items: [
       ...(onArtwork ? [{ key: 'art', Icon: ImageIcon, label: t('binderArt.open'), hint: t('places.menu.artHint'), onSelect: onArtwork }] : []),
       ...(friends.on ? [{ key: 'share', Icon: Users, label: t('friends.share.fromStorage'), disabled: held === 0, onSelect: () => setSharing(true) }] : []),
@@ -60,11 +60,11 @@ export default function ContainerHead({
             <button key={label} type="button" className="finder-tool" disabled={off} onClick={() => setCardScale(scale => +(scale + by).toFixed(1))} aria-label={t(label)} title={t(label)}><Icon size={18} aria-hidden="true" /></button>
           ))}
           {(looseCount > 0 || pileOpen || moveMode) && tool('pile', Inbox, t('places.pile', { n: formatCount(looseCount) }), { 'aria-pressed': pileOpen, onClick: onPile })}
-          {isCustom && !storage.selectMode && tool('arrange', Move, t(moveMode ? 'loc.doneArranging' : 'loc.arrange'), {
-            'aria-pressed': moveMode, disabled: locked, onClick: onArrange, title: t(locked ? 'loc.lockedArrangeHint' : 'loc.arrangeHint'),
+          {isCustom && !storage.selectMode && tool('arrange', Move, t(moveMode ? 'common.done' : 'loc.arrange'), {
+            'aria-pressed': moveMode, disabled: locked, onClick: onArrange, title: t(locked ? 'loc.isLocked' : 'loc.arrangeHint'),
           })}
-          {!moveMode && held > 0 && tool('select', ListChecks, t(storage.selectMode ? 'bulk.done' : 'collection.select'), {
-            'aria-pressed': storage.selectMode, disabled: locked, title: t(locked ? 'loc.lockedSelectHint' : 'loc.selectHint'),
+          {!moveMode && held > 0 && tool('select', MousePointerClick, t(storage.selectMode ? 'common.done' : 'collection.select'), {
+            'aria-pressed': storage.selectMode, disabled: locked, title: t(locked ? 'loc.isLocked' : 'loc.selectHint'),
             onClick: () => (storage.selectMode ? storage.exitSelectMode() : storage.setSelectMode(true)),
           })}
           <MenuButton label={t(`places.menu.of${kind}`)} buttonClassName={phone ? 'finder-tool' : 'finder-chip'} groups={groups} iconSize={16}>

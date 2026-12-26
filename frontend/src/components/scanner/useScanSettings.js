@@ -34,6 +34,10 @@ export function useScanSettings(scanGame) {
   const [showDetectOutline, setShowDetectOutline] = useStored('scan_outline', unlessOff);
   // Whether a card the scan is sure of is added without asking. Scanning goes on either way.
   const [autoAdd, setAutoAdd] = useStored('scan_auto_add', unlessOff);
+  // How many seconds a card lies still before it is scanned and added, 0 for at once, and
+  // whether they are heard.
+  const [timer, setTimer] = useStored('scan_timer', between(0, 5, 0));
+  const [timerSound, setTimerSound] = useStored('scan_timer_sound', unlessOff);
   // The photo and the candidates behind the last scan, for working out a wrong match.
   const [showDebug, setShowDebug] = useStored('scan_debug', stored => stored === '1');
   // When the photo is taken by itself. The right values depend on the camera, the light and
@@ -94,7 +98,7 @@ export function useScanSettings(scanGame) {
   const [localHint, setLocalHint] = useStored('scan_local_hint', stored => stored || '');
 
   return {
-    showDetectOutline, setShowDetectOutline, autoAdd, setAutoAdd, showDebug, setShowDebug,
+    showDetectOutline, setShowDetectOutline, autoAdd, setAutoAdd, timer, setTimer, timerSound, setTimerSound, showDebug, setShowDebug,
     minFill, setMinFill, minSteady, setMinSteady, careful, setCareful, uploadWidth: UPLOAD_WIDTH[careful ? 'careful' : 'quick'],
     scanGame, scanLang, setScanLang,
     scanSetCodes, persistSets, scanSetParam: scanSetCodes.join(','), setInput, setSetInput, scanSets,

@@ -7,6 +7,7 @@ import { GAMES, gameLabel } from '../utils/games';
 import { useShownGames } from '../utils/currentGame';
 import { containerTypeKey } from '../utils/cardOptions';
 import { NAV_TAB_META } from '../utils/navTabMeta';
+import { calendarDateText } from '../utils/transferView';
 import { trashUndo, undoToast } from '../utils/undo';
 import { failureText } from '../utils/apiError';
 import { sendJson } from '../utils/request';
@@ -93,7 +94,6 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
 
   // Step 2: scanning
   const [engine, setEngine] = useState(null);
-  const [catalogs, setCatalogs] = useState([]);
 
   // Step 1: which games this collector keeps cards of
   const shownGames = useShownGames();
@@ -122,12 +122,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
 
   const load = async () => {
     try {
-      const [e, c] = await Promise.all([
-        fetch('/api/admin/models').then(r => r.ok ? r.json() : null),
-        fetch('/api/admin/catalogs').then(r => r.ok ? r.json() : null),
-      ]);
-      setEngine(e);
-      setCatalogs(c?.catalogs || []);
+      setEngine(await fetch('/api/admin/models').then(r => r.ok ? r.json() : null));
     } catch { /* the wizard is not worth an error toast on a transient blip */ }
   };
 
@@ -158,7 +153,6 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
 
   const dl = engine?.progress;
   const modelsReady = !!engine && (engine.models || []).every(m => m.present);
-  const localCatalogs = catalogs.filter(c => c.built);
 
   const post = async (url, body) => {
     const r = await fetch(url, {
@@ -190,10 +184,10 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
         body: JSON.stringify(typedKeys),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || t('setup.keys.errSave'));
+      if (!r.ok) throw new Error(j.error || t('common.errSave'));
       onUpdateUser?.(j.user);
       setTcgKey(''); setPsaToken(''); setGradedKey('');
-      showToast?.(t('setup.keys.saved'));
+      showToast?.(t('common.saved'));
       return true;
     } catch (e) {
       showToast?.(e.message, { error: true });
@@ -236,7 +230,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || t('setup.storage.errRename'));
+      if (!r.ok) throw new Error(j.error || t('loc.errRename'));
       setEditingId(null);
       await loadLocations();
     } catch (e) { showToast?.(e.message, { error: true }); }
@@ -245,9 +239,9 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
   const deleteLocation = async (loc) => {
     try {
       const { data } = await sendJson(`/api/locations/${loc.id}`, 'DELETE');
-      showToast?.(t('loc.containerDeleted', { name: loc.name }), undoToast(trashUndo(data), { showToast, t, onDone: loadLocations }));
+      showToast?.(t('toast.deleted', { name: loc.name }), undoToast(trashUndo(data), { showToast, t, onDone: loadLocations }));
       await loadLocations();
-    } catch (err) { showToast?.(failureText(t, err, 'setup.storage.errDelete'), { error: true }); }
+    } catch (err) { showToast?.(failureText(t, err, 'loc.errDelete'), { error: true }); }
   };
 
   // Done and Skip setup: marked finished for good, after any typed key is saved.
@@ -330,7 +324,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
 
   const Status = ({ present }) => (
     <span style={{ fontSize: '0.74rem', color: present ? 'var(--accent-green)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
-      {present ? <><Check size={13} /> {t('setup.scan.installed')}</> : t('setup.scan.notInstalled')}
+      {present ? <><Check size={13} /> {t('catalog.installed')}</> : t('setup.scan.notInstalled')}
     </span>
   );
 
@@ -341,13 +335,13 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
     <>
       <Heading
         icon={<Layers size={18} />}
-        title={t('setup.language.title', { name: user?.username || t('setup.language.fallbackName') })}
+        title={t('setup.language.title', { name: user?.username || '' })}
         sub={t('setup.language.sub')}
       />
       {LOCALES.length > 1 && (
         <div>
           <label htmlFor="setup-ui-lang" style={{ ...label, display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.3rem' }}>
-            <Languages size={14} /> {t('setup.language.pick')}
+            <Languages size={14} /> {t('prefs.language')}
           </label>
           <select
             id="setup-ui-lang" className="select-control" style={input}
@@ -360,7 +354,6 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
           <p style={{ ...body, fontSize: '0.74rem', marginTop: '0.35rem' }}>{t('prefs.languageHint')}</p>
         </div>
       )}
-      <p style={body}>{t('setup.language.body')}</p>
       <p style={body}>{t('setup.language.resume')}</p>
     </>
   );
@@ -386,21 +379,17 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
 
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-          <div style={label}>
-            {t('setup.scan.recogniser', {
-              count: (engine?.models || []).length || 2,
-              size: engine ? mb((engine.models || []).reduce((n, m) => n + m.bytes, 0)) : mb(9.6 * 1024 * 1024),
-            })}
-          </div>
+          <div style={label}>{t('catalog.scanEngine')}</div>
           <Status present={modelsReady} />
         </div>
         <p style={{ ...body, fontSize: '0.75rem', margin: '0.25rem 0 0.4rem' }}>
-          {t('setup.scan.recogniserBody', { license: engine?.license?.spdx || 'AGPL-3.0' })}
+          {t('catalog.engineDesc', { size: mb(engine ? (engine.models || []).reduce((n, m) => n + m.bytes, 0) : 9.6 * 1024 * 1024) })}
+          {' · '}{t('catalog.engineLicense', { spdx: engine?.license?.spdx || 'AGPL-3.0' })}
         </p>
         {!modelsReady && (
           <button className="btn btn-primary btn-sm" disabled={!!dl} onClick={() => download('models')}
             style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-            <Download size={13} /> {t('setup.scan.download')}
+            <Download size={13} /> {t('common.download')}
           </button>
         )}
         <Progress what="models" />
@@ -408,7 +397,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
       </div>
 
       <div>
-        <div style={label}>{t('setup.scan.catalog')}</div>
+        <div style={label}>{t('catalog.thCatalog')}</div>
         <p style={{ ...body, fontSize: '0.75rem', margin: '0.25rem 0 0.5rem' }}>
           {t('setup.scan.catalogBody')}
         </p>
@@ -421,7 +410,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
                 <span style={{ fontSize: '0.76rem', color: 'var(--text-strong)' }}>
                   {gameLabel(c.game)}
                   <span style={{ color: 'var(--text-secondary)' }}>
-                    {' · '}{t('setup.scan.catalogMeta', { size: mb(c.bytes), snapshot: c.snapshot })}
+                    {' · '}{mb(c.bytes)} · {calendarDateText(c.snapshot, locale)}
                   </span>
                 </span>
                 {c.present
@@ -430,7 +419,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
                     <button className="btn btn-secondary btn-sm" disabled={!!dl || !modelsReady}
                       onClick={() => download(`catalog:${c.game}`)}
                       style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0 }}>
-                      <Download size={13} /> {t('setup.scan.download')}
+                      <Download size={13} /> {t('common.download')}
                     </button>
                   )}
               </div>
@@ -443,19 +432,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
           {engine && GAMES.filter(g => shownGames.includes(g.value) && g.features?.scan
             && !(engine?.catalogs || []).some(c => c.game === g.value)).map(g => (
             <div key={g.value} style={{ ...row, opacity: 0.9, background: 'var(--surface-1)' }}>
-              <div style={{ minWidth: 0 }}>
-                <span style={{ fontSize: '0.76rem', color: 'var(--text-strong)' }}>
-                  {gameLabel(g.value)}
-                </span>
-                <p style={{ ...body, fontSize: '0.72rem', marginTop: '0.15rem' }}>
-                  {g.value === 'lorcana'
-                    ? t('setup.scan.lorcanaLocalNote')
-                    : t('setup.scan.localOnlyNote', { game: gameLabel(g.value) })}
-                </p>
-              </div>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', flexShrink: 0, fontStyle: 'italic' }}>
-                {t('setup.scan.buildLocally')}
-              </span>
+              <p style={{ ...body, fontSize: '0.72rem', margin: 0 }}>{t('setup.scan.localOnlyNote', { game: gameLabel(g.value) })}</p>
             </div>
           ))}
         </div>
@@ -466,7 +443,6 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
         )}
         <p style={{ ...body, fontSize: '0.74rem', marginTop: '0.5rem' }}>
           {t('setup.scan.buildHint')}
-          {localCatalogs.length > 0 && ` ${t('setup.scan.buildHintBuilt')}`}
         </p>
       </div>
     </>
@@ -476,14 +452,14 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
     <>
       <Heading
         icon={<KeyRound size={18} />}
-        title={t('setup.keys.title')}
+        title={t('settings.keysTitle')}
         sub={t('setup.keys.sub')}
       />
       {/* Only where it does something: an install still pinned to pokemontcg.io.
           TCGdex, the default since 1.8, needs no key, so the box is left out. */}
       {showTcgKey && (
         <div>
-          <div style={label}>{t('setup.keys.tcgTitle')}</div>
+          <div style={label}>{t('settings.apiKeyTitle')}</div>
           <p style={{ ...body, fontSize: '0.74rem', margin: '0.2rem 0 0.35rem' }}>
             {t('setup.keys.tcgBody', { from: 1000, to: 20000 })}
             {' '}<A href="https://dev.pokemontcg.io/">{t('settings.apiKeyGetOne')}</A>
@@ -492,26 +468,25 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
         </div>
       )}
       <div>
-        <div style={label}>{t('setup.keys.psaTitle')}</div>
+        <div style={label}>{t('settings.psaTokenTitle')}</div>
         <p style={{ ...body, fontSize: '0.74rem', margin: '0.2rem 0 0.35rem' }}>
-          {t('setup.keys.psaBody')}
-          {' '}<A href="https://www.psacard.com/publicapi/documentation">psacard.com</A>
+          {t('settings.psaTokenIntro')}
+          {' · '}<A href="https://www.psacard.com/publicapi/documentation">psacard.com</A>
         </p>
-        <input type="password" value={psaToken} onChange={(e) => setPsaToken(e.target.value)} style={input} placeholder={user?.has_psa_api_token ? t('settings.keyReplacePlaceholder') : t('setup.keys.pasteToken')} />
+        <input type="password" value={psaToken} onChange={(e) => setPsaToken(e.target.value)} style={input} placeholder={user?.has_psa_api_token ? t('settings.keyReplacePlaceholder') : t('setup.keys.pasteKey')} />
       </div>
       <div>
-        <div style={label}>{t('setup.keys.gradedTitle')}</div>
+        <div style={label}>{t('settings.gradedKeyTitle')}</div>
         <p style={{ ...body, fontSize: '0.74rem', margin: '0.2rem 0 0.35rem' }}>
           {t('setup.keys.gradedBody')}
-          {' '}<A href="https://www.pokemonpricetracker.com/">pokemonpricetracker.com</A>
+          {' · '}<A href="https://www.pokemonpricetracker.com/">pokemonpricetracker.com</A>
         </p>
         <input type="password" value={gradedKey} onChange={(e) => setGradedKey(e.target.value)} style={input} placeholder={user?.has_graded_price_api_key ? t('settings.keyReplacePlaceholder') : t('setup.keys.pasteKey')} />
       </div>
       <div>
         <button className="btn btn-primary btn-sm" onClick={saveKeys} disabled={savingKeys || !hasTypedKeys}>
-          {savingKeys ? t('setup.keys.saving') : t('setup.keys.save')}
+          {savingKeys ? t('common.saving') : t('common.save')}
         </button>
-        <p style={{ ...body, fontSize: '0.74rem', marginTop: '0.35rem' }}>{t('setup.keys.savedOnLeave')}</p>
       </div>
     </>
   );
@@ -546,16 +521,11 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '0.8rem', color: 'var(--text-strong)', fontWeight: 600 }}>{l.name}</div>
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                    {t('setup.storage.meta', {
-                      type: typeName(l.type),
-                      compartments: t('setup.storage.compartments', { count: l.compartment_count }),
-                      cards: l.total_cards,
-                      capacity: l.total_capacity,
-                    })}
+                    {typeName(l.type)} · {l.total_cards}/{l.total_capacity}
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: '0.3rem', flexShrink: 0 }}>
-                  <button className="btn btn-secondary btn-sm" aria-label={t('setup.storage.rename', { name: l.name })}
+                  <button className="btn btn-secondary btn-sm" aria-label={t('loc.promptRename', { name: l.name })}
                     onClick={() => { setEditingId(l.id); setEditName(l.name); }}>
                     <Pencil size={13} />
                   </button>
@@ -582,7 +552,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
               <option key={type} value={type}>{typeName(type)}</option>
             ))}
           </select>
-          <button className="btn btn-secondary btn-sm" onClick={addLocation} disabled={!newName.trim()}>{t('setup.storage.add')}</button>
+          <button className="btn btn-secondary btn-sm" onClick={addLocation} disabled={!newName.trim()}>{t('common.add')}</button>
         </div>
         <p style={{ ...body, fontSize: '0.74rem', marginTop: '0.35rem' }}>
           {t('setup.storage.addHint')}
@@ -593,7 +563,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
 
   const friendsStep = (
     <>
-      <Heading icon={<Users size={18} />} title={t('setup.friends.title')} sub={t('setup.friends.sub')} />
+      <Heading icon={<Users size={18} />} title={t('setup.friends.title')} />
       <SetupFriends data={friends} user={user} onChanged={loadFriends} showToast={showToast} />
     </>
   );
@@ -650,7 +620,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
             )}
             <button className="btn btn-primary btn-sm" onClick={() => last ? finish() : goTo(step + 1)} disabled={savingKeys}
               style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-              {last ? t('setup.done') : t('common.next')} <ArrowRight size={13} />
+              {last ? <><Check size={13} /> {t('common.done')}</> : <>{t('common.next')} <ArrowRight size={13} /></>}
             </button>
           </div>
         </div>

@@ -20,7 +20,7 @@ export function PostCards({ post, onOpen }) {
         {cards.map((card, i) => <Picture key={i} card={card} large={only} />)}
         {only && <span className="friend-card-details">{cardDetails(t, cards[0])}</span>}
       </span>
-      {post.distinct > 4 && <span className="friend-cards-all">{t(onOpen ? 'friends.seeAll' : 'friends.inAll', { count: post.distinct })}</span>}
+      {post.distinct > 4 && <span className="friend-cards-all">{t(onOpen ? 'friends.seeAll' : 'cards.nCards', { count: post.distinct })}</span>}
     </>
   );
   if (!onOpen) return <div className="friend-cards-box">{inside}</div>;

@@ -22,8 +22,8 @@ export default function AccessKey({ user, onUpdateUser, showToast, origin }) {
   // from this component's state, once: it is never in the user object App stores,
   // and the server cannot show it again.
   const handleAccessKey = async (action) => {
-    if (action === 'create' && hasAccessKey && !await ask({ title: t('settings.askNewKey'), text: t('settings.askNewKeyText'), yes: t('settings.askNewKeyYes'), no: t('settings.askNewKeyNo') })) return;
-    if (action === 'revoke' && !await ask({ title: t('settings.askKeyOff'), text: t('settings.askKeyOffText'), yes: t('settings.askKeyOffYes'), no: t('settings.askKeyOffNo') })) return;
+    if (action === 'create' && hasAccessKey && !await ask({ title: t('settings.askNewKey'), text: t('settings.askNewKeyText'), yes: t('settings.accessRotate') })) return;
+    if (action === 'revoke' && !await ask({ title: t('settings.askKeyOff'), text: t('settings.askKeyOffText'), yes: t('settings.accessRevoke') })) return;
     setAccessKeyLoading(true);
     try {
       const { data } = await fetchJson('/api/auth/api-key', { method: action === 'revoke' ? 'DELETE' : 'POST' });
@@ -65,11 +65,12 @@ export default function AccessKey({ user, onUpdateUser, showToast, origin }) {
           </div>
         )}
         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.35rem', lineHeight: 1.45 }}>
-          {t('settings.accessIntro')} {t('settings.accessNetWorth')}
+          {t('settings.accessIntro')}
         </div>
         <pre style={{ margin: '0.4rem 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-all', fontFamily: 'monospace', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
           {`curl -H "Authorization: Bearer ${accessKey || '<key>'}" ${origin}/api/stats/networth`}
         </pre>
+        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.35rem', lineHeight: 1.45 }}>{t('settings.accessNetWorth')}</div>
       </div>
 
       <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>

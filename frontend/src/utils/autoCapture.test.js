@@ -1,7 +1,8 @@
 import assert from 'node:assert';
 import {
-  shouldCapture, shouldRearm, nextChangedFrames, autoStatusKey, worstCornerDrift,
+  shouldCapture, shouldRearm, nextChangedFrames, nextSteady, autoStatusKey, worstCornerDrift,
   REARM_EMPTY_FRAMES, REARM_EMPTY_MS, REARM_DRIFT, MIN_RECAPTURE_MS, REARM_CHANGED_FRAMES,
+  nextCount, countLeft, COUNT_GRACE_MS,
 } from './autoCapture.js';
 
 const GATE = { minSteady: 3, minFill: 0.55 };
@@ -30,6 +31,30 @@ assert.strictEqual(shouldCapture({ ...base, busy: true }), false, 'scan in fligh
 assert.strictEqual(shouldCapture({ ...base, blocked: true }), false, 'modal up');
 assert.strictEqual(shouldCapture({ ...base, lastCaptureAt: NOW - 100 }), false, 'debounce floor');
 assert.strictEqual(shouldCapture({ ...base, lastCaptureAt: NOW - MIN_RECAPTURE_MS - 1 }), true, 'past the floor');
+
+// --- lying still: the same hand at whatever pace the detector looks -----------
+// How long a card is watched until it counts as still, moving `speed` in 60 ms and looked
+// at every `pace` ms.
+const stillAfter = (pace, speed) => {
+  let steady = 0;
+  for (let ms = pace; ms <= 3000; ms += pace) {
+    steady = nextSteady(steady, { drift: speed * pace / 60, sinceMs: pace });
+    if (steady >= GATE.minSteady) return ms;
+  }
+  return Infinity;
+};
+assert.strictEqual(stillAfter(60, 0.011), 180, 'three looks, at the pace that was tuned');
+// The regression: every look was held to 0.012, however long after the last one. At 200 ms
+// this hand moves 0.033 between two looks, and the photo was never taken.
+for (const pace of [67, 100, 133, 200, 300, 400]) {
+  assert.ok(stillAfter(pace, 0.01) <= 400, `still enough is still enough at ${pace} ms a look`);
+  assert.strictEqual(stillAfter(pace, 0.013), Infinity, `and too much is too much at ${pace} ms a look`);
+}
+assert.strictEqual(nextSteady(2, { drift: 0.011, sinceMs: 16 }), 3, 'a faster detector goes on counting looks');
+assert.strictEqual(nextSteady(5, { drift: Infinity, sinceMs: 60 }), 0, 'a first look has nothing to be still against');
+assert.strictEqual(
+  nextSteady(5, { drift: REARM_DRIFT, sinceMs: 60_000 }), 0,
+  'far enough to be another card is never still, however long it took');
 
 // --- re-arming ---------------------------------------------------------------
 const held = quad(0.2, 0.1);
@@ -116,6 +141,24 @@ for (const reading of [good, { ...good, steady: 1 }, { ...good, fill: 0.1 }, { n
   assert.strictEqual(
     autoStatusKey(args) === 'ready', shouldCapture(args),
     `status and trigger agree for ${JSON.stringify(reading)}`);
+}
+
+// --- the timer before the photo -------------------------------------------------
+{
+  const ms = 2000;
+  const next = (count, status, now) => nextCount(count, { status, now, ms });
+  assert.strictEqual(nextCount(null, { status: 'ready', now: 0, ms: 0 }), null, 'no timer counts nothing');
+  assert.strictEqual(next(null, 'hold', 0), null, 'it starts once the card lies still');
+  const started = next(null, 'ready', 1000);
+  assert.strictEqual(countLeft(started, 1000), ms);
+  assert.strictEqual(countLeft(next(started, 'ready', 2500), 2500), 500, 'and runs from there');
+  assert.strictEqual(countLeft(next(started, 'hold', 2500), 2500), 500, 'a shaking hand does not start it over');
+  assert.strictEqual(countLeft(started, 9000), 0);
+  assert.ok(next(started, 'nocard', 1000 + COUNT_GRACE_MS), 'one look that misses the card is forgiven');
+  assert.strictEqual(next(started, 'nocard', 1001 + COUNT_GRACE_MS), null, 'a card taken away calls it off');
+  assert.strictEqual(next(started, 'closer', 1001 + COUNT_GRACE_MS), null, 'and so does one moved off');
+  for (const status of ['scanning', 'waiting', 'lift']) assert.strictEqual(next(started, status, 1100), null, `${status} calls it off at once`);
+  assert.strictEqual(nextCount(started, { status: 'ready', now: 1500, ms: 3000 }).from, 1500, 'another length starts afresh');
 }
 
 console.log('PASS: autoCapture.test.js');

@@ -7,10 +7,56 @@ release also carries fuller notes on its
 ## [Unreleased]
 
 ### Added
-- **Scanning custom cards.** Build a catalog for Custom cards under People and server → Catalogs and the camera scanner recognises them from their pictures. It's built from the cards and pictures on your server, so nothing is downloaded.
+- **Scanning custom cards.** An admin can build a catalog of your custom cards under **Admin → Scan catalogs**, and the camera scanner then knows them by their pictures. It's built from what's on your server, so nothing is downloaded. Thanks [@mooonbooot](https://github.com/mooonbooot) ([#241](https://github.com/thenotoriousJeremy/bindarr/issues/241)).
+- **A timer for Auto-add** in the scanner, off until you set it under **Camera**. Once a card lies still, it counts down up to 5 seconds, set in quarter-second steps, with a rising tone, then clicks and scans the card. Take the card away to cancel.
+- **An open set has the filters of the Cards page**: words, rarity, type, cost, price and the search syntax. **Gray out missing** can be turned off to see every card in color.
 
 ### Changed
-- A catalog build embeds a card's added picture (one uploaded on your server) before the provider's image, the same one the app shows.
+- A catalog build reads a card's added picture (one uploaded on your server) before the card database's, the same one the app shows.
+- **Every message can be closed**, not only the ones that say something went wrong. Thanks [@nunezruj88](https://github.com/nunezruj88) ([#245](https://github.com/thenotoriousJeremy/bindarr/pull/245)).
+
+### Fixed
+- **Pokémon cards you don't own have their rarity and type**, also the Japanese ones and the ones only TCGplayer lists. Many had only a name and a number until you added them, so filters missed them. TCGplayer doesn't give the type of its Japanese cards.
+- **A card whose rarity isn't known no longer turns into a Common** when you add it. **None** means no rarity is printed on the card.
+
+## [2.0.2] - 2026-12-24
+
+### Added
+- **Buy a list's missing cards on TCGplayer in every game.** Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited and Gundam lists have the button now too.
+- **Search eBay for a card**, from its menu or the new cart next to each card on a list. On a list, the search stops at your max price.
+
+### Changed
+- **A server with two or more cores matches a scan faster**: on a small one it takes about 0.1 seconds instead of 0.2.
+- **Every text in the app is rewritten in plain words**, with about a third fewer of them. Explanations that said nothing new are gone, and errors say what to do next.
+- **One name for each thing.** Containers, locations and places are now your binders and boxes, copies that aren't in one are **Unsorted**, a deck is **taken out** and **put back**, People and server is **Admin**, and Look is **Appearance**.
+- **Symbols where they're shorter**: `17/165`, `×4`, `≥`, `−$12.50`, `Low → high`.
+- **The heart only means your wishlist.** The button that lists a deck's missing cards has a list icon now.
+- **The docs are rewritten the same way**, the user guide and the friends guide above all.
+- **The ten other languages are redone from the new English**, with one name for each thing there too. A machine wrote them, so corrections are welcome. See [Translating](docs/TRANSLATING.md).
+
+### Fixed
+- **Try the demo** and **This device** open when pressed as soon as the app starts. A press in that moment was undone, and the app said it couldn't start.
+- **The language picker on the Sets page** shows its language on a phone again. It had shrunk to an empty circle.
+- **One Piece cards show their rarity and sort by it.** Their rarities are codes such as `SEC`, which Bindarr read as Common. Gundam's special printings (`C+` to `LR++`) had the same problem, and now sort above Legend Rare. If you keep a binder or box in rarity order, sort it again to move the cards already in it.
+- **Flesh and Blood's Majestic, Fabled and Marvel cards no longer say COM**, and Majestic has the gold border.
+- **Binder pages in the phone app's demo start at the first pocket.** Each page's first card was shown last.
+- **The scanner takes the photo of a card in your hand on slower phones too.** It counted how many times in a row it had seen the card lie still, so the longer a phone took for each look, the stiller you had to hold the card, until all it said was "Hold still". It goes by time now. The photo is also the picture the card was found in, not a later one.
+- **The scanner reads the camera faster, most of all in the Android app**, where it was slower than in the phone's browser. After each look it waited for the camera's next picture, even with a newer one already there, so a little more work cost a whole picture. In the app each picture also waited until the page had nothing else to do.
+- **The phone app and the demo don't freeze anymore** when a search has many cards to look up, or when you search while prices are updating.
+- A custom value isn't called the market price anymore. A card's **Prices** tab shows both.
+- **Admin** shows 0 cards for a user who has none. It said 1.
+- The **Custom cards** tile in Settings and the selected row at the side of **Cards** are readable again.
+- Search doesn't show a negative number of missing cards when a set's card list couldn't be loaded.
+- **More of the app is in your language**: the pages and rows of a binder or box, **Unsorted**, **Custom cards**, the languages of your cards, and the names on dividers. They were always in English.
+- Sort rules can be moved with the keyboard: Space, the arrow keys, Space again.
+- Dropdowns on a phone don't cut off longer texts anymore, such as the order of a new binder in German.
+- A shared collection counts its **different cards** right, and lists each card once under **Most valuable**.
+- The name of a divider in a binder isn't cut off anymore.
+- A card in another language has the same name everywhere. Some pages kept the English one until you came back to them.
+
+### For developers
+- [docs/WRITING.md](docs/WRITING.md) has the rules for texts and the table of names.
+- Server errors are worded differently. Clients should check `code`, not the text.
 
 ## [2.0.1] - 2026-12-23
 

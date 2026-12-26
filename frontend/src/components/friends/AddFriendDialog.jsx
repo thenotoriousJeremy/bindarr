@@ -46,7 +46,7 @@ function GiveCode({ address, onMade, showToast }) {
   };
   const copy = () => navigator.clipboard.writeText(text)
     .then(() => showToast(t('friends.codeCopied')))
-    .catch(() => showToast(t('settings.errCopyShort'), { error: true }));
+    .catch(() => showToast(t('lists.errCopy'), { error: true }));
   const share = async () => {
     const message = { title: t('friends.shareTitle'), text: `${t(made.link ? 'friends.shareLink' : 'friends.shareCode')}\n\n${text}` };
     try {
@@ -67,7 +67,7 @@ function GiveCode({ address, onMade, showToast }) {
             <textarea className="input-control" rows={4} readOnly value={text} aria-label={t('friends.yourCode')} onFocus={(e) => e.target.select()} />
             <p className="friend-hint">{t('friends.codeUntil', { date: dateText(made.expires_at, locale) })}</p>
             <div className="friend-buttons">
-              <button type="button" className="btn btn-primary" onClick={copy}><Copy size={16} aria-hidden="true" /> {t('settings.copy')}</button>
+              <button type="button" className="btn btn-primary" onClick={copy}><Copy size={16} aria-hidden="true" /> {t('common.copy')}</button>
               {(isNative || navigator.share) && (
                 <button type="button" className="btn btn-secondary" onClick={share}><Share2 size={16} aria-hidden="true" /> {t('friends.share')}</button>
               )}

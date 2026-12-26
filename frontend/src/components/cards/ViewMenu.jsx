@@ -11,7 +11,7 @@ export default function ViewMenu({ own, onSaved, onGone, onBack, showToast, butt
   const { t } = useT();
   const run = async (fn) => { try { await fn(); } catch (err) { showToast(failureText(t, err, 'views.errSave'), { error: true }); } };
   const rename = async () => {
-    const name = await askText({ title: t('views.rename'), label: t('views.namePlaceholder'), value: own.name, max: 60, yes: t('common.save') });
+    const name = await askText({ title: t('common.rename'), label: t('views.namePlaceholder'), value: own.name, max: 60, yes: t('common.save') });
     if (name && name !== own.name) run(async () => { await sendJson(`/api/views/${own.id}`, 'PUT', { name }); onSaved(own.id); });
   };
   const remove = () => run(async () => {
@@ -21,8 +21,8 @@ export default function ViewMenu({ own, onSaved, onGone, onBack, showToast, butt
   });
   return (
     <MenuButton label={t('views.menu')} buttonClassName={buttonClassName} groups={[{ items: [
-      { key: 'rename', label: t('views.rename'), Icon: Pencil, onSelect: rename },
-      { key: 'delete', label: t('views.remove'), Icon: Trash2, onSelect: remove, danger: true },
+      { key: 'rename', label: t('common.rename'), Icon: Pencil, onSelect: rename },
+      { key: 'delete', label: t('common.delete'), Icon: Trash2, onSelect: remove, danger: true },
     ] }]}>{children || <MoreHorizontal size={18} aria-hidden="true" />}</MenuButton>
   );
 }

@@ -75,7 +75,7 @@ export function useCardArt(card, { showToast, onChanged, mayEdit = false }) {
       await sendJson(`/api/card-art/${encodeURIComponent(cardId)}`, 'POST', { image: dataUrl });
       noteArtChanged(cardId, true);
       onChanged?.();
-      showToast?.(t('art.saved'));
+      showToast?.(t('friends.picture.saved'));
     } catch (err) {
       showToast?.(t('art.saveFailed', { error: err.body?.error || err.message }), { error: true });
     } finally {
@@ -91,7 +91,7 @@ export function useCardArt(card, { showToast, onChanged, mayEdit = false }) {
       // instance's copy, and art contributed upstream lives in the image.
       noteArtChanged(cardId, !!data?.hasBundled);
       onChanged?.();
-      showToast?.(t('art.removed'));
+      showToast?.(t('friends.picture.removed'));
     } catch (err) {
       showToast?.(t('art.removeFailed', { error: err.body?.error || err.message }), { error: true });
     } finally {
@@ -140,7 +140,7 @@ export function useCardArt(card, { showToast, onChanged, mayEdit = false }) {
 
   return {
     items: [
-      canEdit && { key: 'art', label: t(hasCustom || hasProviderArt ? 'art.replace' : 'art.add'), Icon: hasCustom || hasProviderArt ? Upload : ImagePlus, onSelect: pick, disabled: busy },
+      canEdit && { key: 'art', label: t(hasCustom || hasProviderArt ? 'art.replace' : 'friends.picture.add'), Icon: hasCustom || hasProviderArt ? Upload : ImagePlus, onSelect: pick, disabled: busy },
       hasCustom && !customCard && { key: 'share', label: t('art.contribute'), Icon: Share2, onSelect: onContribute, disabled: busy },
       hasCustom && canEdit && { key: 'unart', label: t('art.remove'), Icon: Trash2, onSelect: onRemove, disabled: busy, danger: true },
     ].filter(Boolean),

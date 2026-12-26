@@ -31,7 +31,6 @@ import { clearOfflineData, isOffline, isWriteMethod, noteApiResponse, noteApiUnr
 import { lazyWithReload } from './utils/lazyWithReload';
 import { isDataWrite, noteWrite, takeUnseenWrites } from './utils/unseenWrites';
 import { startWaiting, waiting } from './utils/waiting';
-import { useNameDictionaries } from './utils/useNameDictionaries';
 import { hiddenTabs, splitTabs, tabOf } from './utils/navTabs';
 import { NAV_TAB_META } from './utils/navTabMeta';
 import { usePhone } from './utils/useMediaQuery';
@@ -206,10 +205,6 @@ const handledOidcReturns = new Set();
 
 function App() {
   const { t } = useT();
-  // Names of non-English cards come from dictionaries fetched on first use
-  // (utils/langHelper). Re-render once they land, so every open view swaps the
-  // English names it drew in the meantime.
-  useNameDictionaries();
   const [token, setToken] = useState(localStorage.getItem('bindarr_token'));
   // Through utils/storedUser, which also strips the API keys older builds kept in
   // this copy.
@@ -986,7 +981,7 @@ function App() {
 
       {help && (
         <Suspense fallback={null}>
-          <Help page={help} onPage={setHelp} onClose={() => setHelp(null)} showToast={showToast} tabs={bar.length} admin={showAdmin} />
+          <Help page={help} onPage={setHelp} onClose={() => setHelp(null)} showToast={showToast} tabs={bar.length} />
         </Suspense>
       )}
       {newCard && (

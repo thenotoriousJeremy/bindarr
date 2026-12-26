@@ -35,7 +35,7 @@ export default function ShareDialog({ location = null, onShared, onClose, showTo
 
   return (
     <Modal onClose={onClose} labelledBy={title} dirty={!!note.trim()} className="glass-panel friend-dialog is-narrow">
-      <h3 id={title}>{location ? t('friends.share.titleOf', { box: location.name }) : t('friends.share.title')}</h3>
+      <h3 id={title}>{location ? t('friends.share.titleOf', { box: location.name }) : t('friends.share.button')}</h3>
       {error && <p role="alert" className="friend-problem">{apiErrorText(t, error.body, 'friends.errLoad')}</p>}
       {!location && !data && !error && <div className="spinner" aria-label={t('common.loading')} />}
       {!location && data && !boxes.length && <p>{t('friends.share.noBoxes')}</p>}
@@ -50,12 +50,12 @@ export default function ShareDialog({ location = null, onShared, onClose, showTo
             </div>
           )}
           <div className="form-group">
-            <label htmlFor={field}>{t('friends.share.note')}</label>
+            <label htmlFor={field}>{t('trades.noteFor')}</label>
             <textarea id={field} className="input-control" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} data-autofocus />
           </div>
           <p className="friend-hint">{t('friends.share.hint')}</p>
           <div className="friend-buttons">
-            <button type="submit" className="btn btn-primary" disabled={sending}>{t('friends.share.post')}</button>
+            <button type="submit" className="btn btn-primary" disabled={sending}>{t('friends.share')}</button>
             <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
           </div>
         </form>

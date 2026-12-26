@@ -3,7 +3,7 @@
 // functions, so they run under node:test; the page is components/friends/.
 import { getActiveLocale } from './translate.js';
 import { gameInfo } from './games.js';
-import { displayName, isEnglish, langName } from './languages.js';
+import { displayName, isEnglish, langLabel } from './languages.js';
 import { conditionShort, printingLabel } from './cardOptions.js';
 
 const MINUTE = 60 * 1000;
@@ -59,7 +59,7 @@ export const cardName = (card) => displayName({ ...card, printed_name: card.prin
 // another. A post says nothing about condition; what is up for a trade always does.
 export const cardDetails = (t, card) => [
   card.set, card.number && `#${card.number}`, card.printing && printingLabel(t, card.printing, card.game),
-  card.language && !isEnglish(card.language) && langName(card.language),
+  card.language && !isEnglish(card.language) && langLabel(card.language),
   card.grade || (card.condition && conditionShort(t, card.condition)),
 ].filter(Boolean).join(' · ');
 
@@ -81,7 +81,7 @@ export function wantsText(t, cards, locale = getActiveLocale()) {
   const names = [...new Set(showable(cards).map(cardName))];
   const [shown, rest] = names.length > 4 ? [names.slice(0, 3), names.length - 3] : [names, 0];
   if (cards.length >= WANTS_MAX) shown.push(t('friends.more'));
-  else if (rest) shown.push(t('friends.moreCount', { count: rest }));
+  else if (rest) shown.push(t('common.nMore', { count: rest }));
   return formatter(Intl.ListFormat, locale, { style: 'long', type: 'conjunction' }).format(shown);
 }
 

@@ -1,5 +1,5 @@
 import { Suspense, useState, useEffect, useMemo, useCallback, memo } from 'react';
-import { Search, Trophy, Compass, Library, ShieldAlert, Sparkles, X, MapPin, SlidersHorizontal } from 'lucide-react';
+import { Search, Trophy, Compass, Library, ShieldAlert, X, MapPin, ListFilter } from 'lucide-react';
 import Logo from './Logo';
 import RiotNotice from './RiotNotice';
 import Price from './Price';
@@ -8,7 +8,9 @@ import { getFoilOverlayClass, getPrintingBadgeLabel, getPrintingBadgeStyle } fro
 import Modal from './Modal';
 import VirtualGrid from './VirtualGrid';
 import { sortCardsByOrder } from '../utils/cardSort';
-import { displayName } from '../utils/languages';
+import { displayName, langLabel, translatedName } from '../utils/languages';
+import { useNameDictionaries } from '../utils/useNameDictionaries';
+import { stackCollectionRows } from '../utils/stackTiles';
 import CardImage from './CardImage';
 import { useT } from '../utils/i18n';
 import { onActivateKey } from '../utils/a11y';
@@ -41,10 +43,15 @@ const SORT_CRITERIA = {
   'language-asc': [{ by: 'language', dir: 'asc' }, { by: 'name', dir: 'asc' }],
 };
 
+// Where the owner keeps a card, when they share that. A wanted card is kept nowhere: it
+// has no `location` at all, while a card in no binder or box has null.
+const keptIn = (t, card, shared) => (shared && card.location !== undefined ? card.location || t('cards.unsorted') : '');
+
 // One card of the public grid. Memoized, with props that are the row itself or
 // stable, so a scroll mounting new rows (VirtualGrid) or a keystroke in the
 // search leaves the tiles already on screen alone.
 const SharedTile = memo(function SharedTile({ card, shareLocations, onOpen, t }) {
+  useNameDictionaries(); // drawn again when the names in other languages arrive
   const rarity = (card.rarity || '').toLowerCase();
   const isUltra = rarity.includes('rare') || rarity.includes('secret') || rarity.includes('promo') || rarity.includes('ultra');
   return (
@@ -60,18 +67,18 @@ const SharedTile = memo(function SharedTile({ card, shareLocations, onOpen, t })
           </span>
         )}
         {card.quantity > 1 && (
-          <div className="tcg-card-quantity-tag">x{card.quantity}</div>
+          <div className="tcg-card-quantity-tag">&times;{card.quantity}</div>
         )}
       </div>
       <div className="tcg-card-info">
         <div className="tcg-card-name">{displayName(card)}</div>
         <div className="tcg-card-meta">
-          <span style={{ fontSize: '0.7rem' }}>{card.set_name} • #{card.number}</span>
+          <span style={{ fontSize: '0.7rem' }}>{card.set_name} · #{card.number}</span>
           <span className="tcg-card-price"><Price value={card.price_trend} currency={card.price_currency} /></span>
         </div>
-        {shareLocations && card.location && (
+        {keptIn(t, card, shareLocations) && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
-            <MapPin size={11} /> {card.location}
+            <MapPin size={11} /> {keptIn(t, card, shareLocations)}
           </div>
         )}
       </div>
@@ -135,8 +142,9 @@ function SharedCollection({ shareToken }) {
     [collection]
   );
 
+  // Copies alike are one card of the list, as on Home.
   const topValuable = useMemo(
-    () => [...collection].sort((a, b) => (b.price_trend || 0) - (a.price_trend || 0)).slice(0, 5),
+    () => stackCollectionRows([...collection].sort((a, b) => (b.price_trend || 0) - (a.price_trend || 0)), { byCondition: true, byPrinting: true }).slice(0, 5),
     [collection]
   );
 
@@ -222,14 +230,9 @@ function SharedCollection({ shareToken }) {
     window.history.pushState({ path: newUrl }, '', newUrl);
   };
 
-  // Every label on this page changes with the list being shown, so the list kind
-  // is part of the key rather than three parallel ternaries.
   const kind = ['collection', 'wishlist', 'trade'].includes(listType) ? listType : 'collection';
-  const valueLabel = t(`shared.${kind}.valueLabel`);
-  const qtyLabel = t(`shared.${kind}.qtyLabel`);
   const sharedTag = listType === 'tag' ? data?.tag : null;
   const listTitle = sharedTag ? sharedTag.name : t(`shared.${kind}.title`);
-  const listBlurb = sharedTag ? t('shared.tag.blurb') : t(`shared.${kind}.blurb`);
 
   const donut = (chartData, title, colorKey) => (
     <div className="glass-panel">
@@ -254,17 +257,13 @@ function SharedCollection({ shareToken }) {
           <div className="logo-icon"><Logo /></div>
           <h1 className="logo-text">Bindarr</h1>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-          <Sparkles size={14} style={{ color: 'var(--accent-yellow)' }} />
-          <span>{t('shared.sharedBy')} <strong>{owner}</strong></span>
-        </div>
       </header>
 
       {/* Public Sub Navigation Tabs */}
       <div className="sub-nav-tabs" style={{ marginBottom: '1.5rem' }}>
         {['collection', 'wishlist', 'trade'].map((val) => (
           <button key={val} className={`sub-nav-tab ${listType === val ? 'active' : ''}`} onClick={() => handleTabChange(val)}>
-            {t(`shared.${val}.tab`)}
+            {t(val === 'trade' ? 'cards.trade' : `shared.${val}.tab`)}
           </button>
         ))}
         {tagId && (
@@ -277,25 +276,21 @@ function SharedCollection({ shareToken }) {
       {/* Title block */}
       <div className="glass-panel" style={{ marginBottom: '1.5rem' }}>
         <h2 style={{ fontSize: '1.25rem', color: 'var(--text-strong)' }}>{t('shared.ownerTitle', { owner, list: listTitle })}</h2>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{listBlurb}</p>
       </div>
 
       {/* Overview stats */}
       <div className="metrics-grid" style={{ marginBottom: '1.5rem' }}>
         <div className="glass-panel metric-card">
-          <div className="metric-header"><span>{valueLabel}</span><Trophy size={18} style={{ color: 'var(--accent-yellow)' }} /></div>
+          <div className="metric-header"><span>{t('dash.value')}</span><Trophy size={18} style={{ color: 'var(--accent-yellow)' }} /></div>
           <div className="metric-value">${summary.totalValue.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-          <div className="metric-footer">{t('shared.valueFooter')}</div>
         </div>
         <div className="glass-panel metric-card">
-          <div className="metric-header"><span>{qtyLabel}</span><Library size={18} /></div>
+          <div className="metric-header"><span>{t('nav.cards')}</span><Library size={18} /></div>
           <div className="metric-value">{summary.totalCards}</div>
-          <div className="metric-footer">{t('shared.qtyFooter')}</div>
         </div>
         <div className="glass-panel metric-card">
           <div className="metric-header"><span>{t('shared.uniqueCards')}</span><Compass size={18} /></div>
           <div className="metric-value">{summary.uniqueCards}</div>
-          <div className="metric-footer">{t('shared.uniqueFooter')}</div>
         </div>
       </div>
 
@@ -303,10 +298,10 @@ function SharedCollection({ shareToken }) {
       <div className="dashboard-details" style={{ marginBottom: '1.5rem' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           <div className="glass-panel">
-            <h3 className="chart-title">{t('shared.valueBySet')}</h3>
+            <h3 className="chart-title">{t('home.bySet')}</h3>
             <div className="chart-container">
               {sets.length === 0 ? (
-                <div className="chart-empty">{t('shared.noSetData')}</div>
+                <div className="chart-empty">{t('shared.noData')}</div>
               ) : (
                 <Suspense fallback={<ChartFallback />}>
                   <SharedSetBars data={sets} />
@@ -315,15 +310,15 @@ function SharedCollection({ shareToken }) {
             </div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.5rem' }}>
-            {donut(typeChartData, t('shared.typeBreakdown'), 'color')}
-            {donut(rarityChartData, t('dash.rarityDistribution'), 'fill')}
+            {donut(typeChartData, t('deck.supertypeBreakdown'), 'color')}
+            {donut(rarityChartData, t('home.byRarity'), 'fill')}
           </div>
         </div>
 
         {/* Top Valuable */}
         <div className="glass-panel" style={{ flex: 1 }}>
           <h3 className="chart-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Trophy size={18} style={{ color: 'var(--accent-yellow)' }} /> {t('dash.topValuable')}
+            <Trophy size={18} style={{ color: 'var(--accent-yellow)' }} /> {t('home.dearest')}
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '1.25rem' }}>
             {topValuable.map((card) => (
@@ -332,12 +327,12 @@ function SharedCollection({ shareToken }) {
                 <CardImage card={card} style={{ width: '48px', aspectRatio: 0.718, objectFit: 'cover', borderRadius: '5px', boxShadow: '0 2px 6px rgba(0,0,0,0.4)' }} />
                 <div style={{ flex: 1, overflow: 'hidden' }}>
                   <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-strong)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayName(card)}</div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.set_name} • {card.rarity}</div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[card.set_name, card.rarity].filter(Boolean).join(' · ')}</div>
                 </div>
                 <div style={{ fontWeight: 800, color: 'var(--accent-yellow)', fontSize: '0.9rem' }}><Price value={card.price_trend} currency={card.price_currency} /></div>
               </div>
             ))}
-            {topValuable.length === 0 && <div className="chart-empty">{t('shared.noCards')}</div>}
+            {topValuable.length === 0 && <div className="chart-empty">{t('cards.empty')}</div>}
           </div>
         </div>
       </div>
@@ -346,24 +341,24 @@ function SharedCollection({ shareToken }) {
       <div className="glass-panel" style={{ marginBottom: '1.5rem' }}>
         <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div className="form-group" style={{ marginBottom: 0, flex: '1 1 220px' }}>
-            <label>{t('shared.search')}</label>
+            <label>{t('common.search')}</label>
             <div style={{ position: 'relative' }}>
-              <input type="text" className="input-control" placeholder={t('shared.searchPlaceholder')}
+              <input type="text" className="input-control" placeholder={t('deck.findCard')}
                 value={searchFilter} onChange={(e) => setSearchFilter(e.target.value)} style={{ width: '100%', paddingLeft: '2.5rem' }} />
               <Search size={16} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             </div>
           </div>
           <div className="form-group" style={{ marginBottom: 0, flex: '1 1 160px' }}>
-            <label>{t('collection.sortBy')}</label>
+            <label>{t('find.sort')}</label>
             <select className="select-control" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-              <option value="added-newest">{t('shared.sortRecent')}</option>
+              <option value="added-newest">{t('find.order.added')}</option>
               {['name-asc', 'name-desc', 'price-desc', 'price-asc', 'qty-desc', 'set-asc', 'number-asc', 'type-asc', 'color-asc', 'rarity-desc', 'rarity-asc', 'language-asc']
                 .map(key => <option key={key} value={key}>{t(`collection.sort.${key}`)}</option>)}
             </select>
           </div>
           <button className={`btn ${showFilters ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setShowFilters(s => !s)}
             style={{ padding: '0.5rem 0.9rem', height: '40px', display: 'inline-flex', alignItems: 'center', gap: '0.4rem', whiteSpace: 'nowrap' }}>
-            <SlidersHorizontal size={15} /> {t('collection.filters')}
+            <ListFilter size={15} /> {t('find.filter')}
           </button>
         </div>
 
@@ -371,21 +366,21 @@ function SharedCollection({ shareToken }) {
           <div style={{ marginTop: '1rem' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.75rem' }}>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label>{t('shared.type')}</label>
+                <label>{t('panel.type')}</label>
                 <select className="select-control" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-                  <option value="">{t('collection.allTypes')}</option>
+                  <option value="">{t('sealed.allTypes')}</option>
                   {uniqueTypes.map(type => <option key={type} value={type}>{type}</option>)}
                 </select>
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label>{t('collection.fRarity')}</label>
+                <label>{t('panel.rarity')}</label>
                 <select className="select-control" value={rarityFilter} onChange={(e) => setRarityFilter(e.target.value)}>
                   <option value="">{t('collection.allRarities')}</option>
                   {uniqueRarities.map(r => <option key={r} value={r}>{r}</option>)}
                 </select>
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label>{t('card.printing')}</label>
+                <label>{t('panel.finish')}</label>
                 <select className="select-control" value={printingFilter} onChange={(e) => setPrintingFilter(e.target.value)}>
                   <option value="">{t('collection.allPrintings')}</option>
                   {PRINTINGS.map(p => <option key={p} value={p}>{printingLabel(t, p)}</option>)}
@@ -423,7 +418,7 @@ function SharedCollection({ shareToken }) {
       {/* Card grid */}
       {processedCollection.length === 0 ? (
         <div className="glass-panel" style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-          {t('collection.noMatches')}
+          {t(collection.length ? 'cards.noneFit' : 'cards.empty')}
         </div>
       ) : (
         <VirtualGrid items={processedCollection} renderItem={renderTile} className="card-grid" />
@@ -431,7 +426,7 @@ function SharedCollection({ shareToken }) {
 
       {/* Read-only Card Detail Modal */}
       {activeCard && (
-        <Modal onClose={() => setActiveCard(null)} label={activeCard.name} className="glass-panel" style={{ maxWidth: '680px', width: '100%', maxHeight: '90vh', overflowY: 'auto', overscrollBehavior: 'contain', padding: '2rem', display: 'flex', flexWrap: 'wrap', gap: '2rem', position: 'relative' }}>
+        <Modal onClose={() => setActiveCard(null)} label={displayName(activeCard)} className="glass-panel" style={{ maxWidth: '680px', width: '100%', maxHeight: '90vh', overflowY: 'auto', overscrollBehavior: 'contain', padding: '2rem', display: 'flex', flexWrap: 'wrap', gap: '2rem', position: 'relative' }}>
             <button className="btn btn-secondary btn-icon-only" onClick={() => setActiveCard(null)} aria-label={t('common.close')} style={{ position: 'absolute', top: '1rem', right: '1rem', borderRadius: '50%' }}>
               <X size={16} />
             </button>
@@ -440,38 +435,38 @@ function SharedCollection({ shareToken }) {
             </div>
             <div style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: '1rem', justifyContent: 'center' }}>
               <div>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', padding: '0.2rem 0.5rem', borderRadius: '4px', backgroundColor: 'rgba(234,179,8,0.1)', color: 'var(--accent-yellow)', border: '1px solid rgba(234,179,8,0.2)', display: 'inline-block', marginBottom: '0.5rem' }}>
-                  {activeCard.rarity || t('shared.rarityCommon')}
-                </span>
-                <h3 style={{ fontSize: '1.5rem', color: 'var(--text-strong)', lineHeight: 1.2 }}>{activeCard.name}</h3>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{activeCard.set_name} • {t('shared.cardNumber', { number: activeCard.number })}</p>
+                {activeCard.rarity && (
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', padding: '0.2rem 0.5rem', borderRadius: '4px', backgroundColor: 'rgba(234,179,8,0.1)', color: 'var(--accent-yellow)', border: '1px solid rgba(234,179,8,0.2)', display: 'inline-block', marginBottom: '0.5rem' }}>
+                    {activeCard.rarity}
+                  </span>
+                )}
+                <h3 style={{ fontSize: '1.5rem', color: 'var(--text-strong)', lineHeight: 1.2 }}>{displayName(activeCard)}</h3>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{[activeCard.set_name, activeCard.number && `#${activeCard.number}`].filter(Boolean).join(' · ')}</p>
               </div>
               <div style={{ borderTop: '1px solid var(--border-glass)', paddingTop: '1rem', display: 'flex', gap: '2rem' }}>
                 <div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('shared.estMarketPrice')}</div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('dash.value')}</div>
                   <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--accent-yellow)' }}><Price value={activeCard.price_trend} currency={activeCard.price_currency} /></div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('shared.quantity')}</div>
-                  <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-strong)' }}>x{activeCard.quantity}</div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('card.quantity')}</div>
+                  <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-strong)' }}>×{activeCard.quantity}</div>
                 </div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', background: 'var(--surface-1)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-glass)' }}>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}><strong>{t('shared.cardDetails')}</strong></div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.8rem' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>{t('inspector.specSupertype')}</span> <span style={{ color: 'var(--text-strong)' }}>{activeCard.supertype}</span>
-                  {activeCard.types.length > 0 && (<><span style={{ color: 'var(--text-muted)', marginLeft: '0.5rem' }}>{t('shared.specTypes')}</span> <span style={{ color: 'var(--text-strong)' }}>{activeCard.types.join(', ')}</span></>)}
-                  {activeCard.subtypes.length > 0 && (<><span style={{ color: 'var(--text-muted)', marginLeft: '0.5rem' }}>{t('shared.specSubtypes')}</span> <span style={{ color: 'var(--text-strong)' }}>{activeCard.subtypes.join(', ')}</span></>)}
-                </div>
-                <div style={{ display: 'flex', gap: '0.5rem', fontSize: '0.8rem', marginTop: '0.25rem' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>{t('inspector.specCondition')}</span> <span style={{ color: 'var(--text-strong)' }}>{conditionLabel(t, activeCard.condition)}</span>
-                  <span style={{ color: 'var(--text-muted)', marginLeft: '0.5rem' }}>{t('inspector.specPrinting')}</span> <span style={{ color: 'var(--text-strong)' }}>{printingLabel(t, activeCard.printing, activeCard.game)}</span>
-                  <span style={{ color: 'var(--text-muted)', marginLeft: '0.5rem' }}>{t('inspector.specLanguage')}</span> <span style={{ color: 'var(--text-strong)' }}>{activeCard.language}</span>
-                </div>
-                {shareLocations && activeCard.location && (
+                <dl className="card-facts">
+                  {[
+                    ['panel.english', translatedName(activeCard)],
+                    ['panel.type', [...new Set([activeCard.supertype, ...activeCard.types, ...activeCard.subtypes])].filter(Boolean).join(', ')],
+                    ['card.condition', conditionLabel(t, activeCard.condition)],
+                    ['panel.finish', printingLabel(t, activeCard.printing, activeCard.game)],
+                    ['card.language', langLabel(activeCard.language)],
+                  ].map(([label, value]) => value && <div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}
+                </dl>
+                {keptIn(t, activeCard, shareLocations) && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', marginTop: '0.25rem' }}>
                     <MapPin size={13} style={{ color: 'var(--accent-blue)' }} />
-                    <span style={{ color: 'var(--text-muted)' }}>{t('inspector.locationLabel')}</span> <span style={{ color: 'var(--text-strong)' }}>{activeCard.location}</span>
+                    <span style={{ color: 'var(--text-muted)' }}>{t('nav.storage')}</span> <span style={{ color: 'var(--text-strong)' }}>{keptIn(t, activeCard, shareLocations)}</span>
                   </div>
                 )}
               </div>

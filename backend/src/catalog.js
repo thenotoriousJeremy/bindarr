@@ -111,7 +111,7 @@ const state = () => (current ? {
 function stop() {
   if (!current) return false;
   current.cancelled = true;
-  current.message = 'stopping…';
+  current.message = 'Stopping…';
   return true;
 }
 
@@ -971,12 +971,12 @@ function start(game, lang = 'English', opts = {}) {
       }
       // Say what was skipped and why, or a build that could not touch 46 listed sets
       // reports success and leaves the user wondering why the coverage did not move.
-      const skipped = (cached.gaps ? `, ${cached.gaps} set(s) skipped — no card data upstream` : '')
-        + (cached.failed ? `, ${cached.failed} set(s) failed to download` : '');
-      const keptNote = embedded && embedded.kept ? `, ${embedded.kept} kept from the previous build` : '';
+      const skipped = (cached.gaps ? `, ${cached.gaps} sets skipped (no card data)` : '')
+        + (cached.failed ? `, ${cached.failed} sets couldn't be downloaded` : '');
+      const keptNote = embedded && embedded.kept ? `, ${embedded.kept} kept` : '';
       job.message = embedded
-        ? `${embedded.rows || 0} cards embedded (${embedded.built} new, ${embedded.reused} reused, ${embedded.failed} failed${keptNote})${skipped}`
-        : `cached ${cached.cards} cards${skipped}`;
+        ? `${embedded.rows || 0} cards (${embedded.built} new, ${embedded.reused} reused, ${embedded.failed} failed${keptNote})${skipped}`
+        : `${cached.cards} cards downloaded${skipped}`;
       console.log(`catalog: ${job.game}/${job.lang} ${job.phase} — ${job.message}`);
     } catch (e) {
       job.phase = 'error';

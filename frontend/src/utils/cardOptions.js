@@ -115,6 +115,15 @@ export const GRADES = [10, 9.5, 9, 8.5, 8, 7.5, 7, 6.5, 6, 5.5, 5, 4, 3, 2, 1];
 // UI spots that branch on it share one definition.
 export const isBinderType = (type) => type === 'Binder' || type === 'Toploader Binder';
 
+// What a page or row is called: the name its owner gave it, else "Page 3" or "Row 3".
+// The server's display_label says the same in English only, so it is used just where a
+// server older than the app sends nothing else.
+export const pageName = (t, page, type) => page?.label
+  || (page?.idx == null ? page?.display_label || '' : t(isBinderType(type) ? 'loc.pageName' : 'friends.boxRow', { number: page.idx }));
+
+// A container's pages or rows, their display_label in the app's language.
+export const namedPages = (t, pages, type) => (pages || []).map(page => ({ ...page, display_label: pageName(t, page, type) }));
+
 // Which two pages face each other on the desktop spread holding a given page.
 // A binder opens on page 1 alone against the inside cover, so pages pair up 2-3,
 // 4-5 and so on — and a binder with an even page count ends on a page sitting

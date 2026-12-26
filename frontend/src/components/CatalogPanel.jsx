@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Database, Play, Square, RefreshCw, Check, AlertTriangle, Cpu, Download, ListFilter, Languages, Zap, Trash2 } from 'lucide-react';
+import { Database, Play, Square, RefreshCw, Check, AlertTriangle, Cpu, Download, ListFilter, Languages, Trash2 } from 'lucide-react';
 import SetTree from './SetTree';
 import { useT } from '../utils/i18n';
 import { gameInfo, gameLabel, isGameEnabled } from '../utils/games';
-import { fillParts } from '../utils/translate';
+import { langInText, langLabel } from '../utils/languages';
+import { calendarDateText } from '../utils/transferView';
 
 // Scan catalogs.
 //
@@ -90,7 +91,7 @@ function EngineCard({ engine, onDownload, busy }) {
       n="1"
       icon={<Cpu size={16} style={{ color: 'var(--accent-blue)' }} />}
       title={t('catalog.scanEngine')}
-      status={missing.length ? t('catalog.requiredNotInstalled')
+      status={missing.length ? t('setup.scan.notInstalled')
         : outdated.length ? t('catalog.updateAvailable') : t('catalog.installed')}
       tone={missing.length || outdated.length ? 'var(--accent-yellow)' : 'var(--accent-green)'}
     >
@@ -101,7 +102,7 @@ function EngineCard({ engine, onDownload, busy }) {
           </p>
           {/* Said plainly, because it is the reason this is a button at all. */}
           <p style={NOTE}>
-            {t('catalog.engineLicense', { spdx: engine.license?.spdx || '' })}{' '}
+            {t('catalog.engineLicense', { spdx: engine.license?.spdx || '' })}{' · '}
             {(engine.license?.urls || []).map((u, i) => (
               <a key={u} href={u} target="_blank" rel="noreferrer" style={{ color: 'var(--accent-blue)' }}>
                 {i === 0 ? 'cornelius' : 'milo'}
@@ -113,7 +114,7 @@ function EngineCard({ engine, onDownload, busy }) {
         {!!missing.length && (
           <button type="button" className="btn btn-primary btn-sm" disabled={busy}
             onClick={() => onDownload('models')} style={BTN}>
-            <Download size={14} /> {t('catalog.download')}
+            <Download size={14} /> {t('common.download')}
           </button>
         )}
         {!missing.length && !!outdated.length && (
@@ -132,7 +133,7 @@ function EngineCard({ engine, onDownload, busy }) {
 // the server). One download per game, then only each week's new cards, and keyed by
 // card ids, so a match always names a card. Installed ones update themselves daily.
 function ReleaseCatalogsCard({ releases, onInstall, onRemove, busy, enginePresent }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   if (!releases) return null;
   // Games switched off in Preferences are left out unless already installed.
   const cats = (releases.catalogs || []).filter(c => c.installed || isGameEnabled(c.game));
@@ -161,8 +162,8 @@ function ReleaseCatalogsCard({ releases, onInstall, onRemove, busy, enginePresen
           <table className="collection-table">
             <thead>
               <tr>
-                <th>{t('catalog.thGame')}</th>
-                <th>{t('catalog.thCards')}</th>
+                <th>{t('dash.game')}</th>
+                <th>{t('nav.cards')}</th>
                 <th>{t('catalog.thSize')}</th>
                 <th className="hide-mobile">{t('catalog.thUpdated')}</th>
                 <th style={{ textAlign: 'right' }}>{t('catalog.thStatus')}</th>
@@ -173,17 +174,17 @@ function ReleaseCatalogsCard({ releases, onInstall, onRemove, busy, enginePresen
                 <tr key={c.key}>
                   <td style={{ fontWeight: 600, color: 'var(--text-strong)' }}>
                     {gameLabel(c.game)}
-                    <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}> · {c.lang}</span>
+                    <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}> · {langLabel(c.lang)}</span>
                   </td>
                   <td>{num(c.rows)}</td>
                   <td>{c.bytes ? size(c.bytes) : '—'}</td>
-                  <td className="hide-mobile">{c.updatedAt ? new Date(c.updatedAt).toLocaleDateString() : '—'}</td>
+                  <td className="hide-mobile">{c.updatedAt ? new Date(c.updatedAt).toLocaleDateString(locale, { dateStyle: 'medium' }) : '—'}</td>
                   <td style={{ textAlign: 'right' }}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', justifyContent: 'flex-end' }}>
                       {!c.installed && (
                         <button type="button" className="btn btn-primary btn-sm" disabled={busy || !c.segments}
                           onClick={() => onInstall([c.key])} style={BTN}>
-                          <Download size={14} /> {t('catalog.get')}
+                          <Download size={14} /> {t('common.download')}
                         </button>
                       )}
                       {c.installed && !c.disabled && c.upToDate === false && (
@@ -194,7 +195,7 @@ function ReleaseCatalogsCard({ releases, onInstall, onRemove, busy, enginePresen
                       )}
                       {c.installed && c.disabled && (
                         <span style={{ color: 'var(--accent-yellow)', fontSize: '0.8rem' }} title={t('catalog.releaseOffHint')}>
-                          {t('catalog.releaseOff')}
+                          {t('common.off')}
                         </span>
                       )}
                       {c.installed && !c.disabled && c.upToDate !== false && (
@@ -205,8 +206,8 @@ function ReleaseCatalogsCard({ releases, onInstall, onRemove, busy, enginePresen
                       {c.installed && (
                         <button type="button" className="btn btn-secondary btn-sm" disabled={busy}
                           onClick={() => onRemove(c)} style={BTN}
-                          aria-label={t('catalog.removeCatalog', { game: gameLabel(c.game), lang: c.lang })}
-                          title={t('catalog.removeCatalog', { game: gameLabel(c.game), lang: c.lang })}>
+                          aria-label={t('catalog.removeCatalog', { game: gameLabel(c.game), lang: langInText(c.lang) })}
+                          title={t('catalog.removeCatalog', { game: gameLabel(c.game), lang: langInText(c.lang) })}>
                           <Trash2 size={14} />
                         </button>
                       )}
@@ -227,9 +228,9 @@ function ReleaseCatalogsCard({ releases, onInstall, onRemove, busy, enginePresen
           <Bar value={pct(job.done, job.total) ?? 0} tone="var(--accent-blue)" />
         </div>
       )}
-      {failed && <p style={{ ...NOTE, color: 'var(--accent-red)' }}>{t('catalog.releasesFailed', { message: failed.message })}</p>}
+      {failed && <p style={{ ...NOTE, color: 'var(--accent-red)' }}>{t('setup.scan.failed', { message: failed.message })}</p>}
       {!enginePresent && (
-        <p style={{ ...NOTE, color: 'var(--accent-yellow)' }}>{t('catalog.engineRequiredNote')}</p>
+        <p style={{ ...NOTE, color: 'var(--accent-yellow)' }}>{t('setup.scan.needModels')}</p>
       )}
       {releases.published && <p style={NOTE}>{t('catalog.releasesAutoUpdate')}</p>}
     </Step>
@@ -239,7 +240,7 @@ function ReleaseCatalogsCard({ releases, onInstall, onRemove, busy, enginePresen
 // The model author's dated snapshots: what installs used before Bindarr published
 // its own, and the fallback when Bindarr's list cannot be reached.
 function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, productMaps, mapGame, onMapGameChange, onBuildMap }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   if (!engine) return null;
   // Games switched off in Preferences (the newer ones start off) are left out
   // unless their catalog is already here.
@@ -269,19 +270,13 @@ function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, produ
           card_cache: two tables a fresh install has never filled, so every scan
           matched and then resolved to nothing. The product map is what closes that
           gap, and it downloads with the catalog. */}
-      <p style={HINT}>
-        {fillParts(t('catalog.magicVsPokemon'), {
-          magic: <strong key="magic" style={{ color: 'var(--text-strong)' }}>Magic</strong>,
-          pokemon: <strong key="pokemon" style={{ color: 'var(--text-strong)' }}>Pokémon</strong>,
-        })}
-      </p>
       <div className="collection-table-wrapper" style={{ overflowX: 'auto' }}>
         <table className="collection-table">
           <thead>
             <tr>
-              <th>{t('catalog.thGame')}</th>
+              <th>{t('dash.game')}</th>
               <th>{t('catalog.thSize')}</th>
-              <th className="hide-mobile">{t('catalog.thSnapshot')}</th>
+              <th className="hide-mobile">{t('trades.colWhen')}</th>
               <th style={{ textAlign: 'right' }}>{t('catalog.thStatus')}</th>
             </tr>
           </thead>
@@ -290,7 +285,7 @@ function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, produ
               <tr key={c.name}>
                 <td style={{ fontWeight: 600, color: 'var(--text-strong)' }}>{gameLabel(c.game)}</td>
                 <td>{mb(c.bytes)}</td>
-                <td className="hide-mobile">{c.snapshot}</td>
+                <td className="hide-mobile">{calendarDateText(c.snapshot, locale)}</td>
                 <td style={{ textAlign: 'right' }}>
                   {c.present
                     ? <span style={{ color: 'var(--accent-green)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}><Check size={14} /> {t('catalog.installed')}</span>
@@ -298,7 +293,7 @@ function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, produ
                       <button type="button" className="btn btn-primary btn-sm" disabled={busy}
                         onClick={() => onDownload(`catalog:${c.game}`)}
                         style={{ ...BTN, marginLeft: 'auto' }}>
-                        <Download size={14} /> {t('catalog.get')}
+                        <Download size={14} /> {t('common.download')}
                       </button>
                     )}
                 </td>
@@ -309,7 +304,7 @@ function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, produ
       </div>
       {!enginePresent && (
         <p style={{ ...NOTE, color: 'var(--accent-yellow)' }}>
-          {t('catalog.engineRequiredNote')}
+          {t('setup.scan.needModels')}
         </p>
       )}
 
@@ -321,14 +316,14 @@ function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, produ
           <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-strong)' }}>
             {t('catalog.productMapTitle')}
             <span style={{ fontWeight: 500, color: mapRows ? 'var(--accent-green)' : 'var(--text-secondary)' }}>
-              {' · '}{mapJob ? t('catalog.productMapBuilding') : mapRows ? t('catalog.productMapMapped', { count: num(mapRows) }) : t('catalog.productMapNotBuilt')}
+              {' · '}{mapJob ? t('catalog.productMapBuilding') : mapRows ? t('catalog.productMapMapped', { count: num(mapRows) }) : t('scan.setNotBuilt')}
             </span>
           </span>
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-              {t('catalog.thGame')}
+              {t('dash.game')}
               <select value={mapGame} onChange={(e) => onMapGameChange(e.target.value)} disabled={!!mapJob}
-                className="select-control" aria-label={t('catalog.thGame')}
+                className="select-control" aria-label={t('dash.game')}
                 style={{ minWidth: '10rem', padding: '0.45rem 2rem 0.45rem 0.65rem', fontSize: '0.8rem' }}>
                 {Object.keys(productMaps || { pokemon: 1 }).map(g => (
                   <option key={g} value={g}>{gameLabel(g)}</option>
@@ -337,7 +332,7 @@ function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, produ
             </label>
             <button type="button" className="btn btn-secondary btn-sm" disabled={!!mapJob}
               onClick={onBuildMap} style={BTN}>
-              <RefreshCw size={14} /> {mapJob ? t('catalog.btnBuilding') : mapRows ? t('catalog.btnRefresh') : t('catalog.btnBuild')}
+              <RefreshCw size={14} /> {mapJob ? t('catalog.btnBuilding') : mapRows ? t('admin.metricsRefresh') : t('catalog.btnBuild')}
             </button>
           </div>
         </div>
@@ -347,7 +342,7 @@ function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, produ
         {mapJob && (
           <>
             <div style={{ ...ROW, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              <span>{mapJob.phase === 'groups' ? t('catalog.listingSets') : mapJob.message || t('catalog.readingSets')}</span>
+              <span>{mapJob.phase === 'groups' ? t('catalog.loadingSets') : mapJob.message || t('catalog.loadingSets')}</span>
               <span>{t('catalog.productMapCardsCount', { done: mapJob.done, total: mapJob.total || '?', cards: num(mapJob.rows) })}</span>
             </div>
             <Bar value={pct(mapJob.done, mapJob.total) ?? 0} tone="var(--accent-blue)" />
@@ -446,10 +441,7 @@ function BuildPicker({ game, lang, disabled, onBuild, showToast, label }) {
         className="input-control"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder={game === 'mtg' ? t('catalog.searchMtgPlaceholder')
-          : game === 'lorcana' ? t('catalog.searchLorcanaPlaceholder')
-            : game === 'pokemon' ? t('catalog.searchPokemonPlaceholder')
-              : t('catalog.searchSetsPlaceholder')}
+        placeholder={t('sets.pickPlaceholder')}
         style={{ padding: '0.5rem 0.75rem', fontSize: '0.85rem' }}
       />
       {loading
@@ -525,7 +517,7 @@ function OtherLanguages({ disabled, onBuild, showToast }) {
                   <tr>
                     <th>{t('prefs.language')}</th>
                     <th>{t('catalog.thCardsIndexable')}</th>
-                    <th className="hide-mobile">{t('catalog.thSets')}</th>
+                    <th className="hide-mobile">{t('nav.sets')}</th>
                     <th>{t('catalog.thCatalog')}</th>
                     <th style={{ textAlign: 'right' }}></th>
                   </tr>
@@ -533,22 +525,22 @@ function OtherLanguages({ disabled, onBuild, showToast }) {
                 <tbody>
                   {langs.map(l => (
                     <tr key={l.lang} style={pick === l.lang ? { background: 'rgba(255,71,71,0.06)' } : undefined}>
-                      <td style={{ fontWeight: 600, color: 'var(--text-strong)' }}>{l.lang}</td>
+                      <td style={{ fontWeight: 600, color: 'var(--text-strong)' }}>{langLabel(l.lang)}</td>
                       {/* withArt, not cached: a card with no artwork can never be
                           embedded, so it is not a card we can index. */}
                       <td>
-                        {num(l.withArt)} of {num(l.claimed)}
+                        {num(l.withArt)}/{num(l.claimed)}
                         {l.claimed ? <span style={{ color: 'var(--text-muted)' }}> · {pct(l.withArt, l.claimed)}%</span> : null}
                       </td>
                       <td className="hide-mobile">{num(l.sets)}</td>
                       <td style={{ color: l.built ? 'var(--accent-green)' : 'var(--text-secondary)' }}>
-                        {l.built ? t('catalog.nIndexed', { count: num(l.built.rows) }) : t('catalog.productMapNotBuilt')}
+                        {l.built ? t('catalog.nIndexed', { count: num(l.built.rows) }) : t('scan.setNotBuilt')}
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         <button type="button" className="btn btn-secondary btn-sm" disabled={disabled}
                           onClick={() => setPick(p => p === l.lang ? null : l.lang)}
                           style={{ ...BTN, marginLeft: 'auto' }}>
-                          {pick === l.lang ? t('catalog.selected') : t('catalog.select')}
+                          {pick === l.lang ? t('catalog.selected') : t('collection.select')}
                         </button>
                       </td>
                     </tr>
@@ -713,7 +705,7 @@ export default function CatalogPanel({ showToast }) {
       const r = await fetch(`/api/admin/catalog-releases/${encodeURIComponent(c.key)}`, { method: 'DELETE' });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) return showToast?.(j.error || t('catalog.errRemoveCatalog'), { error: true });
-      showToast?.(t('catalog.removed', { game: gameLabel(c.game), lang: c.lang }));
+      showToast?.(t('catalog.removed', { game: gameLabel(c.game), lang: langInText(c.lang) }));
       loadReleases();
       load();
     } catch (e) {
@@ -747,13 +739,13 @@ export default function CatalogPanel({ showToast }) {
         body: JSON.stringify({ game }),
       });
       const j = await r.json();
-      if (!r.ok) return showToast?.(j.error || t('catalog.errStartProductMapGeneric'), { error: true });
+      if (!r.ok) return showToast?.(j.error || t('catalog.errStartBuildGeneric'), { error: true });
       setEngine(prev => ({
         ...(prev || {}),
         productMaps: { ...(prev?.productMaps || {}), [game]: { ...(prev?.productMaps?.[game] || {}), progress: j.progress } },
       }));
     } catch (e) {
-      showToast?.(t('catalog.errStartProductMap', { message: e.message }), { error: true });
+      showToast?.(t('catalog.errStartBuild', { message: e.message }), { error: true });
     }
   };
 
@@ -817,10 +809,10 @@ export default function CatalogPanel({ showToast }) {
         <summary style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
           <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-strong)' }}>
             {gameLabel(c.game)}
-            <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}> · {c.lang}</span>
+            <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}> · {langLabel(c.lang)}</span>
           </span>
           <span style={{ fontSize: '0.8rem', color: c.built ? 'var(--accent-green)' : 'var(--text-secondary)' }}>
-            {c.built ? t('catalog.nIndexed', { count: num(indexed) }) : c.published ? t('catalog.readyMadeInUse') : t('catalog.productMapNotBuilt')}
+            {c.built ? t('catalog.nIndexed', { count: num(indexed) }) : c.published ? t('catalog.readyMadeInUse') : t('scan.setNotBuilt')}
           </span>
           {warn && <AlertTriangle size={14} color="var(--accent-yellow)" />}
         </summary>
@@ -853,7 +845,7 @@ export default function CatalogPanel({ showToast }) {
               style={BTN}
             >
               {c.built ? <RefreshCw size={14} /> : <Play size={14} />}
-              {busy ? t('catalog.btnBuilding') : c.built ? t('catalog.updateEverythingBuilt') : t('catalog.buildWholeGame')}
+              {busy ? t('catalog.btnBuilding') : c.built ? t('catalog.updateEverythingBuilt') : t('catalog.buildEverySet')}
             </button>
             {!c.built && (
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
@@ -960,24 +952,12 @@ export default function CatalogPanel({ showToast }) {
         <p style={HINT}>
           {t('catalog.buildYourOwnDesc')}
         </p>
-        {/* The speed argument, with the numbers, because it is the one benefit
-            nobody can see from this panel. A ready-made catalog names cards by a
-            PROVIDER id, so a scan of a card this install has never cached has to
-            fetch it before it can show anything. A local catalog is keyed by
-            card_cache ids, so the same step is a primary-key read. */}
-        <div style={{ ...INNER, flexDirection: 'row', alignItems: 'flex-start', gap: '0.5rem' }}>
-          <Zap size={15} style={{ color: 'var(--accent-blue)', flexShrink: 0, marginTop: '0.1rem' }} />
-          <p style={{ ...HINT, flex: 1 }}>
-            <strong style={{ color: 'var(--text-strong)' }}>{t('catalog.speedTitle')}</strong>{' '}
-            {t('catalog.speedDesc')}
-          </p>
-        </div>
 
         {running && (
           <div style={INNER}>
             <div style={ROW}>
               <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-strong)' }}>
-                {gameLabel(running.game)} · {running.lang}
+                {gameLabel(running.game)} · {langLabel(running.lang)}
               </span>
               <button type="button" className="btn btn-secondary btn-sm" onClick={stop} disabled={running.cancelled}
                 style={BTN}>
@@ -996,7 +976,7 @@ export default function CatalogPanel({ showToast }) {
           <p style={{ ...HINT, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
             {last.phase === 'error'
               ? <><AlertTriangle size={15} color="var(--accent-red)" /> {t('catalog.lastBuildFailed', { message: last.message })}</>
-              : <><Check size={15} color="var(--accent-green)" /> {gameLabel(last.game)} · {last.lang}: {last.message}</>}
+              : <><Check size={15} color="var(--accent-green)" /> {gameLabel(last.game)} · {langLabel(last.lang)}: {last.message}</>}
           </p>
         )}
 

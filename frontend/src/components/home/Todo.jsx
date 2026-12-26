@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, Handshake, Inbox, TrendingUp, X } from 'lucide-react';
+import { ArrowLeftRight, ChevronRight, Inbox, TrendingUp, X } from 'lucide-react';
 import CardImage from '../CardImage';
 import Modal from '../Modal';
 import { gameLabel } from '../../utils/games';
@@ -33,15 +33,15 @@ export default function Todo({ data, nav, onOpen }) {
       go: t('cards.putAway'), onGo: () => nav.openPlace('put-away'),
     },
     offers.count > 0 && {
-      key: 'offer', Icon: Handshake,
+      key: 'offer', Icon: ArrowLeftRight,
       title: offers.count === 1 && offer ? t(offer.type === 'gift' ? 'home.gift' : 'home.offer', { name: offer.from }) : t('home.offers', { count: offers.count }),
       about: offers.count === 1 && offer && (forWhat[0] && forWhat[1] ? t('home.offerFor', { gives: forWhat[0], wants: forWhat[1] }) : forWhat[0] || forWhat[1]),
-      go: t('home.look'), onGo: () => (offers.count === 1 && offer ? navigate(routePath('trades', `offers/${offer.id}`)) : nav.goTab('trades')),
+      go: t('common.view'), onGo: () => (offers.count === 1 && offer ? navigate(routePath('trades', `offers/${offer.id}`)) : nav.goTab('trades')),
     },
     first && {
       key: 'moved', Icon: TrendingUp, title: t('home.moved', { count: moved.count }),
       about: t(first.moved > 0 ? 'home.isUp' : 'home.isDown', { name: displayName(first), amount: priceText(Math.abs(first.moved), first.currency) }),
-      go: t('home.seeThem'), onGo: () => setMovers(true),
+      go: t('common.view'), onGo: () => setMovers(true),
     },
   ].filter(Boolean);
 

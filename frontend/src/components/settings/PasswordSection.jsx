@@ -45,7 +45,7 @@ export default function PasswordSection({ showToast }) {
     <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderBottom: '1px solid var(--border-glass)', paddingBottom: '0.75rem' }}>
         <KeyRound size={20} style={{ color: 'var(--accent-yellow)' }} />
-        <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem' }}>{t('settings.securityTitle')}</h3>
+        <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem' }}>{t('login.password')}</h3>
       </div>
 
       <form onSubmit={handlePasswordChange} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -57,7 +57,6 @@ export default function PasswordSection({ showToast }) {
             name="current-password"
             autoComplete="current-password"
             className="input-control"
-            placeholder={t('settings.currentPasswordPlaceholder')}
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
             required
@@ -89,7 +88,6 @@ export default function PasswordSection({ showToast }) {
             name="confirm-password"
             autoComplete="new-password"
             className="input-control"
-            placeholder={t('login.confirmPasswordPlaceholder')}
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             required

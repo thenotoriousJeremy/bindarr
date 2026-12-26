@@ -85,9 +85,9 @@ Node reads it once at startup, so it must be in the container's environment, not
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `FRIENDS` | `on` | `local` lets members be friends with each other only: no friend codes, and nothing goes in or out. `off` removes Friends. With `on` and `local`, members find each other without turning anything on; an admin can change that under **People and server**, and each member for themselves. |
+| `FRIENDS` | `on` | `local` limits friends to people on this server, with no friend codes and no outside connections. `off` removes the feed. With `on` and `local`, users can find each other without turning anything on. An admin can change that under **Admin**, and each user for themselves. |
 | `FRIENDS_PORT` | | A separate port that answers friends' servers and nothing else, to open to the internet instead of the whole app. HTTPS with your own certificate (`SSL_CERT_PATH`), plain HTTP otherwise. |
-| `FRIENDS_PUBLIC_URL` | `PUBLIC_BASE_URL` | The address friends' servers call, when it isn't the one your members use. Needed with `FRIENDS_PORT`. |
+| `FRIENDS_PUBLIC_URL` | `PUBLIC_BASE_URL` | The address friends' servers call, when it isn't the one your users open. Needed with `FRIENDS_PORT`. |
 | `FRIENDS_FOLLOW_URL` | the file on GitHub | Where [Follow Jeremy](friends.md#following-jeremy) reads its posts. `off` removes the button, and nothing is read. |
 | `FRIENDS_ALLOW_PRIVATE` | | `true` lets this server call friends at private addresses, for friends who share a LAN, a VPN or a Tailscale network. Without it, a friend's address can't be used to reach into your network. |
 
@@ -100,7 +100,7 @@ Node reads it once at startup, so it must be in the container's environment, not
 | `BACKUP_KEEP_LAST` | `10` | Regular backups to keep. Pre-upgrade backups are kept separately (the newest 3). |
 | `PRICE_HISTORY_DAILY_DAYS` | `90` | Days every price change is kept. Older ones are thinned to one a week. `0` keeps every price. See [Old prices](backups.md#old-prices). |
 | `NOTIFY_ALLOW_PRIVATE` | | `true` lets notifications reach private-network addresses, such as your own ntfy or Apprise server. |
-| `METRICS_ENABLED` | `false` | `true` adds a Metrics panel to Admin. |
+| `METRICS_ENABLED` | `false` | `true` adds **Server stats** to Admin. |
 | `PROMETHEUS_METRICS_ENABLED` | `false` | `true` serves metrics at `/metrics` on `PROMETHEUS_PORT`. They include usernames and collection values: set a token. |
 | `PROMETHEUS_PORT` | `9100` | Port for `/metrics`. |
 | `PROMETHEUS_METRICS_TOKEN` | | Require `Authorization: Bearer <token>` on `/metrics`. |

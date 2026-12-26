@@ -127,7 +127,7 @@ async function main() {
   const dan = await user(it, 'dan');
   await turnOn(it, dan, 'Dan');
   const row = await card(it, 'Opt', { game: 'mtg' });
-  await add(it, dan, row, { purchase_price: 42, notes: 'private' });
+  await add(it, dan, row, { purchase_price: 73.19, notes: 'private' });
   await it.composer.compose(dan, { finish: true });
   const said = [];
   await run(['list', 'dan'], line => said.push(line));
@@ -140,7 +140,8 @@ async function main() {
     const text = fs.readFileSync(file, 'utf8');
     const { posts } = JSON.parse(text);
     assert.deepStrictEqual(posts.map(p => [p.id, p.kind, p.cards.map(c => c.name)]), [[`bindarr-post-${number}`, 'added', ['Opt']]]);
-    assert.doesNotMatch(text, /42|private|purchase/);
+    // A price no timestamp in the text can contain: 42 once matched the post's own time.
+    assert.doesNotMatch(text, /73\.19|private|purchase/);
     await it.pictures.set(dan, net.jpeg('dan'));
     await run(['picture', 'dan', file], () => {});
     await run(['add', 'dan', file, number], () => {});

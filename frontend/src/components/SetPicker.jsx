@@ -73,11 +73,11 @@ export default function SetPicker({ id, game, lang = 'en', mine, chosen = '', ac
       {open && (
         // Pressing in the list keeps the field focused, or it would close before the click.
         // eslint-disable-next-line jsx-a11y/interactive-supports-focus
-        <div ref={listRef} id={`${id}-list`} role="listbox" aria-label={t('sets.pickLabel')} className="set-picker-list" onMouseDown={(e) => e.preventDefault()}>
+        <div ref={listRef} id={`${id}-list`} role="listbox" aria-label={t('panel.set')} className="set-picker-list" onMouseDown={(e) => e.preventDefault()}>
           {group(t('sets.yourSets'), own, 0)}
           {group(t('sets.allSets'), rest, own.length)}
           {pending ? <p>{t('sets.listPending', { game: gameLabel(game) })}</p>
-            : error ? <p>{t('sets.errList')} <button type="button" className="finder-link" onClick={refetch}>{t('finder.retry')}</button></p>
+            : error ? <p>{t('sets.errList')} <button type="button" className="finder-link" onClick={refetch}>{t('common.retry')}</button></p>
               : options.length === 0 && <p>{t('sets.noSetMatches')}</p>}
         </div>
       )}

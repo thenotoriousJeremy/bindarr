@@ -27,6 +27,10 @@ async function main() {
   assert.deepStrictEqual([...new Set(cards.map(card => card.game))].sort(), ['lorcana', 'mtg', 'pokemon']);
   const pockets = cards.filter(card => card.compartment_id).map(card => `${card.compartment_id}|${card.position}`);
   assert.strictEqual(new Set(pockets).size, pockets.length, 'no two copies share a pocket');
+  // Pockets count from 1 (position = slot * 1000). A card in pocket 0 is drawn in the first
+  // free one, which put the first card of every page last.
+  const starts = await db.all(`SELECT MIN(position) AS position FROM collection WHERE compartment_id IS NOT NULL GROUP BY compartment_id`);
+  assert.ok(starts.length >= 5 && starts.every(({ position }) => position === 1000), 'every page starts at its first pocket');
   assert.ok(cards.some(card => !card.location_id), 'and some are not put away yet');
   assert.deepStrictEqual(await db.all(`PRAGMA foreign_key_check`), []);
 
@@ -44,6 +48,7 @@ async function main() {
 
   const feed = JSON.stringify(await ok('GET', '/api/friends/feed'));
   for (const said of ['Robin', 'Sam', 'Trade binder', 'Umbreon ex']) assert.ok(feed.includes(said), `the feed says ${said}`);
+  assert.ok(feed.includes('"pos":1000') && !feed.includes('"pos":0'), "and a friend's page starts at its first pocket");
   assert.strictEqual((await db.get(`SELECT COUNT(*) AS n FROM friend_links WHERE address IS NOT NULL`)).n, 0, 'nobody to call');
   assert.strictEqual((await db.get(`SELECT COUNT(*) AS n FROM friend_trades WHERE state = 'open'`)).n, 1);
   assert.ok((await db.get(`SELECT COUNT(*) AS n FROM friend_inbox WHERE wants IS NOT NULL`)).n >= 1, 'a post has a card on the wishlist');

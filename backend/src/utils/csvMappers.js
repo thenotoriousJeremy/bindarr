@@ -571,7 +571,7 @@ function readMapping(raw, headers) {
   // The set and number name a printing; a name alone is searched for, and the
   // preview says which printing each such row gets or asks (#193).
   if (!value.name && (!value.number || !(value.set_code || value.set_name))) {
-    return { error: 'Choose the column that holds the card name, or the set and the card number.', code: 'import_mapping_incomplete' };
+    return { error: 'Pick the card name, or the set and card number', code: 'import_mapping_incomplete' };
   }
   return { value };
 }

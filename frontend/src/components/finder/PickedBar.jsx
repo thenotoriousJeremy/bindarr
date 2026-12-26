@@ -62,7 +62,7 @@ export default function PickedBar({ picked, total, game, chips, onAll, onClear, 
     <>
       <SelectHead small count={picked.size} total={total} onAll={onAll} onDone={onDone} />
       {picked.size > 0 && (
-        <SelectionBar about={t('pick.cards', { count: picked.size })} onClear={onClear} actions={[
+        <SelectionBar about={t('cards.nCards', { count: picked.size })} onClear={onClear} actions={[
           { key: 'add', label: adding ? t('addFlow.addingProgress', adding) : t('find.addPicked'), Icon: CopyPlus, main: true, solid: true, disabled: !!adding, onSelect: add },
           { ...list.action, disabled: !!adding },
         ]} />

@@ -40,7 +40,7 @@ export function TradeLine({ item, more = [], onOpen, children }) {
     <li className="trade-line">
       <Picture item={item} />
       {onOpen ? <button type="button" onClick={onOpen} aria-label={t('transfer.viewDetails', { item: name })}>{says}</button> : <span>{says}</span>}
-      <span className="trade-price">{worth ? show(worth.amount * copies, worth.currency).text : <small>{t('trades.noPrice')}</small>}</span>
+      <span className="trade-price">{worth ? show(worth.amount * copies, worth.currency).text : <small>{t('panel.noPrice')}</small>}</span>
       {children}
     </li>
   );

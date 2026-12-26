@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { chipsOf, findFilters, listFilters, readAmount } from './cardFilters.js';
+import { CARD_FILTERS, chipsOf, findFilters, listFilters, readAmount } from './cardFilters.js';
 import { FILTERS, filterCopies, describeCopies, filtersOn, readView } from './cardsView.js';
 import { translate } from './translate.js';
 
@@ -44,7 +44,7 @@ test('everything that is on has a chip that takes just that off', () => {
   const chips = chipsOf(t, filters, view);
   assert.equal(new Set(chips.map(c => c.id)).size, chips.length);
   const texts = chips.map(c => c.text);
-  for (const text of ['“char”', '151', 'Kanto binder', 'From $20', 'What you paid: $1 to $9', 'Gain or loss: Up to $3', 'In no deck', 'At least 2 copies', 'Signed', 'PSA']) assert.ok(texts.includes(text), `${text} in ${texts.join(', ')}`);
+  for (const text of ['"char"', '151', 'Kanto binder', '≥ $20', 'Price paid: $1–$9', 'Gain or loss: ≤ $3', 'Not in a deck', '2+ copies', 'Signed', 'PSA']) assert.ok(texts.includes(text), `${text} in ${texts.join(', ')}`);
   let left = view;
   for (const chip of chips) {
     const now = chipsOf(t, listFilters(t, about(left)), left).find(c => c.id === chip.id);
@@ -64,7 +64,7 @@ test('every filter there is can be reached from the list', () => {
 
 test('typing finds a value, a filter, or the cards that say it', () => {
   const [first] = find('holo');
-  assert.deepEqual([first.of, first.n, first.change], ['Printing', 1, { printingFilter: ['Holofoil'] }]);
+  assert.deepEqual([first.of, first.n, first.change], ['Finish', 1, { printingFilter: ['Holofoil'] }]);
   assert.deepEqual(find('pokemon go')[0].change, { setFilter: ['Pokémon GO'] }, 'accents or not');
   assert.equal(find('binder')[0].label, 'Kanto binder');
   assert.equal(find('rarity')[0].open, 'rarity');
@@ -85,8 +85,16 @@ test('typing an amount offers the price, what was paid and the gain', () => {
   for (const not of ['25th anniversary', 'binder 3', 'foil', '1/2/3']) assert.equal(readAmount(not), null, not);
 
   const [first] = find('over $20');
-  assert.deepEqual([first.of, first.label, first.change], ['Price', 'From $20', { minPriceFilter: '20', maxPriceFilter: '' }]);
+  assert.deepEqual([first.of, first.label, first.change], ['Price', '≥ $20', { minPriceFilter: '20', maxPriceFilter: '' }]);
   assert.equal(find('151')[0].of, 'Set', 'a set called that comes before a price');
   const all = describeCopies(ROWS, { tagById: new Map(), placeNames });
   assert.deepEqual(filterCopies(all, readView(first.change)).map(r => r.entry_id), [1]);
+});
+
+test('an open set offers only what a card has that nobody has to own', () => {
+  const view = readView({ rarityFilter: ['Rare'] });
+  const cards = [{ name: 'Mew', number: '151', rarity: 'Rare', types: ['Psychic'], supertype: 'Pokémon' }, { name: 'Potion', number: '1', rarity: 'Common', supertype: 'Trainer' }];
+  const filters = listFilters(t, { view, rows: cards, places: [], tags: [], game: 'pokemon', only: CARD_FILTERS });
+  assert.deepEqual(filters.map(f => f.id), ['words', 'rarity', 'type', 'category', 'price'], 'and none without a value: no card has a cost');
+  assert.deepEqual(filterCopies(cards, view).map(c => c.name), ['Mew']);
 });

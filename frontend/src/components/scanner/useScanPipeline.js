@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from 'react';
 import { requestDetect, stopDetect, smoothQuad, meanCornerDrift, DETECT_W } from '../../utils/cardDetector';
-import { shouldCapture, shouldRearm, nextChangedFrames, autoStatusKey } from '../../utils/autoCapture';
+import { shouldCapture, shouldRearm, nextChangedFrames, nextSteady, looksIn, autoStatusKey, nextCount, countLeft } from '../../utils/autoCapture';
 import { createLiveValue } from '../../utils/liveValue';
-import { DETECT_INTERVAL_MS, DETECT_IDLE_MS, STEADY_DRIFT, STEADY_FRAMES_NEEDED, MIN_FILL } from './scanConstants';
+import { createFramePacer } from '../../utils/framePacer';
+import { STEADY_FRAMES_NEEDED, MIN_FILL } from './scanConstants';
 
 // The live detection loop and the auto-capture decision it drives, moved out of
 // CameraScanner unchanged (utils/autoCapture.js and cardSignature.js still hold
@@ -30,7 +31,7 @@ const AUTO_BADGE = {
 
 export function useScanPipeline({
   cameraActive, autoScan, videoRef, buildFramedCanvas,
-  handleCaptureRef, loadingRef, captureBlockedRef, t,
+  handleCaptureRef, loadingRef, captureBlockedRef, timerMsRef, onCountRef, t,
 }) {
   // What auto-scan is waiting for, shown as a small pill. Without the old
   // countdown ring there is otherwise no feedback at all when it declines to
@@ -46,6 +47,10 @@ export function useScanPipeline({
   const [detectStatsStore] = useState(() => createLiveValue(null));
   const setDetectStats = detectStatsStore.set;
 
+  // The timer before the photo, { from, ms, seconds } while it runs.
+  const [countStore] = useState(() => createLiveValue(null));
+  const count = useRef(null);           // autoCapture.nextCount's
+
   const outlineCanvas = useRef(null);   // one canvas, reused every update
   // The latest render's crop builder. The loop below outlives renders, and the
   // builder closes over the guide box's angle and scale: the one the loop
@@ -54,9 +59,12 @@ export function useScanPipeline({
   // crop with corners found in that stale one.
   const buildCanvas = useRef(buildFramedCanvas);
   buildCanvas.current = buildFramedCanvas;
+  const photoCanvas = useRef(null);     // one canvas as well, until a photo is made from it
+  const seenWhole = useRef(null);       // that canvas, while it holds the look being answered
   const smoothed = useRef(null);        // eased corners, what actually gets drawn
   const lastRawQuad = useRef(null);     // previous RAW detection, for drift
-  const steadyFrames = useRef(0);       // consecutive low-drift detections
+  const lastLookAt = useRef(0);         // when the look that saw it was taken
+  const steadyFrames = useRef(0);       // how long the card has lain still, in looks
   const degradedWarned = useRef(false); // logged the detector fallback once
   // No live detector at all (the worker itself failed to load), so auto-scan can
   // never fire. A manual shutter appears instead; the server finds the card.
@@ -109,6 +117,12 @@ export function useScanPipeline({
 
   const frameWorthCapturing = () => shouldCapture(autoArgs());
 
+  // Whether a look taken at `at` can be the one that fires, if it finds the card where the
+  // last one did. Only such a look is worth keeping whole.
+  const mayFire = (at) => autoArmed.current && !!lastRawQuad.current
+    && (!timerMsRef.current || (!!count.current && countLeft(count.current, Date.now()) <= 2 * (lastDetectMs.current || 0)))
+    && nextSteady(steadyFrames.current, { drift: 0, sinceMs: at - lastLookAt.current }) >= minSteadyRef.current;
+
   // Auto-capture, edge triggered.
   //
   // The rule is "one scan per card presented", not "a scan every N ms". Firing
@@ -147,16 +161,40 @@ export function useScanPipeline({
     });
   };
 
+  const setCount = (next) => {
+    const last = count.current;
+    count.current = next;
+    // `from` tells one count from the next: a new one starts the sound and the ring again.
+    if (last?.from !== next?.from) onCountRef.current?.(next ? next.ms : 0);
+    const seconds = next && Math.ceil(countLeft(next, Date.now()) / 1000);
+    countStore.set(shown => (next
+      ? (shown?.from === next.from && shown.seconds === seconds ? shown : { from: next.from, ms: next.ms, seconds })
+      : null));
+  };
+  // Whether the timer lets the photo be taken now. Asked on every look, for it is the looks
+  // that start it and call it off.
+  const counted = () => {
+    if (!timerMsRef.current && !count.current) return true;
+    setCount(nextCount(count.current, { status: autoStatusKey(autoArgs()), now: Date.now(), ms: timerMsRef.current }));
+    return !timerMsRef.current || (!!count.current && countLeft(count.current, Date.now()) === 0);
+  };
+
   const tryAutoCapture = () => {
     refreshAutoState();
     if (!autoScanRef.current || !cameraActive) return;
-    if (!frameWorthCapturing()) return;
+    if (!counted() || !frameWorthCapturing()) return;
+    setCount(null);
     autoArmed.current = false;
     lastCaptureAt.current = Date.now();
     capturedQuad.current = lastRawQuad.current;
     capturedSig.current = lastSig.current;
     changedFrames.current = 0;
-    handleCaptureRef.current?.();
+    // The canvas goes with the photo: Chrome takes one that is read back twice off the GPU,
+    // and drawing on it then takes four times as long.
+    const seen = seenWhole.current;
+    if (seen) photoCanvas.current = null;
+    seenWhole.current = null;
+    handleCaptureRef.current?.(seen);
   };
 
   // Live "where does the scanner think the card is" outline.
@@ -166,16 +204,15 @@ export function useScanPipeline({
   // sleeve edge or nothing at all. This closes that loop.
   //
   // The cost model is the entire design, because the first attempt at this froze
-  // the app. Per update it does exactly one canvas draw and one async encode:
+  // the app. Per update the main thread does one canvas draw and hands the frame
+  // over (its pixels to the worker, or a small JPEG to the app's native detector);
+  // the detection itself runs elsewhere:
   //   · ONE canvas, reused (allocating per frame exhausts mobile canvas memory,
   //     after which new canvases come back blank rather than failing)
-  //   · toBlob, not toDataURL — the latter is a SYNCHRONOUS JPEG encode
-  //   · no getImageData anywhere — each call is a GPU readback
-  //   · self-pacing: the next request is scheduled after the last one lands, so a
-  //     slow phone or a slow network stretches the interval instead of queueing
+  //   · self-pacing: the next frame is taken after the last one is answered, so a
+  //     slow phone stretches the interval instead of queueing
   //   · kept running while a real scan's request is in flight, so a card lifted
-  //     during it still re-arms auto-scan (see tick)
-  // Roughly 1.5 requests/second of small JPEGs, and nothing synchronous.
+  //     during it still re-arms auto-scan (see takeFrame)
   // Runs whenever the camera is on AND something needs it: the outline to draw,
   // or auto-scan to decide when to fire. Gating it on the outline alone meant
   // hiding the outline silently disabled auto-scan, since the detector is what
@@ -186,33 +223,22 @@ export function useScanPipeline({
     // nothing can fire would be paying ~1.5 inferences a second to animate a box.
     if (!cameraActive || !autoScan) { setDetectQuad(null); setAutoState(null); return; }
     refreshAutoState();
+    lastRawQuad.current = null;   // where a card lay before a pause says nothing about now
     let stopped = false;
-    let timer;
-    let cancelFrame = null;
-    const schedule = (ms) => { if (!stopped) { clearTimeout(timer); timer = setTimeout(tick, ms); } };
-    // After a result, wait for the camera's NEXT frame rather than a fixed delay:
-    // a frame is never detected twice and none sits waiting on a timer. The
-    // timeout is a guard for a video that stops presenting frames.
-    const scheduleFrame = () => {
-      const v = videoRef.current;
-      if (stopped || !v?.requestVideoFrameCallback) { schedule(DETECT_INTERVAL_MS); return; }
-      const id = v.requestVideoFrameCallback(() => tick());
-      cancelFrame = () => v.cancelVideoFrameCallback(id);
-      schedule(500);
-    };
 
     // Applied when the worker answers, not when the frame was submitted.
     const onDetectResult = (found) => {
       if (stopped) return;
       // The pacing lives here, not after the submit: one frame in flight, and the
       // next grabbed only once this one has landed.
-      scheduleFrame();
+      pacer.answered();
       // Say so, once, when the neural detector could not be loaded and the
       // contour fallback is carrying the outline. Silent degradation here looks
       // exactly like "the scanner got worse for no reason".
       if (found.runMs != null) lastRunMs.current = found.runMs;
-      if (detectStart.current) {
-        lastDetectMs.current = Math.round(performance.now() - detectStart.current);
+      const lookAt = detectStart.current;
+      if (lookAt) {
+        lastDetectMs.current = Math.round(performance.now() - lookAt);
         detectStart.current = 0;
       }
       if (found.degraded && !degradedWarned.current) {
@@ -248,6 +274,7 @@ export function useScanPipeline({
         lastEngine.current = found.engine || 'none';
         setDetectQuad(q => q && null);   // already empty: no re-render
         refreshAutoState();
+        counted();
         return;
       }
       emptyFrames.current = 0;
@@ -255,17 +282,19 @@ export function useScanPipeline({
       // Drift is measured between RAW results; the smoothed quad is only what
       // gets drawn, and easing it would make everything look steady.
       const drift = meanCornerDrift(lastRawQuad.current, found.quad);
-      lastDrift.current = Number.isFinite(drift) ? drift : null;
+      const sinceMs = lookAt - lastLookAt.current;
+      lastLookAt.current = lookAt;
+      lastDrift.current = Number.isFinite(drift) ? drift / looksIn(sinceMs) : null;
       lastCorners.current = found.corners ?? null;
       lastEngine.current = found.engine || 'none';
       lastRawQuad.current = found.quad;
       smoothed.current = smoothQuad(smoothed.current, found.quad);
-      steadyFrames.current = drift < STEADY_DRIFT ? steadyFrames.current + 1 : 0;
+      steadyFrames.current = nextSteady(steadyFrames.current, { drift, sinceMs });
       bestFrame.current = {
         at: Date.now(),
         sharp: found.sharp || 0,
         fill: found.pick?.fill ?? 0,
-        steady: steadyFrames.current,
+        steady: Math.floor(steadyFrames.current),
       };
       // Card swapped without the frame ever emptying — a different quad in the
       // same place counts as a new card, otherwise feeding cards edge-to-edge
@@ -285,11 +314,9 @@ export function useScanPipeline({
       tryAutoCapture();
     };
 
-    const tick = () => {
-      if (stopped) return;
-      clearTimeout(timer);
-      cancelFrame?.();
-      cancelFrame = null;
+    // Hands what the camera shows now to the detector. False: there was nothing to hand
+    // over or nobody to take it, so nothing will call back.
+    const takeFrame = () => {
       try {
         const guideElement = document.querySelector('.scan-card-guide');
         // Skip before the video has a frame to copy: videoWidth is set at
@@ -309,25 +336,37 @@ export function useScanPipeline({
           // Fire-and-forget: the worker answers on its own schedule and a frame
           // is skipped rather than queued while one is in flight. Queueing would
           // only produce results describing a scene that has already moved.
+          const at = performance.now();
           if (c && requestDetect(c, onDetectResult)) {
-            detectStart.current = performance.now();
-            return;   // onDetectResult schedules the next one
+            detectStart.current = at;   // handing the frame over counts as well
+            // The photo is made from the picture the corners were found in: by the time they
+            // are here the camera shows a later one, and a card in a hand has moved on.
+            // Drawn while the detector is at work (the app's gets its frame in a microtask,
+            // queued before this one), so it holds nothing up.
+            seenWhole.current = null;
+            if (mayFire(at)) {
+              queueMicrotask(() => {
+                photoCanvas.current = buildCanvas.current(v, guideElement, 0, photoCanvas.current);
+                seenWhole.current = photoCanvas.current;
+              });
+            }
+            return true;
           }
         }
       } catch {
-        // A dropped preview frame is not worth surfacing; the next tick retries.
+        // A dropped preview frame is not worth surfacing; the next look retries.
         if (!stopped) setDetectQuad(q => q && null);
       }
-      // Nothing was submitted, so nothing will call back. Idle poll.
-      schedule(DETECT_IDLE_MS);
+      return false;
     };
-    timer = setTimeout(tick, 400);   // let the camera settle before the first look
-    return () => { stopped = true; clearTimeout(timer); cancelFrame?.(); stopDetect(); };
+    const pacer = createFramePacer(() => videoRef.current, takeFrame);
+    pacer.lookIn(400);   // let the camera settle before the first look
+    return () => { stopped = true; pacer.stop(); stopDetect(); setCount(null); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraActive, autoScan]);
 
   return {
-    detectQuadStore, autoStateStore, detectStatsStore, detectorDown,
+    detectQuadStore, autoStateStore, detectStatsStore, countStore, detectorDown,
     autoArmed, capturedQuad, lastRawQuad, lastSig, capturedSig, changedFrames,
     lastCaptureAt, bestFrame, autoScanRef, minFillRef, minSteadyRef, showSettingsRef,
     frameWorthCapturing, refreshAutoState,

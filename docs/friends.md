@@ -1,19 +1,19 @@
 # Friends
 
-See what your friends add to their collections, and let them see what you add. Your Bindarr and theirs talk to each other directly. There is no central service in between, and nobody needs an account anywhere else.
+See the cards your friends add to their collections, and show them yours. Your Bindarr and theirs connect to each other directly. There's no central service, and nobody needs another account.
 
-On a server with more than one account it's on for everybody, so you find each other without doing anything. The **Feed** tab says so the first time, with a button to turn it off. Alone on a server, or on a phone, it's off until you turn it on there or in the setup wizard. Once it's on, Bindarr opens on the feed, and the tab comes first. Home stays open if you go there and reload the page. Turn the tab off in Settings, under **Tabs**, and it opens on Home again.
+On a server with more than one account, the feed is on for everyone, so you can find each other right away. The **Feed** tab says so the first time and has a button to turn it off. If you're alone on a server or on a phone, it's off until you turn it on there or in the setup wizard. Once it's on, Bindarr opens on the feed and its tab comes first. To open on Home instead, turn off the tab under **Settings → Appearance**.
 
 - [Adding a friend](#adding-a-friend)
 - [Your profile](#your-profile)
 - [Turning the feed off](#turning-the-feed-off)
 - [Following Jeremy](#following-jeremy)
 - [What gets posted](#what-gets-posted)
-- [Sharing a container](#sharing-a-container)
+- [Sharing a binder or box](#sharing-a-binder-or-box)
 - [Looking at a friend's collection](#looking-at-a-friends-collection)
 - [Trades](#trades)
 - [What friends see](#what-friends-see)
-- [Clearing it, and keeping it](#clearing-it-and-keeping-it)
+- [Clearing posts and trades](#clearing-posts-and-trades)
 - [Being reachable](#being-reachable)
 - [Running a server](#running-a-server)
 - [Moving to another server or phone](#moving-to-another-server-or-phone)
@@ -21,130 +21,130 @@ On a server with more than one account it's on for everybody, so you find each o
 
 ## Adding a friend
 
-**On the same server**, everybody is listed, unless they turned Friends off. You find them under **On this server**: on your feed while you have no friends yet, in your **Friends** list and under **Add a friend**. Press **Add** and you're friends straight away. They're told who added them, and can remove or block that person.
+**On the same server**, everyone who has the feed on is listed under **On this server**: in your **Friends** list, under **Add friend**, and on your feed while you have no friends yet. Click **Add** and you're friends right away. They see who added them and can remove or block that person.
 
-Nobody is your friend until one of you adds the other, and nothing you added before Friends was on is ever posted.
+Nobody is your friend until one of you adds the other, and nothing you added before you turned the feed on is ever posted.
 
-Under **Feed → Settings** you choose this for yourself:
+You can change this under **Feed → Settings**:
 
-- **People on this server can add me without asking.** It's on to begin with. Turn it off and they have to ask, and you accept or decline. If you had Friends on before this setting existed, it starts off.
-- **Let people on this server find me.** Turn it off and you're not in the list at all.
-- **Turn off Friends** stops all of it: see [Turning the feed off](#turning-the-feed-off).
+- **Let people on this server add me without asking** is on by default. Turn it off, and they have to ask first. If you had the feed on before this setting existed, it starts off.
+- **Let people on this server find me** takes you off the list when it's off.
+- **Turn off the feed** stops everything. See [Turning the feed off](#turning-the-feed-off).
 
-An admin can turn this off for the whole server: see [Running a server](#running-a-server).
+An admin can change this for the whole server. See [Running a server](#running-a-server).
 
-**With a Bindarr of their own**, one of you makes a friend code under **Add a friend** and sends it to the other, as a link or by letting them scan the QR code. The other pastes it under **Add a friend** in their own Bindarr; the whole message it came in is fine. A code works for one person, for 7 days.
+**On another Bindarr**, one of you creates a friend code under **Add friend** and sends it as a link or shows it as a QR code. The other pastes it under **Add friend** in their own Bindarr. Pasting the whole message is fine. A code works for one person, for 7 days.
 
-If only one of you can be reached from outside, that one has to make the code. The page tells you when that matters, and [Being reachable](#being-reachable) explains it.
+If only one of you can be reached from outside, that person has to create the code. The page tells you when that matters. See [Being reachable](#being-reachable).
 
-A friend's menu has **Mute**, **Remove friend** and **Block**. When you remove or block somebody, their Bindarr deletes your posts the next time the two are in contact.
+A friend's menu has **Mute**, **Remove friend** and **Block**. When you remove or block someone, their Bindarr deletes your posts the next time the two connect.
 
 ## Your profile
 
-Press a name or picture on the feed to open that person's page. Your own opens the same way, or with the round button beside **Add a friend**. It has your posts, and **Add a picture**.
+Click a name or picture on the feed to open that person's page. The round button next to **Add friend** opens yours, with your posts and **Add picture**.
 
-A picture is cut to a small square and shown next to your name: on your posts, in your friends' lists and in trades. Friends on other servers and phones get it the next time your Bindarrs are in contact. Where and when a photo was taken is left out of it. **Remove** takes it away again, for your friends too. People on your server see it before you're friends, if they can find you.
+Your picture is cropped to a small square and shown next to your name on posts, in friends' lists and in trades. Friends on other servers and phones get it the next time your Bindarrs connect. The place and time a photo was taken are removed. **Remove** deletes it for your friends too. People on your server can see it before you're friends, if they can find you.
 
 ## Turning the feed off
 
-Turn **Feed** off in **Settings → Look**, or press **Turn off Friends** in the feed's own settings. Nothing is posted or received any more, the tab goes away and Bindarr opens on Home. Your friends and posts are kept, and the same switch brings it all back.
+Turn off **Feed** under **Settings → Appearance**, or use **Turn off the feed** in the feed's own settings. Nothing is posted or received, the tab goes away and Bindarr opens on Home. Your friends and posts are kept, and the same switch turns it back on.
 
-To keep the feed but not its tab, untick **Feed** under **Tabs**. It moves to your account menu.
+To keep the feed but hide its tab, turn off **Feed** under **Tabs**. It moves to your account menu.
 
 ## Following Jeremy
 
-Jeremy makes Bindarr. **Follow** shows the cards and containers Jeremy posts in your feed, so there is something in it before you've added anybody. It goes one way: Jeremy doesn't see your cards, or that you follow. It's offered once, in the setup wizard or on the feed while you have no friends yet, and doesn't come up again. **Unfollow**, on Jeremy's page or in your **Friends** list, takes the posts out again.
+Jeremy is Bindarr's developer. **Follow** shows the cards, binders and boxes Jeremy posts, so your feed has something in it before you add anyone. It goes one way: Jeremy doesn't see your cards, or that you follow. It's offered once, in the setup wizard or on the feed while you have no friends. **Unfollow**, on Jeremy's page or in your **Friends** list, removes the posts.
 
-You can't react to these posts or ask for a trade, and Jeremy doesn't count as one of your friends. Nobody else can be followed for now.
+You can't react to these posts or offer a trade, and Jeremy doesn't count as one of your friends. Nobody else can be followed for now.
 
 ## What gets posted
 
-- **One post per sitting.** Cards you add are gathered into one post, sent 15 minutes after the last one (after 3 hours at the latest). Until then it's shown as waiting, with **Post now** and **Don't post**.
-- **Cards you add, open from sealed product, or get in trades and gifts.** The last can be turned off, and who a card came from is never said.
-- **Never imports** (precons included), a restored backup, or anything from before you turned Friends on.
-- **Corrections follow.** Fix or delete a copy and the post is fixed too, or taken back when nothing is left in it. A card you sell later stays in it.
-- **Ask me before posting a card** holds back a post with a card worth more than an amount you choose, or every post, until you OK it. It goes by what the card is worth or what you paid, whichever is more.
+- **New cards.** Cards you add are collected into one post, sent 15 minutes after the last one, or after 3 hours at the latest. Until then it shows as waiting, with **Post now** and **Don't post**.
+- **Cards you pull from sealed products, and cards from trades and gifts.** You can turn off the second kind. The post never says who a card came from.
+- **Not imports**, precons, restored backups, or anything from before you turned the feed on.
+- **Corrections.** If you fix or delete a copy, the post changes too, or disappears if nothing is left in it. A card you sell later stays in it.
+- **Ask me before posting a card** holds back posts with a card over the price you set, or every post, until you approve it. It uses the card's price or what you paid, whichever is higher.
 
-Posts are kept for 90 days. A new friend gets the ones from that time as well.
+Posts are kept for 90 days. New friends get the posts from that time too.
 
-In the feed, posts by the same person on the same day are folded under the newest one. A post with a card from your Wishlist and a shared container always stay visible.
+In the feed, posts by the same person on the same day are folded under the newest one. Posts with a card from your wishlist and shared binders and boxes always stay visible.
 
-Friends can react to a post. New reactions to yours count in the number on the **Feed** tab and are listed at the top of the feed, unless you muted the friend.
+Friends can react to posts. New reactions to yours count toward the number on the **Feed** tab and are listed at the top of the feed, unless you muted the friend.
 
-## Sharing a container
+## Sharing a binder or box
 
-**Share a container** above the feed, or **Share with friends** in a container's menu in Storage, posts a binder or box as it is laid out, with a note if you like. Friends page through it as you do.
+**Share a binder or box** above the feed, or **Share with friends** in its menu in Storage, posts it as it's laid out, with a note if you like. Friends can page through it.
 
-The post keeps the container as it was that day. While the post is there, friends can also open the container as it is now. Sharing it again replaces the post, and deleting the post closes the container again.
+The post shows it as it was that day. While the post is up, friends can also open it as it is now. Sharing it again replaces the post, and deleting the post closes it.
 
 ## Looking at a friend's collection
 
-A friend's name opens their page: their posts, and what they let friends look at. You choose that for yourself under **Feed → Settings → What friends can look at**: your collection, only what is marked for trade, your containers, your Wishlist. Nothing is ticked until you tick it, and it applies to all your friends.
+Click a friend's name to see their posts and whatever they share. Choose what you share under **Feed → Settings → What friends can see**: your collection, cards for trade, storage or wishlist. All of them are off until you turn them on, and they apply to all your friends.
 
-A friend on your server is there at once. One elsewhere is asked over the network when you open their page, which takes a second or two. If your Bindarr can't call theirs, as with a phone, the answer comes the next time theirs calls yours; for a phone that's while the app is open.
+A friend on your server loads right away. One on another server takes a second or two. If your Bindarr can't reach theirs, as with a phone, the page loads the next time theirs connects to yours. For a phone, that's while the app is open.
 
 ## Trades
 
-Choose cards on a friend's page, in a post or in a shared container, and press **Ask to trade**. Add what you would give and a note. They accept, decline or offer something else, with a note of their own.
+Pick cards on a friend's page, in a post or in a shared binder or box, and choose **Offer a trade**. Add what you'd give and a note. They can accept, decline or counter.
 
-Saying yes moves nothing. Once the cards have changed hands, each of you presses **Cards swapped** on your own side, and Bindarr can then put the cards you gave in the trash and add the ones you got. That's recorded with your other [deals with people outside Bindarr](backups.md#account-backups). Until one of you has done so, either can call it off.
+Accepting doesn't move any cards. Once you've swapped them, each of you chooses **Mark as swapped**, and Bindarr can move the cards you gave to the trash and add the ones you got. It's saved with your other [trades with people outside Bindarr](backups.md#account-backups). Until one of you has done that, either can cancel the trade.
 
-You can name cards the other person hasn't shown you only in the note. If they don't let friends look at their collection, their posts are where you find cards to ask for.
+You can only pick cards your friend shows you. If their collection is private, pick from their posts or ask in the note.
 
 ## What friends see
 
-Your name, when you added, opened or got the cards, and for each card its name, set, number, rarity, picture, finish, language, grade and how many there are.
+Your name, when you added, pulled or got the cards, and each card's name, set, number, rarity, picture, finish, language, grade and quantity.
 
-In a container you share, in what you let friends look at and in a trade they also see a card's condition and whether it's marked for trade. For a container that includes its name, its pages or rows and where in it each card is.
+In a binder or box you share, in what you let friends see and in trades, they also see a card's condition and whether it's for trade. For a binder or box they see its name, its pages or rows and where each card is.
 
-What you paid, what a card is worth, its notes, tags and cert number, and your totals are never sent. Where a card is kept is sent only for containers you share or open. Your Wishlist is sent only if you open it: posts with a card you want are marked by your own Bindarr after they arrive. Only the person who posted sees who reacted.
+They never see what you paid, a card's value, its notes, tags or cert number, or your totals. Where a card is kept is only sent for binders and boxes you share or open. Your wishlist is only sent if you open it: your own Bindarr marks posts that have a card you want. Only the person who posted sees who reacted.
 
-Posts are encrypted on the way. Once delivered they are in your friend's database, where whoever runs that server can read them, as with everything else on it.
+Posts are encrypted on the way. Once they arrive, they're in your friend's database, where whoever runs that server can read them.
 
-## Clearing it, and keeping it
+## Clearing posts and trades
 
-Posts are deleted by themselves after 90 days. Trades stay until you clear them, or until one of you removes the other. Under **Friends → Settings → Clear history**, **Delete all my posts** takes everything you posted off your friends' feeds the next time you are in contact, and **Empty my feed** removes what friends posted from yours. **Clear finished trades** is at the end of the list of trades. None of it changes your collection.
+Posts are deleted after 90 days. Trades stay until you clear them or one of you removes the other. Under **Feed → Settings → Clear history**, **Delete all my posts** takes your posts off your friends' feeds the next time you connect, and **Clear my feed** removes your friends' posts from yours. **Clear finished trades** is below the list of trades. None of these change your collection.
 
-A [full backup](backups.md#account-backups) holds your friends, your settings, your own posts and your trades. What friends posted isn't in it; their Bindarrs send it again.
+A [full backup](backups.md#account-backups) has your friends, settings, posts and trades. It doesn't have your friends' posts. Their Bindarrs send them again.
 
 ## Being reachable
 
-Two friends' Bindarrs swap news in both directions in a single call, so **only one of the two has to be reachable** by the other.
+Two Bindarrs swap posts in both directions in one connection, so **only one of the two has to be reachable** from outside.
 
 | Your setup | What to do |
 | --- | --- |
-| Bindarr already has a public address | Set `PUBLIC_BASE_URL` if you haven't. That's all. |
-| You don't want your Bindarr on the internet | Set `FRIENDS_PORT` (such as `3010`), open only that port (in Docker, publish it too), and set `FRIENDS_PUBLIC_URL` to the address it has from outside. Nothing but friends' calls is answered there. It speaks HTTPS if you use your own certificate (`SSL_CERT_PATH`), plain HTTP otherwise. |
+| Bindarr already has a public address | Set `PUBLIC_BASE_URL` if you haven't. |
+| You don't want your Bindarr on the internet | Set `FRIENDS_PORT` (such as `3010`), open only that port (in Docker, publish it too), and set `FRIENDS_PUBLIC_URL` to its address from outside. It only answers friends' servers. It uses HTTPS if you have your own certificate (`SSL_CERT_PATH`), and plain HTTP otherwise. |
 | You and your friends share a VPN, Tailscale or a home network | Set `FRIENDS_ALLOW_PRIVATE=true` on each server, and `FRIENDS_PUBLIC_URL` to its `http` address on that network, such as `http://100.64.0.5:3001`. Other servers don't accept the certificate Bindarr makes for its own HTTPS port. |
-| No way in at all, or only a phone | Nothing to set. Use codes from friends who can be reached. |
+| No way in, or only a phone | Nothing to set. Use codes from friends who can be reached. |
 
-**Friends → Settings → Your address → Check** says whether the address answers. Behind a proxy that asks for a login first, let `/api/friend-exchange` through.
+**Feed → Settings → Your address → Check** tests whether the address works. If a proxy asks for a login first, let `/api/friend-exchange` through.
 
-**If neither of you can be reached**, each uses a code from the other, and a friend you both have passes your posts on: somebody whose Bindarr can be reached and who turned on **Hold posts for friends who cannot reach each other**. They can't read what they hold. Both of you can tell that they know the other.
+**If neither of you can be reached**, use a code from each other, and a friend you have in common passes your posts on. Their Bindarr has to be reachable, with **Hold posts for friends who can't connect to each other** turned on. They can't read what they hold. You both see that they know the other.
 
-**The phone app without a server** sends and fetches posts while it's open. It can only call addresses that start with `https`, so a friend on such a phone needs your Bindarr behind a proxy or tunnel with a certificate, or a certificate of your own. The posts are encrypted either way; phones just refuse plain `http`.
+**The phone app without a server** sends and gets posts while it's open. It can only connect to addresses that start with `https`, so a friend on such a phone needs your Bindarr behind a proxy or tunnel with a certificate, or a certificate of your own. Posts are encrypted either way, but phones refuse plain `http`.
 
 ## Running a server
 
-**Members can find and add each other on the Feed**, under **People and server**, is on to begin with. Turn it off and members aren't listed for each other, nobody can be added from the list, and Friends goes off again for everybody who hasn't used it. New accounts then start with it off. Friends that members already have stay, and friend codes still work.
+**Let users find each other on the feed**, under **Admin**, is on by default. When you turn it off, users aren't listed for each other, and the feed is turned off for everyone who hasn't used it, new accounts included. Existing friends stay, and friend codes still work.
 
-`FRIENDS=local` lets members be friends with each other only: no codes, and nothing goes in or out. `FRIENDS=off` removes Friends altogether. Every setting is in [Configuration](configuration.md#friends).
+`FRIENDS=local` limits friends to people on this server, with no codes and no outside connections. `FRIENDS=off` removes the feed. Every setting is in [Configuration](configuration.md#friends).
 
-A member can report a post. Admins see it under **People and server → Reported posts**.
+Users can report a post. Admins see it under **Admin → Reported posts**.
 
 ## Moving to another server or phone
 
-A [full backup](backups.md#account-backups) brings your friends along. Restore it, open **Feed** and turn it on there; your friends' Bindarrs then follow you to the new address by themselves. The old copy says so, and has a button to switch back.
+A [full backup](backups.md#account-backups) brings your friends along. Restore it, open **Feed** and turn it on. Your friends' Bindarrs then switch to the new address. The old copy says so and has a button to switch back.
 
-The backup file holds the key your friends know you by. Whoever has the file can post as you, so keep it somewhere safe.
+The backup file has the key your friends know you by. Anyone with the file can post as you, so keep it safe.
 
 ## How it works
 
 The code is in [`backend/src/friends/`](../backend/src/friends), and each file starts with why it is the way it is.
 
-**On for all members.** At startup, when an account is made and when an admin changes the switch, every account without a choice of its own is turned on, or off again. Somebody who turned Friends off is never turned on. An account is called by its username until its owner changes that, without what comes after an `@`. `members.js`
+**On for everyone.** At startup, when an account is created and when an admin changes the switch, every account that hasn't chosen is turned on, or off again. An account whose owner turned the feed off is never turned on. An account is called by its username until its owner changes that, without what comes after an `@`. `members.js`
 
-**Identity.** Turning Friends on makes an X25519 key pair for the account. The public key is who you are to your friends, which is why your address can change. Messages are sealed with NaCl `box` (tweetnacl, the same code on servers and phones). `keys.js`, `envelope.js`
+**Identity.** Turning the feed on makes an X25519 key pair for the account. The public key is who you are to your friends, which is why your address can change. Messages are sealed with NaCl `box` (tweetnacl, the same code on servers and phones). `keys.js`, `envelope.js`
 
 **Following Jeremy.** The posts are a public file on GitHub, which every server with a follower reads on its own: once for all its accounts, every 6 hours or so, and it's only sent again when it has changed. The request names nobody. What is in the file is checked like any friend's post. `FRIENDS_FOLLOW_URL=off` takes the button away, and so do `FRIENDS=local` and `FRIENDS=off`. `follow.js`
 
@@ -158,7 +158,7 @@ The code is in [`backend/src/friends/`](../backend/src/friends), and each file s
 
 **When it calls.** Every 5 minutes or so, and within seconds of news. Of two servers that can both reach each other, only one keeps calling. One that doesn't answer is tried less and less often, down to every 6 hours. `sync.js`, `transport.js`
 
-**Looking at a friend's collection.** The question goes with a call and the answer comes back with it, so a page of 120 cards is one request. Nothing is sent before somebody looks. An answer is kept in memory for a minute and never written to the database. Whoever is asked decides from their own settings at that moment. `shelf.js`, `visit.js`
+**Looking at a friend's collection.** The question goes with a call and the answer comes back with it, so a page of 120 cards is one request. Nothing is sent before someone looks. An answer is kept in memory for a minute and never written to the database. Whoever is asked decides from their own settings at that moment. `shelf.js`, `visit.js`
 
 **Trades.** One row on each side, sent like a post whenever it changes. If two answers cross, both sides come to the same one. `trades.js`, `trading.js`
 
@@ -172,7 +172,7 @@ The code is in [`backend/src/friends/`](../backend/src/friends), and each file s
 
 - Only the two friends can read a message, and each knows it came from the other. Nobody in between can read or change it, including a mutual friend who holds it.
 - It can't prove to a third person who wrote something: there are no signatures.
-- There is no forward secrecy. Somebody who recorded the traffic and later gets hold of a key can read what was sent to it.
+- There is no forward secrecy. Someone who recorded the traffic and later gets hold of a key can read what was sent to it.
 - Who calls whom, when, and how much is visible to the network and to a friend who holds messages.
 
 ### Limits

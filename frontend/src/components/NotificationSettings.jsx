@@ -13,7 +13,7 @@ import { fetchJson, sendJson, ApiError } from '../utils/request';
 // values; replacing one means deleting the channel and adding it again.
 const TYPES = ['discord', 'ntfy', 'webhook', 'apprise'];
 // What a channel can be sent, each switched on its own (events_<group>).
-const GROUPS = [['events_price', 'notify.eventsPrice'], ['events_wishlist', 'notify.eventsWishlist'], ['events_friends', 'notify.eventsFriends'], ['events_admin', 'notify.eventsAdmin']];
+const GROUPS = [['events_price', 'notify.eventsPrice'], ['events_wishlist', 'wishlist.defaultName'], ['events_friends', 'notify.eventsFriends'], ['events_admin', 'notify.eventsAdmin']];
 const EMPTY = { type: 'discord', name: '', url: '', topic: '', token: '' };
 
 const hint = { fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.35rem', lineHeight: 1.45 };
@@ -59,7 +59,7 @@ function NotificationSettings({ isAdmin, showToast }) {
     setBusy(true);
     try {
       const { ok, json } = await send('POST', '/api/notifications/channels', form);
-      if (!ok) return showToast(json?.error || t('notify.errSave'), { error: true });
+      if (!ok) return showToast(json?.error || t('common.errSave'), { error: true });
       setForm({ ...EMPTY, type: form.type });
       showToast(t('notify.added'));
       await load();
@@ -70,13 +70,13 @@ function NotificationSettings({ isAdmin, showToast }) {
 
   const updateChannel = async (id, patch) => {
     const { ok, json } = await send('PUT', `/api/notifications/channels/${id}`, patch);
-    if (!ok) return showToast(json?.error || t('notify.errSave'), { error: true });
+    if (!ok) return showToast(json?.error || t('common.errSave'), { error: true });
     setData(d => ({ ...d, channels: d.channels.map(c => (c.id === id ? json : c)) }));
   };
 
   const deleteChannel = async (id) => {
     const { ok, json } = await send('DELETE', `/api/notifications/channels/${id}`);
-    if (!ok) return showToast(json?.error || t('notify.errSave'), { error: true });
+    if (!ok) return showToast(json?.error || t('common.errSave'), { error: true });
     setData(d => ({ ...d, channels: d.channels.filter(c => c.id !== id) }));
     showToast(t('notify.deleted'), undoToast(trashUndo(json), { showToast, t, onDone: load }));
   };
@@ -95,7 +95,7 @@ function NotificationSettings({ isAdmin, showToast }) {
   const savePrefs = async (e) => {
     e.preventDefault();
     const { ok, json } = await send('PUT', '/api/notifications/prefs', prefs);
-    showToast(ok ? t('notify.prefsSaved') : (json?.error || t('notify.errSave')), { error: !ok });
+    showToast(ok ? t('common.saved') : (json?.error || t('common.errSave')), { error: !ok });
   };
 
   if (!data || !prefs) return null;
@@ -147,7 +147,7 @@ function NotificationSettings({ isAdmin, showToast }) {
               <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
                 <label style={row}>
                   <input type="checkbox" checked={ch.enabled} onChange={e => updateChannel(ch.id, { enabled: e.target.checked })} />
-                  {t('notify.enabled')}
+                  {t('common.on')}
                 </label>
               </div>
               <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', gap: '0.5rem 1rem', flexWrap: 'wrap' }}>
@@ -208,12 +208,12 @@ function NotificationSettings({ isAdmin, showToast }) {
           </div>
         )}
         <button type="submit" className="btn btn-primary" disabled={busy} style={{ alignSelf: 'flex-start', padding: '0.6rem 1.2rem' }}>
-          {t('notify.add')}
+          {t('common.add')}
         </button>
       </form>
 
       <form onSubmit={savePrefs} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem', borderTop: '1px solid var(--border-glass)', paddingTop: '1rem' }}>
-        <div style={{ fontWeight: 700, color: 'var(--text-strong)', fontSize: '0.95rem' }}>{t('notify.priceTitle')}</div>
+        <div style={{ fontWeight: 700, color: 'var(--text-strong)', fontSize: '0.95rem' }}>{t('notify.eventsPrice')}</div>
         <label style={row}>
           <input type="checkbox" checked={prefs.price_enabled} onChange={e => setPrefs({ ...prefs, price_enabled: e.target.checked })} />
           {t('notify.priceEnabled')}

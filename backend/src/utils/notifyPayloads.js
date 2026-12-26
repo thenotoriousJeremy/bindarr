@@ -132,8 +132,8 @@ function priceMovesMessage(moves) {
     type: 'price_moves',
     level: 'info',
     title: moves.length === 1
-      ? `Price move: ${moves[0].name}`
-      : `${moves.length} price moves (${ups} up, ${moves.length - ups} down)`,
+      ? `${moves[0].name} changed price`
+      : `${moves.length} price changes (${ups} up, ${moves.length - ups} down)`,
     body: lines.join('\n'),
     data: { moves },
   };
@@ -149,8 +149,8 @@ function targetsMessage(hits) {
   return {
     type: 'wishlist_target',
     level: 'info',
-    title: hits.length === 1 ? `${hits[0].name} is down to your price` : `${hits.length} cards are down to your price`,
-    body: listed(hits.map(h => `${withSet(h.name, h.set_name)}: ${money(h.price, h.currency)} (you'd pay up to ${money(h.price_max, h.price_max_currency)})`)),
+    title: hits.length === 1 ? `${hits[0].name} is down to your max price` : `${hits.length} cards are down to your max price`,
+    body: listed(hits.map(h => `${withSet(h.name, h.set_name)}: ${money(h.price, h.currency)} (your max: ${money(h.price_max, h.price_max_currency)})`)),
     data: { cards: hits },
   };
 }
@@ -161,7 +161,7 @@ function wantedPostMessage(friend, cards, more = false) {
   return {
     type: 'wishlist_friend',
     level: 'info',
-    title: cards.length === 1 ? `${friend} posted a card on your wishlist` : `${friend} posted ${cards.length}${more ? ' or more' : ''} cards on your wishlist`,
+    title: cards.length === 1 ? `${friend} posted a card on your wishlist` : `${friend} posted ${cards.length}${more ? '+' : ''} cards on your wishlist`,
     body: listed(cards.map(c => withSet(c.printed || c.name, c.set))),
     data: { friend, cards: cards.map(c => ({ card_id: c.id, name: c.printed || c.name, set_name: c.set || null, game: c.game || null })) },
   };
@@ -171,11 +171,11 @@ function wantedPostMessage(friend, cards, more = false) {
 const TRADE_EVENTS = {
   offered: { ask: true, title: n => `${n} wants to trade with you` },
   gift: { ask: true, title: n => `${n} wants to give you something` },
-  countered: { ask: true, title: n => `${n} made you a counteroffer` },
-  recorded: { ask: true, title: n => `${n} recorded a trade with you`, body: 'Confirm it in Bindarr if it is right.' },
+  countered: { ask: true, title: n => `${n} made a counteroffer` },
+  recorded: { ask: true, title: n => `${n} recorded a trade with you`, body: 'Check it in Bindarr and confirm.' },
   accepted: { title: n => `${n} accepted your offer` },
   declined: { title: n => `${n} declined your offer` },
-  cancelled: { title: n => `${n} called off your trade` },
+  cancelled: { title: n => `${n} canceled your trade` },
   swapped: { title: n => `${n} marked your trade as swapped` },
   confirmed: { title: n => `${n} confirmed the trade you recorded` },
   disputed: { title: n => `${n} declined the trade you recorded` },
@@ -198,34 +198,34 @@ function tradeMessage({ event, name, get = [], give = [], note = null }) {
     type: what.ask ? 'trade_request' : 'trade_update',
     level: 'info',
     title: what.title(name),
-    body: lines.join('\n') || 'Open Trades in Bindarr to see it.',
+    body: lines.join('\n') || 'See it under Trades in Bindarr',
     data: { event, from: name, get, give, note: said || null },
   };
 }
 
 function friendMessage(event, name) {
   return event === 'request'
-    ? { type: 'friend_request', level: 'info', title: `${name} wants to be friends`, body: 'Open Feed in Bindarr to answer.', data: { from: name } }
-    : { type: 'friend_added', level: 'info', title: `You and ${name} are friends now`, body: 'Their posts are in your Feed in Bindarr.', data: { from: name } };
+    ? { type: 'friend_request', level: 'info', title: `${name} wants to be friends`, body: 'Answer under Feed in Bindarr', data: { from: name } }
+    : { type: 'friend_added', level: 'info', title: `You and ${name} are now friends`, body: 'Their posts are in your feed', data: { from: name } };
 }
 
 // Admin events: a failed sweep, backup or catalog build.
 function adminMessage(event) {
   const error = clip(event.error || 'unknown error', 500);
   if (event.type === 'price_sweep_failed') {
-    return { type: event.type, level: 'failure', title: `Price sweep failed: ${event.source}`, body: error, data: { source: event.source, error } };
+    return { type: event.type, level: 'failure', title: `Couldn't update prices: ${event.source}`, body: error, data: { source: event.source, error } };
   }
   if (event.type === 'backup_failed') {
-    return { type: event.type, level: 'failure', title: 'Backup failed', body: error, data: { error } };
+    return { type: event.type, level: 'failure', title: "Couldn't back up", body: error, data: { error } };
   }
   if (event.type === 'catalog_build_failed') {
     const which = [event.game, event.lang].filter(Boolean).join('/');
-    return { type: event.type, level: 'failure', title: `Scan catalog build failed: ${which}`, body: error, data: { game: event.game, lang: event.lang, error } };
+    return { type: event.type, level: 'failure', title: `Couldn't build the scan catalog: ${which}`, body: error, data: { game: event.game, lang: event.lang, error } };
   }
   if (event.type === 'pokemontcg_closed') {
     return {
-      type: event.type, level: 'warning', title: 'pokemontcg.io has closed',
-      body: 'Bindarr switched Pokémon card data to TCGdex by itself. Your cards keep their old numbers until you migrate them in People and server.',
+      type: event.type, level: 'warning', title: 'pokemontcg.io has shut down',
+      body: 'Bindarr now gets Pokémon cards from TCGdex. Move your existing cards over in Admin.',
       data: {},
     };
   }
@@ -236,8 +236,8 @@ function testMessage() {
   return {
     type: 'test',
     level: 'info',
-    title: 'Bindarr test notification',
-    body: 'If you can read this, this channel works.',
+    title: 'Test from Bindarr',
+    body: 'Notifications work here',
     data: {},
   };
 }

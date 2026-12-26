@@ -88,7 +88,7 @@ function ImportPage({ active = true, offline = false, onChanged, showToast }) {
   // A file can be of another game than the app is in: what an app for one game wrote.
   const games = preview && !preview.needs_mapping ? gamesOf(preview) : [];
   const its = games.length === 1 && isGameEnabled(games[0]) ? games[0] : null;
-  useAdoptGame(active, its, 'list');
+  useAdoptGame(active, its);
   useEffect(() => { if (its && pickGame) pickGame(its); }, [its, pickGame]);
 
   const { data: locations } = useApi(list ? '/api/locations' : null, null, { deps: [visit] });
@@ -128,7 +128,7 @@ function ImportPage({ active = true, offline = false, onChanged, showToast }) {
       await saveFile(new Blob([lines], { type }), name);
     } catch (err) {
       console.error(err);
-      showToast(t('settings.errExportGeneric'), { error: true });
+      showToast(t('settings.errExport'), { error: true });
     }
   };
   const bringIn = async (how) => {
@@ -178,7 +178,7 @@ function ImportPage({ active = true, offline = false, onChanged, showToast }) {
       {view === 'problem' && (
         <section className="glass-panel add-panel">
           <p className="import-problem" role="alert">{read.problem}</p>
-          {read.again && <button type="button" className="finder-link" onClick={() => setReadAs({ ...readAs })}>{t('finder.retry')}</button>}
+          {read.again && <button type="button" className="finder-link" onClick={() => setReadAs({ ...readAs })}>{t('common.retry')}</button>}
         </section>
       )}
       {view === 'columns' && (

@@ -53,6 +53,7 @@ async function main() {
   let r = await get('/api/shared/share-tok');
   assert.strictEqual(r.status, 200);
   assert.strictEqual(r.json.stats.summary.totalCards, 1);
+  assert.strictEqual(r.json.collection[0].location, null, 'in no binder or box: the page says so in its own language');
   await db.run(`INSERT INTO collection (card_id, user_id, quantity, game) VALUES ('mtg-shared-1', ?, 1, 'mtg')`, [owner]);
   r = await get('/api/shared/share-tok');
   assert.strictEqual(r.json.stats.summary.totalCards, 1, 'a view seconds later is the same one, not rebuilt');

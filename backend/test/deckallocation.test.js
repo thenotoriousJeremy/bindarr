@@ -98,12 +98,12 @@ async function testCheckoutClaimsAllOrNothing() {
   assert.deepStrictEqual((await held(burn)).map(h => h.entry_id).sort(), [filedBolt, looseBolt].sort());
   assert.strictEqual((await db.get(`SELECT checked_out FROM decks WHERE id = ?`, [burn])).checked_out, 1);
 
-  const refused = await rejects(checkoutDeck(zoo, userId), 400, /Not enough cards/);
-  assert.deepStrictEqual(refused.details, ['Missing 1x Lightning Bolt (Owned: 2, In Use: 2)']);
+  const refused = await rejects(checkoutDeck(zoo, userId), 400, /enough free cards/);
+  assert.deepStrictEqual(refused.details, ['1× Lightning Bolt']);
   assert.deepStrictEqual(await held(zoo), [], 'a refused checkout claims nothing');
   assert.strictEqual((await db.get(`SELECT checked_out FROM decks WHERE id = ?`, [zoo])).checked_out, 0);
 
-  await rejects(checkoutDeck(burn, userId), 409, /already checked out/);
+  await rejects(checkoutDeck(burn, userId), 409, /already taken out/);
 
   // The storage view greys out exactly the claimed copies.
   const pulled = await checkedOutAllocation(userId);
@@ -134,7 +134,7 @@ async function testClaimRefusesATakenCopy() {
   await db.run(`UPDATE decks SET checked_out = 1 WHERE id = ?`, [first]);
   await db.run(`INSERT INTO deck_allocations (entry_id, deck_id, card_id) VALUES (?, ?, 'mtg-path')`, [b, first]);
 
-  await rejects(db.withTransaction(() => claimCopies(second, plan, { strict: true })), 409, /just checked out/);
+  await rejects(db.withTransaction(() => claimCopies(second, plan, { strict: true })), 409, /just taken out/);
   assert.deepStrictEqual(await held(second), [], 'the copy it could claim is rolled back too');
   assert.deepStrictEqual((await held(first)).map(h => h.entry_id), [b], "and the other deck's claim is untouched");
 
@@ -163,6 +163,11 @@ async function testAnyPrintingFillsFromOtherPrintings() {
   const anyDeck = await db.get(`SELECT * FROM decks WHERE id = ?`, [any]);
   const view = await deckAvailability(anyDeck, userId);
   assert.deepStrictEqual([view.get('mtg-ring-cmr').owned, view.get('mtg-ring-cmr').need], [3, 0]);
+  // The copy is on page 4, which the app names in its own language: number and name are apart.
+  const page = (await db.get(`SELECT id FROM compartments WHERE location_id = ? AND idx = 4`, [binderId])).id;
+  await db.run(`UPDATE collection SET compartment_id = ? WHERE id = ?`, [page, c21]);
+  const kept = locationsFor(await deckAvailability(anyDeck, userId))[0].locations.find(l => l.entry_id === c21);
+  assert.deepStrictEqual([kept.compartment_idx, kept.compartment_label, kept.compartment_display], [4, null, 'Page 4']);
   const pull = locationsFor(view)[0];
   assert.deepStrictEqual(pull.locations.map(l => [l.entry_id, l.substitute]), [[cmr, false], [c21, true], [old, true]],
     'the listed printing first, then other printings filed-first');
@@ -191,7 +196,7 @@ async function testPokemonIsAlwaysExact() {
   await own('p-pika-b', 'pokemon');
   // Even a deck row that says any printing: a different Pikachu is a different card.
   const pika = await deck('Pika', 'pokemon', [['p-pika-a', 1]], { anyPrinting: 1, format: 'Standard' });
-  await rejects(checkoutDeck(pika, userId), 400, /Missing 1x Pikachu \(Owned: 0, In Use: 0\)/);
+  await rejects(checkoutDeck(pika, userId), 400, /1× Pikachu/);
 }
 
 // Decks checked out before deck_allocations existed get the copies the old storage

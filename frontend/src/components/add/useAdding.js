@@ -68,7 +68,7 @@ export function useAdding({ onCount = nothing, onChanged, onFailed }) {
     const answer = await post(card, { ...asked, printing: asked.printing || usualFinish(whole, card.game) }, quantity, box);
     list(what, answer);
     done(answer);
-  }, 'search.errAddCard');
+  }, 'apiError.addFailed');
 
   // Copies the add form put in: `answers` are { copy, ids, data } of each of its requests.
   const took = (what, answers) => { answers.forEach(answer => list(what, answer)); onChanged(); };
@@ -77,7 +77,7 @@ export function useAdding({ onCount = nothing, onChanged, onFailed }) {
     const answer = await post(row.card, row.copy, 1, row.box);
     count(row.card, row.box, answer);
     change(all => withMore(all, row.key, answer.ids));
-  }, 'search.errAddCard');
+  }, 'apiError.addFailed');
 
   // Take these copies out again. One that was in for a moment only is no loss, so it skips
   // the trash.

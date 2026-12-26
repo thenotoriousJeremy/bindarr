@@ -34,7 +34,9 @@ const SET_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 const CARD_COLUMNS = `id, name, printed_name, number, supertype, rarity, image_url, image_url_back, language, set_id, set_name,
   price_trend, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_currency,
-  price_source, tcgplayer_product_id`;
+  price_source, tcgplayer_product_id,
+  -- What the page's filters and its search syntax read, as on the Cards page.
+  types, subtypes, cmc, color_identity, type_line, oracle_text, mana_cost, power, toughness, loyalty, keywords`;
 
 async function cardRows(ids) {
   const rows = [];
@@ -91,9 +93,9 @@ async function setRow(game, setId) {
 
 router.get('/', async (req, res) => {
   const setId = String(req.query.set || '').trim();
-  if (!SET_ID.test(setId)) return res.status(400).json({ error: 'A valid set id is required.' });
+  if (!SET_ID.test(setId)) return res.status(400).json({ error: 'A valid set id is required' });
   let game = req.query.game ? String(req.query.game).toLowerCase() : null;
-  if (game && !setListing.supports(game)) return res.status(400).json({ error: `Set completion is not available for ${game}.` });
+  if (game && !setListing.supports(game)) return res.status(400).json({ error: `Bindarr has no set lists for ${game}` });
 
   try {
     // The user's own copies of this set id, which also answer what game and
@@ -116,7 +118,7 @@ router.get('/', async (req, res) => {
       refresh: req.query.refresh === '1',
       name: mine.length ? mine[0].set_name : null,
     });
-    if (!listing) return res.status(404).json({ error: 'The provider lists no cards for this set.' });
+    if (!listing) return res.status(404).json({ error: 'The card database has no cards for this set' });
 
     const rows = await cardRows(listing.ids);
     const byId = new Map(rows.map(r => [r.id, r]));
@@ -155,7 +157,7 @@ router.get('/', async (req, res) => {
     // else is ours.
     const upstream = error.isAxiosError || error.response || /^(UPSTREAM_UNAVAILABLE|RATE_LIMIT_EXCEEDED|INVALID_API_KEY|POKEMONTCGAPI_)/.test(error.message);
     res.status(upstream ? 502 : 500).json({
-      error: upstream ? 'Could not load this set from its provider. Try again later.' : 'Failed to compute set completion',
+      error: upstream ? "Can't reach the card database. Try again later." : "Couldn't load this set",
     });
   }
 });
@@ -163,7 +165,7 @@ router.get('/', async (req, res) => {
 const COLLECTING = 3;
 const PICTURES = 3;
 
-router.get('/started', route('Failed to list your sets', async (req, res) => {
+router.get('/started', route("Couldn't load your sets", async (req, res) => {
   const asked = games.asked(req.query);
   if (!asked) return res.status(400).json({ error: 'Invalid game' });
   const rows = await db.all(
@@ -211,7 +213,7 @@ router.get('/started', route('Failed to list your sets', async (req, res) => {
   res.json({ sets });
 }));
 
-router.get('/sets', route('Failed to list your sets', async (req, res) => {
+router.get('/sets', route("Couldn't load your sets", async (req, res) => {
   const game = req.query.game ? String(req.query.game).toLowerCase() : null;
   const rows = await db.all(
     `SELECT cc.game, cc.set_id, cc.language, MAX(cc.set_name) AS set_name, COUNT(DISTINCT cc.number) AS owned
@@ -265,7 +267,7 @@ async function listedWith(card, game) {
 // `printing` when one is named (a variant badge) or in any finish (a card tile),
 // one in no container first, then one no deck holds, then the newest. The pick and
 // the trashing are one transaction, so two quick taps take two different copies.
-router.post('/remove', route({ error: 'Failed to remove the card', code: 'delete_failed' }, async (req, res) => {
+router.post('/remove', route({ error: "Couldn't delete the card", code: 'delete_failed' }, async (req, res) => {
   const body = req.body || {};
   const cardId = typeof body.card_id === 'string' ? body.card_id.trim() : '';
   if (!cardId || cardId.length > 200) return res.status(400).json({ error: 'card_id is required', code: 'invalid' });
@@ -274,7 +276,7 @@ router.post('/remove', route({ error: 'Failed to remove the card', code: 'delete
     return res.status(400).json({ error: `Invalid printing. One of: ${PRINTINGS.join(', ')}`, code: 'invalid' });
   }
   const card = await db.get(`SELECT id, game, language, set_id, set_name, number FROM card_cache WHERE id = ?`, [cardId]);
-  if (!card) return res.status(404).json({ error: 'That card could not be found.', code: 'card_not_found' });
+  if (!card) return res.status(404).json({ error: "Couldn't find that card", code: 'card_not_found' });
   const game = games.isGame(card.game) ? card.game : (games.gameOfId(card.id) || games.LEGACY_GAME);
   const set = { id: card.set_id, name: card.set_name };
   // As GET / reads them: Pokémon by game (the matcher joins the providers'
@@ -297,7 +299,7 @@ router.post('/remove', route({ error: 'Failed to remove the card', code: 'delete
     return { copy, batchId };
   });
   if (!result) {
-    return res.status(404).json({ error: 'You have no copy of this card to remove.', code: 'no_copy', params: { printing } });
+    return res.status(404).json({ error: "You don't have a copy of this card to delete", code: 'no_copy', params: { printing } });
   }
   res.json({
     removed: 1,

@@ -11,7 +11,8 @@
 //             -> publishedOn, isSupplemental
 //   products  tcgcsvApi.priceSet (numberOf, productId), tcgplayerCatalog.start
 //             (numberOf, productId, name, imageUrl), pokemonTcgplayer (rarity,
-//             whether there is an image) -> productId, name, number, rarity,
+//             whether there is an image, card type and stage) -> productId, name,
+//             number, rarity, type and stage on Pokémon,
 //             imageUrl only when absent or non-standard; imageUrl and groupId
 //             on sealed product; and on Riftbound's cards (89) the short
 //             extendedData fields, `ext`, for riftboundTcgplayer (card type,
@@ -78,6 +79,8 @@ const SEALED_ONLY_CATEGORIES = new Set(Object.values(SEALED_ONLY_CATEGORY));
 
 const positive = (v) => (typeof v === 'number' && v > 0 ? v : null);
 
+const POKEMON_CATEGORIES = new Set([3, 85]);
+
 function slimGroup(g) {
   return {
     groupId: g.groupId, name: g.name ?? null, abbreviation: g.abbreviation ?? null,
@@ -96,6 +99,25 @@ const isSealedProduct = (p) => {
   const number = rawNumber(p);
   return number == null || String(number).trim() === '';
 };
+
+const extValue = (p, name) => {
+  const ext = Array.isArray(p.extendedData) ? p.extendedData : [];
+  const f = ext.find(e => e && String(e.name).toLowerCase() === name);
+  return f && f.value != null && String(f.value).trim() ? String(f.value).trim() : null;
+};
+
+// What a Pokémon card is ('Fire', 'Trainer - Item') and its stage, for the cards only
+// TCGplayer has (pokemonTcgplayer.js). The Japanese catalogue gives no card type.
+function pokemonProduct(p) {
+  const out = slimProduct(p);
+  if (out && out.number != null) {
+    const type = extValue(p, 'card type');
+    const stage = extValue(p, 'stage') || (extValue(p, 'hp') ? 'Pokémon' : null);
+    if (type) out.type = type;
+    if (stage) out.stage = stage;
+  }
+  return out;
+}
 
 function slimProduct(p, { sealedOnly = false } = {}) {
   if (isSealedProduct(p)) {
@@ -117,11 +139,7 @@ function slimProduct(p, { sealedOnly = false } = {}) {
   return out;
 }
 
-function rarityOf(p) {
-  const ext = Array.isArray(p.extendedData) ? p.extendedData : [];
-  const f = ext.find(e => e && String(e.name).toLowerCase() === 'rarity');
-  return f && f.value != null && String(f.value).trim() ? String(f.value).trim() : null;
-}
+const rarityOf = (p) => extValue(p, 'rarity');
 
 // TCGplayer's own thumbnail path for a product. A catalogue product whose image
 // is exactly this leaves it out (tcgcsvGameApi rebuilds it from the id), which
@@ -206,6 +224,7 @@ function slimmerFor(path) {
   if (/\/products$/.test(path)) {
     if (CATALOGUE_CATEGORY.has(categoryOf(path))) return catalogueProduct;
     if (categoryOf(path) === RIFTBOUND_CATEGORY) return riftboundProduct;
+    if (POKEMON_CATEGORIES.has(categoryOf(path))) return pokemonProduct;
     const sealedOnly = SEALED_ONLY_CATEGORIES.has(categoryOf(path));
     return (p) => slimProduct(p, { sealedOnly });
   }

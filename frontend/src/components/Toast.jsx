@@ -24,13 +24,13 @@ function Message({ toast, onDismiss }) {
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
     >
-      <span>{toast.message}{toast.kept && <small>{t('waiting.savedHere')}</small>}</span>
+      <span>{toast.message}{toast.kept && <small>{t('offline.goOnShort')}</small>}</span>
       {onAction && (
         <button type="button" className="toast-action-btn" onClick={() => { close(); onAction(); }}>
           {toast.actionLabel || t('toast.undo')}
         </button>
       )}
-      {error && <button type="button" className="toast-close" onClick={close} aria-label={t('common.close')}><X size={18} aria-hidden="true" /></button>}
+      <button type="button" className="toast-close" onClick={close} aria-label={t('common.close')}><X size={18} aria-hidden="true" /></button>
     </div>
   );
 }

@@ -168,7 +168,7 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
     if (one) {
       const row = rowNow(Number(one[1]));
       if (row) return { data: named(row) };
-      return after().done.has(Number(one[1])) || isWaitingId(one[1]) ? { status: 404, data: { error: 'Collection entry not found', code: 'entry_not_found' } } : null;
+      return after().done.has(Number(one[1])) || isWaitingId(one[1]) ? { status: 404, data: { error: "That card isn't in your collection anymore", code: 'entry_not_found' } } : null;
     }
     if (answers.has(url)) return answers.get(url);
     // One page of a container that was read whole.
@@ -280,14 +280,14 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
       if (sending === key && running) await running;
       if (takeBack(key)) return json(200, { restored: 1, taken_back: true });
       const batch = read().batches[key];
-      if (!batch) return json(404, { error: 'This can no longer be undone.', code: 'too_late' });
+      if (!batch) return json(404, { error: "It's too late to undo this", code: 'too_late' });
       return offline() ? null : send(`${start}${encodeURIComponent(batch)}${end}`, options);
     }
     const body = parse(options.body);
     const change = readChange(method, url, body, newId);
     if (!change) {
       if (method === 'POST' && url === '/api/collection/lookup' && (offline() || namesWaitingCopy(url, body))) return recalled(method, url, options.body);
-      return namesWaitingCopy(url, body) ? json(409, { error: 'This copy has not been sent yet.', code: 'not_sent_yet' }) : null;
+      return namesWaitingCopy(url, body) ? json(409, { error: "This card hasn't synced yet. Try again in a minute.", code: 'not_sent_yet' }) : null;
     }
     const key = newKey();
     // Behind the others, so that they reach the server in the order they were made.

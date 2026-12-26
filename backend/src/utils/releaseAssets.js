@@ -44,7 +44,7 @@ async function fetchAsset(name, { timeoutMs = 120000, maxBytes = Infinity } = {}
   });
   if (res.status === 404) throw new AssetMissingError(name);
   if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${name}`);
-  const tooBig = () => new Error(`${name} is larger than the ${maxBytes} bytes expected — refusing it`);
+  const tooBig = () => new Error(`${name} is larger than expected (over ${maxBytes} bytes)`);
   const declared = Number(res.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > maxBytes) {
     try { await res.body?.cancel(); } catch { /* already closed */ }

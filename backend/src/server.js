@@ -104,7 +104,7 @@ function checkScanModels() {
   const outdated = modelAssets.MODELS.filter(modelAssets.isOutdated).map(a => a.name);
   if (outdated.length) {
     console.warn(`STARTUP: ${outdated.join(', ')} is an older release's model — scanning works, but the live card outline is ~4x slower than it needs to be.`);
-    console.warn('STARTUP: update it from People and server → Catalog (Update), or  node scripts/fetch-models.mjs');
+    console.warn('STARTUP: update it from Admin → Scan catalogs (Update), or  node scripts/fetch-models.mjs');
   }
 }
 checkScanModels();
@@ -351,6 +351,13 @@ const scheduler = createScheduler({
       },
     },
     {
+      // Rarity and type for the Pokémon cards known only from a set list, a set at a
+      // time (pokemonDetails.js). With none lacking them it makes no request.
+      name: 'pokemon-details',
+      every: () => 24 * HOUR,
+      run: () => require('./pokemonDetails').fillAll(),
+    },
+    {
       // Bindarr's downloaded scan catalogs (catalogReleases.js): one small manifest
       // request per installed catalog, then only a delta the install lacks. Daily
       // because a check that finds nothing costs one request, and an install that
@@ -523,7 +530,7 @@ function warmScanCatalogs() {
     }
     // There is no second matcher to fall back to, so say what is missing. The
     // models alone identify nothing.
-    if (!warm.length) console.warn('cvScan: no catalogs present — scanning is disabled until one is built (People and server → Catalogs)');
+    if (!warm.length) console.warn('cvScan: no catalogs present — scanning is disabled until one is built (Admin → Scan catalogs)');
   } catch (err) {
     console.warn('cvScan unavailable:', err.message);
   }
@@ -736,7 +743,7 @@ app.use((err, req, res, next) => {
     return res.status(403).json({ error: 'Origin not allowed' });
   }
   if (err && err.type === 'entity.too.large') {
-    return res.status(413).json({ error: 'Upload too large. Try exporting/importing in smaller batches.' });
+    return res.status(413).json({ error: 'That file is too big. Split it up and try again.' });
   }
   // body-parser's other refusals (broken JSON, a body that is a bare string,
   // number or null, an unsupported charset) are the client's mistake and carry a
@@ -746,12 +753,12 @@ app.use((err, req, res, next) => {
   // problem.
   if (err && err.expose && err.status >= 400 && err.status < 500) {
     if (typeof err.type === 'string') {
-      return res.status(err.status).json({ error: err.type === 'entity.parse.failed' ? 'Request body is not valid JSON' : 'Bad request body' });
+      return res.status(err.status).json({ error: err.type === 'entity.parse.failed' ? "The request body isn't valid JSON" : 'Bad request body' });
     }
     return res.status(err.status).json({ error: err.status === 404 ? 'Not found' : 'Bad request' });
   }
   console.error(err);
-  res.status(500).json({ error: 'Internal server error' });
+  res.status(500).json({ error: 'Something went wrong on the server' });
 });
 
 // Start Express Server
@@ -783,7 +790,7 @@ if (metrics.prometheusEnabled) {
       res.send(metrics.toPrometheus(collection));
     } catch (error) {
       console.error('PROMETHEUS METRICS ERROR:', error);
-      res.status(500).type('text/plain').send('Failed to collect metrics\n');
+      res.status(500).type('text/plain').send("Couldn't collect metrics\n");
     }
   });
   prometheusApp.use((req, res) => res.sendStatus(404));

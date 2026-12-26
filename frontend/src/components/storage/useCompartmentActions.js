@@ -21,7 +21,7 @@ export default function useCompartmentActions({
   const handleAddCompartment = async ({ before_id = null, after_id = null, idx = null } = {}) => {
     if (!selectedLoc) return;
     if (selectedLoc.locked) {
-      showToast(t('loc.lockedAdd'));
+      showToast(t('loc.isLocked'));
       return;
     }
     try {
@@ -46,7 +46,7 @@ export default function useCompartmentActions({
     if (!targetLocationId || targetLocationId === activeLocationId) return;
     const compartment = compartments.find(c => c.id === compartmentId);
     if (selectedLoc?.locked || compartment?.locked) {
-      showToast(t('loc.lockedMove'));
+      showToast(t('loc.isLocked'));
       return;
     }
     try {
@@ -54,15 +54,14 @@ export default function useCompartmentActions({
       showToast(t('loc.compartmentMoved'));
       await Promise.all([fetchLocations(), fetchCompartments(activeLocationId)]);
     } catch (err) {
-      if ((err.body?.error || '').toLowerCase().includes('do not match the destination binder rules')) showToast(t('loc.moveRuleMismatch'));
-      else showToast(failureText(t, err, 'loc.errMove'), { error: true });
+      showToast(failureText(t, err, 'loc.errMove'), { error: true });
     }
   };
 
   const handleReorderCompartment = async (compartmentId, { before_id = null, after_id = null } = {}) => {
     const compartment = compartments.find(c => c.id === compartmentId);
     if (!selectedLoc || selectedLoc.locked || compartment?.locked) {
-      showToast(t('loc.lockedMove'));
+      showToast(t('loc.isLocked'));
       return;
     }
     try {
@@ -78,7 +77,7 @@ export default function useCompartmentActions({
   const handleRemoveCompartment = async (compartmentId) => {
     if (!selectedLoc) return;
     if (selectedLoc.locked) {
-      showToast(t('loc.lockedRemove'));
+      showToast(t('loc.isLocked'));
       return;
     }
     try {
@@ -95,13 +94,13 @@ export default function useCompartmentActions({
   // Uses the working /locations/:id/compartments/:comp_id route.
   const handleToggleCompartmentLock = async (compartmentId, locked) => {
     if (selectedLoc?.locked) {
-      showToast(t('loc.lockedRowLocks'));
+      showToast(t('loc.isLocked'));
       return;
     }
     if (!activeLocationId) return;
     try {
       await sendJson(`/api/locations/${activeLocationId}/compartments/${compartmentId}`, 'PUT', { locked });
-      showToast(t(locked ? 'loc.rowLocked' : 'loc.rowUnlocked'));
+      showToast(t(locked ? 'compartment.locked' : 'loc.rowUnlocked'));
       await fetchCompartments(activeLocationId);
     } catch (err) {
       showToast(failureText(t, err, 'loc.errLock'), { error: true });
@@ -110,7 +109,7 @@ export default function useCompartmentActions({
 
   const handleRenameCompartment = async (compartmentId, label) => {
     if (selectedLoc?.locked) {
-      showToast(t('loc.lockedRename'));
+      showToast(t('loc.isLocked'));
       return;
     }
     try {
@@ -123,7 +122,7 @@ export default function useCompartmentActions({
 
   const handleSetCapacity = async (compartmentId, capacity, forceUpdateAll = false) => {
     if (selectedLoc?.locked) {
-      showToast(t('loc.lockedCapacity'));
+      showToast(t('loc.isLocked'));
       return;
     }
     if (compartments.length > 1 && !forceUpdateAll && !capacityUpdatePending) {
@@ -156,7 +155,7 @@ export default function useCompartmentActions({
     try {
       const { data } = await sendJson(`/api/compartments/${rulesComp.id}`, 'PATCH',
         { rule_config: compRuleDraft.length > 0 ? { rules: compRuleDraft } : null });
-      showToast(evictedText(t, data, 'loc.compartmentRulesUpdated', 'loc.compartmentRulesUpdatedEvicted'));
+      showToast(evictedText(t, data, 'common.saved', 'loc.containerUpdatedEvicted'));
       setRulesComp(null);
       await refreshAll();
       notifyChanged();

@@ -1,11 +1,12 @@
 import { memo } from 'react';
 import { Pause, Play } from 'lucide-react';
 import PanelSlider from './PanelSlider';
+import { STEADY_DRIFT } from '../../utils/autoCapture';
 import { useT } from '../../utils/i18n';
 import { useLiveValue } from './useLiveValue';
-import { CROP_PAD, STEADY_DRIFT } from './scanConstants';
+import { CROP_PAD } from './scanConstants';
 
-// The three things on the scanner that change on every detection, each subscribed to its own
+// What changes on the scanner on every detection, each subscribed to its own
 // live value from useScanPipeline. They are the only components a detection tick renders.
 
 // The outline of the card the detector sees, the one a scan works from. No outline: it sees
@@ -40,6 +41,20 @@ export const DetectOutline = memo(function DetectOutline({ store }) {
         vectorEffect="non-scaling-stroke"
       />
     </svg>
+  );
+});
+
+// The timer before the photo: the seconds left, in a ring that runs empty.
+export const Countdown = memo(function Countdown({ store }) {
+  const count = useLiveValue(store);
+  if (!count) return null;
+  return (
+    <div className="scan-count" aria-hidden="true">
+      <svg key={count.from} viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="45" pathLength="1" style={{ animationDuration: `${count.ms}ms` }} />
+      </svg>
+      <b>{count.seconds || ''}</b>
+    </div>
   );
 });
 

@@ -14,7 +14,7 @@ import { DATA_PREFIX, OFFLINE_HEADER } from './swPolicy.js';
 
 let unreachable = false;
 const listeners = new Set();
-let writeBlockedText = 'You are offline. Changes cannot be saved until the connection is back.';
+let writeBlockedText = "You're offline, so this wasn't saved. Try again when you're back online.";
 
 const browserOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 

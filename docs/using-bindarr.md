@@ -2,253 +2,298 @@
 
 - [Getting around](#getting-around)
 - [One game at a time](#one-game-at-a-time)
+- [Home](#home)
 - [Finding a card](#finding-a-card)
 - [Adding cards](#adding-cards)
+- [Custom cards](#custom-cards)
 - [Managing your collection](#managing-your-collection)
 - [Importing and exporting](#importing-and-exporting)
 - [Decks](#decks)
 - [Binders and boxes](#binders-and-boxes)
 - [Sealed product](#sealed-product)
 - [Trades and gifts](#trades-and-gifts)
+- [Settings](#settings)
 - [Friends](#friends)
 - [API access](#api-access)
 
 ## Getting around
 
-**Home**, **Cards**, **Sets**, **Decks**, **Storage**, **Sealed**, **Trades** and **Notes** each have a tab, under the header or at the bottom of a phone, which has room for five. The round button at the top right is your account: the other tabs, the look, sharing, backups, all settings, **People and server** for admins, and **Help**, with the version, updates and bug reports.
+**Home**, **Cards**, **Sets**, **Decks**, **Storage**, **Sealed**, **Trades** and **Notes** each have a tab: under the header on a computer, at the bottom on a phone, where five fit. The round button at the top right is the account menu. It has the rest of the tabs, the settings, **Admin** for admins, and **Help**, which has the version, updates and bug reports.
 
-Turn off the tabs you don't use in Settings, under **Tabs**. They move into the account menu, on all your devices. Home and Cards always stay.
+Turn off tabs you don't use under **Settings → Appearance**. They move to the account menu, on all your devices. Home and Cards always stay.
 
-`/` or Ctrl K goes to the search box, `A` opens **+ Add**, `1` to `8` go to the tabs, and `?` lists every key.
+`/` or Ctrl K goes to the search box, `A` opens **+ Add**, `1` to `8` switch tabs, and `?` shows all shortcuts.
 
 ## One game at a time
 
-Bindarr shows one game at a time. The name at the top of every page is the game you are in, and a press on it switches to another. Your cards, sets, storage, decks, lists, sealed products and trades, Home, the search box and what you add are all of that game. The menu shows how many cards you have of each and what they are worth.
+Bindarr shows one game at a time. The name at the top of the page is the game you're in. Click it to switch. Your cards, sets, storage, decks, lists, sealed products, trades, Home and the search box all follow. The menu shows how many cards you have in each game and their value.
 
-**All games**, in the same menu, looks across them: one search for every game, your whole collection together, and a table on Home with each game's cards and worth. Pages that need one game, like the scanner, ask which one there.
+**All games**, in the same menu, shows everything together, with one search for every game and a table on Home. Pages that need one game, like the scanner, ask which.
+
+Until you choose, Bindarr shows the games you have cards from, or the best-known ones if you have none. Pick yours under **Choose games**. The others are hidden, and their cards, decks and lists are kept. If you only pick one, there's nothing to switch, and the name at the top is Bindarr.
+
+Opening something from another game, like a link to a set, switches to that game and gives you a button to go back. A list or box can hold cards from several games. It shows the ones from the game you're in and how many others there are. **All games** shows them all.
+
+Bindarr opens in the game you used last, on all your devices. Two browser tabs can be in different games.
 
 ## Home
 
-Home says what your cards are worth and what prices did to that over 30 days, a year or all the time you've had them. Cards you bought meanwhile raise the line, not the change. Under **To do** are the cards that aren't put away, offers waiting for your answer, and the cards whose price moved more than 20% this week. Then the cards you added last, the sets you're closest to finishing and your most valuable cards.
+Home shows the value of your collection and how prices changed it over 30 days, a year or all time. Cards you buy raise the line on the chart but don't count as a change.
 
-**More numbers** (`/stats`) has what you paid, what those cards gained, what selling made, and your cards by set, type and rarity. Press a bar to see its cards. A card with no price paid is left out of the gain; **Fill them in** lists those.
+**To do** has your unsorted cards, trade offers waiting for an answer, and cards whose price moved more than 20% this week. Below it are your newest cards, the sets you're closest to finishing and your most valuable cards.
 
-Until you choose, Bindarr shows the games you have cards of, or the best known ones while you have none. **Choose games** picks the games you collect. The others are hidden everywhere, and their cards, decks and lists are kept. With only one game on there is nothing to switch, and the name at the top is Bindarr.
-
-Opening something of another game, such as a set from a link, switches to that game and says so, with a button that goes back. A list or a box can hold cards of several games: it shows those of the game you are in, says how many others there are, and **Everything** shows them all.
-
-Bindarr opens in the game you used last, on all your devices, and two browser tabs can be in two different games.
+**Stats** (`/stats`) shows what you paid, your gain, your profit from sales, and your cards by set, type and rarity. Click a bar to see its cards. Cards with no price paid aren't counted in the gain. **Add prices** lists them.
 
 ## Finding a card
 
-The search box at the top of every page looks through the game you are in, or in **All games** through every one of them. Press `/` to go to it from anywhere. Your own copies come first, with where each one is, then every other card of the game. Magic's cards are listed once each, with their printings beside them.
+The search box searches the game you're in, or every game in **All games**. Your own cards come first, with where each one is, then every other card. Each Magic card is listed once, with its printings next to it.
 
-Type the words in any order:
+Type words in any order:
 
 | Type | Finds |
 | --- | --- |
-| `charizard`, `char ex` | Cards by name; the first letters of each word are enough |
-| `charizard 151`, `bolt m10` | In a set, by name or code |
-| `006`, `006/165`, `151 006` | A collector number |
+| `charizard`, `char ex` | Cards by name. The first letters of each word are enough. |
+| `charizard 151`, `bolt m10` | Cards in a set, by name or code |
+| `006`, `006/165`, `151 006` | A card number |
 | `bolt foil`, `gengar lp`, `mew japanese`, `151 fire`, `double rare 151`, `1999` | A finish, condition, language, type, rarity or year |
 | `under 5`, `over 20` | A price, in your currency |
-| `in kanto binder`, `tag:grail`, `psa 10`, `graded` | A container, a tag, a grade |
-| `mine`, `missing 151`, `wanted`, `for trade`, `duplicates` | What you have, don't have, want, trade, or have twice |
+| `in kanto binder`, `tag:grail`, `psa 10`, `graded` | A binder or box, a tag, a grade |
+| `mine`, `missing 151`, `wanted`, `for trade`, `duplicates` | What you own, are missing, want, have for trade, or have twice |
 | `"mew"` | Only cards with exactly that name |
 
-The box shows how it read the line, and a press on a part takes it out. A word that is also part of a card's name counts as the name, and **Or did you mean** beside it has the other meaning. Search terms (`cond<nm`, `paid>5`, see **Finding cards** below) work here too, and for Magic every Scryfall term does, `order:` and `unique:` included.
+The box shows how it read your search. Click a part to remove it. A word that's also part of a card's name counts as the name, and **Did you mean** offers the other meaning. Keywords like `cond<nm` and `paid>5` work here too (see [Filters](#filters)). For Magic, so does all of Scryfall's syntax, including `order:` and `unique:`.
 
-**+** adds one copy: Near Mint, in the finish the card comes in, or as the line says (`gengar lp reverse`). **Change** in the message that follows opens the copy to edit it. **−** takes one out. Pressing a card opens it.
+**+** adds a Near Mint copy in the card's usual finish, or in the one you typed (`gengar lp reverse`). **Change** in the message that follows edits it. **−** removes one. Click a card to open it.
 
-**See all** opens the results page, with filters by set, rarity and price, three views, and a link of its own to keep. **Save as a view** puts the search beside your cards, on all your devices. **Wanted** there looks through your wishlist.
+**See all** opens the results page, where you can filter by set, rarity and price, switch between three views and copy the link. **Save as view** keeps the search next to your cards on all your devices.
 
-The first search in a game fetches the names of all its cards, which takes a few seconds; the box searches what is already there meanwhile. Without a connection it searches [your own cards](#without-a-connection).
+The first search in a game downloads its card list, which takes a few seconds. You can search the cards already there meanwhile. Offline, the box searches [your own cards](#without-a-connection).
 
 ## Adding cards
 
-**+ Add**, at the top of every page, has every way to add cards: the search box, the camera, a run of numbers from one set, a slab's certificate number, a file or a pasted list, a ready-made Magic deck, and sealed product.
+**+ Add**, at the top of every page, has every way to add cards.
 
-**From the search box.** **+** beside a card adds one, Near Mint and in its usual finish, or in the ones you typed (`charizard lp reverse`). Open the card to choose: it has − and + for each finish the game has, with that finish's price, and the condition, language, container and price paid. Leave the price blank and the copies are recorded at that day's value (see **Value** below). On the page of results, **Select** picks several cards, to add one of each or put them on a list. Everything has Undo.
+**Search.** **+** next to a card adds one, Near Mint and in its usual finish, or as you typed it (`charizard lp reverse`). Open the card for more: − and + for each finish with its price, plus condition, language, where it goes and the price paid. If you leave the price paid empty, Bindarr uses today's price (see [Value](#value)). On the results page, **Select** adds one of each card you pick, or puts them on a list. You can undo all of it.
 
-**Scan with the camera.** Lay one card down at a time: each goes in as soon as it is recognized and joins the list beside the camera, where you can count it up or down, or open it. When Bindarr isn't sure, or two cards look alike, it asks and goes on scanning; answer whenever you like. The same card twice in a row is asked about too, in case it only moved. **Where do they go?** takes them to a container, the ones already scanned included. With **Add by itself** off you confirm each card, with its finish, condition and price, before it goes in. **Type it instead** finds a card the camera can't read. See [Scanning](scanning.md).
+**Scan with camera.** Lay down one card at a time. Each one is added when it's recognized and shows up in the list next to the camera, where you can change how many or open it. If Bindarr isn't sure, or two cards look alike, it asks and keeps scanning, so you can answer later. It also asks when it sees the same card twice in a row, in case the card only moved. **Add to** puts the cards in a binder or box, including the ones already scanned. Turn **Auto-add** off to confirm each card first. **Search by name** finds cards the camera can't read. See [Scanning](scanning.md).
 
-**Type a run of numbers.** Pick a set, then type the numbers printed on the cards and press Enter, one at a time or several with a space between them. Each shows its card while you type it. Condition, finish, language and where the cards go stay as you set them. A letter after the number picks the finish of that one card: `f` foil and `e` etched (Magic), `h` holofoil, `r` reverse holofoil and `p` promo (Pokémon). `123x3` or `3x123` adds three copies; with plain numbers on both sides, the smaller is the count. A finish the game doesn't have is refused. If the number with its letter is itself a card in the set, such as a Magic promo-pack `123p`, that card is added, and where one number is several cards (`3a`, `3b`) you are asked which. **Take out** does the opposite: the copies go to the trash, and each can be put back from the same page. From an open set, **+ Add** starts with that set.
+**Enter card numbers.** Pick a set, type the numbers printed on the cards and press Enter. You can type several with spaces between them. Condition, finish, language and storage stay as you set them.
 
-**A graded slab.** Type the certificate number of a PSA slab, or scan the code on its label where your browser can read codes (Chrome on Android or a Mac). PSA says what is in it, Bindarr finds the card, and you check it, say what you paid and where it goes. If the label fits several printings, you pick yours. That needs a PSA key of your own, which is free: **Settings → API Keys**. A number that was looked up once is remembered. BGS, CGC, SGC and TAG have no such lookup, so there you find the card and pick its grade, and the number is kept with it. A slab counts for what the card is worth ungraded until you give it a value: see [Graded slabs and sold prices](card-data.md#prices).
+- A letter after the number sets the finish of that card: `f` foil and `e` etched (Magic), `h` holofoil, `r` reverse holofoil and `p` promo (Pokémon). Finishes the game doesn't have are refused.
+- `123x3` or `3x123` adds three copies. With plain numbers on both sides, the smaller one is the count.
+- If the number with its letter is a card in the set, like the Magic promo `123p`, that card is added. If a number fits several cards (`3a`, `3b`), you pick one.
+- **Remove** takes copies out. They go to the trash, and you can restore them from the same page.
 
-**A file or a pasted list.** What another app exported, or a list as you'd write it. You see what was found before any of it goes in, and only the lines that aren't clear are asked about. See [Importing and exporting](#importing-and-exporting).
+**+ Add** on a set's page starts with that set.
 
-**A ready-made deck.** For Magic: preconstructed decks, bundles and Secret Lair drops, found by their name or their set's. You see what is in one, what it is worth and how many of its cards you have, then choose whether it goes in as cards, as a deck, or both, and whether it gets a deck box in Storage. Undo takes all of it back.
+**Graded card.** Type the cert number of a PSA slab, or scan the code on its label if your browser can read codes (Chrome on Android or a Mac). Bindarr looks up the card and grade, and you check it before adding. If the label fits several printings, you pick yours. This needs your own PSA key, which is free: **Settings → API keys**. For BGS, CGC, SGC and TAG, search for the card and pick its grade. The cert number is saved with it. Slabs count at the ungraded price until you set a custom value. See [Graded slabs and sold prices](card-data.md#prices).
 
-**Set checklists.** **Sets** starts with the three sets you're closest to finishing, then lists every set of the game; **Only ones I've started** leaves the rest out. Open one: every card of a set has − and + (and every finish does, with **Count every finish** on). + adds a Near Mint copy in the set's language; − sends one copy to the trash, with Undo. Select cards to add one of each, or press **Add all missing** to add every card (or printing) you don't have yet.
+**Import a file or list.** Works with exports from other apps and with plain lists. You see what was found before anything is added. See [Importing and exporting](#importing-and-exporting).
 
-**Lists and the wishlist.** They are at the side of **Cards** (on a phone, press the page's name). For each card, choose this printing or any, the worst condition you'd take, how many you want and the most you'd pay (**Up to**): a price at or under it turns green. **Add cards** searches without leaving the list, **Buy on TCGplayer** takes what is missing there, and the **…** menu copies the list as text. Your price limits are not part of a shared wishlist. **Got it** adds the copies still wanted, in the item's language and minimum condition. A wishlist card you now have enough of leaves the list; Undo puts both back.
+**Precon deck.** Magic precons, bundles and Secret Lair drops, by name or set. You see what's inside, its value and how many of the cards you own, then add it as cards, a deck or both, with a deck box in Storage if you want one. You can undo it all at once.
+
+**Sets.** The three sets you're closest to finishing come first, then every set in the game. **Started** hides the sets you have nothing from. In an open set, **Filter** works as it does in **Cards**, with everything that applies to cards you don't have. Cards you don't have are gray. Turn off **Gray out missing** to see them in color. Every card has − and +, and so does every finish if you turn on **Count every finish**. + adds a Near Mint copy in the set's language. − moves one to the trash. Select cards to add one of each. **Add all missing**, in the set's options, adds everything you don't have yet.
+
+**Lists and the wishlist.** They're at the side of **Cards**. On a phone, tap the page's name. For each card, set this printing or any, the lowest condition you'd accept, how many you want and your max price. The price turns green when it's at or below that. **Add cards** searches without leaving the list, **Buy on TCGplayer** opens the missing cards there, the cart next to a card looks for it on TCGplayer, Cardmarket and eBay (up to your max price), and the options menu copies the list as text. Max prices aren't shown on a shared wishlist.
+
+**Got it** adds the copies you still wanted to your collection, in the language and lowest condition on the list. Cards you have enough of leave the wishlist. Undo reverses both.
 
 ## Custom cards
 
-For cards no catalogue has, such as a discontinued game (Altered) or the 1999 Digimon Digi-Battle and D-Tector cards. Switch **Custom cards** on under **Settings → Games**, then choose **+ Add → A card no list has**: name and set name, plus collector number, rarity, type, language and a picture if you like. A set is just the name you type, and **Sets** shows how much of it you own.
+For cards no database has, such as those from a discontinued game (Altered) or the 1999 Digimon Digi-Battle and D-Tector cards. Turn on **Custom cards** under **Settings → Games**, then choose **+ Add → Custom card**. Enter a name and a set, plus a number, rarity, type, language and picture if you like. A set is just the name you type, and **Sets** shows how much of it you own.
 
-Custom cards go into collections, storage, lists, tags, sharing and trades like any other. They have no prices (you can still record what you paid and your own value) and no decks.
+You can store, list, tag, share and trade custom cards like any others. They have no market price (you can still enter a price paid and a custom value) and can't go in decks.
 
-The camera scanner can recognise custom cards once they have pictures: an admin builds their catalog under **People and server → Catalogs** (Custom cards), from the pictures on this server. Nothing is downloaded. Build it again after adding cards or pictures.
+The camera scanner knows custom cards once they have pictures and an admin has built their catalog under **Admin → Scan catalogs**. Nothing is downloaded. Build it again after adding cards or pictures. A phone without a server can't scan them.
 
-Everyone on the server can find and collect a custom card. Only whoever created it, or an admin, can edit it, change its picture or delete it, and it can't be deleted while anyone still has it in a collection, list or the trash. Pictures can't be uploaded on a phone running without a server.
+Everyone on the server can find and collect a custom card. Only the person who created it or an admin can edit or delete it, and it can't be deleted while someone has it in a collection, a list or the trash. A phone without a server can't add pictures.
 
-A full backup carries the card details (an admin's restore brings them back), but not the pictures: those are files in the server's `card-art` folder, so back up the whole data directory to keep them. Bindarr's own CSV and JSON import custom cards back only where those cards already exist.
+A full backup has the card details, and restoring one as an admin brings them back. It doesn't have the pictures. Those are in the server's `card-art` folder, so back up the whole data directory to keep them. Bindarr's CSV and JSON files only bring custom cards back where those cards still exist.
 
 ## Managing your collection
 
-**One page for all of it.** **Cards** has everything you keep about cards at its side: all of them, the ones not put away, for trade and favorites, then your lists, tags and saved views, and the trash. On a phone, press the page's name to choose. Each has an address of its own to keep.
+The side of **Cards** has all your cards, the unsorted ones, cards for trade and favorites, then your lists, tags and saved views, and the trash. On a phone, tap the page's name. Each has its own address.
 
-Bindarr keeps every physical copy as its own entry, and the collection shows copies of the same card as one stack. Slabs and different languages never share a stack. A stack that mixes finishes or conditions says so on its tile: **+1 FOIL**, or **Mix** for conditions.
+Every physical copy is its own entry. Copies of the same card are shown as one stack. Slabs and different languages never share a stack. If a stack has mixed finishes or conditions, its tile says so: **+1 FOIL**, or **Mix** for conditions.
 
-**A card, opened.** Press a card and it opens beside the page, with the page still there: go on with the next card, or press ← and →. On a phone it comes up from below, and from the search box, Sets or Storage it opens at the side. It lists your copies by finish, condition, language, grade and place:
+### An open card
 
-- **−** puts one copy like it in the trash, **+** adds one more. **Add another kind** adds one that is something else.
-- **Press a line to change it.** The form asks what it is for: **just this one**, some, or all of them. To make one of four copies foil, press the line, leave "just this one", set the finish to Foil, save. Where the copies differ a field says **Mixed**, and each keeps its own unless you change it.
-- **It's graded** in the same form turns a copy into a slab. A PSA number can be looked up for its grade.
-- **Trade** puts one copy or all of them up for trade, or proposes a trade. **Deck** and **List** put the card on one. **More** has selling, the copy's history, the marketplaces and the trash.
+Click a card to open it next to the page. ← and → go to the previous and next card. Your copies are listed by finish, condition, language, grade and where they are:
 
-Under them are its prices and what your copies gained, every printing with how many you have of each, and its details. **Mine is a different printing** corrects a copy filed under the wrong one. The round button on the picture turns the card over, shows it full screen, or takes a photo of yours. A card you have none of can be added or wanted there.
+- **−** moves one copy to the trash and **+** adds one like it. **Add more** adds a different one.
+- **Click a line to edit it.** Choose this copy, some of them or all. To make one of four copies foil, click the line, leave **This one** on, set the finish to Foil and save. A field that says **Mixed** keeps each copy's own value unless you change it.
+- **Graded** in the same form turns a copy into a slab. Bindarr can look up the grade from a PSA cert number.
+- **Trade** marks copies for trade or starts a trade. **Deck** and **List** add the card to one. **More** has selling, the copy's history, marketplaces and delete.
 
-**Editing many cards at once.** Press **Select** (or long-press a card). A tap selects a whole stack; − and + on it select fewer or more. **Select spares** picks the copies past a playset of each card (4 in most games, 3 in Yu-Gi-Oh!, Flesh and Blood, Star Wars: Unlimited and Riftbound). A bar at the bottom says how many are picked and what they are worth, and holds everything you can do with them, the same on Cards, in a container and in the pile not put away:
+Below that are prices, your gain, every printing with how many you own, and details. If a copy was filed as the wrong printing, use **Change printing**. The round button on the picture flips the card, shows it full screen or takes a photo of yours. If you don't own the card, you can add it to your collection or wishlist.
 
-- **Put in…** files them in a container, or takes them out of one.
-- **Add to deck**, **Add to list**, **For trade**, **Sell**, **Export** and **Delete**.
-- **Edit** changes any field on all of them, and only what you fill in: tags, condition, finish, language, what you paid, a note, for trade, favorite. What you paid can be a price each, or one total shared by what each card is worth or evenly. **More to change** has grading, worth, date added, signed/altered/misprint/proxy, and another printing of the same card. It says how many cards will change and which will be skipped, such as a finish a game doesn't have.
-- **From an opened pack…**, when you have opened one: says which pack the cards came from, and shares its cost out among them.
+### Editing many cards at once
 
-**Undo.** Every edit, bulk or single, can be undone from its toast. Undo puts each field back unless that copy has been changed again since. A card's history is under **More**.
+Click **Select**, or long-press a card. A tap selects the whole stack, and − and + select fewer or more. **Select spares** picks the copies beyond a playset (4 in most games, 3 in Yu-Gi-Oh!, Flesh and Blood, Star Wars: Unlimited and Riftbound). The bar at the bottom shows how many are selected, their value and what you can do with them:
 
-**Selling.** **Sell** (under **More** in an opened card, and in the bar when cards are selected) records a sale: the copies leave your collection, and the sale is kept under **Trades → Sales** with an optional buyer, the day, what it fetched, what you had paid and the profit. Give one price for all, which is shared out by what each copy is worth, or a price for each. The day is today unless you pick an earlier one. **Realized Gain** on Home is what your sales fetched less what the copies cost; a copy sold with no price paid counts in full. Undo, or restoring the copies from the trash, takes them back out of the sale.
+- **Move to…** puts them in a binder or box, or in Unsorted.
+- **Add to deck**, **Add to list**, **Mark for trade**, **Sell**, **Export** and **Delete**.
+- **Edit** changes only the fields you fill in: tags, condition, finish, language, price paid, note, for trade and favorite. The price paid can be per card, or one total split evenly or by value. **More fields** has grading, custom value, date added, signed, altered, misprint, proxy and another printing. You see how many cards will change and which are skipped, for example because their game doesn't have that finish.
+- **From a pack…**, once you've opened one, links the cards to it and splits its price across them.
 
-**Tags.** The **+** beside **Tags** at the side of Cards makes a tag, and is where tags are renamed, recoloured and deleted. Pressing a tag shows its cards. Tag cards from an opened card or with **Edit**. A tag can be shared: with sharing on (Settings), it gets a public link listing just those cards.
+You can undo every edit from its message. Copies that changed again since then keep the newer change. A card's history is under **More**.
 
-**Views.** Gallery, list or **table**. In the table you press a cell to change it: finish, condition, container, quantity, price paid, notes. Press a heading to sort. **Columns** chooses what it shows, and **Export these** saves the cards you are looking at. Prices in it are for one copy. Cards remembers its filters, sort and view. With a filter on, **Save as a view** gives it a name and a place at the side; saved views sync between your devices.
+### Selling
 
-**Keys.** On a page of cards the arrows go from card to card, Enter opens one and Space selects it. In your own cards `+` and `−` add or take away a copy, and Delete moves the card to the trash. `?` lists every key.
+**Sell** is under **More** on an open card and in the bar for selected cards. The copies leave your collection, and the sale is saved under **Trades → Sales** with the date, the price, what you paid, your profit and the buyer if you name one. Enter one total, which is split by value, or a price for each card. The date is today unless you pick an earlier one.
 
-**Finding cards.** **Filter** opens one list with everything your cards can be narrowed down by. Type in it: `foil`, `over $20`, the name of a set, a tag or a binder, and Enter takes the first answer. Or open a filter in the list to see its values, with how many of your cards have each. What is on shows as chips above the cards, and pressing a chip takes it off. Sorts include condition, price paid and gain. The same box also takes search terms, in every game:
+**Profit from sales** on Home is what you sold cards for minus what you paid. A copy with no price paid counts in full. Undoing the sale, or restoring the cards from the trash, takes it back out.
 
-| Term | Finds |
+### Tags
+
+**+** next to **Tags**, at the side of Cards, creates, renames, recolors and deletes tags. Click a tag to see its cards. Tag cards from an open card or with **Edit**. If sharing is on, a tag can have its own public link.
+
+### Views
+
+Cards can be shown as pictures, a list or a table. In the table, click a cell to edit it and a heading to sort. **Columns** picks what it shows, and **Export** saves the cards you see. Prices are per copy.
+
+Cards remembers your filters, sort order and view. With a filter on, **Save as view** gives it a name and a place at the side, on all your devices.
+
+### Shortcuts
+
+On a page of cards, the arrow keys move, Enter opens and Space selects. In your own cards, `+` and `−` add or remove a copy, and Delete moves the card to the trash. `?` shows them all.
+
+### Filters
+
+**Filter** opens a list of everything you can filter by. Type in it, for example `foil`, `over $20` or the name of a set, tag or binder, and press Enter. Or open a filter to see its values and how many of your cards have each. Active filters show above your cards. Click one to remove it. You can also sort by condition, price paid and gain.
+
+The box takes these keywords in every game:
+
+| Keyword | Finds |
 | --- | --- |
-| `cond:lp`, `cond>=lp`, `cond<nm` | A condition, or better / worse than one (nm, lp, mp, hp, dmg) |
-| `finish:foil`, `finish:reverse`, `finish:etched` | One finish (normal, foil, reverse, etched, 1st, promo) |
+| `cond:lp`, `cond>=lp`, `cond<nm` | A condition, or better or worse than one (nm, lp, mp, hp, dmg) |
+| `finish:foil`, `finish:reverse`, `finish:etched` | A finish (normal, foil, reverse, etched, 1st, promo) |
 | `is:foil`, `is:trade`, `is:fav`, `is:graded`, `is:proxy`, `is:signed`, `is:unsorted` | Copies marked that way (also altered, misprint, filed, etched, reverse, 1st) |
-| `qty>=4` | Stacks of at least four copies |
-| `paid>5`, `value<1`, `gain>10` | Price paid, value, or value less price paid |
-| `note:signed`, `tag:"trade box"`, `box:binder` | Text in the notes, a tag, or text in the container's name |
-| `added>=2026-01-01`, `added<30d` | Added on or after a date, or within the last 30 days (d, w, m, y) |
+| `qty>=4` | Stacks of at least four |
+| `paid>5`, `value<1`, `gain>10` | Price paid, value, or gain |
+| `note:signed`, `tag:"trade box"`, `box:binder` | Text in the notes, a tag, or text in the name of a binder or box |
+| `added>=2026-01-01`, `added<30d` | Added since a date, or in the last 30 days (d, w, m, y) |
 
-Terms combine (`cond<nm is:trade`), `-` negates one (`-is:graded`), and `or` and parentheses work as on Scryfall. Magic's own Scryfall terms (`t:creature c:g cmc<=3`) still work for Magic cards.
+Combine them with spaces (`cond<nm is:trade`). `-` excludes (`-is:graded`), and `or` and parentheses work as on Scryfall. Scryfall's own keywords (`t:creature c:g cmc<=3`) work for Magic cards.
 
-**Value.** A copy is valued at its finish's market price. By default a played copy is worth a share of the Near Mint price (Lightly Played 85%, Moderately Played 75%, Heavily Played 60%, Damaged 40%), and a proxy is worth nothing. A card added without a price paid is recorded at that day's value, so its gain starts at zero. **Settings → Valuation** turns either off and sets how much each condition takes off the Near Mint price.
+### Value
+
+A copy is worth the market price of its finish. Worn copies count for less: by default Lightly Played is 85% of the Near Mint price, Moderately Played 75%, Heavily Played 60% and Damaged 40%. Proxies count as $0. If you add a card without a price paid, Bindarr uses that day's price, so its gain starts at zero. Change either under **Settings → Prices**.
 
 ### When you delete something
 
-It's gone at once, and the message at the bottom has **Undo** for 12 seconds. After that it's in **Cards → Trash** for 30 days: cards, and also decks, lists, notes, tags, saved views, containers, pages, sealed purchases, people you trade with, notification channels and binder artwork. **Put back** returns it with everything that was in it. Cards go back to their slot, unless you've put them somewhere else since. If another list or container took its name meanwhile, it comes back with a 2 behind it.
+It's deleted right away, and you can undo it for 12 seconds. After that it stays in **Cards → Trash** for 30 days. That goes for cards, decks, lists, notes, tags, saved views, binders, boxes, pages, sealed products, people you trade with, notification channels and binder artwork.
 
-Bindarr asks first only where there's no way back: deleting from the trash, putting a backup back, deleting an account, and making new share links or keys.
+**Restore** brings it back with everything that was in it. Cards go back to their old spot unless it's taken. If the name is in use by then, the restored one gets a 2 after it.
+
+Bindarr only asks first when there's no way back: deleting forever, restoring a backup, deleting an account, and replacing share links or keys.
 
 ### Without a connection
 
-At a show with no signal, or with your server switched off, go on as usual. Bindarr shows the cards, decks and containers this device last loaded, and keeps the changes you make: one more or one fewer of a card you have, moving cards to a container, condition, finish, notes and tags, trade and favorite, deleting copies, the counts in a deck, and the wishlist.
+You can keep working when you have no signal or your server is off. Bindarr shows the cards, decks and storage this device last loaded and saves your changes on it: how many copies you have of a card you own, where cards are, condition, finish, notes, tags, trade and favorite marks, deleted copies, deck quantities and the wishlist.
 
-The bar under the tabs says how many are waiting. Press it to see them and take any of them back. They are sent in the order you made them as soon as your server answers, each exactly once, even if the connection breaks off in the middle. If something can't be done any more, because the card was deleted on another device or the binder is full, it stays on that list with the reason.
+The bar under the tabs shows how many changes are waiting. Click it to see them or undo any. They sync in order when your server is back, each exactly once, even if the connection drops partway. If one can't be made anymore, for example because the binder is full, it stays in the list with the reason.
 
-What has to wait: prices, cards you don't have yet, trades, moving a card by hand within a container, and deleting decks or containers. Bindarr says so and changes nothing.
+You need a connection for prices, cards you don't own yet, trades, moving a card by hand, and deleting decks, binders and boxes.
 
-Waiting changes are kept in that browser or app only. Log out, and they are sent when you log in there again; clear the browser's data, and they are gone. Open the pages you'll want once before you leave. The phone app connected to a server keeps your changes too, but shows your cards only as long as it stays open.
+Waiting changes are only in that browser or app. If you log out, they sync when you log in there again. If you clear the browser's data, they're lost. Open the pages you'll need once before you leave. The phone app, when connected to a server, keeps your changes too, but only shows your cards for as long as it stays open.
 
 ## Importing and exporting
 
-**Importing.** **+ Add → A file or a pasted list** opens a page for it (`/import`). Drop a file there, choose one, or paste the text. It reads:
+### Importing
 
-- a CSV from Moxfield, Archidekt, Deckbox, ManaBox, CardSphere, DeckStats, TappedOut, Dragon Shield, TCGplayer, Dreamborn.ink (Lorcana) or TCG Collector;
-- a ManaBox `.txt` export or other decklist text, or a plain list of names (`1 Sol Ring`, `4 Lightning Bolt (LEA)`), of any game;
-- Bindarr's own CSV or JSON.
+**+ Add → Import a file or list** (`/import`) takes a file or pasted text:
 
-The app a CSV came from is recognised by its header row, and **Change** picks another. TCG Collector files are never recognised, so pick it there. A CSV Bindarr doesn't recognise asks which column is which, and **Choose columns…** remaps any CSV; a name column alone is enough. Semicolon- and tab-separated files work too. A Scryfall ID picks the exact printing. A list that doesn't say which game it is of, as TCGplayer's don't, is read as the game you are in. If hardly any of it is found, the page asks whether it is of another one.
+- a CSV from Moxfield, Archidekt, Deckbox, ManaBox, CardSphere, DeckStats, TappedOut, Dragon Shield, TCGplayer, Dreamborn.ink (Lorcana) or TCG Collector
+- a ManaBox `.txt` export, another decklist, or a plain list of names (`1 Sol Ring`, `4 Lightning Bolt (LEA)`), for any game
+- Bindarr's own CSV or JSON
 
-Nothing goes in until you have seen what was found: how many cards, how many came with an earlier import, and how many lines need a look. Such a line says what is off (spelled differently, no such number, not in that set) and shows the card it could be. **Yes** takes it, **Another** picks a different one or searches, and **Yes to all** takes every card shown. Lines without an answer stay out, and **Save them as a file** keeps them, to correct and bring in again. A Magic card named without its number gets its usual printing; those are listed under a heading of their own, where each can be changed or left out.
+Bindarr recognizes most apps by their column names, and **Change** picks another. TCG Collector files are never recognized, so pick it there. For other CSV files, you choose which column is which. A name is enough, and a Scryfall ID gives the exact printing. Semicolons and tabs work as separators too. If a list doesn't say which game it's for, Bindarr uses the one you're in, and asks if hardly anything is found.
 
-**Where do they go?** puts the cards in one of your containers, or, for a file that names them (ManaBox's binders, Bindarr's own exports), where the file says, and makes the containers you don't have yet. Copies that came with an earlier import are skipped, so the same file can be brought in again when it has grown; untick that to add them once more. **Undo** takes a whole import back, the containers it made included. Copies with no price paid get that day's value (see **Value** above), except from Bindarr's own files, where a blank price stays blank.
+You see what was found before anything is added: how many cards, how many you imported before, and how many lines to check. Each of those shows the problem (different spelling, unknown number, not in that set) and the best match. **Yes** takes it, **Other…** picks another card, and **Yes to all** takes every match shown. Lines you don't answer are skipped, and **Save them to a file** keeps them so you can fix them. Magic cards with no number get their usual printing. They're listed separately, where you can change or skip each one.
 
-**Bindarr's own CSV and JSON** carry everything about a copy: notes, for trade, favorite, grading and cert number, your own value, the signed/altered/misprint/proxy marks, its finish and its tags. They import back the same, creating any tags you don't have.
+**Add to** picks a binder or box. If the file names them (ManaBox binders, Bindarr's own exports), cards can go where the file says, and Bindarr creates the ones you don't have.
 
-**Exporting.** Settings has **Export CSV**, **Export JSON** and **Export full backup**. **Export for another app** writes the import layout of Moxfield, Archidekt, Deckbox or ManaBox (Magic cards only), TCGplayer or Dragon Shield, one line per identical set of copies. In the collection, **Export shown** downloads just the cards on screen.
+Cards you imported before are skipped, so you can import the same file again when it has grown. Untick that to add them again. **Undo** removes the whole import, including any new binders and boxes. Copies with no price paid get that day's price, except from Bindarr's own files, where an empty price stays empty.
 
-**Put a backup back**, on the same Settings screen, restores a full backup made with **Export full backup** (see [Backups](backups.md)).
+Bindarr's CSV and JSON files keep everything about a copy: notes, tags, for trade, favorite, grade and cert number, custom value, finish, and the signed, altered, misprint and proxy marks. Tags you don't have are created.
+
+### Exporting
+
+**Settings → Backup and export** has **Export CSV**, **Export JSON** and **Export full backup**. **Export for another app** makes a file for Moxfield, Archidekt, Deckbox or ManaBox (Magic only), TCGplayer or Dragon Shield, with one line per identical set of copies. **Export** in the Cards table saves just the cards you see.
+
+**Restore a backup**, in the same place, restores a full backup. See [Backups](backups.md).
 
 ## Decks
 
-**Decks** shows each deck with three of its cards, its value and where it stands, from what you own: **Ready to play** (with where it is kept, if it is all in one place), how many cards it is short (**Want them** puts them on your wishlist), **Not finished**, or **Out since** a date, with **It's back**. **Find or sort** searches them and filters by that status.
+**Decks** shows each deck's value and status: **Ready to play**, how many cards are missing, **Unfinished**, **Not legal** or **Taken out**. If all the cards of a ready deck are in one place, it says where. **List missing cards** makes a list of what you need. **Search and sort** also filters by status.
 
-**New deck** asks for a name, the rules and the size, and starts from nothing, a pasted list or a ready-made deck. **Paste a list** reads a plain list or a ManaBox export and says, before the deck is made, how many of its cards you have, which are missing and about what they cost, and can put those on your wishlist.
+**New deck** asks for a name, format and size, and starts empty, from a pasted list or from a precon. When you paste a list or a ManaBox export, you see how many of the cards you own and about what the rest cost before you create the deck.
 
-In a deck, **Find a card** looks through your own cards (turn **Only mine** off to search every card) and **Put in** adds to the board that is open. Decks are checked against the format's rules: size, copy limits, Commander colour identity, and each game's own rules; **Is it ready?** lists what is wrong. A Magic list can keep tokens, which don't count toward the deck. The deck's menu has its name, rules and size, its cover card and label, **Any printing counts**, where its cards are, pasting a list into it, adding the whole deck to your collection, copying it and deleting it.
+In a deck, **Search cards** looks through your own cards. Turn off **Owned** to search every card. **Add** puts the card in the main deck or the sideboard, whichever is open. **Deck check** lists what breaks the format's rules: size, copy limits, Commander color identity and each game's own rules. Tokens in a Magic list don't count toward the size. **Deck options** has the name, format and size, the cover card and label, **Any printing counts**, where the cards are, pasting a list, adding the deck to your collection, duplicating and deleting it.
 
-**Sideboards.** Magic, Yu-Gi-Oh! (its Side Deck), Star Wars: Unlimited and Riftbound decks have a **Sideboard** under the main list, with its own count ("60 + 15"). A card's menu moves one copy between the deck and the sideboard, and new cards go to whichever of the two is open. The sideboard never counts toward the deck's size or its charts, but copy limits count both together. **Is it ready?** warns when a sideboard is over its format's limit: 15 in Magic constructed, 15 in Yu-Gi-Oh!, 10 in Star Wars: Unlimited Premier and Riftbound Constructed. A Commander or Brawl deck's sideboard holds only its companion. Casual formats have no limit, and games without sideboards don't offer one.
+**Sideboards.** Magic, Yu-Gi-Oh! (Side Deck), Star Wars: Unlimited and Riftbound decks have a sideboard with its own count. A card's menu moves a copy between the two. The sideboard doesn't count toward the deck's size or charts, but copy limits cover both. **Deck check** warns when it's too big: 15 in Magic constructed and Yu-Gi-Oh!, 10 in Star Wars: Unlimited Premier and Riftbound Constructed. In Commander and Brawl it can only hold the companion. Casual formats have no limit.
 
-Imported lists keep their sideboard. Bindarr reads `Sideboard`, `//SIDEBOARD`, `[SIDEBOARD]`, `SIDEBOARD:` and `Sideboard (15)` headings, MTGO's `SB: 2 Card` lines, Archidekt's `[Sideboard]` tags, and MTG Arena's `Deck`, `Commander` and `Companion` headings. A blank line alone doesn't start a sideboard, and a Maybeboard is left out of the deck. Exports write the sideboard as its own section after a blank line, the way MTG Arena, Moxfield and MTGO read it back.
+Imported lists keep their sideboard. Bindarr reads `Sideboard`, `//SIDEBOARD`, `[SIDEBOARD]`, `SIDEBOARD:` and `Sideboard (15)` headings, MTGO's `SB: 2 Card` lines, Archidekt's `[Sideboard]` tags, and MTG Arena's `Deck`, `Commander` and `Companion` headings. A blank line alone doesn't start a sideboard, and a Maybeboard is skipped. Exports put the sideboard after a blank line, which MTG Arena, Moxfield and MTGO can read.
 
-**Take it out** lists a deck's cards, its sideboard's included, by the binder or box they are in; tick them off and press **I have it all** to hold those copies for the deck. **It's back** gives the same list to put them away. A copy that another deck holds is flagged with that deck's name. The missing cards and **Add to collection** count the sideboard too.
+**Take out** lists the deck's cards, sideboard included, by binder or box. Check them off and choose **Done** to reserve those copies for the deck. **Put back** shows the same list to return them. If another deck holds a copy, its name is shown.
 
 ## Binders and boxes
 
-**Storage** shows every binder and box: how full it is, what it is worth and how it is kept. Press one to open it. **New binder or box** makes another: what it is, its name and size, how it stays sorted and what goes in it, on one form. A new binder keeps each card in its pocket.
+**Storage** shows every binder and box with how full it is, its value and how it's sorted. **New binder or box** asks for a type, name, size, order and which cards are allowed.
 
-- **Put them away:** cards in no container are counted at the top. **Put them away** goes through them one at a time and shows the page and pocket, or the row and the cards on either side. Press **It's in** once the card is there, **Skip**, or **Put it somewhere else**. **Put all away at once** files the rest without asking, and can be undone. **Look through them** lists them instead.
-- **A binder** opens two pages at a time, or one: **Binder menu** has that, all cards at once, its settings, artwork and lock. In a binder that keeps a pocket for each number of a set, an empty pocket says which card it waits for.
-- **A box** shows every row as a strip, colored by type, with its sets marked. Press a set, or drag along a row, and its cards are below, side by side. **Box menu** has **Flip through**, to go through them as you would in the box.
-
-- **One game or several:** a new container takes only cards of the game you're in. **Let other games in**, when you create it or later in **Settings**, in its menu, opens it to all of them; cards of the other games are faint in it then, and each keeps its place.
-- **Pockets or sorting:** a binder either keeps each card in its pocket or sorts automatically. Keeping pockets (what new binders do): a new card takes the next empty pocket, and nothing already filed moves. Sorting: cards stay in the order you choose, so a new card can move others to another pocket. Choose when you create the binder, or later in **Settings**, in its menu; binders made before this choice stay as they were.
-- **Arrange by hand:** in a binder that keeps pockets, press **Arrange**, then drag cards that aren't put away into pockets, between pockets (an occupied pocket swaps), or back out. On a phone, tap the card, then the pocket.
-- **Into this one:** **Not put away**, on an open container, lists those cards beside it. **Put them away** there files the ones that fit into this container, one at a time or all at once, and remembers which you chose.
-- **Pages and rows:** the menu button on a binder page or box row holds what you can do to it: add pages beside it, rename it, choose which cards go in it, change its size, lock it, move or remove it. A small lock marks a locked page.
-- **Import a box from ManaBox:** **Import from ManaBox** turns a ManaBox `.txt` export into a box, filing the cards you have that aren't put away.
-- **Binder artwork:** open a page and choose **Artwork** to lay your own picture across its pockets. **Print** produces the inserts at real size, with cut marks. Print at 100% with *Fit to page* off, and check the 50 mm test line.
-
-Deleted cards stay in the **Trash**, at the side of Cards, for 30 days, and restoring one puts it back in its old pocket.
+- **Unsorted cards** are counted at the top. **Put away** goes through them one at a time and shows the page and pocket, or the row and the cards on either side. Choose **Done** when the card is there, **Skip**, or **Choose another spot**. **Put all away** places the rest at once, and you can undo it. **View** lists them.
+- **A binder** shows one or two pages at a time. **Binder options** has that, all cards at once, settings, artwork and lock. If a binder has a pocket for each number of a set, empty pockets show which card goes there.
+- **A box** shows each row as a strip, colored by type, with its sets marked. Click a set or drag along a row to see its cards below. **Box options** has **Flip through**, for browsing the box as you would in real life.
+- **Allowed games.** A new binder or box only holds cards from the game you're in. **Allow other games**, when you create it or later in its settings, lets in the rest. Cards from other games look faded and keep their spot.
+- **Order.** A binder is either arranged by hand or sorted. By hand, which is the default, a new card takes the next empty pocket and nothing else moves. Sorted, a new card can shift others to another pocket. You can change this later in the binder's settings.
+- **Arrange**, in a binder you arrange by hand, lets you drag unsorted cards into pockets, between pockets (a full pocket swaps) and back out. On a phone, tap the card, then the pocket.
+- **Unsorted**, in an open binder or box, lists those cards next to it. **Put away** there places the ones that fit in this binder or box, one at a time or all at once.
+- **Pages and rows** have their own menu: add pages before or after, rename, allowed cards, size, lock, move and remove. A small lock marks a locked page.
+- **Import from ManaBox** turns a ManaBox `.txt` export into a box and fills it with your unsorted cards.
+- **Artwork**, on an open page, lays your own picture across the pockets. **Print** makes the inserts at real size with cut marks. Print at 100% with *Fit to page* off, and check the 50 mm test line.
 
 ## Sealed product
 
-**Sealed** tracks purchases unit by unit, so opening one box doesn't mark its twin as opened. The list shows each purchase with what is still sealed, what you paid, what one is worth now and the difference. **Filter** searches and narrows it, and switches between the table and pictures; **Select** (or a long press) shares several at once. A purchase has a page of its own.
+**Sealed** tracks every unit you buy, so opening one box doesn't mark the other as opened. The list shows how many are still sealed, what you paid, the value of one and the difference. **Filter** searches it and switches between table and pictures. **Select** changes several at once.
 
-- **Open one:** a product with a list of contents adds its cards. Anything else opens the scanner, and the cards you add there are recorded as out of that box, with its price shared over them. **Stop**, or leaving the scanner, ends that. **Link cards** does the same for cards you already have, by value or evenly.
-- **Sell one** records a sale of a sealed unit under **Trades**.
-- **What's in one** lists the cards always in a product and the products inside it. The list is shared across the server, and only its creator or an admin can edit it.
-- **Came out of** says a purchase was inside an opened unit of another, whose price is then shared with it.
-- **Sharing:** with **Anyone here can open one**, the first person to open a unit claims it and gets its contents.
-- **Value:** market value is tracked separately from what you paid, and only unopened units count toward it. Catalog-linked products can refresh their value from TCGplayer data.
-- **Currency:** what you paid and a value you typed are shown in your chosen currency (**Settings**) as they are, never converted. A value refreshed from TCGplayer is in US dollars and is converted at the day's rate; without a rate it stays in dollars, and the total lists the two amounts instead of adding them.
+- **Open one** adds the cards if the product has a list of contents. Otherwise it opens the scanner, and the cards you scan are linked to that box, with its price split across them, until you choose **Stop** or leave the scanner. **Add cards you pulled** does the same for cards you already have, splitting the price evenly or by value.
+- **Sell one** records a sale under **Trades**.
+- **What's inside** lists the cards and products that always come in it. Everyone on the server shares that list. Only its creator or an admin can edit it.
+- **Came from** links a pack to the box it was in, and splits the box's price across its packs.
+- **Anyone here can open one** lets other people on the server open a unit. Whoever opens it keeps the cards.
+- **Value** is separate from what you paid, and only sealed units count. Products from the catalog can update it from TCGplayer.
+- **Currency.** What you paid and values you enter are in your own currency and never converted. TCGplayer prices are in US dollars and converted at the day's rate. Without a rate, the total shows both amounts.
 
-Magic and Lorcana sealed prices are off by default: turn them on under **People and server → Instance Settings**.
+Prices for sealed Magic and Lorcana products are off by default. An admin can turn them on under **Admin → Server settings**.
 
 ## Trades and gifts
 
-**Trades** opens with what waits for your answer and what waits for theirs. Each offer says what they want, what for, and how far ahead or behind you would be by today's prices, and **Look** opens it with both sides in full: accept it, change it and send it back, or decline. An offer of yours can be taken back until it is answered. Prices are the ones you see everywhere else in Bindarr. When a card has none, the page says so instead of calling the trade fair.
+**Trades** starts with offers waiting for you and offers waiting for them. Each shows what they want, what you'd get and the difference at today's prices. **View** opens it with both sides, where you can accept, counter or decline. You can cancel your own offer until it's answered. If a card has no price, the page says so and leaves it out of the total.
 
-**New trade** is one form for all of it. Choose who with, then a swap, a gift or a sale, then the cards. Somebody on your Bindarr gets it as an offer, and nothing moves until they say yes (each member turns trade offers on under **Settings**). For somebody who isn't on Bindarr it is written down as done: what you give leaves your collection and what you get joins it. A trade with a member that has already happened can be written down too, and they confirm it.
+**New trade** is one form for trades, gifts and sales. Choose who it's with, then the cards.
 
-Beside the offers is **your trade binder**, the cards you marked for trade, and **People**, everyone you trade with. Press a name to start a trade with them. **Finished** keeps the trades that are over, and **Sales** what you sold (see [Selling](#managing-your-collection)).
+- With someone on your server, it's sent as an offer, and nothing changes until they accept. You both need **Trade with other users** on in Settings.
+- With someone who isn't on Bindarr, it's recorded as done, and your collection updates right away.
+- If you already traded with someone on your server, you can record that too, and they confirm it.
 
-A trade can hold cards of several games: the pickers show those of the game you're in, and **Everything** shows the rest. They show how many items match. They draw only the ones on screen, so your browser's own page search finds only those: use the search box above the list.
+Next to the offers are your cards for trade and **People**, everyone you trade with. **Finished** has past trades and **Sales** what you sold (see [Selling](#selling)).
+
+A trade can have cards from several games. You see the ones from the game you're in, and **All games** shows the rest. To find a card in a long list, use the search box above it. Your browser's own search only finds what's on screen.
 
 ## Settings
 
-**Look** comes first. Every game has a look of its own, and Bindarr changes to it with the game you're in: **Match the game**. Any game can have another game's look, or a plain one. **Keep it plain** is light, dark or like your device, with a touch of the game's color, and **One look for all** is one of the thirteen, whichever game you're in. All games is always plain, unless you chose one look for all. The look follows your account. The size of the text, **Less movement** and the language are below it, and belong to the device.
+**Appearance.** With **Match the game**, each game has its own theme, and Bindarr changes to it when you switch. You can give a game another one. **Plain** is light, dark or automatic, with a touch of the game's color. **One theme for all games** uses the same one everywhere. The theme follows your account. Text size, **Reduce motion** and language are per device.
 
-**Games** and **Prices** (the currency, and how cards are valued) come next. The list of sections beside the page, or the **Sections** button on a phone, jumps to the rest, and each has its own address, for example `/settings#backup`.
+**Games** and **Prices** come next: the games you collect, your currency and how cards are valued. The list next to the page, or **Sections** on a phone, jumps to the others. Each section has its own address, like `/settings#backup`.
 
 ## Friends
 
-The **Feed** tab shows what your friends add to their collections, and shows them what you add. On a server with several accounts it's on for everybody, and each of them can turn it off; otherwise it's off until you turn it on. Once it's on, Bindarr opens on it. People on the same server can add each other straight away. Friends can be on this server, on a Bindarr of their own, or on a phone. Press your own name there to add a profile picture. **Feed** in **Settings → Look** turns all of it off. See [Friends](friends.md).
+The **Feed** tab shows the cards your friends add, and shows them yours. On a server with several accounts it's on for everyone, and each person can turn it off. Otherwise it's off until you turn it on. Friends can be on your server, on their own Bindarr or on a phone. Turn it off under **Settings → Appearance**. See [Friends](friends.md).
 
 ## API access
 
-Create a key under **Settings → API Keys** and send it as a bearer token:
+Create a key under **Settings → API keys** and send it as a bearer token:
 
 ```bash
 curl -H "Authorization: Bearer <key>" http://localhost:3001/api/stats/networth
@@ -261,4 +306,4 @@ curl -H "Authorization: Bearer <key>" http://localhost:3001/api/stats/networth
   "currencies": ["USD"], "asOf": "2026-08-17T17:55:40.898Z" }
 ```
 
-Keys are read-only: anything but `GET` is refused, and so is every admin endpoint. `?game=pokemon` narrows the figures. `realizedGain`, `proceeds` and `soldCount` report what sold copies fetched. `/api/stats` returns the whole dashboard (its `summary.realized` holds the same) and `/api/collection` every card. More than one entry in `currencies` means the total adds prices quoted in different currencies. Revoking a key takes effect immediately.
+Keys are read-only. Anything but `GET` is refused, and so are admin endpoints. `?game=pokemon` limits the numbers to one game. `realizedGain`, `proceeds` and `soldCount` cover the copies you sold. `/api/stats` returns everything on Home and Stats (sales are in `summary.realized`), and `/api/collection` returns every card. More than one entry in `currencies` means the total adds up prices in different currencies. A revoked key stops working right away.

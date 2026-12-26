@@ -119,19 +119,19 @@ async function getEffectiveSettings() {
 
 // What the closing of pokemontcg.io means for the person asking: their own cards
 // that still carry its numbers. Any logged-in user; local reads only.
-router.get('/pokemontcg-notice', route('Failed to retrieve the notice', async (req, res) => {
+router.get('/pokemontcg-notice', route("Couldn't load the notice", async (req, res) => {
   if (!pokemonProvider.pokemontcgClosed()) return res.json({ closed: false, cards: 0, unpriced: 0 });
   const { ids, unpriced } = await require('../pokemonMigration').legacyCards(req.user.id);
   res.json({ closed: true, cards: ids.size, unpriced });
 }));
 
 // Any logged-in user can read effective settings (needed to render share links)
-router.get('/', route('Failed to retrieve settings', async (req, res) => {
+router.get('/', route("Couldn't load the settings", async (req, res) => {
   res.json(await getEffectiveSettings());
 }));
 
 // Only admins can override settings
-router.put('/', requireAdmin, route('Failed to update settings', async (req, res) => {
+router.put('/', requireAdmin, route("Couldn't save the settings", async (req, res) => {
   const {
     public_base_url,
     pokemon_provider,
@@ -166,23 +166,23 @@ router.put('/', requireAdmin, route('Failed to update settings', async (req, res
     }
     provider = pokemon_provider;
     if (provider === 'pokemontcg' && pokemonProvider.pokemontcgClosed()) {
-      return res.status(400).json({ error: `pokemontcg.io closed on ${pokemonProvider.POKEMONTCG_SUNSET}. Choose TCGdex.` });
+      return res.status(400).json({ error: `pokemontcg.io closed on ${pokemonProvider.POKEMONTCG_SUNSET}. Pick TCGdex.` });
     }
     if (provider === 'pokemontcgapi' && !require('../pokemontcgapi').hasKey()) {
-      return res.status(400).json({ error: 'Set POKEMONTCGAPI_KEY on the server before selecting this provider.' });
+      return res.status(400).json({ error: 'Set POKEMONTCGAPI_KEY on the server first' });
     }
   }
   if (sealed_tcg_extra_enabled !== undefined && typeof sealed_tcg_extra_enabled !== 'boolean') {
-    return res.status(400).json({ error: 'Magic/Lorcana sealed tracking must be true or false.' });
+    return res.status(400).json({ error: 'Magic/Lorcana sealed tracking must be true or false' });
   }
   if (friends_members !== undefined && typeof friends_members !== 'boolean') {
-    return res.status(400).json({ error: 'Whether members find each other must be true or false.' });
+    return res.status(400).json({ error: 'Whether members find each other must be true or false' });
   }
   // The wizard's step, by name (see the column in db/migrations.js). Only checked
   // for shape: the step names are the wizard's, and one it no longer has simply
   // reopens it at the start.
   if (setup_step !== undefined && (typeof setup_step !== 'string' || !/^[a-z]{0,32}$/.test(setup_step))) {
-    return res.status(400).json({ error: 'Setup step must be a step name.' });
+    return res.status(400).json({ error: 'Setup step must be a step name' });
   }
   let refreshDays;
   if (price_refresh_days !== undefined) {
@@ -191,7 +191,7 @@ router.put('/', requireAdmin, route('Failed to update settings', async (req, res
     // being broken and not like a setting being wrong.
     refreshDays = Number(price_refresh_days);
     if (!Number.isInteger(refreshDays) || refreshDays < 0 || refreshDays > 30) {
-      return res.status(400).json({ error: 'Price refresh interval must be a whole number of days from 0 (off) to 30.' });
+      return res.status(400).json({ error: 'Enter 0 to 30 days (0 is off)' });
     }
   }
   let baseUrl;
@@ -201,7 +201,7 @@ router.put('/', requireAdmin, route('Failed to update settings', async (req, res
     }
     const trimmed = public_base_url.trim();
     if (trimmed && !/^https?:\/\//i.test(trimmed)) {
-      return res.status(400).json({ error: 'Public base URL must start with http:// or https://' });
+      return res.status(400).json({ error: 'The public URL has to start with http:// or https://' });
     }
     baseUrl = trimmed.replace(/\/+$/, '');
   }

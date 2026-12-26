@@ -52,7 +52,7 @@ export default function AddFinder({ title, game: only, label, Icon, has, onAdd, 
         <Search size={18} className="finder-glass" aria-hidden="true" />
         <input className="finder-input" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} data-autofocus value={line} onChange={(e) => type(e.target.value)} placeholder={t('finder.placeholder')} aria-label={t('finder.placeholder')} />
         {busy && <span className="spinner finder-spinner" />}
-        {line && <button type="button" className="finder-tool" onClick={() => type('')} aria-label={t('finder.clear')}><X size={18} aria-hidden="true" /></button>}
+        {line && <button type="button" className="finder-tool" onClick={() => type('')} aria-label={t('common.clearSearch')}><X size={18} aria-hidden="true" /></button>}
       </form>
       {name && <button type="button" className="finder-link" onClick={() => setName(null)}><ArrowLeft size={16} aria-hidden="true" /> {name}</button>}
       {error && <p className="finder-note">{apiErrorText(t, error.body, 'finder.noAnswer')}</p>}

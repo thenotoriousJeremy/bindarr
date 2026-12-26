@@ -80,7 +80,7 @@ export function useOneSet({ game, set, lang, active, trigger, onUpdate, showToas
           const { data: body } = await sendJson('/api/collection', 'POST', { ...newCopy(), card_id: card.id, quantity: 1, printing, location_id: null });
           if (say) showToast(t('sets.addedOne', { name: displayName(card) }), undoToast(addedUndo(body.ids), { showToast, t, onDone: reread }));
         } catch (err) {
-          showToast(apiErrorText(t, err.body, 'search.errAddCard'), { error: true });
+          showToast(apiErrorText(t, err.body, 'apiError.addFailed'), { error: true });
         }
       });
     },

@@ -11,7 +11,7 @@
 'use strict';
 
 function unavailable() {
-  throw new Error('This feature needs a Bindarr server; it is not available when Bindarr runs on the device.');
+  throw new Error('This needs a Bindarr server');
 }
 
 const stub = new Proxy(unavailable, {

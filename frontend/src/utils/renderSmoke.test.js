@@ -88,7 +88,7 @@ test('a tab turned off is in the account menu instead of the bar, and nothing ge
     const { default: App } = await load('/src/App.jsx');
     const html = render(App);
     assert.deepEqual(namesOf(html, /class="nav-tab[ "][^>]*aria-label="([^"]+)"/g), ['Home', 'Cards', 'Sets', 'Decks', 'Storage', 'Trades', 'Feed']);
-    assert.match(html.split('class="nav-tabs"')[0], /<button[^>]*class="account-button"[^>]*aria-label="Your account, settings and more"[^>]*aria-haspopup="menu"/);
+    assert.match(html.split('class="nav-tabs"')[0], /<button[^>]*class="account-button"[^>]*aria-label="Account menu"[^>]*aria-haspopup="menu"/);
   } finally {
     signOut();
   }
@@ -100,10 +100,10 @@ test('the account menu: the tabs without a place, the settings, and the server f
     render(AccountEntries, { user: USER, tabs: ['sealed', 'notes'], on: {}, entry: () => ({ role: 'menuitem' }), close: noop, ...props }),
     /class="account-row-name">([^<]+)</g
   );
-  const settings = ['Look', 'Sharing', 'Backup and export', 'All settings'];
-  assert.deepEqual(rows({ admin: true }), ['Sealed', 'Notes', ...settings, 'People and server', 'Keyboard shortcuts', 'What&#x27;s new', 'Help', 'Log out']);
+  const settings = ['Appearance', 'Sharing', 'Backup and export', 'All settings'];
+  assert.deepEqual(rows({ admin: true }), ['Sealed', 'Notes', ...settings, 'Admin', 'Keyboard shortcuts', 'What&#x27;s new', 'Help', 'Log out']);
   assert.deepEqual(rows({ admin: false, tabs: [] }), [...settings, 'Keyboard shortcuts', 'What&#x27;s new', 'Help', 'Log out']);
-  assert.deepEqual(rows({ deviceMode: true, tabs: [] }), ['Look', 'Backup and export', 'All settings', 'Keyboard shortcuts', 'What&#x27;s new', 'Help'], 'a phone on its own has nobody to share with or to log out');
+  assert.deepEqual(rows({ deviceMode: true, tabs: [] }), ['Appearance', 'Backup and export', 'All settings', 'Keyboard shortcuts', 'What&#x27;s new', 'Help'], 'a phone on its own has nobody to share with or to log out');
 });
 
 test("what's new, and where the things are that moved", async () => {
@@ -112,7 +112,7 @@ test("what's new, and where the things are that moved", async () => {
   const mine = moved({ admin: false });
   assert.deepEqual(mine.slice(0, 2), [['Dashboard', 'Home'], ['Collection', 'Cards']]);
   assert.ok(!mine.some(([was]) => was === 'Admin'), 'the server is its admin\'s');
-  assert.deepEqual(moved({ admin: true }).at(-1), ['Admin', 'People and server']);
+  assert.deepEqual(moved({ admin: true }).at(-1), ['Trainer Settings', 'Account menu → Settings']);
 });
 
 test('the search box and + Add are in the header of every page', async () => {
@@ -175,9 +175,9 @@ test('the list of games to show: each with its colors and whether it is on', asy
 test('cards of several games in one place: how many are of others, and the switch', async () => {
   const { default: MixedBar } = await load('/src/components/MixedBar.jsx');
   const bar = (counts) => render(MixedBar, { game: 'pokemon', counts, everything: false, onChange: noop });
-  assert.match(plain(bar({ pokemon: 143, mtg: 9, lorcana: 3 })), /143 Pokémon cards\. 12 from other games are in here too: 9 Magic, 3 Lorcana\. Pokémon Everything/);
-  assert.match(plain(bar({ mtg: 1 })), /0 Pokémon cards\. 1 from another game is in here too: 1 Magic\./);
-  assert.match(bar({ mtg: 1 }), /aria-pressed="true">Pokémon<.*aria-pressed="false">Everything</);
+  assert.match(plain(bar({ pokemon: 143, mtg: 9, lorcana: 3 })), /143 Pokémon cards · 9 Magic · 3 Lorcana Pokémon All games/);
+  assert.match(plain(bar({ mtg: 1 })), /0 Pokémon cards · 1 Magic/);
+  assert.match(bar({ mtg: 1 }), /aria-pressed="true">Pokémon<.*aria-pressed="false">All games</);
   assert.equal(bar({ pokemon: 3 }), '');
 });
 
@@ -199,6 +199,12 @@ test('the shared Toast component never renders an object', async () => {
   assert.match(render(Toast, { toast: { error: 'From a server body' } }), /From a server body/);
   assert.match(render(Toast, { toast: { message: 'Did not save', error: true } }), /toast-error.*Did not save.*toast-close/, 'what did not work can be closed');
   assert.doesNotMatch(render(Toast, { toast: null }), TOAST_PILL);
+});
+
+test('every toast can be closed', async () => {
+  const { default: Toast } = await load('/src/components/Toast.jsx');
+  assert.match(render(Toast, { toast: 'Saved' }), /Saved.*toast-close/);
+  assert.match(render(Toast, { toast: { message: 'Removed', onAction: noop } }), /Removed.*toast-action-btn.*toast-close/, 'next to its own button');
 });
 
 // Every view App lazy-loads, with the props App gives it.
@@ -260,17 +266,17 @@ const plain = (html) => html.replace(/<\/?b>/g, '').replace(/<[^>]*>/g, ' ').rep
 
 test('the search panel: the user\'s own copies with their place, then every card', async () => {
   const html = await drawPanel(FOUND);
-  assert.match(plain(html), /You have 2 .*Gengar .*Kanto binder, page 3, slot 7.*All cards 41 See all 41 .*Fossil/);
+  assert.match(plain(html), /Your cards 2 .*Gengar .*Kanto binder, page 3, pocket 7.*All cards 41 See all 41 .*Fossil/);
   assert.match(html, /class="finder-want"/, 'a heart on the one wanted');
   assert.equal(html.match(/role="row"/g).length, 2);
 });
 
 test('the search panel says what it waits for, corrected, could not read or did not find', async () => {
   const loading = plain(await drawPanel({ ...FOUND, list: { state: 'loading' } }));
-  assert.match(loading, /Getting the Pokémon card list.*All cards so far 41/);
-  assert.match(plain(await drawPanel({ ...FOUND, fix: { from: 'gegnar', to: 'gengar' } })), /gegnar.*gengar/);
+  assert.match(loading, /Loading the Pokémon card list.*All cards \(still loading\) 41/);
+  assert.match(plain(await drawPanel({ ...FOUND, fix: { from: 'gegnar', to: 'gengar' } })), /gengar.*gegnar/);
   const bad = plain(await drawPanel({ ...FOUND, q: 'gengar foo:1', bad: [{ text: 'foo:1', at: [1], code: 'unknownKeyword', params: { keyword: 'foo' } }] }));
-  assert.match(bad, /foo:1.*"foo" is not something to filter by\. The rest is still applied/);
+  assert.match(bad, /foo:1.*"foo" isn't a filter, so it was ignored/);
   assert.match(plain(await drawPanel(NOTHING)), /zzzz.*Scan/);
   assert.match(plain(await drawPanel(NOTHING, { offline: true })), /offline/i);
   assert.match(plain(await drawPanel(null, { error: new Error('x') })), /Try again/);
@@ -282,7 +288,7 @@ test('the search panel for Magic: names, and the printings of the one chosen', a
   const printings = { name: 'Lightning Bolt', rows: [bolt], total: 59, asking: false };
   const text = plain(await drawPanel(magic, { game: 'mtg', printings, beside: true }));
   assert.match(text, /Lightning Bolt 59 printings .*Boltwing Marauder/);
-  assert.match(text, /Masters 25 .*All 59 printings/);
+  assert.match(text, /Masters 25 .*See all 59 printings/);
   const phone = plain(await drawPanel(magic, { game: 'mtg', printings, phone: true }));
   assert.doesNotMatch(phone, /Boltwing Marauder/, 'on a phone the printings take the place of the names');
 });
@@ -292,14 +298,14 @@ test('the search panel in All games: a section for each game, a name\'s printing
   const magic = { ...NOTHING, game: 'mtg', q: 'gengar', cards: undefined, names: { total: 1, rows: [{ name: 'Gengar Bolt', picture: null, printings: 2, have: 0 }] } };
   const answer = across('gengar', [FOUND, magic, { ...NOTHING, game: 'lorcana', q: 'gengar', list: { state: 'loading' } }]);
   const text = plain(await drawPanel(answer, { game: '' }));
-  assert.match(text, /Getting the Disney Lorcana card list.*Pokémon 41 See all 41 .*Kanto binder.*Magic: The Gathering 1 .*Gengar Bolt 2 printings/);
-  assert.doesNotMatch(text, /You have|All cards|Disney Lorcana 0/);
+  assert.match(text, /Loading the Disney Lorcana card list.*Pokémon 41 See all 41 .*Kanto binder.*Magic: The Gathering 1 .*Gengar Bolt 2 printings/);
+  assert.doesNotMatch(text, /Your cards|All cards|Disney Lorcana 0/);
   const bolt = { id: 'printing|a', kind: 'printing', card: { ...GENGAR, id: 'mtg-a', game: 'mtg', set_name: 'Masters 25' }, have: 0, entries: [], want: false, of: { game: 'mtg', words: [], chips: [] } };
   const chosen = await drawPanel(answer, { game: '', printings: { name: 'Gengar Bolt', of: magic, rows: [bolt], total: 1, asking: false } });
   assert.match(plain(chosen), /Masters 25/);
   assert.doesNotMatch(plain(chosen), /Kanto binder/);
-  assert.match(chosen, /aria-label="Back to the names"/);
-  assert.match(plain(await drawPanel(across('zzzz', [NOTHING]), { game: '' })), /No card in any of your games matches “zzzz”/);
+  assert.match(chosen, /aria-label="Back to results"/);
+  assert.match(plain(await drawPanel(across('zzzz', [NOTHING]), { game: '' })), /No cards found for "zzzz" in any game/);
 });
 
 // The Friends page (components/friends/), drawn from the demo's made-up friends: what the
@@ -316,8 +322,8 @@ test('Friends says what is shared before it is turned on', async () => {
   const { default: Intro } = await load('/src/components/friends/FriendsIntro.jsx');
   const html = render(Intro, { data: { mode: 'on', address: null, profile: null, known: 0 }, user: USER, onTurnOn: noop });
   assert.match(html, /value="ash"/);
-  assert.match(html, /never sent/);
-  assert.match(html, /Turn on Friends/);
+  assert.match(html, /stay private/);
+  assert.match(html, /Turn on the feed/);
   assert.doesNotMatch(html, /friend-notice/);
   const back = render(Intro, { data: { mode: 'local', address: null, profile: { enabled: false, name: 'Ash' }, known: 3 }, user: USER, withCode: true, onTurnOn: noop });
   assert.match(back, /value="Ash"/);
@@ -329,10 +335,10 @@ test('Friends draws posts: small pictures, Wishlist matches, and who reacted to 
   const { posts } = await friendsDemo('/feed');
   const [many, , shared, mine, one] = posts.map(post => render(Post, { post, self: 'demo', on: { open: noop, visit: noop, trade: noop } }));
   assert.match(many, /<button[^>]*class="friend-name"[^>]*>Robin<\/button> added 8 cards/, 'a name opens its owner');
-  assert.match(shared, />Robin<\/button> is showing <strong>Favourites<\/strong>/);
-  assert.match(shared, /Finally laid out my favourites/);
-  assert.match(many, /On your Wishlist: Blastoise ex/);
-  assert.match(many, /See all 8 cards/);
+  assert.match(shared, />Robin<\/button> shared <strong>Favorites<\/strong>/);
+  assert.match(shared, /Finally laid out my favorites/);
+  assert.match(many, /On your wishlist: Blastoise ex/);
+  assert.match(many, /View all 8 cards/);
   assert.equal(many.match(/<img/g).length, 6, 'only the best few');
   assert.match(mine, /You added 5 cards/);
   assert.match(mine, /Robin, Sam/);
@@ -356,10 +362,10 @@ test('Friends says over the feed who reacted since last time, a few posts at fir
   assert.match(html, /aria-label="Wow">[^<]*<\/span> (<!-- -->)?Kim<\/li>/);
   assert.doesNotMatch(html, /Robin/, 'only what is new');
   assert.match(html, /<button[^>]*>You added 5 cards<\/button>/);
-  assert.doesNotMatch(html, /Load more/);
+  assert.doesNotMatch(html, /Show more/);
   const many = render(NewReactions, { posts: [1, 2, 3, 4].map(id => ({ ...reacted[0], id })), onOpen: noop });
   assert.equal(many.match(/Kim/g).length, 3);
-  assert.match(many, /Load more/);
+  assert.match(many, /Show more/);
 });
 
 test('Friends asks before posting what is over the limit, and says when the rest goes', async () => {
@@ -371,20 +377,20 @@ test('Friends asks before posting what is over the limit, and says when the rest
     { id: 8, state: 'held', at: Date.now(), kind: 'added', count: 1, distinct: 1, cards: cards.slice(2, 3) },
   ];
   const html = render(Feed, { ...FRIENDS_ON, data: { ...data, waiting }, who: '', onWho: noop });
-  assert.match(html, /It posts by itself around/);
+  assert.match(html, /It goes out around/);
   assert.match(html, /Post now/);
-  assert.match(html, /not posted unless you say so/);
+  assert.match(html, /Over your price limit\. Post it anyway\?/);
   assert.match(html, /Post it/);
   assert.match(html, /<option value="1">Robin<\/option>/);
   const alone = render(Feed, { ...FRIENDS_ON, data: { ...data, friends: [] }, who: 'mine', onWho: noop });
   assert.doesNotMatch(alone, /<select/, 'nobody to choose between yet');
-  assert.match(alone, /Share a container/, 'it waits for whoever becomes a friend');
-  assert.match(alone, /Fill your feed/);
-  assert.match(alone, /Jeremy, who makes Bindarr/);
+  assert.match(alone, /Share a binder or box/, 'it waits for whoever becomes a friend');
+  assert.match(alone, /Your feed is empty/);
+  assert.match(alone, /Jeremy, Bindarr(&#x27;|')s developer/);
   assert.match(alone, /Jeremy won(&#x27;|')t see yours/, 'said before the button is pressed');
   const following = render(Feed, { ...FRIENDS_ON, data: { ...data, friends: [], follow: { name: 'Jeremy', following: 7 } }, who: '', onWho: noop });
   assert.match(following, /<option value="7">Jeremy<\/option>/);
-  assert.doesNotMatch(following, /who makes Bindarr/, 'nothing to offer any more');
+  assert.doesNotMatch(following, /Bindarr(&#x27;|')s developer/, 'nothing to offer any more');
   const offered = { ...data, friends: [], follow: { ...data.follow, offered: true } };
   assert.doesNotMatch(render(Feed, { ...FRIENDS_ON, data: offered, who: '', onWho: noop }), /Jeremy/, 'offered once');
   assert.doesNotMatch(render(Feed, { ...FRIENDS_ON, data: { ...data, friends: [], follow: null }, who: '', onWho: noop }), /Jeremy/, 'turned off on this server');
@@ -406,8 +412,8 @@ test('Friends lists who asks, who cannot be reached and who is blocked', async (
   assert.match(html, /cards\.robin\.example/);
   assert.match(html, /On this server/);
   assert.match(html, /Accept<\/button>/);
-  assert.match(html, /friend-problem">Not answering/);
-  assert.match(html, /2 friend codes you made/);
+  assert.match(html, /friend-problem">Can(&#x27;|')t reach their Bindarr/);
+  assert.match(html, /2 unused friend codes/);
   assert.doesNotMatch(html, /Jeremy/, 'nobody to follow is offered here');
   assert.match(html.slice(html.indexOf('>Out<')), /^>Out<[^U]*out\.example<\/span><\/div>.*Unblock/, 'nothing about contact with somebody blocked');
 });
@@ -430,11 +436,11 @@ test('a friend\'s page, their containers and cards, and choosing cards for a tra
   assert.match(binder, /Page 1/);
   const page = render(FriendPage, { friend: robin, start: { friend: 1 }, active: true, feed: { ...FRIENDS_ON, data: await friendsDemo() }, onClose: noop, onTrade: noop, showToast: noop });
   assert.match(page, /<h2>Robin<\/h2>/);
-  assert.match(page, /Ask for a trade/);
+  assert.match(page, /Offer a trade/);
   const state = (shown) => render(ShelfState, { friend: robin, shown, refetch: noop, showToast: noop });
-  assert.match(state({ waiting: true, callable: true, problem: null }), /Asking (<!-- -->)?Robin/);
-  assert.match(state({ waiting: true, callable: false, problem: null }), /cannot call Robin/);
-  assert.match(state({ waiting: true, callable: true, problem: 'unreachable' }), /not answering[^]*Try again/);
+  assert.match(state({ waiting: true, callable: true, problem: null }), /Loading from Robin(&#x27;|')s Bindarr/);
+  assert.match(state({ waiting: true, callable: false, problem: null }), /the next time Robin(&#x27;|')s Bindarr connects/);
+  assert.match(state({ waiting: true, callable: true, problem: 'unreachable' }), /Can(&#x27;|')t reach Robin[^]*Try again/);
 });
 
 test('Friends draws trades by whose turn it is, and the dialogs to ask and to share', async () => {
@@ -448,12 +454,12 @@ test('Friends draws trades by whose turn it is, and the dialogs to ask and to sh
   const [asked] = trades;
   const friend = { id: asked.friend, name: asked.name };
   const html = render(TradeDialog, { friend, want: asked.want, give: [], onSent: noop, onClose: noop, showToast: noop });
-  assert.match(html, /Ask Sam for a trade/);
+  assert.match(html, /Trade with Sam/);
   assert.equal(html.match(/<li>/g).length, asked.want.length);
-  assert.match(render(TradeDialog, { friend, want: asked.want, insteadOf: 10, onSent: noop, onClose: noop, showToast: noop }), /Offer Sam something else/);
+  assert.match(render(TradeDialog, { friend, want: asked.want, insteadOf: 10, onSent: noop, onClose: noop, showToast: noop }), /Counter Sam(&#x27;|')s offer/);
   const share = render(ShareDialog, { location: { id: 3, name: 'Dragons' }, onClose: noop, showToast: noop });
   assert.match(share, /Share Dragons/);
-  assert.match(share, /Post it/);
+  assert.match(share, />Share</);
 });
 
 test('one\'s own page has the posts, and the picture to choose', async () => {
@@ -461,8 +467,8 @@ test('one\'s own page has the posts, and the picture to choose', async () => {
   const { default: PictureButtons } = await load('/src/components/friends/PictureButtons.jsx');
   const html = render(ProfilePage, { name: 'Ash', who: 'mine', active: true, feed: { ...FRIENDS_ON, data: await friendsDemo() }, onClose: noop, showToast: noop });
   assert.match(html, /friend-avatar is-large[^>]*>A<\/span><h2>Ash<\/h2>/);
-  assert.doesNotMatch(html, /<select|Share a container/);
-  assert.match(render(PictureButtons, { picture: null, act: noop, showToast: noop }), /Add a picture/);
+  assert.doesNotMatch(html, /<select|Share a binder or box/);
+  assert.match(render(PictureButtons, { picture: null, act: noop, showToast: noop }), /Add picture/);
   assert.match(render(PictureButtons, { picture: 'abc', act: noop, showToast: noop }), /Change picture.*Remove/);
 });
 
@@ -476,7 +482,7 @@ test('Friends settings: what is asked about first, and the address friends call'
   assert.match(html, /Delete all my posts/);
   assert.match(html, /value="100"/);
   assert.match(html, /https:\/\/demo\.example/);
-  const warning = /can only call an address that starts with https/;
+  const warning = /phone app can(&#x27;|')t connect unless this starts with https/;
   assert.doesNotMatch(html, warning);
   assert.match(render(FriendSettings, { data: { ...data, address: 'http://demo.example' }, onSave: noop, showToast: noop }), warning);
   assert.match(html, /Hold posts for friends/);
@@ -489,7 +495,7 @@ test('a friend code from a link is filled in, with whose it is, and used only on
   const props = { onAdded: noop, onClose: noop, onMade: noop, showToast: noop };
   const data = await friendsDemo();
   const html = render(AddFriendDialog, { ...props, data, code: friendCode });
-  assert.match(html, /From Misty, at localhost:4310/);
+  assert.match(html, /From Misty at localhost:4310/);
   assert.doesNotMatch(html, /<button type="submit"[^>]*disabled/);
   assert.match(render(AddFriendDialog, { ...props, data, code: null }), /<button type="submit"[^>]*disabled/);
   assert.doesNotMatch(render(AddFriendDialog, { ...props, data: { ...data, mode: 'local' }, code: null }), /textarea/);
@@ -501,7 +507,7 @@ test('the login screen says what to do with a friend link, and nothing about who
   globalThis.location.hash = friendCode;
   try {
     const html = render(FriendLinkNotice);
-    assert.match(html, /Somebody sent you a friend code/);
+    assert.match(html, /Someone sent you a friend code/);
     assert.doesNotMatch(html, /Misty/, 'anybody can write a name into a code');
   } finally {
     globalThis.location.hash = '';

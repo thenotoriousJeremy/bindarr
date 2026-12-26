@@ -160,18 +160,18 @@ const inInbox = (userId, id) => db.get(
   [userId, id]
 );
 
-const gone = () => new Refused('That post is no longer there.', 404, 'friend_post_gone');
+const gone = () => new Refused('That post was deleted', 404, 'friend_post_gone');
 
 // One reaction each, replaced by the next, taken back with null. It is stored on the
 // post for somebody on this server, and is one of this account's changes for a friend
 // elsewhere, who reads it with the rest.
 async function react(userId, id, reaction) {
-  if (reaction !== null && !REACTIONS.includes(reaction)) throw new Refused('That is not a reaction.');
+  if (reaction !== null && !REACTIONS.includes(reaction)) throw new Refused("That's not a reaction");
   const post = await db.withTransaction(async () => {
     const found = await inInbox(userId, id);
     if (!found || found.status !== 'friends') throw gone();
     const profile = await profileOf(userId);
-    if (!profile || !profile.enabled) throw new Refused('Turn on Friends first.', 409, 'friends_off');
+    if (!profile || !profile.enabled) throw new Refused('Turn on Friends first', 409, 'friends_off');
     const elsewhere = found.local_user_id === null;
     // News to its author, unless they muted this account. On another server that is for the
     // author's side to say, when it arrives (friends/messages.js).

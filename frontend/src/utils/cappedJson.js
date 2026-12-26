@@ -10,7 +10,7 @@
 
 export class TooLargeError extends Error {
   constructor(what, maxBytes) {
-    super(`${what} is larger than the ${maxBytes} bytes expected — refusing it`);
+    super(`${what} is too big (over ${maxBytes} bytes)`);
     this.name = 'TooLargeError';
     this.code = 'TOO_LARGE';
   }

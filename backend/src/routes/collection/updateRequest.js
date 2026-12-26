@@ -26,7 +26,7 @@ function checkDescription({ condition, printing, language, list_type }, entry) {
   // A finish the card's game has, when it changes: a copy already stored with
   // another one (an older install's data) can still be saved as it is.
   if (printing !== undefined && printing !== entry.printing && !printingAllowed(entry.game, printing)) {
-    throw new Refusal(400, `${printing} is not a finish ${entry.game} cards come in.`, 'printing_not_in_game', { printing, game: entry.game });
+    throw new Refusal(400, `${entry.game} cards don't come in ${printing}`, 'printing_not_in_game', { printing, game: entry.game });
   }
   if (language !== undefined && language !== entry.language && !languages.LANGUAGES.some(l => l.name === language)) {
     throw new Refusal(400, 'Invalid language', 'invalid_language');
@@ -70,7 +70,7 @@ function readValues(body) {
   if (sealed_unit_id !== undefined) {
     values.sealed_unit_id = sealed_unit_id === null || sealed_unit_id === '' ? null : Number(sealed_unit_id);
     if (values.sealed_unit_id != null && (!Number.isInteger(values.sealed_unit_id) || values.sealed_unit_id < 1)) {
-      throw new Refusal(404, 'Sealed unit not found');
+      throw new Refusal(404, "Couldn't find that sealed product");
     }
   }
   return values;

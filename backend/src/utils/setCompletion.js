@@ -44,6 +44,20 @@ function compareNumbers(a, b) {
   return numberKey(a).localeCompare(numberKey(b), undefined, { numeric: true });
 }
 
+// What a card is, for the filters of the set's page: lists as lists, and only what is known.
+const LISTS = ['types', 'subtypes', 'color_identity', 'keywords'];
+const FACTS = ['supertype', 'cmc', 'type_line', 'oracle_text', 'mana_cost', 'power', 'toughness', 'loyalty'];
+function factsOf(card) {
+  const out = {};
+  for (const key of FACTS) if (card[key] != null && card[key] !== '') out[key] = card[key];
+  for (const key of LISTS) {
+    let list = card[key];
+    if (typeof list === 'string') { try { list = JSON.parse(list); } catch { list = null; } }
+    if (Array.isArray(list) && list.length) out[key] = list;
+  }
+  return out;
+}
+
 const known = (p) => (Number(p) > 0 ? Number(p) : null);
 
 // The finishes a card is known to come in, for games where the finish is part of
@@ -247,6 +261,7 @@ function buildCompletion({ game, set, cards, owned, wanted = [] }) {
       entry_ids: own.ids,
       wishlisted: wantedSlots.has(slots.ofCard(card)),
       variants,
+      ...factsOf(card),
       ...briefFields({ ...card, game }),
     };
   }).sort((a, b) => compareNumbers(a.number, b.number));

@@ -51,6 +51,29 @@ export const REARM_SIG_STABLE = 0.08;
 // shadow, glare as the sleeve tilts) returns to the old picture and resets it.
 export const REARM_CHANGED_FRAMES = 3;
 
+// How far the corners may move from one look to the next for the card to count as lying
+// still, in normalised units, and how far apart the looks were when that was tuned.
+export const STEADY_DRIFT = 0.012;
+const LOOK_MS = 60;
+// The most looks a single one stands for, however long the gap before it. What the card may
+// have moved in it (0.072) stays below what makes it another card (REARM_DRIFT).
+const MOST_LOOKS = 6;
+
+// What a look `sinceMs` after the last one counts for, in looks LOOK_MS apart.
+//
+// Lying still is a speed, kept up for a time, and neither is a number of looks. Counted one
+// by one, a phone that looks 4 times a second instead of 16 needed a hand 4 times as still
+// for 4 times as long: a card held in a hand was asked to "hold still" for good. A detector
+// faster than that goes on counting its looks.
+export const looksIn = (sinceMs) => Math.min(Math.max(sinceMs / LOOK_MS, 1), MOST_LOOKS);
+
+// Next count of looks in a row that found the card lying still. `drift` is how far its
+// corners moved (cardDetector.meanCornerDrift) since the look `sinceMs` before this one.
+export function nextSteady(count, { drift, sinceMs }) {
+  const looks = looksIn(sinceMs);
+  return drift / looks < STEADY_DRIFT ? count + looks : 0;
+}
+
 // WORST corner movement between two quads, in normalised units — deliberately not
 // the mean that cardDetector.meanCornerDrift returns. One corner slipping off the
 // card is a different card even when the other three sit still, and the mean
@@ -113,6 +136,24 @@ export function shouldCapture({
   if (now - reading.at > staleMs) return false;      // detection loop has stalled
   return reading.steady >= minSteady && reading.fill >= minFill;
 }
+
+// How long the card may be out of sight, or too small, without the timer starting over: a
+// single look that misses it is no reason to.
+export const COUNT_GRACE_MS = 500;
+
+// The timer before the photo: the next state of the count, null while nothing is counted.
+// `status` is autoStatusKey's, `ms` how long the timer is, 0 for none. It starts once a card
+// lies still. A hand that shakes meanwhile does not start it over, for then a card held in
+// one would never be done; the photo still waits for the card to lie still (shouldCapture).
+export function nextCount(count, { status, now, ms }) {
+  if (!ms || !['ready', 'hold', 'closer', 'nocard'].includes(status)) return null;
+  if (!count || count.ms !== ms) return status === 'ready' ? { from: now, ms, seenAt: now } : null;
+  if (status === 'ready' || status === 'hold') return { ...count, seenAt: now };
+  return now - count.seenAt > COUNT_GRACE_MS ? null : count;
+}
+
+// What is left of it, in ms.
+export const countLeft = (count, now) => Math.max(0, count.from + count.ms - now);
 
 // What auto-scan is waiting for, as a label key + severity. Derived from the same
 // inputs as shouldCapture so the badge can never claim "Ready" while the trigger

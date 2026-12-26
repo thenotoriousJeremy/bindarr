@@ -33,7 +33,7 @@ test('a declared length over the cap is refused before the body is read', async 
   const { res, counter } = streamed(json({ big: 'x'.repeat(5000) }), { headers: { 'content-length': '5012' } });
   await assert.rejects(readCappedJson(res, 1024, 'catalogs.json'), (err) => {
     assert.ok(err instanceof TooLargeError);
-    assert.match(err.message, /catalogs\.json is larger than the 1024 bytes/);
+    assert.match(err.message, /catalogs\.json is too big \(over 1024 bytes\)/);
     return true;
   });
   assert.strictEqual(counter.pulled, 0, 'nothing was read');

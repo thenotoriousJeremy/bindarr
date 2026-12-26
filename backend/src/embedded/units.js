@@ -25,7 +25,8 @@
 //
 // No unit waits on the network while holding it. A background unit lets go for
 // its downloads (away(): index.js sends every axios request a background unit
-// makes through it) and, between two transactions, for any request queued behind
+// makes through it), for its place in a provider's line and the pauses there
+// (utils/providerClient) and, between two transactions, for any request queued behind
 // it (yield()). A request is the exception it cannot be: the route makes
 // its provider calls in the middle of its turn, which on a phone with one user
 // means the next request waits for that answer, at most a provider timeout.
@@ -40,6 +41,7 @@ function abortError() {
 // unit: any object, compared by identity; { name, background } by convention.
 function createUnitLock() {
   let holder = null;
+  let current = null;   // whose code ran last: the holder, once it has carried on
   const queue = [];   // { unit, grant, cancelled }
 
   function grantNext() {
@@ -76,7 +78,7 @@ function createUnitLock() {
       }
       queue.push(entry);
       grantNext();
-    });
+    }).then(() => { if (!unit.finished) current = unit; });
   }
 
   function release(unit) {
@@ -122,13 +124,18 @@ function createUnitLock() {
     }
   }
 
+  // Whose code is asking: the unit that carried on last, not whoever holds the turn. A
+  // unit that starts two downloads in one breath lets the turn go with the first, and the
+  // unit granted it has not started yet: the second download is still the first unit's.
+  const running = () => (current && !current.finished ? current : null);
+
   function regain(unit) {
     if (holder === unit || unit.finished) return Promise.resolve();
     if (!unit.regaining) unit.regaining = acquire(unit).finally(() => { unit.regaining = null; });
     return unit.regaining;
   }
 
-  return { acquire, release, run, yieldTurn, away, waiting, holder: () => holder };
+  return { acquire, release, run, yieldTurn, away, waiting, running, holder: () => holder };
 }
 
 module.exports = { createUnitLock, abortError };

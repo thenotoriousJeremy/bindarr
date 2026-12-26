@@ -33,8 +33,8 @@ const rawImage = express.raw({
 function parseImage(req, res, next) {
   rawImage(req, res, (err) => {
     if (!err) return next();
-    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'That image is over 12 MB.' });
-    return res.status(400).json({ error: 'Could not read that upload.' });
+    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'That picture is over 12 MB' });
+    return res.status(400).json({ error: "Couldn't read that file" });
   });
 }
 
@@ -52,24 +52,24 @@ function finiteIn(value, min, max) {
 function parseLayer(body) {
   const b = body || {};
   const artworkId = posInt(b.artwork_id);
-  if (!artworkId) return { error: 'Choose an image first.' };
+  if (!artworkId) return { error: 'Pick a picture first' };
   const x = finiteIn(b.x_mm, -5000, 5000);
   const y = finiteIn(b.y_mm, -5000, 5000);
   const width = finiteIn(b.width_mm, 5, 5000);
   const rotationRaw = Number(b.rotation_deg ?? 0);
   if (x == null || y == null || width == null || !Number.isFinite(rotationRaw)) {
-    return { error: 'The artwork position or size is out of range.' };
+    return { error: "The artwork's position or size is out of range" };
   }
   const rotation = ((rotationRaw % 360) + 360) % 360;
   const pocketW = finiteIn(b.pocket_w_mm ?? 63, 20, 200);
   const pocketH = finiteIn(b.pocket_h_mm ?? 88, 20, 200);
   const gap = finiteIn(b.gap_mm ?? 0, 0, 30);
   if (pocketW == null || pocketH == null || gap == null) {
-    return { error: 'Pocket size must be 20 to 200 mm, and spacing 0 to 30 mm.' };
+    return { error: 'Pockets can be 20 to 200 mm, with 0 to 30 mm between them' };
   }
   const spread = b.spread ? 1 : 0;
   if (!Array.isArray(b.mask) || b.mask.length > MAX_GRID * MAX_GRID * 2) {
-    return { error: 'Choose the pockets that show the artwork.' };
+    return { error: 'Pick the pockets for the artwork' };
   }
   const seen = new Set();
   const mask = [];
@@ -78,7 +78,7 @@ function parseLayer(body) {
     const row = Number(entry && entry.row);
     const col = Number(entry && entry.col);
     if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || col < 0 || row >= MAX_GRID || col >= MAX_GRID) {
-      return { error: 'A pocket on the artwork is out of range.' };
+      return { error: "One of those pockets isn't on the page" };
     }
     if (side === 'right' && !spread) continue; // no right page without a spread
     const key = `${side}:${row}:${col}`;
@@ -99,14 +99,14 @@ function ownedCompartment(compartmentId, userId) {
   );
 }
 
-const TOO_MANY_ARTWORKS = 'You have too many artwork images stored. Remove some from your binders first.';
+const TOO_MANY_ARTWORKS = "You've reached the artwork limit. Delete some from your binders first.";
 const artworkCount = async (userId) =>
   (await db.get(`SELECT COUNT(*) AS n FROM binder_artwork WHERE user_id = ?`, [userId])).n;
 
 // The quota, checked before the upload is even read: decoding and re-encoding it
 // is the expensive part, and it used to be done in full for an upload the quota
 // then refused. Stale unreferenced uploads are swept first, so they do not count.
-const withinQuota = route('Could not store that image.', async (req, res, next) => {
+const withinQuota = route("Couldn't save that picture", async (req, res, next) => {
   const userId = req.user.id;
   const stale = await db.all(
     `SELECT a.id FROM binder_artwork a
@@ -119,7 +119,7 @@ const withinQuota = route('Could not store that image.', async (req, res, next) 
   next();
 });
 
-router.post('/binder-art', artUploadLimiter, withinQuota, parseImage, route('Could not store that image.', async (req, res) => {
+router.post('/binder-art', artUploadLimiter, withinQuota, parseImage, route("Couldn't save that picture", async (req, res) => {
   const userId = req.user.id;
   const prepared = await store.prepare(req.body);
 
@@ -141,36 +141,36 @@ router.post('/binder-art', artUploadLimiter, withinQuota, parseImage, route('Cou
   });
 }));
 
-router.get('/binder-art/:id/image', route('Could not read that image.', async (req, res) => {
+router.get('/binder-art/:id/image', route("Couldn't read that picture", async (req, res) => {
   const id = posInt(req.params.id);
-  if (!id) return res.status(404).json({ error: 'Artwork not found' });
+  if (!id) return res.status(404).json({ error: "Couldn't find that artwork" });
   const row = await db.get(`SELECT id, mime FROM binder_artwork WHERE id = ? AND user_id = ?`, [id, req.user.id]);
   const file = row && store.resolve(req.user.id, row.id);
-  if (!file) return res.status(404).json({ error: 'Artwork not found' });
+  if (!file) return res.status(404).json({ error: "Couldn't find that artwork" });
   res.set('Content-Type', row.mime);
   res.set('Cache-Control', 'private, max-age=3600');
   sendFileAt(res, file);
 }));
 
-router.get('/locations/:id/binder-art', route('Could not read the artwork on this binder.', async (req, res) => {
+router.get('/locations/:id/binder-art', route("Couldn't load this binder's artwork", async (req, res) => {
   const id = posInt(req.params.id);
-  if (!id) return res.status(404).json({ error: 'Container not found' });
+  if (!id) return res.status(404).json({ error: "Couldn't find that binder or box" });
   const location = await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-  if (!location) return res.status(404).json({ error: 'Container not found' });
+  if (!location) return res.status(404).json({ error: "Couldn't find that binder or box" });
   res.json({ layers: await store.layersForLocation(location.id, req.user.id) });
 }));
 
-router.put('/compartments/:id/binder-art', route('Could not save that artwork.', async (req, res) => {
+router.put('/compartments/:id/binder-art', route("Couldn't save the artwork", async (req, res) => {
   const userId = req.user.id;
   const compartmentId = posInt(req.params.id);
-  if (!compartmentId) return res.status(404).json({ error: 'Page not found' });
+  if (!compartmentId) return res.status(404).json({ error: "Couldn't find that page" });
   const parsed = parseLayer(req.body);
   if (parsed.error) return res.status(400).json({ error: parsed.error });
   const l = parsed.layer;
   const compartment = await ownedCompartment(compartmentId, userId);
-  if (!compartment) return res.status(404).json({ error: 'Page not found' });
+  if (!compartment) return res.status(404).json({ error: "Couldn't find that page" });
   const artwork = await db.get(`SELECT id FROM binder_artwork WHERE id = ? AND user_id = ?`, [l.artworkId, userId]);
-  if (!artwork) return res.status(400).json({ error: 'Artwork not found' });
+  if (!artwork) return res.status(400).json({ error: "Couldn't find that artwork" });
 
   const previous = await db.get(`SELECT artwork_id FROM binder_art_layers WHERE compartment_id = ?`, [compartmentId]);
   await db.run(
@@ -190,10 +190,10 @@ router.put('/compartments/:id/binder-art', route('Could not save that artwork.',
   res.json({ layer: layers.find(row => row.compartment_id === compartmentId) || null });
 }));
 
-router.delete('/compartments/:id/binder-art', route('Could not remove that artwork.', async (req, res) => {
+router.delete('/compartments/:id/binder-art', route("Couldn't delete the artwork", async (req, res) => {
   const userId = req.user.id;
   const compartmentId = posInt(req.params.id);
-  if (!compartmentId) return res.status(404).json({ error: 'Page not found' });
+  if (!compartmentId) return res.status(404).json({ error: "Couldn't find that page" });
   const layer = await db.get(
     `SELECT id FROM binder_art_layers WHERE compartment_id = ? AND user_id = ?`,
     [compartmentId, userId]

@@ -5,7 +5,7 @@ import PanelSlider from './PanelSlider';
 import SetFilter from './SetFilter';
 import { AutoTuningPanel } from './LiveOverlays';
 import { SCAN_MATCH_MIN_INLIERS, SCAN_MATCH_MIN_SCORE } from './scanConstants';
-import { displayName, getLanguagesForGame, langName } from '../../utils/languages';
+import { displayName, getLanguagesForGame, langInText, langLabel, langName } from '../../utils/languages';
 import { useT } from '../../utils/i18n';
 
 function Switch({ label, hint, on, onChange }) {
@@ -30,7 +30,7 @@ function LastScan({ scan }) {
       <img src={picture} alt={t('scan.hashedCrop')} />
       <div>
         <b>{sets ? t('scan.debugScoped', { sets }) : t('scan.debugGlobal')}</b>
-        <small>{t(verified ? 'scan.debugTopMatchesInliers' : 'scan.debugTopMatchesSimilarity')}</small>
+        <small>{t('scan.debugTopMatchesInliers')}</small>
         {!candidates.length && <span>{t('scan.noCandidates')}</span>}
         {candidates.slice(0, 3).map((c, i) => {
           const good = verified ? c.inliers >= SCAN_MATCH_MIN_INLIERS : c.score >= SCAN_MATCH_MIN_SCORE;
@@ -50,7 +50,7 @@ function LastScan({ scan }) {
 // `settings` is useScanSettings's, `camera` useCameraStream's, `stats` what the detector
 // measures (null while it is paused), `lastScan` what LastScan shows.
 export default function CameraPanel({ game, settings, camera, stats, lastScan, onClose }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const closeRef = useRef(null);
   useEffect(() => { closeRef.current?.focus({ preventScroll: true }); }, []);
   const [setsOpen, setSetsOpen] = useState(false);
@@ -71,7 +71,7 @@ export default function CameraPanel({ game, settings, camera, stats, lastScan, o
           {/* A phone's lenses are cameras of their own, and the browser may open the wrong one. */}
           {videoInputs.length > 1 && (
             <label className="add-field">
-              <span>{t('scan.use')}</span>
+              <span>{t('scan.camera')}</span>
               <select className="select-control" value={activeCameraId} onChange={(e) => switchCamera(e.target.value)}>
                 {!videoInputs.some(d => d.deviceId === activeCameraId) && <option value={activeCameraId} />}
                 {videoInputs.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{cameraLabel(d, i)}</option>)}
@@ -99,9 +99,9 @@ export default function CameraPanel({ game, settings, camera, stats, lastScan, o
       <div className="scan-group">
         <div className="scan-two">
           <div className="add-field">
-            <span id="scan-sets">{t('scan.onlySets')}</span>
+            <span id="scan-sets">{t('nav.sets')}</span>
             <button type="button" className="select-control" aria-labelledby="scan-sets scan-sets-now" aria-expanded={setsOpen} onClick={() => setSetsOpen(open => !open)}>
-              <span id="scan-sets-now">{scanSetCodes.length ? t('scan.nSets', { count: selectedSetCount || scanSetCodes.length }) : t('scan.anySet')}</span>
+              <span id="scan-sets-now">{scanSetCodes.length ? t('scan.nSets', { count: selectedSetCount || scanSetCodes.length }) : t('sets.allSets')}</span>
               <ChevronDown size={16} aria-hidden="true" />
             </button>
           </div>
@@ -109,16 +109,25 @@ export default function CameraPanel({ game, settings, camera, stats, lastScan, o
             <span>{t('scan.cardLanguage')}</span>
             <select className="select-control" value={scanLang} onChange={(e) => setScanLang(e.target.value)}>
               {/* A language without a catalog of its own can still be scanned, by the picture. */}
-              {getLanguagesForGame(game).map(l => <option key={l.code} value={l.code}>{l.name}{noCatalog(l.name) && ` — ${t('scan.langNoCatalogTag')}`}</option>)}
+              {getLanguagesForGame(game).map(l => <option key={l.code} value={l.code}>{langLabel(l.code)}{noCatalog(l.name) && ` (${t('scan.langNoCatalogTag')})`}</option>)}
             </select>
           </label>
         </div>
         {setsOpen && <SetFilter game={game} settings={settings} />}
         {noCatalog(langName(scanLang)) && (
-          <p className={game === 'pokemon' ? 'scan-warning' : undefined}>{t(game === 'pokemon' ? 'scan.langNoCatalogPokemon' : 'scan.langNoCatalogMtg', { lang: langName(scanLang) })}</p>
+          <p className={game === 'pokemon' ? 'scan-warning' : undefined}>{t(game === 'pokemon' ? 'scan.langNoCatalogPokemon' : 'scan.langNoCatalogMtg', { lang: langInText(scanLang) })}</p>
         )}
       </div>
-      <div className="scan-group"><Switch label={t('scan.byItself')} hint={t('scan.byItselfHint')} on={settings.autoAdd} onChange={settings.setAutoAdd} /></div>
+      <div className="scan-group">
+        <Switch label={t('scan.byItself')} hint={t('scan.byItselfHint')} on={settings.autoAdd} onChange={settings.setAutoAdd} />
+        {settings.autoAdd && (
+          <PanelSlider
+            id="scan-timer" label={t('scan.timer')} min="0" max="5" step="0.25" value={settings.timer} onChange={settings.setTimer}
+            says={settings.timer ? new Intl.NumberFormat(locale, { style: 'unit', unit: 'second', unitDisplay: 'short' }).format(settings.timer) : t('common.off')}
+          />
+        )}
+        {settings.autoAdd && settings.timer > 0 && <Switch label={t('scan.timerSound')} on={settings.timerSound} onChange={settings.setTimerSound} />}
+      </div>
       <div className="scan-group"><Switch label={t('scan.outline')} on={settings.showDetectOutline} onChange={settings.setShowDetectOutline} /></div>
       {settings.showLocalHint && <div className="scan-group scan-only-phone"><LocalCatalogHint onDismiss={settings.dismissLocalHint} /></div>}
       <details className="scan-group add-more">

@@ -30,7 +30,7 @@ export default function ImportDone({ done, busy, onUndo, onSave, onSeeAll }) {
         )}
       </div>
       <div className="import-ways">
-        {!undone && done.batch_id && <button type="button" className="btn btn-secondary" disabled={busy} onClick={onUndo}><Undo2 size={16} aria-hidden="true" /> {t('importer.undo')}</button>}
+        {!undone && done.batch_id && <button type="button" className="btn btn-secondary" disabled={busy} onClick={onUndo}><Undo2 size={16} aria-hidden="true" /> {t('toast.undo')}</button>}
         {!undone && <button type="button" className="btn btn-primary" onClick={onSeeAll}>{t('importer.seeAll')}</button>}
       </div>
     </section>

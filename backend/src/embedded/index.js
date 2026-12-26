@@ -84,16 +84,20 @@ db.withTransaction = async function withTransaction(fn) {
 //
 // Safe only because the code that holds a background unit's turn is that unit's
 // own: work a request leaves running is a unit of its own (backgroundWork.start),
-// so no stray download can let a running job's turn go.
+// so no stray download can let a running job's turn go. Nor may one that a provider's
+// line sends (utils/providerClient): its unit let go when it joined the line, and
+// whoever holds the turn by now is another. `already` is on while such a request starts.
 const awayFromTurn = (fn) => {
-  const unit = lock.holder();
+  const unit = lock.running();
   return unit && unit.background && !inTransaction() ? lock.away(unit, fn) : fn();
 };
+let already = false;
 const { Axios } = require('axios');
 if (Axios && Axios.prototype && typeof Axios.prototype.request === 'function') {
   const requestOverNetwork = Axios.prototype.request;
   Axios.prototype.request = function requestOutsideTheTurn(...args) {
-    return awayFromTurn(() => requestOverNetwork.apply(this, args));
+    const send = () => requestOverNetwork.apply(this, args);
+    return already ? send() : awayFromTurn(send);
   };
 } else {
   console.warn('Device mode: axios has no Axios.prototype.request; background jobs keep their turn while they download.');
@@ -104,13 +108,18 @@ if (Axios && Axios.prototype && typeof Axios.prototype.request === 'function') {
 // join: the caller — request or job — lets its turn go while it waits for work
 // someone else is running, which may need that turn to finish; inside a
 // transaction it cannot, and keeps it. away: awayFromTurn, for what is not axios.
+// stillAway: a request from code away() is already running.
 require('../utils/backgroundWork').installDevice({
   start: (name, fn) => background(name, () => fn()),
   join: (promise) => {
-    const unit = lock.holder();
+    const unit = lock.running();
     return unit && !inTransaction() ? lock.away(unit, () => promise) : promise;
   },
   away: awayFromTurn,
+  stillAway: (fn) => {
+    already = true;
+    try { return fn(); } finally { already = false; }
+  },
 });
 
 const scryfallApi = require('../scryfallApi');
@@ -144,7 +153,7 @@ app.post('/api/scan-match', (req, res, next) => {
   if (embedError && built) {
     return res.status(503).json({
       game, lang: langName, candidates: [], verified: false, scanFailed: true, deviceMode: true,
-      error: `Scanning failed on this phone: ${String(embedError).slice(0, 200)}`,
+      error: `Couldn't scan on this phone: ${String(embedError).slice(0, 200)}`,
     });
   }
   const label = require('../utils/games').get(game)?.label || game;
@@ -522,7 +531,7 @@ async function handle(request, { signal } = {}) {
     await boot();
   } catch (err) {
     console.error('Device backend failed to start:', err);
-    return { status: 503, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: 'The on-device database could not be opened.' }) };
+    return { status: 503, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: "The on-device database couldn't be opened" }) };
   }
   const unit = { name: `${request.method || 'GET'} ${request.url}`, background: false };
   try {

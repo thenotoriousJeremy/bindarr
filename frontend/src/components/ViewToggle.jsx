@@ -4,8 +4,8 @@
 // fixed dark tint, which read as a smudge in the light theme.
 //
 //   <ViewToggle value={viewMode} onChange={setViewMode} options={[
-//     { value: 'gallery', label: t('collection.galleryView'), icon: LayoutGrid },
-//     { value: 'list', label: t('collection.listView'), icon: List },
+//     { value: 'gallery', label: t('find.views.pictures'), icon: LayoutGrid },
+//     { value: 'list', label: t('find.views.list'), icon: List },
 //   ]} />
 export default function ViewToggle({ value, onChange, options, iconSize = 14 }) {
   return (

@@ -61,10 +61,16 @@ function rarities() {
   assert.deepStrictEqual(names(sortCards(onepiece, [{ by: 'rarity', dir: 'desc' }])),
     ['Treasure Rare', 'Secret Rare', 'Special Card', 'Super Rare', 'Leader', 'Rare', 'Uncommon', 'Common'],
     "One Piece's rarities sort rarest first");
-  // "Legend Rare" is not "Legendary": it used to read as plain Rare.
-  const gundam = ['Common', 'Legend Rare', 'Rare', 'Uncommon', 'Promo'].map(r => ({ name: r, rarity: r }));
+  // What its cards really come with: codes, which all ranked 0 and so did not sort.
+  const codes = ['C', 'L', 'TR', 'SEC', 'PR', 'SR', 'R', 'UC'].map(r => ({ name: r, rarity: r }));
+  assert.deepStrictEqual(names(sortCards(codes, [{ by: 'rarity', dir: 'desc' }])),
+    ['TR', 'SEC', 'PR', 'SR', 'L', 'R', 'UC', 'C'], "One Piece's codes sort rarest first");
+  // "Legend Rare" is not "Legendary": it used to read as plain Rare. The special
+  // printings have codes, and are scarcer than any plain card, a common's too.
+  const gundam = ['Common', 'LR+', 'Legend Rare', 'C+', 'Rare', 'LR++', 'Uncommon', 'R+', 'Promo', 'U+']
+    .map(r => ({ name: r, rarity: r }));
   assert.deepStrictEqual(names(sortCards(gundam, [{ by: 'rarity', dir: 'desc' }])),
-    ['Legend Rare', 'Promo', 'Rare', 'Uncommon', 'Common'], "Gundam's rarities sort rarest first");
+    ['LR++', 'LR+', 'R+', 'U+', 'C+', 'Legend Rare', 'Promo', 'Rare', 'Uncommon', 'Common'], "Gundam's rarities sort rarest first");
   console.log('PASS: rarity ranks cover Lorcana, Riftbound and the TCGplayer-catalogue games, the rest unchanged');
 }
 

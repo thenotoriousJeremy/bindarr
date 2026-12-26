@@ -29,18 +29,17 @@ export default function FileCardsDialog({ count, target, onGuided, onAll, onClos
   return createPortal(
     <Modal onClose={onClose} labelledBy="file-cards-title" className="glass-panel page-dialog">
       <form onSubmit={submit} className="page-dialog-form">
-        <h3 id="file-cards-title">{t('loc.fileCards')}</h3>
+        <h3 id="file-cards-title">{t('putAway.title')}</h3>
         <p className="file-cards-summary">{t('loc.fileCardsSummary', { count, name: target.name })}</p>
-        {target.locked ? <p className="file-cards-summary" role="alert">{t('loc.fileCardsLocked')}</p> : (
-          <fieldset className="sort-choice">
-            <legend>{t('loc.fileHow')}</legend>
+        {target.locked ? <p className="file-cards-summary" role="alert">{t('loc.isLocked')}</p> : (
+          <fieldset className="sort-choice" aria-labelledby="file-cards-title">
             {option('guided', t('loc.fileGuided'), t('loc.fileGuidedHint'))}
             {option('all', t('loc.fileAll'), t('loc.fileAllHint'))}
           </fieldset>
         )}
         <div className="page-dialog-buttons">
           <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="submit" className="btn btn-primary" disabled={!!target.locked}>{t('loc.fileCards')}</button>
+          <button type="submit" className="btn btn-primary" disabled={!!target.locked}>{t('putAway.title')}</button>
         </div>
       </form>
     </Modal>,

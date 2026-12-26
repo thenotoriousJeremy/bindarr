@@ -47,15 +47,14 @@ test('the overview says where each deck stands, and names its game in All games'
   const shown = text(render(DeckOverview, overview()));
   assert.match(shown, /4 decks/);
   assert.match(shown, /Lorcana/);
-  assert.match(shown, /12 of 60 so far/);
-  assert.match(shown, /Not finished/);
-  assert.match(shown, /Out since/);
-  assert.match(shown, /It’s back/);
-  assert.match(shown, /3 cards short/);
-  assert.match(shown, /Want them, \$14\.20/);
+  assert.match(shown, /12\/60 cards/);
+  assert.match(shown, /Unfinished/);
+  assert.match(shown, /Taken out January 3/);
+  assert.match(shown, /Put back/);
+  assert.match(shown, /3 missing · \$14\.20 List missing cards/);
   assert.match(shown, /Ready to play/);
-  assert.match(shown, /In its deck box/);
-  assert.match(shown, /100 cards, \$64\.10/);
+  assert.match(shown, /Its deck box/);
+  assert.match(shown, /100 cards · \$64\.10/);
 });
 
 test('in one game its decks are listed, without saying so on each', async () => {
@@ -77,8 +76,8 @@ test('an empty list, a failed one and a filtered one say different things', asyn
   assert.match(text(render(DeckOverview, overview({ decks: [] }))), /No decks yet/);
   assert.doesNotMatch(text(render(DeckOverview, overview({ decks: [], loadFailed: true }))), /No decks yet/);
   const filtered = text(render(DeckOverview, overview({ find: { term: 'nothing has this name', status: 'all', sort: 'created_desc' } })));
-  assert.match(filtered, /No decks match your filter/);
-  assert.match(filtered, /Clear Filters/);
+  assert.match(filtered, /No decks found/);
+  assert.match(filtered, /Clear filters/);
 });
 
 const page = (deck, format, extra = {}) => async () => {
@@ -105,7 +104,7 @@ test('an open deck heads its groups with real plurals and lists tokens outside t
   const shown = text(html);
   assert.match(shown, /Creatures 2.*Instants 1.*Sorceries 1.*Tokens 3/);
   assert.match(shown, /Main 4/);
-  assert.match(shown, /4 of 60 cards/);
+  assert.match(shown, /4\/60 cards/);
   assert.match(shown, /You have every card/);
   // A blocked "+" stays pressable and says why.
   assert.match(html, /title="You only own 2 copies\."/);
@@ -120,19 +119,30 @@ test('the sideboard is its own list, counted apart (#200)', async () => {
     card('pyro', 'Pyroblast', { quantity: 2, board: 'side', missing_qty: 1 }),
   ] };
   const locations = { bolt: [
-    { take: 3, location_name: 'Red Binder', compartment_display: 'Page 1' },
-    { take: 1, location_name: 'Bulk Box', compartment_display: null },
+    { take: 3, location_id: 1, location_name: 'Red Binder', location_type: 'Binder', compartment_idx: 1, compartment_label: null, compartment_display: 'Page 1' },
+    { take: 1, location_id: 2, location_name: 'Bulk Box', location_type: 'Box', compartment_idx: null, compartment_display: null },
   ] };
   const main = text(await page(deck, 'Modern', { locations })());
-  assert.match(main, /3 cards and 3 in the sideboard/);
+  assert.match(main, /3 cards · 3 sideboard/);
   assert.match(main, /Main 3 Sideboard 3/);
-  assert.match(main, /×3 Red Binder · Page 1/);
+  assert.match(main, /×3 Red Binder, Page 1/);
   assert.doesNotMatch(main, /Bulk Box/);
-  assert.match(main, /1 card short/);
+  assert.match(main, /1 missing/);
   const side = text(await page(deck, 'Modern', { locations, board: 'side' })());
   assert.match(side, /Pyroblast/);
   assert.match(side, /Bulk Box/);
-  assert.match(side, /need 1/);
+  assert.match(side, /1 missing/);
+});
+
+test('where a card is kept is said in the app\'s language', async () => {
+  const { formatCardLocations } = await load('/src/components/deck/deckHelpers.js');
+  const echo = (key, vars) => (vars ? `${key}(${vars.number})` : key);
+  const kept = { take: 1, location_id: 1, location_name: 'Red Binder', location_type: 'Binder', compartment_idx: 2, compartment_label: null, compartment_display: 'Page 2' };
+  assert.equal(formatCardLocations(echo, [kept, { ...kept, take: 2 }]), '×3 Red Binder, loc.pageName(2)');
+  assert.equal(formatCardLocations(echo, [{ ...kept, compartment_label: 'Holos', compartment_display: 'Holos' }]), 'Red Binder, Holos');
+  assert.equal(formatCardLocations(echo, [{ take: 1, location_id: null, location_name: 'Unsorted', compartment_display: null }]), 'cards.unsorted');
+  // A server older than the app names the page in English and sends nothing else.
+  assert.equal(formatCardLocations(echo, [{ take: 1, location_id: 1, location_name: 'Red Binder', location_type: 'Binder', compartment_display: 'Page 2' }]), 'Red Binder, Page 2');
 });
 
 test('a game that keeps no sideboard shows one only when the deck has one', async () => {
@@ -144,7 +154,7 @@ test('a game that keeps no sideboard shows one only when the deck has one', asyn
 
 test('a deck that is out says since when and offers to take it back', async () => {
   const shown = text(await page({ id: 7, name: 'Away', game: 'mtg', checked_out: 1, checked_out_at: '2026-01-03T12:00:00Z', cards: [] }, 'Modern')());
-  assert.match(shown, /Out since/);
-  assert.match(shown, /It’s back/);
+  assert.match(shown, /Taken out January 3/);
+  assert.match(shown, /Put back/);
   assert.match(shown, /No cards yet/);
 });

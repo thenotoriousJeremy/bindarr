@@ -37,14 +37,14 @@ class Refused extends Error {
 
 async function profileOn(userId) {
   const profile = await profileOf(userId);
-  if (!profile || !profile.enabled) throw new Refused('Turn on Friends first.', 409, 'friends_off');
+  if (!profile || !profile.enabled) throw new Refused('Turn on Friends first', 409, 'friends_off');
   return profile;
 }
 
-const full = () => new Refused('You have as many friends as Bindarr can keep up with. Remove one to add another.', 409, 'friends_full');
-const gone = () => new Refused('That friend is no longer there.', 404, 'friend_gone');
+const full = () => new Refused('Your friends list is full. Remove someone to add another.', 409, 'friends_full');
+const gone = () => new Refused("You're no longer friends", 404, 'friend_gone');
 const blocked = () => new Refused('You blocked this person. Unblock them first.', 409, 'friend_blocked');
-const hereOnly = () => new Refused('Friends on other servers are turned off here.', 403, 'friends_here_only');
+const hereOnly = () => new Refused("This server doesn't allow friends from other servers", 403, 'friends_here_only');
 
 // --- Two accounts on this server ------------------------------------------------
 
@@ -67,7 +67,7 @@ async function ask(userId, otherId) {
   const profile = await profileOn(userId);
   const other = await membersMeet()
     && await db.get(`SELECT * FROM friend_profiles WHERE user_id = ? AND enabled = 1 AND listed = 1`, [otherId]);
-  if (!other || other.user_id === userId) throw new Refused('That person does not have Friends on.', 404, 'friend_not_here');
+  if (!other || other.user_id === userId) throw new Refused("They haven't turned on Friends", 404, 'friend_not_here');
   return db.withTransaction(async () => {
     const mine = await linkTo(userId, other.public_key);
     const theirs = await linkTo(other.user_id, profile.public_key);
@@ -88,7 +88,7 @@ async function accept(userId, id) {
   const profile = await profileOn(userId);
   const link = await ownLink(userId, id);
   const other = link && link.status === 'asking' && await profileOf(link.local_user_id);
-  if (!other) throw new Refused('That request is no longer there.', 404, 'friend_request_gone');
+  if (!other) throw new Refused('That friend request is gone', 404, 'friend_request_gone');
   if (!(await hasRoom(userId))) throw full();
   return befriend(profile, other);
 }
@@ -127,19 +127,19 @@ async function useCode(userId, pasted, now = Date.now()) {
   const code = parseCode(pasted, now);
   if (!code.ok) {
     throw new Refused({
-      none: 'There is no friend code in that. It starts with "bindarr1".',
-      damaged: 'That friend code is not complete. Copy all of it and try again.',
+      none: 'That\'s not a friend code. They start with "bindarr1".',
+      damaged: 'That code is missing a piece. Copy all of it and try again.',
       expired: 'That friend code has expired. Ask for a new one.',
     }[code.reason], 400, `friend_code_${code.reason}`);
   }
   if (code.publicKey === profile.public_key) {
-    throw new Refused('That is your own friend code. Send it to a friend.', 400, 'friend_code_own');
+    throw new Refused("That's your own code. Send it to a friend.", 400, 'friend_code_own');
   }
   const link = await linkTo(userId, code.publicKey);
   const friends = !!link && link.status === 'friends';
   if (friends && link.local_user_id) {
     const name = link.nickname || link.name;
-    throw new Refused(`You and ${name} are friends already.`, 409, 'friends_already', { name });
+    throw new Refused(`You and ${name} are already friends`, 409, 'friends_already', { name });
   }
   if (link && link.status === 'blocked') throw blocked();
   if (!friends && !(await hasRoom(userId))) throw full();
@@ -147,7 +147,7 @@ async function useCode(userId, pasted, now = Date.now()) {
   // Somebody with an account here. Their code is their yes, as it is from elsewhere.
   const here = await db.get(`SELECT * FROM friend_profiles WHERE public_key = ? AND enabled = 1`, [code.publicKey]);
   if (here) {
-    const used = new Refused('That friend code has been used already. Ask for a new one.', 409, 'friend_code_used');
+    const used = new Refused('That friend code was already used. Ask for a new one.', 409, 'friend_code_used');
     return db.withTransaction(async () => {
       const theirs = await linkTo(here.user_id, profile.public_key);
       if (theirs && theirs.status === 'blocked') throw used;

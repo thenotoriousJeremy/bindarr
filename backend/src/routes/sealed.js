@@ -61,20 +61,20 @@ function parseGame(value, fallback = 'pokemon') {
 function assertCanEditTemplate(template, user) {
   if (user.role === 'admin') return;
   if (template.user_id != null && Number(template.user_id) === Number(user.id)) return;
-  throw new Refusal(403, 'This recipe was created by another user. Only they or an admin can change it.');
+  throw new Refusal(403, 'Only the person who added this list or an admin can change it');
 }
 
 function assertCanToggleUnit(unit, userId, opened) {
   if (unit.claimed_by_user_id != null && Number(unit.claimed_by_user_id) !== Number(userId)) {
-    throw new Refusal(409, 'This sealed unit was claimed by another user');
+    throw new Refusal(409, 'Another user already claimed this one');
   }
   const isPurchaseOwner = Number(unit.purchase_owner_id) === Number(userId);
   const isUnitClaimant = Number(unit.claimed_by_user_id) === Number(userId);
   if (!isPurchaseOwner && !isUnitClaimant && !unit.available_to_all) {
-    throw new Refusal(404, 'Unit not found');
+    throw new Refusal(404, "Couldn't find that sealed product");
   }
   if (!opened && !isPurchaseOwner && !isUnitClaimant) {
-    throw new Refusal(403, 'Only the buyer or claimant can reseal this unit');
+    throw new Refusal(403, 'Only the person who bought or claimed it can reseal it');
   }
 }
 
@@ -144,12 +144,12 @@ async function assertNoRecipeCycle(productId, productName, game, existingTemplat
   const visited = new Set();
   const visit = (childProductId, childProductName, childGame) => {
     if (matchesRoot(childProductId, childProductName, childGame)) {
-      throw new Refusal(400, 'A recipe cannot contain itself through child products');
+      throw new Refusal(400, "A product can't contain itself");
     }
     const childTemplate = findTemplate(childProductId, childProductName, childGame);
     if (!childTemplate) return;
     if (Number(childTemplate.id) === Number(existingTemplateId)) {
-      throw new Refusal(400, 'A recipe cannot contain itself through child products');
+      throw new Refusal(400, "A product can't contain itself");
     }
     if (visited.has(childTemplate.id)) return;
     visited.add(childTemplate.id);
@@ -352,7 +352,7 @@ function valuesByCurrency(cards) {
 // Search the TCGplayer/TCGCSV sealed-product catalog for the "pick from catalog"
 // UI. Sealed rows are the ones tcgplayerCatalog.js writes with number IS NULL;
 // carded rows are excluded here on purpose.
-router.get('/sealed/catalog/search', route('Failed to search sealed catalog', async (req, res) => {
+router.get('/sealed/catalog/search', route("Couldn't search sealed products", async (req, res) => {
   const { q = '', game = '', type = '' } = req.query;
   const query = String(q || '').trim();
   if (!query) return res.json({ products: [] });
@@ -372,7 +372,7 @@ router.get('/sealed/catalog/search', route('Failed to search sealed catalog', as
 }));
 
 // One row per purchase, with how many of its units are still sealed vs opened.
-router.get('/sealed/purchases', route('Failed to fetch sealed purchases', async (req, res) => {
+router.get('/sealed/purchases', route("Couldn't load the sealed products", async (req, res) => {
   const showClaimedByOthers = req.query.show_claimed_by_others === '1';
   const unitVisibility = purchaseUnitVisibility(req.user.id, showClaimedByOthers);
   const purchases = await db.all(
@@ -444,7 +444,7 @@ router.get('/sealed/purchases', route('Failed to fetch sealed purchases', async 
   res.json({ purchases });
 }));
 
-router.get('/sealed/purchases/:id', route('Failed to fetch sealed purchase', async (req, res) => {
+router.get('/sealed/purchases/:id', route("Couldn't load the sealed product", async (req, res) => {
   const showClaimedByOthers = req.query.show_claimed_by_others === '1';
   const unitVisibility = purchaseUnitVisibility(req.user.id, showClaimedByOthers);
   const purchase = await db.get(
@@ -462,7 +462,7 @@ router.get('/sealed/purchases/:id', route('Failed to fetch sealed purchase', asy
         )`,
     [req.user.id, req.params.id, req.user.id, ...unitVisibility.params]
   );
-  if (!purchase) return res.status(404).json({ error: 'Purchase not found' });
+  if (!purchase) return res.status(404).json({ error: "Couldn't find that sealed product" });
   const units = await db.all(
     `SELECT u.id, u.opened_at, u.created_at, u.claimed_by_user_id, u.is_trade,
             claimant.username AS claimed_by_username,
@@ -496,24 +496,24 @@ router.get('/sealed/purchases/:id', route('Failed to fetch sealed purchase', asy
   res.json({ purchase, units });
 }));
 
-router.post('/sealed/purchases/:id/refresh-value', route('Failed to refresh sealed product market value', async (req, res) => {
+router.post('/sealed/purchases/:id/refresh-value', route("Couldn't update the price", async (req, res) => {
   const purchase = await db.get(
     `SELECT p.id, p.product_id, p.product_name
        FROM sealed_purchases p WHERE p.id = ? AND p.user_id = ?`,
     [req.params.id, req.user.id]
   );
-  if (!purchase) return res.status(404).json({ error: 'Purchase not found' });
-  if (!purchase.product_id) return res.status(400).json({ error: 'Market value refresh requires a catalog-linked product' });
+  if (!purchase) return res.status(404).json({ error: "Couldn't find that sealed product" });
+  if (!purchase.product_id) return res.status(400).json({ error: "This product isn't linked to the price list. Enter its value by hand." });
 
   const product = await db.get(
     `SELECT category_id, group_id FROM tcgplayer_catalog WHERE product_id = ? AND number IS NULL`,
     [purchase.product_id]
   );
-  if (!product) return res.status(404).json({ error: 'Sealed product is not in the mapped catalog' });
+  if (!product) return res.status(404).json({ error: "This product isn't in the price list" });
   // Magic/Lorcana prices are only synced while an admin has them turned on.
   if (Object.values(tcgcsv.SEALED_ONLY_CATEGORY).includes(Number(product.category_id))
     && !(await tcgcsv.sealedExtraEnabled())) {
-    return res.status(409).json({ error: 'Magic/Lorcana sealed prices are turned off in Instance Settings' });
+    return res.status(409).json({ error: 'Magic and Lorcana sealed prices are off. An admin can turn them on.' });
   }
 
   // The local TCGCSV cache only (filled by the daily sync, which keeps sealed
@@ -524,14 +524,14 @@ router.post('/sealed/purchases/:id/refresh-value', route('Failed to refresh seal
     prices = await tcgcsv.getPrices(product.category_id, product.group_id);
   } catch (error) {
     if (tcgcsv.isCacheMissError(error)) {
-      return res.status(503).json({ error: 'TCGCSV prices have not been synced yet' });
+      return res.status(503).json({ error: "Prices haven't been downloaded yet. Try again later." });
     }
     throw error;
   }
   const rows = prices.filter(row => Number(row.productId) === Number(purchase.product_id));
   const market = rows.find(row => Number(row.marketPrice) > 0)?.marketPrice
     ?? rows.find(row => Number(row.midPrice) > 0)?.midPrice;
-  if (!(Number(market) > 0)) return res.status(404).json({ error: 'No market value is available for this product' });
+  if (!(Number(market) > 0)) return res.status(404).json({ error: "There's no market price for this product" });
 
   await db.run(
     `UPDATE sealed_purchases
@@ -546,7 +546,7 @@ router.post('/sealed/purchases/:id/refresh-value', route('Failed to refresh seal
 // Create a purchase and its N identical sealed units in one go. If `product_id`
 // is given it's trusted to snapshot name/set/image/type from the catalog at the
 // moment of purchase; otherwise the free-text fields carry the whole record.
-router.post('/sealed/purchases', route('Failed to create sealed purchase', async (req, res) => {
+router.post('/sealed/purchases', route("Couldn't add the sealed product", async (req, res) => {
   const {
     product_id, product_name, set_name, sealed_type, game = 'pokemon',
     image_url, store = '', purchase_date = '', unit_price = null, quantity = 1, notes = '',
@@ -578,7 +578,7 @@ router.post('/sealed/purchases', route('Failed to create sealed purchase', async
     }
   }
   if (!name || !String(name).trim()) {
-    return res.status(400).json({ error: 'product_name is required' });
+    return res.status(400).json({ error: 'Enter a product name' });
   }
   const trimmedName = String(name).trim();
   const template = await matchTemplate(req.user.id, product_id || null, trimmedName, game);
@@ -606,7 +606,7 @@ router.post('/sealed/purchases', route('Failed to create sealed purchase', async
   res.status(201).json({ purchase });
 }));
 
-router.put('/sealed/purchases/bulk-sharing', route('Failed to update sharing status', async (req, res) => {
+router.put('/sealed/purchases/bulk-sharing', route("Couldn't change what's shared", async (req, res) => {
   const { purchase_ids: purchaseIds, available_to_all: availableToAll } = req.body || {};
   if (!Array.isArray(purchaseIds) || purchaseIds.length === 0) {
     return res.status(400).json({ error: 'purchase_ids must be a non-empty array' });
@@ -630,7 +630,7 @@ router.put('/sealed/purchases/bulk-sharing', route('Failed to update sharing sta
         [req.user.id, ...chunk]
       );
       if (owned.length !== chunk.length) {
-        throw new Refusal(404, 'One or more purchases were not found');
+        throw new Refusal(404, 'Some of those products were deleted');
       }
       await db.run(
         `UPDATE sealed_purchases SET available_to_all = ? WHERE user_id = ? AND id IN (${placeholders})`,
@@ -645,7 +645,7 @@ router.put('/sealed/purchases/bulk-sharing', route('Failed to update sharing sta
 // removing is only allowed while enough sealed, unlinked units exist to drop —
 // a unit that's been opened or linked to a card carries history that a quantity
 // edit must not silently delete.
-router.put('/sealed/purchases/:id', route('Failed to update sealed purchase', async (req, res) => {
+router.put('/sealed/purchases/:id', route("Couldn't save the sealed product", async (req, res) => {
   const { store, purchase_date, unit_price, notes, quantity, expected_packs, expected_cards, contents_note, market_value, available_to_all } = req.body || {};
   if (available_to_all !== undefined && ![true, false, 0, 1].includes(available_to_all)) {
     return res.status(400).json({ error: 'available_to_all must be a boolean' });
@@ -697,7 +697,7 @@ router.put('/sealed/purchases/:id', route('Failed to update sealed purchase', as
           [purchase.id, req.user.id, req.user.id, -delta]
         );
         if (removable.length < -delta) {
-          throw new Refusal(400, 'Not enough unopened, unlinked units to remove');
+          throw new Refusal(400, "There aren't that many sealed ones to remove");
         }
         for (const u of removable) {
           await db.run(`DELETE FROM sealed_units WHERE id = ?`, [u.id]);
@@ -712,13 +712,13 @@ router.put('/sealed/purchases/:id', route('Failed to update sealed purchase', as
     }
     return db.get(`SELECT * FROM sealed_purchases WHERE id = ?`, [purchase.id]);
   });
-  if (!found) return res.status(404).json({ error: 'Purchase not found' });
+  if (!found) return res.status(404).json({ error: "Couldn't find that sealed product" });
   res.json({ purchase: found });
 }));
 
 // Attach a sealed purchase to one opened unit that it came from. Keeping this
 // relationship on the purchase lets each box instance have different contents.
-router.put('/sealed/purchases/:id/source-unit', route('Failed to link sealed purchase', async (req, res) => {
+router.put('/sealed/purchases/:id/source-unit', route("Couldn't link the sealed product", async (req, res) => {
   const { source_unit_id: sourceUnitId } = req.body || {};
   if (sourceUnitId != null && (!Number.isInteger(Number(sourceUnitId)) || Number(sourceUnitId) < 1)) {
     return res.status(400).json({ error: 'source_unit_id must be a positive integer or null' });
@@ -729,16 +729,16 @@ router.put('/sealed/purchases/:id/source-unit', route('Failed to link sealed pur
        FROM sealed_purchases WHERE id = ? AND user_id = ?`,
     [req.params.id, req.user.id]
   );
-  if (!purchase) return res.status(404).json({ error: 'Purchase not found' });
+  if (!purchase) return res.status(404).json({ error: "Couldn't find that sealed product" });
 
   let sourceUnit = null;
   if (sourceUnitId != null) {
     sourceUnit = await getOwnedUnit(req.user.id, Number(sourceUnitId));
     if (!sourceUnit || sourceUnit.opened_at == null) {
-      return res.status(400).json({ error: 'Source unit must belong to you and be opened' });
+      return res.status(400).json({ error: 'Pick a product of yours that you opened' });
     }
     if (Number(sourceUnit.purchase_id) === Number(purchase.id)) {
-      return res.status(400).json({ error: 'A purchase cannot be linked to one of its own units' });
+      return res.status(400).json({ error: "A product can't come out of itself" });
     }
 
     const cycle = await db.get(
@@ -754,7 +754,7 @@ router.put('/sealed/purchases/:id/source-unit', route('Failed to link sealed pur
        SELECT purchase_id FROM descendants WHERE purchase_id = ?`,
       [purchase.id, req.user.id, req.user.id, sourceUnit.purchase_id]
     );
-    if (cycle) return res.status(400).json({ error: 'Linking this purchase would create a contents cycle' });
+    if (cycle) return res.status(400).json({ error: "That product came out of this one, so it can't go the other way" });
   }
 
   const newSourceUnitId = sourceUnit?.id || null;
@@ -796,7 +796,7 @@ router.put('/sealed/purchases/:id/source-unit', route('Failed to link sealed pur
 
 // Cascades to sealed_units (ON DELETE CASCADE); any collection rows linked to
 // those units keep the card, just losing the link (ON DELETE SET NULL).
-router.delete('/sealed/purchases/:id', route('Failed to delete sealed purchase', async (req, res) => {
+router.delete('/sealed/purchases/:id', route("Couldn't delete the sealed product", async (req, res) => {
   // The claim check and the delete in one transaction: checked first and deleted
   // after, another member could claim a unit in between and lose it to the delete.
   const batch = await withTransaction(async () => {
@@ -804,13 +804,13 @@ router.delete('/sealed/purchases/:id', route('Failed to delete sealed purchase',
       `SELECT id FROM sealed_purchases WHERE id = ? AND user_id = ?`,
       [req.params.id, req.user.id]
     );
-    if (!purchase) throw new Refusal(404, 'Purchase not found');
+    if (!purchase) throw new Refusal(404, "Couldn't find that sealed product");
     const claimedByOthers = await db.get(
       `SELECT 1 FROM sealed_units WHERE purchase_id = ? AND claimed_by_user_id IS NOT NULL AND claimed_by_user_id != ? LIMIT 1`,
       [purchase.id, req.user.id]
     );
     if (claimedByOthers) {
-      throw new Refusal(409, 'This purchase has units claimed by other users and cannot be deleted');
+      throw new Refusal(409, "Other users have claimed some of these, so you can't delete them");
     }
     return trashThing('purchase', purchase.id, req.user.id);
   });
@@ -819,11 +819,11 @@ router.delete('/sealed/purchases/:id', route('Failed to delete sealed purchase',
 
 // Toggle a unit's opened/sealed status. Reopening reconciles missing product
 // components without duplicating existing children or guaranteed cards.
-router.put('/sealed/units/:id/open', route('Failed to update sealed unit', async (req, res) => {
+router.put('/sealed/units/:id/open', route("Couldn't save the sealed product", async (req, res) => {
   const opened = req.body?.opened !== false;
   const visibleUnit = await getVisibleUnit(req.user.id, req.params.id);
   const unit = visibleUnit;
-  if (!unit) return res.status(404).json({ error: 'Unit not found' });
+  if (!unit) return res.status(404).json({ error: "Couldn't find that sealed product" });
   assertCanToggleUnit(unit, req.user.id, opened);
 
   // Everything that can reach a card provider happens here, BEFORE the write
@@ -853,7 +853,7 @@ router.put('/sealed/units/:id/open', route('Failed to update sealed unit', async
   let updated = null;
   await withTransaction(async () => {
     let unit = await getVisibleUnit(req.user.id, req.params.id);
-    if (!unit) throw new Refusal(404, 'Unit not found');
+    if (!unit) throw new Refusal(404, "Couldn't find that sealed product");
     assertCanToggleUnit(unit, req.user.id, opened);
     if (unit.claimed_by_user_id == null
       && (opened || (Number(unit.purchase_owner_id) === Number(req.user.id) && unit.opened_at != null))) {
@@ -863,7 +863,7 @@ router.put('/sealed/units/:id/open', route('Failed to update sealed unit', async
         [req.user.id, unit.id]
       );
       if (claim.changes !== 1) {
-        throw new Refusal(409, 'This sealed unit was claimed by another user');
+        throw new Refusal(409, 'Another user already claimed this one');
       }
       unit = await getVisibleUnit(req.user.id, unit.id);
     }
@@ -877,13 +877,13 @@ router.put('/sealed/units/:id/open', route('Failed to update sealed unit', async
   res.json({ unit: updated, applied });
 }));
 
-router.put('/sealed/purchases/:id/open-all', route('Failed to open all sealed units', async (req, res) => {
+router.put('/sealed/purchases/:id/open-all', route("Couldn't open them all", async (req, res) => {
   const purchase = await db.get(
     `SELECT * FROM sealed_purchases WHERE id = ?`,
     [req.params.id]
   );
   if (!purchase || (Number(purchase.user_id) !== Number(req.user.id) && !purchase.available_to_all)) {
-    return res.status(404).json({ error: 'Purchase not found' });
+    return res.status(404).json({ error: "Couldn't find that sealed product" });
   }
 
   const candidateUnits = await db.all(
@@ -913,7 +913,7 @@ router.put('/sealed/purchases/:id/open-all', route('Failed to open all sealed un
     const currentPurchase = await db.get(`SELECT * FROM sealed_purchases WHERE id = ?`, [purchase.id]);
     if (!currentPurchase
       || (Number(currentPurchase.user_id) !== Number(req.user.id) && !currentPurchase.available_to_all)) {
-      throw new Refusal(404, 'Purchase not found');
+      throw new Refusal(404, "Couldn't find that sealed product");
     }
     const units = await db.all(
       `SELECT * FROM sealed_units
@@ -938,9 +938,9 @@ router.put('/sealed/purchases/:id/open-all', route('Failed to open all sealed un
 
 // The cards already pulled from this unit, so "what did I open and link" is
 // answerable without hunting through the whole collection.
-router.get('/sealed/units/:id/cards', route('Failed to fetch linked cards', async (req, res) => {
+router.get('/sealed/units/:id/cards', route("Couldn't load the linked cards", async (req, res) => {
   const unit = await getOwnedUnit(req.user.id, req.params.id);
-  if (!unit) return res.status(404).json({ error: 'Unit not found' });
+  if (!unit) return res.status(404).json({ error: "Couldn't find that sealed product" });
   const cards = await linkedCards(unit.id, req.user);
   const progress = await unitCardProgress(req.user.id, unit.id);
   res.json({ cards, progress });
@@ -948,7 +948,7 @@ router.get('/sealed/units/:id/cards', route('Failed to fetch linked cards', asyn
 
 // Opened units with no cards linked yet, for the "link cards from this pack"
 // picker — joined with their purchase for display (store, date, product name).
-router.get('/sealed/units', route('Failed to fetch sealed units', async (req, res) => {
+router.get('/sealed/units', route("Couldn't load the sealed products", async (req, res) => {
   const { opened, unlinked } = req.query;
   const where = [OWNED_UNIT_WHERE];
   const params = [req.user.id, req.user.id];
@@ -1002,7 +1002,7 @@ router.get('/sealed/units', route('Failed to fetch sealed units', async (req, re
 
 // Totals for a sealed-inventory summary panel: overall spend, spend by store,
 // spend by game, and how much of it is still sealed vs already opened.
-router.get('/sealed/stats', route('Failed to fetch sealed stats', async (req, res) => {
+router.get('/sealed/stats', route("Couldn't load the sealed numbers", async (req, res) => {
   const totals = await db.get(
     `SELECT COALESCE(SUM(unit_price * quantity), 0) AS total_spent,
             COALESCE(SUM(quantity), 0) AS total_units
@@ -1039,13 +1039,13 @@ router.get('/sealed/stats', route('Failed to fetch sealed stats', async (req, re
 
 // Does this product already have a saved recipe? Used by the purchase form to
 // show "this product has a saved recipe" instead of a blank "define contents".
-router.get('/sealed/templates/match', route('Failed to match template', async (req, res) => {
+router.get('/sealed/templates/match', route("Couldn't look up what's inside", async (req, res) => {
   const { product_id, product_name, game } = req.query;
   const template = await matchTemplate(req.user.id, product_id ? Number(product_id) : null, product_name || '', game);
   res.json({ template });
 }));
 
-router.get('/sealed/templates', route('Failed to fetch templates', async (req, res) => {
+router.get('/sealed/templates', route("Couldn't load what's inside", async (req, res) => {
   const templates = await db.all(`SELECT * FROM sealed_templates ORDER BY product_name ASC`);
   for (const t of templates) {
     t.components = await db.all(`SELECT * FROM sealed_template_components WHERE template_id = ?`, [t.id]);
@@ -1058,22 +1058,22 @@ const COMPONENT_TYPES = ['card', 'product'];
 // Create or replace a product's shared card total and components in one call.
 // The editor sends the full component list, so wholesale delete+reinsert is
 // simpler and no less correct than a diff.
-router.post('/sealed/templates', route('Failed to save template', async (req, res) => {
+router.post('/sealed/templates', route("Couldn't save what's inside", async (req, res) => {
   const { product_id = null, product_name, game = 'pokemon', expected_cards: expectedCardsInput, components = [] } = req.body || {};
   const hasExpectedCards = Object.prototype.hasOwnProperty.call(req.body || {}, 'expected_cards');
   if (!product_name || !String(product_name).trim()) {
-    return res.status(400).json({ error: 'product_name is required' });
+    return res.status(400).json({ error: 'Enter a product name' });
   }
   if (!Array.isArray(components)) {
     return res.status(400).json({ error: 'components must be an array' });
   }
   if (components.length > MAX_TEMPLATE_COMPONENTS) {
-    return res.status(400).json({ error: `A recipe can have at most ${MAX_TEMPLATE_COMPONENTS} components` });
+    return res.status(400).json({ error: `You can list up to ${MAX_TEMPLATE_COMPONENTS} different items` });
   }
   const templateGame = parseGame(game);
   const expectedCards = hasExpectedCards ? parseAmount(expectedCardsInput, 'expected_cards', { integer: true }) : undefined;
   if (components.length === 0 && expectedCards == null) {
-    throw new Refusal(400, 'A recipe needs at least one component or a cards-per-unit total');
+    throw new Refusal(400, 'Add at least one item, or the number of cards');
   }
   const parsedComponents = [];
   for (const c of components) {
@@ -1091,7 +1091,7 @@ router.post('/sealed/templates', route('Failed to save template', async (req, re
   // total as well as each line of it.
   const total = parsedComponents.reduce((sum, c) => sum + c.quantity, 0);
   if (total > MAX_QUANTITY) {
-    throw new Refusal(400, `A recipe can hold at most ${MAX_QUANTITY} items in total`);
+    throw new Refusal(400, `You can list up to ${MAX_QUANTITY} items in total`);
   }
   const template = await withTransaction(async () => {
     const existing = await matchTemplate(req.user.id, product_id, String(product_name).trim(), templateGame);
@@ -1158,16 +1158,16 @@ router.post('/sealed/templates', route('Failed to save template', async (req, re
 }));
 
 // One template by id, for displaying "this purchase's recipe" on a purchase card.
-router.get('/sealed/templates/:id', route('Failed to fetch template', async (req, res) => {
+router.get('/sealed/templates/:id', route("Couldn't load what's inside", async (req, res) => {
   const template = await db.get(`SELECT * FROM sealed_templates WHERE id = ?`, [req.params.id]);
-  if (!template) return res.status(404).json({ error: 'Template not found' });
+  if (!template) return res.status(404).json({ error: "Couldn't find what's inside this product" });
   template.components = await db.all(`SELECT * FROM sealed_template_components WHERE template_id = ?`, [template.id]);
   res.json({ template });
 }));
 
-router.delete('/sealed/templates/:id', route('Failed to delete template', async (req, res) => {
+router.delete('/sealed/templates/:id', route("Couldn't delete what's inside", async (req, res) => {
   const template = await db.get(`SELECT id, user_id FROM sealed_templates WHERE id = ?`, [req.params.id]);
-  if (!template) return res.status(404).json({ error: 'Template not found' });
+  if (!template) return res.status(404).json({ error: "Couldn't find what's inside this product" });
   assertCanEditTemplate(template, req.user);
   await db.run(`DELETE FROM sealed_templates WHERE id = ?`, [template.id]);
   res.json({ success: true });

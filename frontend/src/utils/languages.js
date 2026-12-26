@@ -6,6 +6,7 @@
 // ignores them and only ever speaks the canonical code.
 import LANGUAGE_TABLE from '../../../shared/languages.json' with { type: 'json' };
 import GAME_TABLE from '../../../shared/games.json' with { type: 'json' };
+import { getActiveLocale } from './translate.js';
 
 export const LANGUAGES = LANGUAGE_TABLE;
 
@@ -27,6 +28,35 @@ export const langName = (nameOrCode) => {
   const raw = String(nameOrCode || '').toLowerCase();
   const found = byCode.get(raw) || byName.get(raw);
   return (found || LANGUAGES[0]).name;
+};
+
+// What the app's language calls a card's language: "Japanese" is "Japanisch" in German. Only
+// for showing: what is stored, sent and searched for is the English name. A language that is
+// not in the table (Latin, Phyrexian) keeps its name.
+const INTL_CODES = { 'zh-tw': 'zh-Hant', 'zh-cn': 'zh-Hans' };
+const namers = new Map();
+const namerFor = (locale) => {
+  if (!namers.has(locale)) {
+    let namer = null;
+    try { namer = new Intl.DisplayNames([locale], { type: 'language', fallback: 'none' }); } catch { /* an old browser: the English names */ }
+    namers.set(locale, namer);
+  }
+  return namers.get(locale);
+};
+
+// Inside a sentence, where Spanish or Russian write it small.
+export const langInText = (nameOrCode) => {
+  const raw = String(nameOrCode || '').toLowerCase();
+  const found = byName.get(raw) || byCode.get(raw);
+  if (!found) return String(nameOrCode || '');
+  const locale = getActiveLocale();
+  return (locale !== 'en' && namerFor(locale)?.of(INTL_CODES[found.code] || found.code)) || found.name;
+};
+
+// Standing by itself, in a list or beside other facts.
+export const langLabel = (nameOrCode) => {
+  const name = langInText(nameOrCode);
+  return name.charAt(0).toLocaleUpperCase(getActiveLocale()) + name.slice(1);
 };
 
 export const isEnglish = (nameOrCode) => {

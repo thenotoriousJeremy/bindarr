@@ -23,5 +23,4 @@ export function wasmSimdSupported(wasm = globalThis.WebAssembly) {
   }
 }
 
-export const NO_SIMD_MESSAGE = 'This phone cannot run the scan models: its web engine has no WebAssembly SIMD, '
-  + 'which they need (on an iPhone, iOS 16.4 or later).';
+export const NO_SIMD_MESSAGE = "This phone can't run the scanner. It needs WebAssembly SIMD (on an iPhone, iOS 16.4 or later).";

@@ -128,14 +128,14 @@ test('costs and dates read in the interface language, not the browser\'s', () =>
 });
 
 test('a sealed product or card from another member says how it came, from the transfer fields', () => {
-  assert.equal(receivedFromText(t, { acquired_transfer_type: 'gift', acquired_transfer_partner: 'Misty' }), 'Received as a gift from Misty');
-  assert.equal(receivedFromText(t, { acquired_transfer_type: 'trade', acquired_transfer_partner: 'Brock' }), 'Received in a trade with Brock');
-  assert.equal(receivedFromText(t, { acquired_transfer_type: 'trade', acquired_transfer_partner: null }), `Received in a trade with ${en['transfer.unknownUser']}`);
+  assert.equal(receivedFromText(t, { acquired_transfer_type: 'gift', acquired_transfer_partner: 'Misty' }), 'Gift from Misty');
+  assert.equal(receivedFromText(t, { acquired_transfer_type: 'trade', acquired_transfer_partner: 'Brock' }), 'Trade with Brock');
+  assert.equal(receivedFromText(t, { acquired_transfer_type: 'trade', acquired_transfer_partner: null }), `Trade with ${en['transfer.unknownUser']}`);
   assert.equal(receivedFromText(t, { acquired_transfer_type: null, store: 'Transfer from X' }), null, 'store text is not read');
-  assert.equal(receivedFromText(t, { acquired_external_transaction_type: 'gift', acquired_external_contact: 'Gary' }, { outside: true }), 'Received as a gift from Gary, outside Bindarr');
+  assert.equal(receivedFromText(t, { acquired_external_transaction_type: 'gift', acquired_external_contact: 'Gary' }, { outside: true }), 'Gift from Gary');
   // A sealed row carries both sets of fields, the unused one null.
   const sealedRow = (extra) => ({ acquired_transfer_type: null, acquired_transfer_partner: null, acquired_external_transaction_type: null, acquired_external_contact: null, ...extra });
-  assert.equal(provenanceText(t, sealedRow({ acquired_transfer_type: 'gift', acquired_transfer_partner: 'Misty' })), 'Received as a gift from Misty');
-  assert.equal(provenanceText(t, sealedRow({ acquired_external_transaction_type: 'trade', acquired_external_contact: 'Gary' })), 'Received in a trade with Gary, outside Bindarr');
+  assert.equal(provenanceText(t, sealedRow({ acquired_transfer_type: 'gift', acquired_transfer_partner: 'Misty' })), 'Gift from Misty');
+  assert.equal(provenanceText(t, sealedRow({ acquired_external_transaction_type: 'trade', acquired_external_contact: 'Gary' })), 'Trade with Gary');
   assert.equal(provenanceText(t, sealedRow({})), null);
 });

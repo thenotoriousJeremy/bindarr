@@ -62,7 +62,8 @@ async function getCollectionMetrics(db) {
   const users = await db.all(`
     SELECT u.id, u.username,
       COUNT(c.id) AS unique_cards,
-      COALESCE(SUM(COALESCE(c.quantity, 1)), 0) AS total_cards,
+      -- An account with no cards is one row of nulls here, not one card.
+      COALESCE(SUM(CASE WHEN c.id IS NOT NULL THEN COALESCE(c.quantity, 1) END), 0) AS total_cards,
       COALESCE(SUM(COALESCE(c.quantity, 1) * ${COPY_PRICE_SQL}), 0) AS total_value,
       -- The same value per currency it is quoted in, so it can be converted rather
       -- than summed: 10 USD and 10 EUR are not 20 of anything.

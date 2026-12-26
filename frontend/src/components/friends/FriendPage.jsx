@@ -22,7 +22,7 @@ function Boxes({ boxes, onOpen }) {
               <Box size={20} aria-hidden="true" />
               <span className="friend-row-who">
                 <span className="friend-row-name">{box.name}</span>
-                <span className="friend-row-status">{type ? t(`container.type.${type}`) : box.type} · {t('friends.inAll', { count: box.count })}</span>
+                <span className="friend-row-status">{type ? t(`container.type.${type}`) : box.type} · {t('cards.nCards', { count: box.count })}</span>
               </span>
             </button>
           </li>

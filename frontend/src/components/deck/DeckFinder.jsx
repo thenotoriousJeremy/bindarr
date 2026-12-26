@@ -39,7 +39,7 @@ export default function DeckFinder({ game, board, inDeck, blocked, saving, onPut
     } catch (err) {
       // Magic's box takes Scryfall syntax; a query it cannot use says why.
       if (err.status === 400 && err.body?.code) showToast(syntaxErrorText(t, err.body), { error: true });
-      else if (err.status === 429) showToast(t('deck.errRateLimit'), { error: true });
+      else if (err.status === 429) showToast(t('apiError.rateLimited'), { error: true });
       else { console.error(err); showToast(t('deck.errSearch'), { error: true }); }
     } finally {
       setSearching(false);
@@ -64,11 +64,11 @@ export default function DeckFinder({ game, board, inDeck, blocked, saving, onPut
       <form onSubmit={(e) => { e.preventDefault(); search(); }} role="search">
         <input type="text" className="input-control" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('deck.findCard')} aria-label={t('deck.findCard')} />
         {(query || results) && (
-          <button type="button" className="btn btn-secondary btn-icon-only" onClick={() => { setQuery(''); setResults(null); setColour(''); setCost(''); }} aria-label={t('deck.clearSearch')} title={t('deck.clearSearch')}>
+          <button type="button" className="btn btn-secondary btn-icon-only" onClick={() => { setQuery(''); setResults(null); setColour(''); setCost(''); }} aria-label={t('common.clearSearch')} title={t('common.clearSearch')}>
             <X size={16} aria-hidden="true" />
           </button>
         )}
-        <button type="submit" className="btn btn-secondary btn-icon-only" aria-label={t('shared.search')} title={t('shared.search')}>
+        <button type="submit" className="btn btn-secondary btn-icon-only" aria-label={t('common.search')} title={t('common.search')}>
           <Search size={16} aria-hidden="true" />
         </button>
       </form>
@@ -89,11 +89,11 @@ export default function DeckFinder({ game, board, inDeck, blocked, saving, onPut
                   <span className="deck-name">
                     <span>{displayName(card)}</span>
                     <small>{card.set_name} · #{card.number}</small>
-                    <small>{inIt ? t('deck.haveIn', { count: owned, inDeck: inIt }) : t('deck.have', { count: owned })}</small>
+                    <small>{inIt ? t('deck.haveIn', { count: owned, inDeck: inIt }) : t('panel.have', { count: owned })}</small>
                   </span>
-                  <button type="button" className="btn btn-secondary" disabled={saving || !!why} title={why || t(board === 'side' ? 'deck.addOneSide' : 'deck.addOne')}
+                  <button type="button" className="btn btn-secondary" disabled={saving || !!why} title={why || t(board === 'side' ? 'deck.addOneSide' : 'pick.deck')}
                     onClick={() => onPut(card, !onlyMine)}>
-                    {t('deck.putIn')}
+                    {t('common.add')}
                   </button>
                 </li>
               );
@@ -101,12 +101,10 @@ export default function DeckFinder({ game, board, inDeck, blocked, saving, onPut
           </ul>
         ) : <p className="home-note">{t('deck.nothingFound')}</p>
       )}
-      {!searching && !results && (onlyMine
-        ? <button type="button" className="finder-link" onClick={() => search(true)}>{t('deck.showMine')}</button>
-        : <p className="home-note">{t('deck.typeToSearch')}</p>)}
+      {!searching && !results && onlyMine && <button type="button" className="finder-link" onClick={() => search(true)}>{t('deck.showMine')}</button>}
 
       <div className="deck-finder-chips">
-        <button type="button" className="finder-chip" aria-pressed={onlyMine} onClick={() => { setOnlyMine(!onlyMine); if (results || query) search(!onlyMine); }}>{t('deck.onlyMine')}</button>
+        <button type="button" className="finder-chip" aria-pressed={onlyMine} onClick={() => { setOnlyMine(!onlyMine); if (results || query) search(!onlyMine); }}>{t('find.onlyMine')}</button>
         {filter(colour, '', t('deck.anyColour'), colours, setColour, colourName)}
         {filter(cost, '', t('deck.anyCost'), costs, setCost, (value) => t('deck.costs', { value }))}
       </div>

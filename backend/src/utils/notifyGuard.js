@@ -92,8 +92,8 @@ class BlockedAddressError extends Error {
 // server's internal DNS ("db.internal resolves to 10.0.0.5"). The detail goes to
 // the server log, where the admin who can change NOTIFY_ALLOW_PRIVATE reads it.
 function hostRefusal(host) {
-  return `Notifications cannot be sent to ${host}: it does not resolve, or it resolves to a private or reserved address.`
-    + (allowPrivate() ? '' : ' An admin can set NOTIFY_ALLOW_PRIVATE=true for services on your own network.');
+  return `Bindarr can't send to ${host}. The address doesn't exist or is on a private network.`
+    + (allowPrivate() ? '' : ' For something on your own network, an admin has to set NOTIFY_ALLOW_PRIVATE=true.');
 }
 
 // A drop-in for dns.lookup, handed to http(s).request as `lookup`. Node calls it
@@ -131,16 +131,16 @@ async function checkUrl(raw, { resolve = true } = {}) {
   try {
     url = new URL(String(raw || '').trim());
   } catch {
-    throw new Error('Not a valid URL.');
+    throw new Error("That's not a web address");
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error('Only http:// and https:// URLs are allowed.');
+    throw new Error('The address has to start with http:// or https://');
   }
   // Credentials in the URL would be stored and logged as part of it; the
   // channels that need a secret have a token field for it.
-  if (url.username || url.password) throw new Error('Put credentials in the token field, not in the URL.');
+  if (url.username || url.password) throw new Error('Put the login in the token field instead of the address');
   const host = url.hostname.replace(/^\[|\]$/g, '');
-  if (!host) throw new Error('The URL has no host.');
+  if (!host) throw new Error('That address has no server name');
   if (net.isIP(host)) {
     const problem = addressProblem(host);
     if (problem) throw new Error(`${host}: ${problem}`);

@@ -221,8 +221,11 @@ function locationsFor(entries) {
       number: copy.number,
       // Another printing filling the slot, for a deck that accepts any.
       substitute: copy.card_id !== p.card.card_id,
-      location_name: copy.location_name || 'Unassigned Pile',
+      location_name: copy.location_name || 'Unsorted',
       location_type: copy.location_type,
+      compartment_idx: copy.compartment_idx,
+      compartment_label: copy.compartment_label,
+      // The same in English, for an app older than the two above.
       compartment_display: copy.compartment_idx !== null && copy.compartment_idx !== undefined
         ? compartmentLabel({ label: copy.compartment_label, idx: copy.compartment_idx }, copy.location_type)
         : copy.compartment_label,
@@ -256,13 +259,13 @@ async function claimCopies(deckId, plan, { strict }) {
     claimed += result.changes;
   }
   if (strict && claimed !== rows.length) {
-    throw new DeckAllocationError(409, 'Some of these cards were just checked out with another deck. Try again.');
+    throw new DeckAllocationError(409, 'Some of these cards were just taken out with another deck. Try again.');
   }
 }
 
 const shortfall = (plan) => plan
   .filter(p => p.need > 0)
-  .map(p => `Missing ${p.need}x ${p.card.printed_name || p.card.name} (Owned: ${p.owned}, In Use: ${p.locked})`);
+  .map(p => `${p.need}× ${p.card.printed_name || p.card.name}`);
 
 // Check a deck out: claim every copy it needs, or nothing. Runs as one transaction,
 // which holds the connection until it settles (db.withTransaction), so a second
@@ -272,14 +275,14 @@ const shortfall = (plan) => plan
 function checkoutDeck(deckId, userId, { partial = false } = {}) {
   return db.withTransaction(async () => {
     const deck = await db.get(`SELECT * FROM decks WHERE id = ? AND user_id = ?`, [deckId, userId]);
-    if (!deck) throw new DeckAllocationError(404, 'Deck not found or unauthorized');
-    if (deck.checked_out) throw new DeckAllocationError(409, 'This deck is already checked out.');
+    if (!deck) throw new DeckAllocationError(404, "Couldn't find that deck");
+    if (deck.checked_out) throw new DeckAllocationError(409, 'This deck is already taken out');
 
     const state = await loadDeckState(deck, userId);
     const plan = planDeck({ ...state, deckId: deck.id, keepHeld: false, topUp: true });
     const missing = partial ? [] : shortfall(plan);
     if (missing.length) {
-      throw new DeckAllocationError(400, 'Not enough cards available to check out this deck.', missing, 'deck_not_enough_cards');
+      throw new DeckAllocationError(400, "You don't have enough free cards to take out this deck", missing, 'deck_not_enough_cards');
     }
 
     // Anything this deck still has on record is left from an earlier checkout.
@@ -289,7 +292,7 @@ function checkoutDeck(deckId, userId, { partial = false } = {}) {
       `UPDATE decks SET checked_out = 1, checked_out_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ? AND checked_out = 0`,
       [deck.id, userId]
     );
-    if (flipped.changes !== 1) throw new DeckAllocationError(409, 'This deck is already checked out.');
+    if (flipped.changes !== 1) throw new DeckAllocationError(409, 'This deck is already taken out');
   });
 }
 
@@ -297,7 +300,7 @@ function checkoutDeck(deckId, userId, { partial = false } = {}) {
 function returnDeck(deckId, userId) {
   return db.withTransaction(async () => {
     const deck = await db.get(`SELECT id FROM decks WHERE id = ? AND user_id = ?`, [deckId, userId]);
-    if (!deck) throw new DeckAllocationError(404, 'Deck not found or unauthorized');
+    if (!deck) throw new DeckAllocationError(404, "Couldn't find that deck");
     await db.run(`DELETE FROM deck_allocations WHERE deck_id = ?`, [deckId]);
     await db.run(`UPDATE decks SET checked_out = 0, checked_out_at = NULL WHERE id = ? AND user_id = ?`, [deckId, userId]);
   });
@@ -307,7 +310,7 @@ function returnDeck(deckId, userId) {
 // (utils/thingTrash.js), whose batch it answers.
 async function deleteDeck(deckId, userId) {
   const batch = await trashThing('deck', deckId, userId);
-  if (!batch) throw new DeckAllocationError(404, 'Deck not found or unauthorized');
+  if (!batch) throw new DeckAllocationError(404, "Couldn't find that deck");
   return batch;
 }
 

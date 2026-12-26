@@ -16,7 +16,7 @@ export function CoverDialog({ deck, onPick, onClose }) {
   return (
     <DeckDialog title={t('deck.menuCover')} onClose={onClose}
       foot={<button type="button" className="btn btn-secondary" onClick={() => onPick('')}>{t('deck.coverAuto')}</button>}>
-      {!cards.length ? <p className="home-note">{t('deck.coverNone')}</p> : (
+      {!cards.length ? <p className="home-note">{t('deck.errEmptyDeck')}</p> : (
         <ul className="deck-pictures">
           {cards.map(card => (
             <li key={card.id}>
@@ -44,7 +44,7 @@ export function LabelDialog({ deck, onSave, onClose }) {
   };
   return (
     <DeckDialog title={t('deck.menuLabel')} onClose={onClose} dirty={label !== shown}
-      foot={<button type="submit" form="deck-label" className="btn btn-primary">{t('deck.saveProperties')}</button>}>
+      foot={<button type="submit" form="deck-label" className="btn btn-primary">{t('common.save')}</button>}>
       <form id="deck-label" onSubmit={save}>
         <label className="form-group">
           {t('deck.menuLabel')}
@@ -79,14 +79,14 @@ export function CollectDialog({ deck, showToast, onDone, onClose }) {
       foot={(
         <>
           <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="button" className="btn btn-primary" onClick={collect} disabled={busy}>{t('lists.collectConfirm')}</button>
+          <button type="button" className="btn btn-primary" onClick={collect} disabled={busy}>{t('addMenu.title')}</button>
         </>
       )}>
       <p className="home-note">{t('lists.collectBody')}</p>
       <label className="form-group">
-        {t('inspector.storageContainer')}
+        {t('nav.storage')}
         <select className="select-control" value={locationId} onChange={(e) => setLocationId(e.target.value)}>
-          <option value="">{t('bulk.unassignedPile')}</option>
+          <option value="">{t('cards.unsorted')}</option>
           {locations.filter(l => takesGame(l, deck.game)).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
       </label>

@@ -406,17 +406,17 @@ async function fetchTcgdexSet(set, lang) {
     r = await tcgdexHttp.get(`https://api.tcgdex.net/v2/${code}/sets/${encodeURIComponent(set)}`);
   } catch (e) {
     if (e.response && e.response.status === 404) {
-      throw absent(`TCGdex has no ${langName} set "${set}". Set codes differ by language — pick from the ${langName} set list.`);
+      throw absent(`TCGdex has no ${langName} set "${set}". Pick one from the ${langName} set list.`);
     }
     throw e;
   }
   const setName = r.data.name || set;
   const all = r.data.cards || [];
   if (!all.length) {
-    throw absent(`TCGdex lists "${setName}" (${set}) in ${langName} but has no cards for it yet, so there is nothing to index. Try another set or language.`);
+    throw absent(`TCGdex has no cards for "${setName}" (${set}) in ${langName} yet. Try another set or language.`);
   }
   if (!all.some(c => c.image)) {
-    throw absent(`TCGdex has ${all.length} ${langName} cards for "${setName}" (${set}) but no card images, and scanning matches on the art. You can still search and add these cards by name; scanning this set needs another language.`);
+    throw absent(`TCGdex has no pictures for "${setName}" (${set}) in ${langName}, so its cards can't be scanned. You can still add them by name.`);
   }
   const cards = [];
   for (const brief of all) {

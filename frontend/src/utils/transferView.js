@@ -74,7 +74,7 @@ export function gradeText(item) {
 
 // Where a copy of yours is stored, as the pickers and offers name it.
 export function cardLocationLabel(item, t) {
-  if (item.location_id == null) return t('transfer.unsortedLocation');
+  if (item.location_id == null) return t('cards.unsorted');
   return item.location_name || t('transfer.unknownLocation');
 }
 
@@ -266,17 +266,14 @@ export function calendarDateText(day, locale) {
 // server stopped writing "Transfer from X" into store and notes); a deal
 // recorded with someone outside Bindarr reads acquired_external_transaction_type
 // and acquired_external_contact.
-const RECEIVED_KEYS = {
-  gift: { member: 'transfer.receivedGift', outside: 'transfer.receivedGiftOutside' },
-  trade: { member: 'transfer.receivedTrade', outside: 'transfer.receivedTradeOutside' },
-};
+const RECEIVED_KEYS = { gift: 'transfer.receivedGift', trade: 'transfer.receivedTrade' };
 
 export function receivedFromText(t, row, { outside = false } = {}) {
   const type = outside ? row?.acquired_external_transaction_type : row?.acquired_transfer_type;
-  const keys = type === 'gift' || type === 'trade' ? RECEIVED_KEYS[type] : null;
-  if (!keys) return null;
+  const key = type === 'gift' || type === 'trade' ? RECEIVED_KEYS[type] : null;
+  if (!key) return null;
   const user = (outside ? row.acquired_external_contact : row.acquired_transfer_partner) || t('transfer.unknownUser');
-  return t(outside ? keys.outside : keys.member, { user });
+  return t(key, { user });
 }
 
 // Whichever of the two a sealed purchase or unit carries: GET

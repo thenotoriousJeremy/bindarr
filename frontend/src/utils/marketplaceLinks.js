@@ -83,8 +83,30 @@ export function searchUrl(card) {
   return `https://www.tcgplayer.com/search/${line}/product?q=${encodeURIComponent(card.name)}`;
 }
 
-const isForeignPokemon = (card) =>
-  cardGame(card) === 'pokemon' && !!card?.language && card.language !== 'English';
+// An eBay search for the card: eBay has no page per card, so this is only ever labelled
+// a search. `max` is the most to pay, in US dollars like ebay.com's price filter.
+// The game's name keeps out other games' cards of the same name; custom cards say their
+// set instead.
+export function ebaySearchUrl(card, { max = null } = {}) {
+  if (!card?.name) return null;
+  const game = cardGame(card);
+  const words = game === 'custom' ? [card.name, card.set_name] : [gameInfo(game)?.short, card.name, card.number];
+  const query = [`_nkw=${encodeURIComponent(words.filter(Boolean).join(' '))}`];
+  if (Number(max) > 0) query.push(`_udhi=${Number(max).toFixed(2)}`);
+  return `https://www.ebay.com/sch/i.html?${query.join('&')}`;
+}
+
+// Where to look for the card, for a menu: [{ key, label, url }], `label` a translation key.
+// The shops that have a page for it come first, then the eBay search.
+export function shopLinks(card, { max = null } = {}) {
+  const product = tcgplayerUrl(card);
+  const search = !product && !cardmarketUrl(card) ? searchUrl(card) : null;
+  return [
+    { key: 'shop', label: product ? 'inspector.viewOnTcgplayer' : 'inspector.searchTcgplayer', url: product || search, search: !product },
+    { key: 'market', label: 'panel.onCardmarket', url: cardmarketUrl(card) },
+    { key: 'ebay', label: 'shop.ebay', url: ebaySearchUrl(card, { max }), search: true },
+  ].filter(link => link.url);
+}
 
 // Which marketplace the displayed price came from, and in what currency.
 //
@@ -97,9 +119,9 @@ const SOURCE_NAMES = {
   tcgcsv: 'TCGplayer',
   // TCGplayer sells Pokémon in English and Japanese only, so a German, French, Korean
   // or Chinese card is priced off the English product for the same set and number.
-  // The qualifier travels with the name because it changes what the number means: it
-  // is the closest available quote, not this printing's.
-  'tcgcsv-en': 'TCGplayer (English printing)',
+  // priceSource says so (`english`), because it changes what the number means: it is the
+  // closest available quote, not this printing's.
+  'tcgcsv-en': 'TCGplayer',
   scryfall: 'TCGplayer',
   lorcast: 'TCGplayer',
   pokemontcg: 'TCGplayer',
@@ -127,18 +149,13 @@ export function priceSource(card) {
   // right but the card is not.
   const proxy = card.price_source === 'tcgcsv-en';
   if (currency === 'USD' && card.price_source !== 'tcgdex' && !card.price_source?.startsWith('pokemontcgapi-') && !proxy) return null;
-  return { name, currency };
+  return { name, currency, ...(proxy && { english: true }) };
 }
 
-// Why there is no link to the card, when there isn't one. The causes need different
-// words, because they call for different actions from the reader.
-export function noLinkReason(card) {
-  if (tcgplayerUrl(card) || cardmarketUrl(card)) return null;
-  // A game sold on neither has no link to be missing.
+// Whether a card was found on neither marketplace, which is why it has no price. False for
+// a game that is sold on neither (custom cards): nothing is missing there.
+export function notListed(card) {
+  if (tcgplayerUrl(card) || cardmarketUrl(card)) return false;
   const sold = gameInfo(cardGame(card))?.marketplaces;
-  if (sold && !sold.tcgplayer && !sold.cardmarket) return null;
-  if (isForeignPokemon(card)) {
-    return 'No marketplace product found for this printing — TCGplayer does not list it and TCGdex has no Cardmarket entry, which is also why there is no price.';
-  }
-  return 'No marketplace product found for this printing. It may not be sold individually, or its set may not be matched to a TCGplayer group yet.';
+  return !sold || !!(sold.tcgplayer || sold.cardmarket);
 }

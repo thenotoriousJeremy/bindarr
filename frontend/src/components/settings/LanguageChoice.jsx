@@ -36,14 +36,14 @@ export default function LanguageChoice() {
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', marginTop: '0.5rem' }}>
         <Languages size={13} style={{ color: 'var(--accent-yellow)', flexShrink: 0 }} />
         <span style={{ color: 'var(--text-secondary)' }}>
-          {t('prefs.translateCta')}{' '}
+          {t('prefs.translateCta')}{' · '}
           <a
             href={`${REPO_URL}/blob/main/docs/TRANSLATING.md`}
             target="_blank"
             rel="noopener noreferrer"
             style={{ color: 'var(--accent-yellow)', fontWeight: 600 }}
           >
-            {t('prefs.translateCtaLink')}
+            {t('settings.helpTranslate')}
           </a>
         </span>
       </div>

@@ -3,6 +3,7 @@ import { useSensor, useSensors, MouseSensor } from '@dnd-kit/core';
 import { trashUndo, undoToast, placementUndo } from '../../utils/undo';
 import { failureText } from '../../utils/apiError';
 import { fetchJson, sendJson } from '../../utils/request';
+import { slotText } from '../../utils/finder';
 import { useT } from '../../utils/i18n';
 
 // Moving single cards by hand: Arrange (tap to place), drag and drop, the
@@ -19,7 +20,7 @@ export default function useCardMoves({
 
   const handleMoveCard = async (entryId, compartmentId) => {
     if (selectedLoc?.locked) {
-      showToast(t('loc.lockedMove'));
+      showToast(t('loc.isLocked'));
       return;
     }
     const from = allCards.find(c => c.entry_id === entryId)?.compartment_id;
@@ -35,7 +36,7 @@ export default function useCardMoves({
   // Pick/unpick a card to move. Tapping the picked card again cancels.
   const handlePickCard = (entryId) => {
     if (selectedLoc?.locked) {
-      showToast(t('loc.lockedArrange'));
+      showToast(t('loc.isLocked'));
       return;
     }
     setPickedEntryId(prev => (prev === entryId ? null : entryId));
@@ -47,7 +48,7 @@ export default function useCardMoves({
   // explicitly, because its id is known before setPickedEntryId would land.
   const handlePlaceSlot = async (compartmentId, slotNumber, occupantEntryId, entryId = pickedEntryId) => {
     if (selectedLoc?.locked) {
-      showToast(t('loc.lockedArrange'));
+      showToast(t('loc.isLocked'));
       return;
     }
     if (!entryId || occupantEntryId === entryId) { setPickedEntryId(null); return; }
@@ -61,15 +62,14 @@ export default function useCardMoves({
       const { data } = await sendJson(`/api/collection/${entryId}/place`, 'POST', body);
       const placedIn = data?.placement && compartments.find(c => c.id === data.placement.compartment_id);
       showToast(body.swap_with ? t('loc.cardsSwapped')
-        : placedIn ? t('loc.cardPlacedAt', { compartment: placedIn.display_label, slot: Math.max(1, Math.round(data.placement.position / 1000)) })
-          : t('loc.cardPlaced'));
+        : [t('loc.cardMoved'), placedIn && `${placedIn.display_label}, ${slotText(t, isBinderType, Math.max(1, Math.round(data.placement.position / 1000)))}`].filter(Boolean).join(' · '));
       setPickedEntryId(null);
       await Promise.all([
         refreshCards({ compartments: [compartmentId, from], entries: [entryId, occupantEntryId] }),
         fetchLocations(),
       ]);
       notifyChanged();
-    } catch (err) { showToast(failureText(t, err, 'loc.errPlace'), { error: true }); }
+    } catch (err) { showToast(failureText(t, err, 'loc.errMove'), { error: true }); }
   };
 
   // --- Drag-and-drop filing ---
@@ -89,7 +89,7 @@ export default function useCardMoves({
   // and one set of rules whichever way it is triggered.
   const unfileCard = async (entryId) => {
     if (selectedLoc?.locked) {
-      showToast(t('loc.lockedArrange'));
+      showToast(t('loc.isLocked'));
       return;
     }
     const card = allCards.find(c => c.entry_id === entryId);
@@ -101,7 +101,7 @@ export default function useCardMoves({
       setPickedEntryId(null);
       await Promise.all([refreshCards({ compartments: [card?.compartment_id], entries: [entryId] }), fetchLocations()]);
       notifyChanged();
-    } catch (err) { showToast(failureText(t, err, 'loc.errPlace'), { error: true }); }
+    } catch (err) { showToast(failureText(t, err, 'loc.errMove'), { error: true }); }
   };
 
   const handleDragEnd = ({ active, over }) => {
@@ -119,7 +119,7 @@ export default function useCardMoves({
 
   const handleDeleteCard = async (entryId) => {
     if (selectedLoc?.locked) {
-      showToast(t('loc.lockedDeleteCards'));
+      showToast(t('loc.isLocked'));
       return;
     }
     const from = allCards.find(c => c.entry_id === entryId)?.compartment_id;
@@ -131,7 +131,7 @@ export default function useCardMoves({
       await Promise.all([refreshCards({ compartments: [from], entries: [entryId] }), fetchLocations()]);
       notifyChanged();
     } catch (err) {
-      showToast(failureText(t, err, 'loc.errRemoveCard'), { error: true });
+      showToast(failureText(t, err, 'addFlow.errRemove'), { error: true });
     }
   };
 

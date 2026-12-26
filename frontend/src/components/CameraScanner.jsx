@@ -9,7 +9,7 @@ import OtherGame from './scanner/OtherGame';
 import ScanNote from './scanner/ScanNote';
 import WhichCard from './scanner/WhichCard';
 import { ScanList, ScanSheet, ScanTray } from './scanner/ScanSession';
-import { DetectOutline, ScanState } from './scanner/LiveOverlays';
+import { Countdown, DetectOutline, ScanState } from './scanner/LiveOverlays';
 import { buildFramedCanvas } from './scanner/scanFrame';
 import { copyOf, namedCards, takePhoto } from './scanner/scanMatch';
 import { sameCard, scanDecision } from './scanner/scanDecision';
@@ -64,7 +64,7 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
   const { autoAdd, scanLang, scanSetParam } = settings;
   const shownGames = useShownGames();
   const guide = useGuideGesture();
-  const [flash, signal] = useScanCue();
+  const [flash, signal, rise] = useScanCue();
 
   const [scanning, setScanning] = useState(true); // paused is a pause: every visit scans
   const [loading, setLoading] = useState(false);
@@ -97,17 +97,21 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
   const captureRef = useRef(null);
   const loadingRef = useRef(false);
   const captureBlockedRef = useRef(false);
+  const timerMsRef = useRef(0);
+  const onCountRef = useRef(null);
   const {
-    detectQuadStore, autoStateStore, detectStatsStore, detectorDown,
+    detectQuadStore, autoStateStore, detectStatsStore, countStore, detectorDown,
     autoArmed, capturedQuad, lastRawQuad, lastSig, capturedSig, changedFrames, lastCaptureAt, bestFrame,
     autoScanRef, minFillRef, minSteadyRef, showSettingsRef, refreshAutoState,
-  } = useScanPipeline({ cameraActive, autoScan: scanning, videoRef, buildFramedCanvas: framed, handleCaptureRef: captureRef, loadingRef, captureBlockedRef, t });
+  } = useScanPipeline({ cameraActive, autoScan: scanning, videoRef, buildFramedCanvas: framed, handleCaptureRef: captureRef, loadingRef, captureBlockedRef, timerMsRef, onCountRef, t });
   loadingRef.current = loading;
   captureBlockedRef.current = offline || !!asking || !!opened || listOpen;
   autoScanRef.current = scanning;
   showSettingsRef.current = panelOpen;
   minFillRef.current = settings.minFill;
   minSteadyRef.current = settings.minSteady;
+  timerMsRef.current = autoAdd ? settings.timer * 1000 : 0;
+  onCountRef.current = (ms) => rise(settings.timerSound ? ms : 0);
 
   // What a scan came to. The answer may be seconds away, so the box and "Add by itself" are
   // those of then (`newest`, below).
@@ -123,7 +127,9 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
   };
   const failed = (text) => { session.failed(text); signal('error'); };
 
-  const capture = async () => {
+  // `seen` is the picture the detector found the card in. Without one it is what the camera
+  // shows now.
+  const capture = async (seen) => {
     const video = videoRef.current;
     if (loading || offline || !cameraActive || !video) return;
     // The card in front of the camera has been looked at now, by whatever way: it is not
@@ -134,7 +140,7 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
     capturedSig.current = lastSig.current;
     changedFrames.current = 0;
 
-    const frame = framed(video, document.querySelector('.scan-card-guide'));
+    const frame = seen || framed(video, document.querySelector('.scan-card-guide'));
     if (!frame) { failed(t('scan.errNoFrame')); return; }
     signal('capture'); // the card can be taken away
     scanId.current += 1;
@@ -248,6 +254,7 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
                 >
                   {loading && <div className="scan-line" />}
                   {settings.showDetectOutline && <DetectOutline store={detectQuadStore} />}
+                  <Countdown store={countStore} />
                 </div>
               </div>
             </>
@@ -257,7 +264,7 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
                 <>
                   <TriangleAlert size={40} aria-hidden="true" />
                   <p role="alert">{t(cameraErrorKey, { origin: window.location.origin, port: window.location.port || '80' })}</p>
-                  <button type="button" className="btn btn-primary" onClick={newest.startCamera}><RefreshCw size={16} aria-hidden="true" /> {t('finder.retry')}</button>
+                  <button type="button" className="btn btn-primary" onClick={newest.startCamera}><RefreshCw size={16} aria-hidden="true" /> {t('common.retry')}</button>
                 </>
               ) : (
                 <>
@@ -282,10 +289,10 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
             {cameraActive && guide.guideMoved && <button type="button" className="scan-reset" onClick={guide.resetGuide}>{t('scan.resetBox')}</button>}
             <div className="scan-bar">
               {/* No live detector could be loaded, so nothing is ever photographed by itself. */}
-              {detectorDown && cameraActive && <BarButton Icon={Camera} label={t('scan.manualCapture')} title={t('scan.manualCaptureHint')} disabled={loading || offline} onClick={capture} />}
+              {detectorDown && cameraActive && <BarButton Icon={Camera} label={t('scan.manualCapture')} title={t('scan.manualCaptureHint')} disabled={loading || offline} onClick={() => capture()} />}
               {hasTorch && cameraActive && <BarButton Icon={Flashlight} label={t('scan.light')} on={isTorchOn} onClick={toggleTorch} />}
-              <BarButton Icon={Zap} label={t('scan.byItself')} short={t('scan.byItselfShort')} title={t('scan.byItselfHint')} on={autoAdd} onClick={() => settings.setAutoAdd(!autoAdd)} />
-              <BarButton Icon={Search} label={t('scan.typeIt')} short={t('scan.typeItShort')} onClick={typeIt} />
+              <BarButton Icon={Zap} label={t('scan.byItself')} short={t('scan.byItself')} title={t('scan.byItselfHint')} on={autoAdd} onClick={() => settings.setAutoAdd(!autoAdd)} />
+              <BarButton Icon={Search} label={t('scan.typeIt')} short={t('common.search')} onClick={typeIt} />
               {videoInputs.length > 1 && cameraActive && <BarButton Icon={SwitchCamera} label={t('scan.switchCamera')} short={t('scan.flip')} onClick={flip} />}
               <BarButton ref={panelButton} Icon={SlidersHorizontal} label={t('scan.camera')} aria-expanded={panelOpen} onClick={() => (panelOpen ? closePanel() : setPanelOpen(true))} />
             </div>

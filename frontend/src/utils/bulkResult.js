@@ -35,5 +35,5 @@ export function bulkResultKey(action, value, data) {
 export function bulkResultText(t, action, value, data) {
   const key = bulkResultKey(action, value, data);
   if (key) return t(key, { count: data.affected });
-  return (data && typeof data.message === 'string' && data.message) || t('bulk.done');
+  return (data && typeof data.message === 'string' && data.message) || t('common.done');
 }

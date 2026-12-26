@@ -27,7 +27,7 @@ export default function OfferPage({ offer, loading, me, access, busy, onRespond,
   const mine = (item) => {
     const place = locateCard(item);
     const paid = costText(item.purchase_cost, locale);
-    return [place && cardLocationLabel(place, t), paid && t('sale.paid', { price: paid })];
+    return [place && cardLocationLabel(place, t), paid && t('compartment.paid', { price: paid })];
   };
   const lines = (items, more = () => []) => (items.length
     ? <ul>{items.map(item => <TradeLine key={item.id} item={item} more={more(item)} onOpen={() => onShowDetails({ type: item.item_type, ...item.item_snapshot })} />)}</ul>
@@ -55,9 +55,9 @@ export default function OfferPage({ offer, loading, me, access, busy, onRespond,
         {incoming && !access.canTrade && <p role="note">{t('transfer.answerNeedsTrading')}</p>}
         {canAnswer && oneSided && <p role="note">{t('trades.needsReturn', { name })}</p>}
         <div className="trade-acts">
-          {canAnswer && !oneSided && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onRespond(offer, 'accept')}><Check size={16} aria-hidden="true" /> {t('transfer.accept')}</button>}
+          {canAnswer && !oneSided && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onRespond(offer, 'accept')}><Check size={16} aria-hidden="true" /> {t('friends.accept')}</button>}
           {canAnswer && !gift && <button type="button" className={`btn ${oneSided ? 'btn-primary' : 'btn-secondary'}`} disabled={busy} onClick={() => onCounter(offer)}><RefreshCw size={16} aria-hidden="true" /> {t('trades.counter')}</button>}
-          {incoming && access.canDecline && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => onRespond(offer, 'reject')}>{t('trades.decline')}</button>}
+          {incoming && access.canDecline && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => onRespond(offer, 'reject')}>{t('friends.decline')}</button>}
           {!incoming && access.canDecline && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => onRespond(offer, 'cancel')}>{t('trades.takeBack')}</button>}
         </div>
       </div>

@@ -68,9 +68,8 @@ export default function DeckCards({
     );
   };
 
-  const needTitle = (card) => (card.locked_decks
-    ? t('deck.unavailableCopiesInDecks', { count: missingCopies(card), decks: card.locked_decks })
-    : t('deck.unavailableCopies', { count: missingCopies(card) }));
+  // Where the copies are that this deck cannot have.
+  const needTitle = (card) => (card.locked_decks ? t('deck.unavailableCopiesInDecks', { count: missingCopies(card), decks: card.locked_decks }) : undefined);
 
   const rows = (cards) => (view === 'pictures' ? (
     <ul className="deck-pictures">
@@ -96,11 +95,11 @@ export default function DeckCards({
             <span className="deck-name">
               <span>{displayName(card)}{!!card.is_commander && !isSideboard(card) && <Crown size={14} aria-label={t('deck.group.commander')} />}</span>
               <small className="decks-wide">{card.set_name} · #{card.number}</small>
-              <small className="decks-narrow">{[cost != null && t('deck.costs', { value: cost }), card.price_trend > 0 && <Price key="price" value={card.price_trend * card.quantity} currency={card.price_currency} />].filter(Boolean).map((part, i) => <span key={i}>{i > 0 && ', '}{part}</span>)}</small>
+              <small className="decks-narrow">{[cost != null && t('deck.costs', { value: cost }), card.price_trend > 0 && <Price key="price" value={card.price_trend * card.quantity} currency={card.price_currency} />].filter(Boolean).map((part, i) => <span key={i}>{i > 0 && ' · '}{part}</span>)}</small>
               {kept.length > 0 && (
-                <small className="deck-kept" title={formatCardLocations(kept)}><MapPin size={11} aria-hidden="true" /> {formatCardLocations(kept)}</small>
+                <small className="deck-kept" title={formatCardLocations(t, kept)}><MapPin size={11} aria-hidden="true" /> {formatCardLocations(t, kept)}</small>
               )}
-              {need > 0 && <small className="deck-need decks-narrow">{t('deck.needMore', { count: need })}</small>}
+              {need > 0 && <small className="deck-need decks-narrow">{t('deck.need', { count: need })}</small>}
             </span>
             {need > 0
               ? <span className="deck-need decks-wide" title={needTitle(card)}><CircleAlert size={14} aria-hidden="true" /> {t('deck.need', { count: need })}</span>
@@ -128,11 +127,11 @@ export default function DeckCards({
           {showSide && tab('side', t('deck.tabSide', { count: copiesIn(side, game) }))}
         </div>
         <MenuButton
-          label={t('deck.sortAndView')}
+          label={t('views.menu')}
           buttonClassName="finder-chip"
           groups={[
             { items: ['kind', 'place'].map(key => ({ key, label: picked(by === key, t(key === 'kind' ? 'deck.byKind' : 'deck.byPlace')), onSelect: () => onBy(key) })) },
-            { items: ['list', 'pictures'].map(key => ({ key, label: picked(view === key, t(key === 'list' ? 'deck.showList' : 'deck.showPictures')), onSelect: () => onView(key) })) },
+            { items: ['list', 'pictures'].map(key => ({ key, label: picked(view === key, t(key === 'list' ? 'deck.showList' : 'find.views.pictures')), onSelect: () => onView(key) })) },
           ]}
         >
           <ArrowUpDown size={15} aria-hidden="true" /> {t(by === 'kind' ? 'deck.byKind' : 'deck.byPlace')}
@@ -141,13 +140,13 @@ export default function DeckCards({
 
       {!groups.length ? (
         <p className="home-note">
-          {open === 'main' ? t('deck.emptyDeck') : rules.sideboard?.companionOnly ? t('deck.sideboardEmptyCompanion', { format: rules.format }) : t('deck.sideboardEmpty')}
+          {open === 'main' ? t('cards.empty') : rules.sideboard?.companionOnly ? t('deck.sideboardEmptyCompanion', { format: rules.format }) : t('deck.sideboardEmpty')}
         </p>
       ) : groups.map(group => (
         <div key={group.name}>
           {group.name !== 'side' && (
             <h3>
-              {group.name === 'location' ? t('deck.locationGroup') : deckGroupLabel(t, group.name)}
+              {group.name === 'location' ? t('nav.storage') : deckGroupLabel(t, group.name)}
               <span>{group.cards.reduce((n, c) => n + c.quantity, 0)}</span>
             </h3>
           )}

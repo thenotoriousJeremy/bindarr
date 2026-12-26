@@ -24,10 +24,10 @@ async function share(userId, locationId, note) {
   const id = await db.withTransaction(async () => {
     const profile = await profileOn(userId);
     const box = await boxOf(userId, locationId);
-    if (!box) throw new Refused('That container is no longer there.', 404, 'container_not_found');
+    if (!box) throw new Refused("Couldn't find that binder or box", 404, 'container_not_found');
     const rows = await copiesIn(userId, locationId);
     const cards = rows.map(row => ({ card: shelfCard(row, { place: true }), value: copyValue(row) })).filter(({ card }) => card);
-    if (!cards.length) throw new Refused('There are no cards in it yet.', 400, 'friend_box_empty');
+    if (!cards.length) throw new Refused("It's empty. Add some cards first.", 400, 'friend_box_empty');
 
     for (const { id: earlier } of await db.all(
       `SELECT id FROM friend_posts WHERE user_id = ? AND box = ? AND box IS NOT NULL AND state = 'live'`, [userId, locationId]

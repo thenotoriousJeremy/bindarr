@@ -31,7 +31,7 @@ async function resolveCardForAdd(user, { card_id, game = 'pokemon', language = '
   if (!card) {
     card = await cardApi.getCardById(card_id, { game, tcgApiKey: user.tcg_api_key });
     if (!card) {
-      throw new AddCardError(404, `Card ID ${card_id} not found.`, 'card_not_found');
+      throw new AddCardError(404, `Couldn't find card ${card_id}`, 'card_not_found');
     }
   }
 
@@ -96,7 +96,7 @@ function checkAddBody(body) {
   }
   const gradeNum = grade == null || grade === '' ? null : Number(grade);
   if (gradeNum != null && !(gradeNum > 0 && gradeNum <= 10)) {
-    throw new AddCardError(400, 'grade must be between 0 and 10');
+    throw new AddCardError(400, 'Enter a grade from 1 to 10');
   }
   const cert = cert_number ? String(cert_number).trim() : null;
   // A raw card has no grade and no cert by definition. Silently keeping either
@@ -153,7 +153,7 @@ async function addCardToCollection(user, body, { resolvedCard = null } = {}) {
       [user.id, grader, certValue]
     );
     if (dup) {
-      throw new AddCardError(409, `${grader} cert ${certValue} is already in your collection as ${dup.name}.`, 'cert_in_use', { grader, cert: certValue, name: dup.name });
+      throw new AddCardError(409, `${grader} cert ${certValue} is already in your collection as ${dup.name}`, 'cert_in_use', { grader, cert: certValue, name: dup.name });
     }
   }
 
@@ -163,7 +163,7 @@ async function addCardToCollection(user, body, { resolvedCard = null } = {}) {
   const sealedUnitId = sealed_unit_id == null || sealed_unit_id === '' ? null : Number(sealed_unit_id);
   if (sealedUnitId != null
       && (!Number.isInteger(sealedUnitId) || sealedUnitId < 1 || !(await ownsSealedUnit(sealedUnitId, user.id)))) {
-    throw new AddCardError(404, 'Sealed unit not found');
+    throw new AddCardError(404, "Couldn't find that sealed product");
   }
 
   const { card, cardId } = resolvedCard || await resolveCardForAdd(user, { card_id, game, language });
@@ -177,7 +177,7 @@ async function addCardToCollection(user, body, { resolvedCard = null } = {}) {
     || games.LEGACY_GAME;
   // A finish the card's game has: a Magic card is never a Reverse Holofoil.
   if (!printingAllowed(effectiveGame, printing)) {
-    throw new AddCardError(400, `${printing} is not a finish ${effectiveGame} cards come in.`, 'printing_not_in_game', { printing, game: effectiveGame });
+    throw new AddCardError(400, `${effectiveGame} cards don't come in ${printing}`, 'printing_not_in_game', { printing, game: effectiveGame });
   }
   const paid = purchasePrice != null
     ? purchasePrice
@@ -190,7 +190,7 @@ async function addCardToCollection(user, body, { resolvedCard = null } = {}) {
     if (location_id) {
       const loc = await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [location_id, req.user.id]);
       if (!loc) {
-        throw new AddCardError(400, 'Invalid location ID');
+        throw new AddCardError(400, "Couldn't find that binder or box");
       }
     }
 
@@ -262,12 +262,12 @@ async function wantInstead(user, body) {
   const { qty } = checkAddBody(body);
   const { cardId } = await resolveCardForAdd(user, body);
   const { missing } = await wantCards(user.id, [{ card_id: cardId, quantity: qty }]);
-  if (missing.length) throw new AddCardError(404, `Card ID ${cardId} not found.`, 'card_not_found');
+  if (missing.length) throw new AddCardError(404, `Couldn't find card ${cardId}`, 'card_not_found');
   return { message: 'Card added to your wishlist', wishlisted: true, id: null, ids: [], placement: null, container_full: false, rule_rejected: false, unplaced: 0 };
 }
 
 // 3. Add Card to Collection
-const addCard = route({ error: 'Failed to add card', code: 'add_failed' }, async (req, res) => {
+const addCard = route({ error: "Couldn't add the card", code: 'add_failed' }, async (req, res) => {
   if (req.body && req.body.list_type === 'wishlist') return res.status(200).json(await wantInstead(req.user, req.body));
   res.status(200).json(await addCardToCollection(req.user, req.body));
 });
@@ -276,7 +276,7 @@ const addCard = route({ error: 'Failed to add card', code: 'add_failed' }, async
 // set browse can be added in one action instead of one drawer per card.
 const BULK_ADD_MAX = 250;
 const BULK_ADD_MAX_COPIES = 10 * BULK_ADD_MAX;
-const bulkAdd = route({ error: 'Failed to add cards', code: 'add_failed' }, async (req, res) => {
+const bulkAdd = route({ error: "Couldn't add the cards", code: 'add_failed' }, async (req, res) => {
   const { card_ids = [], ...shared } = req.body;
   if (!Array.isArray(card_ids) || card_ids.length === 0) {
     return res.status(400).json({ error: 'card_ids is required' });
@@ -285,26 +285,26 @@ const bulkAdd = route({ error: 'Failed to add cards', code: 'add_failed' }, asyn
     return res.status(400).json({ error: 'card_ids must be a list of card id strings' });
   }
   if (card_ids.length > BULK_ADD_MAX) {
-    return res.status(400).json({ error: `Cannot add more than ${BULK_ADD_MAX} cards at once.` });
+    return res.status(400).json({ error: `You can add up to ${BULK_ADD_MAX} cards at once` });
   }
   // Every field in `shared` is applied to every card, which a cert number cannot
   // survive: it identifies one slab. Rejected rather than dropped, because silently
   // discarding it would add the cards ungraded and look like it worked.
   if (shared.cert_number) {
-    return res.status(400).json({ error: 'A certification number applies to a single card. Add graded cards one at a time.' });
+    return res.status(400).json({ error: 'Add cards with a cert number one at a time' });
   }
   // Checked once here rather than failing every card the same way, and with the
   // product bounded too: 250 cards at 9,999 each is 2.5 million rows.
   const qty = readQuantity(shared.quantity, { fallback: 1 });
   if (qty.error) return res.status(400).json({ error: qty.error });
   if (card_ids.length * qty.value > BULK_ADD_MAX_COPIES) {
-    return res.status(400).json({ error: `That is ${card_ids.length * qty.value} copies. Add at most ${BULK_ADD_MAX_COPIES} at once.` });
+    return res.status(400).json({ error: `That's ${card_ids.length * qty.value} copies. You can add up to ${BULK_ADD_MAX_COPIES} at once.` });
   }
   const added = [];
   const failed = [];
   const failure = (card_id, error) => {
     if (!(error instanceof AddCardError)) console.error(error);
-    failed.push({ card_id, error: error instanceof AddCardError ? error.message : 'Failed to add card', status: error instanceof AddCardError ? error.status : 500 });
+    failed.push({ card_id, error: error instanceof AddCardError ? error.message : "Couldn't add the card", status: error instanceof AddCardError ? error.status : 500 });
   };
   // Every card is checked and looked up first, outside any transaction: a provider
   // fetch must not hold the one connection. A card refused here is never fetched.
@@ -323,11 +323,11 @@ const bulkAdd = route({ error: 'Failed to add cards', code: 'add_failed' }, asyn
     const { missing } = await db.withTransaction(() => wantCards(req.user.id,
       ready.map(({ resolvedCard }) => ({ card_id: resolvedCard.cardId, quantity: qty.value }))));
     for (const { card_id, resolvedCard } of ready) {
-      if (missing.includes(resolvedCard.cardId)) failure(card_id, new AddCardError(404, `Card ID ${card_id} not found.`, 'card_not_found'));
+      if (missing.includes(resolvedCard.cardId)) failure(card_id, new AddCardError(404, `Couldn't find card ${card_id}`, 'card_not_found'));
       else added.push({ card_id, id: null });
     }
     return res.status(added.length || !failed.length ? 200 : failed[0].status).json({
-      message: `Added ${added.length} card${added.length === 1 ? '' : 's'} to your wishlist.${failed.length ? ` ${failed.length} failed.` : ''}`,
+      message: `${added.length} card${added.length === 1 ? '' : 's'} added to your wishlist${failed.length ? `, ${failed.length} failed` : ''}`,
       added: added.length,
       failed,
     });
@@ -350,8 +350,8 @@ const bulkAdd = route({ error: 'Failed to add cards', code: 'add_failed' }, asyn
   const allClient = failed.every(f => f.status < 500);
   res.status(failed.length && !added.length ? (allClient ? failed[0].status : 500) : 200).json({
     message: failed.length
-      ? `Added ${added.length} of ${card_ids.length} cards; ${failed.length} failed.`
-      : `Added ${added.length} card${added.length === 1 ? '' : 's'}${qty.value > 1 ? ` (x${qty.value} each)` : ''} to collection.`,
+      ? `${added.length}/${card_ids.length} cards added, ${failed.length} failed`
+      : `${added.length} card${added.length === 1 ? '' : 's'} added${qty.value > 1 ? ` (×${qty.value} each)` : ''}`,
     added: added.length,
     ids: added.flatMap(a => a.ids),
     failed

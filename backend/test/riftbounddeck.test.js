@@ -116,7 +116,7 @@ const OFF_DOMAIN = 'riftbound-unl-139-219';     // Bone Skewer, a Chaos spell
   assert.strictEqual((await validateDeckAddition({ ...base, newQty: 3, dbClient: fake([]) })).ok, true);
   const four = await validateDeckAddition({ ...base, newQty: 4, dbClient: fake([]) });
   assert.strictEqual(four.ok, false);
-  assert.ok(/more than 3/.test(four.error), four.error);
+  assert.ok(/up to 3/.test(four.error), four.error);
   const withBase = await validateDeckAddition({ ...base, newQty: 2, dbClient: fake([asRow(card('riftbound-unl-176-219'), 2)]) });
   assert.strictEqual(withBase.ok, false, 'another printing of the same card counts toward the three');
   console.log('riftbounddeck.test.js passed');

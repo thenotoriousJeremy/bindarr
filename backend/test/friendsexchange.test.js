@@ -40,9 +40,9 @@ async function testACodeMakesTwoFriends() {
   const [ann, ben, cat] = [await person(alpha, 'ann'), await person(beta, 'ben'), await person(beta, 'cat')];
   const { code, address } = await alpha.people.invite(ann.id);
   assert.strictEqual(address, 'http://alpha.example.com');
-  await assert.rejects(alpha.people.useCode(ann.id, code), /your own/);
-  await assert.rejects(beta.people.useCode(ben.id, 'hello'), /no friend code/);
-  await assert.rejects(beta.people.useCode(ben.id, code.slice(0, -4)), /not complete/);
+  await assert.rejects(alpha.people.useCode(ann.id, code), /your own code/);
+  await assert.rejects(beta.people.useCode(ben.id, 'hello'), /not a friend code/);
+  await assert.rejects(beta.people.useCode(ben.id, code.slice(0, -4)), /missing a piece/);
   await assert.rejects(beta.people.useCode(ben.id, code, Date.now() + 8 * DAY), /expired/);
 
   const link = await beta.people.useCode(ben.id, `Hi! Add me: ${code}.`);

@@ -26,7 +26,7 @@ export function TypeBars({ data }) {
   return (
     <BarChart
       items={data.map(d => ({ name: d.name, label: d.name, value: d.value, color: d.color }))}
-      label={t('dash.cards')}
+      label={t('nav.cards')}
       color="var(--accent-yellow)"
       whole
     />

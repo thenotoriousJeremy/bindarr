@@ -30,7 +30,7 @@ test('a value typed by hand is in the chosen currency', async () => {
 
 test('a TCGplayer value that cannot be converted stays in dollars', async () => {
   const out = await form('tcgcsv', 'EUR');
-  assert.match(out, /From TCGplayer: \$12\.00/);
+  assert.match(out, /TCGplayer: \$12\.00/);
   assert.doesNotMatch(out, /value="12"/);
   assert.match(await form('tcgcsv', 'USD'), /value="12"/);
 });

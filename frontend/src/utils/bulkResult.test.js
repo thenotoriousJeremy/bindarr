@@ -11,15 +11,15 @@ const tEn = (key, vars) => translate(en, en, 'en', key, vars);
 const tDe = (key, vars) => translate({}, en, 'de', key, vars);
 
 test('counted actions are phrased here, with plural forms', () => {
-  assert.equal(bulkResultText(tEn, 'delete', null, { message: 'Deleted 1 card(s)', affected: 1, trash_batch: 'b' }), 'Deleted 1 card');
-  assert.equal(bulkResultText(tEn, 'delete', null, { message: 'Deleted 3 card(s)', affected: 3 }), 'Deleted 3 cards');
-  assert.equal(bulkResultText(tEn, 'trade', null, { message: 'Updated 2 card(s)', affected: 2 }), 'Marked 2 cards for trade');
-  assert.equal(bulkResultText(tEn, 'untrade', null, { message: 'Updated 1 card(s)', affected: 1 }), 'Removed 1 card from trade');
-  assert.equal(bulkResultText(tEn, 'condition', 'Near Mint', { affected: 4 }), 'Set the condition of 4 cards');
-  assert.equal(bulkResultText(tEn, 'printing', 'Holofoil', { affected: 1 }), 'Set the printing of 1 card');
-  assert.equal(bulkResultText(tEn, 'language', 'German', { affected: 2 }), 'Set the language of 2 cards');
-  assert.equal(bulkResultText(tEn, 'added_at', '2024-03-09T18:30:00.000Z', { message: 'Set the date added on 3 card(s)', affected: 3 }), 'Set the date added of 3 cards');
-  assert.equal(bulkResultText(tEn, 'add_to_deck', '7', { message: 'Added 5 card(s) to deck', affected: 5, rejected: 0 }), 'Added 5 cards to the deck');
+  assert.equal(bulkResultText(tEn, 'delete', null, { message: 'Deleted 1 card(s)', affected: 1, trash_batch: 'b' }), '1 card deleted');
+  assert.equal(bulkResultText(tEn, 'delete', null, { message: 'Deleted 3 card(s)', affected: 3 }), '3 cards deleted');
+  assert.equal(bulkResultText(tEn, 'trade', null, { message: 'Updated 2 card(s)', affected: 2 }), '2 cards marked for trade');
+  assert.equal(bulkResultText(tEn, 'untrade', null, { message: 'Updated 1 card(s)', affected: 1 }), '1 card no longer for trade');
+  assert.equal(bulkResultText(tEn, 'condition', 'Near Mint', { affected: 4 }), 'Condition changed on 4 cards');
+  assert.equal(bulkResultText(tEn, 'printing', 'Holofoil', { affected: 1 }), 'Finish changed on 1 card');
+  assert.equal(bulkResultText(tEn, 'language', 'German', { affected: 2 }), 'Language changed on 2 cards');
+  assert.equal(bulkResultText(tEn, 'added_at', '2024-03-09T18:30:00.000Z', { message: 'Set the date added on 3 card(s)', affected: 3 }), 'Date changed on 3 cards');
+  assert.equal(bulkResultText(tEn, 'add_to_deck', '7', { message: 'Added 5 card(s) to deck', affected: 5, rejected: 0 }), '5 cards added to the deck');
 });
 
 test('list_type is no longer phrased here: the Wishlist is a list now, not a move', () => {
@@ -32,9 +32,9 @@ test('list_type is no longer phrased here: the Wishlist is a list now, not a mov
 });
 
 test('a move says so when it takes copies out, and unlinking a sealed unit is a count', () => {
-  assert.equal(bulkResultText(tEn, 'move', null, { message: 'Moved 2 card(s)', affected: 2, previous: [] }), 'Took 2 cards out');
-  assert.equal(bulkResultText(tEn, 'move', '12', { message: 'Moved 1 card(s)', affected: 1, container_full: false }), 'Moved 1 card');
-  assert.equal(bulkResultText(tEn, 'set_sealed_unit', null, { message: 'Linked 3 card(s) to the sealed unit', affected: 3 }), 'Unlinked 3 cards from their sealed product');
+  assert.equal(bulkResultText(tEn, 'move', null, { message: 'Moved 2 card(s)', affected: 2, previous: [] }), '2 cards moved to Unsorted');
+  assert.equal(bulkResultText(tEn, 'move', '12', { message: 'Moved 1 card(s)', affected: 1, container_full: false }), '1 card moved');
+  assert.equal(bulkResultText(tEn, 'set_sealed_unit', null, { message: 'Linked 3 card(s) to the sealed unit', affected: 3 }), '3 cards unlinked from their sealed product');
 });
 
 test("what only the server can say is left in the server's words", () => {
@@ -57,12 +57,12 @@ test("what only the server can say is left in the server's words", () => {
 
 test('an answer with no count or message still says something', () => {
   assert.equal(bulkResultKey('delete', null, {}), null);
-  assert.equal(bulkResultText(tEn, 'delete', null, {}), en['bulk.done']);
-  assert.equal(bulkResultText(tEn, 'delete', null, null), en['bulk.done']);
+  assert.equal(bulkResultText(tEn, 'delete', null, {}), en['common.done']);
+  assert.equal(bulkResultText(tEn, 'delete', null, null), en['common.done']);
   assert.equal(bulkResultText(tEn, 'list_type', 'binder', { message: 'Moved', affected: 1 }), 'Moved');
 });
 
 test('the phrasing follows the interface language, not the server', () => {
   // Untranslated keys fall back to English per key; the server's sentence is not used.
-  assert.equal(bulkResultText(tDe, 'delete', null, { message: 'Deleted 2 card(s)', affected: 2 }), 'Deleted 2 cards');
+  assert.equal(bulkResultText(tDe, 'delete', null, { message: 'Deleted 2 card(s)', affected: 2 }), '2 cards deleted');
 });

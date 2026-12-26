@@ -9,7 +9,7 @@ import { apiErrorText } from '../utils/apiError';
 import { undoToast, historyUndo } from '../utils/undo';
 import { localInputValue } from '../utils/addedAt';
 import { currencySymbol } from '../utils/formatPrice';
-import { langName } from '../utils/languages';
+import { langLabel } from '../utils/languages';
 import { sendJson } from '../utils/request';
 import { joinNames } from '../utils/translate';
 import { EMPTY_FORM, changesFromForm, flagNow, flagPressed, formProblem, previewEdit, selectionOptions, singleCardOf } from '../utils/bulkEdit';
@@ -18,7 +18,7 @@ import { useTags } from '../utils/useTags';
 // What each change is called on the line that says what will change.
 const CHANGED = {
   condition: 'card.condition', printing: 'panel.finish', language: 'card.language', purchase_price: 'panel.paid', purchase_split: 'panel.paid',
-  market_value: 'bulkEdit.worth', notes: 'panel.note', is_trade: 'pick.trade', favorite: 'panel.favorite', added_at: 'panel.added',
+  market_value: 'dash.value', notes: 'panel.note', is_trade: 'cards.trade', favorite: 'panel.favorite', added_at: 'panel.added',
   tags_add: 'tags.title', tags_remove: 'tags.title', grader: 'card.grader', card_id: 'bulkEdit.version',
   ...Object.fromEntries(COPY_FLAGS.map(flag => [flag, `copyFlag.${flag}`])),
 };
@@ -41,7 +41,7 @@ export default function BulkEditDialog({ rows, onClose, onApplied, showToast }) 
   const changes = useMemo(() => changesFromForm(form), [form]);
   const problem = formProblem(form);
   const preview = useMemo(() => previewEdit(rows, changes, { version: form.version }), [rows, changes, form.version]);
-  const skipped = Object.entries(preview.skipped).map(([reason, n]) => t(`bulkEdit.skipped.${reason}`, { count: n })).join(' ');
+  const skipped = Object.entries(preview.skipped).map(([reason, n]) => t(`bulkEdit.skipped.${reason}`, { count: n })).join(' · ');
   const oneGame = options.games.length === 1 ? options.games[0] : null;
   const symbol = currencySymbol();
 
@@ -52,7 +52,7 @@ export default function BulkEditDialog({ rows, onClose, onApplied, showToast }) 
     try {
       const { data } = await sendJson('/api/collection/edit', 'POST', { entry_ids: rows.map(r => r.entry_id), changes });
       const left = Object.entries(data.skipped || {}).map(([reason, n]) => t(`bulkEdit.skipped.${reason}`, { count: n }));
-      showToast([t('bulkEdit.done', { count: data.affected || 0 }), ...left].join(' '),
+      showToast([t('bulkEdit.done', { count: data.affected || 0 }), ...left].join(' · '),
         undoToast(historyUndo(data), { showToast, t, onDone: () => { reload(); onApplied({ undone: true }); } }));
       reload();
       onApplied(data);
@@ -119,9 +119,9 @@ export default function BulkEditDialog({ rows, onClose, onApplied, showToast }) 
         <div className="copy-fields">
           {pick('condition', t('card.condition'), CONDITIONS.map(c => [c, conditionLabel(t, c)]))}
           {pick('printing', t('panel.finish'), options.printings.map(p => [p.value, printingLabel(t, p.value, oneGame || p.game)]))}
-          {pick('language', t('card.language'), options.languages.map(l => [l, langName(l)]))}
+          {pick('language', t('card.language'), options.languages.map(l => [l, langLabel(l)]))}
           {money('paid', 'paidMode', t('panel.paid'), [
-            ['each', t('bulkEdit.each')], ['weighted', t('bulkEdit.byWorth')], ['equal', t('bulkEdit.evenly')], ['none', t('bulkEdit.noPrice')],
+            ['each', t('bulkEdit.each')], ['weighted', t('bulkEdit.byWorth')], ['equal', t('bulkEdit.evenly')], ['none', t('lists.noPrice')],
           ], 'none')}
         </div>
         <div className="add-field">
@@ -135,7 +135,7 @@ export default function BulkEditDialog({ rows, onClose, onApplied, showToast }) 
           </span>
         </div>
         <div className="bulk-ticks">
-          {tick('is_trade', t('pick.trade'))}
+          {tick('is_trade', t('cards.trade'))}
           {tick('favorite', t('panel.favorite'))}
         </div>
 
@@ -160,7 +160,7 @@ export default function BulkEditDialog({ rows, onClose, onApplied, showToast }) 
                   </select>
                 </label>
               )}
-              {money('value', 'valueMode', t('bulkEdit.worth'), [['set', t('bulkEdit.each')], ['market', t('panel.market')]], 'market')}
+              {money('value', 'valueMode', t('dash.value'), [['set', t('bulkEdit.each')], ['market', t('panel.market')]], 'market')}
               <label className="add-field">
                 <span>{t('panel.added')}</span>
                 <input type="datetime-local" className="input-control" value={form.addedAt} max={localInputValue(new Date())} onChange={put('addedAt')} />
@@ -174,7 +174,7 @@ export default function BulkEditDialog({ rows, onClose, onApplied, showToast }) 
             ) : (
               <div className="bulk-version">
                 {form.version && <span>{t('bulkEdit.versionPicked', { set: form.version.set_name, number: form.version.number })}</span>}
-                <button type="button" className="finder-link" onClick={() => (form.version ? set({ version: null }) : setPicking(true))}>{t(form.version ? 'bulkEdit.leave' : 'panel.otherPrinting')}</button>
+                <button type="button" className="finder-link" onClick={() => (form.version ? set({ version: null }) : setPicking(true))}>{t(form.version ? 'bulkEdit.leave' : 'scan.changePrinting')}</button>
               </div>
             ))}
           </>
@@ -183,8 +183,8 @@ export default function BulkEditDialog({ rows, onClose, onApplied, showToast }) 
         <div className="copy-form-foot">
           <p role="status">
             {names.length ? t('bulkEdit.changes', { fields: joinNames(names) }) : t('bulkEdit.nothingYet')}
-            {changes && preview.changing < rows.length && ` ${t('bulkEdit.preview', { count: preview.changing, total: rows.length })}`}
-            {skipped && <b> {skipped}</b>}
+            {changes && preview.changing < rows.length && ` · ${t('bulkEdit.preview', { count: preview.changing, total: rows.length })}`}
+            {skipped && <b> · {skipped}</b>}
           </p>
           <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
           <button type="submit" className="btn btn-primary" disabled={!changes || !!problem || busy}>{t('bulkEdit.apply', { count: rows.length })}</button>

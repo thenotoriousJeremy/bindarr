@@ -119,7 +119,7 @@ async function readList(text, format, game, userId) {
 
 // What a pasted list would be as a deck: how much of it is owned, and what the rest
 // costs. Writes nothing to any deck.
-router.post('/preview', route('Failed to read the decklist', async (req, res) => {
+router.post('/preview', route("Couldn't read the decklist", async (req, res) => {
   const { decklist_text, decklist_format = 'plain', game = 'pokemon', any_printing } = req.body || {};
   const deckGame = games.parseGame(game);
   if (!deckGame || !games.hasFeature(deckGame, 'decks')) return res.status(400).json({ error: 'Invalid game' });
@@ -131,7 +131,7 @@ router.post('/preview', route('Failed to read the decklist', async (req, res) =>
 }));
 
 // Get User Decks
-router.get('/', route('Failed to retrieve decks', async (req, res) => {
+router.get('/', route("Couldn't load your decks", async (req, res) => {
   const rows = await db.all(`
     SELECT id, name, description, game, format, category, accent_color, cover_card_id, target_size,
            any_printing, created_at, checked_out, checked_out_at
@@ -161,7 +161,7 @@ function copyDeck(from, name, userId) {
 }
 
 // Create Deck
-router.post('/', route('Failed to create deck', async (req, res) => {
+router.post('/', route("Couldn't create the deck", async (req, res) => {
   const { 
     name, 
     description = '', 
@@ -178,12 +178,12 @@ router.post('/', route('Failed to create deck', async (req, res) => {
 
   if (copy_of !== undefined) {
     const id = await copyDeck(copy_of, name, req.user.id);
-    if (!id) return res.status(404).json({ error: 'Deck not found' });
+    if (!id) return res.status(404).json({ error: "Couldn't find that deck" });
     return res.status(201).json({ message: 'Deck copied', id });
   }
 
   if (!name) {
-    return res.status(400).json({ error: 'Deck name is required', code: 'deck_name_required' });
+    return res.status(400).json({ error: 'Give the deck a name', code: 'deck_name_required' });
   }
   // A game the registry does not know is refused; it used to become a Pokémon deck.
   const deckGame = games.parseGame(game);
@@ -219,15 +219,15 @@ router.post('/', route('Failed to create deck', async (req, res) => {
     return result.lastID;
   });
 
-  res.status(201).json({ message: 'Deck created successfully', id: newDeckId });
+  res.status(201).json({ message: 'Deck created', id: newDeckId });
 }));
 
 // Get Deck Details (with Cards)
-router.get('/:id', route('Failed to retrieve deck details', async (req, res) => {
+router.get('/:id', route("Couldn't load the deck", async (req, res) => {
   const { id } = req.params;
   const deck = await db.get(`SELECT * FROM decks WHERE id = ? AND user_id = ?`, [id, req.user.id]);
   if (!deck) {
-    return res.status(404).json({ error: 'Deck not found' });
+    return res.status(404).json({ error: "Couldn't find that deck" });
   }
 
   // The card text the deck rules read comes along (shared/deckRules.mjs runs in
@@ -295,10 +295,10 @@ router.get('/:id', route('Failed to retrieve deck details', async (req, res) => 
 }));
 
 // Get physical locations for cards in a deck
-router.get('/:id/locations', route('Failed to retrieve card locations', async (req, res) => {
+router.get('/:id/locations', route("Couldn't load where the cards are", async (req, res) => {
   const { id } = req.params;
   const deck = await db.get(`SELECT * FROM decks WHERE id = ? AND user_id = ?`, [id, req.user.id]);
-  if (!deck) return res.status(404).json({ error: 'Deck not found' });
+  if (!deck) return res.status(404).json({ error: "Couldn't find that deck" });
 
   // A checked-out deck's pull list is the copies it actually holds; any other
   // deck's is what checking it out would take. Copies another checked-out deck
@@ -307,21 +307,21 @@ router.get('/:id/locations', route('Failed to retrieve card locations', async (r
 }));
 
 // Update Deck Metadata
-router.put('/:id', route('Failed to update deck', async (req, res) => {
+router.put('/:id', route("Couldn't save the deck", async (req, res) => {
   const { id } = req.params;
   const { name, description = '', format, category, accent_color, target_size, any_printing, cover_card_id } = req.body;
 
   if (!name || !String(name).trim()) {
-    return res.status(400).json({ error: 'Deck name is required', code: 'deck_name_required' });
+    return res.status(400).json({ error: 'Give the deck a name', code: 'deck_name_required' });
   }
   const targetSize = target_size === undefined ? null : parseInt(target_size, 10);
   if (target_size !== undefined && (!Number.isInteger(targetSize) || targetSize < 1 || targetSize > 300)) {
-    return res.status(400).json({ error: 'target_size must be between 1 and 300' });
+    return res.status(400).json({ error: 'Decks can have 1 to 300 cards' });
   }
 
   const deck = await db.get(`SELECT id, game, checked_out, any_printing FROM decks WHERE id = ? AND user_id = ?`, [id, req.user.id]);
   if (!deck) {
-    return res.status(404).json({ error: 'Deck not found or unauthorized' });
+    return res.status(404).json({ error: "Couldn't find that deck" });
   }
   const rules = await loadRules();
   const anyPrinting = any_printing === undefined
@@ -346,18 +346,18 @@ router.put('/:id', route('Failed to update deck', async (req, res) => {
     await syncDeckAllocation(deck.id, req.user.id);
   }
 
-  res.json({ message: 'Deck updated successfully' });
+  res.json({ message: 'Deck saved' });
 }));
 
 // Delete Deck
-router.delete('/:id', route('Failed to delete deck', async (req, res) => {
+router.delete('/:id', route("Couldn't delete the deck", async (req, res) => {
   const { id } = req.params;
-  res.json({ message: 'Deck deleted successfully', trash_batch: await deleteDeck(id, req.user.id) });
+  res.json({ message: 'Deck deleted', trash_batch: await deleteDeck(id, req.user.id) });
 }));
 
 // Add/Update Card in Deck. `quantity` is the card's new count in `board` ('main',
 // the default, or 'side' for the sideboard).
-router.post('/:id/cards', route('Failed to add card to deck', async (req, res) => {
+router.post('/:id/cards', route("Couldn't add the card to the deck", async (req, res) => {
   const { id } = req.params;
   const { card_id } = req.body;
   const quantity = deckQuantity(req.body.quantity === undefined ? 1 : req.body.quantity);
@@ -379,7 +379,7 @@ router.post('/:id/cards', route('Failed to add card to deck', async (req, res) =
   // Verify deck ownership
   const deck = await db.get(`SELECT id, checked_out FROM decks WHERE id = ? AND user_id = ?`, [id, req.user.id]);
   if (!deck) {
-    return res.status(404).json({ error: 'Deck not found or unauthorized' });
+    return res.status(404).json({ error: "Couldn't find that deck" });
   }
 
   // Ensure card metadata exists in cache. Dispatch on the ID, because only the
@@ -393,7 +393,7 @@ router.post('/:id/cards', route('Failed to add card to deck', async (req, res) =
     console.log(`Card ${card_id} not in cache. Fetching...`);
     const apiCard = await cardApi.getCardById(card_id, { tcgApiKey: req.user.tcg_api_key });
     if (!apiCard) {
-      return res.status(404).json({ error: `Card ${card_id} not found on any card provider.` });
+      return res.status(404).json({ error: `Couldn't find card ${card_id}` });
     }
   }
 
@@ -417,23 +417,23 @@ router.post('/:id/cards', route('Failed to add card to deck', async (req, res) =
   const cacheCard = await db.get(`SELECT price_trend FROM card_cache WHERE id = ?`, [card_id]);
   if (cacheCard) await recordPrice(card_id, cacheCard.price_trend);
 
-  res.json({ message: 'Card added/updated in deck successfully' });
+  res.json({ message: 'Deck saved' });
 }));
 
 // Remove Card from Deck: from the main deck, or with ?board=side from the sideboard.
-router.delete('/:id/cards/:card_id', route('Failed to remove card from deck', async (req, res) => {
+router.delete('/:id/cards/:card_id', route("Couldn't remove the card from the deck", async (req, res) => {
   const { id, card_id } = req.params;
   const board = parseBoard(req.query.board);
   if (!board) return res.status(400).json({ error: "board must be 'main' or 'side'" });
   // Verify deck ownership
   const deck = await db.get(`SELECT id, checked_out FROM decks WHERE id = ? AND user_id = ?`, [id, req.user.id]);
   if (!deck) {
-    return res.status(404).json({ error: 'Deck not found or unauthorized' });
+    return res.status(404).json({ error: "Couldn't find that deck" });
   }
 
   await db.run(`DELETE FROM deck_cards WHERE deck_id = ? AND card_id = ? AND board = ?`, [id, card_id, board]);
   if (deck.checked_out) await syncDeckAllocation(deck.id, req.user.id);
-  res.json({ message: 'Card removed from deck successfully' });
+  res.json({ message: 'Card removed from the deck' });
 }));
 
 // Move copies of a card between the main deck and the sideboard: { from, to,
@@ -443,7 +443,7 @@ router.delete('/:id/cards/:card_id', route('Failed to remove card from deck', as
 // there, and a checked-out deck goes on holding the copies it holds. A commander
 // moved out of the main deck whole stops leading it: the sideboard has no command
 // zone.
-router.post('/:id/cards/:card_id/move', route('Failed to move the card', async (req, res) => {
+router.post('/:id/cards/:card_id/move', route("Couldn't move the card", async (req, res) => {
   const { id, card_id } = req.params;
   const body = req.body || {};
   const from = parseBoard(body.from);
@@ -457,17 +457,17 @@ router.post('/:id/cards/:card_id/move', route('Failed to move the card', async (
   }
   const deck = await db.get(`SELECT id FROM decks WHERE id = ? AND user_id = ?`, [id, req.user.id]);
   if (!deck) {
-    return res.status(404).json({ error: 'Deck not found or unauthorized' });
+    return res.status(404).json({ error: "Couldn't find that deck" });
   }
   const refusal = await db.withTransaction(async () => {
     const row = await db.get(`SELECT quantity FROM deck_cards WHERE deck_id = ? AND card_id = ? AND board = ?`, [id, card_id, from]);
-    if (!row) return { status: 404, error: 'Card is not in this deck' };
+    if (!row) return { status: 404, error: "That card isn't in this deck" };
     if (row.quantity < quantity) {
       return { status: 400, error: `There ${row.quantity === 1 ? 'is' : 'are'} only ${row.quantity} to move` };
     }
     const there = await db.get(`SELECT quantity FROM deck_cards WHERE deck_id = ? AND card_id = ? AND board = ?`, [id, card_id, to]);
     if ((there ? there.quantity : 0) + quantity > MAX_DECK_QUANTITY) {
-      return { status: 400, error: `A deck lists at most ${MAX_DECK_QUANTITY} copies of a card in one board` };
+      return { status: 400, error: `You can have up to ${MAX_DECK_QUANTITY} copies of a card here` };
     }
     if (row.quantity === quantity) {
       await db.run(`DELETE FROM deck_cards WHERE deck_id = ? AND card_id = ? AND board = ?`, [id, card_id, from]);
@@ -489,18 +489,18 @@ router.post('/:id/cards/:card_id/move', route('Failed to move the card', async (
 // command zone is legal — how many, which pairs, colour identity — is a warning in
 // the deck builder, not a refusal here: a zone is built one card at a time. Only a
 // main deck card can lead it.
-router.put('/:id/cards/:card_id/commander', route('Failed to update commander', async (req, res) => {
+router.put('/:id/cards/:card_id/commander', route("Couldn't save the commander", async (req, res) => {
   const { id, card_id } = req.params;
   const deck = await db.get(`SELECT id FROM decks WHERE id = ? AND user_id = ?`, [id, req.user.id]);
   if (!deck) {
-    return res.status(404).json({ error: 'Deck not found or unauthorized' });
+    return res.status(404).json({ error: "Couldn't find that deck" });
   }
   const result = await db.run(
     `UPDATE deck_cards SET is_commander = ? WHERE deck_id = ? AND card_id = ? AND board = 'main'`,
     [req.body && req.body.commander ? 1 : 0, id, card_id]
   );
   if (result.changes === 0) {
-    return res.status(404).json({ error: 'Card is not in this deck' });
+    return res.status(404).json({ error: "That card isn't in this deck" });
   }
   res.json({ message: 'Commander updated' });
 }));
@@ -509,15 +509,15 @@ router.put('/:id/cards/:card_id/commander', route('Failed to update commander', 
 // none: a shortfall is a 400 naming each missing card (`partial: true` takes what
 // there is), and copies claimed by a concurrent checkout are a 409 — never two
 // decks holding one card.
-router.put('/:id/checkout', route('Failed to checkout deck', async (req, res) => {
+router.put('/:id/checkout', route("Couldn't take out the deck", async (req, res) => {
   await checkoutDeck(req.params.id, req.user.id, { partial: req.body?.partial === true });
-  res.json({ message: 'Deck checked out successfully' });
+  res.json({ message: 'Deck taken out' });
 }));
 
 // Return Deck (mark as returned to storage), releasing the copies it held.
-router.put('/:id/return', route('Failed to return deck', async (req, res) => {
+router.put('/:id/return', route("Couldn't put the deck back", async (req, res) => {
   await returnDeck(req.params.id, req.user.id);
-  res.json({ message: 'Deck returned to storage successfully' });
+  res.json({ message: 'Deck put back' });
 }));
 
 module.exports = router;

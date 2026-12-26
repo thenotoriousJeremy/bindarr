@@ -73,6 +73,13 @@ function assignment(c, keepPrices) {
     value = `CASE WHEN card_cache.id LIKE 'tcgdex-%'
       THEN COALESCE(NULLIF(excluded.image_url, ''), card_cache.image_url) ELSE excluded.image_url END`;
   }
+  // Nor does a Pokémon card without a rarity take away one found elsewhere (pokemonDetails.js).
+  // A stored card with no kind is a set list's, whose Common means nothing.
+  if (c === 'rarity') {
+    value = `CASE WHEN excluded.game = 'pokemon' AND COALESCE(excluded.rarity, 'None') = 'None'
+      AND card_cache.supertype <> '' AND card_cache.rarity IS NOT NULL
+      THEN card_cache.rarity ELSE excluded.rarity END`;
+  }
   if (TCGCSV_OWNED.has(c)) {
     value = `CASE WHEN card_cache.price_source IN ${TCGCSV_SOURCES}
       AND COALESCE(excluded.price_source, '') NOT IN ${TCGCSV_SOURCES}
@@ -129,7 +136,7 @@ async function cacheNormalizedCards(cards, game, opts = {}) {
       params.push(
         c.id, c.name || '', c.supertype || '',
         JSON.stringify(c.subtypes || []), JSON.stringify(c.types || []),
-        c.rarity || 'Common', c.set_id || '', c.set_name || '', c.number || '',
+        c.rarity || (game === 'pokemon' && c.supertype ? null : 'Common'), c.set_id || '', c.set_name || '', c.number || '',
         // Only double-faced Magic cards have a back; null for every other row.
         c.image_url || '', c.image_url_back || null, num(c.price_trend), num(c.price_normal),
         num(c.price_holofoil), num(c.price_reverse_holofoil), num(c.price_avg1),

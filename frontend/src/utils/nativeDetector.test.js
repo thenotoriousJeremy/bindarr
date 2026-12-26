@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { modelTag, nativeDetectorAvailable, readPixelsIfDetected } from './nativeDetector.js';
+import { jpegBase64, modelTag, nativeDetectorAvailable, readPixelsIfDetected } from './nativeDetector.js';
 import { SHARPNESS_GATE } from './detectResult.js';
 
 test('a frame with no card in view skips the pixel readback', () => {
@@ -17,6 +17,16 @@ test('a frame with no card in view skips the pixel readback', () => {
   // A model with no confidence head reports none: trusted, as cornerResult trusts it.
   assert.ok(readPixelsIfDetected({}, canvas));
   assert.equal(reads, 2);
+});
+
+test('a frame is encoded there and then, not when the page next has nothing to do', () => {
+  const asked = [];
+  const canvas = {
+    toDataURL: (type, quality) => { asked.push([type, quality]); return 'data:image/jpeg;base64,/9j/AAAA'; },
+    toBlob: () => assert.fail('Chromium runs toBlob in idle moments only, so a busy page keeps every frame waiting'),
+  };
+  assert.equal(jpegBase64(canvas), '/9j/AAAA', 'the bare base64, which is what the plugin decodes');
+  assert.deepEqual(asked, [['image/jpeg', 0.92]]);
 });
 
 test('off the app, the native detector is not offered', () => {

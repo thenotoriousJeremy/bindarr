@@ -36,6 +36,9 @@ function codeOf(error) {
   return { code: /^[A-Z_]+$/.test(error?.message || '') ? error.message : 'UPSTREAM_UNAVAILABLE', params: {} };
 }
 
+// Its slot first, then its turn at the phone's database (inBackground): a look-up that
+// waited for a slot while it held that turn would keep it from the ones that need it back
+// to finish, and give up their slots.
 let free = AT_ONCE;
 const queue = [];
 async function turn(fn) {
@@ -49,7 +52,7 @@ function start(jobs) {
     if ([...asked.values()].filter(r => r.state === 'running').length >= RUNNING_MOST) return;
     const rec = { state: 'running', at: Date.now(), total: null, code: null, of: job.of, ids: null };
     asked.set(job.key, rec);
-    inBackground(`look-up: ${job.key.slice(0, 40)}`, () => turn(job.run)).then(
+    turn(() => inBackground(`look-up: ${job.key.slice(0, 40)}`, job.run)).then(
       (found) => { rec.state = 'done'; rec.total = found?.total ?? null; rec.ids = found?.ids || null; },
       (error) => { rec.state = 'failed'; Object.assign(rec, codeOf(error)); console.warn(`Search look-up failed (${job.key.slice(0, 80)}): ${error.message}`); }
     ).finally(() => { rec.at = Date.now(); });
