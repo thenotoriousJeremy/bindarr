@@ -31,6 +31,7 @@ const CARD_ID_COLUMNS = {
   decks: ['cover_card_id'],
   deck_allocations: ['card_id'],
   card_list_items: ['card_id'],
+  planned_pockets: ['card_id'],
   sealed_template_components: ['card_id'],
   historical_trade_items: ['card_id'],
   compartment_assignments: ['filter_value'],

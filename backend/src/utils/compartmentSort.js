@@ -1,4 +1,5 @@
 const db = require('../db');
+const { plansByPage } = require('./plannedPockets');
 const { resolveCardPrice } = require('./priceHelpers');
 
 // Card ordering lives in shared/cardSort.mjs, the one comparator the frontend draws
@@ -474,6 +475,8 @@ class Container {
       rows: 0,
       pockets: new Map(),
       keys: new Map(),
+      // Pocket -> card id planned there (utils/plannedPockets), on a binder arranged by hand.
+      planned: c.planned || new Map(),
     }));
     this.byId = new Map(this.comps.map(c => [c.id, c]));
     this.stacking = this.comps.some(c => c.allow_stacking) || !!location.allow_stacking;
@@ -530,8 +533,24 @@ class Container {
     return had > 0;
   }
 
+  // Room for a card with no plan here: an empty pocket kept for a planned one is not.
   free(comp) {
-    return comp.units < comp.capacity;
+    let kept = 0;
+    for (const pocket of comp.planned.keys()) if (pocket <= comp.capacity && !comp.pockets.get(pocket)) kept++;
+    return comp.units + kept < comp.capacity;
+  }
+
+  // The empty pocket planned for this very card, on a page it may go on.
+  plannedFor(card, compartments) {
+    const cardId = card.card_id !== undefined ? card.card_id : card.id;
+    // A card with no id (a preview) has no plan, and must not match an unplanned pocket.
+    if (cardId == null) return null;
+    for (const comp of [...compartments].sort((a, b) => a.idx - b.idx)) {
+      for (let pocket = 1; pocket <= comp.capacity; pocket++) {
+        if (comp.planned.get(pocket) === cardId && !comp.pockets.get(pocket)) return { comp, pocket };
+      }
+    }
+    return null;
   }
 
   // Where `card` goes in this container: a recommendation, OVERFLOW when every
@@ -546,6 +565,20 @@ class Container {
     if (compartments.length === 0) return null;
 
     if (!locationAcceptsCard(location, card)) return null;
+
+    // A pocket planned for this card comes before everything else: its owner said
+    // where it goes.
+    const plan = this.plannedFor(card, compartments);
+    if (plan) {
+      return {
+        location_id: location.id,
+        compartment_id: plan.comp.id,
+        position: plan.pocket * 1000,
+        label: `${compartmentLabel(plan.comp, location.type)}, Pos ${plan.pocket} (in ${location.name})`,
+        reason: 'Planned for this pocket',
+        planned: true
+      };
+    }
 
     // Stacking container: a duplicate rides in the pocket its twin already holds,
     // so it claims no new slot and a full container still accepts it. Checked
@@ -580,7 +613,7 @@ class Container {
       const page = slot && this.comps.find(c => slot >= starts.get(c.id) && slot < starts.get(c.id) + c.capacity);
       if (page && !page.locked && compartmentAcceptsCard(page, card)) {
         const local = slot - starts.get(page.id) + 1;
-        if (!page.pockets.get(local)) {
+        if (!page.pockets.get(local) && !page.planned.get(local)) {
           return {
             location_id: location.id,
             compartment_id: page.id,
@@ -693,7 +726,7 @@ class Container {
   customPosition(comp) {
     if (isBinderType(this.location.type)) {
       for (let pocket = 1; pocket <= comp.capacity; pocket++) {
-        if (!comp.pockets.get(pocket)) return pocket * 1000;
+        if (!comp.pockets.get(pocket) && !comp.planned.get(pocket)) return pocket * 1000;
       }
     }
     return (comp.rows + 1) * 1000;
@@ -822,6 +855,10 @@ class FilingPlan {
     } else {
       cards = await this.db.all(LOCATION_CARDS_SQL, [location.user_id, location.id]);
       cards.push(...extraCards.map(c => ({ ...c })));
+    }
+    if (location.sort_order === 'custom' && isBinderType(location.type)) {
+      const plans = await plansByPage(this.db, comps.map(c => c.id));
+      comps = comps.map(c => ({ ...c, planned: plans.get(c.id) }));
     }
     const container = new Container(location, comps, cards, { resort });
     this.containers.set(location.id, container);

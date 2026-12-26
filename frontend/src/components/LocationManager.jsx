@@ -36,6 +36,9 @@ import useContainerActions from './storage/useContainerActions';
 import useContainerSettings from './storage/useContainerSettings';
 import useStoragePlace from './storage/useStoragePlace';
 import { useKeptPockets } from './storage/useKeptPockets';
+import usePlannedPockets from './storage/usePlannedPockets';
+import PlanDialogs from './storage/PlanDialogs';
+import { planCost } from '../utils/plannedPockets';
 import { navigateUp } from '../utils/router';
 
 // Only opened from a binder's page bar, so it is its own chunk, not Storage's.
@@ -108,13 +111,17 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
     isStacked, mobilePane, setMobilePane, handleTouchStart, handleTouchEnd, openCompartmentInLayout,
   } = view;
 
+  const planned = usePlannedPockets({
+    location: selectedLoc, compartments, cards: allCards, byHand: isBinderType && isCustom, showToast,
+  });
+
   const {
     moveMode, setMoveMode, pickedEntryId, setPickedEntryId, handleMoveCard, handlePickCard,
     handlePlaceSlot, draggingCard, setDraggingCard, dndEnabled, dndSensors, handleDragEnd,
     handleDeleteCard,
   } = useCardMoves({
     selectedLoc, isBinderType, isCustom, compartments, allCards, showToast, notifyChanged,
-    refreshAll, refreshCards, fetchLocations,
+    refreshAll, refreshCards, fetchLocations, planned,
   });
 
   const { walk, stopWalk, startPutAway, putAllAway, startFilingMode, handleApplyAll, startResort } = useFiling({
@@ -373,6 +380,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
             onDelete={() => handleDeleteLocation(selectedLoc.id, selectedLoc.name)}
             onBulkEdited={() => { storage.exitSelectMode(); refreshAll(); notifyChanged(); }}
             onUp={() => navigateUp('/storage')}
+            toBuy={planCost(planned.view.toBuy)}
             showToast={showToast}
           />
 
@@ -402,6 +410,12 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
                 {!selectedLoc.locked && <button type="button" className="finder-chip" onClick={openContainerSettings}>{t('importer.change')}</button>}
                 <button type="button" className="finder-tool" onClick={dismissBinderTip} title={t('common.dismiss')} aria-label={t('common.dismiss')}><X size={16} aria-hidden="true" /></button>
               </div>
+            )}
+
+            {/* Sorting moves cards between pockets, so plans wait out a binder that
+                sorts itself. Said, so they don't seem lost. */}
+            {!(isBinderType && isCustom) && planned.plans.length > 0 && (
+              <p className="storage-note">{t('planned.hidden', { count: planned.plans.length })}</p>
             )}
 
             {moveMode && (
@@ -452,6 +466,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
                   binderActiveEntryId={binderActiveEntryId}
                   setBinderActiveEntryId={setBinderActiveEntryId}
                   artByPage={artByPage}
+                  planned={planned}
                 />
               ) : (
                 <BoxViewPanel
@@ -484,6 +499,10 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
             showToast={showToast}
           />
         </Suspense>
+      )}
+
+      {selectedLoc && (
+        <PlanDialogs location={selectedLoc} planned={planned} onOpenCard={(card) => setOpenedCard({ card })} />
       )}
 
       <OpenedCard

@@ -719,6 +719,7 @@ router.post('/locations/:id/recommend', route("Couldn't find a spot for this car
   const cardMetadata = copy || await db.get(`SELECT name, set_id, set_name, number, types, subtypes, price_trend, price_normal, price_holofoil, price_reverse_holofoil, supertype, rarity, game, cmc, color_identity FROM card_cache WHERE id = ?`, [card_id]);
   if (!cardMetadata) return res.status(404).json({ error: "Couldn't find that card" });
   if (!copy) {
+    cardMetadata.card_id = card_id;
     cardMetadata.printing = printing;
     cardMetadata.language = language;
     try { cardMetadata.types = JSON.parse(cardMetadata.types || '[]'); } catch { cardMetadata.types = []; }

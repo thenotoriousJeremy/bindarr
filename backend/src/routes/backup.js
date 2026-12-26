@@ -70,7 +70,7 @@ const ORGANIZER_TABLES = ['tags', 'collection_tags', 'saved_views', 'collection_
 // Every table a restore writes.
 const RESTORED_TABLES = ['locations', 'compartments', 'compartment_assignments', 'collection', 'decks',
   'deck_cards', 'notes', 'card_cache', 'price_history', 'tcgplayer_product', 'sealed_templates',
-  'sealed_template_components', 'sealed_purchases', 'sealed_units', 'card_lists', 'card_list_items',
+  'sealed_template_components', 'sealed_purchases', 'sealed_units', 'card_lists', 'card_list_items', 'planned_pockets',
   ...EXTERNAL_TABLES, ...ORGANIZER_TABLES];
 
 // What a restore writes to `table`: the columns this schema has (not the id, which
@@ -120,6 +120,7 @@ router.get('/backup', route("Couldn't create a backup", async (req, res) => {
   const sealedComponents = await rowsWhereIn('sealed_template_components', 'template_id', sealedTemplates.map(t => t.id));
   const lists = await db.all(`SELECT * FROM card_lists WHERE user_id = ?`, [uid]);
   const listItems = await rowsWhereIn('card_list_items', 'list_id', lists.map(l => l.id));
+  const plannedPockets = await db.all(`SELECT * FROM planned_pockets WHERE user_id = ?`, [uid]);
   // In the order they were made: a restore renumbers rows in file order, and the
   // deal history breaks ties between deals made the same second by id.
   const contacts = await db.all(`SELECT * FROM external_contacts WHERE user_id = ? ORDER BY id`, [uid]);
@@ -136,7 +137,7 @@ router.get('/backup', route("Couldn't create a backup", async (req, res) => {
   const cardIds = [...new Set([
     ...collection.map(c => c.card_id), ...deckCards.map(d => d.card_id),
     ...sealedComponents.map(c => c.card_id).filter(Boolean),
-    ...listItems.map(i => i.card_id),
+    ...listItems.map(i => i.card_id), ...plannedPockets.map(p => p.card_id),
   ])];
   // The custom cards this account typed in go too, held or not: no provider can
   // give them back. `mine` rather than the creator's id, which only means
@@ -161,7 +162,7 @@ router.get('/backup', route("Couldn't create a backup", async (req, res) => {
       decks, deck_cards: deckCards, notes,
       sealed_templates: sealedTemplates, sealed_template_components: sealedComponents,
       sealed_purchases: sealedPurchases, sealed_units: sealedUnits,
-      card_lists: lists, card_list_items: listItems,
+      card_lists: lists, card_list_items: listItems, planned_pockets: plannedPockets,
       external_contacts: contacts, external_transactions: deals, external_transaction_items: dealItems,
       tags, collection_tags: collectionTags, saved_views: savedViews, collection_events: events,
       card_cache: cards, price_history: priceHistory, tcgplayer_product: products, custom_cards: customCards,
@@ -211,6 +212,7 @@ function referencedCardIds(list) {
     ...list('collection').map(r => r && r.card_id),
     ...list('deck_cards').map(r => r && r.card_id),
     ...list('card_list_items').map(r => r && r.card_id),
+    ...list('planned_pockets').map(r => r && r.card_id),
     ...list('sealed_template_components').map(r => r && r.card_id),
   ].filter(id => typeof id === 'string' && id))];
 }
@@ -351,6 +353,13 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
       const compartmentId = compMap.get(row.compartment_id);
       if (compartmentId == null) continue;
       await insert(shape.compartment_assignments, row, { compartment_id: compartmentId }, 'INSERT OR IGNORE');
+    }
+
+    // Planned pockets went with the old pages, and come back onto the new ones.
+    for (const row of list('planned_pockets')) {
+      const compartmentId = compMap.get(row.compartment_id);
+      if (compartmentId == null || !(await cardKnown(row.card_id))) continue;
+      await insert(shape.planned_pockets, row, { user_id: uid, compartment_id: compartmentId }, 'INSERT OR IGNORE');
     }
 
     // Sealed product before the collection, whose copies can name the unit they

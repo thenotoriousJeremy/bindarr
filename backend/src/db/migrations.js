@@ -1185,6 +1185,8 @@ async function addCollectionManagement(addColumns) {
   await addColumns('tags', { color: `TEXT DEFAULT '#3B82F6'`, created_at: 'DATETIME', shared: 'INTEGER NOT NULL DEFAULT 0' });
   await create('collection_events', 'idx_collection_events_entry', 'idx_collection_events_batch');
   await create('saved_views');
+  // Cards planned into binder pockets.
+  await create('planned_pockets', 'idx_planned_pockets_user');
   // The price a sale fetched: per copy sold, and for the deal as a whole.
   await addColumns('external_transactions', { sale_total: 'REAL' });
   // The most a card on a list may cost, in the currency it was typed in.

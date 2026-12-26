@@ -19,12 +19,16 @@ export default function ContainerHead({
   location, locations, cards, shownCards, isBinder, isCustom, looks, onArtwork,
   moveMode, onArrange, storage, looseCount, pileOpen, onPile, cardScale, setCardScale,
   onAddCompartment, onResort, onSettings, onToggleLock, onDelete, onBulkEdited, onUp, showToast,
+  // What the planned cards still to buy would cost, { currency: amount }.
+  toBuy,
 }) {
   const { t } = useT();
   const phone = usePhone();
   const game = useCurrentGame();
   const friends = useFriendsStatus();
-  const worth = useWorth()(location);
+  const worthOf = useWorth();
+  const worth = worthOf(location);
+  const buy = worthOf({ worth: toBuy });
   const [sharing, setSharing] = useState(false);
   const locked = !!location.locked;
   const held = location.total_cards || 0;
@@ -54,7 +58,7 @@ export default function ContainerHead({
     <>
       <button type="button" className="finder-link sets-back" onClick={onUp}><ArrowLeft size={16} aria-hidden="true" /> {t('nav.storage')}</button>
       <div className="cards-head">
-        <div className="cards-title"><h2>{location.name}</h2><p>{t(worth ? 'places.holdsWorth' : 'page.fill', amount)}</p></div>
+        <div className="cards-title"><h2>{location.name}</h2><p>{t(worth ? 'places.holdsWorth' : 'page.fill', amount)}{buy && ` · ${t('planned.toBuy', { price: buy })}`}</p></div>
         <div className="cards-tools">
           {setCardScale && [[-0.2, Minus, 'loc.decreaseCardScale', cardScale <= 0.6], [0.2, Plus, 'loc.increaseCardScale', cardScale >= 2.5]].map(([by, Icon, label, off]) => (
             <button key={label} type="button" className="finder-tool" disabled={off} onClick={() => setCardScale(scale => +(scale + by).toFixed(1))} aria-label={t(label)} title={t(label)}><Icon size={18} aria-hidden="true" /></button>
