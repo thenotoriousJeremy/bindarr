@@ -7,5 +7,6 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="scan" />
+        <exclude domain="database" path="bindarr-demoSQLite.db" />
     </cloud-backup>
 </data-extraction-rules>
