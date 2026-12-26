@@ -217,13 +217,15 @@ async function addCardToCollection(user, body, { resolvedCard = null } = {}) {
         INSERT INTO collection (
           card_id, user_id, quantity, condition, printing, language, purchase_price,
           location_id, compartment_id, position, is_trade, list_type, game,
-          grader, grade, cert_number, sealed_unit_id, signed, altered, misprint, proxy
-        ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 'collection', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          grader, grade, cert_number, sealed_unit_id, signed, altered, misprint, proxy, box_share
+        ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 'collection', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `, [
         cardId, req.user.id, condition, printing, language, paid,
         place.compartment_id ? (place.location_id ?? location_id) : null, place.compartment_id, place.compartment_id ? place.position : 0,
         is_trade ? 1 : 0, effectiveGame,
-        grader, gradeValue, certValue, sealedUnitId, flags.signed, flags.altered, flags.misprint, flags.proxy
+        grader, gradeValue, certValue, sealedUnitId, flags.signed, flags.altered, flags.misprint, flags.proxy,
+        // A price the member gave is theirs: sharing a box's price later leaves it.
+        purchasePrice != null && sealedUnitId == null ? -1 : null
       ]);
       lastInsertedId = result.lastID;
       if (place.compartment_id) lastPlacedId = lastInsertedId;

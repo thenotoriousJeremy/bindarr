@@ -3708,5 +3708,14 @@
   "putAway.back": "Revenir à la suggestion",
   "putAway.inOrder": "Tout est dans l'ordre",
   "putAway.reviewHint": "Déplace chaque carte à l'emplacement indiqué",
-  "putAway.allText": "Chaque carte va là où elle convient le mieux. Tu peux annuler."
+  "putAway.allText": "Chaque carte va là où elle convient le mieux. Tu peux annuler.",
+  "box.open": "Ouvrir une boîte",
+  "box.which": "Boîte",
+  "box.new": "Une nouvelle",
+  "box.name": "Nom",
+  "box.defaultName": "Boîte de boosters",
+  "box.how": "Le prix est réparti sur les cartes que vous scannez ensuite. Les plus chères en reçoivent plus.",
+  "box.start": "Commencer à scanner",
+  "box.shared": "{price} payé, réparti sur ces cartes",
+  "box.errPrice": "Saisissez le prix payé"
 }

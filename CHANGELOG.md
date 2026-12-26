@@ -7,10 +7,12 @@ release also carries fuller notes on its
 ## [Unreleased]
 
 ### Added
+- **Open a box in the scanner.** Enter what it cost, or pick a sealed one you have, and scan. The price is split over the cards, more for the dearer ones ([#255](https://github.com/thenotoriousJeremy/bindarr/issues/255)).
 - **A timer for Auto-add** in the scanner, off until you set it under **Camera**. Once a card lies still, it counts down up to 5 seconds, set in quarter-second steps, with a rising tone, then clicks and scans the card. Take the card away to cancel.
 - **An open set has the filters of the Cards page**: words, rarity, type, cost, price and the search syntax. **Gray out missing** can be turned off to see every card in color.
 
 ### Changed
+- **Cards scanned out of an opened product share its price by value**, no longer evenly. A price paid you typed stays, and cards you sold keep their share.
 - **Every message can be closed**, not only the ones that say something went wrong. Thanks [@nunezruj88](https://github.com/nunezruj88) ([#245](https://github.com/thenotoriousJeremy/bindarr/pull/245)).
 
 ### Fixed

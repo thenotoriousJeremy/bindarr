@@ -3,7 +3,7 @@
 // gone when the scanner is done with it or somebody signs out.
 import { useSyncExternalStore } from 'react';
 
-let unit = null; // { id, name, game }
+let unit = null; // { id, name, game, price }
 const listeners = new Set();
 
 export const openingUnit = () => unit;

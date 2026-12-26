@@ -3464,5 +3464,14 @@
   "sets.grayMissing": "3b0b255a:e584125f",
   "sets.noDetails.one": "58fd1dc1:1b2a668e",
   "sets.noDetails.many": "3dfdfcf1:b2f448be",
-  "sets.noDetails.other": "3dfdfcf1:b2f448be"
+  "sets.noDetails.other": "3dfdfcf1:b2f448be",
+  "box.open": "9a014bac:0664efa6",
+  "box.which": "2d5668b3:512fd3c6",
+  "box.new": "5a2a786d:fb123eb9",
+  "box.name": "562bb157:dcd1d522",
+  "box.defaultName": "77ce44dd:364ab826",
+  "box.how": "80dd43f1:0c707eb9",
+  "box.start": "d931acbc:3e95e8f3",
+  "box.shared": "9e1ebe46:6bbd11e4",
+  "box.errPrice": "3086e1e2:4cc93cf9"
 }

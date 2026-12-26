@@ -3230,5 +3230,14 @@
   "scan.timerSound": "75839753:2aff9ce5",
   "sets.grayMissing": "10678977:e584125f",
   "sets.noDetails.one": "c71e1612:1b2a668e",
-  "sets.noDetails.other": "61bfaa38:b2f448be"
+  "sets.noDetails.other": "61bfaa38:b2f448be",
+  "box.open": "1630d04c:0664efa6",
+  "box.which": "512fd3c6:512fd3c6",
+  "box.new": "67e7260f:fb123eb9",
+  "box.name": "dcd1d522:dcd1d522",
+  "box.defaultName": "720de812:364ab826",
+  "box.how": "8e110ce9:0c707eb9",
+  "box.start": "b01689cc:3e95e8f3",
+  "box.shared": "dba3912b:6bbd11e4",
+  "box.errPrice": "bff20c56:4cc93cf9"
 }

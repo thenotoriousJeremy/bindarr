@@ -3242,5 +3242,14 @@
   "putAway.back": "おすすめの場所に戻す",
   "putAway.inOrder": "すべて順番どおりです",
   "putAway.reviewHint": "各カードを表示の場所に移動します",
-  "putAway.allText": "各カードをいちばん合う場所に入れます。取り消せます。"
+  "putAway.allText": "各カードをいちばん合う場所に入れます。取り消せます。",
+  "box.open": "ボックスを開封",
+  "box.which": "ボックス",
+  "box.new": "新しいボックス",
+  "box.name": "名前",
+  "box.defaultName": "ブースターボックス",
+  "box.how": "価格は、このあとスキャンするカードに分けられます。高いカードほど多くなります。",
+  "box.start": "スキャンを始める",
+  "box.shared": "購入価格 {price} をこのカードに分けます",
+  "box.errPrice": "支払った金額を入力してください"
 }

@@ -1,16 +1,45 @@
 const db = require('../db');
-const { splitPrice } = require('./splitPrice');
+const { boxShares } = require('./splitPrice');
+const { backInCollectionSql } = require('./sales');
 const { productCardCount, templateCardCount } = require('./sealedContents');
 const { getOwnedUnit } = require('./sealedOwnership');
 const { convert, pickUnit } = require('./fx');
+const { resolveCardPrice } = require('./priceHelpers');
 const fxRates = require('../fxRates');
 
-async function allocateSealedUnitCost(unitId, userId, total, method = 'equal') {
+// What the unit's copies that were sold or traded away took with them: how many,
+// and their price paid. A sale's copy that was taken back is in the collection
+// again, so it counts there and not here. A deleted copy is no sale: its share
+// goes back to the others.
+async function goneCopies(unitId, userId) {
+  return db.get(
+    `SELECT COALESCE(SUM(quantity), 0) AS count, COALESCE(SUM(quantity * purchase_cost), 0) AS cost FROM (
+       SELECT quantity, purchase_cost FROM external_transaction_items i
+         JOIN external_transactions t ON t.id = i.transaction_id
+        WHERE t.user_id = ? AND i.direction = 'given' AND i.item_type = 'card'
+          AND i.source_sealed_unit_id = ? AND NOT ${backInCollectionSql('i', 't.user_id')}
+       UNION ALL
+       SELECT i.quantity, i.purchase_cost FROM user_transfer_items i
+         JOIN user_transfers t ON t.id = i.transfer_id
+        WHERE i.from_user_id = ? AND t.status = 'accepted' AND i.item_type = 'card' AND i.source_sealed_unit_id = ?
+     )`,
+    [userId, unitId, userId, unitId]
+  );
+}
+
+// Share `total`, what the unit cost, over what came out of it. Run again whenever
+// more is linked, so the shares always follow the cards there are now. `method`
+// is 'weighted' (by market value) or 'equal', the unit's last one if not given.
+// A price paid typed by hand stays, and the others share what is left, unless
+// `overwrite` says the owner asked for this split themselves.
+async function allocateSealedUnitCost(unitId, userId, total, { method, overwrite = false } = {}) {
   const source = await getOwnedUnit(userId, unitId);
   if (!source) return { linkedRows: [], cardCount: 0, componentCount: 0 };
 
   const linkedRows = await db.all(
-    `SELECT c.id, c.quantity, COALESCE(cc.price_trend, 0) AS price,
+    `SELECT c.id, c.quantity, c.printing, c.market_value, c.proxy, c.purchase_price, c.box_share,
+            cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil,
+            cc.price_1st_edition, cc.price_etched,
             COALESCE(cc.price_currency, 'USD') AS currency FROM collection c
        LEFT JOIN card_cache cc ON cc.id = c.card_id
       WHERE c.sealed_unit_id = ? AND c.user_id = ?`,
@@ -29,8 +58,10 @@ async function allocateSealedUnitCost(unitId, userId, total, method = 'equal') {
   }
   const childCardCount = childPurchases.reduce((sum, purchase) =>
     sum + purchase.cardCount * Number(purchase.unit_count), 0);
-  const cardCount = linkedRows.reduce((sum, row) => sum + Math.max(1, Number(row.quantity) || 1), 0);
-  const componentCount = cardCount + childCardCount;
+  const copiesOf = (row) => Math.max(1, Number(row.quantity) || 1);
+  const cardCount = linkedRows.reduce((sum, row) => sum + copiesOf(row), 0);
+  const gone = await goneCopies(unitId, userId);
+  const componentCount = cardCount + gone.count + childCardCount;
   if (componentCount === 0) return { linkedRows, cardCount, componentCount };
 
   let templateId = source.template_id;
@@ -61,24 +92,34 @@ async function allocateSealedUnitCost(unitId, userId, total, method = 'equal') {
   const allocationCardCount = Math.max(boxCardCount, componentCount);
   const totalPrice = Math.round(Number(total) * 100) / 100;
   const cardTotal = childCardCount || boxCardCount
-    ? Math.round(totalPrice * cardCount / allocationCardCount * 100) / 100
+    ? Math.round(totalPrice * (cardCount + gone.count) / allocationCardCount * 100) / 100
     : totalPrice;
-  if (linkedRows.length) {
+  // A cent or less apart is the split's own figure, rounded by an edit form.
+  const typed = (row) => !overwrite && row.box_share != null
+    && (row.purchase_price == null || Math.abs(row.purchase_price - row.box_share) > 0.0099);
+  const shared = linkedRows.filter(row => !typed(row));
+  const kept = gone.cost + linkedRows.filter(typed)
+    .reduce((sum, row) => sum + (Number(row.purchase_price) || 0) * copiesOf(row), 0);
+  const pot = Math.max(0, Math.round((cardTotal - kept) * 100) / 100);
+  if (shared.length) {
     // The weights in one currency, at the day's rate, as a sale's total is split
     // (routes/externalTransfers.js): 10 EUR is not worth the same as 10 USD. Without
     // a rate they are compared as quoted.
     const fx = await fxRates.latestRates();
-    const unit = pickUnit(new Set(linkedRows.filter(row => row.price > 0).map(row => row.currency)), 'USD', fx);
-    const copyPrices = linkedRows.flatMap(row =>
-      Array(Math.max(1, Number(row.quantity) || 1))
-        .fill((unit ? convert(row.price, row.currency, unit, fx) : null) ?? row.price));
-    const copyShares = splitPrice(copyPrices, cardTotal, method);
+    // A proxy's price is another card's, so it counts as one with no price.
+    const priced = shared.map(row => ({ ...row, price: row.proxy ? 0 : resolveCardPrice(row) }));
+    const unit = pickUnit(new Set(priced.filter(row => row.price > 0).map(row => row.currency)), 'USD', fx);
+    const copyPrices = priced.flatMap(row =>
+      Array(copiesOf(row)).fill((unit ? convert(row.price, row.currency, unit, fx) : null) ?? row.price));
+    const copyShares = boxShares(copyPrices, pot, method || source.split_method || 'weighted');
     let copyOffset = 0;
-    for (let i = 0; i < linkedRows.length; i++) {
-      const quantity = Math.max(1, Number(linkedRows[i].quantity) || 1);
-      const rowCost = copyShares.slice(copyOffset, copyOffset + quantity).reduce((sum, share) => sum + share, 0);
+    for (const row of shared) {
+      const quantity = copiesOf(row);
+      // Added in cents, so the copies of one entry come to their shares exactly.
+      const rowCents = copyShares.slice(copyOffset, copyOffset + quantity).reduce((sum, share) => sum + Math.round(share * 100), 0);
       copyOffset += quantity;
-      await db.run(`UPDATE collection SET purchase_price = ? WHERE id = ? AND user_id = ?`, [rowCost / quantity, linkedRows[i].id, userId]);
+      const each = rowCents / quantity / 100;
+      await db.run(`UPDATE collection SET purchase_price = ?, box_share = ? WHERE id = ? AND user_id = ?`, [each, each, row.id, userId]);
     }
   }
   if (childCardCount) {

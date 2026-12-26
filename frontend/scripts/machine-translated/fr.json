@@ -3444,5 +3444,14 @@
   "sets.grayMissing": "6310e12a:e584125f",
   "sets.noDetails.one": "c3479770:1b2a668e",
   "sets.noDetails.many": "b2dca271:b2f448be",
-  "sets.noDetails.other": "b2dca271:b2f448be"
+  "sets.noDetails.other": "b2dca271:b2f448be",
+  "box.open": "49f97c87:0664efa6",
+  "box.which": "7d588fa7:512fd3c6",
+  "box.new": "0881515d:fb123eb9",
+  "box.name": "b2c12453:dcd1d522",
+  "box.defaultName": "ede206bd:364ab826",
+  "box.how": "45e204f1:0c707eb9",
+  "box.start": "63fe9be1:3e95e8f3",
+  "box.shared": "61c77f52:6bbd11e4",
+  "box.errPrice": "b551b888:4cc93cf9"
 }

@@ -3475,5 +3475,14 @@
   "putAway.back": "Zurück zum Vorschlag",
   "putAway.inOrder": "Alles ist in Ordnung",
   "putAway.reviewHint": "Leg jede Karte an den angezeigten Platz",
-  "putAway.allText": "Jede Karte kommt dorthin, wo sie am besten passt. Du kannst das rückgängig machen."
+  "putAway.allText": "Jede Karte kommt dorthin, wo sie am besten passt. Du kannst das rückgängig machen.",
+  "box.open": "Box öffnen",
+  "box.which": "Box",
+  "box.new": "Eine neue",
+  "box.name": "Name",
+  "box.defaultName": "Booster-Box",
+  "box.how": "Der Preis wird auf die Karten verteilt, die du als Nächstes scannst. Teurere Karten bekommen mehr.",
+  "box.start": "Scannen starten",
+  "box.shared": "{price} bezahlt, auf diese Karten verteilt",
+  "box.errPrice": "Gib ein, was du bezahlt hast"
 }

@@ -3708,5 +3708,14 @@
   "putAway.back": "Volver a la sugerencia",
   "putAway.inOrder": "Todo está en orden",
   "putAway.reviewHint": "Mueve cada carta al hueco que se indica",
-  "putAway.allText": "Cada carta va donde mejor encaja. Puedes deshacerlo."
+  "putAway.allText": "Cada carta va donde mejor encaja. Puedes deshacerlo.",
+  "box.open": "Abrir una caja",
+  "box.which": "Caja",
+  "box.new": "Una nueva",
+  "box.name": "Nombre",
+  "box.defaultName": "Caja de sobres",
+  "box.how": "El precio se reparte entre las cartas que escanees a continuación. Las más caras reciben más.",
+  "box.start": "Empezar a escanear",
+  "box.shared": "{price} pagado, repartido entre estas cartas",
+  "box.errPrice": "Escribe lo que pagaste"
 }

@@ -1,14 +1,15 @@
-import { X } from 'lucide-react';
+import { PackageOpen, X } from 'lucide-react';
 import AddedList, { AddedTotal } from '../add/AddedList';
 import CardImage from '../CardImage';
 import Modal from '../Modal';
 import { ScanQuestion } from './ScanNote';
+import { priceText } from '../../utils/formatPrice';
 import { useT } from '../../utils/i18n';
 
 // The cards scanned since the scanner was last finished with: what needs a look first, then
 // what went in, then where it all goes. `session` is useScanSession's. On a phone it is
 // behind the tray under the camera (ScanTray), as a sheet: `onClose`.
-export function ScanList({ session, boxes, offline, onChoose, onOpen, onDone, onClose }) {
+export function ScanList({ session, boxes, offline, onChoose, onOpen, onDone, onOpenBox, onClose }) {
   const { t } = useT();
   const { rows, questions, values, waiting, box } = session;
   return (
@@ -21,10 +22,17 @@ export function ScanList({ session, boxes, offline, onChoose, onOpen, onDone, on
         </span>
         {onClose && <button type="button" className="finder-tool" onClick={onClose} aria-label={t('common.close')}><X size={20} aria-hidden="true" /></button>}
       </div>
-      {session.unit && (
+      {session.unit ? (
         <p className="scan-from">
-          {t('sealed.scanningFrom', { name: session.unit.name })}
+          <span>
+            {t('sealed.scanningFrom', { name: session.unit.name })}
+            {session.unit.price != null && <small>{t('box.shared', { price: priceText(session.unit.price) })}</small>}
+          </span>
           <button type="button" className="finder-link" onClick={session.leaveUnit}>{t('common.stop')}</button>
+        </p>
+      ) : (
+        <p className="scan-from">
+          <button type="button" className="finder-link" disabled={offline} onClick={onOpenBox}><PackageOpen size={16} aria-hidden="true" /> {t('box.open')}</button>
         </p>
       )}
       <div className="scan-rows">
@@ -57,7 +65,7 @@ export function ScanSheet({ onClose, ...props }) {
 
 // Under the camera on a phone: the last cards, what they come to, and what needs a look,
 // or before the first card `how` it goes. It opens the list.
-export function ScanTray({ session, how, onOpen, onDone }) {
+export function ScanTray({ session, how, offline, onOpen, onDone, onOpenBox }) {
   const { t } = useT();
   const { rows, questions, values, waiting } = session;
   const some = rows.length > 0 || questions.length > 0;
@@ -69,8 +77,13 @@ export function ScanTray({ session, how, onOpen, onDone }) {
           {rows.length > 0 && <b><AddedTotal rows={rows} values={values} /></b>}
           {questions.length > 0 && <small>{t('scan.needLook', { count: questions.length })}</small>}
           {!some && how}
+          {session.unit && <small>{t('sealed.scanningFrom', { name: session.unit.name })}</small>}
         </span>
       </button>
+      {/* Before the first card there is room for it here; after that it is in the list. */}
+      {!some && !waiting && !session.unit && (
+        <button type="button" className="finder-chip" disabled={offline} onClick={onOpenBox}><PackageOpen size={16} aria-hidden="true" /> {t('box.open')}</button>
+      )}
       {(rows.length > 0 || waiting > 0) && <button type="button" className="btn btn-primary" onClick={onDone}>{t('common.done')}</button>}
     </div>
   );

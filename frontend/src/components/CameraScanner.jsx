@@ -9,6 +9,7 @@ import OtherGame from './scanner/OtherGame';
 import ScanNote from './scanner/ScanNote';
 import WhichCard from './scanner/WhichCard';
 import { ScanList, ScanSheet, ScanTray } from './scanner/ScanSession';
+import OpenBox from './scanner/OpenBox';
 import { Countdown, DetectOutline, ScanState } from './scanner/LiveOverlays';
 import { buildFramedCanvas } from './scanner/scanFrame';
 import { copyOf, namedCards, takePhoto } from './scanner/scanMatch';
@@ -75,6 +76,7 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
   const [asking, setAsking] = useState(null);
   const [opened, setOpened] = useState(null);
   const [listOpen, setListOpen] = useState(false);
+  const [openingBox, setOpeningBox] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const panelButton = useRef(null);
   const closePanel = () => { setPanelOpen(false); panelButton.current?.focus({ preventScroll: true }); };
@@ -236,7 +238,7 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
   };
 
   const state = cameraActive && <ScanState store={autoStateStore} on={scanning} onRearm={newest.lookAgain} onPause={newest.pause} />;
-  const list = { session, boxes, offline, onChoose: choose, onOpen: setOpened, onDone: done };
+  const list = { session, boxes, offline, onChoose: choose, onOpen: setOpened, onDone: done, onOpenBox: () => setOpeningBox(true) };
   return (
     <section className="scan-page" aria-label={t('addMenu.scan')}>
       <div className="scan-camera">
@@ -302,12 +304,13 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
         {!phone && settings.showLocalHint && <LocalCatalogHint onDismiss={settings.dismissLocalHint} />}
       </div>
 
-      {phone && <ScanTray session={session} how={t(autoAdd ? 'scan.how' : 'scan.howAsk')} onOpen={() => setListOpen(true)} onDone={done} />}
+      {phone && <ScanTray session={session} how={t(autoAdd ? 'scan.how' : 'scan.howAsk')} offline={offline} onOpen={() => setListOpen(true)} onDone={done} onOpenBox={list.onOpenBox} />}
       {panelOpen
         ? <CameraPanel game={game} settings={settings} camera={camera} stats={scanning ? detectStatsStore : null} lastScan={lastScan} onClose={closePanel} />
         : !phone && <section className="glass-panel add-panel scan-session"><ScanList {...list} /></section>}
 
       {listOpen && phone && <ScanSheet {...list} onClose={() => setListOpen(false)} />}
+      {openingBox && <OpenBox game={game} onClose={() => setOpeningBox(false)} showToast={showToast} />}
       {asking && !asking.card && <WhichCard what={asking.what} typing={asking.typing} onPick={pick} onNone={leaveOut} onClose={() => setAsking(null)} />}
       {asking?.card && <AddCardDialog card={asking.card} start={copyOf(asking.card, asking.what.lang)} box={session.box} onWrong={backToPicker} onClose={() => setAsking(null)} onAdded={session.took} onUndone={session.untook} showToast={showToast} />}
       <OpenedCard
