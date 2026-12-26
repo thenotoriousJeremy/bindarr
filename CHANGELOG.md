@@ -21,6 +21,15 @@ release also carries fuller notes on its
 - **Every message can be closed**, not only the ones that say something went wrong. Thanks [@nunezruj88](https://github.com/nunezruj88) ([#245](https://github.com/thenotoriousJeremy/bindarr/pull/245)).
 
 ### Fixed
+- **Changes could be lost after the server got stuck.** A save that met another at the wrong moment could block every later one, and those were gone after a restart.
+- **Saving works on a server opened over plain http**, not only over https or on the same computer.
+- **A full backup brings back more**: binder artwork, and the copies of decks you have taken out. Restoring is much faster.
+- **An export and import keep empty pockets and page breaks.**
+- **Pasting a list into a deck adds to it**, and only takes cards whose name matches exactly. Adding a deck to your collection can be undone.
+- **Undo after moving a stack** puts every copy back.
+- **Back asks before it drops what you typed** in more forms.
+- **A friend's server can't agree to a trade for you**, and a shared box shows only the games you share.
+- **Home, Cards and Sets open faster** on a large collection.
 - **A deck takes cards from its own deck box first** ([#259](https://github.com/thenotoriousJeremy/bindarr/issues/259)). Two decks sharing cards, such as two precons, sent you to the newer deck's box. A box is a deck's own when its name holds the deck's name; other decks' boxes are now the last place looked.
 - **"Quantity, high → low" sorts your cards by how many copies you have**, on a shared collection too. It didn't change the order before. Thanks [@richsoni](https://github.com/richsoni) ([#254](https://github.com/thenotoriousJeremy/bindarr/pull/254)).
 - **A binder's fixed pockets and filing rules offer Pokémon sets in every language**, not only the English ones. Thanks [@ragingivy](https://github.com/ragingivy) ([#258](https://github.com/thenotoriousJeremy/bindarr/pull/258)).
