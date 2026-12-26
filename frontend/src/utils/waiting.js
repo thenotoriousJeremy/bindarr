@@ -28,10 +28,14 @@ const ROWS_KEPT = 60;
 // How many sent changes an Undo still on screen can name.
 const SENT_KEPT = 200;
 const ANSWERS_KEPT = 60;
+// And how many rows they may hold together: one collection's worth, not sixty.
+const ANSWER_ROWS = 20000;
 // Refused for good: made in part, or perhaps, and never to be made again.
 const DONE_WITH = new Set(['partly', 'change_unsure', 'already']);
 // The server cannot answer now; it is no refusal.
 const LATER = new Set([401, 408, 425, 429, 502, 503, 504]);
+// What a proxy says while Bindarr is down.
+const GATEWAY = new Set([502, 503, 504]);
 
 const isAbortError = (err) => err?.name === 'AbortError';
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -63,10 +67,16 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
   let answers = new Map();
   // Cards of the decks read, which need not be among the copies.
   let deckCards = new Map();
+  let answerRows = 0;
   const mine = () => {
     const who = owner();
-    if (who !== whose) { whose = who; copies = new Map(); answers = new Map(); deckCards = new Map(); }
+    if (who !== whose) { whose = who; copies = new Map(); answers = new Map(); deckCards = new Map(); answerRows = 0; }
     return who;
+  };
+  const rowsIn = (data) => (Array.isArray(data) ? data.length : data?.cards?.length || 1);
+  const forget = (url) => {
+    const had = answers.get(url);
+    if (had) { answerRows -= rowsIn(had.data); answers.delete(url); }
   };
 
   // The list is read from storage each time, so that two tabs never write over each other.
@@ -156,9 +166,10 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
       for (const row of data) if (row.entry_id > 0) copies.set(row.entry_id, copies.has(row.entry_id) ? { ...copies.get(row.entry_id), ...row } : row);
     }
     if (/^\/api\/decks\/\d+$/.test(url)) for (const card of data?.cards || []) deckCards.set(card.id, { ...card, card_id: card.id });
-    answers.delete(url);
+    forget(url);
     answers.set(url, { data, total: res?.headers?.get('X-Total-Count') });
-    if (answers.size > ANSWERS_KEPT) answers.delete(answers.keys().next().value);
+    answerRows += rowsIn(data);
+    while (answers.size > 1 && (answers.size > ANSWERS_KEPT || answerRows > ANSWER_ROWS)) forget(answers.keys().next().value);
     return show(url, data);
   };
 
@@ -311,7 +322,11 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
       return res;
     }
     try {
-      return await direct(url, options, key);
+      const res = await direct(url, options, key);
+      // A proxy's page, not Bindarr's answer (which says why): as good as no answer.
+      if (!GATEWAY.has(res.status) || await res.clone().json().then(body => !!body?.error, () => false)) return res;
+      unreachable();
+      return keep(change, key, true) || res;
     } catch (err) {
       if (isAbortError(err)) throw err;
       // It may have arrived all the same: the key sorts that out.
@@ -341,10 +356,14 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
     const ids = { ...state.ids };
     (one.makes || []).forEach((id, i) => { if (made[i]) ids[id] = made[i]; });
     const batch = data?.trash_batch || data?.history_batch || data?.batch_id || data?.added_batch;
+    // Taken back in another tab while this one was sending it: it stays on the list,
+    // and is undone next.
+    const back = state.items.some(item => item.key === one.key && item.back);
     write({
-      items: missed
-        ? state.items.map(item => (item.key === one.key ? { ...item, refused: { code: 'partly', missed, of: asked.count || asked.ids.length } } : item))
-        : state.items.filter(item => item.key !== one.key),
+      items: back ? state.items
+        : missed
+          ? state.items.map(item => (item.key === one.key ? { ...item, refused: { code: 'partly', missed, of: asked.count || asked.ids.length } } : item))
+          : state.items.filter(item => item.key !== one.key),
       ids: cut(ids),
       batches: batch ? cut({ ...state.batches, [one.key]: batch }) : state.batches,
     });
@@ -418,6 +437,10 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
           patch(one.key, { ids: asked.ids.slice(1) });
         } else if (LATER.has(res.status) || data.code === 'change_running') {
           break;
+        } else if (read().items.some(item => item.key === one.key && item.back)) {
+          // Not made, and taken back meanwhile: nothing is left of it.
+          const state = read();
+          write({ ...state, items: state.items.filter(item => item.key !== one.key) });
         } else {
           // Not made, for certain: it can be taken back here.
           patch(one.key, { tried: undefined, refused: { code: data.code, error: data.error, params: data.params } });
