@@ -11,6 +11,7 @@ const { deckSummaries, previewList } = require('../utils/deckSummary');
 const scryfallApi = require('../scryfallApi');
 const { parseManaboxText, parseDecklist } = require('../utils/csvMappers');
 const { nameSpellings } = require('../../../shared/decklist.mjs');
+const { matchImport } = require('../utils/deckImport');
 const { parseBoard } = require('../utils/deckBoards');
 const { route } = require('../utils/route');
 
@@ -128,6 +129,15 @@ router.post('/preview', route("Couldn't read the decklist", async (req, res) => 
     && (any_printing === undefined ? rules.defaultAnyPrinting(deckGame) : !!any_printing);
   const { entries, unmatched } = await readList(decklist_text, decklist_format, deckGame, req.user.id);
   res.json({ ...await previewList(entries, { game: deckGame, anyPrinting, userId: req.user.id }), unmatched });
+}));
+
+// A list pasted into this deck, matched against the user's cards: what adding it, or
+// taking its counts, would make of each (utils/deckImport.js). Writes nothing.
+router.post('/:id/match', route("Couldn't read the decklist", async (req, res) => {
+  const deck = await db.get(`SELECT id, game, format, any_printing FROM decks WHERE id = ? AND user_id = ?`, [req.params.id, req.user.id]);
+  if (!deck) return res.status(404).json({ error: "Couldn't find that deck" });
+  const text = req.body?.decklist_text;
+  res.json({ lines: typeof text === 'string' ? await matchImport(deck, text, req.user.id) : [] });
 }));
 
 // Get User Decks

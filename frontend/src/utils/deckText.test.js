@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { buildDeckExport, parseDeckLine, parseDeckList, pickDeckLineCard } from './deckText.js';
+import { buildDeckExport, parseDeckLine, parseDeckList } from './deckText.js';
 
 const cards = [
   { quantity: 4, name: 'Pikachu ex', set_id: 'svi', number: '63', supertype: 'Pokémon' },
@@ -76,18 +76,6 @@ for (const line of ['1 Steel Hellkite (FDN) 681', '10 Island (ORI) 259', '1 Mast
   assert.doesNotMatch(parseDeckLine(line).name, /\d|\*/, `a token stayed on the name: ${line}`);
 }
 
-// The search behind a deck import matches names by substring: the exact name
-// wins over the first hit, and the printing the line names wins over both.
-const hits = [
-  { id: 'sanctuary', name: 'Island Sanctuary', set_id: 'm10', number: '15' },
-  { id: 'island-ori', name: 'Island', set_id: 'ori', number: '259' },
-  { id: 'island-m10', name: 'Island', set_id: 'm10', number: '234' },
-];
-assert.strictEqual(pickDeckLineCard(hits, parseDeckLine('4 Island')).id, 'island-ori');
-assert.strictEqual(pickDeckLineCard(hits, parseDeckLine('4 Island (M10) 234')).id, 'island-m10');
-assert.strictEqual(pickDeckLineCard(hits, parseDeckLine('4 Island (KTK) 1')).id, 'island-ori', 'an unowned printing falls back');
-assert.strictEqual(pickDeckLineCard([], parseDeckLine('4 Island')), null);
-
 // Riftbound, as Piltover Archive writes a list: a comma where the catalogue has a
 // hyphen, and section headings naming the board.
 const piltover = parseDeckList([
@@ -98,17 +86,6 @@ assert.deepStrictEqual(piltover.map(l => [l.name, l.board]), [
   ['Vex, Gloomist', 'main'], ['Pyke, Returned', 'main'], ['Evelynn, Entrancing', 'main'],
   ['Zaun Warrens', 'main'], ['Fury Rune', 'main'], ['Evelynn, Entrancing', 'side'],
 ]);
-const vex = [
-  { id: 'alt', name: 'Vex - Gloomist (Alternate Art)' },
-  { id: 'other', name: 'Vex - Gloomist Disciple' },
-  { id: 'plain', name: 'Vex - Gloomist' },
-];
-assert.strictEqual(pickDeckLineCard(vex, piltover[0], 'riftbound').id, 'plain');
-assert.strictEqual(pickDeckLineCard(vex.slice(0, 2), piltover[0], 'riftbound').id, 'alt', 'only a suffixed printing is owned');
-assert.strictEqual(pickDeckLineCard([{ id: 'comma', name: 'Vex, Gloomist' }], { name: 'Vex - Gloomist' }, 'riftbound').id, 'comma');
-// A Magic comma is part of the name: no other spelling of it is the same card.
-const atraxa = [{ id: 'first', name: 'Atraxa - Praetors\' Voice' }, { id: 'real', name: "Atraxa, Praetors' Voice" }];
-assert.strictEqual(pickDeckLineCard(atraxa, { name: "Atraxa, Praetors' Voice" }, 'mtg').id, 'real');
 
 console.log('deckText self-check passed');
 
