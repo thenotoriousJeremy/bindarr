@@ -68,6 +68,39 @@ async function main() {
     assert.deepStrictEqual([undone.restored, undone.kept], [1, 0], 'single edit undone');
     assert.deepStrictEqual(await inOrder(from), before);
     console.log('PASS: moves - undo after a move puts every copy back');
+
+    // Every way of filing is in the card's history.
+    const last = () => db.get(`SELECT id, event, changes FROM collection_events WHERE entry_id = ? ORDER BY id DESC`, [one]);
+    let seen = (await last()).id;
+    const moved = async (what, locationId) => {
+      const event = await last();
+      assert.ok(event.id > seen && event.event === 'moved', `${what} is recorded`);
+      assert.strictEqual(JSON.parse(event.changes).location_id[1], locationId, what);
+      seen = event.id;
+    };
+    const unfile = () => post('/api/collection/bulk', { entry_ids: [one], action: 'move', value: null });
+    await unfile();
+    seen = (await last()).id;
+    await post(`/api/locations/${to.id}/apply-all`, { entry_ids: [one] });
+    await moved('apply-all', to.id);
+    const { previous } = await unfile();
+    seen = (await last()).id;
+    await post('/api/collection/restore-placement', { placements: previous });
+    await moved('restore-placement', to.id);
+    // One binder holds most of the set, which makes it the obvious place.
+    await post('/api/collection', { card_id: 'mtg-d', game: 'mtg', location_id: to.id, quantity: 8 });
+    await unfile();
+    seen = (await last()).id;
+    await post('/api/locations/put-away/all', { entry_ids: [one] });
+    await moved('put-away', to.id);
+    seen = (await last()).id;
+    const hand = cases[2];
+    await post(`/api/collection/${one}/place`, { compartment_id: hand.from.comp, slot: 9 });
+    await moved('place', hand.from.id);
+    await post(`/api/locations/${from.id}/resort`);
+    assert.strictEqual((await db.get(`SELECT COUNT(*) AS n FROM collection_events WHERE event = 'moved' AND entry_id IN (SELECT id FROM collection WHERE location_id = ?) AND id > ?`, [from.id, seen])).n, 0,
+      'a re-sort that only changes pockets is not');
+    console.log('PASS: moves - filing is recorded');
   } finally {
     await srv.stop();
   }

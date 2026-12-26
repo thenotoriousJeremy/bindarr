@@ -4,6 +4,7 @@ const db = require('../../db');
 const { isBinderType, rebalanceCompartmentByScheme, stackKey, occupancySql } = require('../../utils/compartmentSort');
 const { describePlacement } = require('../../utils/collectionHelpers');
 const { placementFor } = require('../../utils/collectionTrash');
+const { placesOf, recordMoved } = require('../../utils/collectionHistory');
 const { route } = require('../../utils/route');
 
 // 4b. Manual tap-to-place (Custom order)
@@ -14,7 +15,7 @@ const { route } = require('../../utils/route');
 const placeEntry = route("Couldn't place the card", async (req, res) => {
   const { id } = req.params;
   const { compartment_id, slot, swap_with } = req.body;
-  const outcome = await db.withTransaction(async () => {
+  const place = async () => {
     const entry = await db.get(`SELECT * FROM collection WHERE id = ? AND user_id = ?`, [id, req.user.id]);
     if (!entry) return { status: 404, body: { error: "That card isn't in your collection anymore", code: 'entry_not_found' } };
 
@@ -89,6 +90,12 @@ const placeEntry = route("Couldn't place the card", async (req, res) => {
     }
 
     return { status: 200, body: { message: 'Card placed', placement: await describePlacement(db, id, req.user.id) } };
+  };
+  const outcome = await db.withTransaction(async () => {
+    const before = await placesOf(req.user.id, swap_with ? [id, swap_with] : [id]);
+    const answer = await place();
+    await recordMoved(req.user.id, before);
+    return answer;
   });
   res.status(outcome.status).json(outcome.body);
 });
@@ -104,6 +111,7 @@ const restorePlacement = route("Couldn't put the cards back", async (req, res) =
     let restored = 0;
     let unplaced = 0;
     const touched = new Map();
+    const before = await placesOf(req.user.id, list.map(p => parseInt(p && p.entry_id, 10)));
     for (const p of list) {
       const entryId = parseInt(p && p.entry_id, 10);
       if (!Number.isInteger(entryId)) continue;
@@ -127,6 +135,7 @@ const restorePlacement = route("Couldn't put the cards back", async (req, res) =
     for (const [compId, scheme] of touched) {
       await rebalanceCompartmentByScheme(db, compId, scheme.sort_order, scheme.foil_sorting);
     }
+    await recordMoved(req.user.id, before);
     return { restored, unplaced };
   });
   res.json(result);

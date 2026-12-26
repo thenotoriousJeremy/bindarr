@@ -73,6 +73,29 @@ function diff(before, after, fields = Object.keys(after || {})) {
   return out;
 }
 
+// Where these copies of the user's are, to record what filing does to them.
+async function placesOf(userId, ids) {
+  return db.all(
+    `SELECT id, card_id, location_id, compartment_id, position FROM collection
+      WHERE user_id = ? AND id IN (SELECT value FROM json_each(?))`,
+    [userId, JSON.stringify(ids.map(Number).filter(Number.isInteger))]
+  );
+}
+
+// Record as 'moved' every copy of `before` (placesOf, read before the writes) that
+// is somewhere else now and that `counts(was, now)` accepts. One batch.
+async function recordMoved(userId, before, counts = () => true) {
+  const now = new Map((await placesOf(userId, before.map(row => row.id))).map(row => [row.id, row]));
+  const events = [];
+  for (const was of before) {
+    const is = now.get(was.id);
+    if (!is || !counts(was, is)) continue;
+    const changes = diff(was, is, PLACEMENT);
+    if (Object.keys(changes).length) events.push({ entry_id: was.id, card_id: was.card_id, event: 'moved', changes });
+  }
+  await recordEvents(userId, events, { batchId: newBatchId() });
+}
+
 // One copy's history, newest first, with the batch it belongs to.
 async function entryHistory(userId, entryId, { limit = 100 } = {}) {
   const rows = await db.all(
@@ -206,4 +229,4 @@ async function undoBatch(userId, batchId) {
   });
 }
 
-module.exports = { recordEvents, entryHistory, undoBatch, diff, newBatchId, SORTED_BY, BATCH_ID, holes };
+module.exports = { recordEvents, placesOf, recordMoved, entryHistory, undoBatch, diff, newBatchId, SORTED_BY, BATCH_ID, holes };

@@ -23,6 +23,7 @@ const { trashRows, trashThing } = require('../utils/thingTrash');
 const { copyValueSql, valuationOf } = require('../utils/priceHelpers');
 const { roundMoney } = require('../utils/fx');
 const { planPutAway } = require('../utils/putAway');
+const { placesOf, recordMoved } = require('../utils/collectionHistory');
 const games = require('../utils/games');
 
 const router = express.Router();
@@ -201,8 +202,10 @@ router.post('/locations/put-away/all', route("Couldn't put the cards away", asyn
     const placements = places.filter(p => p.recommended).map(({ entry, recommended }) => ({
       id: entry.entry_id, location_id: recommended.location_id, compartment_id: recommended.compartment_id, position: recommended.position,
     }));
+    const before = await placesOf(req.user.id, placements.map(p => p.id));
     await writePlacements(db, placements, req.user.id);
     await rebalanceCompartments(db, plan.touched());
+    await recordMoved(req.user.id, before);
     return { filed: placements.length, total: places.length, entry_ids: placements.map(p => p.id) };
   });
   res.json(result);
@@ -802,16 +805,24 @@ router.post('/locations/:id/apply-all', route("Couldn't put the cards away", asy
         position: recommended.position,
       });
     }
+    const before = await placesOf(req.user.id, placements.map(p => p.id));
     await writePlacements(db, placements, req.user.id);
     // Each position above is the copy's place among the cards already there, so
     // one filed between two cards shares a number with the next until its
     // compartment is renumbered (filing 200 cards left 200 pockets holding two).
     await rebalanceCompartments(db, plan.touched());
+    await recordMoved(req.user.id, before);
     return placements.length;
   });
 
   res.json({ message: `${filed}/${entry_ids.length} put away`, filed, total: entry_ids.length });
 }));
+
+// What a re-sort puts in the history: only a copy that left the container, or lost
+// its place in it. Every other copy changes pocket each time, which would bury the
+// rest of a card's history.
+const leftItsPlace = (was, now) => was.location_id !== now.location_id
+  || (was.compartment_id == null) !== (now.compartment_id == null);
 
 router.post('/locations/:id/resort', route("Couldn't sort the cards", async (req, res) => {
   const { id } = req.params;
@@ -839,9 +850,10 @@ router.post('/locations/:id/resort', route("Couldn't sort the cards", async (req
     }
     const { placed, plan } = resort;
     if (placed.length === 0) return [];
-    const was = new Map((await db.all(
-      `SELECT id, compartment_id, position FROM collection WHERE location_id = ? AND user_id = ?`, [id, req.user.id]
-    )).map(({ id: copy, ...place }) => [copy, place]));
+    const before = await db.all(
+      `SELECT id, card_id, location_id, compartment_id, position FROM collection WHERE location_id = ? AND user_id = ?`, [id, req.user.id]
+    );
+    const was = new Map(before.map(c => [c.id, { compartment_id: c.compartment_id, position: c.position }]));
 
     await db.run(`UPDATE collection SET compartment_id = NULL, position = 0 WHERE location_id = ? AND user_id = ?`, [id, req.user.id]);
     await writePlacements(db, placed.filter(p => p.recommended).map(p => ({
@@ -855,6 +867,7 @@ router.post('/locations/:id/resort', route("Couldn't sort the cards", async (req
     // compartments by their own scheme, as any other add into them is.
     const own = new Set(plan.primary.comps.map(c => c.id));
     await rebalanceCompartments(db, plan.touched().filter(compId => !own.has(compId)));
+    await recordMoved(req.user.id, before, leftItsPlace);
     return placed.map(p => ({ ...p, was: was.get(p.entry.entry_id) }));
   });
   if (!results) return res.status(404).json({ error: "Couldn't find that binder or box" });
@@ -889,8 +902,10 @@ router.post('/locations/:id/resort/undo', route("Couldn't undo the sorting", asy
     );
     if (over.some(copy => copy.compartment_id === null || copy.compartment_id !== byId.get(copy.id).now.compartment_id)) throw changed();
     const still = new Set([...here, ...over].map(copy => copy.id));
+    const before = await placesOf(req.user.id, [...still]);
     await writePlacements(db, copies.filter(c => still.has(c.id)).map(c => ({ id: c.id, location_id: loc.id, ...c.was })), req.user.id);
     await rebalanceCompartments(db, [...new Set(over.map(copy => copy.compartment_id))]);
+    await recordMoved(req.user.id, before, leftItsPlace);
     return still.size;
   });
   res.json({ restored });
