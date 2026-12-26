@@ -4,6 +4,7 @@ import { isDeviceMode, isNative } from '../../apiBase';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
 import { useT } from '../../utils/i18n';
+import { copyText } from '../../utils/clipboard';
 import { codeFrom, dateText } from '../../utils/friendsView';
 import Modal from '../Modal';
 import PeopleHere from './PeopleHere';
@@ -44,9 +45,9 @@ function GiveCode({ address, onMade, showToast }) {
       setBusy(false);
     }
   };
-  const copy = () => navigator.clipboard.writeText(text)
-    .then(() => showToast(t('friends.codeCopied')))
-    .catch(() => showToast(t('lists.errCopy'), { error: true }));
+  const copy = async () => {
+    if (await copyText(text)) showToast(t('friends.codeCopied')); else showToast(t('lists.errCopy'), { error: true });
+  };
   const share = async () => {
     const message = { title: t('friends.shareTitle'), text: `${t(made.link ? 'friends.shareLink' : 'friends.shareCode')}\n\n${text}` };
     try {

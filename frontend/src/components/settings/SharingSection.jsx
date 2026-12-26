@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { ShieldAlert, Share2, Clipboard, RefreshCw, Check } from 'lucide-react';
 import { ask } from '../../utils/ask';
 import { useT } from '../../utils/i18n';
+import { copyText } from '../../utils/clipboard';
 import { linkLook, useShownLook } from '../../utils/look';
 import { failureText } from '../../utils/apiError';
 import { tradesEnabledFor } from '../../utils/tradeAccess';
@@ -111,12 +112,11 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
   const [copiedType, setCopiedType] = useState(''); // 'collection', 'trade', 'wishlist'
 
   const copyToClipboard = (url, type) => {
-    navigator.clipboard.writeText(url).then(() => {
+    copyText(url).then((ok) => {
+      if (!ok) return showToast(t('lists.errCopy'), { error: true });
       setCopiedType(type);
       showToast(t('settings.copied.collection'));
       setTimeout(() => setCopiedType(''), 2000);
-    }).catch(() => {
-      showToast(t('lists.errCopy'), { error: true });
     });
   };
 

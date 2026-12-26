@@ -4,6 +4,7 @@ import { isSideboard } from '../../utils/deckRules';
 import { buildMassEntry, massEntryPage } from '../../utils/tcgMassEntryUrl';
 import { saveFile, safeFileName } from '../../utils/saveFile';
 import { useT } from '../../utils/i18n';
+import { copyText } from '../../utils/clipboard';
 
 // "Copy as text": the deck as the game's own app reads it, plain, or only what is
 // missing (which also opens in TCGplayer). The sideboard is written as its own
@@ -19,22 +20,24 @@ export default function DeckCopyDialog({ deck, rules, format, setFormat, onClose
   // another format keeps the crowns it had.
   const text = buildDeckExport(deck.cards, chosen, { commanders: !!rules.commander });
 
-  const copy = () => navigator.clipboard.writeText(text)
-    .then(() => showToast(t('deck.copied')))
-    .catch(() => showToast(t('lists.errCopy'), { error: true }));
+  const copy = async () => {
+    if (await copyText(text)) showToast(t('deck.copied')); else showToast(t('lists.errCopy'), { error: true });
+  };
 
   const save = () => saveFile(new Blob([text], { type: 'text/plain' }), safeFileName(`${deck.name}.txt`))
     .catch((err) => { console.error(err); showToast(t('common.errSave'), { error: true }); });
 
   // TCGplayer Mass Entry with the list already filled in (its `c` link parameter).
   // Still copied, for a list too long to fit in a link.
-  const openMassEntry = () => {
+  const openMassEntry = async () => {
     if (!text) { showToast(t('lists.missingNone')); return; }
     // Per card, both boards' copies against the copies owned.
     const { url } = buildMassEntry(buylistNeeds(deck.cards), { game });
-    navigator.clipboard.writeText(text).catch(() => {});
+    const copying = copyText(text); // before the page takes the focus
     window.open(url || massEntryPage(game), '_blank', 'noopener');
-    showToast(t(url ? 'deck.buylistOpened' : 'deck.buylistCopied'));
+    if (url) showToast(t('deck.buylistOpened'));
+    else if (await copying) showToast(t('deck.buylistCopied'));
+    else showToast(t('massEntry.copyFailed'), { error: true });
   };
 
   return (
