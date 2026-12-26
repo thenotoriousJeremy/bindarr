@@ -87,18 +87,11 @@ async function main() {
   // The writers' statements still work on it.
   const { recordPrice } = require('../src/utils/priceHelpers');
   assert.strictEqual(await recordPrice('mtg-new', 2), true);
-  // Two prices in one millisecond: the second is stored just after, with a time.
-  const run = db.run;
-  let collided = false;
-  db.run = (sql, params) => {
-    if (!collided && /INSERT OR IGNORE INTO price_history/.test(sql)) { collided = true; return Promise.resolve({ changes: 0 }); }
-    return run(sql, params);
-  };
-  assert.strictEqual(await recordPrice('mtg-new', 3), true);
-  db.run = run;
-  const added = await db.all(`SELECT price, recorded_at FROM price_history WHERE card_id = 'mtg-new' AND price = 3`);
-  assert.strictEqual(added.length, 1);
-  assert.match(added[0].recorded_at, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}$/);
+  // Prices within milliseconds of each other are all kept, in the order recorded.
+  for (const price of [3, 4, 5, 6, 7]) assert.strictEqual(await recordPrice('mtg-new', price), true);
+  const added = await db.all(`SELECT price, recorded_at FROM price_history WHERE card_id = 'mtg-new' ORDER BY recorded_at`);
+  assert.deepStrictEqual(added.map(r => r.price), [2, 3, 4, 5, 6, 7]);
+  for (const r of added) assert.match(r.recorded_at, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}$/);
 }
 
 main()

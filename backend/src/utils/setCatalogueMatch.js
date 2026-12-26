@@ -68,6 +68,30 @@ const sameNumber = (a, b) => {
   return key !== '' && key === numberKey(b);
 };
 
+// A product or card name as TCGplayer and TCGdex both write it. TCGplayer appends
+// the number to some names ('Meganium - 001'); `loose` also drops '(Delta Species)'
+// and '[Staff]'.
+const plainName = (s, loose = false) => {
+  let name = String(s || '').replace(/☆/g, ' Star');
+  if (loose) name = name.replace(/\([^)]*\)|\[[^\]]*\]/g, '').trim();
+  return normName(name.replace(/\s-\s[a-z]*\d+(\/[a-z]*\d+)?$/i, ''));
+};
+const only = (list) => (list.length === 1 ? list[0] : null);
+
+// Which of the products sharing a card's number is the card, or null when that is
+// not certain (a wrong price is worse than none). TCGplayer sells Poke Ball and
+// Master Ball patterns, prereleases and staff stamps under the card's own number.
+// The product with the card's exact name, else the one without a bracketed suffix
+// when every other one is a version of it.
+function productAtNumber(card, hits) {
+  if (hits.length === 1) return hits[0];
+  const name = plainName(card.name);
+  const named = name ? hits.filter(p => plainName(p.name) === name) : [];
+  if (named.length) return only(named);
+  const plain = only(hits.filter(p => !/[([]/.test(p.name)));
+  return plain && hits.every(p => plainName(p.name, true) === plainName(plain.name, true)) ? plain : null;
+}
+
 // Index `rows` (anything with .id and .name) under all three keys at once.
 function index(rows, { idOf = (r) => r.id, nameOf = (r) => r.name } = {}) {
   const byId = new Map(), byUnpad = new Map(), byName = new Map();
@@ -99,4 +123,4 @@ function matcher(rows, opts) {
   };
 }
 
-module.exports = { matcher, index, normId, unpadId, normName, fold, numberKey, sameNumber };
+module.exports = { matcher, index, normId, unpadId, normName, fold, numberKey, sameNumber, plainName, productAtNumber };

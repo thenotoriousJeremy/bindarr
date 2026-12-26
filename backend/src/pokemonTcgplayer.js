@@ -30,9 +30,9 @@ const pokemonProvider = require('./utils/pokemonProvider');
 const tcgcsvGames = require('./tcgcsvGameApi');
 const releaseAssets = require('./utils/releaseAssets');
 const { cacheNormalizedCards } = require('./utils/cardCache');
-const { parseCardRow } = require('./utils/priceHelpers');
+const { parseCardRow, heldCardIds, keepStoredPrices } = require('./utils/priceHelpers');
 const { referencingTables, deleteUnreferenced } = require('./utils/cardReferences');
-const { normName } = require('./utils/setCatalogueMatch');
+const { plainName, productAtNumber } = require('./utils/setCatalogueMatch');
 const { productImageUrl } = require('./utils/tcgcsvSlim');
 
 const PREFIX = 'tcgplayer-';
@@ -254,13 +254,6 @@ async function dropFallbackSet(setId) {
 
 // --- borrowed art -----------------------------------------------------------------
 
-// A name as both sides write it. TCGplayer appends the number to some names
-// ('Meganium - 001'); `loose` also drops '(Delta Species)' and '[Staff]'.
-const plainName = (s, loose = false) => {
-  let name = String(s || '').replace(/☆/g, ' Star');
-  if (loose) name = name.replace(/\([^)]*\)|\[[^\]]*\]/g, '').trim();
-  return normName(name.replace(/\s-\s[a-z]*\d+(\/[a-z]*\d+)?$/i, ''));
-};
 const only = (list) => (list.length === 1 ? list[0] : null);
 const letters = (key) => /^[a-z]*/.exec(key)[0];
 
@@ -269,9 +262,8 @@ const letters = (key) => /^[a-z]*/.exec(key)[0];
 // while TCGplayer keeps each reprint's original number (Blastoise is 2/102).
 function productFor(card, products, byNumber) {
   const key = tcgcsv.normNumber(card.number);
-  const name = plainName(card.name);
   const hits = byNumber.get(key);
-  if (hits) return only(hits) || (name ? only(hits.filter(p => plainName(p.name) === name)) : null);
+  if (hits) return productAtNumber(card, hits);
   const prefix = letters(key);
   if (!prefix || [...byNumber.keys()].some(k => letters(k) === prefix)) return null;
   const loose = plainName(card.name, true);
@@ -388,6 +380,7 @@ async function materialize(lang, coverage, { force = false } = {}) {
   const hashes = force || !state ? {} : parse(state.price_hashes);
   const setIds = { ...previousSets };
   let cards = 0;
+  const held = await heldCardIds();
 
   for (const g of fallback) {
     let products, prices;
@@ -425,7 +418,7 @@ async function materialize(lang, coverage, { force = false } = {}) {
           [setId, g.name || setId, rows.length, rows.length, String(g.publishedOn || '').slice(0, 10), codes.get(g.groupId).toUpperCase()]
         );
       }
-      await cacheNormalizedCards(rows, 'pokemon');
+      await cacheNormalizedCards(await keepStoredPrices(rows, held), 'pokemon');
       // 1st Edition has a column of its own that the shared writer does not carry.
       for (const p of products) {
         const q = quotes.get(p.productId);
@@ -510,6 +503,7 @@ async function priceKeptCards(meta, groups, codes, listed) {
   if (!bySet.size) return 0;
   const groupOf = new Map(groups.map(g => [setIdFor(meta.code, codes.get(g.groupId)), g.groupId]));
   let priced = 0;
+  const held = await heldCardIds();
   for (const [setId, ids] of bySet) {
     const groupId = groupOf.get(setId);
     if (groupId == null) continue;   // TCGplayer no longer lists the group: nothing to price from
@@ -526,12 +520,16 @@ async function priceKeptCards(meta, groups, codes, listed) {
       for (const id of ids) {
         const q = quotes.get(productIdOf(id));
         const cols = priceColumns(q);
-        // 1st Edition only when quoted, as materialize writes it.
+        // What is not quoted stays on a card somebody holds or wants.
+        const stays = held.has(id) ? 1 : 0;
         await db.run(
-          `UPDATE card_cache SET price_trend = ?, price_normal = ?, price_holofoil = ?, price_reverse_holofoil = ?,
+          `UPDATE card_cache SET price_trend = COALESCE(?, CASE WHEN ? THEN price_trend END),
+             price_normal = COALESCE(?, CASE WHEN ? THEN price_normal END),
+             price_holofoil = COALESCE(?, CASE WHEN ? THEN price_holofoil END),
+             price_reverse_holofoil = COALESCE(?, CASE WHEN ? THEN price_reverse_holofoil END),
              price_1st_edition = COALESCE(?, price_1st_edition), price_source = 'tcgcsv', price_currency = 'USD'
            WHERE id = ?`,
-          [cols.price_trend, cols.price_normal, cols.price_holofoil, cols.price_reverse_holofoil, q ? q.first : null, id]
+          [cols.price_trend, stays, cols.price_normal, stays, cols.price_holofoil, stays, cols.price_reverse_holofoil, stays, q ? q.first : null, id]
         );
       }
     });

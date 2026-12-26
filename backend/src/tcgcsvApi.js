@@ -27,7 +27,7 @@ const axios = require('axios');
 const db = require('./db');
 const { recordPrice, WISHLIST_CARDS_SQL } = require('./utils/priceHelpers');
 const { runSweep, leftDue } = require('./utils/priceSweeps');
-const { normId, normName, numberKey } = require('./utils/setCatalogueMatch');
+const { normId, normName, numberKey, productAtNumber } = require('./utils/setCatalogueMatch');
 const metrics = require('./utils/metrics');
 const {
   slimResults, SEALED_ONLY_CATEGORY, SLIM_VERSION, CATALOGUE_CATEGORY, BUNDLE_KINDS, bundlePath, INDEX_PATH,
@@ -976,8 +976,8 @@ async function priceSet({ set_id, set_name, language }, match, groupDataCache = 
       for (const product of products) {
         const key = normNumber(numberOf(product));
         if (!key) continue;
-        if (byNumber.has(key)) byNumber.set(key, null);
-        else byNumber.set(key, product);
+        if (byNumber.has(key)) byNumber.get(key).push(product);
+        else byNumber.set(key, [product]);
       }
       return { byNumber, priceFor: pricesByProduct(prices) };
     }));
@@ -985,7 +985,7 @@ async function priceSet({ set_id, set_name, language }, match, groupDataCache = 
   const { byNumber, priceFor } = await groupDataCache.get(groupKey);
 
   const cached = await db.all(
-    `SELECT id, number FROM card_cache WHERE game = 'pokemon' AND set_id = ? AND language = ?`,
+    `SELECT id, name, number FROM card_cache WHERE game = 'pokemon' AND set_id = ? AND language = ?`,
     [set_id, language]
   );
 
@@ -1001,7 +1001,8 @@ async function priceSet({ set_id, set_name, language }, match, groupDataCache = 
 
   let priced = 0;
   for (const row of cached) {
-    const product = byNumber.get(normNumber(row.number));
+    const hits = byNumber.get(normNumber(row.number));
+    const product = hits && productAtNumber(row, hits);
     if (!product) continue;
     const p = priceFor.get(product.productId);
     // The product id is worth storing even with no price attached — it is what

@@ -739,17 +739,32 @@ async function updateCollectionPrices(force = false) {
     // same sweep is a handful of calls. Verified contract: { data, not_found }.
     price: async (cards) => {
       console.log(`Starting MTG price update for ${cards.length} unique cards...`);
-      const { cards: fresh, pairs, notFound } = await bulkFetchByIdentifier(cards);
-      // Refresh the English printing behind each unpriced localized one first, so
-      // cacheCards values it at today's English price, even when that printing is
-      // not owned (or was never cached). Set + number with no id answers in English.
-      const english = fresh.filter(unpriced).map(c => ({ set_id: c.set_id, number: c.number }));
-      if (english.length) await cacheCards((await bulkFetchByIdentifier(english)).cards);
-      if (fresh.length) await cacheCards(fresh);
-      for (const { row, card } of pairs) {
-        await recordPrice(row.card_id, card.price_trend);
+      let priced = 0, missing = 0, failures = 0, lastError = null;
+      // Stored a batch at a time: one that fails must not throw away the rest.
+      // Three in a row and Scryfall is not answering.
+      for (let i = 0; i < cards.length && failures < 3; i += COLLECTION_BATCH) {
+        try {
+          const { cards: fresh, pairs, notFound } = await bulkFetchByIdentifier(cards.slice(i, i + COLLECTION_BATCH));
+          // Refresh the English printing behind each unpriced localized one first, so
+          // cacheCards values it at today's English price, even when that printing is
+          // not owned (or was never cached). Set + number with no id answers in English.
+          const english = fresh.filter(unpriced).map(c => ({ set_id: c.set_id, number: c.number }));
+          if (english.length) await cacheCards((await bulkFetchByIdentifier(english)).cards);
+          if (fresh.length) await cacheCards(fresh);
+          for (const { row, card } of pairs) {
+            await recordPrice(row.card_id, card.price_trend);
+          }
+          priced += pairs.length;
+          missing += notFound;
+          failures = 0;
+        } catch (e) {
+          failures++;
+          lastError = e;
+        }
       }
-      console.log(`MTG price update complete: ${pairs.length} priced, ${notFound} not found on Scryfall.`);
+      // Thrown once everything else is stored: the sweep is reported and stays due.
+      if (lastError) throw lastError;
+      console.log(`MTG price update complete: ${priced} priced, ${missing} not found on Scryfall.`);
     },
   });
 }

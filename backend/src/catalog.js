@@ -369,6 +369,18 @@ async function setCounts(game, lang = 'English') {
     const meta = readMeta(game, lang);
     if (meta) embedded = new Set(meta.ids);
   } catch { embedded = null; }
+  // A catalog downloaded from Bindarr's release answers too, English for a
+  // language without its own. It holds whole sets, of which card_cache only has
+  // the cards looked up here, so its counts cannot say which sets it covers.
+  const downloaded = cvScan.hasBindarr(game, lang) ? lang : (!embedded && cvScan.hasBindarr(game, 'English') ? 'English' : null);
+  if (downloaded) {
+    try {
+      const ids = require('./catalogReleases').ids(game, downloaded);
+      if (ids) embedded = new Set([...(embedded || []), ...ids]);
+    } catch (e) {
+      console.warn(`setCounts: the downloaded ${game} catalog could not be read: ${e.message}`);
+    }
+  }
 
   const sets = {};
   for (const r of rows) {
@@ -388,8 +400,8 @@ async function setCounts(game, lang = 'English') {
     // Whether `embedded` means anything. A published .npz catalog is keyed by
     // provider ids rather than card_cache ids, so it cannot be counted per set —
     // say so instead of reporting zeros that read as "nothing is built".
-    local: !!embedded,
-    published: !embedded && cvScan.isBuilt(game, lang),
+    local: !!embedded && !downloaded,
+    published: !embedded && !downloaded && cvScan.isBuilt(game, lang),
   };
 }
 

@@ -135,23 +135,17 @@ async function recordPrice(cardId, price) {
   // A legacy point with no currency is taken to be in the card's current one,
   // which is what the migration backfilled it to anyway.
   if (last && last.price === price && (last.currency || currency) === currency) return false;
-  // Millisecond resolution, not CURRENT_TIMESTAMP. recorded_at is part of the
-  // primary key, and the default is second-resolution — so two genuine price
-  // movements in the same second collided and the second one was silently
-  // dropped by OR IGNORE. %f keeps the guard while making that effectively
-  // impossible. parseSqliteUtc already reads the fractional form correctly.
-  const res = await db.run(
+  // Millisecond resolution, not CURRENT_TIMESTAMP, and always after the card's
+  // newest point: recorded_at is part of the primary key and is what "newest" is
+  // read by. Stamped with the clock alone, several movements in the same
+  // millisecond or two were dropped, or filed before the one they followed.
+  // parseSqliteUtc already reads the fractional form correctly.
+  await db.run(
     `INSERT OR IGNORE INTO price_history (card_id, price, currency, recorded_at)
-     VALUES (?, ?, ?, strftime('%Y-%m-%d %H:%M:%f', 'now'))`,
-    [cardId, price, currency]
+     VALUES (?, ?, ?, MAX(strftime('%Y-%m-%d %H:%M:%f', 'now'), COALESCE(
+       (SELECT strftime('%Y-%m-%d %H:%M:%f', MAX(recorded_at), '+0.001 seconds') FROM price_history WHERE card_id = ?), '')))`,
+    [cardId, price, currency, cardId]
   );
-  if (res && res.changes === 0) {
-    await db.run(
-      `INSERT OR IGNORE INTO price_history (card_id, price, currency, recorded_at)
-       VALUES (?, ?, ?, strftime('%Y-%m-%d %H:%M:%f', 'now', '+0.001 seconds'))`,
-      [cardId, price, currency]
-    );
-  }
   return true;
 }
 
@@ -271,7 +265,48 @@ async function markPricesSwept(game) {
 // pay, which is a promise to watch its price.
 const WISHLIST_CARDS_SQL = `SELECT wi.card_id FROM card_list_items wi JOIN card_lists wl ON wl.id = wi.list_id WHERE wl.kind = 'wishlist' OR wi.price_max IS NOT NULL`;
 
+// Every card somebody has, decks or wants.
+const HELD_CARDS_SQL = `SELECT card_id FROM collection UNION SELECT card_id FROM deck_cards UNION ${WISHLIST_CARDS_SQL}`;
+
+async function heldCardIds() {
+  const db = require('../db');
+  return new Set((await db.all(HELD_CARDS_SQL)).map(r => r.card_id));
+}
+
+const FINISH_PRICES = ['price_trend', 'price_normal', 'price_holofoil', 'price_reverse_holofoil'];
+const STORED_PRICES = [...FINISH_PRICES, 'price_avg1', 'price_avg7', 'price_avg30', 'price_currency', 'price_source'];
+
+// `rows` as they are about to be cached: where a source quotes nothing today for
+// a card somebody holds, the price stored for it stays. `held` saves reading it
+// again for a caller that has it.
+async function keepStoredPrices(rows, held = null) {
+  const db = require('../db');
+  const bare = rows.filter(r => FINISH_PRICES.some(c => !(r[c] > 0))).map(r => r.id);
+  const stored = new Map();
+  for (let i = 0; i < bare.length; i += 400) {
+    const chunk = bare.slice(i, i + 400);
+    const found = await db.all(`SELECT id, ${STORED_PRICES.join(', ')} FROM card_cache
+      WHERE price_trend > 0 AND id IN (${chunk.map(() => '?').join(', ')})`, chunk);
+    for (const row of found) stored.set(row.id, row);
+  }
+  if (!stored.size) return rows;
+  const ids = held || await heldCardIds();
+  return rows.map((row) => {
+    const old = ids.has(row.id) && stored.get(row.id);
+    if (!old) return row;
+    // Nothing quoted at all: the old price, whole, in its own currency.
+    if (!(row.price_trend > 0)) return { ...row, ...old };
+    // A finish missing: filled only from the same currency.
+    if ((row.price_currency || 'USD') !== (old.price_currency || 'USD')) return row;
+    const gaps = FINISH_PRICES.filter(c => !(row[c] > 0) && old[c] > 0);
+    return { ...row, ...Object.fromEntries(gaps.map(c => [c, old[c]])) };
+  });
+}
+
 module.exports = {
+  HELD_CARDS_SQL,
+  heldCardIds,
+  keepStoredPrices,
   parseSqliteUtc,
   shouldSweepPrices,
   markPricesSwept,
