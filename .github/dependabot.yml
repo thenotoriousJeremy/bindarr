@@ -53,6 +53,9 @@ updates:
         update-types: [minor, patch]
         exclude-patterns: ['@capacitor/*']
     ignore:
+      # The SQLite plugin's majors follow Capacitor's.
+      - dependency-name: '@capacitor-community/sqlite'
+        update-types: [version-update:semver-major]
       # A Capacitor major means migrating the committed native projects under
       # frontend/android and frontend/ios, which a version bump cannot do. Those
       # are done by hand. Named one by one rather than '@capacitor/*' so that
@@ -79,8 +82,8 @@ updates:
         update-types: [version-update:semver-major]
 
   # The Android app and its own plugin: the Android Gradle plugin, Google services and
-  # ONNX Runtime. The plugin's onnxruntimeVersion is kept equal to the backend's
-  # onnxruntime-node, so merge the two together.
+  # ONNX Runtime. The plugin's onnxruntimeVersion must not be older than the
+  # backend's onnxruntime-node.
   - package-ecosystem: gradle
     directories: [/frontend/android, /frontend/native-detector/android]
     schedule:

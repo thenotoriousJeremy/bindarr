@@ -52,9 +52,9 @@ jobs:
       - name: Have the app open its demo
         working-directory: frontend
         run: |
-          cp scripts/ios-smoke.js ios/App/App/public/ios-smoke.js
-          sed -i '' 's|</body>|<script src="/ios-smoke.js"></script></body>|' ios/App/App/public/index.html
-          grep -q ios-smoke.js ios/App/App/public/index.html
+          cp scripts/app-smoke.js ios/App/App/public/app-smoke.js
+          sed -i '' 's|</body>|<script src="/app-smoke.js"></script></body>|' ios/App/App/public/index.html
+          grep -q app-smoke.js ios/App/App/public/index.html
 
       - name: Build for the simulator
         working-directory: frontend/ios/App
@@ -75,12 +75,12 @@ jobs:
           xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
           xcrun simctl launch --console-pty "$UDID" com.bindarr.app > "$RUNNER_TEMP/app.log" 2>&1 &
           for i in $(seq 60); do
-            grep -q 'ios-smoke: demo open' "$RUNNER_TEMP/app.log" && break
+            grep -q 'app-smoke: demo open' "$RUNNER_TEMP/app.log" && break
             sleep 5
           done
           sleep 10
           xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/app.png" || true
-          grep -q 'ios-smoke: demo open' "$RUNNER_TEMP/app.log" || {
+          grep -q 'app-smoke: demo open' "$RUNNER_TEMP/app.log" || {
             echo "::error::The app did not start and open its demo."
             tail -80 "$RUNNER_TEMP/app.log"; exit 1
           }

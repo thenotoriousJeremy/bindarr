@@ -6,6 +6,8 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-26
+
 ### Added
 - **A sale, gift or trade keeps a record of each card that left**: its notes, tags and the sealed product it was opened from, also after the trash is emptied. Nothing shows it yet; it's in your account backup.
 - **Not wishlisted** in an open set shows the cards you neither have nor have on a wishlist. With **Any version counts**, another number of the same card counts too. Thanks [@ragingivy](https://github.com/ragingivy) ([#256](https://github.com/thenotoriousJeremy/bindarr/pull/256)).
@@ -30,6 +32,7 @@ release also carries fuller notes on its
 - **Home and Cards are faster with many cards.** With 20,000, Home for all games takes about 1 second, before 4 to 5, and restoring a backup about 5 seconds, before 90.
 - **Back asks before it closes a form you've typed in.**
 - An exported CSV has a **Page Number**, and an import into a new or empty binder or box puts each card back in its page and pocket.
+- **The phone apps need Android 8 or iOS 16, or later.** Before, Android 7 and iOS 15 were enough.
 - The server keeps up to 64 MB of its database in memory. Set `SQLITE_CACHE_MB` lower on a small one.
 
 ### Fixed

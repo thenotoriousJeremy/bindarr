@@ -1,6 +1,6 @@
 name: Android build
 
-# A debug build of the Android app on every pull request that touches the native
+# Builds the Android app, starts it in an emulator and opens the demo, on every pull request that touches the native
 # project, the app's own Capacitor plugin, the frontend's packages or the
 # Capacitor config. Native code used to compile only when a release was tagged
 # (mobile-release.yml), so a Capacitor bump could merge after nothing but the web
@@ -58,8 +58,59 @@ jobs:
           npm run build
           npx cap sync android
 
+      # Only in this build: presses "Try the demo" and says so in the app's log.
+      - name: Have the app open its demo
+        working-directory: frontend
+        run: |
+          cp scripts/app-smoke.js android/app/src/main/assets/public/app-smoke.js
+          sed -i 's|</body>|<script src="/app-smoke.js"></script></body>|' android/app/src/main/assets/public/index.html
+          grep -q app-smoke.js android/app/src/main/assets/public/index.html
+
       - name: Assemble debug APK
         working-directory: frontend/android
         run: |
           chmod +x ./gradlew
           ./gradlew assembleDebug
+
+      - name: Start it and open the demo
+        run: |
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          IMAGE='system-images;android-36;google_apis;x86_64'
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          (yes || true) | "$SDK/sdkmanager" --install "$IMAGE" emulator platform-tools > /dev/null
+          # avdmanager and the emulator look in different folders unless told.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$SDK/avdmanager" create avd -n smoke -k "$IMAGE" -d pixel_6
+          "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          timeout 300 "$ADB" wait-for-device
+          for i in $(seq 100); do
+            [ "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+            sleep 3
+          done
+          "$ADB" install frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          "$ADB" logcat -c
+          "$ADB" shell am start -W -n com.bindarr.app/.MainActivity
+          for i in $(seq 60); do
+            "$ADB" logcat -d > "$RUNNER_TEMP/app.log"
+            grep -q 'app-smoke: demo open' "$RUNNER_TEMP/app.log" && break
+            sleep 5
+          done
+          sleep 10
+          "$ADB" exec-out screencap -p > "$RUNNER_TEMP/app.png" || true
+          grep -q 'app-smoke: demo open' "$RUNNER_TEMP/app.log" || {
+            echo "::error::The app did not start and open its demo."
+            grep -E 'Capacitor|AndroidRuntime|chromium' "$RUNNER_TEMP/app.log" | tail -80; exit 1
+          }
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: android-emulator
+          path: |
+            ${{ runner.temp }}/app.png
+            ${{ runner.temp }}/app.log
+            ${{ runner.temp }}/emulator.log
+          if-no-files-found: ignore
+          retention-days: 7

@@ -87,7 +87,7 @@ frontend/
     utils/                 Pure helpers: sorting, pricing, printing/rarity styling, language, shuffle
 Dockerfile, docker-compose.yml, .github/workflows/docker-build.yml   Container build + smoke test + CI publish to GHCR
 .github/workflows/test.yml, audit.yml, .github/dependabot.yml        Test gate on every PR (and before every release), dependency audit, weekly update PRs
-.github/workflows/android.yml, scan-tests.yml                        Android debug build on native PRs; weekly scan tests with the models
+.github/workflows/android.yml, scan-tests.yml                        Android build on native PRs, started in an emulator; weekly scan tests with the models
 ```
 
 Regenerable/large artifacts live in `backend/data/models` (the two ONNX files and
