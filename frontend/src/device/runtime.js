@@ -157,6 +157,14 @@ export async function productMapStatus() {
   return backend.productMap.summary();
 }
 
+// How large the database has grown (DeviceBackupNote).
+export async function databaseBytes() {
+  await startDevice();
+  const [{ page_count: pages }] = await driver.all('PRAGMA page_count');
+  const [{ page_size: size }] = await driver.all('PRAGMA page_size');
+  return pages * size;
+}
+
 async function bodyText(body) {
   if (body === undefined || body === null || typeof body === 'string') return body;
   return new Response(body).text();

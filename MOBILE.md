@@ -111,6 +111,10 @@ the UI makes is answered in-process.
   `db.js` and its migrations run unchanged. The file lives in the app's private
   storage (iOS: `Library/CapacitorDatabase`), which the OS includes in device
   backups. The downloaded scan data is kept out of them (below).
+- CI runs the built bundle on that adapter once, in Node with a stand-in for the
+  plugin (`frontend/scripts/device-smoke.mjs`: start, save a card, restore a
+  backup, open again). The native plugin itself only runs on a phone; the iOS
+  workflow opens the demo in a simulator.
 - A WebView has no async context, so `db.js` cannot tell a transaction's own
   statements from anyone else's there. Requests and the background jobs therefore
   take turns, first come first served (`backend/src/embedded/units.js`): every job
@@ -207,7 +211,17 @@ Settings → Backup and export → **Export full backup** saves the whole accoun
 recipes it follows, deals recorded with people outside Bindarr, friends and the key they
 know the account by, and the card data and price history behind them) through the share sheet.
 **Restore a backup** restores it, replacing what the account has. The same file restores on a
-server, which is how a collection moves off the phone (`routes/backup.js`). The
+server, which is how a collection moves off the phone (`routes/backup.js`).
+
+The phone's own backup (Android Auto Backup, iCloud) takes the database along
+when it is turned on in the system settings. Android stops at **25 MB** per app and
+then backs up nothing new, without saying so; iCloud has no such limit. The database
+also holds the card data and prices it has looked up, so it can outgrow that. The
+backup screen says when the last backup file was saved, and on Android warns once
+the database is over 25 MB (`src/device/DeviceBackupNote.jsx`). The demo's database
+is left out of the Android backup.
+
+The
 CSV/JSON exports remain for spreadsheets and other apps. Files for the share sheet
 are written to the app's cache in slices (`src/utils/saveFile.js`) and deleted
 afterwards; the next export clears anything an interrupted one left.

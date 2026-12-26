@@ -6,6 +6,14 @@ on:
     tags: [ "v*" ]
   pull_request:
     branches: [ "main" ]
+    # A change to these alone cannot change the image. Pull requests only: main and
+    # release tags always build.
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'unraid/**'
+      - 'LICENSE'
+      - '.github/ISSUE_TEMPLATE/**'
   # Lets a tag be rebuilt/re-tagged without moving the git tag (run this
   # workflow against a v* ref to republish its image tags).
   workflow_dispatch:

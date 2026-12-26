@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Effective date:** December 22, 2026
+**Effective date:** December 26, 2026
 
 Bindarr is a **self-hosted** application. You run your own Bindarr server and
 your own database, or, in the phone app's device mode, keep everything on the
@@ -20,6 +20,11 @@ may include:
 - Data you export (CSV or database files).
 - If Friends is on: the name and picture you chose for it, who your friends
   are, and what you and they posted.
+
+In device mode, your phone's own backup (Google's on Android, iCloud on iOS)
+copies the app's database to your account there, if you have it turned on in the
+system settings. The downloaded scan data is left out. Google's or Apple's
+privacy policy covers that copy.
 
 None of this is transmitted to the developer or to any third-party analytics,
 advertising, or tracking service. Bindarr contains no analytics SDKs, no ad

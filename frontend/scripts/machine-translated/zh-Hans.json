@@ -2949,5 +2949,9 @@
   "scan.timer": "f9a58325:cdeec2b3",
   "scan.timerSound": "5c5db105:2aff9ce5",
   "sets.grayMissing": "55a81fce:e584125f",
-  "sets.noDetails.other": "dafda52b:b2f448be"
+  "sets.noDetails.other": "dafda52b:b2f448be",
+  "scan.errCameraLost": "6729bb37:2d55f414",
+  "settings.backupLast": "972cb59b:b4859df2",
+  "settings.backupNever": "e62a797e:202e1402",
+  "settings.backupTooBig": "5a32de70:86ac323c"
 }

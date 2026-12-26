@@ -57,11 +57,11 @@ export default defineConfig({
     namedExports: false,
     stringify: false,
   },
-  // Ship source maps so a minified production error (e.g. a device-only crash in
-  // the Android WebView) maps back to real file:line via chrome://inspect. Repo
-  // is public, so exposing sources costs nothing.
+  // No source maps in what ships: they were a third of dist/, carried into the apps, the
+  // Docker image and the server binaries. To map a minified error back to file:line (a
+  // crash in the Android WebView, via chrome://inspect), build with VITE_SOURCEMAP=1.
   build: {
-    sourcemap: true,
+    sourcemap: !!process.env.VITE_SOURCEMAP,
   },
   server: {
     port: 5173,

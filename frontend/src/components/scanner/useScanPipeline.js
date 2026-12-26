@@ -79,6 +79,8 @@ export function useScanPipeline({
   const changedFrames = useRef(0);      // consecutive settled frames of a different card
   const lastCaptureAt = useRef(0);      // debounce floor, not a cadence
   const autoScanRef = useRef(false);    // autoScan for the detection callback
+  const pacerRef = useRef(null);
+  const paused = useRef(false);         // no looks: a shot could not happen
   const minFillRef = useRef(MIN_FILL);  // gates, read from the detection callback
   const minSteadyRef = useRef(STEADY_FRAMES_NEEDED); // which outlives any render
   const lastDrift = useRef(null);       // raw numbers behind the readout
@@ -317,6 +319,25 @@ export function useScanPipeline({
     // Hands what the camera shows now to the detector. False: there was nothing to hand
     // over or nobody to take it, so nothing will call back.
     const takeFrame = () => {
+      // Behind the picker, the add form or the scan list, or without a connection, no photo
+      // can be taken, so nothing is looked at. The worker stays loaded.
+      if (captureBlockedRef.current) {
+        if (!paused.current) {
+          paused.current = true;
+          setDetectQuad(q => q && null);
+          counted();          // calls off a running count
+          refreshAutoState();
+        }
+        return false;
+      }
+      if (paused.current) {
+        paused.current = false;
+        // As after switching scanning on: where a card lay before says nothing about now.
+        lastRawQuad.current = null;
+        steadyFrames.current = 0;
+        emptyFrames.current = 0;
+        lastSeenAt.current = Date.now();
+      }
       try {
         const guideElement = document.querySelector('.scan-card-guide');
         // Skip before the video has a frame to copy: videoWidth is set at
@@ -360,10 +381,18 @@ export function useScanPipeline({
       return false;
     };
     const pacer = createFramePacer(() => videoRef.current, takeFrame);
+    pacerRef.current = pacer;
+    paused.current = false;
     pacer.lookIn(400);   // let the camera settle before the first look
     return () => { stopped = true; pacer.stop(); stopDetect(); setCount(null); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraActive, autoScan]);
+
+  // Uncovered again: look at once rather than at the next idle retry. After every render,
+  // as the ref that says so is set by the render.
+  useEffect(() => {
+    if (paused.current && !captureBlockedRef.current) pacerRef.current?.lookIn(0);
+  });
 
   return {
     detectQuadStore, autoStateStore, detectStatsStore, countStore, detectorDown,

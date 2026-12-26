@@ -54,6 +54,13 @@ test('a large backup crosses to the phone in slices, never as one string (MOB-07
   assert.equal(phone.files.size, 0, 'the temporary copy is deleted after sharing');
 });
 
+test('saveFile answers false for a share that was closed, and not for one that went', async () => {
+  const fs = { Directory: { Cache: 'CACHE' }, Filesystem: { rmdir: async () => {}, mkdir: async () => {}, writeFile: async () => ({ uri: 'file:///x' }), deleteFile: async () => {} } };
+  const run = (share) => writeAndShare(new Blob(['a']), 'a.json', { fs, share: { share }, later: () => {} });
+  assert.equal(await run(async () => { throw new Error('Share canceled'); }), false);
+  assert.notEqual(await run(async () => {}), false);
+});
+
 test('a cancelled or failed share removes the file at once; an old export is cleared first', async () => {
   for (const [message, rejects] of [['Share canceled', false], ['No activity found', true]]) {
     const phone = fakePhone({ shareFails: message });

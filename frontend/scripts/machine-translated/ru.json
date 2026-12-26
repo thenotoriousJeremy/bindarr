@@ -3654,5 +3654,9 @@
   "sets.noDetails.one": "96294c34:1b2a668e",
   "sets.noDetails.few": "e0a10761:b2f448be",
   "sets.noDetails.many": "e0a10761:b2f448be",
-  "sets.noDetails.other": "2798053f:b2f448be"
+  "sets.noDetails.other": "2798053f:b2f448be",
+  "scan.errCameraLost": "c6a22391:2d55f414",
+  "settings.backupLast": "1402f42b:b4859df2",
+  "settings.backupNever": "10b7ec16:202e1402",
+  "settings.backupTooBig": "9008b005:86ac323c"
 }

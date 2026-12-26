@@ -4,7 +4,9 @@
      (src/device/scanAssets.js, files/scan/): ~70 MB that can be downloaded again
      would fill the 25 MB backup quota, and then the backup stops covering the
      collection database (databases/), which is the part that matters.
+     The demo's database is left out too: it is made again from the sample cards.
      Android 12 and newer read data_extraction_rules.xml instead. -->
 <full-backup-content>
     <exclude domain="file" path="scan" />
+    <exclude domain="database" path="bindarr-demoSQLite.db" />
 </full-backup-content>
