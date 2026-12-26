@@ -245,8 +245,33 @@ async function main() {
         WHERE t.user_id = ? AND i.direction = 'given' ORDER BY i.id`,
       [owner]
     );
-    assert.deepStrictEqual(restored, original, 'each line\'s copy survives a restore');
+    // The restore renumbers purchases and units; the lot's ids follow them.
+    const purchases = new Map((await db.all(`SELECT id, product_name, user_id FROM sealed_purchases`)).map(p => [p.id, p]));
+    const idFree = (rows) => rows.map(row => JSON.parse(row.entry_json, (key, value) =>
+      (['sealed_unit_id', 'sealed_purchase_id', 'unit_id'].includes(key) ? undefined : value)));
+    assert.deepStrictEqual(idFree(restored), idFree(original), 'each line\'s copy survives a restore');
+    for (const row of restored) {
+      const entry = JSON.parse(row.entry_json) || {};
+      for (const link of [entry.lot, entry.purchase]) {
+        if (!link || link.sealed_purchase_id == null) continue;
+        const purchase = purchases.get(link.sealed_purchase_id);
+        assert.strictEqual(purchase.user_id, other, 'the lot is the restorer\'s own purchase');
+        assert.strictEqual(purchase.product_name, link.product_name);
+      }
+    }
+    assert.ok(restored.some(row => JSON.parse(row.entry_json)?.lot?.sealed_purchase_id), 'and it is still linked');
     console.log('PASS: an account backup carries each line\'s copy across a restore');
+
+    // --- a lot that isn't the seller's is not copied ---------------------------------
+    // A copy can still name a unit of someone else's (handed over between members);
+    // the card list hides that purchase, so the sale must not record it.
+    const theirs = await addLot(other, 'Their Box', { store: 'Their Store' });
+    const handedOver = await addCopy(owner, { sealedUnitId: theirs.unitIds[0] });
+    const handedSale = await expect(deal({
+      transaction_type: 'sale', given_items: [{ type: 'card', id: handedOver, sale_price: 1 }],
+    }), 201, 'a sale of a copy linked to another member\'s unit');
+    assert.strictEqual(parsed((await linesOf(handedSale.transaction.id))[0]).lot, null, 'nothing of their purchase');
+    console.log('PASS: another member\'s purchase is not copied onto a sale');
   } finally {
     await cleanup();
   }

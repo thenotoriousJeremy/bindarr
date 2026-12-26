@@ -43,6 +43,7 @@
 const express = require('express');
 const db = require('../db');
 const cardApi = require('../utils/cardApi');
+const { remapEntryJson } = require('../utils/saleEntry');
 const { wantCards } = require('../utils/defaultWishlist');
 const { boardOf } = require('../utils/deckBoards');
 const { route, Refusal } = require('../utils/route');
@@ -438,6 +439,7 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
         dealItemMap.set(row.id, await insert(shape.external_transaction_items, row, {
           transaction_id: dealId,
           source_sealed_unit_id: row.source_sealed_unit_id == null ? null : (unitMap.get(row.source_sealed_unit_id) ?? null),
+          entry_json: row.entry_json == null ? null : remapEntryJson(row.entry_json, unitMap, purchaseMap),
         }));
       }
     }

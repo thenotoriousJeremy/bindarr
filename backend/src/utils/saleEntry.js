@@ -42,12 +42,41 @@ async function purchaseOf(purchaseId) {
 }
 
 // The lot a copy was opened from: its sealed unit and that unit's purchase. A unit
-// that no longer exists still names itself, so the link is not lost outright.
-async function lotOf(sealedUnitId) {
+// that no longer exists still names itself, so the link is not lost outright. A unit
+// that isn't `userId`'s (their claim, else their purchase: the card list's rule) is
+// no lot of theirs: a copy can still name one, and its store and price are private.
+async function lotOf(sealedUnitId, userId) {
   if (sealedUnitId == null) return null;
-  const unit = await db.get(`SELECT id, purchase_id FROM sealed_units WHERE id = ?`, [sealedUnitId]);
+  const unit = await db.get(
+    `SELECT u.purchase_id, COALESCE(u.claimed_by_user_id, p.user_id) AS owner_id
+       FROM sealed_units u JOIN sealed_purchases p ON p.id = u.purchase_id WHERE u.id = ?`,
+    [sealedUnitId]
+  );
+  if (unit && unit.owner_id !== userId) return null;
   const purchase = unit ? await purchaseOf(unit.purchase_id) : null;
   return { sealed_unit_id: sealedUnitId, ...(purchase || {}) };
+}
+
+// A line's entry_json after an account restore, which renumbers purchases and units:
+// the lot's ids become the restored ones (the maps are the file's id to the new
+// one), or null for one the file didn't hold. The names stay.
+function remapEntryJson(json, unitMap, purchaseMap) {
+  let data;
+  try {
+    data = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!data) return null;
+  const move = (holder, key, map) => {
+    if (holder && holder[key] != null) holder[key] = map.get(holder[key]) ?? null;
+  };
+  move(data, 'unit_id', unitMap);
+  move(data.entry, 'sealed_unit_id', unitMap);
+  move(data.lot, 'sealed_unit_id', unitMap);
+  move(data.lot, 'sealed_purchase_id', purchaseMap);
+  move(data.purchase, 'sealed_purchase_id', purchaseMap);
+  return JSON.stringify(data);
 }
 
 async function tagNames(tagIds) {
@@ -63,7 +92,7 @@ async function cardEntryFrom(row, tagIds) {
     version: VERSION,
     entry: row,
     tags: await tagNames(tagIds),
-    lot: await lotOf(row.sealed_unit_id),
+    lot: await lotOf(row.sealed_unit_id, row.user_id),
   });
 }
 
@@ -87,6 +116,13 @@ async function sealedEntryJson(unitId, purchaseId) {
 // kept with it (links_json). Lines whose copy is gone for good stay NULL; their
 // item_snapshot is all there is. Returns how many lines were filled.
 async function backfillFromTrash() {
+  // Most boots have nothing to fill, or only lines whose copy is long gone: read
+  // the trash once, and do the lookups only for a line that still lacks its copy.
+  const unfilled = new Set((await db.all(
+    `SELECT id FROM external_transaction_items
+      WHERE entry_json IS NULL AND direction = 'given' AND item_type = 'card'`
+  )).map(line => line.id));
+  if (!unfilled.size) return 0;
   const trashed = await db.all(
     `SELECT entry_id, row_json, links_json FROM collection_trash
       WHERE links_json LIKE '%"external_transaction_items"%'`
@@ -101,7 +137,7 @@ async function backfillFromTrash() {
     } catch {
       continue;
     }
-    const lines = (links.external_transaction_items || []).filter(line => line.direction === 'given' && line.item_type === 'card');
+    const lines = (links.external_transaction_items || []).filter(line => unfilled.has(line.id));
     if (!lines.length) continue;
     const tagIds = (links.collection_tags || []).map(link => link.tag_id);
     const json = await cardEntryFrom(row, tagIds);
@@ -116,4 +152,4 @@ async function backfillFromTrash() {
   return filled;
 }
 
-module.exports = { cardEntryJson, sealedEntryJson, backfillFromTrash, VERSION };
+module.exports = { cardEntryJson, sealedEntryJson, backfillFromTrash, remapEntryJson, VERSION };
