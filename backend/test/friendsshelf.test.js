@@ -197,6 +197,19 @@ async function testSharingAContainer() {
   await assert.rejects(alpha.share(ann.id, (await container(ann, 'Empty')).id), /It's empty/);
 }
 
+// Posting a container opens it to friends, but only for the games that are shared.
+async function testAContainerOfTwoGames() {
+  const mixed = await container(ann, 'Mixed');
+  await add(alpha, ann.id, await card(alpha, 'Spell'), { location_id: mixed.id, compartment_id: mixed.pages[0] });
+  await add(alpha, ann.id, await card(alpha, 'Hidden Monster', { game: 'pokemon' }), { location_id: mixed.id, compartment_id: mixed.pages[1] });
+  await alpha.profile.save(ann.id, { games: '["mtg"]' });
+  const { id } = await alpha.share(ann.id, mixed.id);
+  assert.deepStrictEqual(names(await look(cat, 'Ann', { view: 'box', box: mixed.id })), ['Spell']);
+  assert.doesNotMatch(JSON.stringify(await alpha.feed.open(cat.id, id)), /Hidden Monster/);
+  await alpha.profile.save(ann.id, { games: null });
+  await alpha.composer.remove(ann.id, id);
+}
+
 async function testABigContainer() {
   const big = await container(ann, 'Bulk', { type: 'Box', capacities: [5000] });
   const bulk = await card(alpha, 'Bulk');
@@ -266,6 +279,6 @@ async function testDeletingAndClearing() {
   }
   await net.run('friendsshelf', [
     testOneServer, testPages, testAFriendElsewhere, testSomebodyWhoCanOnlyCallUs, testAnAnswerNobodyAskedFor, testOddQuestions,
-    testSharingAContainer, testABigContainer, testDeletingAndClearing,
+    testSharingAContainer, testABigContainer, testAContainerOfTwoGames, testDeletingAndClearing,
   ]);
 })();

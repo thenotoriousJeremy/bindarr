@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BACK_HEADER, SENT_HEADER, createWaiting } from './waiting.js';
+import { BACK_HEADER, SENT_HEADER, createWaiting, uuid } from './waiting.js';
 import { readChange } from './waitingOps.js';
 
 // A device with two cards on it and a server that does what the real one does, as far as
@@ -46,6 +46,22 @@ function setup() {
   };
   return { app, make, net, rows, list, ask, user, store };
 }
+
+test('a change gets its key over plain http, where crypto.randomUUID is missing', async (t) => {
+  const real = globalThis.crypto;
+  const plain = { getRandomValues: (array) => real.getRandomValues(array) };
+  Object.defineProperty(globalThis, 'crypto', { configurable: true, value: plain });
+  t.after(() => Object.defineProperty(globalThis, 'crypto', { configurable: true, value: real }));
+  const sent = [];
+  const app = createWaiting({
+    storage: { getItem: () => null, setItem: () => {}, removeItem: () => {} }, owner: () => 'server|1', offline: () => false,
+    send: async (url, { headers }) => { sent.push(headers[SENT_HEADER]); return new Response('{}', { status: 200 }); },
+  });
+  assert.equal((await app.handle('DELETE', '/api/collection/5', { method: 'DELETE' })).status, 200);
+  assert.match(sent[0], /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.notEqual(uuid(), uuid());
+});
+
 const ids = (list) => list.map(row => row.entry_id);
 const more = (n, stack) => ['PUT', `/api/collection/${stack[0]}`, { quantity: n, stack_entry_ids: stack }];
 
@@ -256,4 +272,50 @@ test('what needs the server is not kept', () => {
     ['POST', '/api/collection', { card_id: 'a', sealed_unit_id: 4 }], ['POST', '/api/transfers', {}], ['GET', '/api/collection/3'],
   ];
   for (const [method, url, body] of no) assert.equal(readChange(method, url, body, id), null, `${method} ${url}`);
+});
+
+test('a set page read offline counts what is still waiting', async () => {
+  const { app, net, ask } = setup();
+  const answer = () => ({ cards: [
+    { id: 'z', owned: 0, variants: [{ printing: 'Normal', owned: 0 }] },
+    { id: 'a', owned: 2, owned_printings: { Normal: 2 }, variants: [{ printing: 'Normal', owned: 2 }] },
+  ] });
+  const read = () => app.remember('/api/set-completion?set=base1&game=pokemon', answer()).cards.map(c => [c.id, c.owned]);
+  net.off = true;
+  // A card there is no copy of yet, and a copy read before taken out.
+  await ask('POST', '/api/collection', { card_id: 'z', quantity: 1, printing: 'Normal' });
+  assert.deepEqual(read(), [['z', 1], ['a', 2]]);
+  await ask('DELETE', '/api/collection/1');
+  assert.deepEqual(read(), [['z', 1], ['a', 1]]);
+  net.off = false;
+  await app.flush();
+  assert.deepEqual(read(), [['z', 0], ['a', 2]], 'once sent, the answer is the server\'s own');
+});
+
+test('a proxy answering for a server that is down keeps the change; Bindarr refusing does not', async () => {
+  const { app, net, ask } = setup();
+  net.answer = () => [502, {}];
+  assert.equal((await ask('DELETE', '/api/collection/3')).status, 200);
+  assert.equal(app.items().length, 1);
+  net.answer = null;
+  await app.flush();
+  net.answer = () => [503, { error: "The card database isn't responding." }];
+  assert.equal((await ask('DELETE', '/api/collection/2')).status, 503);
+  assert.equal(app.items().length, 0);
+});
+
+test('Undo in another tab while this one is sending is not lost', async () => {
+  const { app, make, net, ask } = setup();
+  net.off = true;
+  await ask('DELETE', '/api/collection/3');
+  net.off = false;
+  const other = make();
+  net.answer = ({ method }) => {
+    if (method === 'POST') { net.answer = null; other.takeBack(app.sendingKey()); }
+    return null;
+  };
+  await app.flush();
+  assert.equal(net.calls.length, 2, 'sent, then restored');
+  assert.match(net.calls.at(-1)[1], /\/trash\/T1\/restore$/);
+  assert.equal(app.left(), 0);
 });

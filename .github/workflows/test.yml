@@ -86,9 +86,15 @@ jobs:
         working-directory: frontend
         run: npm run lint
       - name: Build
+        id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: frontend
         run: npm run build
+      # The backend bundle the build just made, run as the phone app runs it.
+      - name: Device mode smoke test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: frontend
+        run: node scripts/device-smoke.mjs
 
   # Translation pull requests touch only frontend/src/locales, and the translator
   # should not wait on an install and a build to learn their file is fine (see

@@ -24,6 +24,7 @@ const { buildCompletion, copiesToRemove } = require('../utils/setCompletion');
 const { trashEntries } = require('../utils/collectionTrash');
 const { PRINTINGS } = require('../../../shared/copyAttributes.mjs');
 const { setCompletionProgress } = require('../utils/setProgress');
+const { ownedCopies } = require('../utils/ownedCopies');
 const { route } = require('../utils/route');
 
 const router = express.Router();
@@ -168,25 +169,35 @@ const PICTURES = 3;
 router.get('/started', route("Couldn't load your sets", async (req, res) => {
   const asked = games.asked(req.query);
   if (!asked) return res.status(400).json({ error: 'Invalid game' });
-  const rows = await db.all(
-    `SELECT c.id, c.card_id, c.quantity, cc.language, cc.name, cc.game, cc.set_name, cc.set_id, cc.number, cc.price_trend, cc.image_url
-       FROM collection c JOIN card_cache cc ON cc.id = c.card_id
-      WHERE c.user_id = ? AND c.list_type = 'collection' AND COALESCE(cc.set_id, '') <> ''
-        ${asked.length ? `AND cc.game IN (${asked.map(() => '?').join(',')})` : ''}
-      ORDER BY cc.price_trend DESC`,
-    [req.user.id, ...asked]
-  );
+  // Dearest first, which is the order the pictures and equal sets follow. The
+  // language here is the card's, not the copy's.
+  const rows = (await ownedCopies(req.user.id, asked))
+    .filter(row => row.set_id)
+    .map(row => ({ ...row, language: row.card_language }))
+    .sort((a, b) => (b.price_trend ?? -Infinity) - (a.price_trend ?? -Infinity));
   const pictures = new Map();
+  // Cards with no image_url, whose picture may be art added on this install
+  // (cardArt: every custom card, usually). Which of them have some is the
+  // client's to know (its art index), so it gets their ids, a few spare.
+  const artless = new Map();
   for (const row of rows) {
-    if (!row.image_url) continue;
     const key = `${row.game}|${row.set_id}`;
+    if (!row.image_url) {
+      const ids = artless.get(key) || artless.set(key, []).get(key);
+      if (ids.length < PICTURES * 4 && !ids.includes(row.card_id)) ids.push(row.card_id);
+      continue;
+    }
     const shown = pictures.get(key) || pictures.set(key, []).get(key);
     if (shown.length < PICTURES && !shown.includes(row.image_url)) shown.push(row.image_url);
   }
   const sets = (await setCompletionProgress(rows))
     .filter(set => setListing.supports(set.game))
     .sort((a, b) => b.percent - a.percent)
-    .map(set => ({ ...set, pictures: pictures.get(`${set.game}|${set.setId}`) || [] }));
+    .map(set => ({
+      ...set,
+      pictures: pictures.get(`${set.game}|${set.setId}`) || [],
+      artless: (pictures.get(`${set.game}|${set.setId}`) || []).length < PICTURES ? artless.get(`${set.game}|${set.setId}`) || [] : [],
+    }));
   for (const set of sets.filter(s => s.ownedUnique < s.totalCards).slice(0, COLLECTING)) {
     const key = setListing.listingKey(set.game, set.setId, set.lang);
     const stored = await db.get(`SELECT card_ids FROM set_listings WHERE game = ? AND language = ? AND set_id = ?`, [set.game, key.lang, key.setId]);

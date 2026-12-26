@@ -156,7 +156,7 @@ async function testOwnFormats(owner) {
   assert.strictEqual(csv.disposition, 'attachment; filename=bindarr_collection_internal.csv', 'named for Bindarr, not pokedexrr');
   const sheet = readCsv(csv.text);
   assert.deepStrictEqual(sheet.headers.slice(17), [
-    'Copy Value', 'Notes', 'For Trade', 'Favorite', 'Grader', 'Grade', 'Cert Number', 'Signed', 'Altered', 'Misprint', 'Proxy', 'Tags',
+    'Copy Value', 'Notes', 'For Trade', 'Favorite', 'Grader', 'Grade', 'Cert Number', 'Signed', 'Altered', 'Misprint', 'Proxy', 'Tags', 'Page Number',
   ], 'the new columns follow every older one');
   assert.strictEqual(sheet.rows.length, 7, 'a row per copy');
   const tutorRow = sheet.rows.find(r => r.cells.Notes);
@@ -188,6 +188,37 @@ async function testOwnFormats(owner) {
   assert.deepStrictEqual(twice.json.cert_conflicts.map(c => [c.row, c.grader, c.cert, c.held_by]), [[slabRow, 'PSA', 'C-123', 'Sol Ring']],
     'reported for its row, never failing the file');
   console.log('PASS: Bindarr\'s CSV and JSON exports import back to the same copies');
+}
+
+// Empty pockets and page breaks come back into a container that is new or empty.
+async function testPockets() {
+  const owner = await makeUser('pockets');
+  const binder = (await db.run(`INSERT INTO locations (name, type, sort_order, user_id) VALUES ('Gaps', 'Binder', 'custom', ?)`, [owner.id])).lastID;
+  const pages = [];
+  for (const idx of [1, 2, 3]) pages.push((await db.run(`INSERT INTO compartments (location_id, idx, capacity, label) VALUES (?, ?, 12, ?)`, [binder, idx, idx === 3 ? 'Holos' : null])).lastID);
+  const put = (card, page, slot) => addCopy(owner, { card_id: card, location_id: binder, compartment_id: pages[page - 1], position: slot * 1000 });
+  await put(TUTOR, 1, 2);
+  await put(RING, 1, 11);
+  await put(SPRIG, 2, 1);
+  await put(SPRIG, 2, 1); // two of one card in one pocket
+  await put(ARIEL, 3, 5);
+  const where = async (user) => (await db.all(
+    `SELECT c.card_id, cp.idx, c.position FROM collection c JOIN compartments cp ON cp.id = c.compartment_id
+      WHERE c.user_id = ? ORDER BY cp.idx, c.position, c.card_id`, [user.id])).map(r => [r.card_id, r.idx, r.position]);
+  const csv = (await call(owner, 'GET', '/api/export?format=csv')).text;
+  const json = (await call(owner, 'GET', '/api/export?format=json')).json;
+  for (const [name, body] of [['csv', { format: 'csv', data: csv }], ['json', { format: 'json', data: json }]]) {
+    const to = await makeUser(`pockets-${name}`);
+    const res = await call(to, 'POST', '/api/import', { ...body, place: 'file', make_places: true });
+    assert.strictEqual(res.status, 200, res.text);
+    assert.deepStrictEqual(await where(to), await where(owner), `${name}: the same pages and pockets`);
+  }
+  // A container with something in it files them as it always has.
+  const busy = await makeUser('pockets-busy');
+  await call(busy, 'POST', '/api/import', { format: 'csv', data: csv, place: 'file', make_places: true });
+  await call(busy, 'POST', '/api/import', { format: 'csv', data: csv, place: 'file' });
+  assert.strictEqual((await where(busy)).length, 10, 'the second file is put away too');
+  console.log('PASS: pockets and page breaks survive an export and import');
 }
 
 async function testOtherApps(owner) {
@@ -308,6 +339,7 @@ async function main() {
   testMergeRules();
   await testOtherApps(owner);
   await testOwnFormats(owner);
+  await testPockets();
   console.log('PASS: importroundtrip.test.js');
 }
 

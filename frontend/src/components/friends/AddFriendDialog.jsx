@@ -4,6 +4,7 @@ import { isDeviceMode, isNative } from '../../apiBase';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
 import { useT } from '../../utils/i18n';
+import { copyText } from '../../utils/clipboard';
 import { codeFrom, dateText } from '../../utils/friendsView';
 import Modal from '../Modal';
 import PeopleHere from './PeopleHere';
@@ -44,9 +45,9 @@ function GiveCode({ address, onMade, showToast }) {
       setBusy(false);
     }
   };
-  const copy = () => navigator.clipboard.writeText(text)
-    .then(() => showToast(t('friends.codeCopied')))
-    .catch(() => showToast(t('lists.errCopy'), { error: true }));
+  const copy = async () => {
+    if (await copyText(text)) showToast(t('friends.codeCopied')); else showToast(t('lists.errCopy'), { error: true });
+  };
   const share = async () => {
     const message = { title: t('friends.shareTitle'), text: `${t(made.link ? 'friends.shareLink' : 'friends.shareCode')}\n\n${text}` };
     try {
@@ -102,7 +103,7 @@ export default function AddFriendDialog({ data, code, onAdded, onClose, onMade, 
   };
 
   return (
-    <Modal onClose={onClose} labelledBy={title} className="glass-panel friend-dialog is-narrow">
+    <Modal onClose={onClose} labelledBy={title} dirty={!!given.trim() && given !== (code || '')} className="glass-panel friend-dialog is-narrow">
       <header className="friend-dialog-head">
         <h3 id={title}>{t('friends.add')}</h3>
         <button type="button" className="btn btn-secondary btn-icon-only" onClick={onClose} aria-label={t('common.close')}><X size={16} /></button>

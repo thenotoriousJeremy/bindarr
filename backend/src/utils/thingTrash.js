@@ -19,6 +19,7 @@ const crypto = require('crypto');
 const db = require('../db');
 const { TRASH_DAYS, clearDanglingReferences, referencesOf } = require('./collectionTrash');
 const { loadCompartmentOrder, renumberCompartmentOrder } = require('./compartmentOrder');
+const { isBinderType, stackKey } = require('./compartmentSort');
 const { Refusal } = require('./route');
 
 const BATCH_ID = /^[0-9a-f-]{36}$/;
@@ -144,6 +145,45 @@ async function trashThing(kind, id, userId, options) {
     const row = await db.get(`SELECT * FROM ${KINDS[kind].table} WHERE id = ? AND user_id = ?`, [id, userId]);
     return row ? trashRows(kind, [row], userId, options) : null;
   });
+}
+
+// Copies that came back from the trash while their binder or box, or their page,
+// was still in it went to Unsorted. They are written down on that batch, so that
+// restoring it files them as it does the ones it unfiled itself.
+async function awaitPlace(copies, userId) {
+  const items = await db.all(
+    `SELECT batch_id, kind, rows_json FROM trash_items WHERE user_id = ? AND kind IN ('place', 'page')`, [userId]
+  );
+  for (const item of items) {
+    const data = JSON.parse(item.rows_json);
+    const idsOf = (table) => new Map(data.rows.filter(r => r.table === table).map(r => [r.row.id, r.row]));
+    const places = idsOf('locations');
+    const pages = idsOf('compartments');
+    const here = copies.filter(c => (c.compartment_id ? pages.has(c.compartment_id) : places.has(c.location_id)));
+    if (!here.length) continue;
+    let added = 0;
+    for (const copy of here) {
+      // A binder pocket the delete took another card out of is not shared.
+      const page = pages.get(copy.compartment_id);
+      if (page) {
+        const place = places.get(page.location_id) || await db.get(`SELECT type FROM locations WHERE id = ?`, [page.location_id]);
+        const there = data.placed.filter(p => p.compartment_id === copy.compartment_id && p.position === copy.position);
+        if (there.length && isBinderType(place?.type)) {
+          const rows = await db.all(
+            `SELECT card_id, printing, language FROM collection WHERE id IN (${there.map(() => '?').join(',')})`, there.map(p => p.id)
+          );
+          if (rows.some(row => stackKey(row) !== stackKey(copy))) continue;
+        }
+      }
+      const { id, location_id, compartment_id, position } = copy;
+      data.placed.push({ id, location_id, compartment_id, position });
+      added++;
+    }
+    await db.run(
+      `UPDATE trash_items SET rows_json = ?, card_count = ? WHERE batch_id = ?`,
+      [JSON.stringify(data), data.placed.length, item.batch_id]
+    );
+  }
 }
 
 // `name`, or with a number after it when something of the user's is called that now.
@@ -273,5 +313,5 @@ const forgetThings = (userId, batchId = null) => (batchId === null
 const purgeExpiredThings = (days = TRASH_DAYS) => forget(`t.deleted_at <= DATETIME('now', ?)`, [`-${days} days`]);
 
 module.exports = {
-  trashRows, trashThing, restoreThing, listThings, forgetThings, purgeExpiredThings, artworkInTrash, onArtworkGone,
+  trashRows, trashThing, restoreThing, awaitPlace, listThings, forgetThings, purgeExpiredThings, artworkInTrash, onArtworkGone,
 };

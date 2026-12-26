@@ -30,4 +30,15 @@ function splitPrice(prices, total, method = 'weighted') {
   return shares.map(c => (sign * c) / 100);
 }
 
-module.exports = { splitPrice };
+// A box's cost over the copies pulled from it, one price per copy. By value, a
+// copy with no known price counts as a typical one, the median of the priced
+// copies: it is not free, and one dear card does not lift it. With no price at
+// all, every share is the same.
+function boxShares(prices, total, method = 'weighted') {
+  const known = prices.map(Number).filter(p => p > 0).sort((a, b) => a - b);
+  const mid = known.length >> 1;
+  const typical = !known.length ? 0 : known.length % 2 ? known[mid] : (known[mid - 1] + known[mid]) / 2;
+  return splitPrice(prices.map(p => (Number(p) > 0 ? Number(p) : typical)), total, method);
+}
+
+module.exports = { splitPrice, boxShares };

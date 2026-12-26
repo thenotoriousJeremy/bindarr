@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useDroppable, useDraggable } from '@dnd-kit/core';
-import { Check, Plus } from 'lucide-react';
+import { Check, Pin, Plus } from 'lucide-react';
 import { getPrintingBadgeStyle, getPrintingBadgeLabel, getFoilOverlayClass } from '../utils/cardPrinting';
 import { getCardRarityBorder, getRarityBadgeLabel, getRarityBadgeStyle } from '../utils/cardRarity';
 import { priceText } from '../utils/formatPrice';
@@ -9,11 +9,14 @@ import { useFx } from '../utils/useFx';
 import { isBinderType, conditionLabel } from '../utils/cardOptions';
 import { displayName, langLabel } from '../utils/languages';
 import { useLongPress } from '../utils/useLongPress';
+import { onActivateKey } from '../utils/a11y';
 import { pageColumns as resolvePageColumns, layoutPockets } from '../utils/binderLayout';
 import CardImage from './CardImage';
 import BinderArtPiece from './BinderArtPiece';
 import PageMenu from './storage/PageMenu';
 import PageState from './storage/PageState';
+import { planPickId } from '../utils/plannedPockets';
+import './storage/PlannedPockets.css';
 import { useT } from '../utils/i18n';
 
 const infoChipStyle = { fontSize: '0.6rem', fontWeight: 700, padding: '2px 6px', borderRadius: '4px', background: 'var(--surface-2)', color: 'var(--text-secondary)', whiteSpace: 'nowrap' };
@@ -64,6 +67,10 @@ function ActiveDragDropPocket({ dropId, dropData, dragId, dragCard, style, child
     </div>
   );
 }
+
+// A pocket holds pictures and sometimes a button of its own, so it is no <button>:
+// this makes it one to the keyboard too. Dragging stays with the mouse.
+const pressable = (activate) => ({ role: 'button', tabIndex: 0, onClick: activate, onKeyDown: onActivateKey(activate) });
 
 function DroppablePocket({ enabled, dropId, dropData, dragId, dragCard, children, ...divProps }) {
   if (!enabled) return <div {...divProps}>{children}</div>;
@@ -244,6 +251,12 @@ export default function CompartmentView({
   // pocket to { number, card }, and what pressing one does (onKeptCard(card)).
   keptPockets = null,
   onKeptCard = null,
+  // Cards planned into this page's pockets (utils/plannedPockets): Map of pocket from 1
+  // to plan. onPlanPocket(compartmentId, pocket) plans into an empty one; null where
+  // nothing can be planned.
+  plans = null,
+  onPlanPocket = null,
+  onOpenPlan = null,
   // How much of a card shows, 0 to 1: one of another game than the app's is faint, and
   // comes forward while it is the one picked.
   fade = null
@@ -441,6 +454,8 @@ export default function CompartmentView({
   if (isBinder) {
     const cols = resolvePageColumns(compartment.capacity, pageColumns);
     const pockets = layoutPockets(cards, compartment.capacity, allowStacking);
+    // A page that has shrunk still shows what was planned past its end.
+    while (pockets.length < Math.max(0, ...(plans?.keys() || []))) pockets.push(null);
 
 
     return (
@@ -472,7 +487,7 @@ export default function CompartmentView({
               </span>
             )}
 
-            <PageState compartment={{ ...compartment, empty: pockets.filter(p => !p).length }} containerLocked={containerLocked} />
+            <PageState compartment={{ ...compartment, empty: pockets.filter((p, i) => !p && !plans?.get(i + 1)).length }} containerLocked={containerLocked} />
             <PageMenu
               compartment={compartment}
               containerLocked={containerLocked}
@@ -506,6 +521,8 @@ export default function CompartmentView({
               const isHighlighted = highlightPositions.includes(pos);
               const isTarget = isHighlighted || (card && highlightSet.has(card.entry_id));
 
+              const plan = plans?.get(pos);
+
               return card ? (
                 <DroppablePocket
                   enabled={dropEnabled}
@@ -529,7 +546,7 @@ export default function CompartmentView({
                     ...(isGrey(card.entry_id) ? { opacity: 0.3, filter: 'grayscale(1) brightness(0.5)' } : {})
                   }}
                   {...pressHandlers(card.entry_id)}
-                  onClick={() => {
+                  {...pressable(() => {
                     if (placementMode) {
                       if (pickedEntryId && pickedEntryId !== card.entry_id) onPlaceSlot(compartment.id, pos, card.entry_id);
                       else onPickCard(card.entry_id);
@@ -543,7 +560,7 @@ export default function CompartmentView({
                     }
                     if (card.entry_id === currentActiveId) onCardClick && onCardClick(card);
                     else setCurrentActiveId(card.entry_id);
-                  }}
+                  })}
                 >
                   <CardImage card={card} alt={displayName(card)} title={displayName(card)} loading="lazy" decoding="async" />
                   {getFoilOverlayClass(card.printing) && <div className={getFoilOverlayClass(card.printing)} style={{ borderRadius: '4px' }} />}
@@ -571,9 +588,40 @@ export default function CompartmentView({
                     </div>
                   )}
 
+                  {plan && !plan.filled && !selectMode && (
+                    // Another card is where this one is planned; the plan waits under it.
+                    <button type="button" className="plan-covered" title={t('planned.card', { name: displayName(plan) })} aria-label={t('planned.card', { name: displayName(plan) })}
+                      onClick={(e) => { e.stopPropagation(); onOpenPlan?.(plan); }}>
+                      <Pin size={13} aria-hidden="true" />
+                    </button>
+                  )}
+
                   {isTarget && (
                     <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'var(--accent-green)', color: 'var(--on-green)', width: '30px', height: '30px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px rgba(0,0,0,0.5)' }}><Check size={18} strokeWidth={3} aria-hidden="true" /></div>
                   )}
+                </DroppablePocket>
+              ) : plan ? (
+                <DroppablePocket
+                  enabled={dropEnabled}
+                  dropId={`pocket-${compartment.id}-${pos}`}
+                  dropData={{ compartmentId: compartment.id, slot: pos, occupantEntryId: null }}
+                  dragId={planPickId(plan)}
+                  dragCard={plan}
+                  key={`plan-${plan.id}`}
+                  // The button inside is what is pressed and focused.
+                  role="group"
+                  tabIndex={-1}
+                  className="binder-pocket"
+                  style={{ ...(placementMode && pickedEntryId === planPickId(plan) ? selectedOutline : {}) }}
+                >
+                  <button type="button" className="pocket-plan pocket-planned" aria-label={t('planned.card', { name: displayName(plan) })} title={t('planned.card', { name: displayName(plan) })}
+                    onClick={() => {
+                      if (!placementMode) onOpenPlan?.(plan);
+                      else if (pickedEntryId && pickedEntryId !== planPickId(plan)) onPlaceSlot(compartment.id, pos, null);
+                      else onPickCard(planPickId(plan));
+                    }}>
+                    <CardImage card={plan} alt="" loading="lazy" decoding="async" />
+                  </button>
                 </DroppablePocket>
               ) : (
                 <DroppablePocket
@@ -582,7 +630,7 @@ export default function CompartmentView({
                   dropData={{ compartmentId: compartment.id, slot: pos, occupantEntryId: null }}
                   key={`empty-${i}`}
                   className={`binder-pocket empty ${artPockets?.get(i) ? 'has-art' : ''}`}
-                  onClick={placementMode && pickedEntryId ? () => onPlaceSlot(compartment.id, pos, null) : undefined}
+                  {...(placementMode && pickedEntryId ? pressable(() => onPlaceSlot(compartment.id, pos, null)) : {})}
                   style={{
                     ...(isTarget ? { borderColor: 'var(--accent-green)', background: 'rgba(34,197,94,0.1)' } : {}),
                     ...(placementMode && pickedEntryId ? { cursor: 'pointer', borderColor: 'var(--accent-blue)', background: 'var(--surface-2)' } : {})
@@ -592,6 +640,11 @@ export default function CompartmentView({
                     ? <BinderArtPiece src={artPockets.get(i).src} style={artPockets.get(i).style} />
                     : keptPockets?.get(i) && !placementMode ? <KeptPocket {...keptPockets.get(i)} onOpen={onKeptCard} />
                       : <span className="slot-number">{pos}</span>}
+                  {onPlanPocket && !placementMode && !selectMode && pos <= compartment.capacity && !keptPockets?.get(i)?.card && (
+                    <button type="button" className="pocket-plan" aria-label={t('planned.pocket', { n: pos })} title={t('planned.pocket', { n: pos })} onClick={() => onPlanPocket(compartment.id, pos)}>
+                      <Plus size={16} aria-hidden="true" />
+                    </button>
+                  )}
                   {placementMode && pickedEntryId && !isTarget && (
                     <div style={{ color: 'var(--accent-blue)', fontWeight: 'bold', fontSize: '0.7rem', marginTop: '0.4rem' }}>{t('compartment.place')}</div>
                   )}

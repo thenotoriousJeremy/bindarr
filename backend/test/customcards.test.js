@@ -73,9 +73,12 @@ async function main() {
 
   try {
     // --- the registry entry ---------------------------------------------------
-    for (const feature of ['prices', 'scan', 'grading', 'gradedPrices', 'decks']) {
+    for (const feature of ['prices', 'grading', 'gradedPrices', 'decks']) {
       assert.strictEqual(games.hasFeature('custom', feature), false, `custom has no ${feature}`);
     }
+    // Scanned from a catalog built here, of the cards and their art (customcardscan.test.js).
+    assert.strictEqual(games.hasFeature('custom', 'scan'), true);
+    assert.strictEqual(games.scansLocally('custom'), true);
     assert.strictEqual(games.get('custom').defaultEnabled, false);
     assert.strictEqual(games.gameOfId('custom-abc'), 'custom');
 

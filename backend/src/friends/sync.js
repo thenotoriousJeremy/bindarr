@@ -45,7 +45,8 @@ function arm() {
   let next = Infinity;
   for (const entry of plan.values()) if (!entry.busy && entry.next < next) next = entry.next;
   if (next === Infinity) return;
-  timer = setTimeout(tick, Math.max(0, next - Date.now()));
+  // Outside any transaction it is armed from: its work is its own.
+  timer = db.outsideTransaction(() => setTimeout(tick, Math.max(0, next - Date.now())));
   if (timer.unref) timer.unref();
 }
 

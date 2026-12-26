@@ -9,7 +9,9 @@ const { recordEvents, diff, newBatchId } = require('../../utils/collectionHistor
 const { route, Refusal } = require('../../utils/route');
 const { rebalanceCompartmentByScheme, isBinderType } = require('../../utils/compartmentSort');
 const { resolveCompartmentAndPosition, describePlacement, reconcileIdenticalRows, setTileQuantity, tileMembers, ownedLocation, ownedCompartment, emptyPocket } = require('../../utils/collectionHelpers');
+const { pocketOf, exchangePlans } = require('../../utils/plannedPockets');
 const { readUpdate } = require('./updateRequest');
+const { syncDecksFor } = require('../../utils/deckAllocation');
 const {
   conflictingSealedLinks, moveCopiesToWishlist, ownsSealedUnit, cardIdForLanguage,
   certInUse, certInUseMessage, sameCardName, placedAt,
@@ -276,13 +278,22 @@ async function writeUpdate(id, userId, update, cards) {
   await checkSealedLink(id, row, update.sealed_unit_id, userId);
   await checkCert(id, update.grading, userId);
 
+  // Put on another page by hand: a plan it filled goes with it.
+  if (!move.isMoving && move.writes && move.target.compartment_id && move.target.compartment_id !== row.compartment_id) {
+    await exchangePlans(userId, { compartment_id: row.compartment_id, pocket: pocketOf(row.position) },
+      { compartment_id: move.target.compartment_id, pocket: pocketOf(move.target.position) }, { leaving: [row.id] });
+  }
   const after = await writeColumns(id, userId, row, columnsToWrite(row, update, cards, move));
   for (const [locationId, compartmentId] of compartmentsToResort(row, update, cards, move)) {
     await resort(userId, locationId, compartmentId);
   }
   if (cards.swapped) await recordPrice(cards.swapped.id, cards.swapped.price_trend);
+  if (after.card_id !== row.card_id) await syncDecksFor(userId, [row.id], [after.card_id]);
   const copies = await setQuantity(id, userId, update.quantity, tile);
-  const historyBatch = await recordEdit(userId, row, after);
+  // The copy's place once the containers were renumbered: an Undo only moves a
+  // copy that is still where the history says this put it.
+  const placed = await db.get(`SELECT location_id, compartment_id, position FROM collection WHERE id = ? AND user_id = ?`, [id, userId]);
+  const historyBatch = await recordEdit(userId, row, { ...after, ...placed });
 
   return {
     history_batch: historyBatch,

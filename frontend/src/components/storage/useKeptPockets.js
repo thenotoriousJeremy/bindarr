@@ -9,11 +9,11 @@ import { useApi } from '../../utils/useApi';
 // not for a set the app has no list of.
 export function useKeptPockets(location, compartments, setsList) {
   const kept = useMemo(() => pocketNumbers(location, compartments), [location, compartments]);
-  const ids = kept.sets.join('|');
+  const ids = kept.sets.map(id => `${id}:${kept.langs[id]}`).join('|');
   const { data } = useApi(ids ? `kept-pockets:${ids}` : null, async ({ signal }) => {
     const lists = await Promise.all(kept.sets.map(async (id) => {
       const set = setsList.find(s => s.id === id);
-      const params = new URLSearchParams({ set: id, game: set?.game || LEGACY_GAME, lang: set?.lang || 'en' });
+      const params = new URLSearchParams({ set: id, game: set?.game || LEGACY_GAME, lang: kept.langs[id] });
       try { return [id, (await fetchJson(`/api/set-completion?${params}`, { signal })).data.cards]; } catch { return [id, []]; }
     }));
     return Object.fromEntries(lists.map(([id, cards]) => [id, new Map((cards || []).map(c => [parseInt(c.number, 10), c]))]));

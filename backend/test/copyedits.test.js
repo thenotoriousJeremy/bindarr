@@ -175,6 +175,34 @@ async function main() {
   assert.deepStrictEqual(res.body.map(r => r.entry_id), [pika, stack[0]]);
   assert.ok(Array.isArray(res.body[1].tag_ids) && 'market_price' in res.body[1]);
 
+  // --- A checked-out deck's copy --------------------------------------------------
+  {
+    const deck = (await db.run(`INSERT INTO decks (user_id, name, game, format, checked_out) VALUES (?, 'D', 'mtg', 'Casual', 1)`, [alice])).lastID;
+    await db.run(`INSERT INTO deck_cards (deck_id, card_id, quantity) VALUES (?, 'mtg-b', 1)`, [deck]);
+    await db.run(`DELETE FROM collection WHERE card_id = 'mtg-b'`);
+    // Held: the newest and unfiled, the one a lower quantity used to trim first.
+    const kept = await copy('mtg-b');
+    const free = await copy('mtg-b');
+    const held = await copy('mtg-b');
+    const hold = () => db.all(`SELECT entry_id FROM deck_allocations WHERE deck_id = ?`, [deck]).then(r => r.map(x => x.entry_id));
+    await db.run(`INSERT INTO deck_allocations (entry_id, deck_id, card_id, quantity) VALUES (?, ?, 'mtg-b', 1)`, [held, deck]);
+    res = await call('PUT', `/api/collection/${kept}`, { quantity: 2, stack_entry_ids: [kept, free, held] });
+    assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+    assert.ok(await db.get(`SELECT 1 FROM collection WHERE id = ?`, [held]), 'the held copy stays');
+    assert.ok(!(await db.get(`SELECT 1 FROM collection WHERE id = ?`, [free])), 'a free one goes');
+
+    // A held copy that becomes another printing is let go, for a free one.
+    await db.run(`INSERT INTO card_cache (id, name, game, language, price_trend) VALUES ('mtg-b2', 'Lightning Bolt', 'mtg', 'English', 1)`);
+    res = await call('POST', '/api/collection/edit', { entry_ids: [held], changes: { card_id: 'mtg-b2' } });
+    assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+    assert.deepStrictEqual(await hold(), [kept], 'the deck takes the copy still of its printing');
+    await call('PUT', `/api/collection/${kept}`, { card_id: 'mtg-b2' });
+    assert.deepStrictEqual(await hold(), [], 'none left of it');
+    await call('POST', `/api/collection/history/${res.body.batch_id}/undo`);
+    assert.deepStrictEqual(await hold(), [held], 'back with its printing, and held again');
+    await db.run(`DELETE FROM decks WHERE id = ?`, [deck]);
+  }
+
   // What they cost together, shared out in the same edit and taken back with it.
   {
     const three = [await copy('mtg-a'), await copy('mtg-a2'), await copy('mtg-b')];

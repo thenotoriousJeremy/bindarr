@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { ShieldAlert, Share2, Clipboard, RefreshCw, Check } from 'lucide-react';
 import { ask } from '../../utils/ask';
 import { useT } from '../../utils/i18n';
+import { copyText } from '../../utils/clipboard';
 import { linkLook, useShownLook } from '../../utils/look';
 import { failureText } from '../../utils/apiError';
 import { tradesEnabledFor } from '../../utils/tradeAccess';
@@ -111,12 +112,11 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
   const [copiedType, setCopiedType] = useState(''); // 'collection', 'trade', 'wishlist'
 
   const copyToClipboard = (url, type) => {
-    navigator.clipboard.writeText(url).then(() => {
+    copyText(url).then((ok) => {
+      if (!ok) return showToast(t('lists.errCopy'), { error: true });
       setCopiedType(type);
       showToast(t('settings.copied.collection'));
       setTimeout(() => setCopiedType(''), 2000);
-    }).catch(() => {
-      showToast(t('lists.errCopy'), { error: true });
     });
   };
 
@@ -139,16 +139,17 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '0.5rem' }}>
 
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label>{t('settings.linkCollection')}</label>
+            <label htmlFor="share-shareUrl">{t('settings.linkCollection')}</label>
             <div style={{ display: 'flex', gap: '0.5rem' }}>
               <input 
                 type="text" 
+                id="share-shareUrl" 
                 className="input-control" 
                 value={shareUrl} 
                 readOnly 
                 style={{ flex: 1, minWidth: 0, backgroundColor: 'var(--surface-2)', color: 'var(--text-secondary)', cursor: 'default' }}
               />
-              <button className="btn btn-secondary" onClick={() => copyToClipboard(shareUrl, 'collection')} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
+              <button className="btn btn-secondary" aria-label={`${t('common.copy')}: ${t('settings.linkCollection')}`} onClick={() => copyToClipboard(shareUrl, 'collection')} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
                 {copiedType === 'collection' ? <Check size={14} style={{ color: 'var(--accent-green)' }} /> : <Clipboard size={14} />}
                 <span>{t('common.copy')}</span>
               </button>
@@ -156,16 +157,17 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
           </div>
 
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label>{t('settings.linkTrade')}</label>
+            <label htmlFor="share-tradeUrl">{t('settings.linkTrade')}</label>
             <div style={{ display: 'flex', gap: '0.5rem' }}>
               <input 
                 type="text" 
+                id="share-tradeUrl" 
                 className="input-control" 
                 value={tradeUrl} 
                 readOnly 
                 style={{ flex: 1, minWidth: 0, backgroundColor: 'var(--surface-2)', color: 'var(--text-secondary)', cursor: 'default' }}
               />
-              <button className="btn btn-secondary" onClick={() => copyToClipboard(tradeUrl, 'trade')} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
+              <button className="btn btn-secondary" aria-label={`${t('common.copy')}: ${t('settings.linkTrade')}`} onClick={() => copyToClipboard(tradeUrl, 'trade')} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
                 {copiedType === 'trade' ? <Check size={14} style={{ color: 'var(--accent-green)' }} /> : <Clipboard size={14} />}
                 <span>{t('common.copy')}</span>
               </button>
@@ -173,16 +175,17 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
           </div>
 
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label>{t('settings.linkWishlist')}</label>
+            <label htmlFor="share-wishlistUrl">{t('settings.linkWishlist')}</label>
             <div style={{ display: 'flex', gap: '0.5rem' }}>
               <input 
                 type="text" 
+                id="share-wishlistUrl" 
                 className="input-control" 
                 value={wishlistUrl} 
                 readOnly 
                 style={{ flex: 1, minWidth: 0, backgroundColor: 'var(--surface-2)', color: 'var(--text-secondary)', cursor: 'default' }}
               />
-              <button className="btn btn-secondary" onClick={() => copyToClipboard(wishlistUrl, 'wishlist')} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
+              <button className="btn btn-secondary" aria-label={`${t('common.copy')}: ${t('settings.linkWishlist')}`} onClick={() => copyToClipboard(wishlistUrl, 'wishlist')} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
                 {copiedType === 'wishlist' ? <Check size={14} style={{ color: 'var(--accent-green)' }} /> : <Clipboard size={14} />}
                 <span>{t('common.copy')}</span>
               </button>
@@ -223,6 +226,7 @@ export default function SharingSection({ active, statsTrigger, user, onUpdateUse
                     </span>
                     <button
                       className="btn btn-secondary"
+                      aria-label={`${t('common.copy')}: ${loc.name}`}
                       onClick={() => copyToClipboard(`${origin}/share/${user?.share_token}?container=${loc.id}${themeQuery}`, `container-${loc.id}`)}
                       style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}
                     >

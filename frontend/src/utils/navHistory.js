@@ -99,18 +99,22 @@ export function createNavHistory(win, { settleTimeoutMs = 1000 } = {}) {
     if (to > top) top = to;
 
     if (to < from) {
+      const kept = [];
       for (let i = guards.length - 1; i >= 0; i--) {
         if (guards[i].idx > to) {
           const [g] = guards.splice(i, 1);
           g.dead = true;
-          g.close();
+          if (g.close() === false) kept.unshift(g);
         }
       }
       if (state.guard && !isLive(to) && to > 0) {
         // A guard whose popup was closed while something sat above it.
         startTraversal('walk', () => h.back());
-        return;
       }
+      // One that stays open (it is asking about unsaved input) gets an entry
+      // again, so that the next Back is its to take too.
+      for (const g of kept) { g.dead = false; guards.push(g); arm(g); }
+      if (inFlight) return;
     } else if (to > from && state.guard && !isLive(to)) {
       // Forward cannot reopen a popup. Skip on to whatever follows; if nothing
       // does, return to where we were.
@@ -144,10 +148,10 @@ export function createNavHistory(win, { settleTimeoutMs = 1000 } = {}) {
   const back = () => { if (idx > 0) stepBack(depthToLeave()); };
 
   // A guard: Back pops its entry and runs close() instead of leaving the page.
-  // Returns a disposer for closing it any other way.
-  const pushGuard = (close) => {
-    const g = { idx: -1, close, dead: false };
-    guards.push(g);
+  // close() answering false keeps it. Returns a disposer for closing it any other way.
+  // Writes a guard's entry.
+  const arm = (g) => {
+    g.idx = -1;
     write(() => {
       if (g.dead) return;
       idx += 1;
@@ -157,6 +161,11 @@ export function createNavHistory(win, { settleTimeoutMs = 1000 } = {}) {
       guardEntries.add(idx);
       h.pushState({ idx, guard: true }, '');
     });
+  };
+  const pushGuard = (close) => {
+    const g = { idx: -1, close, dead: false };
+    guards.push(g);
+    arm(g);
     return () => {
       if (g.dead) return;
       g.dead = true;

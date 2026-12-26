@@ -172,16 +172,19 @@ async function fetchAsset(a, onProgress, { fetchImpl = fetch } = {}) {
   if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${a.name}`);
   const tmp = `${dest}.tmp`;
   const out = fs.createWriteStream(tmp);
+  // A full disk or a refused write arrives as an event: unheard, it ends the process.
+  const failed = new Promise((_, reject) => out.once('error', reject));
+  failed.catch(() => {});
   const hash = require('crypto').createHash('sha256');
   let got = 0;
   try {
     for await (const chunk of res.body) {
       got += chunk.length;
       hash.update(chunk);
-      if (!out.write(chunk)) await new Promise(r => out.once('drain', r));
+      if (!out.write(chunk)) await Promise.race([new Promise(r => out.once('drain', r)), failed]);
       onProgress?.(got);
     }
-    await new Promise((resolve, reject) => out.end(err => err ? reject(err) : resolve()));
+    await Promise.race([new Promise((resolve, reject) => out.end(err => err ? reject(err) : resolve())), failed]);
   } catch (e) {
     out.destroy();
     fs.rmSync(tmp, { force: true });

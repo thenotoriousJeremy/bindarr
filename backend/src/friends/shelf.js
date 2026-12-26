@@ -185,7 +185,8 @@ async function look(profile, ask, { own = false } = {}) {
   const posted = own || await isPosted(profile.user_id, ask.box);
   const box = posted || opens.includes('storage') ? await boxOf(profile.user_id, ask.box) : null;
   if (!box) return { refused: true };
-  const rows = await copiesIn(profile.user_id, ask.box, gamesWhere(profile, posted), BOX_PAGE + 1, ask.from);
+  // Posting a container lets friends open it, and still only shows the games that are shared.
+  const rows = await copiesIn(profile.user_id, ask.box, gamesWhere(profile, own), BOX_PAGE + 1, ask.from);
   const more = rows.length > BOX_PAGE;
   return { box, ...fitting(rows.slice(0, BOX_PAGE).map(row => shelfCard(row, { place: true })).filter(Boolean), more, ask.from, BOX_BYTES) };
 }
@@ -281,4 +282,4 @@ function clear() {
   kept.clear();
 }
 
-module.exports = { OPENS, opensOf, cleanAsk, look, boxOf, copiesIn, peek, pending, take, answer, clear };
+module.exports = { OPENS, opensOf, cleanAsk, look, boxOf, copiesIn, gamesWhere, peek, pending, take, answer, clear };

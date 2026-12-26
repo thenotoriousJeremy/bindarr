@@ -42,6 +42,8 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   // link all open it; the list's clicks and the close button only change the URL.
   const deckParam = useTabParam('deckbuilder');
   const openDeck = (id) => setTabParam('deckbuilder', id);
+  const addressed = useRef(deckParam);
+  addressed.current = deckParam;
   const [gone, setGone] = useState(null); // the address names a deck that is not there
 
   const [find, setFind] = useState({ term: '', status: 'all', sort: 'created_desc' });
@@ -146,11 +148,14 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   const loadDeckDetails = async (deckId) => {
     try {
       const [{ data }, locations] = await Promise.all([fetchJson(`/api/decks/${deckId}`), fetchDeckLocations(deckId)]);
+      // Another deck was opened meanwhile: a late answer must not take its place.
+      if (String(deckId) !== addressed.current) return true;
       setDeckCardLocations(Object.fromEntries((locations || []).map(({ card_id, locations: cardLocations }) => [card_id, cardLocations])));
       setActiveDeck(data);
       return true;
     } catch (err) {
       if (err.status === 404) return null;
+      if (String(deckId) !== addressed.current) return true;
       showToast(failureText(t, err, 'deck.errLoadDetails'), { error: true });
       return false;
     }

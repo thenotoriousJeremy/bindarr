@@ -6,12 +6,16 @@ import { fullBackup, restoreBackup } from '../../utils/fullBackup';
 import { goToTab } from '../../utils/router';
 import { preconGames } from '../../utils/games';
 import { saveFile } from '../../utils/saveFile';
+import { isDemo, isDeviceMode } from '../../apiBase';
+import { backupSavedAt, noteBackupSaved } from '../../utils/backupNote';
+import DeviceBackupNote from '../../device/DeviceBackupNote';
 
 // Backups, and the collection as a file for another app or a spreadsheet.
 export default function BackupSection({ showToast, onDataChanged }) {
   const { t } = useT();
   const dataChanged = () => { if (onDataChanged) onDataChanged(); };
 
+  const [savedAt, setSavedAt] = useState(backupSavedAt);
   const handleFullBackup = async () => {
     try {
       // eslint-disable-next-line no-restricted-syntax -- a file to save, not JSON to read
@@ -20,7 +24,8 @@ export default function BackupSection({ showToast, onDataChanged }) {
         showToast(t('settings.errExport'), { error: true });
         return;
       }
-      await saveFile(await response.blob(), `bindarr_backup_${new Date().toISOString().slice(0, 10)}.json`);
+      const saved = await saveFile(await response.blob(), `bindarr_backup_${new Date().toISOString().slice(0, 10)}.json`);
+      if (saved !== false) { noteBackupSaved(); setSavedAt(backupSavedAt()); }
     } catch (err) {
       console.error(err);
       showToast(t('settings.errExport'), { error: true });
@@ -81,6 +86,7 @@ export default function BackupSection({ showToast, onDataChanged }) {
         <div style={{ background: 'var(--surface-1)', border: '1px solid var(--border-glass)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
           {t('settings.backupHint')} {t('settings.fullBackupHint')}
         </div>
+        {isDeviceMode() && !isDemo() && <DeviceBackupNote savedAt={savedAt} />}
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
           <button

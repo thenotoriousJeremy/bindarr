@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { windowRange, trackCount, measureStride, rowOffset } from './windowing.js';
-import { restOffsets, mergePages, loadCollectionPages } from './collectionPages.js';
+import { restOffsets, mergePages, loadCollectionPages, loadGameFirst } from './collectionPages.js';
 
 test('windowRange mounts the rows in view plus overscan, padding the rest', () => {
   // 1000 items, 4 columns = 250 rows of 300px; viewport 900px tall, scrolled 30 rows in.
@@ -99,5 +99,37 @@ test('loadCollectionPages: first page early, then the rest together, in order', 
   const small = await loadCollectionPages('/api/collection', { fetchImpl, firstSize: 5, push: (r) => pushed.push(r.length) });
   assert.equal(small.length, 4);
   assert.equal(requested.length, 1);
+  assert.deepEqual(pushed, []);
+});
+
+test('loadGameFirst: the game on screen is shown before every game is read', async () => {
+  const all = [{ entry_id: 3, game: 'mtg' }, { entry_id: 2, game: 'pokemon' }, { entry_id: 1, game: 'mtg' }];
+  let kept = true; // whether a game's own list can be read
+  const requested = [];
+  const fetchImpl = async (url) => {
+    requested.push(url);
+    const game = new URL(url, 'http://x').searchParams.get('game');
+    if (game && !kept) throw new TypeError('offline');
+    const rows = all.filter(r => !game || r.game === game);
+    return { ok: true, status: 200, headers: { get: () => String(rows.length) }, json: async () => rows };
+  };
+  const pushed = [];
+  const load = (game, push = (r) => pushed.push(r.map(x => x.entry_id))) => loadGameFirst('/api/collection?fields=grid', game, { fetchImpl, push });
+
+  assert.equal((await load('mtg')).length, 3, 'the answer is still the whole list');
+  assert.deepEqual(pushed, [[3, 1]]);
+  assert.deepEqual(requested.map(url => url.includes('game=mtg')), [true, false]);
+
+  // All games, or cards on screen already: one read.
+  for (const run of [() => load(''), () => load('mtg', null)]) {
+    requested.length = 0;
+    await run();
+    assert.equal(requested.length, 1);
+  }
+
+  // Without a connection, where only the whole list was kept.
+  kept = false;
+  pushed.length = 0;
+  assert.equal((await load('mtg')).length, 3);
   assert.deepEqual(pushed, []);
 });

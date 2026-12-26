@@ -76,6 +76,22 @@ module.exports = {
     )
   `,
 
+  // A card planned into a pocket of a binder arranged by hand, before there is a copy
+  // (utils/plannedPockets.js). Keyed by page like binder artwork, so a page that moves
+  // takes its plans along. `pocket` counts from 1.
+  planned_pockets: `
+    CREATE TABLE IF NOT EXISTS planned_pockets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      compartment_id INTEGER NOT NULL REFERENCES compartments(id) ON DELETE CASCADE,
+      pocket INTEGER NOT NULL,
+      card_id TEXT NOT NULL REFERENCES card_cache(id),
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(compartment_id, pocket)
+    )
+  `,
+  idx_planned_pockets_user: `CREATE INDEX IF NOT EXISTS idx_planned_pockets_user ON planned_pockets(user_id)`,
+
   // Who typed in each custom card (customApi.js), which is who may change it.
   // The card itself is its card_cache row.
   custom_cards: `
@@ -366,6 +382,7 @@ module.exports = {
     )
   `,
   idx_sealed_units_purchase: `CREATE INDEX IF NOT EXISTS idx_sealed_units_purchase ON sealed_units(purchase_id)`,
+  idx_sealed_purchases_source_unit: `CREATE INDEX IF NOT EXISTS idx_sealed_purchases_source_unit ON sealed_purchases(source_unit_id)`,
 
   // A reusable "recipe" for what a product actually contains (TCGCSV publishes no
   // contents data, so this is typed in once by the user and matched to every

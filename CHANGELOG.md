@@ -7,13 +7,32 @@ release also carries fuller notes on its
 ## [Unreleased]
 
 ### Added
+- **A sale, gift or trade keeps a record of each card that left**: its notes, tags and the sealed product it was opened from, also after the trash is emptied. Nothing shows it yet; it's in your account backup.
+- **Not wishlisted** in an open set shows the cards you neither have nor have on a wishlist. With **Any version counts**, another number of the same card counts too. Thanks [@ragingivy](https://github.com/ragingivy) ([#256](https://github.com/thenotoriousJeremy/bindarr/pull/256)).
+- **Open a box in the scanner.** Enter what it cost, or pick a sealed one you have, and scan. The price is split over the cards, more for the dearer ones ([#255](https://github.com/thenotoriousJeremy/bindarr/issues/255)).
+- **Plan cards into the empty pockets of a binder arranged by hand.** Press a pocket and pick a card from your wishlists; it shows greyed out, and the binder shows what the cards still to buy would cost. Filing keeps the pocket free and puts your copy there when you put it away in that binder ([#257](https://github.com/thenotoriousJeremy/bindarr/issues/257)).
+- **Scanning custom cards.** An admin can build a catalog of your custom cards under **Admin → Scan catalogs**, and the camera scanner then knows them by their pictures. It's built from what's on your server, so nothing is downloaded. Thanks [@mooonbooot](https://github.com/mooonbooot) ([#241](https://github.com/thenotoriousJeremy/bindarr/issues/241)).
 - **A timer for Auto-add** in the scanner, off until you set it under **Camera**. Once a card lies still, it counts down up to 5 seconds, set in quarter-second steps, with a rising tone, then clicks and scans the card. Take the card away to cancel.
 - **An open set has the filters of the Cards page**: words, rarity, type, cost, price and the search syntax. **Gray out missing** can be turned off to see every card in color.
 
 ### Changed
+- **Cards scanned out of an opened product share its price by value**, no longer evenly. A price paid you typed stays, and cards you sold keep their share.
+- A catalog build reads a card's added picture (one uploaded on your server) before the card database's, the same one the app shows.
 - **Every message can be closed**, not only the ones that say something went wrong. Thanks [@nunezruj88](https://github.com/nunezruj88) ([#245](https://github.com/thenotoriousJeremy/bindarr/pull/245)).
 
 ### Fixed
+- **Changes could be lost after the server got stuck.** A save that met another at the wrong moment could block every later one, and those were gone after a restart.
+- **Saving works on a server opened over plain http**, not only over https or on the same computer.
+- **A full backup brings back more**: binder artwork, and the copies of decks you have taken out. Restoring is much faster.
+- **An export and import keep empty pockets and page breaks.**
+- **Pasting a list into a deck adds to it**, and only takes cards whose name matches exactly. Adding a deck to your collection can be undone.
+- **Undo after moving a stack** puts every copy back.
+- **Back asks before it drops what you typed** in more forms.
+- **A friend's server can't agree to a trade for you**, and a shared box shows only the games you share.
+- **Home, Cards and Sets open faster** on a large collection.
+- **A deck takes cards from its own deck box first** ([#259](https://github.com/thenotoriousJeremy/bindarr/issues/259)). Two decks sharing cards, such as two precons, sent you to the newer deck's box. A box is a deck's own when its name holds the deck's name; other decks' boxes are now the last place looked.
+- **"Quantity, high → low" sorts your cards by how many copies you have**, on a shared collection too. It didn't change the order before. Thanks [@richsoni](https://github.com/richsoni) ([#254](https://github.com/thenotoriousJeremy/bindarr/pull/254)).
+- **A binder's fixed pockets and filing rules offer Pokémon sets in every language**, not only the English ones. Thanks [@ragingivy](https://github.com/ragingivy) ([#258](https://github.com/thenotoriousJeremy/bindarr/pull/258)).
 - **Pokémon cards you don't own have their rarity and type**, also the Japanese ones and the ones only TCGplayer lists. Many had only a name and a number until you added them, so filters missed them. TCGplayer doesn't give the type of its Japanese cards.
 - **A card whose rarity isn't known no longer turns into a Common** when you add it. **None** means no rarity is printed on the card.
 

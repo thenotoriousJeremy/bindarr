@@ -21,7 +21,7 @@
 // back to the worker, frame included, so the outline never just stops.
 import { isNative, getServerUrl, isDeviceMode } from '../apiBase';
 import { modelUrl } from './detectorModel.js';
-import { nativeDetectorAvailable, loadNativeDetector, detectNative } from './nativeDetector.js';
+import { nativeDetectorAvailable, loadNativeDetector, detectNative, releaseNativeDetectorLater } from './nativeDetector.js';
 
 // Matches cornelius's 384x384 input, so the preview frame is fed at the model's
 // native resolution instead of being upscaled inside the worker.
@@ -191,6 +191,7 @@ export function stopDetect() {
   pending = false;
   dead = false;
   nativeOff = false;
+  releaseNativeDetectorLater();
 }
 
 // Exponential smoothing of the quad between detections.

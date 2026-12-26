@@ -11,6 +11,7 @@ import { useFx } from '../../utils/useFx';
 import { cardLocationLabel, itemCollator, itemKey, itemLabel, matchesItemFilters } from '../../utils/transferView';
 import CardImage from '../CardImage';
 import MixedBar from '../MixedBar';
+import QuantityInput from '../QuantityInput';
 import TransferField from './TransferField';
 import VirtualRows from './VirtualRows';
 import { TradeLine } from './parts';
@@ -244,15 +245,8 @@ export default function ItemPicker({
                   {copies > 1 && checked && (
                     <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
                       {t('card.quantity')}
-                      <input
-                        type="number"
-                        className="input-control"
-                        min="1"
-                        max={copies}
-                        value={selected[key].quantity}
-                        onChange={event => onQuantity(item, event.target.value)}
-                        style={{ width: '4.5rem', padding: '0.45rem 0.55rem' }}
-                      />
+                      <QuantityInput max={copies} value={selected[key].quantity} onChange={quantity => onQuantity(item, quantity)}
+                        style={{ width: '4.5rem', padding: '0.45rem 0.55rem' }} />
                     </label>
                   )}
                   {onToggleSealedTrade && item.type === 'sealed' && (

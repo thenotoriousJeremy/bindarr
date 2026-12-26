@@ -24,6 +24,7 @@
 // alone.
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { performance } = require('perf_hooks');
 const db = require('./db');
 const cardSets = require('./cardSets');
@@ -32,6 +33,7 @@ const cvScan = require('./cvScan');
 const pokemonProvider = require('./utils/pokemonProvider');
 const metrics = require('./utils/metrics');
 const games = require('./utils/games');
+const cardArt = require('./cardArt');
 // Where the models and catalogs live (CV_MODEL_DIR), and which embedding space a
 // catalog's vectors are in: both defined once, in modelAssets.
 const { MODEL_DIR, MODEL_ID } = require('./utils/modelAssets');
@@ -149,7 +151,9 @@ const UNIVERSE_TTL_MS = 30 * 60 * 1000;
 const universeCache = new Map();   // `${game}|${lang}` -> { at, sets }
 async function setUniverse(game, lang) {
   const key = `${game}|${lang}`;
-  const hit = universeCache.get(key);
+  // Custom sets are not remembered (cardSets.listAllSets): a deleted one would
+  // count as a new set nothing was built for.
+  const hit = games.scansLocally(game) ? null : universeCache.get(key);
   if (hit && Date.now() - hit.at < UNIVERSE_TTL_MS) return hit.sets;
   const sets = (await cardSets.listAllSets(game, lang)).map(s => String(s).toLowerCase()).filter(Boolean);
   if (sets.length) universeCache.set(key, { at: Date.now(), sets });
@@ -182,6 +186,13 @@ async function setUniverse(game, lang) {
 // list is the provider's, card_cache is too, and a prefixed id ("lorcana-1",
 // "riftbound-ogn") meets its bare code. A correlated query here once re-scanned
 // card_cache per set and took 28 s on the single connection (#49).
+// The language half of a card_cache filter. A locally scanned game (custom cards)
+// has one catalog, under English, of every card whatever language it was typed in:
+// there is no other card for a scan to fall back to.
+const inLanguage = (game, lang) => (games.scansLocally(game)
+  ? { sql: '', params: [] }
+  : { sql: ' AND language = ?', params: [lang] });
+
 async function setsBehind(game, lang = 'English', { scope = null } = {}) {
   const universe = await setUniverse(game, lang);
   if (!universe.length) return null;
@@ -196,8 +207,9 @@ async function setsBehind(game, lang = 'English', { scope = null } = {}) {
   // Scoped to the language, or a Spanish catalog would be measured against the
   // ENGLISH cache and report whatever English happens to be missing.
   const cached = new Set();
+  const only = inLanguage(game, lang);
   for (const r of await db.all(
-    `SELECT DISTINCT LOWER(set_id) sid FROM card_cache WHERE game = ? AND language = ?`, [game, lang]
+    `SELECT DISTINCT LOWER(set_id) sid FROM card_cache WHERE game = ?${only.sql}`, [game, ...only.params]
   )) {
     if (!r.sid) continue;
     cached.add(r.sid);
@@ -231,15 +243,22 @@ async function newSetCount(game, lang = 'English', { scope = null } = {}) {
 async function list() {
   const out = [];
   for (const game of GAMES) {
+    // One row for a locally scanned game, whatever its cards' languages (inLanguage).
+    const local = games.scansLocally(game);
     const langs = await db.all(
-      `SELECT language, COUNT(*) cached,
+      `SELECT ${local ? "'English'" : 'language'} AS language, COUNT(*) cached,
               SUM(CASE WHEN image_url IS NOT NULL AND image_url != '' THEN 1 ELSE 0 END) withArt
-         FROM card_cache WHERE game = ? GROUP BY language`,
+         FROM card_cache WHERE game = ?${local ? ' HAVING COUNT(*) > 0' : ' GROUP BY language'}`,
       [game]
     );
     // Always offer English even with an empty cache — that is exactly the state a
     // fresh install is in, and it is the case the build button exists for.
     if (!langs.some(l => l.language === 'English')) langs.unshift({ language: 'English', cached: 0, withArt: 0 });
+    // Cards whose only picture is art added here (every custom card, most often).
+    for (const [lang, n] of await addedArtCounts(game)) {
+      const l = langs.find(x => (x.language || 'English') === (local ? 'English' : lang));
+      if (l) l.withArt += n;
+    }
     const claimed = await db.get(`SELECT SUM(total) t FROM sets WHERE game = ?`, [game]);
     for (const l of langs) {
       const lang = l.language || 'English';
@@ -248,7 +267,7 @@ async function list() {
         const meta = readMeta(game, lang);
         if (meta) {
           built = {
-            rows: meta.ids.length,
+            rows: cardRowCount(game, meta.ids),
             builtAt: meta.builtAt,
             bytes: fs.statSync(binPath(game, lang)).size,
             // The sets a scoped catalog covers, or null for the whole game: what
@@ -358,17 +377,32 @@ async function listLanguages(game = 'pokemon') {
 //
 // Keyed by lowercased set_id, which is what the scan filter matches on.
 async function setCounts(game, lang = 'English') {
-  const rows = await db.all(
-    `SELECT id, LOWER(set_id) sid FROM card_cache
-      WHERE game = ? AND language = ? AND set_id IS NOT NULL AND set_id != ''
-        AND image_url IS NOT NULL AND image_url != ''`,
-    [game, lang]
-  );
+  if (games.scansLocally(game)) lang = 'English';   // its one catalog (inLanguage)
+  const added = addedArt();
+  const only = inLanguage(game, lang);
+  const rows = (await db.all(
+    `SELECT id, LOWER(set_id) sid, CASE WHEN image_url IS NOT NULL AND image_url != '' THEN 1 ELSE 0 END art
+       FROM card_cache
+      WHERE game = ?${only.sql} AND set_id IS NOT NULL AND set_id != ''`,
+    [game, ...only.params]
+  )).filter(r => r.art || added.has(r.id));
   let embedded = null;
   try {
     const meta = readMeta(game, lang);
     if (meta) embedded = new Set(meta.ids);
   } catch { embedded = null; }
+  // A catalog downloaded from Bindarr's release answers too, English for a
+  // language without its own. It holds whole sets, of which card_cache only has
+  // the cards looked up here, so its counts cannot say which sets it covers.
+  const downloaded = cvScan.hasBindarr(game, lang) ? lang : (!embedded && cvScan.hasBindarr(game, 'English') ? 'English' : null);
+  if (downloaded) {
+    try {
+      const ids = require('./catalogReleases').ids(game, downloaded);
+      if (ids) embedded = new Set([...(embedded || []), ...ids]);
+    } catch (e) {
+      console.warn(`setCounts: the downloaded ${game} catalog could not be read: ${e.message}`);
+    }
+  }
 
   const sets = {};
   for (const r of rows) {
@@ -388,8 +422,8 @@ async function setCounts(game, lang = 'English') {
     // Whether `embedded` means anything. A published .npz catalog is keyed by
     // provider ids rather than card_cache ids, so it cannot be counted per set —
     // say so instead of reporting zeros that read as "nothing is built".
-    local: !!embedded,
-    published: !embedded && cvScan.isBuilt(game, lang),
+    local: !!embedded && !downloaded,
+    published: !embedded && !downloaded && cvScan.isBuilt(game, lang),
   };
 }
 
@@ -464,6 +498,8 @@ async function cachePhase(job) {
   const outcome = newOutcome();
   job.phase = 'cache';
   job.done = 0;
+  // Custom cards are all here already: there is nothing upstream to fetch.
+  if (games.scansLocally(job.game)) return outcome;
 
   // A whole-game English Magic build: one bulk file instead of ~950 searches.
   if (job.game === 'mtg' && !scoped && languages.isEnglish(job.lang) && process.env.CATALOG_SCRYFALL_BULK !== '0') {
@@ -622,6 +658,74 @@ function artKey(url) {
   return m ? m[1] : u;
 }
 
+// Art added on this install (cardArt: an upload, or art bundled in shared/), which
+// is the picture the app shows before image_url (CardImage) and so the one a
+// photo of the card should be compared with. Custom cards usually have nothing
+// else. The id list is cardArt's own cache, so this is no file probe per card.
+const addedArt = () => new Set(cardArt.listIds());
+const ADDED_ART = 'card-art:';
+
+// How many cards per language have added art and no image_url: list()'s
+// `withArt` counts image_url in SQL and would leave them out.
+async function addedArtCounts(game) {
+  const added = addedArt();
+  const counts = new Map();
+  if (!added.size) return counts;
+  for (const r of await db.all(
+    `SELECT id, language FROM card_cache WHERE game = ? AND (image_url IS NULL OR image_url = '')`, [game]
+  )) {
+    if (added.has(r.id)) counts.set(r.language || 'English', (counts.get(r.language || 'English') || 0) + 1);
+  }
+  return counts;
+}
+
+// What a card's front is embedded from: { url, src }, or null when it has no
+// picture. `url` is what the embedder loads; `src` is what the catalog records,
+// so the next build can tell whether the picture changed (artKey). Added art is
+// recorded with its file's time and size, so a replaced picture is embedded
+// again; a data: url (a picture stored in the row) by its hash rather than the
+// whole picture in the catalog's meta file.
+function artSource(row, added) {
+  const local = games.scansLocally(row.game);
+  if (added.has(row.id)) {
+    const file = cardArt.resolve(row.id);
+    if (file) {
+      try {
+        const st = fs.statSync(file);
+        // Bundled art has a new time in every checkout, so only its size counts.
+        const time = path.dirname(file) === cardArt.BUNDLED_DIR ? '' : `${Math.round(st.mtimeMs)}-`;
+        return { url: ADDED_ART + row.id, src: `${ADDED_ART}${row.id}?${time}${st.size}` };
+      } catch { /* removed since it was listed: use image_url */ }
+    }
+  }
+  if (!row.image_url) return null;
+  const url = embedUrl(row);
+  if (url.startsWith('data:')) return { url, src: `data:sha256:${crypto.createHash('sha256').update(url).digest('hex')}` };
+  // A custom card's build downloads nothing, whatever its row names: somebody
+  // typed it in, and the server must not fetch an address for them.
+  return local ? null : { url, src: url };
+}
+
+// A catalog's rows as the panel counts them: a custom card's cut-out is not a
+// second card.
+const cardRowCount = (game, ids) => (games.scansLocally(game) ? ids.filter(id => !id.endsWith('_back')).length : ids.length);
+
+// Loads what artSource named: added art and data: urls from here, anything else
+// downloaded.
+async function loadImage(url) {
+  if (url.startsWith(ADDED_ART)) {
+    const file = cardArt.resolve(url.slice(ADDED_ART.length));
+    if (!file) throw new Error('card art removed');
+    return fs.promises.readFile(file);
+  }
+  if (url.startsWith('data:')) {
+    const m = /^data:image\/[\w.+-]+;base64,(.+)$/s.exec(url);
+    if (!m) throw new Error('unreadable data url');
+    return Buffer.from(m[1], 'base64');
+  }
+  return fetchImage(url);
+}
+
 const imageProvider = (url) => {
   let host;
   try { host = new URL(url).hostname.toLowerCase(); } catch { return 'unknown'; }
@@ -693,8 +797,10 @@ async function fetchImage(url) {
 async function defaultEmbedder() {
   const pool = await require('./embedPool').createEmbedder(path.join(MODEL_DIR, 'milo.onnx'));
   return {
-    fetch: fetchImage,
+    fetch: loadImage,
     embed: (buf) => pool.embed(buf),
+    // The card inside an uploaded photo of it, or null (cvScan.cardInPicture).
+    card: (buf) => cvScan.cardInPicture(buf).catch(() => null),
     close: () => pool.close(),
     size: pool.size,
     workers: pool.workers,
@@ -729,26 +835,36 @@ async function embedPhase(job) {
     const bare = games.bareSetId(s);
     return [bare, `${job.game}-${bare}`];
   }) : [];
-  const rows = await db.all(
-    `SELECT id, image_url, image_url_back FROM card_cache
-      WHERE game = ? AND language = ? AND image_url IS NOT NULL AND image_url != ''
-        ${scoped ? `AND LOWER(set_id) IN (${setFilter.map(() => '?').join(',')})` : ''}
+  // Every card of the game, not only those with an image_url: a card whose only
+  // picture is added art (artSource) is embedded too.
+  const local = games.scansLocally(job.game);
+  const only = inLanguage(job.game, job.lang);
+  const added = addedArt();
+  const cardsWithArt = async (sets) => (await db.all(
+    `SELECT id, game, image_url, image_url_back FROM card_cache
+      WHERE game = ?${only.sql}
+        ${sets.length ? `AND LOWER(set_id) IN (${sets.map(() => '?').join(',')})` : ''}
       ORDER BY id`,
-    scoped ? [job.game, job.lang, ...setFilter.map(s => String(s).toLowerCase())] : [job.game, job.lang]
-  );
+    [job.game, ...only.params, ...sets.map(s => String(s).toLowerCase())]
+  )).map(row => ({ ...row, art: artSource(row, added) })).filter(row => row.art);
+  const rows = await cardsWithArt(setFilter);
   // One task per face to embed. A double-faced Magic card's back is its own row,
   // `{id}_back`, the shape the published catalog uses and cvScan already folds
   // back onto the card: only the front was embedded here, so a back photographed
   // with a locally built catalog matched nothing.
   const tasks = [];
   for (const row of rows) {
-    tasks.push({ id: row.id, url: embedUrl(row) });
-    if (row.image_url_back) tasks.push({ id: `${row.id}_back`, url: embedUrl({ ...row, image_url: row.image_url_back }) });
+    tasks.push({ id: row.id, ...row.art });
+    if (row.image_url_back) {
+      const back = embedUrl({ ...row, image_url: row.image_url_back });
+      tasks.push({ id: `${row.id}_back`, url: back, src: back });
+    }
   }
   job.phase = 'embed';
   job.total = tasks.length;
   job.done = 0;
-  if (!tasks.length) return { built: 0, reused: 0, failed: 0, wrote: false };
+  // A local game goes on with nothing to embed: cards may have left its catalog.
+  if (!tasks.length && !local) return { built: 0, reused: 0, failed: 0, wrote: false };
 
   // Resume: keep every embedding whose source image has not changed. Compared by
   // artKey of the url that was EMBEDDED, not the one card_cache holds: raising the
@@ -760,8 +876,11 @@ async function embedPhase(job) {
   let built = 0, reused = 0, failed = 0;
   const queue = [];
   for (const task of tasks) {
-    if (prev && prev.vecs.has(task.id) && artKey(prev.srcs.get(task.id)) === artKey(task.url)) {
-      ids.push(task.id); vecs.push(prev.vecs.get(task.id)); srcs[task.id] = task.url;
+    if (prev && prev.vecs.has(task.id) && artKey(prev.srcs.get(task.id)) === artKey(task.src)) {
+      ids.push(task.id); vecs.push(prev.vecs.get(task.id)); srcs[task.id] = task.src;
+      // A custom card's second row (below) goes with its first.
+      const cut = local && prev.vecs.get(`${task.id}_back`);
+      if (cut) { ids.push(`${task.id}_back`); vecs.push(cut); srcs[`${task.id}_back`] = task.src; }
       reused++; job.done++;
     } else {
       queue.push(task);
@@ -787,8 +906,15 @@ async function embedPhase(job) {
         const task = queue.shift();
         inflight.set(task.id, Promise.resolve()
           .then(() => embedder.fetch(task.url))
-          .then(buf => embedder.embed(buf))
-          .then(vec => ({ task, vec }), err => ({ task, err })));
+          .then(async (buf) => {
+            const vec = await embedder.embed(buf);
+            // A custom card's picture may be a photo of it on a table: the card
+            // cut out of it is a second row, under `_back`, which every reader
+            // folds onto the card (custom cards have no back faces).
+            const cut = local && embedder.card ? await embedder.card(buf) : null;
+            return { task, vec, cut: cut ? await embedder.embed(cut) : null };
+          })
+          .catch(err => ({ task, err })));
       }
     };
     pump();
@@ -799,7 +925,12 @@ async function embedPhase(job) {
       else {
         ids.push(settled.task.id);
         vecs.push(settled.vec);
-        srcs[settled.task.id] = settled.task.url;
+        srcs[settled.task.id] = settled.task.src;
+        if (settled.cut) {
+          ids.push(`${settled.task.id}_back`);
+          vecs.push(settled.cut);
+          srcs[`${settled.task.id}_back`] = settled.task.src;
+        }
         built++;
       }
       job.done++;
@@ -824,22 +955,41 @@ async function embedPhase(job) {
   //   · An unscoped build does NOT carry a card that has left card_cache: it walked
   //     every row for the language, and a vector with no card behind it can win a
   //     scan and then resolve to nothing.
+  //   · A locally scanned game never does, scoped or not: its cards are deleted and
+  //     their pictures removed by the people who made them, and card_cache is all
+  //     there is to compare with.
   // `kept` counts what a whole-game build could not refresh (stopped, failed); a
   // scoped build's other sets are simply reused.
   let kept = 0;
+  let listed = null;
+  if (!scoped) listed = new Set(rows.map(r => r.id));
+  else if (local) listed = new Set((await cardsWithArt([])).map(r => r.id));
   if (prev) {
-    const listed = scoped ? null : new Set(rows.map(r => r.id));
+    const done = new Set(ids);
     for (const { id, vec, src } of keptFromPrev(prev, ids)) {
-      if (listed && !listed.has(String(id).replace(/_back$/, ''))) continue;
+      const card = String(id).replace(/_back$/, '');
+      if (listed && !listed.has(card)) continue;
+      // A custom card embedded this run has all its rows already: an old cut-out
+      // is of the old picture.
+      if (local && id !== card && done.has(card)) continue;
       ids.push(id); vecs.push(vec);
       if (src) srcs[id] = src;
+      if (local && id !== card) continue;   // one card, counted once
       if (scoped) reused++; else kept++;
     }
   }
 
   // A cancelled build still writes what it has (and what it kept): the catalog is
   // valid and resuming later reuses all of it.
-  if (!vecs.length) return { built, reused, failed, kept, wrote: false };
+  if (!vecs.length) {
+    // No custom card with a picture is left: the old catalog must stop answering.
+    if (local && prev && !listed.size) {
+      fs.rmSync(binPath(job.game, job.lang), { force: true });
+      fs.rmSync(metaPath(job.game, job.lang), { force: true });
+      cvScan.reload(job.game, job.lang);
+    }
+    return { built, reused, failed, kept, wrote: false };
+  }
   // What this catalog covers, for list() and the auto-update: the union of every
   // scoped build added to it, or null once it is (or was) a whole-game build.
   let scope = null;
@@ -861,14 +1011,14 @@ async function embedPhase(job) {
   fs.renameSync(binPath(job.game, job.lang) + '.tmp', binPath(job.game, job.lang));
   fs.renameSync(metaPath(job.game, job.lang) + '.tmp', metaPath(job.game, job.lang));
   cvScan.reload(job.game, job.lang);
-  return { built, reused, failed, kept, wrote: true, rows: ids.length };
+  return { built, reused, failed, kept, wrote: true, rows: cardRowCount(job.game, ids) };
 }
 
 function start(game, lang = 'English', opts = {}) {
   if (current) throw new Error('a catalog build is already running');
   if (!GAMES.includes(game)) throw new Error(`unknown game ${game}`);
   const job = {
-    game, lang: languages.toName(lang) || 'English',
+    game, lang: games.scansLocally(game) ? 'English' : languages.toName(lang) || 'English',
     // Which sets this build covers, or empty for the whole game. Lowercased once
     // here so neither phase has to think about case: cachePhase passes them to the
     // provider and embedPhase matches them against LOWER(set_id).
@@ -954,15 +1104,24 @@ function autoUpdates(catalogs) {
 async function setSignatures(game, lang) {
   const meta = readMeta(game, lang);
   const inCatalog = new Set((meta ? meta.ids : []).map(id => String(id).replace(/_back$/, '')));
+  const local = games.scansLocally(game);
+  const only = inLanguage(game, lang);
   const per = new Map();   // bare set id -> { cached, art, embedded, claimed }
+  const added = addedArt();
   for (const r of await db.all(
-    `SELECT id, LOWER(set_id) sid, CASE WHEN image_url IS NOT NULL AND image_url != '' THEN 1 ELSE 0 END art
-       FROM card_cache WHERE game = ? AND language = ? AND set_id IS NOT NULL AND set_id != ''`, [game, lang]
+    `SELECT id, game, ${local ? 'image_url,' : ''} LOWER(set_id) sid, CASE WHEN image_url IS NOT NULL AND image_url != '' THEN 1 ELSE 0 END art
+       FROM card_cache WHERE game = ?${only.sql} AND set_id IS NOT NULL AND set_id != ''`, [game, ...only.params]
   )) {
     const sid = games.bareSetId(r.sid);
     const e = per.get(sid) || { cached: 0, art: 0, embedded: 0, claimed: null };
     e.cached++;
-    if (r.art) { e.art++; if (inCatalog.has(r.id)) e.embedded++; }
+    // A custom card's picture is replaced by hand, and nothing else about its
+    // set changes: it counts as embedded only if the catalog has this picture.
+    const src = local ? artSource(r, added)?.src : null;
+    if (local ? src : r.art || added.has(r.id)) {
+      e.art++;
+      if (inCatalog.has(r.id) && (!local || meta.srcs?.[r.id] === src)) e.embedded++;
+    }
     per.set(sid, e);
   }
   if (languages.isEnglish(lang)) {

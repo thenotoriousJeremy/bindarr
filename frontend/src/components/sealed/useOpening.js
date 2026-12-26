@@ -14,7 +14,7 @@ export function useOpening({ showToast, onChanged }) {
   const [busy, setBusy] = useState(false);
 
   const scan = (purchase, unit) => {
-    setOpeningUnit({ id: unit.id, name: purchase.product_name, game: purchase.game || LEGACY_GAME });
+    setOpeningUnit({ id: unit.id, name: purchase.product_name, game: purchase.game || LEGACY_GAME, price: purchase.unit_price });
     goToTab('scan');
   };
 

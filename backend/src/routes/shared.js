@@ -7,6 +7,8 @@ const { sendFileAt } = require('../utils/sendFileAt');
 const { shareLimiter } = require('../middleware/auth');
 const { defaultList } = require('../utils/defaultWishlist');
 const { route } = require('../utils/route');
+const fxRates = require('../fxRates');
+const { convert, pickUnit, roundMoney } = require('../utils/fx');
 
 const router = express.Router();
 
@@ -72,7 +74,8 @@ router.get('/:share_token/containers/:id', route("Couldn't load this binder or b
            c.printing, c.language, c.favorite, c.is_trade, c.market_value,
            cc.name, cc.printed_name, cc.supertype, cc.subtypes, cc.types, cc.rarity,
            cc.set_id, cc.set_name, cc.number, cc.image_url, cc.orientation, cc.game, cc.cmc, cc.color_identity,
-           cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition
+           cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched,
+           cc.price_currency
     FROM collection c
     JOIN card_cache cc ON c.card_id = cc.id
     WHERE c.location_id = ? AND c.user_id = ? AND c.list_type = 'collection'
@@ -166,6 +169,9 @@ async function collectionRows(ownerId, tradeOnly, shareLocations, { tagId = null
       cc.price_reverse_holofoil,
       cc.price_1st_edition,
       cc.price_etched,
+      cc.price_currency,
+      cc.game,
+      cc.cmc,
       l.name AS location_name
     FROM collection c
     JOIN card_cache cc ON c.card_id = cc.id
@@ -256,6 +262,12 @@ router.get('/:share_token', route("Couldn't load the shared collection", async (
   // Different cards: a row is one copy, and three alike are one card.
   const uniqueCards = new Set(formatted.map(row => row.card_id)).size;
   let totalValue = 0;
+  // One currency for the total, the one the dashboard would report in: USD, or with no
+  // exchange rates the only one there is. Prices quoted in two cannot be added without.
+  const currencyOf = (row) => row.price_currency || 'USD';
+  const currencies = new Set(formatted.filter(row => row.price_trend > 0).map(currencyOf));
+  const fx = await fxRates.latestRates();
+  const unit = pickUnit(currencies, 'USD', fx);
 
   const typeCounts = {};
   const rarityCounts = {};
@@ -263,7 +275,7 @@ router.get('/:share_token', route("Couldn't load the shared collection", async (
 
   formatted.forEach(row => {
     const qty = row.quantity || 1;
-    const price = row.price_trend || 0;
+    const price = (unit && convert(row.price_trend || 0, currencyOf(row), unit, fx)) || 0;
 
     totalCards += qty;
     totalValue += qty * price;
@@ -294,7 +306,8 @@ router.get('/:share_token', route("Couldn't load the shared collection", async (
       summary: {
         totalCards,
         uniqueCards,
-        totalValue: parseFloat(totalValue.toFixed(2))
+        totalValue: unit ? roundMoney(totalValue, unit) : null,
+        currency: unit
       },
       types: Object.keys(typeCounts).map(name => ({ name, value: typeCounts[name] })),
       rarities: Object.keys(rarityCounts).map(name => ({ name, value: rarityCounts[name] })),
@@ -303,7 +316,7 @@ router.get('/:share_token', route("Couldn't load the shared collection", async (
         name: setCounts[id].name,
         game: setCounts[id].game,
         count: setCounts[id].count,
-        value: parseFloat(setCounts[id].value.toFixed(2))
+        value: unit ? roundMoney(setCounts[id].value, unit) : 0
       })).sort((a, b) => b.value - a.value).slice(0, 8)
     }
   };

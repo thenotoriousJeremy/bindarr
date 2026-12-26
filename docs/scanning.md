@@ -18,6 +18,7 @@ A catalog has the fingerprint of every card in a game. You can use either kind, 
 
 - **Bindarr's catalogs**, in the same place. There's one download per game: about 33 MB for Magic, 8 MB for Pokémon, less for the others. New cards are added every week, and Bindarr checks for them once a day. They're built by this repository's CI and published as the [`scan-catalogs` release](https://github.com/thenotoriousJeremy/bindarr/releases/tag/scan-catalogs). The Pokémon ones use TCGdex's card ids, so they only work when your Pokémon cards come from TCGdex.
 - **Build your own**, per game and language. Bindarr downloads the picture of every card, which takes hours for a whole game. You can stop and resume at any time. If a card is in both kinds, yours is used.
+- **Custom cards** only have a catalog you build. It's made from the pictures on your server (an uploaded picture first, else a picture saved with the card), so nothing is downloaded and it takes minutes. A flat scan or a photo of the card on a plain table both work. One catalog holds the cards of every language. Build it again after adding cards or pictures. A phone without a server can't scan them.
 
 ## Scanning cards
 

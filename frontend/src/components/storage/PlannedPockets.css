@@ -1,0 +1,129 @@
+/* Planned pockets: the greyed card in a pocket, the empty pocket that takes a plan, and
+   the two dialogs. */
+.pocket-plan {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pocket-plan svg {
+  position: absolute;
+  bottom: 0.4rem;
+}
+
+.binder-pocket .pocket-planned img {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.plan-covered {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 23;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border-glass-hover);
+  border-radius: 50%;
+  background: var(--bg-secondary);
+  color: var(--text-strong);
+  cursor: pointer;
+}
+
+.page-dialog.plan-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: min(440px, 100%);
+  max-height: 100%;
+}
+
+.plan-picker h3,
+.plan-sheet h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.plan-choices {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.plan-choice {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.4rem 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--text-strong);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plan-choice:hover,
+.plan-choice:focus-visible {
+  background: var(--surface-2);
+}
+
+.plan-choice img {
+  width: 48px;
+  flex: none;
+  border-radius: 4px;
+}
+
+.plan-choice > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.plan-choice > span > span,
+.plan-note {
+  color: var(--text-secondary);
+}
+
+.plan-note {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.page-dialog.plan-sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  max-height: 100%;
+  overflow-y: auto;
+  text-align: center;
+}
+
+.plan-sheet > img {
+  width: min(200px, 100%);
+  border-radius: 8px;
+}
+
+.plan-sheet .page-dialog-buttons {
+  flex-wrap: wrap;
+  justify-content: center;
+}

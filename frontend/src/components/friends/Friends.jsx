@@ -129,7 +129,10 @@ function Friends({ active = true, user, onUpdate, showToast }) {
           {apiErrorText(t, error.body, 'friends.errLoad')} <button type="button" className="btn btn-secondary" onClick={refetch}>{t('common.retry')}</button>
         </p>
       </div>
-    ) : <div className="spinner" aria-label={t('common.loading')} />;
+    )
+      // Inside the page's own box: a bare spinner would be turned into that box when the data
+      // arrives, and React doing so moves it up the screen (a layout shift).
+      : <div className="friends-page"><div className="spinner" aria-label={t('common.loading')} /></div>;
   }
   if (!data.mode || data.mode === 'off') return <div className="friends-page"><p className="friend-empty">{t('apiError.friendsOffHere')}</p></div>;
   if (!on) return <FriendsIntro data={data} user={user} withCode={!!code} onTurnOn={save} />;

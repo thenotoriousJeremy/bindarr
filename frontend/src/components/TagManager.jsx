@@ -5,6 +5,7 @@ import { trashUndo, undoToast } from '../utils/undo';
 import { failureText } from '../utils/apiError';
 import { sendJson } from '../utils/request';
 import { useT } from '../utils/i18n';
+import { copyText } from '../utils/clipboard';
 import { apiErrorText } from '../utils/apiError';
 import { TAG_COLORS } from '../utils/useTags';
 import { loadStoredUser } from '../utils/storedUser';
@@ -61,17 +62,14 @@ export default function TagManager({ tags, onCreate, onChanged, onClose, showToa
 
   const shareUrl = (tag) => `${window.location.origin}/share/${user.share_token}?list=tag&tag=${tag.id}`;
   const copy = async (tag) => {
-    try {
-      await navigator.clipboard.writeText(shareUrl(tag));
-      setCopied(tag.id);
-      setTimeout(() => setCopied(null), 1500);
-    } catch {
-      showToast(shareUrl(tag));
-    }
+    // Not copied: the link stays on screen to copy by hand.
+    if (!await copyText(shareUrl(tag))) return showToast(shareUrl(tag), { error: true });
+    setCopied(tag.id);
+    setTimeout(() => setCopied(null), 1500);
   };
 
   return (
-    <Modal onClose={onClose} label={t('tags.title')}
+    <Modal onClose={onClose} label={t('tags.title')} dirty={!!fresh.trim()}
       className="glass-panel" style={{ width: '560px', maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.9rem', background: 'var(--bg-secondary)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
         <h3 style={{ margin: 0 }}>{t('tags.title')}</h3>

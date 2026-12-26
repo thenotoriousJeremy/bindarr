@@ -7,6 +7,7 @@ import { takesGame } from '../../utils/games';
 import { useApi } from '../../utils/useApi';
 import { failureText } from '../../utils/apiError';
 import { sendJson } from '../../utils/request';
+import { historyUndo, undoToast } from '../../utils/undo';
 import { DECK_CATEGORIES, deckCategoryLabel } from './deckHelpers';
 
 // The card the overview shows the deck by; '' lets it pick one itself.
@@ -67,7 +68,7 @@ export function CollectDialog({ deck, showToast, onDone, onClose }) {
     setBusy(true);
     try {
       const { data: answer } = await sendJson(`/api/decks/${deck.id}/add-to-collection`, 'POST', { location_id: locationId ? parseInt(locationId, 10) : null });
-      showToast(t('lists.collected', { count: answer.copies }));
+      showToast(t('lists.collected', { count: answer.copies }), undoToast(historyUndo(answer), { showToast, t, onDone }));
       onDone();
     } catch (err) {
       showToast(failureText(t, err, 'lists.errCollect'), { error: true });

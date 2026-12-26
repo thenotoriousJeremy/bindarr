@@ -5,6 +5,8 @@ import { apiErrorText } from '../../utils/apiError';
 import { useT } from '../../utils/i18n';
 import { cardDetails, cardKey, cardName, tradeLine } from '../../utils/friendsView';
 import Modal from '../Modal';
+import QuantityInput from '../QuantityInput';
+import { ask } from '../../utils/ask';
 import { ShelfCards } from './Shelf';
 import { Picture } from './parts';
 import { usePicks } from './usePicks';
@@ -28,10 +30,8 @@ function Side({ title, lines, onChange, onAdd }) {
                   <div className="friend-hint">{cardDetails(t, card)}</div>
                 </div>
                 {most > 1 && (
-                  <input
-                    type="number" className="input-control" min={1} max={most} value={card.qty || 1} aria-label={t('friends.trade.howMany', { card: cardName(card) })}
-                    onChange={(e) => onChange(card, Math.min(most, Math.max(1, Math.trunc(Number(e.target.value)) || 1)))}
-                  />
+                  <QuantityInput max={most} value={card.qty || 1} aria-label={t('friends.trade.howMany', { card: cardName(card) })}
+                    onChange={(qty) => onChange(card, qty)} />
                 )}
                 <button type="button" className="btn btn-secondary btn-icon-only" onClick={() => onChange(card, 0)} aria-label={t('friends.trade.leaveOut', { card: cardName(card) })}><X size={14} /></button>
               </li>
@@ -68,6 +68,14 @@ export default function TradeDialog({ friend, want = [], give = [], insteadOf = 
     qty ? now.map(other => (cardKey(other) === cardKey(card) ? { ...other, qty } : other)) : now.filter(other => cardKey(other) !== cardKey(card))
   ));
   const count = sides.want.picks.length + sides.give.picks.length;
+  // Changed from what it opened with: cards added or left out, or other numbers.
+  const asSent = (picks) => picks.map(card => `${cardKey(card)}×${card.qty || 1}`).join();
+  const [opened] = useState(() => [asSent(sides.want.picks), asSent(sides.give.picks)].join(';'));
+  const dirty = !!note.trim() || [asSent(sides.want.picks), asSent(sides.give.picks)].join(';') !== opened;
+  // Cancel and the cross ask first, as Escape does.
+  const leave = async () => {
+    if (!dirty || await ask({ title: t('ask.discard'), yes: t('ask.discardYes'), no: t('ask.discardNo') })) onClose();
+  };
 
   const send = async (e) => {
     e.preventDefault();
@@ -83,10 +91,10 @@ export default function TradeDialog({ friend, want = [], give = [], insteadOf = 
   };
 
   return (
-    <Modal onClose={onClose} labelledBy={title} dirty={count > want.length + give.length || !!note.trim()} className="glass-panel friend-dialog">
+    <Modal onClose={onClose} labelledBy={title} dirty={dirty} className="glass-panel friend-dialog">
       <header className="friend-dialog-head">
         <h3 id={title}>{t(insteadOf ? 'friends.trade.counterTitle' : 'trades.tradeWith', { name: friend.name })}</h3>
-        <button type="button" className="btn btn-secondary btn-icon-only" onClick={onClose} aria-label={t('common.close')}><X size={16} /></button>
+        <button type="button" className="btn btn-secondary btn-icon-only" onClick={leave} aria-label={t('common.close')}><X size={16} /></button>
       </header>
       {picking ? (
         <>
@@ -120,7 +128,7 @@ export default function TradeDialog({ friend, want = [], give = [], insteadOf = 
           </div>
           <div className="friend-buttons">
             <button type="submit" className="btn btn-primary" disabled={sending || !count}>{t('friends.trade.send')}</button>
-            <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+            <button type="button" className="btn btn-secondary" onClick={leave}>{t('common.cancel')}</button>
           </div>
         </form>
       )}

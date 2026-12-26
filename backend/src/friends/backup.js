@@ -60,7 +60,7 @@ async function dump(userId, now = Date.now()) {
     })),
     posts: posts.map(({ post_id: id, at, head, cards }) => ({ id, at, ...JSON.parse(head), cards: JSON.parse(cards) })),
     trades: trades.map(t => ({
-      friend: t.public_key, id: t.trade_id, mine: t.mine, state: t.state, done: t.done, their_done: t.their_done, hidden: t.hidden,
+      friend: t.public_key, id: t.trade_id, mine: t.mine, state: t.state, done: t.done, their_done: t.their_done, said_yes: t.said_yes, hidden: t.hidden,
       at: t.at, changed_at: t.changed_at, note: t.note, answer: t.answer, give: JSON.parse(t.give), want: JSON.parse(t.want),
     })),
   };
@@ -124,9 +124,11 @@ async function restoreTrades(userId, trades, seq, now) {
     const [give, want] = [cleanSide(t.give), cleanSide(t.want)];
     if (!give.length && !want.length) continue;
     const { changes } = await db.run(
-      `INSERT OR IGNORE INTO friend_trades (user_id, link_id, trade_id, mine, state, seq, done, their_done, hidden, at, changed_at, note, answer, give, want)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [userId, links.get(t.friend), t.id, flag(t.mine), t.state, last + 1, flag(t.done), flag(t.their_done), flag(t.hidden),
+      `INSERT OR IGNORE INTO friend_trades (user_id, link_id, trade_id, mine, state, seq, done, their_done, said_yes, hidden, at, changed_at, note, answer, give, want)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [userId, links.get(t.friend), t.id, flag(t.mine), t.state, last + 1, flag(t.done), flag(t.their_done),
+        // A file from before `said_yes` says it with the state.
+        flag(t.said_yes ?? (!t.mine && t.state === 'accepted')), flag(t.hidden),
         when(t.at) || when(t.changed_at), when(t.changed_at), cleanNote(t.note) || null, cleanNote(t.answer) || null, JSON.stringify(give), JSON.stringify(want)]
     );
     if (changes) last++;

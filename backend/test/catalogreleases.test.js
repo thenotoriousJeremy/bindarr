@@ -142,6 +142,14 @@ async function main() {
   assert.deepStrictEqual(requests, ['lorcana-en.json', 'lorcana-en.g1.1.seg'], 'only the new delta is downloaded');
   got = releases.load('lorcana', 'English');
   assert.deepStrictEqual(got.ids, ['lorcana-1', 'lorcana-3', 'lorcana-4']);
+  assert.deepStrictEqual([...releases.ids('lorcana', 'English')].sort(), got.ids, 'the ids alone, deltas applied');
+
+  // The scan screen is not told the ready-made catalog is in use, and no set is
+  // left out of its filter for having no card looked up here.
+  const db = require('../src/db');
+  await db.initDb();
+  const counts = await require('../src/catalog').setCounts('lorcana', 'English');
+  assert.deepStrictEqual({ local: counts.local, published: counts.published }, { local: false, published: false });
 
   // Nothing new: one manifest request.
   requests.length = 0;

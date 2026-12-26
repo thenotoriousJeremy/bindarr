@@ -35,7 +35,7 @@ export default function LinkCards({ purchase, unit, version, onClose, onLinked, 
   const toggle = (id) => setPicked(now => (now.includes(id) ? now.filter(x => x !== id) : [...now, id]));
 
   return (
-    <Modal onClose={onClose} labelledBy="sealed-link" className="add-sheet sealed-sheet">
+    <Modal onClose={onClose} labelledBy="sealed-link" dirty={picked.length > 0} className="add-sheet sealed-sheet">
       <div className="add-sheet-head">
         <h2 id="sealed-link">{t('sealed.linkCards')}</h2>
         <button type="button" className="finder-tool" onClick={onClose} aria-label={t('common.close')}><X size={20} aria-hidden="true" /></button>

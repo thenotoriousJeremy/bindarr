@@ -38,7 +38,9 @@ To restore, copy the file back into the volume with the container stopped.
 
 ## Account backups
 
-Each user can export their own account under **Settings → Backup and export → Export full backup**: cards and where each copy is, decks, notes, sealed products, and trades and sales with people outside Bindarr. **Restore a backup** restores it on this server or another one, and replaces everything in the account. It's also how a collection moves from the phone app to a server. Trades between users of the same server aren't included, because they belong to both accounts.
+Each user can export their own account under **Settings → Backup and export → Export full backup**: cards and where each copy is, decks, notes, sealed products, and trades and sales with people outside Bindarr. **Restore a backup** restores it on this server or another one, replaces everything in the account and empties its trash. It's also how a collection moves from the phone app to a server. Trades between users of the same server aren't included, because they belong to both accounts.
+
+Binder page artwork is in the file too, up to 48 MB of pictures. On the same server, pictures over that are kept. The phone app doesn't keep artwork. The server's own database backups don't include it: copy `binder-art/` as well.
 
 If you use [Friends](friends.md), the file has them too, with your posts and your trades with them. It also has the key your friends know you by. Anyone with the file can post as you, so keep it safe.
 

@@ -32,7 +32,7 @@ export function trapTabTarget(count, index, shiftKey) {
 }
 
 // What a close request should do.
-//   source:          'backdrop' | 'escape' | 'button'
+//   source:          'backdrop' | 'escape' | 'back' | 'button'
 //   dirty:           the dialog holds unsaved edits
 //   closeOnBackdrop: false for edit dialogs that must never close on a stray click
 // Returns 'close', 'confirm' (ask before discarding) or 'ignore'.

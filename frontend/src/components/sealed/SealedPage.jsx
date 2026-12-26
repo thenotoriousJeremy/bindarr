@@ -23,6 +23,7 @@ function SealedPage({ active = true, statsTrigger, showToast, onUpdate, onPropos
   const [filters, setFilters] = useState(NO_FILTERS);
   const [showClaimed, setShowClaimed] = useState(false);
   const [form, setForm] = useState(null); // {} for a new purchase, or the one being changed
+  const [dirty, setDirty] = useState(false);
 
   // A product's page shows the units others claimed too, saying who has them.
   const url = purchasesUrl(showClaimed || id != null);
@@ -40,7 +41,7 @@ function SealedPage({ active = true, statsTrigger, showToast, onUpdate, onPropos
 
   const changed = () => { query.refetch(); onUpdate?.(); };
   const opening = useOpening({ showToast, onChanged: changed });
-  const close = () => setForm(null);
+  const close = () => { setForm(null); setDirty(false); };
 
   return (
     <div className="sealed-page">
@@ -53,8 +54,8 @@ function SealedPage({ active = true, statsTrigger, showToast, onUpdate, onPropos
           opening={opening} onAdd={() => setForm({})} onOpen={(p) => setTabParam('sealed', p.id)} onChanged={changed} showToast={showToast} />
       )}
       {form && (
-        <Modal onClose={close} label={t(form.id ? 'common.edit' : 'sealed.addProduct')} closeOnBackdrop={false} className="add-sheet sealed-sheet">
-          <SealedPurchaseForm initial={form.id ? form : undefined} showToast={showToast} onCancel={close} onSaved={() => { close(); changed(); }} />
+        <Modal onClose={close} label={t(form.id ? 'common.edit' : 'sealed.addProduct')} dirty={dirty} closeOnBackdrop={false} className="add-sheet sealed-sheet">
+          <SealedPurchaseForm initial={form.id ? form : undefined} showToast={showToast} onDirty={setDirty} onCancel={close} onSaved={() => { close(); changed(); }} />
         </Modal>
       )}
     </div>

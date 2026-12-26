@@ -5,6 +5,7 @@ import { downloadScanData, removeScanData, productMapStatus } from '../device/ru
 import { GAMES, isGameEnabled } from '../utils/games';
 import { calendarDateText } from '../utils/transferView';
 import { useT } from '../utils/i18n';
+import { megabytes } from '../utils/byteSize';
 
 // Scan data on the phone, for device mode: download, progress, remove.
 //
@@ -14,7 +15,6 @@ import { useT } from '../utils/i18n';
 //
 // Nothing downloads until the owner presses the button: the models are AGPL-3.0
 // and Bindarr is MIT, the same reason a server fetches them by hand.
-const mb = (bytes) => `${Math.round(bytes / 1024 / 1024)} MB`;
 const label = (game) => (GAMES.find(g => g.value === game) || { label: game }).label;
 
 function DeviceScanSetup({ gate = false, children = null, showToast }) {
@@ -110,7 +110,7 @@ function DeviceScanSetup({ gate = false, children = null, showToast }) {
             ) : state.supported === false ? null : (
               <button type="button" className="btn btn-primary btn-sm" onClick={() => download(c.game)} disabled={!!busyName}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem' }}>
-                <Download size={14} /> {t('deviceScan.download', { size: mb(size) })}
+                <Download size={14} /> {t('deviceScan.download', { size: megabytes(size, 0) })}
               </button>
             )}
           </div>
@@ -121,7 +121,7 @@ function DeviceScanSetup({ gate = false, children = null, showToast }) {
         <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
           {t('deviceScan.downloading', { file: busyName, percent: percent == null ? '…' : `${percent}%` })}
           {percent != null && (
-            <div style={{ height: '4px', background: 'var(--border-glass)', borderRadius: '2px', marginTop: '0.35rem' }}>
+            <div role="progressbar" aria-label={busyName} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} style={{ height: '4px', background: 'var(--border-glass)', borderRadius: '2px', marginTop: '0.35rem' }}>
               <div style={{ width: `${percent}%`, height: '100%', background: 'var(--accent-blue)', borderRadius: '2px' }} />
             </div>
           )}

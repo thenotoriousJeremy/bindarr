@@ -233,6 +233,62 @@ async function testOldAndFinishedOnes() {
 }
 
 // Every question about trades and shared containers finds its rows by an index.
+// What a friend's server sends is only its word (friends/trades.js). Ann reads it here as
+// it would arrive from Cat.
+async function testWhatTheirServerSays() {
+  const link = () => alpha.db.get(`SELECT * FROM friend_links WHERE user_id = ? AND name = 'Cat'`, [ann.id]);
+  const said = async (...items) => alpha.messages.applyItems(await alpha.profile.profileOf(ann.id), await link(), items, Date.now());
+  const rowOf = (tradeId) => alpha.db.get(`SELECT * FROM friend_trades WHERE link_id = (SELECT id FROM friend_links WHERE user_id = ? AND name = 'Cat') AND trade_id = ?`, [ann.id, tradeId]);
+  const short = (id) => rowOf(`trade-number-${id}`);
+  const stateOf = async (tradeId) => { const row = await rowOf(tradeId.length > 9 ? tradeId : `trade-number-${tradeId}`); return row && `${row.state}${row.their_done ? ' done' : ''}`; };
+  const clear = () => alpha.db.run(`DELETE FROM friend_trades WHERE user_id = ?`, [ann.id]);
+  const theirs = (id, state, more = {}) => ({ k: 'trade', id: `trade-number-${id}`, at: Date.now() - 1000, state, want: [named(bolt)], give: [named(shock)], ...more });
+  await clear();
+
+  // A request of theirs stays unanswered, whatever follows it.
+  await said(theirs('t1', 'open'));
+  await said(theirs('t1', 'open', { done: true }));
+  assert.strictEqual(await stateOf('t1'), 'open done');
+  await said(theirs('t2', 'open'));
+  await said(theirs('t2', 'cancelled'));
+  await said(theirs('t2', 'cancelled', { done: true }));
+  assert.strictEqual(await stateOf('t2'), 'cancelled done');
+  await said(theirs('t3', 'accepted', { done: true }));
+  assert.strictEqual(await stateOf('t3'), 'open done', 'first heard of as agreed: still to be answered');
+  await assert.rejects(alpha.trading.complete(member(ann), (await short('t3')).id, true), /changed/);
+
+  // An honest server sends that after this side lost its row: a yes brings it back.
+  await alpha.trading.answer(ann.id, (await short('t3')).id, true);
+  assert.strictEqual(await stateOf('t3'), 'accepted done');
+  // We said yes and took it back, and their swap crossed that on the way: it happened.
+  await said(theirs('t4', 'open'));
+  await alpha.trading.answer(ann.id, (await short('t4')).id, true);
+  await alpha.trading.cancel(ann.id, (await short('t4')).id);
+  await said(theirs('t4', 'accepted', { done: true }));
+  assert.strictEqual(await stateOf('t4'), 'accepted done');
+
+  // However many arrive agreed, they are requests, and the limit on those holds.
+  await clear();
+  await said(...Array.from({ length: 60 }, (_, i) => theirs(`many${i}`, 'accepted', { done: true })));
+  const { n, open } = await alpha.db.get(`SELECT COUNT(*) AS n, SUM(state = 'open') AS open FROM friend_trades WHERE user_id = ?`, [ann.id]);
+  assert.deepStrictEqual([n, open], [20, 20]);
+  await clear();
+
+  // Our own request: their answers, including a no after they lost their yes.
+  await offer(ann, 'Cat', { want: [named(shock)] });
+  const { trade_id: id } = await alpha.db.get(`SELECT trade_id FROM friend_trades WHERE user_id = ? AND mine = 1`, [ann.id]);
+  await said({ k: 'trade', id, at: Date.now(), state: 'accepted', answer: 'Yes' });
+  assert.strictEqual(await stateOf(id), 'accepted');
+  await said({ k: 'trade', id, at: Date.now(), state: 'declined' });
+  assert.strictEqual(await stateOf(id), 'declined');
+  await alpha.db.run(`UPDATE friend_trades SET state = 'accepted' WHERE trade_id = ? AND user_id = ?`, [id, ann.id]);
+  await said({ k: 'trade', id, at: Date.now(), state: 'accepted', done: true });
+  await said({ k: 'trade', id, at: Date.now(), state: 'declined' });
+  assert.strictEqual(await stateOf(id), 'accepted done', 'but not once they have swapped');
+  await clear();
+  await alpha.db.run(`DELETE FROM friend_trades WHERE user_id = ?`, [cat.id]);
+}
+
 async function testQueriesUseTheirIndexes() {
   const { db } = alpha;
   const seen = new Map();
@@ -281,6 +337,6 @@ async function testQueriesUseTheirIndexes() {
   await beta.people.useCode(ben.id, (await alpha.people.invite(ann.id)).code);
   await call(beta, ben.id, 'Ann');
   await net.run('friendstrades', [
-    testOnOneServer, testBetweenServers, testWordsThatCross, testWhatCannotBeOffered, testACounterOffer, testAGradedCard, testOldAndFinishedOnes, testNobodyIsBothered, testQueriesUseTheirIndexes,
+    testOnOneServer, testBetweenServers, testWordsThatCross, testWhatCannotBeOffered, testACounterOffer, testAGradedCard, testOldAndFinishedOnes, testNobodyIsBothered, testWhatTheirServerSays, testQueriesUseTheirIndexes,
   ]);
 })();

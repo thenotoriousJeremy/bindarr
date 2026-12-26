@@ -11,6 +11,10 @@
 // always used). Exact printings are handed out before any substitute, so a deck
 // listing two printings of a card gets each one before either takes the other's.
 //
+// Decks kept in boxes of their own (deckBoxes) come first and last in that order: a
+// deck takes what is in its own box before anything else, and opens another deck's
+// box only for what is nowhere else (#259).
+//
 // Everything here is a fixed number of set-based queries per deck, whatever its
 // size: the deck page, the pull list and checkout used to run up to three
 // correlated subqueries per card, each rescanning the collection.
@@ -44,6 +48,36 @@ const COPIES = `
     LEFT JOIN decks hd ON hd.id = a.deck_id AND hd.checked_out = 1
     WHERE c.user_id = ? AND c.list_type = 'collection' AND c.quantity > 0`;
 const IN_PULL_ORDER = 'ORDER BY (c.location_id IS NOT NULL) DESC, c.added_at DESC, c.id DESC';
+
+// Which deck each Deck Box belongs to: location id -> deck id. Nothing links them
+// but the name: a box is a deck's when its name holds the deck's (a precon's box is
+// named as its deck; the deck list reads it the same way, frontend inOwnBox). The
+// longest such name wins. Decks of one name (a copy, a precon imported twice) take
+// one box each, oldest with oldest; boxes left over go to the newest of them.
+async function deckBoxes(userId) {
+  // One read, however many decks (the deck list's count of reads is fixed).
+  const rows = await db.all(`
+    SELECT 0 AS is_deck, id, name FROM locations WHERE user_id = ? AND type = 'Deck Box'
+    UNION ALL SELECT 1, id, name FROM decks WHERE user_id = ?
+    ORDER BY is_deck, id
+  `, [userId, userId]);
+  const boxes = rows.filter(r => !r.is_deck);
+  const decks = rows.filter(r => r.is_deck)
+    .map(d => ({ id: d.id, name: String(d.name || '').trim().toLowerCase() }))
+    .filter(d => d.name);
+  const owners = new Map();
+  const taken = new Map();
+  for (const box of boxes) {
+    const label = String(box.name || '').toLowerCase();
+    const name = decks.reduce((best, d) => (d.name.length > best.length && label.includes(d.name) ? d.name : best), '');
+    if (!name) continue;
+    const named = decks.filter(d => d.name === name);
+    const at = taken.get(name) || 0;
+    owners.set(box.id, named[Math.min(at, named.length - 1)].id);
+    taken.set(name, at + 1);
+  }
+  return owners;
+}
 
 async function loadDeckState(deck, userId) {
   const rules = await loadRules();
@@ -79,14 +113,14 @@ async function loadDeckState(deck, userId) {
   `, [userId, deck.id, anyPrinting ? 1 : 0, game, deck.id, deck.id]);
 
   const matches = (card, copy) => rules.sameCard(card, copy, game, anyPrinting);
-  return { cards, copies, matches, anyPrinting };
+  return { cards, copies, matches, anyPrinting, boxes: await deckBoxes(userId) };
 }
 
 // Pure: which copies go to which card. `keepHeld` starts from what the deck already
 // holds (a checked-out deck keeps the copies that were pulled for it); `topUp` then
 // fills what is still short from copies nobody holds. Returns one entry per card:
 // { card, need (still missing), takes: [{ copy, take }], owned, locked, lockedBy }.
-function planDeck({ cards, copies, matches, anyPrinting, deckId, keepHeld, topUp }) {
+function planDeck({ cards, copies, matches, anyPrinting, deckId, keepHeld, topUp, boxes = new Map() }) {
   const plan = cards.map(card => ({ card, need: card.quantity, takes: [], owned: 0, locked: 0, lockedBy: new Set() }));
   const byCard = new Map(plan.map(p => [p.card.card_id, p]));
   const given = new Map();
@@ -121,16 +155,23 @@ function planDeck({ cards, copies, matches, anyPrinting, deckId, keepHeld, topUp
   }
 
   if (topUp) {
+    // This deck's own box first, the rest in pull order.
+    const own = (copy) => boxes.get(copy.location_id) === deckId;
+    const ordered = [...copies].sort((a, b) => own(b) - own(a));
+    const elsewhere = (copy) => boxes.has(copy.location_id) && !own(copy);
     const fill = (accept) => {
       for (const p of plan) {
-        for (const copy of copies) {
+        for (const copy of ordered) {
           if (p.need <= 0) break;
           if (usable(copy) && left(copy) > 0 && accept(p, copy)) give(p, copy, Math.min(left(copy), p.need));
         }
       }
     };
-    fill((p, copy) => copy.card_id === p.card.card_id);
-    if (anyPrinting) fill((p, copy) => copy.card_id !== p.card.card_id && matches(p.card, copy));
+    // Another deck's box only once everywhere else has been looked.
+    for (const theirs of [false, true]) {
+      fill((p, copy) => elsewhere(copy) === theirs && copy.card_id === p.card.card_id);
+      if (anyPrinting) fill((p, copy) => elsewhere(copy) === theirs && copy.card_id !== p.card.card_id && matches(p.card, copy));
+    }
   }
 
   return plan;
@@ -181,6 +222,7 @@ async function planDecks(decks, userId) {
     if (copy.oracle_id) file(`oracle ${copy.game} ${copy.oracle_id}`, at);
   });
 
+  const boxes = await deckBoxes(userId);
   return new Map(decks.map((deck) => {
     const game = gameOf(deck);
     const anyPrinting = anyOf(deck);
@@ -198,6 +240,7 @@ async function planDecks(decks, userId) {
       copies: [...found].sort((a, b) => a - b).map(at => copies[at]),
       matches: (card, copy) => rules.sameCard(card, copy, game, anyPrinting),
       anyPrinting,
+      boxes,
       deckId: deck.id,
       keepHeld: checkedOut,
       topUp: !checkedOut,
@@ -335,8 +378,21 @@ function syncDeckAllocation(deckId, userId) {
   });
 }
 
+// Copies changed printing (their card_id): the checked-out decks that held them,
+// or list what they are now, work out their holdings again. A held copy its deck
+// no longer accepts is let go, and the deck takes a free one if there is one.
+async function syncDecksFor(userId, entryIds, cardIds) {
+  const decks = await db.all(`
+    SELECT d.id FROM decks d WHERE d.user_id = ? AND d.checked_out = 1 AND (
+      EXISTS (SELECT 1 FROM deck_allocations a WHERE a.deck_id = d.id AND a.entry_id IN (SELECT value FROM json_each(?)))
+      OR EXISTS (SELECT 1 FROM deck_cards dc WHERE dc.deck_id = d.id AND dc.card_id IN (SELECT value FROM json_each(?))))
+  `, [userId, JSON.stringify(entryIds), JSON.stringify(cardIds)]);
+  for (const deck of decks) await syncDeckAllocation(deck.id, userId);
+}
+
 module.exports = {
   DeckAllocationError,
+  syncDecksFor,
   planDeck,
   planDecks,
   deckAvailability,

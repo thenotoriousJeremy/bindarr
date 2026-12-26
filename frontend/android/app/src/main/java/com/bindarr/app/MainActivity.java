@@ -29,7 +29,8 @@ public class MainActivity extends BridgeActivity {
         // listener on the WebView itself can see zeros if a parent consumed them.
         final View decor = getWindow().getDecorView();
         ViewCompat.setOnApplyWindowInsetsListener(decor, (v, insets) -> {
-            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            // The cutout as well: with the phone on its side it can reach further in than the bars.
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             float d = getResources().getDisplayMetrics().density;
             satTop = (int) (bars.top / d);
             satBottom = (int) (bars.bottom / d);

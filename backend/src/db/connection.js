@@ -3,7 +3,9 @@
 // through run/get/all, withTransaction or runExclusive below: db.js re-exports
 // them for the rest of the backend, and initDb (./migrations.js) calls them
 // directly.
-const sqlite3 = require('sqlite3').verbose();
+// Not .verbose(): it builds a stack trace for every statement, up to half the time of a
+// small one. A statement that fails carries its text instead (dispatch).
+const sqlite3 = require('sqlite3');
 const path = require('path');
 const fs = require('fs');
 const { AsyncLocalStorage } = require('async_hooks');
@@ -54,6 +56,10 @@ if (!fs.existsSync(dbDir)) {
 const dbPath = resolveDbPath(requestedDbPath);
 
 console.log(`Connecting to SQLite database at: ${dbPath}`);
+// SQLite's page cache, in MB. Its own default is 2, too small for the sums over a
+// large collection (131 ms against 32 ms at 20,000 copies). Pages are only held
+// once read. The phone app gets less.
+const cacheMb = Number(process.env.SQLITE_CACHE_MB) > 0 ? Math.floor(Number(process.env.SQLITE_CACHE_MB)) : (fs.noFiles ? 16 : 64);
 // Settles once the connection is open AND configured. initDb awaits it first.
 //
 // A connection that failed to open does not fail the queries queued on it —
@@ -74,7 +80,7 @@ const dbConnection = new sqlite3.Database(dbPath, (err) => {
     return settleOpen(err);
   }
   console.log('Database connection established successfully.');
-  const pragmas = ['PRAGMA busy_timeout = 5000', 'PRAGMA foreign_keys = ON', 'PRAGMA journal_mode = WAL'];
+  const pragmas = ['PRAGMA busy_timeout = 5000', 'PRAGMA foreign_keys = ON', `PRAGMA cache_size = -${cacheMb * 1024}`, 'PRAGMA journal_mode = WAL'];
   const next = (i) => {
     if (i === pragmas.length) return settleOpen();
     dbConnection.get(pragmas[i], (pragmaErr, row) => {
@@ -122,21 +128,33 @@ const dbConnection = new sqlite3.Database(dbPath, (err) => {
 // A statement from a transaction that has already finished (work the callback
 // started and did not await) is treated as coming from outside: it waits its
 // turn and runs on its own, rather than slipping into whichever transaction
-// holds the connection next.
+// holds the connection next. That starts when the transaction begins to close: a
+// SAVEPOINT that reached SQLite just after the COMMIT would open a transaction of
+// its own that nobody ever commits, and every later write would be lost with it.
+// So a transaction waits for the savepoints still open in it (settle), and from
+// then on (tx.closing) nothing more may join.
 const txScope = new AsyncLocalStorage();
 let owner = null;     // the open transaction, if any
 let inFlight = 0;     // statements handed to sqlite3 and not yet answered
+// Moves with every run(), when it is handed over and again when it has answered,
+// so what was read can be told apart from what is there now (writeCount).
+let writes = 0;
 const waiting = [];   // first come, first served: { tx, start }
 
 function dispatch(method, sql, params) {
   inFlight++;
+  if (method === 'run') writes++;
   return new Promise((resolve, reject) => {
     let settled = false;
     const done = (err, result) => {
       if (settled) return;
       settled = true;
       inFlight--;
-      if (err) reject(err);
+      if (method === 'run') writes++;
+      if (err) {
+        if (typeof err === 'object') err.sql = sql;   // the text only, never the values
+        reject(err);
+      }
       else resolve(result);
       pump();
     };
@@ -168,7 +186,7 @@ function schedule(method, sql, params) {
     if (waiting.length === 0) return dispatch(method, sql, params);
   } else {
     const scope = txScope.getStore();
-    if (scope && scope.tx === owner) return dispatch(method, sql, params);
+    if (scope && scope.tx === owner && !owner.closing) return dispatch(method, sql, params);
   }
   return new Promise((resolve, reject) => {
     waiting.push({ tx: false, start: () => dispatch(method, sql, params).then(resolve, reject) });
@@ -253,18 +271,20 @@ async function runExclusive(sql, params = []) {
 // a different name. Use `db` directly: the lock knows which statements are fn's.
 async function withTransaction(fn) {
   const scope = txScope.getStore();
-  if (owner && scope && scope.tx === owner) return withSavepoint(scope, fn);
+  if (owner && scope && scope.tx === owner && !owner.closing) return withSavepoint(scope, fn);
 
-  const tx = { savepoints: 0 };
+  const tx = { savepoints: 0, open: new Set(), closing: false };
   await acquire(tx);
   try {
     return await txScope.run({ tx, turn: Promise.resolve() }, async () => {
-      await control(tx, 'BEGIN IMMEDIATE TRANSACTION');
+      await begin(tx);
       try {
         const result = await fn();
+        await settle(tx);
         await control(tx, 'COMMIT');
         return result;
       } catch (error) {
+        await settle(tx);
         await undo(tx, 'ROLLBACK');
         throw error;
       }
@@ -274,18 +294,42 @@ async function withTransaction(fn) {
   }
 }
 
+// Whoever calls this owns the connection, so no other transaction can be open. If
+// SQLite says one is, it was left behind: the writes in it were reported as saved,
+// so commit them, say so, and go on. Without this every write until the next restart
+// would be lost.
+async function begin(tx) {
+  const sql = 'BEGIN IMMEDIATE TRANSACTION';
+  try {
+    await control(tx, sql);
+  } catch (err) {
+    if (!/within a transaction/.test(err.message)) throw err;
+    console.error('database: a transaction was left open. Committing it and going on.');
+    await control(tx, 'COMMIT');
+    await control(tx, sql);
+  }
+}
+
+// Let the savepoints still open in tx finish, then close it to new ones.
+async function settle(tx) {
+  while (tx.open.size) await Promise.all(tx.open);
+  tx.closing = true;
+}
+
 async function withSavepoint(parent, fn) {
   const previous = parent.turn;
   let finished;
-  parent.turn = new Promise(resolve => { finished = resolve; });
+  const turn = new Promise(resolve => { finished = resolve; });
+  parent.turn = turn;
   try {
     await previous;
     // The transaction this was meant to join ended while it waited for its turn
     // (its caller did not await it). Run on its own instead.
-    if (owner !== parent.tx) return await txScope.exit(() => withTransaction(fn));
+    if (owner !== parent.tx || parent.tx.closing) return await txScope.exit(() => withTransaction(fn));
 
     const { tx } = parent;
     const name = `sp_${++tx.savepoints}`;
+    tx.open.add(turn);
     return await txScope.run({ tx, turn: Promise.resolve() }, async () => {
       await control(tx, `SAVEPOINT ${name}`);
       try {
@@ -299,6 +343,7 @@ async function withSavepoint(parent, fn) {
       }
     });
   } finally {
+    parent.tx.open.delete(turn);
     finished();
   }
 }
@@ -311,6 +356,7 @@ function outsideTransaction(fn) {
 }
 
 module.exports = {
+  writeCount: () => writes,
   dbConnection,
   dbPath,
   // Settles once the connection is open and configured; initDb awaits it.

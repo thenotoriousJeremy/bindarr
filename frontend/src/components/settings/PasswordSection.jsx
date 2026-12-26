@@ -5,7 +5,7 @@ import { failureText } from '../../utils/apiError';
 import { sendJson } from '../../utils/request';
 
 // Changing the password. Server mode only.
-export default function PasswordSection({ showToast }) {
+export default function PasswordSection({ user, onUpdateUser, showToast }) {
   const { t } = useT();
   const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState('');
@@ -29,8 +29,9 @@ export default function PasswordSection({ showToast }) {
 
     setPasswordLoading(true);
     try {
-      await sendJson('/api/auth/settings', 'PUT', { current_password: currentPassword, password });
-      showToast(t('settings.passwordUpdated'));
+      const { data } = await sendJson('/api/auth/settings', 'PUT', { current_password: currentPassword, password });
+      if (data?.api_key_removed) onUpdateUser({ ...user, has_api_key: false });
+      showToast(t(data?.api_key_removed ? 'settings.passwordUpdatedKey' : 'settings.passwordUpdated'));
       setCurrentPassword('');
       setPassword('');
       setConfirmPassword('');

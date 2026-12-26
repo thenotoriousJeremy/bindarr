@@ -82,7 +82,7 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
   };
 
   return (
-    <Modal onClose={onClose} label={t('places.new')} closeOnBackdrop={false} className="glass-panel new-place">
+    <Modal onClose={onClose} label={t('places.new')} dirty={!!name.trim() || rules.length > 0} closeOnBackdrop={false} className="glass-panel new-place">
       <form onSubmit={submit}>
         <header>
           <h3>{t('places.new')}</h3>
@@ -132,7 +132,7 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
         <fieldset>
           <legend>{t('places.whatGoesIn')}</legend>
           {!rules.length && <p className="home-note">{t('places.anyCard')}</p>}
-          <FilterBuilder bare value={rules} onChange={setRules} setsList={setsList} fieldOptions={filterFieldOptions} />
+          <FilterBuilder bare value={rules} onChange={setRules} setsList={setsList} fieldOptions={filterFieldOptions} game={game} />
         </fieldset>
         <ContainerGame value={game} onChange={setGame} />
 

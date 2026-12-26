@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Copy, UserPlus } from 'lucide-react';
 import { useT } from '../../utils/i18n';
+import { copyText } from '../../utils/clipboard';
 import { codeInHash, keepCode } from '../../utils/friendsView';
 import { showToast } from '../../utils/toast';
 
@@ -16,9 +17,9 @@ export default function FriendLinkNotice() {
   const code = codeInHash(window.location.hash);
   useEffect(() => { keepCode(window.location.hash); }, []);
   if (!code) return null;
-  const copy = () => navigator.clipboard.writeText(code)
-    .then(() => showToast(t('friends.codeCopied')))
-    .catch(() => showToast(t('lists.errCopy'), { error: true }));
+  const copy = async () => {
+    if (await copyText(code)) showToast(t('friends.codeCopied')); else showToast(t('lists.errCopy'), { error: true });
+  };
   return (
     <div role="note" style={{ marginBottom: '1.5rem', padding: '0.9rem 1rem', background: 'var(--surface-2)', border: '1px solid var(--border-glass-hover)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem', lineHeight: 1.5 }}>
       <strong style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-strong)' }}><UserPlus size={16} aria-hidden="true" /> {t('friends.linkTitle')}</strong>

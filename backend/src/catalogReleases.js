@@ -253,6 +253,26 @@ function load(game, lang) {
 
 // Summary for Admin: what is installed, and what the release offers for the
 // games this install knows.
+// The card ids of an installed catalog, without its vectors in memory.
+const idCache = new Map();   // key -> { generation, applied, ids }
+function ids(game, lang) {
+  const key = keyFor(game, lang);
+  const s = readState(key);
+  if (!usable(s)) return null;
+  const applied = s.applied.join(',');
+  const hit = idCache.get(key);
+  if (hit && hit.generation === s.generation && hit.applied === applied) return hit.ids;
+  const found = new Set();
+  for (const name of s.applied) {
+    const { header } = segments.decodeSegment(fs.readFileSync(path.join(dirFor(key), name)));
+    if (header.base) found.clear();
+    for (const id of header.removes || []) found.delete(id);
+    for (const id of header.ids) found.add(id);
+  }
+  idCache.set(key, { generation: s.generation, applied, ids: found });
+  return found;
+}
+
 async function status({ fresh = false } = {}) {
   let offered = null;
   let error = null;
@@ -289,4 +309,4 @@ async function status({ fresh = false } = {}) {
   return { catalogs, published: !!offered, error, progress: state(), last };
 }
 
-module.exports = { keyFor, installed, isInstalled, available, sync, start, state, lastResult, updateInstalled, remove, load, status, applyProvider, fitsInstall, ROOT };
+module.exports = { keyFor, installed, isInstalled, available, sync, start, state, lastResult, updateInstalled, remove, load, ids, status, applyProvider, fitsInstall, ROOT };

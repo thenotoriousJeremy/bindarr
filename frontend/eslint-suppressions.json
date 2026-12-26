@@ -49,11 +49,6 @@
       "count": 8
     }
   },
-  "src/components/SharedCollection.jsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "src/components/SharedContainer.jsx": {
     "no-restricted-syntax": {
       "count": 1

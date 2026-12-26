@@ -26,6 +26,10 @@ const isGame = (game) => byValue.has(String(game || ''));
 // Values of the games that have `feature` switched on, in table order.
 const withFeature = (feature) => GAMES.filter(g => g.features && g.features[feature]).map(g => g.value);
 const hasFeature = (game, feature) => !!(get(game)?.features?.[feature]);
+// A game whose scan catalog is built only from what this install already holds:
+// its cards in card_cache and their art (custom cards, `scan.source` "local" in
+// shared/games.json). There is no provider to walk and no catalog to download.
+const scansLocally = (game) => get(game)?.scan?.source === 'local';
 
 // A request's `game`: absent means `fallback` (usually the legacy game, which is
 // what every caller defaulted to before), anything else must be a known game or
@@ -109,7 +113,7 @@ const playsetFor = (game) => (Number.isInteger(get(game)?.playset) ? get(game).p
 
 module.exports = {
   GAMES, VALUES, LEGACY_GAME,
-  get, isGame, withFeature, hasFeature, parseGame, asked,
+  get, isGame, withFeature, hasFeature, scansLocally, parseGame, asked,
   gameOfId, bareSetId, languagesFor, gameOfPsaBrand,
   printingsFor, playsetFor,
 };

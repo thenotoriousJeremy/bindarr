@@ -127,7 +127,7 @@ function defaultPricePaid(user, card, copy) {
 // A copy is always on the collection: an add that says list_type 'wishlist' wants
 // the card rather than holds it, and the routes below send it to the default
 // Wishlist instead (wantInstead), never here.
-async function addCardToCollection(user, body, { resolvedCard = null } = {}) {
+async function addCardToCollection(user, body, { resolvedCard = null, batchId = null } = {}) {
   const {
     card_id,
     condition = 'Near Mint',
@@ -217,13 +217,15 @@ async function addCardToCollection(user, body, { resolvedCard = null } = {}) {
         INSERT INTO collection (
           card_id, user_id, quantity, condition, printing, language, purchase_price,
           location_id, compartment_id, position, is_trade, list_type, game,
-          grader, grade, cert_number, sealed_unit_id, signed, altered, misprint, proxy
-        ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 'collection', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          grader, grade, cert_number, sealed_unit_id, signed, altered, misprint, proxy, box_share
+        ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 'collection', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `, [
         cardId, req.user.id, condition, printing, language, paid,
         place.compartment_id ? (place.location_id ?? location_id) : null, place.compartment_id, place.compartment_id ? place.position : 0,
         is_trade ? 1 : 0, effectiveGame,
-        grader, gradeValue, certValue, sealedUnitId, flags.signed, flags.altered, flags.misprint, flags.proxy
+        grader, gradeValue, certValue, sealedUnitId, flags.signed, flags.altered, flags.misprint, flags.proxy,
+        // A price the member gave is theirs: sharing a box's price later leaves it.
+        purchasePrice != null && sealedUnitId == null ? -1 : null
       ]);
       lastInsertedId = result.lastID;
       if (place.compartment_id) lastPlacedId = lastInsertedId;
@@ -233,10 +235,11 @@ async function addCardToCollection(user, body, { resolvedCard = null } = {}) {
     if (plan) await rebalanceCompartments(db, plan.touched());
 
     await recordPrice(cardId, card.price_trend);
+    // With a batch id the adds are one action an Undo can take back.
     await recordEvents(req.user.id, insertedIds.map(entryId => ({
       entry_id: entryId, card_id: cardId, event: sealedUnitId != null ? 'opened' : 'added',
-      changes: { printing: [null, printing], condition: [null, condition], purchase_price: [null, paid] },
-    })));
+      changes: { ...(batchId ? { created: [null, true] } : {}), printing: [null, printing], condition: [null, condition], purchase_price: [null, paid] },
+    })), { batchId });
 
     const noRoom = placements.filter(p => p.full).length;
     return {

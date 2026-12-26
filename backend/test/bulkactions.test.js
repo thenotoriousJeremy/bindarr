@@ -286,7 +286,7 @@ async function sealedUnits() {
   const linked = await answersWithBatch(bulk([a, d, bobs], 'set_sealed_unit', `${priced}`),
     { message: '3 linked, $8.00 split across the pack', affected: 2 });
   assert.deepStrictEqual(await links(), [priced, priced, null]);
-  assert.deepStrictEqual((await column([a, d], 'purchase_price')).map(p => p.toFixed(3)), ['2.660', '2.670']);
+  assert.deepStrictEqual((await column([a, d], 'purchase_price')).map(p => p.toFixed(3)), ['1.140', '3.430']); // by value, 8.00 in all
   const [ofA, ofD] = await newEvents();
   assert.deepStrictEqual([ofA.entry_id, ofA.event, ofA.batch_id, ofA.changes.sealed_unit_id, ofA.changes.purchase_price[0]],
     [a, 'edited', linked, [null, priced], 81.07], 'the price paid before is in the history');
@@ -331,7 +331,7 @@ async function sealedUnits() {
     { message: '2 linked, $10.00 split across 2', affected: 0 });
   assert.deepStrictEqual(await column([e, f, bobs], 'purchase_price'), [5, 5, null]);
   assert.deepStrictEqual((await newEvents()).map(ev => [ev.entry_id, ev.changes]),
-    [[e, { purchase_price: [3, 5] }], [f, { purchase_price: [3, 5] }]]);
+    [[e, { purchase_price: [3, 5], box_share: [3, 5] }], [f, { purchase_price: [3, 5], box_share: [3, 5] }]]);
 }
 
 // Undoing a link puts back every price it replaced: the copies linked, the ones
@@ -356,8 +356,10 @@ async function sealedLinksUndone() {
   assert.notStrictEqual(between.paid[0], 81.07);
   assert.notStrictEqual(between.box, 7.5, "the box's own price is split again too");
   const second = await link(ids[1]);
-  assert.notStrictEqual((await state(ids, inner)).paid[0], between.paid[0], 'the card linked before is split again');
-  assert.deepStrictEqual(await undo(second), { status: 200, body: { restored: 2, kept: 0, missing: 0, found: true } });
+  // By value, mtg-a's part of the two happens to be what it was alone; the box's is not.
+  assert.notStrictEqual((await state(ids, inner)).box, between.box, 'split again');
+  assert.deepStrictEqual((await state(ids, inner)).paid.map(p => p.toFixed(2)), ['4.00', '2.00']);
+  assert.deepStrictEqual(await undo(second), { status: 200, body: { restored: 1, kept: 0, missing: 0, found: true } });
   assert.deepStrictEqual(await state(ids, inner), between);
   assert.deepStrictEqual((await undo(first)).body, { restored: 1, kept: 0, missing: 0, found: true });
   assert.deepStrictEqual(await state(ids, inner), start);

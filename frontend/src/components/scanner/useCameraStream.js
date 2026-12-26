@@ -10,6 +10,9 @@ import { pickPreferredCamera } from '../../utils/cameraPick';
 // heuristic in startCamera moved to). Absent: let facingMode choose.
 const CAMERA_KEY = 'scan_camera_id';
 
+// A camera that ends again this soon after it was reopened is left closed.
+const REVIVE_EVERY_MS = 10000;
+
 const stopTracks = (s) => s?.getTracks().forEach(track => track.stop());
 
 // One place for the stream constraints, so a picked lens gets the same
@@ -340,6 +343,48 @@ export function useCameraStream({ showToast, t, onBeforeOpen }) {
     }
   };
 
+  // A camera that ends by itself (unplugged, or taken by another app) would leave a frozen
+  // picture. It is opened again; one that ends again at once is explained instead. Stopping
+  // a track ourselves does not fire `ended`.
+  const revivedAt = useRef(0);
+  const revive = async (track) => {
+    // `hidden`: the app left, and coming back opens the camera anyway.
+    if (unmounted.current || hidden.current || document.visibilityState === 'hidden') return;
+    const turn = opening.current;
+    const deviceId = track.getSettings?.().deviceId || null;
+    stopTracks(streamRef.current);
+    streamRef.current = null;
+    setIsTorchOn(false);
+    let next = null;
+    if (Date.now() - revivedAt.current > REVIVE_EVERY_MS) {
+      revivedAt.current = Date.now();
+      try {
+        next = await openCamera(deviceId);
+      } catch {
+        try { next = await openCamera(null); } catch (err) { console.error('Error reopening camera:', err); }
+      }
+    }
+    if (unmounted.current || turn !== opening.current || streamRef.current) { stopTracks(next); return; }
+    if (next && parkIfHidden(next)) return;
+    if (!next) {
+      setStream(null);
+      setCameraActive(false);
+      setCameraErrorKey('scan.errCameraLost');
+      return;
+    }
+    streamRef.current = next;
+    setStream(next);
+  };
+  const reviveRef = useRef(revive);
+  reviveRef.current = revive;
+  useEffect(() => {
+    const track = stream?.getVideoTracks?.()[0];
+    if (!track?.addEventListener) return undefined;
+    const onEnded = () => { if (streamRef.current === stream) reviveRef.current(track); };
+    track.addEventListener('ended', onEnded);
+    return () => track.removeEventListener('ended', onEnded);
+  }, [stream]);
+
   // Lens picker / quick-switch. The old tracks stop BEFORE the new open (Android
   // cannot hold two cameras), which also turns the torch off — so its state is
   // reset. Zoom and exposure are re-read from the new track by the [stream]
@@ -379,7 +424,7 @@ export function useCameraStream({ showToast, t, onBeforeOpen }) {
   const activeCameraId = stream?.getVideoTracks?.()[0]?.getSettings?.().deviceId || '';
 
   return {
-    cameraActive, cameraErrorKey, hasTorch, isTorchOn,
+    cameraActive, cameraLive: !!stream, cameraErrorKey, hasTorch, isTorchOn,
     exposureCaps, exposure, zoomCaps, zoom, videoInputs,
     videoRef, toggleTorch, changeExposure, changeZoom,
     startCamera, switchCamera, cameraLabel, activeCameraId,

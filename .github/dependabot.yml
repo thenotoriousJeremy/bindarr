@@ -78,6 +78,20 @@ updates:
       - dependency-name: '@capacitor/status-bar'
         update-types: [version-update:semver-major]
 
+  # The Android app and its own plugin: the Android Gradle plugin, Google services and
+  # ONNX Runtime. The plugin's onnxruntimeVersion is kept equal to the backend's
+  # onnxruntime-node, so merge the two together.
+  - package-ecosystem: gradle
+    directories: [/frontend/android, /frontend/native-detector/android]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # Versions Capacitor's majors move (android/variables.gradle).
+      - dependency-name: 'androidx.*'
+        update-types: [version-update:semver-major]
+
   # Third-party actions are pinned by commit SHA with the version in a comment;
   # Dependabot keeps both current.
   - package-ecosystem: github-actions

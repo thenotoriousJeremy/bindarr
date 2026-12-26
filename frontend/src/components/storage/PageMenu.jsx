@@ -64,7 +64,7 @@ export default function PageMenu(props) {
         <MoreVertical size={16} aria-hidden="true" />
       </MenuButton>
       {dialog && createPortal(
-        <Modal onClose={() => setDialog(null)} labelledBy="page-dialog-title" className="glass-panel page-dialog">
+        <Modal onClose={() => setDialog(null)} labelledBy="page-dialog-title" dirty={dialog === 'capacity' && capacity !== String(compartment.capacity)} className="glass-panel page-dialog">
           <form onSubmit={submit} className="page-dialog-form">
             <h3 id="page-dialog-title">{t(dialog === 'move' ? 'page.moveTitle' : 'page.capacityTitle', { name })}</h3>
             {dialog === 'move' ? (

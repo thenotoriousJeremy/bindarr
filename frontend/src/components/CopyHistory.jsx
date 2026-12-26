@@ -13,6 +13,9 @@ const FIELD_KEYS = {
   signed: 'copyFlag.signed', altered: 'copyFlag.altered', misprint: 'copyFlag.misprint', proxy: 'copyFlag.proxy',
 };
 const SHOWN = new Set(Object.keys(FIELD_KEYS));
+// A box's price shared again can leave a copy's own price as it was: only the record of
+// the share changed (utils/sealedCostAllocation.js), which is nothing to show.
+const onlyShare = (ev) => Object.keys(ev.changes || {}).join() === 'box_share';
 
 function valueText(t, field, value, game) {
   if (value == null || value === '') return '—';
@@ -30,7 +33,7 @@ function valueText(t, field, value, game) {
 export default function CopyHistory({ entryId, game }) {
   const { t, locale } = useT();
   const { data, error } = useApi(`/api/collection/${entryId}/history`);
-  const events = Array.isArray(data?.events) ? data.events : data || error ? [] : null;
+  const events = Array.isArray(data?.events) ? data.events.filter(ev => !onlyShare(ev)) : data || error ? [] : null;
 
   return (
     <div style={{ fontSize: '0.875rem' }}>

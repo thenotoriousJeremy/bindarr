@@ -92,7 +92,7 @@ The first search in a game downloads its card list, which takes a few seconds. Y
 
 **Precon deck.** Magic precons, bundles and Secret Lair drops, by name or set. You see what's inside, its value and how many of the cards you own, then add it as cards, a deck or both, with a deck box in Storage if you want one. You can undo it all at once.
 
-**Sets.** The three sets you're closest to finishing come first, then every set in the game. **Started** hides the sets you have nothing from. In an open set, **Filter** works as it does in **Cards**, with everything that applies to cards you don't have. Cards you don't have are gray. Turn off **Gray out missing** to see them in color. Every card has − and +, and so does every finish if you turn on **Count every finish**. + adds a Near Mint copy in the set's language. − moves one to the trash. Select cards to add one of each. **Add all missing**, in the set's options, adds everything you don't have yet.
+**Sets.** The three sets you're closest to finishing come first, then every set in the game. **Started** hides the sets you have nothing from. In an open set, **Filter** works as it does in **Cards**, with everything that applies to cards you don't have. Cards you don't have are gray. Turn off **Gray out missing** to see them in color. **Not wishlisted** shows the cards you neither have nor have on a wishlist. With **Any version counts**, having or wishlisting another number of the same card in the set hides it too. Every card has − and +, and so does every finish if you turn on **Count every finish**. + adds a Near Mint copy in the set's language. − moves one to the trash. Select cards to add one of each. **Add all missing**, in the set's options, adds everything you don't have yet.
 
 **Lists and the wishlist.** They're at the side of **Cards**. On a phone, tap the page's name. For each card, set this printing or any, the lowest condition you'd accept, how many you want and your max price. The price turns green when it's at or below that. **Add cards** searches without leaving the list, **Buy on TCGplayer** opens the missing cards there, the cart next to a card looks for it on TCGplayer, Cardmarket and eBay (up to your max price), and the options menu copies the list as text. Max prices aren't shown on a shared wishlist.
 
@@ -102,7 +102,9 @@ The first search in a game downloads its card list, which takes a few seconds. Y
 
 For cards no database has, such as those from a discontinued game (Altered) or the 1999 Digimon Digi-Battle and D-Tector cards. Turn on **Custom cards** under **Settings → Games**, then choose **+ Add → Custom card**. Enter a name and a set, plus a number, rarity, type, language and picture if you like. A set is just the name you type, and **Sets** shows how much of it you own.
 
-You can store, list, tag, share and trade custom cards like any others. They have no market price (you can still enter a price paid and a custom value), can't be scanned and can't go in decks.
+You can store, list, tag, share and trade custom cards like any others. They have no market price (you can still enter a price paid and a custom value) and can't go in decks.
+
+The camera scanner knows custom cards once they have pictures and an admin has built their catalog under **Admin → Scan catalogs**. Nothing is downloaded. Build it again after adding cards or pictures. A phone without a server can't scan them.
 
 Everyone on the server can find and collect a custom card. Only the person who created it or an admin can edit or delete it, and it can't be deleted while someone has it in a collection, a list or the trash. A phone without a server can't add pictures.
 
@@ -256,6 +258,8 @@ Imported lists keep their sideboard. Bindarr reads `Sideboard`, `//SIDEBOARD`, `
 **Sealed** tracks every unit you buy, so opening one box doesn't mark the other as opened. The list shows how many are still sealed, what you paid, the value of one and the difference. **Filter** searches it and switches between table and pictures. **Select** changes several at once.
 
 - **Open one** adds the cards if the product has a list of contents. Otherwise it opens the scanner, and the cards you scan are linked to that box, with its price split across them, until you choose **Stop** or leave the scanner. **Add cards you pulled** does the same for cards you already have, splitting the price evenly or by value.
+- **Open a box** in the scanner does this without leaving it: enter what a new box cost, or pick a sealed one you have, then scan. The cards scanned before aren't part of it.
+- **How a box's price is split:** by value, to the cent. A card with no price counts as a typical card of the box (the median), and if none has a price they all get the same. It's split again with each card you scan and when you choose **Done**, with the prices known by then. A price paid you typed yourself stays, and the other cards share the rest. A card you sell or trade keeps its share. A card you delete doesn't. To split again later, for example after deleting cards, use **By value** or **Evenly** on the product's page. That one replaces typed prices too, and you can undo it. If you entered how many cards the box holds, each card takes its part until they're all in.
 - **Sell one** records a sale under **Trades**.
 - **What's inside** lists the cards and products that always come in it. Everyone on the server shares that list. Only its creator or an admin can edit it.
 - **Came from** links a pack to the box it was in, and splits the box's price across its packs.

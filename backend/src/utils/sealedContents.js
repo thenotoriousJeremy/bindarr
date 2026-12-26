@@ -94,7 +94,9 @@ async function unitCardProgress(userId, unitId, memo = null) {
      SELECT COALESCE(SUM(card.quantity), 0) AS count
        FROM collection card
        JOIN linked_owners owner ON owner.id = card.sealed_unit_id AND owner.user_id = card.user_id
-      WHERE card.list_type = 'collection'`,
+      -- The unary + and the IS NOT NULL make SQLite use idx_collection_sealed_unit:
+      -- it otherwise indexed every copy by list_type afresh for each unit.
+      WHERE +card.list_type = 'collection' AND card.sealed_unit_id IS NOT NULL`,
     [unitId]
   );
   return {

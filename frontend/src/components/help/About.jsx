@@ -4,6 +4,7 @@ import RiotNotice from '../RiotNotice';
 import { isGameEnabled } from '../../utils/games';
 import { LOCALES, useT } from '../../utils/i18n';
 import { REPO_URL, issueUrl } from '../../utils/repo';
+import { copyText } from '../../utils/clipboard';
 import { fetchJson } from '../../utils/request';
 import { usePhone } from '../../utils/useMediaQuery';
 import { newsWaiting } from '../../utils/whatsNew';
@@ -97,7 +98,7 @@ export default function About({ onPage, showToast }) {
 
   const copyDetails = () => {
     const text = `Bindarr app v${version || 'unknown'} | server v${serverVersion} | ${navigator.platform || 'unknown'} | ${navigator.userAgent}`;
-    navigator.clipboard?.writeText(text).then(() => showToast(t('lists.copied'))).catch(() => showToast(t('lists.errCopy'), { error: true }));
+    copyText(text).then(ok => (ok ? showToast(t('lists.copied')) : showToast(t('lists.errCopy'), { error: true })));
   };
 
   return (

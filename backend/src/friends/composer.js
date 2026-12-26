@@ -425,7 +425,9 @@ let announce = () => {};
 function arm() {
   if (!running || !due.size) return;
   clearTimeout(timer);
-  timer = setTimeout(run, Math.max(0, Math.min(...due.values()) - Date.now()));
+  // Outside the transaction that is writing (noticed): the timer would keep its scope,
+  // and a post composed while it is still open would join it unawaited.
+  timer = db.outsideTransaction(() => setTimeout(run, Math.max(0, Math.min(...due.values()) - Date.now())));
   if (timer.unref) timer.unref();
 }
 

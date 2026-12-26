@@ -111,8 +111,8 @@ function SlabPage({ active = true, offline = false, onChanged, showToast, onShow
     setRefused(null);
     adding.add({ slab: true, card, copy, box: into && { id: into.id, name: into.name } }, ({ ids, data }) => {
       const name = displayName(card);
-      const missed = into && data.rule_rejected ? 'run.notTaken' : into && data.unplaced ? 'run.noRoom' : null;
-      showToast(missed ? `${name} ${t(missed, { place: into.name, count: 1 })}` : t('slab.added', { slab: slabName(copy.grader, copy.grade), name }),
+      const missed = into && data.rule_rejected ? 'run.namedNotTaken' : into && data.unplaced ? 'run.namedNoRoom' : null;
+      showToast(missed ? t(missed, { name, place: into.name, count: 1 }) : t('slab.added', { slab: slabName(copy.grader, copy.grade), name }),
         undoToast(addedUndo(ids), { showToast, t, onDone: () => adding.lost(ids) }));
       celebrate(card);
       setBusy(false);

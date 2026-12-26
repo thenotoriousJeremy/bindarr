@@ -94,6 +94,9 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
 
   // Step 2: scanning
   const [engine, setEngine] = useState(null);
+  // Bumped when a poll fails. State changes re-arm the poll below, and a failed
+  // poll changes none, so without this the bar froze.
+  const [pollRetry, setPollRetry] = useState(0);
 
   // Step 1: which games this collector keeps cards of
   const shownGames = useShownGames();
@@ -122,8 +125,13 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
 
   const load = async () => {
     try {
-      setEngine(await fetch('/api/admin/models').then(r => r.ok ? r.json() : null));
-    } catch { /* the wizard is not worth an error toast on a transient blip */ }
+      const r = await fetch('/api/admin/models');
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      setEngine(await r.json());
+    } catch {
+      // Not worth an error toast: what was last heard stays, and it is asked again.
+      setPollRetry(n => n + 1);
+    }
   };
 
   const loadLocations = () => fetch('/api/locations')
@@ -149,7 +157,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
     if (!engine?.progress) return;
     const timer = setTimeout(load, 1000);
     return () => clearTimeout(timer);
-  }, [engine?.progress]);
+  }, [engine?.progress, pollRetry]);
 
   const dl = engine?.progress;
   const modelsReady = !!engine && (engine.models || []).every(m => m.present);
@@ -301,7 +309,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
     const pct = dl.total ? Math.round((dl.done / dl.total) * 100) : 0;
     return (
       <div style={{ marginTop: '0.4rem' }}>
-        <div style={{ height: 6, borderRadius: 3, background: 'var(--surface-3)', overflow: 'hidden' }}>
+        <div role="progressbar" aria-label={dl.name} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} style={{ height: 6, borderRadius: 3, background: 'var(--surface-3)', overflow: 'hidden' }}>
           <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent-blue)', transition: 'width 0.3s' }} />
         </div>
         <div style={{ ...body, fontSize: '0.72rem', marginTop: '0.25rem' }}>
@@ -464,7 +472,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
             {t('setup.keys.tcgBody', { from: 1000, to: 20000 })}
             {' '}<A href="https://dev.pokemontcg.io/">{t('settings.apiKeyGetOne')}</A>
           </p>
-          <input type="password" value={tcgKey} onChange={(e) => setTcgKey(e.target.value)} style={input} placeholder={user?.has_tcg_api_key ? t('settings.keyReplacePlaceholder') : t('setup.keys.pasteKey')} />
+          <input type="password" aria-label={t('settings.apiKeyTitle')} value={tcgKey} onChange={(e) => setTcgKey(e.target.value)} style={input} placeholder={user?.has_tcg_api_key ? t('settings.keyReplacePlaceholder') : t('setup.keys.pasteKey')} />
         </div>
       )}
       <div>
@@ -473,7 +481,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
           {t('settings.psaTokenIntro')}
           {' · '}<A href="https://www.psacard.com/publicapi/documentation">psacard.com</A>
         </p>
-        <input type="password" value={psaToken} onChange={(e) => setPsaToken(e.target.value)} style={input} placeholder={user?.has_psa_api_token ? t('settings.keyReplacePlaceholder') : t('setup.keys.pasteKey')} />
+        <input type="password" aria-label={t('settings.psaTokenTitle')} value={psaToken} onChange={(e) => setPsaToken(e.target.value)} style={input} placeholder={user?.has_psa_api_token ? t('settings.keyReplacePlaceholder') : t('setup.keys.pasteKey')} />
       </div>
       <div>
         <div style={label}>{t('settings.gradedKeyTitle')}</div>
@@ -481,7 +489,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
           {t('setup.keys.gradedBody')}
           {' · '}<A href="https://www.pokemonpricetracker.com/">pokemonpricetracker.com</A>
         </p>
-        <input type="password" value={gradedKey} onChange={(e) => setGradedKey(e.target.value)} style={input} placeholder={user?.has_graded_price_api_key ? t('settings.keyReplacePlaceholder') : t('setup.keys.pasteKey')} />
+        <input type="password" aria-label={t('settings.gradedKeyTitle')} value={gradedKey} onChange={(e) => setGradedKey(e.target.value)} style={input} placeholder={user?.has_graded_price_api_key ? t('settings.keyReplacePlaceholder') : t('setup.keys.pasteKey')} />
       </div>
       <div>
         <button className="btn btn-primary btn-sm" onClick={saveKeys} disabled={savingKeys || !hasTypedKeys}>
@@ -505,7 +513,7 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
             {editingId === l.id ? (
               <>
                 <input
-                  type="text" value={editName} autoFocus
+                  type="text" value={editName} autoFocus aria-label={t('loc.promptRename', { name: l.name })}
                   onChange={(e) => setEditName(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') renameLocation(l.id);
@@ -543,11 +551,11 @@ export default function SetupWizard({ user, onUpdateUser, onClose, showToast, in
         <div style={{ ...label, marginBottom: '0.3rem' }}>{t('setup.storage.addAnother')}</div>
         <div style={{ display: 'flex', gap: '0.4rem' }}>
           <input
-            type="text" value={newName} onChange={(e) => setNewName(e.target.value)}
+            type="text" aria-label={t('common.name')} value={newName} onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') addLocation(); }}
             placeholder={t('setup.storage.namePlaceholder')} style={{ ...input, flex: 1 }}
           />
-          <select className="select-control" style={{ ...input, width: 'auto' }} value={newType} onChange={(e) => setNewType(e.target.value)}>
+          <select className="select-control" aria-label={t('container.step.type')} style={{ ...input, width: 'auto' }} value={newType} onChange={(e) => setNewType(e.target.value)}>
             {NEW_LOCATION_TYPES.map(type => (
               <option key={type} value={type}>{typeName(type)}</option>
             ))}

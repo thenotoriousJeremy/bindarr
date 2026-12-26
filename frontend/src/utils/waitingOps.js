@@ -18,6 +18,8 @@
 // Anything else is not one, on purpose: what depends on what the server knows (a price, a
 // person, a container's order) or cannot be told from its request alone is refused.
 
+import { adjustOwned } from './setCompletion.js';
+
 const BULK = new Set(['delete', 'move', 'trade', 'untrade', 'condition', 'printing', 'language', 'add_to_deck']);
 const PLAIN = ['condition', 'printing', 'language', 'purchase_price', 'is_trade', 'favorite', 'signed', 'altered', 'misprint', 'proxy', 'added_at', 'market_value', 'location_id'];
 const EDITS = new Set([...PLAIN, 'notes', 'grading', 'tags_add', 'tags_remove']);
@@ -239,6 +241,22 @@ export function overCopies(rows, after, query = '') {
   }
   const more = [...after.values()].filter(row => row && !here.has(row.entry_id) && belongs(row, query));
   return [...more.reverse(), ...kept];
+}
+
+// A set's cards with what is waiting counted (GET /set-completion), so that a card just
+// added does not read as missing again. The totals above them stay the server's.
+export function overSet(answer, changes, rowOf) {
+  if (!Array.isArray(answer?.cards)) return answer;
+  let cards = answer.cards;
+  const count = (cardId, printing, by) => { if (cardId) cards = adjustOwned(cards, cardId, printing, by); };
+  for (const change of changes) {
+    if (change.do === 'add') count(change.body.card_id, change.body.printing, change.makes.length);
+    if (change.do === 'more') { const row = change.ids.map(rowOf).find(Boolean); count(row?.card_id, row?.printing, change.makes.length); }
+    if (change.do === 'bulk' && change.action === 'delete') {
+      for (const row of change.ids.map(rowOf).filter(Boolean)) count(row.card_id, row.printing, -1);
+    }
+  }
+  return cards === answer.cards ? answer : { ...answer, cards };
 }
 
 // A deck with the changes on it (GET /decks/:id). A card it did not have is known if

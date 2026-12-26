@@ -244,9 +244,12 @@ router.put('/users/:id', route("Couldn't save the user", async (req, res) => {
   }
 
   const newHash = password !== undefined ? await hashPassword(password) : null;
+  let apiKeyRemoved = false;
   await db.withTransaction(async () => {
     if (newHash) {
       await db.run(`UPDATE users SET password_hash = ? WHERE id = ?`, [newHash, id]);
+      // The API key too: it outlives sessions, and may have been made with one of them.
+      apiKeyRemoved = (await db.run(`UPDATE users SET api_key = NULL WHERE id = ? AND api_key IS NOT NULL`, [id])).changes > 0;
       // A reset happens because the old password was forgotten or got out, so
       // every session made with it goes too. An admin resetting their OWN password
       // here keeps the session doing it, the same as a change from Settings.
@@ -259,7 +262,7 @@ router.put('/users/:id', route("Couldn't save the user", async (req, res) => {
     }
   });
 
-  res.json({ message: 'User saved' });
+  res.json({ message: 'User saved', ...(apiKeyRemoved ? { api_key_removed: true } : {}) });
 }));
 
 // Delete user from Admin Panel

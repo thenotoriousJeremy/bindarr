@@ -171,6 +171,22 @@ export function spareCopyIds(rows, playset) {
   return spares;
 }
 
+// The shared page's tiles: copies alike are one tile that says how many. A row of a
+// collection is one copy, so "Quantity" can only be ordered once they are added up.
+export function mergeAlike(rows, { byCondition = false, byPrinting = false, mostFirst = false } = {}) {
+  const tiles = new Map();
+  for (const item of rows) {
+    let key = String(item.card_id);
+    if (byCondition) key += `|${item.condition}`;
+    if (byPrinting) key += `|${item.printing}`;
+    const held = tiles.get(key);
+    if (held) held.quantity = (held.quantity || 1) + (item.quantity || 1);
+    else tiles.set(key, { ...item });
+  }
+  const list = [...tiles.values()];
+  return mostFirst ? list.sort((a, b) => (b.quantity || 1) - (a.quantity || 1)) : list;
+}
+
 // A binder page on a stacking container: copies of the same card share a
 // pocket, keyed the way the server counts occupancy there (card, printing and
 // language; not condition). The first copy holds the slot and the rest ride

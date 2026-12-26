@@ -58,7 +58,8 @@ export const KEEP_SHARED_MS = 2 * 60 * 1000;
 
 // Write the blob in slices, share it, then remove it. fs is @capacitor/filesystem
 // ({ Filesystem, Directory }), share is @capacitor/share's Share: passed in, so
-// the slicing and the clean-up are testable without a phone.
+// the slicing and the clean-up are testable without a phone. Resolves false when the
+// share sheet was closed without a target, so nothing was saved.
 export async function writeAndShare(blob, filename, { fs, share, later = setTimeout }) {
   const { Filesystem, Directory } = fs;
   const dir = { directory: Directory.Cache };
@@ -88,7 +89,7 @@ export async function writeAndShare(blob, filename, { fs, share, later = setTime
       throw err;
     }
     await remove();
-    return;
+    return false;
   }
   later(remove, KEEP_SHARED_MS);
 }

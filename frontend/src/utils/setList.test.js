@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { codeOf, collecting, matchSets, setsShown } from './setList.js';
+import { codeOf, collecting, matchSets, picturesOf, setsShown } from './setList.js';
 
 const sets = [
   { id: 'base1', name: 'Base Set', release_date: '1999/01/09' },
@@ -62,4 +62,11 @@ test('the Sets page: all of them with what is owned, and the user\'s own the lis
   assert.deepEqual(page({ sort: 'percent' }).slice(0, 3), ['sv10', 'sv03.5', 'sv2a']);
   assert.deepEqual(page({ startedOnly: true }), ['sv10', 'sv03.5', 'sv2a']);
   assert.deepEqual(page({ typed: 'mew' }), ['sv03.5'], 'by the code printed on the cards');
+});
+
+test('a set\'s pictures: its images, then art added here for cards with none', () => {
+  const set = { pictures: ['a.png'], artless: ['custom-1', 'custom-2', 'custom-3'] };
+  assert.deepEqual(picturesOf(set, new Set(['custom-2', 'custom-3'])), ['a.png', '/api/card-art/custom-2.png', '/api/card-art/custom-3.png']);
+  assert.deepEqual(picturesOf(set, new Set()), ['a.png'], 'only cards that have art');
+  assert.deepEqual(picturesOf({ pictures: [] }, null), []);
 });

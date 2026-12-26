@@ -9,7 +9,7 @@ const { cacheNormalizedCards } = require('./utils/cardCache');
 const { parseSetList } = require('./utils/setQuery');
 const cardSearchSql = require('./utils/cardSearchSql');
 const { sameNumber } = require('./utils/setCatalogueMatch');
-const { parseCardRow, parseSqliteUtc, recordPrice, shouldSweepPrices, WISHLIST_CARDS_SQL } = require('./utils/priceHelpers');
+const { parseCardRow, parseSqliteUtc, recordPrice, shouldSweepPrices, keepStoredPrices, WISHLIST_CARDS_SQL } = require('./utils/priceHelpers');
 const { runSweep } = require('./utils/priceSweeps');
 const { createProviderClient, USER_AGENT } = require('./utils/providerClient');
 
@@ -211,7 +211,7 @@ function normalizeCard(card) {
     cardmarket_url: card.cardmarket_id ? `https://www.cardmarket.com/en/Pokemon/Products?idProduct=${card.cardmarket_id}` : null,
   };
 }
-const cacheCards = cards => cacheNormalizedCards(cards, 'pokemon');
+const cacheCards = async cards => cacheNormalizedCards(await keepStoredPrices(cards), 'pokemon');
 
 // Listing rows carry no prices. A price already in card_cache came from a detail
 // fetch or the sweep and cost credits; the upsert would reset it to null, so the

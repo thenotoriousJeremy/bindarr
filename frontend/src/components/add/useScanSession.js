@@ -46,13 +46,13 @@ export function useScanSession({ active, boxes, onChanged, showToast }) {
   // Scanning out of an opened box or pack (the Sealed pages, utils/openingUnit.js): what
   // goes in from then on is recorded as out of it, which shares its price over them.
   const unit = useOpeningUnit();
-  const from = useRef({ id: null, seen: new Set() });
+  const from = useRef({ id: null, seen: new Set(), before: new Set() });
   if (from.current.id !== (unit?.id ?? null)) {
-    from.current = { id: unit?.id ?? null, seen: new Set(adding.now.current.flatMap(row => row.ids)) };
+    const ids = adding.now.current.flatMap(row => row.ids);
+    from.current = { id: unit?.id ?? null, seen: new Set(ids), before: new Set(ids) };
   }
   const unlinked = () => unlinkedCopies(adding.now.current, unit, from.current.seen);
-  const link = async () => {
-    const ids = unlinked();
+  const link = async (ids = unlinked()) => {
     if (!ids.length) return;
     ids.forEach(id => from.current.seen.add(id));
     await sendJson('/api/collection/bulk', 'POST', { entry_ids: ids, action: 'set_sealed_unit', value: unit.id });
@@ -141,7 +141,9 @@ export function useScanSession({ active, boxes, onChanged, showToast }) {
   const finish = () => {
     hush();
     adding.send({}, async () => {
-      await link();
+      // All of the unit's cards again, not only the new ones: its price is shared once
+      // more, over what is left after any taken out and with the prices known by now.
+      await link(unlinkedCopies(adding.now.current, unit, from.current.before));
       setOpeningUnit(null);
       adding.change(() => []);
     }, unit ? 'sealed.errLink' : 'scan.errMove');

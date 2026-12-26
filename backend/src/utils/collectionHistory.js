@@ -25,7 +25,7 @@ const BATCH_ID = /^[0-9a-f-]{36}$/;
 const UNDOABLE = new Set([
   'condition', 'printing', 'language', 'card_id', 'purchase_price', 'notes', 'is_trade', 'favorite',
   'added_at', 'signed', 'altered', 'misprint', 'proxy', 'grader', 'grade', 'cert_number',
-  'market_value', 'market_value_source', 'market_value_at', 'sealed_unit_id',
+  'market_value', 'market_value_source', 'market_value_at', 'sealed_unit_id', 'box_share',
 ]);
 const PLACEMENT = ['location_id', 'compartment_id', 'position'];
 // Fields a container sorts by (shared/cardSort.mjs criteria): a copy whose value
@@ -73,6 +73,29 @@ function diff(before, after, fields = Object.keys(after || {})) {
   return out;
 }
 
+// Where these copies of the user's are, to record what filing does to them.
+async function placesOf(userId, ids) {
+  return db.all(
+    `SELECT id, card_id, location_id, compartment_id, position FROM collection
+      WHERE user_id = ? AND id IN (SELECT value FROM json_each(?))`,
+    [userId, JSON.stringify(ids.map(Number).filter(Number.isInteger))]
+  );
+}
+
+// Record as 'moved' every copy of `before` (placesOf, read before the writes) that
+// is somewhere else now and that `counts(was, now)` accepts. One batch.
+async function recordMoved(userId, before, counts = () => true) {
+  const now = new Map((await placesOf(userId, before.map(row => row.id))).map(row => [row.id, row]));
+  const events = [];
+  for (const was of before) {
+    const is = now.get(was.id);
+    if (!is || !counts(was, is)) continue;
+    const changes = diff(was, is, PLACEMENT);
+    if (Object.keys(changes).length) events.push({ entry_id: was.id, card_id: was.card_id, event: 'moved', changes });
+  }
+  await recordEvents(userId, events, { batchId: newBatchId() });
+}
+
 // One copy's history, newest first, with the batch it belongs to.
 async function entryHistory(userId, entryId, { limit = 100 } = {}) {
   const rows = await db.all(
@@ -109,6 +132,7 @@ async function undoBatch(userId, batchId) {
     const touched = new Set();
     const made = new Set();
     const undoEvents = [];
+    const reprinted = [];
     for (const event of events) {
       const changes = event.changes ? JSON.parse(event.changes) : {};
       if (Array.isArray(changes.made_place)) made.add(changes.made_place[1]);
@@ -139,6 +163,7 @@ async function undoBatch(userId, batchId) {
       if (sets.length) {
         await db.run(`UPDATE collection SET ${sets.join(', ')} WHERE id = ? AND user_id = ?`, [...params, row.id, userId]);
         if (row.compartment_id && Object.keys(back).some(f => SORTED_BY.has(f))) touched.add(row.compartment_id);
+        if (back.card_id) reprinted.push({ id: row.id, card_id: back.card_id[1] });
       }
       // What a sealed link made the boxes inside that unit cost (bulkSealed.js).
       for (const [id, [was, now]] of Object.entries(changes.sealed_prices || {})) {
@@ -190,6 +215,7 @@ async function undoBatch(userId, batchId) {
       [userId, batchId]
     );
     if (touched.size) await rebalanceCompartments(db, [...touched]);
+    if (reprinted.length) await require('./deckAllocation').syncDecksFor(userId, reprinted.map(r => r.id), reprinted.map(r => r.card_id));
     // A container an import made for these copies goes with them, unless something is in
     // it by now.
     for (const id of made) {
@@ -203,4 +229,4 @@ async function undoBatch(userId, batchId) {
   });
 }
 
-module.exports = { recordEvents, entryHistory, undoBatch, diff, newBatchId, SORTED_BY, BATCH_ID, holes };
+module.exports = { recordEvents, placesOf, recordMoved, entryHistory, undoBatch, diff, newBatchId, SORTED_BY, BATCH_ID, holes };

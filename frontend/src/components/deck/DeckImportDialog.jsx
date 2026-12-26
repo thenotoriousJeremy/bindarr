@@ -1,139 +1,103 @@
+import { useState } from 'react';
 import DeckDialog from './DeckDialog';
-import { parseDeckList, pickDeckLineCard } from '../../utils/deckText';
+import { failureText } from '../../utils/apiError';
 import { useT } from '../../utils/i18n';
 import { fetchJson, sendJson } from '../../utils/request';
 
 // The import dialog: a pasted decklist, compared against the collection, then the
-// owned cards added to the open deck. The text and comparison live in DeckBuilder,
-// so closing the dialog keeps what was pasted. A Sideboard section's cards go to
-// the sideboard, a Commander section's lead the deck (where its format has a
-// command zone), and a Maybeboard's stay out (utils/deckText parseDeckList).
+// owned cards added to the open deck: to what is already there, unless the list's
+// counts are to replace it. The server reads the list and matches the names
+// (utils/deckImport.js). The text and comparison live in DeckBuilder, so closing
+// the dialog keeps what was pasted. A Sideboard section's cards go to the
+// sideboard, a Commander section's lead the deck (where its format has a command
+// zone), and a Maybeboard's stay out (shared/decklist.mjs).
 export default function DeckImportDialog({
   activeDeck, deckRules, importText, setImportText, importComparison, setImportComparison,
   comparingImport, setComparingImport, setShowImportModal, showToast, loadDeckDetails,
 }) {
   const { t } = useT();
-  const game = activeDeck?.game || 'pokemon';
-  // The cards of the pasted list a deck takes: a Maybeboard card is in no board.
-  const deckLines = (text) => parseDeckList(text).filter(line => line.board && line.qty >= 1);
-  const search = (name) => fetchJson(`/api/search?name=${encodeURIComponent(name)}&scope=collection&game=${game}`)
-    .then(({ data }) => data);
+  const [replace, setReplace] = useState(false);
+  // { done, total } while the cards are being added.
+  const [progress, setProgress] = useState(null);
+
+  const match = () => fetchJson(`/api/decks/${activeDeck.id}/match`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decklist_text: importText }),
+  }).then(({ data }) => data.lines);
 
   const handleCompareImport = async () => {
     if (!importText.trim() || !activeDeck) return;
     setComparingImport(true);
-    const results = [];
-    // The copies owned go to a card's lines in both boards together, so each line
-    // is compared with what the lines before it left.
-    const promised = new Map();
-
-    for (const parsed of deckLines(importText)) {
-      const { qty, name: rawName, board, commander } = parsed;
-
-      try {
-        const cards = await search(rawName);
-        if (cards.length > 0) {
-          const card = pickDeckLineCard(cards, parsed, game);
-          const owned = Math.max(0, (card.owned_qty || 0) - (promised.get(card.id) || 0));
-          promised.set(card.id, (promised.get(card.id) || 0) + Math.min(qty, owned));
-          const inDeck = activeDeck.cards.find(c => c.id === card.id && (c.board || 'main') === board)?.quantity || 0;
-          results.push({
-            rawName,
-            requestedQty: qty,
-            ownedQty: owned,
-            inDeckQty: inDeck,
-            card: card,
-            board,
-            commander,
-            status: owned >= qty ? 'full' : owned > 0 ? 'partial' : 'missing'
-          });
-        } else {
-          results.push({
-            rawName,
-            requestedQty: qty,
-            ownedQty: 0,
-            inDeckQty: 0,
-            card: null,
-            board,
-            commander,
-            status: 'missing'
-          });
-        }
-      } catch (err) {
-        console.error(err);
-      }
-    }
-    setImportComparison(results);
-    setComparingImport(false);
-  };
-
-  // Add one card to its board, and mark it as a commander where the list says it
-  // leads the deck and the format has a command zone. Throws when the add is refused.
-  const addLine = async (cardId, quantity, board, commander) => {
-    const cards = `/api/decks/${activeDeck.id}/cards`;
-    await sendJson(cards, 'POST', { card_id: cardId, quantity, board });
-    if (commander && board === 'main' && deckRules?.commander) {
-      await sendJson(`${cards}/${encodeURIComponent(cardId)}/commander`, 'PUT', { commander: true }).catch(() => {});
+    try {
+      setImportComparison(await match());
+    } catch (err) {
+      showToast(failureText(t, err, 'deck.errSearch'), { error: true });
+    } finally {
+      setComparingImport(false);
     }
   };
+
+  // The count a line leaves its card at, and whether there is anything to do for it.
+  const countOf = (line) => (replace ? line.set : line.added);
+  const leads = (line) => line.commander && line.board === 'main' && !!deckRules?.commander;
+  const toDo = (line) => !!line.card_id && countOf(line) > 0 && (countOf(line) !== line.in_deck || leads(line));
 
   const handleImportDeck = async () => {
-    if (!activeDeck) return;
-    const itemsToImport = importComparison
-      ? importComparison.filter(item => item.card && item.ownedQty > 0)
-      : [];
-
-    if (itemsToImport.length === 0 && !importText.trim()) return;
-
-    // Counts only the adds the server took: a card the deck's rules refuse (a
-    // copy limit, another game) answers 400, and is not "imported".
-    let addedCount = 0;
-
-    if (importComparison) {
-      for (const item of itemsToImport) {
+    if (!activeDeck || progress) return;
+    setProgress({ done: 0, total: 0 });
+    const cards = `/api/decks/${activeDeck.id}/cards`;
+    let changed = 0;
+    let added = 0;
+    const refused = [];
+    try {
+      // Read again, so that the counts sent are not older than the deck.
+      const lines = (await match()).filter(toDo).sort((a, b) => (countOf(a) - a.in_deck) - (countOf(b) - b.in_deck));
+      for (const [i, line] of lines.entries()) {
+        setProgress({ done: i, total: lines.length });
+        const count = countOf(line);
         try {
-          const addQty = Math.min(item.requestedQty, item.ownedQty);
-          await addLine(item.card.id, addQty, item.board || 'main', item.commander);
-          addedCount += addQty;
-        } catch (err) {
-          console.error(err);
-        }
-      }
-    } else {
-      for (const parsed of deckLines(importText)) {
-        try {
-          const cards = await search(parsed.name);
-          if (cards.length > 0) {
-            await addLine(pickDeckLineCard(cards, parsed, game).id, parsed.qty, parsed.board, parsed.commander);
-            addedCount += parsed.qty;
+          if (count !== line.in_deck) {
+            await sendJson(cards, 'POST', { card_id: line.card_id, quantity: count, board: line.board });
+            changed++;
+            added += Math.max(0, count - line.in_deck);
+          }
+          if (leads(line)) {
+            await sendJson(`${cards}/${encodeURIComponent(line.card_id)}/commander`, 'PUT', { commander: true }).catch(() => {});
           }
         } catch (err) {
           console.error(err);
+          refused.push(line.card_name);
         }
       }
+    } catch (err) {
+      showToast(failureText(t, err, 'deck.errSearch'), { error: true });
+      setProgress(null);
+      return;
     }
+    setProgress(null);
 
-    if (addedCount > 0) {
-      showToast(t('deck.imported', { count: addedCount }));
-      await loadDeckDetails(activeDeck.id);
-      setImportText('');
-      setImportComparison(null);
-      setShowImportModal(false);
-    } else {
-      showToast(t('deck.errNoMatches'), { error: true });
+    if (refused.length) showToast(t('deck.importRefused', { names: refused.join(', ') }), { error: true });
+    if (changed === 0) {
+      if (!refused.length) showToast(t('deck.errNoMatches'), { error: true });
+      return;
     }
+    if (!refused.length) showToast(added > 0 ? t('deck.imported', { count: added }) : t('common.saved'));
+    await loadDeckDetails(activeDeck.id);
+    setImportText('');
+    setImportComparison(null);
+    setShowImportModal(false);
   };
 
-  const close = () => { setShowImportModal(false); setImportComparison(null); };
+  const close = () => { if (progress) return; setShowImportModal(false); setImportComparison(null); };
+  const complete = (line) => !!line.card_id && countOf(line) === (replace ? line.requested : line.in_deck + line.requested);
 
   return (
     <DeckDialog title={t('deck.pasteList')} onClose={close} dirty={!!importText.trim()}
       foot={(
         <>
-          <button type="button" className="btn btn-secondary" onClick={close}>{t('common.cancel')}</button>
+          <button type="button" className="btn btn-secondary" onClick={close} disabled={!!progress}>{t('common.cancel')}</button>
           {!importComparison
             ? <button type="button" className="btn btn-primary" onClick={handleCompareImport} disabled={!importText.trim() || comparingImport}>{t('deck.compare')}</button>
-            : <button type="button" className="btn btn-primary" onClick={handleImportDeck}>{t('pick.deck')}</button>}
+            : <button type="button" className="btn btn-primary" onClick={handleImportDeck} disabled={!!progress || !importComparison.some(toDo)}>{t('pick.deck')}</button>}
         </>
       )}>
       <p className="home-note">{t('deck.pasteDecklistHint')}</p>
@@ -143,28 +107,41 @@ export default function DeckImportDialog({
         placeholder={t('deck.importPlaceholder')}
         aria-label={t('deck.pasteList')}
         value={importText}
+        disabled={!!progress}
         onChange={e => { setImportText(e.target.value); setImportComparison(null); }}
       />
       <p className="home-note">{t('deck.importSectionsHint')}</p>
 
-      {comparingImport ? (
+      {progress ? (
+        <p className="home-note" role="status">{t('deck.importProgress', progress)}</p>
+      ) : comparingImport ? (
         <p className="home-note" role="status">{t('deck.comparing')}</p>
       ) : importComparison && (
         <div className="deck-preview">
-          <h3>{t('deck.fullyOwnedSpecies', { owned: importComparison.filter(i => i.status === 'full').length, total: importComparison.length })}</h3>
+          <h3>{t('deck.fullyOwnedSpecies', { owned: importComparison.filter(complete).length, total: importComparison.length })}</h3>
+          {importComparison.some(line => line.in_deck > 0) && (
+            <label className="home-note">
+              <input type="checkbox" checked={replace} onChange={e => setReplace(e.target.checked)} /> {t('deck.importReplace')}
+            </label>
+          )}
           <ul>
-            {importComparison.map((item, idx) => (
+            {importComparison.map((line, idx) => (
               <li key={idx}>
                 <span>
-                  <b>{item.rawName}</b>
-                  <small>{[t('deck.reqQuantity', { count: item.requestedQty }), item.board === 'side' && t('deck.sideboard')].filter(Boolean).join(' · ')}</small>
+                  <b>{line.name}</b>
+                  <small>{[
+                    t('deck.reqQuantity', { count: line.requested }),
+                    line.board === 'side' && t('deck.sideboard'),
+                    line.in_deck > 0 && t('deck.importInDeck', { count: line.in_deck }),
+                    line.card_id && line.owned < line.requested && t('deck.importPartial', { owned: line.owned, requested: line.requested }),
+                  ].filter(Boolean).join(' · ')}</small>
                 </span>
-                <b className={item.status === 'full' ? undefined : 'deck-need'}>
-                  {item.status === 'full'
-                    ? t('panel.have', { count: item.ownedQty })
-                    : item.status === 'partial'
-                      ? t('deck.importPartial', { owned: item.ownedQty, requested: item.requestedQty })
-                      : t('deck.importMissing')}
+                <b className={complete(line) ? undefined : 'deck-need'}>
+                  {!line.card_id
+                    ? t('deck.importMissing')
+                    : countOf(line) < line.in_deck
+                      ? `×${line.in_deck} → ×${countOf(line)}`
+                      : `+${countOf(line) - line.in_deck}`}
                 </b>
               </li>
             ))}

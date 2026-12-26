@@ -698,6 +698,7 @@ router.put('/settings', authenticateToken, passwordLimiter, route("Couldn't save
     }
   }
 
+  let apiKeyRemoved = false;
   if (password !== undefined) {
     if (typeof password !== 'string' || password.length < 8) {
       return res.status(400).json({ error: 'Passwords need at least 8 characters' });
@@ -716,6 +717,8 @@ router.put('/settings', authenticateToken, passwordLimiter, route("Couldn't save
     // may hold a session made with it. Sign out every other device; this one
     // stays, since it has just proved it knows the password.
     await revokeSessions(req.user.id, { exceptTokenHash: req.sessionTokenHash });
+    // And the API key: whoever had a session could have made one, and it reads on.
+    apiKeyRemoved = (await db.run(`UPDATE users SET api_key = NULL WHERE id = ? AND api_key IS NOT NULL`, [req.user.id])).changes > 0;
   }
 
   if (share_enabled !== undefined) {
@@ -774,6 +777,7 @@ router.put('/settings', authenticateToken, passwordLimiter, route("Couldn't save
   const updatedUser = await db.get(`SELECT id, username, role, share_token, share_enabled, share_locations, tcg_api_key, psa_api_token, graded_price_api_key, pokeinvest_api_key, graded_price_provider, api_key, nav_tabs, ui_prefs, trades_enabled, value_by_condition, condition_factors, default_price_paid FROM users WHERE id = ?`, [req.user.id]);
   res.json({
     message: 'Settings saved',
+    ...(apiKeyRemoved ? { api_key_removed: true } : {}),
     user: await sessionUser(updatedUser)
   });
 }));

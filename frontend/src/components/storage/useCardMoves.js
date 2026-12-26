@@ -4,13 +4,14 @@ import { trashUndo, undoToast, placementUndo } from '../../utils/undo';
 import { failureText } from '../../utils/apiError';
 import { fetchJson, sendJson } from '../../utils/request';
 import { slotText } from '../../utils/finder';
+import { planIdOf } from '../../utils/plannedPockets';
 import { useT } from '../../utils/i18n';
 
 // Moving single cards by hand: Arrange (tap to place), drag and drop, the
 // focused card's move and delete.
 export default function useCardMoves({
   selectedLoc, isBinderType, isCustom, compartments, allCards, showToast, notifyChanged,
-  refreshAll, refreshCards, fetchLocations,
+  refreshAll, refreshCards, fetchLocations, planned,
 }) {
   const { t } = useT();
   // Manual tap-to-place ("Arrange"), custom-order containers only. Pick a card
@@ -42,6 +43,17 @@ export default function useCardMoves({
     setPickedEntryId(prev => (prev === entryId ? null : entryId));
   };
 
+  // A planned card moved to another pocket; whatever is there takes its old one.
+  const movePlan = async (planId, compartmentId, slotNumber) => {
+    const from = planned.plans.find(p => p.id === planId)?.compartment_id;
+    try {
+      await sendJson(`/api/planned-pockets/${planId}/move`, 'POST', { compartment_id: compartmentId, pocket: slotNumber });
+      showToast(t('loc.cardMoved'));
+      setPickedEntryId(null);
+      await Promise.all([refreshCards({ compartments: [compartmentId, from] }), planned.refetch()]);
+    } catch (err) { showToast(failureText(t, err, 'loc.errMove'), { error: true }); }
+  };
+
   // Place a card at a slot. Binder + occupied pocket = swap; otherwise send the
   // slot and let the backend place absolutely (binder) or insert (box). The card
   // defaults to the tap-picked one; drag-and-drop passes the dragged card
@@ -52,6 +64,7 @@ export default function useCardMoves({
       return;
     }
     if (!entryId || occupantEntryId === entryId) { setPickedEntryId(null); return; }
+    if (planIdOf(entryId) != null) { await movePlan(planIdOf(entryId), compartmentId, slotNumber); return; }
     const body = { compartment_id: compartmentId };
     if (isBinderType && occupantEntryId) body.swap_with = occupantEntryId;
     else body.slot = slotNumber;
@@ -109,7 +122,8 @@ export default function useCardMoves({
     if (!over) return;
     // Dropped on the queue: the card leaves the binder rather than moving inside it.
     if (over.id === 'unsorted-queue') {
-      unfileCard(active.id);
+      // A planned card isn't a copy, so there is nothing to take out.
+      if (planIdOf(active.id) == null) unfileCard(active.id);
       return;
     }
     const pocket = over.data?.current;
