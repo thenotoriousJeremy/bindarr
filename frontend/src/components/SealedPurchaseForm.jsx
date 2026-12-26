@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { isDeviceMode } from '../apiBase';
 import { useT } from '../utils/i18n';
@@ -15,7 +15,8 @@ import Contents from './sealed/Contents';
 // Add/edit a sealed product purchase: pick (or type) the product, then store,
 // date, quantity and unit price. Creating N quantity creates N individually
 // trackable sealed units server-side (POST /api/sealed/purchases).
-export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToast }) {
+// onDirty is told whether there is input here that closing would lose.
+export default function SealedPurchaseForm({ initial, onSaved, onCancel, onDirty, showToast }) {
   const { t } = useT();
   const editing = !!initial?.id;
   const [newGame, pickGame] = useOneGame('prices');
@@ -35,6 +36,10 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, showToa
   const [contentsNote, setContentsNote] = useState(initial?.contents_note || '');
   const [busy, setBusy] = useState(false);
   const { currency, show } = useFx();
+  const fields = JSON.stringify([product?.name, store, purchaseDate, quantity, unitPrice, marketValue, notes, availableToAll, contentsNote]);
+  const [first] = useState(fields);
+  const dirty = fields !== first;
+  useEffect(() => { onDirty?.(dirty); }, [dirty, onDirty]);
   // A value fetched from TCGplayer is in dollars. Until it is typed over (and so
   // becomes the person's own, in their currency) the box shows it converted, or
   // nothing when there is no rate: never a dollar figure beside another sign.

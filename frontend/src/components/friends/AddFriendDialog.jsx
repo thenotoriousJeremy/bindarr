@@ -102,7 +102,7 @@ export default function AddFriendDialog({ data, code, onAdded, onClose, onMade, 
   };
 
   return (
-    <Modal onClose={onClose} labelledBy={title} className="glass-panel friend-dialog is-narrow">
+    <Modal onClose={onClose} labelledBy={title} dirty={!!given.trim() && given !== (code || '')} className="glass-panel friend-dialog is-narrow">
       <header className="friend-dialog-head">
         <h3 id={title}>{t('friends.add')}</h3>
         <button type="button" className="btn btn-secondary btn-icon-only" onClick={onClose} aria-label={t('common.close')}><X size={16} /></button>

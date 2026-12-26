@@ -35,7 +35,7 @@ function onKeyDown(e) {
 // - Esc closes; a backdrop click closes too, but never silently discards
 //   edits: `dirty` asks first, `closeOnBackdrop={false}` ignores it outright
 // - phone Back closes it, through useBackGuard (`backGuard={false}` when the
-//   caller already guards the same state)
+//   caller already guards the same state), and asks first like Esc
 //
 // `overlayStyle` styles the full-screen backdrop (`.modal-overlay` supplies
 // the safe-area padding); `className`/`style` style the dialog panel.
@@ -61,7 +61,12 @@ export default function Modal({
   const requestRef = useRef(request);
   requestRef.current = request;
 
-  useBackGuard(backGuard, onClose);
+  useBackGuard(backGuard, () => {
+    // Back never leaves typed input behind unasked; false keeps the guard.
+    if (closeDecision({ source: 'back', dirty }) === 'close') { onCloseRef.current?.(); return true; }
+    requestRef.current('back');
+    return false;
+  });
 
   useEffect(() => {
     const entry = { ref, request: (source) => requestRef.current(source) };

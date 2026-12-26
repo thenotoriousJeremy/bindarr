@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { SortBuilder, FilterBuilder } from '../SortFilterBuilder';
 import PageColumnsSelect from '../PageColumnsSelect';
@@ -15,8 +16,9 @@ import { fillParts } from '../../utils/translate';
 // Per-compartment filing-rule editor.
 export function CompartmentRulesModal({ rulesComp, setRulesComp, isBinderType, compRuleDraft, setCompRuleDraft, setsList, filterFieldOptions, saveCompartmentRules }) {
   const { t } = useT();
+  const [first] = useState(() => JSON.stringify(compRuleDraft));
   return (
-    <Modal onClose={() => setRulesComp(null)} label={t('loc.compartmentRulesTitle', { name: rulesComp.display_label })} closeOnBackdrop={false}
+    <Modal onClose={() => setRulesComp(null)} dirty={JSON.stringify(compRuleDraft) !== first} label={t('loc.compartmentRulesTitle', { name: rulesComp.display_label })} closeOnBackdrop={false}
       className="glass-panel" style={{ width: '480px', maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', background: 'var(--bg-secondary)' }}>
         <h3 style={{ margin: 0 }}>{t('loc.compartmentRulesTitle', { name: rulesComp.display_label })}</h3>
         {!compRuleDraft.length && (
@@ -61,8 +63,11 @@ export default function ContainerSettingsModal({
   const { t } = useT();
   const leaving = gameDraft === 'any' ? 0
     : cards.reduce((n, c) => n + ((c.game || LEGACY_GAME) === gameDraft ? 0 : c.quantity || 1), 0);
+  // As it opened: what differs from it now is lost on closing.
+  const drafts = JSON.stringify([nameDraft, countDraft, capacityDraft, columnsDraft, stackingDraft, fixedDraft, sortDraft, filterDraft, gameDraft]);
+  const [first] = useState(drafts);
   return (
-    <Modal onClose={() => setShowRulesModal(false)} label={t('settings.title')} closeOnBackdrop={false}
+    <Modal onClose={() => setShowRulesModal(false)} dirty={drafts !== first} label={t('settings.title')} closeOnBackdrop={false}
       className="glass-panel" style={{ width: '400px', maxWidth: '100%', maxHeight: '90vh', overflowY: 'auto', overscrollBehavior: 'contain', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem', background: 'var(--bg-secondary)' }}>
         <h3 style={{ margin: 0 }}>{t('settings.title')}</h3>
 

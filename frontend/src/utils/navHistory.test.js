@@ -268,3 +268,25 @@ test('entries written by someone else count as the start', async () => {
   assert.deepEqual(closed, []);
   assert.equal(nav.openGuards(), 1);
 });
+
+test('a guard that answers false stays, and takes the next Back too', async () => {
+  const { win, nav, closed, guard } = setup();
+  nav.push('/decks');
+  let dirty = true;
+  const dispose = nav.pushGuard(() => { closed.push('form'); return !dirty; });
+  win.history.back();
+  await settle();
+  assert.equal(win.url(), '/decks');
+  assert.equal(nav.openGuards(), 1);
+  // The question it opened closes on the next Back, and the form is still guarded.
+  guard('ask');
+  win.history.back();
+  await settle();
+  assert.deepEqual(closed, ['form', 'ask']);
+  assert.equal(nav.openGuards(), 1);
+  dirty = false;
+  dispose(); // answered yes: closed by its own button
+  await settle();
+  assert.equal(win.index(), 1);
+  assert.equal(nav.openGuards(), 0);
+});

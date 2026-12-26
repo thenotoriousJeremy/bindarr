@@ -34,7 +34,7 @@ if (Capacitor.isNativePlatform()) {
 }
 
 // Push a guard entry: a back gesture pops it and runs onClose instead of
-// leaving the page / exiting the app. Returns a disposer that removes the
+// leaving the page / exiting the app (onClose answering false keeps it). Returns a disposer that removes the
 // guard and consumes its history entry (for programmatic close via button).
 export function pushBackGuard(onClose) {
   return getNav().pushGuard(onClose);
@@ -46,6 +46,6 @@ export function useBackGuard(isOpen, onClose) {
 
   useEffect(() => {
     if (!isOpen) return;
-    return pushBackGuard(() => onCloseRef.current && onCloseRef.current());
+    return pushBackGuard(() => onCloseRef.current?.());
   }, [isOpen]);
 }
