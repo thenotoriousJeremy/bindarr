@@ -219,6 +219,7 @@ const STATEMENTS = [
   //   give, want  the cards this account gives and gets, as JSON
   //   note        from whoever asked, `answer` from whoever was asked
   //   done        this side has recorded the cards as swapped; `their_done`, the other
+  //   said_yes    this account answered yes to their request (friends/trades.js)
   //   seq         our last word on it, for a friend elsewhere: its place in our changes
   //   news        something the other side did that this one has not seen yet
   //   hidden      cleared from the list by its owner
@@ -232,6 +233,7 @@ const STATEMENTS = [
     seq INTEGER,
     done INTEGER NOT NULL DEFAULT 0,
     their_done INTEGER NOT NULL DEFAULT 0,
+    said_yes INTEGER NOT NULL DEFAULT 0,
     news INTEGER NOT NULL DEFAULT 0,
     hidden INTEGER NOT NULL DEFAULT 0,
     at INTEGER NOT NULL,
@@ -305,9 +307,18 @@ async function ensureFriendTables() {
   for (const [table, columns] of [
     ['friend_profiles', { open_here: FLAG, by_server: FLAG, picture: 'TEXT', closed: FLAG, follow_offered: FLAG }],
     ['friend_links', { fresh: FLAG, picture: 'TEXT', picture_told: 'TEXT' }],
+    ['friend_trades', { said_yes: FLAG }],
   ]) {
     const has = new Set((await db.all(`PRAGMA table_info(${table})`)).map(c => c.name));
-    for (const [column, type] of Object.entries(columns)) if (!has.has(column)) await db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    for (const [column, type] of Object.entries(columns)) {
+      if (has.has(column)) continue;
+      // Together: cut off between the two, the second would never run.
+      await db.withTransaction(async () => {
+        await db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+        // Agreements from before there was a column for them.
+        if (column === 'said_yes') await db.run(`UPDATE friend_trades SET said_yes = 1 WHERE mine = 0 AND state = 'accepted'`);
+      });
+    }
   }
   await allowFollowing();
 }

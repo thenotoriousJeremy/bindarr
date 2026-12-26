@@ -248,7 +248,8 @@ function AdminPanel({ showToast, onRunSetup }) {
       });
 
       if (response.ok) {
-        showToast(t('admin.passwordUpdated', { name: targetUser.username }));
+        const data = await response.json();
+        showToast(t(data.api_key_removed ? 'admin.passwordUpdatedKey' : 'admin.passwordUpdated', { name: targetUser.username }));
         setUpdatePassword('');
         setTargetUser(null);
       } else {

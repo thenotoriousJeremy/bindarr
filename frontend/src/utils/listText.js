@@ -68,19 +68,3 @@ export function shownSummary({ summary, by_game: byGame }, isShown) {
 // Whether a card costs no more now than the most it may. Both are what useFx's show()
 // gives; prices that could not be brought into one currency are not compared.
 export const inBudget = (now, most) => !!now && !!most && now.currency === most.currency && now.amount <= most.amount;
-
-export async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    // Non-secure contexts (a LAN install over http) have no clipboard API.
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand('copy');
-    ta.remove();
-    return ok;
-  }
-}

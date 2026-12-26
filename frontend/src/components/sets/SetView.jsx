@@ -25,6 +25,7 @@ import { useShownTrigger } from '../../utils/useShownTrigger';
 import { useStableCallback } from '../../utils/useStableCallback';
 import { cardKeys } from '../../utils/cardKeys';
 import { useT } from '../../utils/i18n';
+import { copyText } from '../../utils/clipboard';
 import { useWishlist } from '../../utils/useWishlist';
 
 // The card's pop-up is large, and only needed once a card is pressed.
@@ -115,8 +116,7 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
     : about ? `${t('sets.toFinish', { value: about })}${summary.unpriced_missing ? ` · ${t('sets.unpriced', { count: summary.unpriced_missing })}` : ''}` : t('sets.valueUnknown');
   const parts = currencyTotals(summary.missing_value);
 
-  const copy = (text, said, failed) => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard')))
-    .then(() => showToast(said)).catch(() => showToast(failed));
+  const copy = (text, said, failed) => copyText(text).then(ok => (ok ? showToast(said) : showToast(failed, { error: true })));
   const copyList = () => copy(listAsText(shown.map(card => ({ card, quantity_wanted: 1 }))), t('sets.copied', { count: shown.length }), t('lists.errCopy'));
   const buy = () => {
     const items = purchaseList(data.cards, { variants, setCode: data.set.tcgplayer_set_code || null });

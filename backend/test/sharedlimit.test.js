@@ -65,13 +65,25 @@ async function main() {
   await db.run(`UPDATE users SET share_enabled = 1 WHERE id = ?`, [owner]);
   console.log('PASS: the shared view is reused briefly, and never past turning sharing off');
 
+  // --- the total is in one currency, and says which -----------------------------------
+  await db.run(`INSERT INTO fx_rates (rate_date, currency, rate) VALUES ('2026-01-02', 'USD', 2)`);
+  await db.run(`INSERT INTO card_cache (id, name, game, price_trend, price_currency) VALUES ('mtg-euro-1', 'Euro Card', 'mtg', 3, 'EUR')`);
+  await db.run(`INSERT INTO users (username, password_hash, share_token, share_enabled) VALUES ('mixed', 'x', 'mixed-tok', 1)`);
+  for (const card of ['mtg-shared-1', 'mtg-euro-1']) {
+    await db.run(`INSERT INTO collection (card_id, user_id, quantity, game) SELECT ?, id, 1, 'mtg' FROM users WHERE username = 'mixed'`, [card]);
+  }
+  r = await get('/api/shared/mixed-tok');
+  assert.deepStrictEqual([r.json.stats.summary.totalValue, r.json.stats.summary.currency], [8, 'USD'], '$2 and 3 euros at 2 dollars each');
+  assert.deepStrictEqual(r.json.collection.map(c => [c.game, c.price_currency]).sort(), [['mtg', 'EUR'], ['mtg', 'USD']]);
+  console.log('PASS: the shared total is converted, and each card says its game and currency');
+
   // --- a per-address limit ------------------------------------------------------------
-  // Four requests so far. Binder artwork is not counted.
+  // Five requests so far. Binder artwork is not counted.
   for (let i = 0; i < 70; i++) {
     assert.strictEqual((await get(`/api/shared/share-tok/containers/1/art/${i + 1}`)).status, 404, 'art requests are answered');
   }
-  for (let i = 0; i < 56; i++) {
-    assert.notStrictEqual((await get('/api/shared/share-tok')).status, 429, `view ${i + 5} is within the limit`);
+  for (let i = 0; i < 55; i++) {
+    assert.notStrictEqual((await get('/api/shared/share-tok')).status, 429, `view ${i + 6} is within the limit`);
   }
   r = await get('/api/shared/share-tok');
   assert.strictEqual(r.status, 429, 'the sixty-first share request in a minute is refused');

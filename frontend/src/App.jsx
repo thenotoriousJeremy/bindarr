@@ -22,6 +22,7 @@ import { isNative, isDemo, isDeviceMode, setDeviceMode, getServerUrl } from './a
 import { addOwnedGames } from './utils/games';
 import { applyUiPrefs, saveUiPrefs, storedPrefs } from './utils/uiPrefs';
 import { getCurrency } from './utils/formatPrice';
+import { setOpeningUnit } from './utils/openingUnit';
 import { offersTradeShortcuts } from './utils/tradeAccess';
 import { parseOidcReturn, takeVerifier } from './utils/nativeOidc';
 import { isSessionExpired } from './utils/sessionExpiry';
@@ -287,6 +288,7 @@ function App() {
     wishlist.reset();
     forgetCurrentGame();
     forgetRecent();
+    setOpeningUnit(null);
     scrollByTabRef.current = {};
     setSetupStep(null);
   };

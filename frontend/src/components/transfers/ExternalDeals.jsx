@@ -10,6 +10,8 @@ import { costText, timestampText } from '../../utils/transferView';
 import GameChips from '../GameChips';
 import SealedCatalogPicker from '../SealedCatalogPicker';
 import LoadMore from './LoadMore';
+import QuantityInput from '../QuantityInput';
+import { CONDITIONS, conditionLabel, getPrintings, printingLabel } from '../../utils/cardOptions';
 
 // Deals recorded with people outside Bindarr: a local record only, nobody is
 // sent a proposal. Kept on every device, the phone in device mode included.
@@ -68,7 +70,9 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
       price_currency: card.price_currency,
     };
     onItemsChange((current) => {
-      const existing = current.find(row => row.type === 'card' && row.card_id === item.card_id);
+      // One that was since marked as another condition or finish is its own line.
+      const existing = current.find(row => row.type === 'card' && row.card_id === item.card_id
+        && row.condition === item.condition && row.printing === item.printing);
       if (existing) return current.map(row => (row === existing ? { ...row, quantity: Math.min(100, row.quantity + 1) } : row));
       return [...current, item];
     });
@@ -94,10 +98,8 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
     setOriginUnitNumber('');
   };
 
-  const updateReceivedQuantity = (item, quantity) => {
-    onItemsChange(current => current.map(row => (row === item
-      ? { ...row, quantity: Math.max(1, Math.min(100, Number(quantity) || 1)) }
-      : row)));
+  const update = (item, changes) => {
+    onItemsChange(current => current.map(row => (row === item ? { ...row, ...changes } : row)));
   };
 
   return (
@@ -153,20 +155,24 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
       {items.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
           {items.map((item, index) => (
-            <div key={`${item.type}:${item.card_id || item.product_name}:${index}`} className="glass-panel" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.5rem' }}>
-              <span style={{ flex: 1, minWidth: 0, color: 'var(--text-strong)', fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.name || item.product_name}</span>
+            <div key={`${item.type}:${item.card_id || item.product_name}:${index}`} className="glass-panel" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.65rem', padding: '0.5rem' }}>
+              <span style={{ flex: '1 1 10rem', minWidth: 0, color: 'var(--text-strong)', fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.name || item.product_name}</span>
+              {item.type === 'card' && (
+                <>
+                  <select className="select-control" value={item.condition} disabled={disabled} aria-label={`${t('card.condition')}: ${item.name}`}
+                    onChange={event => update(item, { condition: event.target.value })}>
+                    {CONDITIONS.map(value => <option key={value} value={value}>{conditionLabel(t, value)}</option>)}
+                  </select>
+                  <select className="select-control" value={item.printing} disabled={disabled} aria-label={`${t('panel.finish')}: ${item.name}`}
+                    onChange={event => update(item, { printing: event.target.value })}>
+                    {getPrintings(item.game).map(({ value }) => <option key={value} value={value}>{printingLabel(t, value, item.game)}</option>)}
+                  </select>
+                </>
+              )}
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
                 {t('card.quantity')}
-                <input
-                  type="number"
-                  className="input-control"
-                  min="1"
-                  max="100"
-                  value={item.quantity}
-                  disabled={disabled}
-                  onChange={event => updateReceivedQuantity(item, event.target.value)}
-                  style={{ width: '4.5rem', padding: '0.45rem 0.55rem' }}
-                />
+                <QuantityInput max={100} value={item.quantity} disabled={disabled} onChange={quantity => update(item, { quantity })}
+                  style={{ width: '4.5rem', padding: '0.45rem 0.55rem' }} />
               </label>
               <button
                 type="button"

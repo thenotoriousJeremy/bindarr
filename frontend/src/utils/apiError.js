@@ -105,6 +105,7 @@ const KEYS = {
   friend_name_needed: 'apiError.friendNameNeeded',
   friend_no_address: 'apiError.friendNoAddress',
   friend_box_empty: 'apiError.friendBoxEmpty',
+  friend_box_unshared: 'apiError.friendBoxUnshared',
   friend_trade_gone: 'apiError.friendTradeGone',
   friend_trade_changed: 'apiError.friendTradeChanged',
   friend_trade_short: 'apiError.friendTradeShort',

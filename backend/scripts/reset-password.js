@@ -7,7 +7,7 @@
 //
 // Sets a new password -- random, or NEW_PASSWORD when it is set -- hashed exactly
 // as the app hashes it (db.hashPassword, which login verifies), signs that user
-// out of every session, and prints the new password once. Exits 1 when there is
+// out of every session, removes their API key, and prints the new password once. Exits 1 when there is
 // no such user and 2 on bad usage, so a script can tell the two apart.
 //
 // Safe beside a running server: one short transaction through SQLite's own
@@ -51,12 +51,14 @@ async function resetPassword(username, { password } = {}) {
   const generated = password === undefined;
   const next = generated ? generatePassword() : password;
   let signedOut = 0;
+  let apiKeyRemoved = false;
   await db.withTransaction(async () => {
     await db.run(`UPDATE users SET password_hash = ? WHERE id = ?`, [db.hashPassword(next), user.id]);
     // Whoever had the old password may still hold a session made with it.
     signedOut = (await revokeSessions(user.id)).changes;
+    apiKeyRemoved = (await db.run(`UPDATE users SET api_key = NULL WHERE id = ? AND api_key IS NOT NULL`, [user.id])).changes > 0;
   });
-  return { username: user.username, password: next, generated, signedOut };
+  return { username: user.username, password: next, generated, signedOut, apiKeyRemoved };
 }
 
 // docker exec runs as root unless told otherwise, while the server runs as the
@@ -112,6 +114,7 @@ async function main() {
       return 1;
     }
     console.log(`Password for "${result.username}" reset; ${result.signedOut} session(s) signed out.`);
+    if (result.apiKeyRemoved) console.log('Their API key was removed.');
     console.log(result.generated ? `New password: ${result.password}` : 'New password: the one given in NEW_PASSWORD.');
     console.log('Sign in with it, then change it under Settings.');
     return 0;

@@ -1,7 +1,7 @@
 import BarChart from './BarChart';
 import Donut from './Donut';
 import { useT } from '../../utils/i18n';
-import { formatPrice } from '../../utils/formatPrice';
+import { useFx } from '../../utils/useFx';
 
 // The shared-collection page's plots, in their own module so a visitor sees the
 // owner's numbers and cards first. Each one fills the sized .chart-container its
@@ -11,14 +11,15 @@ import { formatPrice } from '../../utils/formatPrice';
 // name does not; the name shows on hover. Other games keep the set name.
 const setAxisLabel = (set) => (set.game === 'mtg' && set.id ? String(set.id).toUpperCase() : set.name);
 
-export function SharedSetBars({ data }) {
+export function SharedSetBars({ data, currency }) {
   const { t } = useT();
+  const { show } = useFx();
   return (
     <BarChart
       items={data.map(set => ({ name: set.name, label: setAxisLabel(set), value: set.value }))}
       label={t('dash.value')}
       color="var(--accent-blue)"
-      format={(v) => `$${formatPrice(v)}`}
+      format={(v) => show(v, currency).text}
       horizontal
     />
   );

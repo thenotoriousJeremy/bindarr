@@ -62,6 +62,10 @@ async function main() {
   assert.ok(verifyPassword('their-password-1', await hashOf(bystanderId)));
   console.log('PASS: a chosen password is hashed as login expects and every session is signed out');
 
+  await db.run(`UPDATE users SET api_key = 'bnd_trainers_key' WHERE id = ?`, [trainerId]);
+  assert.strictEqual((await resetPassword('trainer', { password: 'brand-new-pass' })).apiKeyRemoved, true);
+  assert.strictEqual((await db.get(`SELECT api_key FROM users WHERE id = ?`, [trainerId])).api_key, null, 'the API key goes too');
+
   // --- No password given: a random one, strong enough --------------------------
   const random = await resetPassword('trainer');
   assert.strictEqual(random.generated, true);

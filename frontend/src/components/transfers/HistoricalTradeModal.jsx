@@ -8,6 +8,8 @@ import { LatestRequest, fetchJson, isAbortError } from '../../utils/request';
 import { calendarDateText, otherParty, sameUser } from '../../utils/transferView';
 import GameChips from '../GameChips';
 import Modal from '../Modal';
+import QuantityInput from '../QuantityInput';
+import { ask } from '../../utils/ask';
 
 function cardName(card) {
   return card.printed_name || card.name || card.card_id;
@@ -180,14 +182,11 @@ function CardItemEditor({ cards, items, onChange, direction, disabled }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                   <label style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>
                     {t('card.quantity')}
-                    <input
-                      type="number"
-                      className="input-control"
-                      min="1"
+                    <QuantityInput
                       max={quantityLimit}
                       value={item.quantity}
                       disabled={disabled || (direction === 'received' && Boolean(linkedCopy))}
-                      onChange={event => updateItem(index, { quantity: Math.max(1, Math.min(quantityLimit, Number(event.target.value) || 1)) })}
+                      onChange={quantity => updateItem(index, { quantity })}
                       style={{ width: '4.3rem', padding: '0.4rem' }}
                     />
                   </label>
@@ -233,6 +232,11 @@ export default function HistoricalTradeModal({
   const [error, setError] = useState('');
   const reviewing = mode === 'review';
   const dirty = !reviewing && (givenItems.length > 0 || receivedItems.length > 0 || message.trim() !== '');
+
+  // Cancel and the cross ask first, as Escape does.
+  const leave = async () => {
+    if (!dirty || await ask({ title: t('ask.discard'), yes: t('ask.discardYes'), no: t('ask.discardNo') })) onClose();
+  };
 
   const attempt = async (work, fallbackKey) => {
     setSaving(true);
@@ -289,7 +293,7 @@ export default function HistoricalTradeModal({
         <h3 id="historical-trade-title" style={{ margin: 0, color: 'var(--text-strong)' }}>
           {reviewing ? t('historical.reviewTitle', { user: partner }) : t('historical.createTitle')}
         </h3>
-        <button type="button" className="btn btn-secondary" aria-label={t('common.close')} title={t('common.close')} disabled={saving} onClick={onClose}><X size={16} /></button>
+        <button type="button" className="btn btn-secondary" aria-label={t('common.close')} title={t('common.close')} disabled={saving} onClick={leave}><X size={16} /></button>
       </div>
       <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem' }}>
         {reviewing ? t('historical.reviewHint') : t('historical.createHint')}
@@ -376,7 +380,7 @@ export default function HistoricalTradeModal({
             <textarea className="input-control" rows={2} maxLength={1000} value={message} onChange={event => setMessage(event.target.value)} />
           </label>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-            <button type="button" className="btn btn-secondary" disabled={saving} onClick={onClose}>{t('common.cancel')}</button>
+            <button type="button" className="btn btn-secondary" disabled={saving} onClick={leave}>{t('common.cancel')}</button>
             <button type="submit" className="btn btn-primary" disabled={saving || !recipientId || !givenItems.length || !receivedItems.length}>
               {saving ? t('common.saving') : t('historical.submit')}
             </button>

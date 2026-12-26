@@ -3448,5 +3448,9 @@
   "scan.errCameraLost": "783ac34a:2d55f414",
   "settings.backupLast": "b0093b56:b4859df2",
   "settings.backupNever": "e806161c:202e1402",
-  "settings.backupTooBig": "69f38f1a:86ac323c"
+  "settings.backupTooBig": "69f38f1a:86ac323c",
+  "login.errBadAnswer": "4e4841ee:479d6f99",
+  "admin.passwordUpdatedKey": "68e50dd6:16410627",
+  "settings.passwordUpdatedKey": "8975ee37:728270d8",
+  "apiError.friendBoxUnshared": "f7899f8a:05111499"
 }
