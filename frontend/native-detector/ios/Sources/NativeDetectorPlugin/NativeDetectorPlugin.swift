@@ -10,6 +10,7 @@ import BindarrOrt
 //   status()                      -> { tag, engine }
 //   load({ model, tag, ep })      -> { engine, loadMs, timings, errors }
 //   detect({ image })             -> { corners[8], sharpness, presence, runMs, prepMs }
+//   release()                     -> {}
 //
 // Keep this the ONLY file with an @objc(...) plugin annotation: `cap sync` builds
 // the iOS plugin class list from the first such match in each Swift file.
@@ -20,7 +21,8 @@ public class NativeDetectorPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "load", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "detect", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "detect", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "release", returnType: CAPPluginReturnPromise)
     ]
 
     private static let size = 384
@@ -111,6 +113,17 @@ public class NativeDetectorPlugin: CAPPlugin, CAPBridgedPlugin {
             } catch {
                 call.reject("load failed: \(error.localizedDescription)")
             }
+        }
+    }
+
+    @objc func release(_ call: CAPPluginCall) {
+        Self.queue.async {
+            if let old = Self.session { bindarr_ort_release(old) }
+            Self.session = nil
+            Self.outputNames = []
+            Self.loadedTag = nil
+            Self.engine = nil
+            call.resolve()
         }
     }
 

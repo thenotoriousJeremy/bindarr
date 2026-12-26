@@ -43,6 +43,7 @@ import java.util.concurrent.Executors;
 //   status()                      -> { tag, engine }        what is loaded now
 //   load({ model, tag, ep })      -> { engine, loadMs, timings, errors }
 //   detect({ image })             -> { corners[8], sharpness, presence, runMs, prepMs }
+//   release()                     -> {}                     lets the loaded model go
 //
 // Frames arrive as base64 JPEG (~30 KB) rather than raw RGBA (~590 KB): the bridge
 // is JSON strings, and encoding plus decoding a small JPEG is far cheaper than
@@ -150,6 +151,14 @@ public class NativeDetectorPlugin extends Plugin {
                 Log.e(TAG, "load failed", t);
                 call.reject("load failed: " + t.getMessage());
             }
+        });
+    }
+
+    @PluginMethod
+    public void release(PluginCall call) {
+        EXECUTOR.execute(() -> {
+            closeSession();
+            call.resolve();
         });
     }
 

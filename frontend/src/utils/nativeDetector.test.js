@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { jpegBase64, modelTag, nativeDetectorAvailable, readPixelsIfDetected } from './nativeDetector.js';
+import { createIdleRelease, jpegBase64, modelTag, nativeDetectorAvailable, readPixelsIfDetected } from './nativeDetector.js';
 import { SHARPNESS_GATE } from './detectResult.js';
 
 test('a frame with no card in view skips the pixel readback', () => {
@@ -46,4 +46,18 @@ test('modelTag is stable and tells models and engine overrides apart', () => {
   assert.notEqual(modelTag(new Uint8Array(4407545)), modelTag(fast));
   // An engine override reloads even when the model is unchanged.
   assert.notEqual(modelTag(fast, 'cpu'), modelTag(fast, 'auto'));
+});
+
+test('the model is let go of only after the scanner has stayed closed', async () => {
+  let released = 0;
+  const idle = createIdleRelease(() => { released += 1; }, 20);
+  const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+  idle.later();
+  idle.cancel();        // opened again in time
+  await sleep(40);
+  assert.equal(released, 0);
+  idle.later();
+  idle.later();
+  await sleep(40);
+  assert.equal(released, 1);
 });

@@ -74,9 +74,29 @@ export function jpegBase64(canvas) {
 
 let ready = null;
 
+// How long the scanner stays closed before the model is let go of. Longer than a look at a
+// card in the collection and back, which should not wait for a load.
+export const RELEASE_AFTER_MS = 2 * 60 * 1000;
+
+// `release` runs once `after` has passed with no cancel().
+export function createIdleRelease(release, after = RELEASE_AFTER_MS) {
+  let timer = null;
+  const cancel = () => clearTimeout(timer);
+  return { cancel, later: () => { cancel(); timer = setTimeout(release, after); } };
+}
+
+// The session and its memory would otherwise stay for as long as the app runs. An app
+// build without release() rejects, and keeps it.
+const idle = createIdleRelease(() => {
+  ready = null;
+  NativeDetector.release().catch(() => {});
+});
+export const releaseNativeDetectorLater = () => { if (ready) idle.later(); };
+
 // Resolves with the engine name once the plugin holds the model. getModel is
 // cardDetector's model fetch (server, cache, or device-mode download).
 export function loadNativeDetector(getModel) {
+  idle.cancel();
   if (!ready) {
     ready = (async () => {
       const bytes = new Uint8Array(await getModel());
