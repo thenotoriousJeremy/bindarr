@@ -32,7 +32,7 @@ const releaseAssets = require('./utils/releaseAssets');
 const { cacheNormalizedCards } = require('./utils/cardCache');
 const { parseCardRow } = require('./utils/priceHelpers');
 const { referencingTables, deleteUnreferenced } = require('./utils/cardReferences');
-const { normName } = require('./utils/setCatalogueMatch');
+const { plainName, productAtNumber } = require('./utils/setCatalogueMatch');
 const { productImageUrl } = require('./utils/tcgcsvSlim');
 
 const PREFIX = 'tcgplayer-';
@@ -254,13 +254,6 @@ async function dropFallbackSet(setId) {
 
 // --- borrowed art -----------------------------------------------------------------
 
-// A name as both sides write it. TCGplayer appends the number to some names
-// ('Meganium - 001'); `loose` also drops '(Delta Species)' and '[Staff]'.
-const plainName = (s, loose = false) => {
-  let name = String(s || '').replace(/☆/g, ' Star');
-  if (loose) name = name.replace(/\([^)]*\)|\[[^\]]*\]/g, '').trim();
-  return normName(name.replace(/\s-\s[a-z]*\d+(\/[a-z]*\d+)?$/i, ''));
-};
 const only = (list) => (list.length === 1 ? list[0] : null);
 const letters = (key) => /^[a-z]*/.exec(key)[0];
 
@@ -269,9 +262,8 @@ const letters = (key) => /^[a-z]*/.exec(key)[0];
 // while TCGplayer keeps each reprint's original number (Blastoise is 2/102).
 function productFor(card, products, byNumber) {
   const key = tcgcsv.normNumber(card.number);
-  const name = plainName(card.name);
   const hits = byNumber.get(key);
-  if (hits) return only(hits) || (name ? only(hits.filter(p => plainName(p.name) === name)) : null);
+  if (hits) return productAtNumber(card, hits);
   const prefix = letters(key);
   if (!prefix || [...byNumber.keys()].some(k => letters(k) === prefix)) return null;
   const loose = plainName(card.name, true);
