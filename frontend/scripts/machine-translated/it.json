@@ -3459,5 +3459,9 @@
   "sets.grayMissing": "3f5968a1:e584125f",
   "sets.noDetails.one": "f6ad9fdb:1b2a668e",
   "sets.noDetails.many": "53962c2b:b2f448be",
-  "sets.noDetails.other": "53962c2b:b2f448be"
+  "sets.noDetails.other": "53962c2b:b2f448be",
+  "scan.errCameraLost": "f58e4e17:2d55f414",
+  "settings.backupLast": "2ecf8843:b4859df2",
+  "settings.backupNever": "e9e313d0:202e1402",
+  "settings.backupTooBig": "9775e633:86ac323c"
 }

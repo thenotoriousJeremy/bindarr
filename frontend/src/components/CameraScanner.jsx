@@ -28,6 +28,7 @@ import { useEscape } from '../utils/a11y';
 import { usePhone } from '../utils/useMediaQuery';
 import { useShownGames } from '../utils/currentGame';
 import { useStableHandlers } from '../utils/useStableCallback';
+import { keepScreenOn } from '../utils/wakeLock';
 import { useT } from '../utils/i18n';
 
 // How many candidates of a scan are looked up to ask about them, and how many are kept for
@@ -89,7 +90,7 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
   const rearm = () => { autoArmed.current = true; capturedQuad.current = null; };
 
   const camera = useCameraStream({ showToast, t, onBeforeOpen: () => { session.hush(); setLastScan(null); setOtherGame(null); rearm(); } });
-  const { cameraActive, cameraErrorKey, hasTorch, isTorchOn, toggleTorch, videoInputs, activeCameraId, switchCamera, cameraLabel, videoRef, startCamera } = camera;
+  const { cameraActive, cameraLive, cameraErrorKey, hasTorch, isTorchOn, toggleTorch, videoInputs, activeCameraId, switchCamera, cameraLabel, videoRef, startCamera } = camera;
 
   // The part of the picture the frame is on, turned with it.
   const framed = (video, frame, maxW = 0, target = null, square = false) =>
@@ -112,6 +113,8 @@ export default function CameraScanner({ game, pickGame, boxes, session, offline,
   minSteadyRef.current = settings.minSteady;
   timerMsRef.current = autoAdd ? settings.timer * 1000 : 0;
   onCountRef.current = (ms) => rise(settings.timerSound ? ms : 0);
+  // Nobody touches the screen while cards are scanned by themselves, so it is kept from going dark.
+  useEffect(() => (cameraLive && scanning ? keepScreenOn() : undefined), [cameraLive, scanning]);
 
   // What a scan came to. The answer may be seconds away, so the box and "Add by itself" are
   // those of then (`newest`, below).
