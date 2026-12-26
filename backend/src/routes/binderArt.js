@@ -16,12 +16,7 @@ const router = express.Router();
 // Unreferenced uploads are swept after a day: an upload is unreferenced until
 // the editor saves its layer, so a fresh one must survive long enough for that.
 const ORPHAN_AGE = '-1 day';
-// A ceiling on what one account can park on disk. Each layer references one
-// artwork, so this is far above anything a real binder needs.
-const MAX_ARTWORKS_PER_USER = 200;
-// Mask coordinates are bounded by the widest page the binder UI can draw
-// (MAX_PAGE_COLUMNS in storage.js is 12) with room for tall pages.
-const MAX_GRID = 64;
+const { MAX_ARTWORKS_PER_USER } = store;
 
 const rawImage = express.raw({
   type: ['image/jpeg', 'image/png', 'image/webp'],
@@ -38,56 +33,8 @@ function parseImage(req, res, next) {
   });
 }
 
-const posInt = (v) => {
-  const n = Number(v);
-  return Number.isInteger(n) && n > 0 ? n : null;
-};
-
-function finiteIn(value, min, max) {
-  const n = Number(value);
-  return Number.isFinite(n) && n >= min && n <= max ? n : null;
-}
-
-// Validate a layer body. Returns { layer } or { error }.
-function parseLayer(body) {
-  const b = body || {};
-  const artworkId = posInt(b.artwork_id);
-  if (!artworkId) return { error: 'Pick a picture first' };
-  const x = finiteIn(b.x_mm, -5000, 5000);
-  const y = finiteIn(b.y_mm, -5000, 5000);
-  const width = finiteIn(b.width_mm, 5, 5000);
-  const rotationRaw = Number(b.rotation_deg ?? 0);
-  if (x == null || y == null || width == null || !Number.isFinite(rotationRaw)) {
-    return { error: "The artwork's position or size is out of range" };
-  }
-  const rotation = ((rotationRaw % 360) + 360) % 360;
-  const pocketW = finiteIn(b.pocket_w_mm ?? 63, 20, 200);
-  const pocketH = finiteIn(b.pocket_h_mm ?? 88, 20, 200);
-  const gap = finiteIn(b.gap_mm ?? 0, 0, 30);
-  if (pocketW == null || pocketH == null || gap == null) {
-    return { error: 'Pockets can be 20 to 200 mm, with 0 to 30 mm between them' };
-  }
-  const spread = b.spread ? 1 : 0;
-  if (!Array.isArray(b.mask) || b.mask.length > MAX_GRID * MAX_GRID * 2) {
-    return { error: 'Pick the pockets for the artwork' };
-  }
-  const seen = new Set();
-  const mask = [];
-  for (const entry of b.mask) {
-    const side = entry && entry.side === 'right' ? 'right' : 'left';
-    const row = Number(entry && entry.row);
-    const col = Number(entry && entry.col);
-    if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || col < 0 || row >= MAX_GRID || col >= MAX_GRID) {
-      return { error: "One of those pockets isn't on the page" };
-    }
-    if (side === 'right' && !spread) continue; // no right page without a spread
-    const key = `${side}:${row}:${col}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    mask.push({ side, row, col });
-  }
-  return { layer: { artworkId, x, y, width, rotation, spread, mask, pocketW, pocketH, gap } };
-}
+const posInt = store.posInt;
+const parseLayer = store.parseLayer;
 
 // The page, only if it is in one of this user's containers.
 function ownedCompartment(compartmentId, userId) {

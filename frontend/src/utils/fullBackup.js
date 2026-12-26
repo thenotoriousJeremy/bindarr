@@ -31,6 +31,7 @@ export async function restoreBackup(backup, fileName, { t, showToast, done }) {
       data.wishlisted > 0 && t('importer.doneWishlist', { count: data.wishlisted }),
       data.friends > 0 && t('friends.restored', { count: data.friends }),
       data.friends_kept && t('friends.restoreKept'),
+      data.art_missing > 0 && t('settings.restoreArtMissing', { count: data.art_missing }),
     ].filter(Boolean).join(' · '));
     done();
   } catch (err) {

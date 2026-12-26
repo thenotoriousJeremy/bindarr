@@ -21,6 +21,7 @@ const missing = (syscall) => (path) => { throw fsError('ENOENT', syscall, path);
 const readOnly = (syscall) => (path) => { throw fsError('EROFS', syscall, path); };
 
 module.exports = {
+  noFiles: true,
   existsSync: () => false,
   mkdirSync: () => undefined,
   readdirSync: () => [],

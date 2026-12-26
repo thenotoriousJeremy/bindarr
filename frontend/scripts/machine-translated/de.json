@@ -2507,7 +2507,7 @@
   "settings.notBackup": "c429b83c:4bb092af",
   "settings.restoring": "8cdf6eef:5a4918e0",
   "settings.askRestore": "1939fde5:5328d9d7",
-  "settings.askRestoreText": "c4707118:ea3c0980",
+  "settings.askRestoreText": "1058e5ca:e8aa732b",
   "settings.restoreOk": "89e2c83e:afbbd294",
   "settings.restoreFailed": "353b629d:06fa222c",
   "settings.gradedKeyIntro": "def8ac86:56613d5d",
@@ -3230,5 +3230,6 @@
   "scan.timerSound": "75839753:2aff9ce5",
   "sets.grayMissing": "10678977:e584125f",
   "sets.noDetails.one": "c71e1612:1b2a668e",
-  "sets.noDetails.other": "61bfaa38:b2f448be"
+  "sets.noDetails.other": "61bfaa38:b2f448be",
+  "settings.restoreArtMissing": "13127872:56caf600"
 }
