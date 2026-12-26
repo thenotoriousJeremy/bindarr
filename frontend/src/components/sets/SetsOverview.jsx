@@ -61,7 +61,9 @@ export default function SetsOverview({ active, game, onGame, statsTrigger, onOpe
   const big = collecting(mine, sets);
   const list = setsShown({ mine, sets, typed, sort, startedOnly });
   const change = (fn) => (value) => { fn(value); setMost(FIRST); };
-  const waiting = !error && !pending && sets.length === 0 && (started.loading || !list.length) && !typed && !startedOnly;
+  // Waited for: the sets started go above the list, and would push it down on arriving.
+  const startedAsked = !!(started.data || started.error);
+  const waiting = !error && !pending && (!startedAsked || (sets.length === 0 && !list.length)) && !typed && !startedOnly;
 
   return (
     <div className="sets-page">
@@ -69,7 +71,7 @@ export default function SetsOverview({ active, game, onGame, statsTrigger, onOpe
       <div className="cards-head">
         <div className="cards-title">
           <h2>{t('nav.sets')}</h2>
-          {mine.length > 0 && <p>{t('sets.started', { count: mine.length })}</p>}
+          <p>{mine.length > 0 ? t('sets.started', { count: mine.length }) : '\u00a0'}</p>
         </div>
         <div className="cards-tools">
           <input type="search" className="input-control sets-search" value={typed} onChange={(e) => change(setTyped)(e.target.value)} placeholder={t('sets.pickPlaceholder')} aria-label={t('sets.pickPlaceholder')} />
@@ -88,16 +90,16 @@ export default function SetsOverview({ active, game, onGame, statsTrigger, onOpe
         </div>
       </div>
 
-      {big.length > 0 && !typed && <ul className="sets-collecting">{big.map(set => <Collecting key={set.id} set={set} onOpen={onOpen} />)}</ul>}
+      {!waiting && big.length > 0 && !typed && <ul className="sets-collecting">{big.map(set => <Collecting key={set.id} set={set} onOpen={onOpen} />)}</ul>}
 
       <UnpublishedSetsNotice game={game} lang={lang} />
-      <h3 className="sets-all">{t(startedOnly ? 'sets.yourSets' : 'sets.allSets')}</h3>
+      {!waiting && <h3 className="sets-all">{t(startedOnly ? 'sets.yourSets' : 'sets.allSets')}</h3>}
       {error && <p className="home-note">{t('sets.errList')} <button type="button" className="finder-link" onClick={refetch}>{t('common.retry')}</button></p>}
       {pending && <p className="home-note" role="status">{t('sets.listPending', { game: gameLabel(game) })}</p>}
       {waiting && <div key="wait" className="spinner" />}
       {!waiting && !error && !pending && !list.length && <p className="home-note">{t(startedOnly && !typed ? 'sets.noOwnedSets' : 'sets.noSetMatches')}</p>}
       <ul className="sets-list">
-        {list.slice(0, most).map(set => (
+        {!waiting && list.slice(0, most).map(set => (
           <li key={`${set.id}|${set.lang || ''}`}>
             <button type="button" className="glass-panel" onClick={() => onOpen({ ...set, lang: set.lang || lang })}>
               {set.pictures?.length ? <span className="sets-picture"><img src={set.pictures[0]} alt="" loading="lazy" /></span> : <SetSymbol set={set} />}
@@ -109,7 +111,7 @@ export default function SetsOverview({ active, game, onGame, statsTrigger, onOpe
           </li>
         ))}
       </ul>
-      {list.length > most && <button type="button" className="btn btn-secondary sets-more" onClick={() => setMost(most + MORE)}>{t('sets.more', { count: list.length - most })}</button>}
+      {!waiting && list.length > most && <button type="button" className="btn btn-secondary sets-more" onClick={() => setMost(most + MORE)}>{t('sets.more', { count: list.length - most })}</button>}
     </div>
   );
 }
