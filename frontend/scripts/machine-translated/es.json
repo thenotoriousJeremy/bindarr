@@ -3482,5 +3482,8 @@
   "admin.passwordUpdatedKey": "fceb827d:16410627",
   "settings.passwordUpdatedKey": "44f73e22:728270d8",
   "apiError.friendBoxUnshared": "fd7b27bb:05111499",
-  "settings.restoreArtMissing": "909a6e47:56caf600"
+  "settings.restoreArtMissing": "909a6e47:56caf600",
+  "sets.show.unlisted": "fbefb799:cc3db256",
+  "sets.anyVersion": "6bc42ee1:43dcec8a",
+  "sets.anyVersionHint": "8d206276:12babffc"
 }

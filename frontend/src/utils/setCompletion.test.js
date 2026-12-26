@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  entriesOf, isComplete, filterCards, purchaseList, valueParts,
+  entriesOf, isComplete, coveredNames, filterCards, purchaseList, valueParts,
   adjustOwned, addsFor, bulkAddBatches,
 } from './setCompletion.js';
 
@@ -32,6 +32,19 @@ test('owned and missing filters follow the view', () => {
   assert.deepEqual(ids(filterCards(cards, { show: 'owned', variants: true })), ['a']);
   assert.deepEqual(ids(filterCards(cards, { show: 'missing', variants: true })), ['b', 'c', 'd']);
   assert.deepEqual(filterCards(undefined), []);
+});
+
+test('not wishlisted leaves out what is had or wanted, and any version of it if asked', () => {
+  const ids = (list) => list.map(c => c.id);
+  const set = [...cards, { id: 'e', name: 'Youngster', number: '199', owned: 0 }, { id: 'f', name: 'Pineco', number: '200', owned: 0 }];
+  const wanted = (card) => card.id === 'e';
+  const of = (options) => ids(filterCards(set, { show: 'unlisted', wanted, ...options }));
+  assert.deepEqual(of(), ['c', 'd', 'f']);
+  assert.deepEqual(of({ variants: true }), ['b', 'c', 'd', 'f']);
+  // The wishlisted 199 accounts for 198, the owned Pineco for its other number.
+  assert.deepEqual(of({ covered: coveredNames(set, { wanted }) }), ['c']);
+  // Names are read from the whole set, also when only some of its cards are asked for.
+  assert.deepEqual(ids(filterCards(set.slice(3, 4), { show: 'unlisted', wanted, covered: coveredNames(set, { wanted }) })), []);
 });
 
 test('the purchase list is one line per card, quantity = finishes still to get', () => {

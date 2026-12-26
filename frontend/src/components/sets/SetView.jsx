@@ -15,7 +15,7 @@ import { currencyTotals, listAsText } from '../../utils/listText';
 import { priceText } from '../../utils/formatPrice';
 import { lazyWithReload } from '../../utils/lazyWithReload';
 import { navigateUp } from '../../utils/router';
-import { SORTS, filterCards, isComplete, purchaseList, sortCards } from '../../utils/setCompletion';
+import { SORTS, coveredNames, filterCards, isComplete, purchaseList, sortCards } from '../../utils/setCompletion';
 import { codeOf, seriesOf } from '../../utils/setList';
 import { buildMassEntry, massEntryPage } from '../../utils/tcgMassEntryUrl';
 import { formatCount } from '../../utils/translate';
@@ -32,7 +32,7 @@ import { useWishlist } from '../../utils/useWishlist';
 const OpenedCard = lazyWithReload(() => import('../finder/OpenedCard'));
 
 const NONE = [];
-const SHOW = ['all', 'owned', 'missing'];
+const SHOW = ['all', 'owned', 'missing', 'unlisted'];
 // Whether the cards that are missing are gray. Kept in this browser, for every set.
 const GRAY_KEY = 'set_gray_missing';
 
@@ -57,6 +57,7 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
   const [gray, setGray] = useState(() => localStorage.getItem(GRAY_KEY) !== '0');
   const grayOut = (on) => { setGray(on); localStorage.setItem(GRAY_KEY, on ? '1' : '0'); };
   const [everyFinish, setEveryFinish] = useState(false);
+  const [anyVersion, setAnyVersion] = useState(false);
   const [selected, setSelected] = useState(null); // a Set of card ids while selecting
   const [opened, setOpened] = useState(null);
   const one = useOneSet({ game, set, lang, active, trigger: useShownTrigger(statsTrigger, active), onUpdate, showToast });
@@ -66,7 +67,8 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
   const cards = useMemo(() => (data?.cards || NONE).map(card => ({ ...card, set_name: null, price_trend: card.price })), [data]);
   const syntax = useMemo(() => compileCollectionFilter(view.searchFilter), [view.searchFilter]);
   const narrowed = useMemo(() => filterCopies(cards, view, { syntax }), [cards, view, syntax]);
-  const list = useListAction({ game: data?.game, ids: [...(selected || [])], showToast, onDone: () => setSelected(null) });
+  // The set is read again: the cards just listed are not "Not wishlisted" any more.
+  const list = useListAction({ game: data?.game, ids: [...(selected || [])], showToast, onDone: () => { setSelected(null); one.load(); } });
 
   const open = useStableCallback((card) => {
     if (selected) {
@@ -106,11 +108,15 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
     || (byKind && card.incomplete)
     || (view.typeFilter.length > 0 && card.supertype === 'Pokémon' && !card.types?.length)).length;
   const chips = chipsOf(t, listFilters(t, { view, rows: cards, places: NONE, tags: NONE, game: data.game, only: CARD_FILTERS }), view);
-  const shown = sortCards(filterCards(narrowed, { show, variants }), sort);
+  // `wishlisted` is the server's, from every wishlist; a heart tapped since counts too.
+  const wanted = (card) => card.wishlisted || wishlist.has(card.id);
+  const unlisted = { show: 'unlisted', variants, wanted, covered: anyVersion ? coveredNames(cards, { variants, wanted }) : null };
+  const shown = sortCards(filterCards(narrowed, show === 'unlisted' ? unlisted : { show, variants }), sort);
   const shownMissing = shown.filter(card => !isComplete(card, variants));
   const missing = data.cards.filter(card => !isComplete(card, variants));
   const counts = { all: narrowed.length, owned: filterCards(narrowed, { show: 'owned', variants }).length };
   counts.missing = counts.all - counts.owned;
+  counts.unlisted = filterCards(narrowed, unlisted).length;
   const about = missingValue(summary);
   const finish = summary.missing === 0 ? t('sets.complete')
     : about ? `${t('sets.toFinish', { value: about })}${summary.unpriced_missing ? ` · ${t('sets.unpriced', { count: summary.unpriced_missing })}` : ''}` : t('sets.valueUnknown');
@@ -179,11 +185,16 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
 
       <div className="set-tools">
         <div role="group" aria-label={t('sets.which')}>
-          {SHOW.map(key => <button key={key} type="button" className="finder-chip" aria-pressed={show === key} onClick={() => setShow(key)}>{t(`sets.show.${key}`, { n: formatCount(counts[key]) })}</button>)}
+          {SHOW.map(key => <button key={key} type="button" className="finder-chip" aria-pressed={show === key} onClick={() => { setShow(key); if (key === 'unlisted') one.load(); }}>{t(`sets.show.${key}`, { n: formatCount(counts[key]) })}</button>)}
         </div>
         <button type="button" className="finder-chip" aria-pressed={on > 0 || (filtering && !phone)} aria-expanded={filtering} data-filters="" onClick={() => setFiltering(!filtering)}>
           <ListFilter size={16} aria-hidden="true" /> {t('find.filter')}{on > 0 && <b>{formatCount(on)}</b>}
         </button>
+        {show === 'unlisted' && (
+          <label className="set-every" title={t('sets.anyVersionHint')}>
+            <input type="checkbox" checked={anyVersion} onChange={(e) => setAnyVersion(e.target.checked)} /> {t('sets.anyVersion')}
+          </label>
+        )}
         <label className="set-every">
           <input type="checkbox" checked={gray} onChange={(e) => grayOut(e.target.checked)} /> {t('sets.grayMissing')}
         </label>

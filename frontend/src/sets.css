@@ -222,7 +222,12 @@
 .set-tools > div {
   flex: 1;
   display: flex;
+  flex-wrap: wrap;
   gap: 0.35rem;
+}
+
+.set-tools > div > .finder-chip {
+  white-space: nowrap;
 }
 
 @media (min-width: 769px) {
