@@ -19,6 +19,7 @@ const migrations = require('./db/migrations');
 
 module.exports = {
   dbConnection: connection.dbConnection,
+  writeCount: connection.writeCount,
   dbPath: connection.dbPath,
   run: connection.run,
   get: connection.get,

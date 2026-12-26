@@ -8,6 +8,7 @@ const { OWNED_SQL, typeBuckets } = require('../utils/collectionMetrics');
 const { realizedGains } = require('../utils/sales');
 const { setCompletionProgress } = require('../utils/setProgress');
 const { recordedPrices, valueTimeline, copyMove } = require('../utils/valueHistory');
+const { ownedCopies } = require('../utils/ownedCopies');
 
 const games = require('../utils/games');
 const { route } = require('../utils/route');
@@ -61,19 +62,7 @@ router.get('/stats', route("Couldn't load your numbers", async (req, res) => {
   const statsParams = [req.user.id, ...asked];
 
   // Every copy the user owns: the collection list, never the wishlist.
-  const query = `
-    SELECT
-      c.quantity, c.purchase_price, c.added_at, c.printing, c.condition, c.card_id, c.market_value, c.language,
-      c.grader, c.proxy,
-      cc.name, cc.types, cc.subtypes, cc.supertype, cc.game, cc.rarity, cc.set_name, cc.set_id, cc.number, cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched,
-      cc.price_avg1, cc.price_avg7, cc.price_avg30, cc.price_currency, cc.price_source,
-      l.name as location_name
-    FROM collection c
-    JOIN card_cache cc ON c.card_id = cc.id
-    LEFT JOIN locations l ON c.location_id = l.id
-    WHERE c.user_id = ? AND ${OWNED_SQL}${gameFilter}
-  `;
-  const rows = await db.all(query, statsParams);
+  const rows = await ownedCopies(req.user.id, asked);
   // What each copy is worth to this owner: by condition unless they turned that
   // off, nothing for a proxy (shared/copyAttributes.mjs).
   const valuation = valuationOf(req.user);
@@ -201,18 +190,24 @@ router.get('/stats', route("Couldn't load your numbers", async (req, res) => {
       cc.id as card_id, cc.name, cc.printed_name, cc.rarity, cc.set_name, cc.set_id, cc.number, cc.image_url, cc.image_url_back,
       cc.game, cc.supertype, cc.subtypes, cc.types, cc.cmc, cc.color_identity, cc.price_trend,
       cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched, cc.price_currency
-    FROM collection c
+    FROM (
+      SELECT c.id, ${copyValueSql(valuation)} * ${rankFactor.sql} AS worth
+      FROM collection c
+      JOIN card_cache cc ON c.card_id = cc.id
+      WHERE c.user_id = ? AND ${OWNED_SQL}${gameFilter}
+      -- Copies alike are one card of the list.
+      GROUP BY c.card_id, c.printing, c.language, c.condition, c.grader, c.grade, c.market_value, c.proxy
+      -- Mirrors copyValue, market_value first. A PSA 10 valued at 40x its raw
+      -- price has to be able to reach this list, and ranking it by the raw price
+      -- is exactly how it never would.
+      ORDER BY worth DESC
+      LIMIT 6
+    ) picked
+    JOIN collection c ON c.id = picked.id
     JOIN card_cache cc ON c.card_id = cc.id
-    WHERE c.user_id = ? AND ${OWNED_SQL}${gameFilter}
-    -- Copies alike are one card of the list.
-    GROUP BY c.card_id, c.printing, c.language, c.condition, c.grader, c.grade, c.market_value, c.proxy
-    -- Mirrors copyValue, market_value first. A PSA 10 valued at 40x its raw
-    -- price has to be able to reach this list, and ranking it by the raw price
-    -- is exactly how it never would.
-    ORDER BY ${copyValueSql(valuation)} * ${rankFactor.sql} DESC
-    LIMIT 6
+    ORDER BY picked.worth DESC
   `;
-  const topValuableRows = await db.all(topValuableQuery, [...statsParams, ...rankFactor.params]);
+  const topValuableRows = await db.all(topValuableQuery, [...rankFactor.params, ...statsParams]);
   // How far each moved in the last 30 days, in its own currency; null with no price recorded.
   const topHistory = await recordedPrices([...new Set(topValuableRows.map(row => row.card_id))], [now - 30 * DAY, now]);
   const movedBy = (row) => {
@@ -238,18 +233,24 @@ router.get('/stats', route("Couldn't load your numbers", async (req, res) => {
   const recentRows = await db.all(`
     SELECT c.id AS entry_id, c.location_id, (SELECT name FROM locations WHERE id = c.location_id) AS location_name,
            (SELECT type FROM locations WHERE id = c.location_id) AS location_type,
-           c.quantity, c.condition, c.printing, c.language, MAX(c.added_at) AS added_at, c.is_trade, c.favorite, c.list_type,
+           c.quantity, c.condition, c.printing, c.language, c.added_at, c.is_trade, c.favorite, c.list_type,
            c.grader, c.grade, c.market_value, c.proxy,
            cc.id as card_id, cc.name, cc.printed_name, cc.rarity, cc.set_name, cc.set_id, cc.number, cc.image_url, cc.image_url_back,
            cc.game, cc.supertype, cc.subtypes, cc.types, cc.cmc, cc.color_identity,
            cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched, cc.price_currency
-    FROM collection c
+    FROM (
+      -- The newest copy of each card, so six alike do not fill the list.
+      SELECT c.id, MAX(c.added_at) AS newest
+      FROM collection c
+      JOIN card_cache cc ON c.card_id = cc.id
+      WHERE c.user_id = ? AND ${OWNED_SQL}${gameFilter}
+      GROUP BY c.card_id, c.printing, c.language
+      ORDER BY newest DESC, c.id DESC
+      LIMIT 6
+    ) picked
+    JOIN collection c ON c.id = picked.id
     JOIN card_cache cc ON c.card_id = cc.id
-    WHERE c.user_id = ? AND ${OWNED_SQL}${gameFilter}
-    -- The newest copy of each card, so six alike do not fill the list.
-    GROUP BY c.card_id, c.printing, c.language
-    ORDER BY MAX(c.added_at) DESC, c.id DESC
-    LIMIT 6
+    ORDER BY picked.newest DESC, c.id DESC
   `, statsParams);
   const recentAdditions = recentRows.map(row => ({ ...row, market_price: resolveCardPrice({ ...row, market_value: null }), price_trend: copyValue(row, valuation) }));
 
@@ -362,15 +363,7 @@ router.get('/stats/history', route("Couldn't load your collection's history", as
   if (!asked) return res.status(400).json({ error: 'Invalid game' });
 
   // Every copy the user owns (not the wishlist), as /stats counts them.
-  const query = `
-    SELECT c.quantity, c.added_at, c.printing, c.market_value, c.condition, c.grader, c.proxy,
-           cc.id as card_id, cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched,
-           cc.price_currency
-    FROM collection c
-    JOIN card_cache cc ON c.card_id = cc.id
-    WHERE c.user_id = ? AND ${OWNED_SQL}${ofGames(asked)}
-  `;
-  const items = await db.all(query, [req.user.id, ...asked]);
+  const items = await ownedCopies(req.user.id, asked);
   // Same unit as /stats reports for the same rows, so the chart and the total
   // above it agree. Each item's history is in its card's current currency (the
   // filter below), so one conversion per point covers it.
@@ -469,13 +462,7 @@ router.get('/stats/networth', route("Couldn't add up your collection", async (re
   const asked = games.asked(req.query);
   if (!asked) return res.status(400).json({ error: 'Invalid game' });
 
-  const rows = await db.all(`
-    SELECT c.quantity, c.purchase_price, c.printing, c.market_value, c.condition, c.grader, c.proxy, cc.game, cc.price_currency,
-           cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched
-    FROM collection c
-    JOIN card_cache cc ON c.card_id = cc.id
-    WHERE c.user_id = ? AND ${OWNED_SQL}${ofGames(asked)}
-  `, [req.user.id, ...asked]);
+  const rows = await ownedCopies(req.user.id, asked);
 
   const money = await reportingUnit(rows, req.query.currency);
   const { unit, toUnit } = money;
@@ -541,14 +528,7 @@ router.get('/stats/games', route("Couldn't compare the games", async (req, res) 
   const asked = games.asked(req.query);
   if (!asked) return res.status(400).json({ error: 'Invalid game' });
 
-  const rows = await db.all(`
-    SELECT c.quantity, c.added_at, c.printing, c.market_value, c.condition, c.grader, c.proxy, c.location_id,
-           cc.id as card_id, cc.game, cc.price_currency,
-           cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched
-    FROM collection c
-    JOIN card_cache cc ON c.card_id = cc.id
-    WHERE c.user_id = ? AND ${OWNED_SQL}${ofGames(asked)}
-  `, [req.user.id, ...asked]);
+  const rows = await ownedCopies(req.user.id, asked);
 
   // One currency for all of them, or the values could not stand beside each other.
   const { unit, toUnit, converted, fxDate } = await reportingUnit(rows, req.query.currency);
@@ -591,14 +571,7 @@ router.get('/stats/todo', route("Couldn't load your to-do list", async (req, res
   if (!asked) return res.status(400).json({ error: 'Invalid game' });
   const me = req.user.id;
 
-  const rows = await db.all(`
-    SELECT c.id AS entry_id, c.quantity, c.added_at, c.printing, c.market_value, c.condition, c.grader, c.proxy, c.location_id, c.language,
-           cc.id AS card_id, cc.game, cc.name, cc.printed_name, cc.set_name, cc.number, cc.image_url, cc.price_currency,
-           cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil, cc.price_1st_edition, cc.price_etched
-    FROM collection c
-    JOIN card_cache cc ON c.card_id = cc.id
-    WHERE c.user_id = ? AND ${OWNED_SQL}${ofGames(asked)}
-  `, [me, ...asked]);
+  const rows = await ownedCopies(me, asked);
 
   const loose = rows.filter(row => row.location_id == null);
   const since = loose.reduce((first, row) => (!first || row.added_at < first ? row.added_at : first), null);
@@ -616,7 +589,7 @@ router.get('/stats/todo', route("Couldn't load your to-do list", async (req, res
     const amount = inIt(move.amount);
     if (Math.abs(amount) < MOVED_LEAST) continue;
     const key = `${row.card_id}|${row.printing}`;
-    const { entry_id, card_id, game, name, printed_name, set_name, number, image_url, printing, language } = row;
+    const { id: entry_id, card_id, game, name, printed_name, set_name, number, image_url, printing, language } = row;
     const card = moved.get(key) || {
       entry_ids: [], card_id, game, name, printed_name, set_name, number, image_url, printing, language,
       worth: inIt(copyValue(row, valuation)),

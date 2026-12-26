@@ -24,6 +24,7 @@ const { buildCompletion, copiesToRemove } = require('../utils/setCompletion');
 const { trashEntries } = require('../utils/collectionTrash');
 const { PRINTINGS } = require('../../../shared/copyAttributes.mjs');
 const { setCompletionProgress } = require('../utils/setProgress');
+const { ownedCopies } = require('../utils/ownedCopies');
 const { route } = require('../utils/route');
 
 const router = express.Router();
@@ -168,14 +169,12 @@ const PICTURES = 3;
 router.get('/started', route("Couldn't load your sets", async (req, res) => {
   const asked = games.asked(req.query);
   if (!asked) return res.status(400).json({ error: 'Invalid game' });
-  const rows = await db.all(
-    `SELECT c.id, c.card_id, c.quantity, cc.language, cc.name, cc.game, cc.set_name, cc.set_id, cc.number, cc.price_trend, cc.image_url
-       FROM collection c JOIN card_cache cc ON cc.id = c.card_id
-      WHERE c.user_id = ? AND c.list_type = 'collection' AND COALESCE(cc.set_id, '') <> ''
-        ${asked.length ? `AND cc.game IN (${asked.map(() => '?').join(',')})` : ''}
-      ORDER BY cc.price_trend DESC`,
-    [req.user.id, ...asked]
-  );
+  // Dearest first, which is the order the pictures and equal sets follow. The
+  // language here is the card's, not the copy's.
+  const rows = (await ownedCopies(req.user.id, asked))
+    .filter(row => row.set_id)
+    .map(row => ({ ...row, language: row.card_language }))
+    .sort((a, b) => (b.price_trend ?? -Infinity) - (a.price_trend ?? -Infinity));
   const pictures = new Map();
   for (const row of rows) {
     if (!row.image_url) continue;
