@@ -1,11 +1,11 @@
 // The bulk 'move' action: a selection into a container, or to Unsorted.
 const db = require('../../db');
-const { rebalanceCompartments } = require('../../utils/compartmentSort');
+const { rebalanceCompartments, writePlacements } = require('../../utils/compartmentSort');
 const { placeCopies, ownedLocation } = require('../../utils/collectionHelpers');
 const { recordEvents, diff, newBatchId } = require('../../utils/collectionHistory');
 const { Refusal } = require('../../utils/route');
 const { placedAt, chunks, holes } = require('./shared');
-const { readTargetId, selectOwned, updateOwned, updateEach } = require('./bulkRows');
+const { readTargetId, selectOwned, updateOwned } = require('./bulkRows');
 
 const UNSORTED = { location_id: null, compartment_id: null, position: 0 };
 const isFiled = (copy) => copy.location_id || copy.compartment_id;
@@ -80,9 +80,7 @@ async function fileInto(locationId, copies, userId) {
     copies: copies.map(c => ({ card_id: c.card_id, printing: c.printing, language: c.language, favorite: c.favorite, added_at: c.added_at, entry_id: c.id })),
   });
   const { targets, noRoom, refused } = sortPlacements(copies, placements, locationId);
-  for (const column of ['location_id', 'compartment_id', 'position']) {
-    await updateEach(column, new Map([...targets].map(([id, target]) => [id, target[column]])), userId);
-  }
+  await writePlacements(db, [...targets].map(([id, target]) => ({ ...target, id })), userId);
   const moved = copies.filter(c => targets.has(c.id));
   const left = await selfSorting(moved.map(c => c.compartment_id));
   await rebalanceCompartments(db, [...(plan ? plan.touched() : []), ...left]);
