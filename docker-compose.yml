@@ -31,6 +31,7 @@ services:
       # - NOTIFY_ALLOW_PRIVATE=            # "true" lets notifications reach LAN/Docker hosts (e.g. a local ntfy). See .env.example
       # - FRIENDS_PORT=3010                # A port for friends' servers to call and nothing else (add "3010:3010" above). See docs/friends.md
       # - FRIENDS_PUBLIC_URL=              # What that port is called from outside, e.g. http://home.example.com:3010
+      # - SQLITE_CACHE_MB=                 # Memory SQLite may use for the database, in MB (default 64)
     volumes:
       - bindarr-data:/app/database
 
