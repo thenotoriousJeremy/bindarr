@@ -135,23 +135,17 @@ async function recordPrice(cardId, price) {
   // A legacy point with no currency is taken to be in the card's current one,
   // which is what the migration backfilled it to anyway.
   if (last && last.price === price && (last.currency || currency) === currency) return false;
-  // Millisecond resolution, not CURRENT_TIMESTAMP. recorded_at is part of the
-  // primary key, and the default is second-resolution — so two genuine price
-  // movements in the same second collided and the second one was silently
-  // dropped by OR IGNORE. %f keeps the guard while making that effectively
-  // impossible. parseSqliteUtc already reads the fractional form correctly.
-  const res = await db.run(
+  // Millisecond resolution, not CURRENT_TIMESTAMP, and always after the card's
+  // newest point: recorded_at is part of the primary key and is what "newest" is
+  // read by. Stamped with the clock alone, several movements in the same
+  // millisecond or two were dropped, or filed before the one they followed.
+  // parseSqliteUtc already reads the fractional form correctly.
+  await db.run(
     `INSERT OR IGNORE INTO price_history (card_id, price, currency, recorded_at)
-     VALUES (?, ?, ?, strftime('%Y-%m-%d %H:%M:%f', 'now'))`,
-    [cardId, price, currency]
+     VALUES (?, ?, ?, MAX(strftime('%Y-%m-%d %H:%M:%f', 'now'), COALESCE(
+       (SELECT strftime('%Y-%m-%d %H:%M:%f', MAX(recorded_at), '+0.001 seconds') FROM price_history WHERE card_id = ?), '')))`,
+    [cardId, price, currency, cardId]
   );
-  if (res && res.changes === 0) {
-    await db.run(
-      `INSERT OR IGNORE INTO price_history (card_id, price, currency, recorded_at)
-       VALUES (?, ?, ?, strftime('%Y-%m-%d %H:%M:%f', 'now', '+0.001 seconds'))`,
-      [cardId, price, currency]
-    );
-  }
   return true;
 }
 
