@@ -27,7 +27,8 @@ async function main() {
 
   const ok = async (method, url, body, as = alice) => {
     const res = await srv.request(method, url, { as, body });
-    assert.ok(res.status < 300, `${method} ${url}: ${res.status} ${res.text}`);
+    // Status 0 is a request that got no answer (harness.js).
+    assert.ok(res.status >= 200 && res.status < 300, `${method} ${url}: ${res.status} ${res.error || res.text}`);
     return res.json;
   };
 

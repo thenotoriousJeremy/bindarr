@@ -273,15 +273,31 @@ async function heldCardIds() {
   return new Set((await db.all(HELD_CARDS_SQL)).map(r => r.card_id));
 }
 
-const FINISH_PRICES = ['price_trend', 'price_normal', 'price_holofoil', 'price_reverse_holofoil'];
-const STORED_PRICES = [...FINISH_PRICES, 'price_avg1', 'price_avg7', 'price_avg30', 'price_currency', 'price_source'];
+// In the order a card's own price (price_trend) is picked from them.
+const FINISH_PRICES = ['price_normal', 'price_holofoil', 'price_etched', 'price_reverse_holofoil'];
+const STORED_PRICES = ['price_trend', ...FINISH_PRICES, 'price_avg1', 'price_avg7', 'price_avg30', 'price_currency', 'price_source'];
+
+// The prices `row` would lose by being written over `old`, or null for none.
+function pricesLost(row, old) {
+  // Nothing quoted at all: the old price, whole, in its own currency.
+  if (!(row.price_trend > 0)) return old;
+  // A finish missing: filled only from the same currency.
+  if ((row.price_currency || 'USD') !== (old.price_currency || 'USD')) return null;
+  const gaps = FINISH_PRICES.filter(c => !(row[c] > 0) && old[c] > 0);
+  if (!gaps.length) return null;
+  const kept = Object.fromEntries(gaps.map(c => [c, old[c]]));
+  // The card's price was that of a finish not quoted today: it stays too, or the
+  // card would take the price of its foil for a day.
+  if (gaps.includes(FINISH_PRICES.find(c => old[c] === old.price_trend))) kept.price_trend = old.price_trend;
+  return kept;
+}
 
 // `rows` as they are about to be cached: where a source quotes nothing today for
 // a card somebody holds, the price stored for it stays. `held` saves reading it
 // again for a caller that has it.
 async function keepStoredPrices(rows, held = null) {
   const db = require('../db');
-  const bare = rows.filter(r => FINISH_PRICES.some(c => !(r[c] > 0))).map(r => r.id);
+  const bare = rows.filter(r => ['price_trend', ...FINISH_PRICES].some(c => !(r[c] > 0))).map(r => r.id);
   const stored = new Map();
   for (let i = 0; i < bare.length; i += 400) {
     const chunk = bare.slice(i, i + 400);
@@ -289,18 +305,10 @@ async function keepStoredPrices(rows, held = null) {
       WHERE price_trend > 0 AND id IN (${chunk.map(() => '?').join(', ')})`, chunk);
     for (const row of found) stored.set(row.id, row);
   }
-  if (!stored.size) return rows;
+  const lost = rows.map(row => (stored.has(row.id) ? pricesLost(row, stored.get(row.id)) : null));
+  if (!lost.some(Boolean)) return rows;
   const ids = held || await heldCardIds();
-  return rows.map((row) => {
-    const old = ids.has(row.id) && stored.get(row.id);
-    if (!old) return row;
-    // Nothing quoted at all: the old price, whole, in its own currency.
-    if (!(row.price_trend > 0)) return { ...row, ...old };
-    // A finish missing: filled only from the same currency.
-    if ((row.price_currency || 'USD') !== (old.price_currency || 'USD')) return row;
-    const gaps = FINISH_PRICES.filter(c => !(row[c] > 0) && old[c] > 0);
-    return { ...row, ...Object.fromEntries(gaps.map(c => [c, old[c]])) };
-  });
+  return rows.map((row, i) => (lost[i] && ids.has(row.id) ? { ...row, ...lost[i] } : row));
 }
 
 module.exports = {

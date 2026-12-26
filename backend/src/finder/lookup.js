@@ -16,7 +16,6 @@ const db = require('../db');
 const cardApi = require('../utils/cardApi');
 const languages = require('../utils/languages');
 const pokemonProvider = require('../utils/pokemonProvider');
-const { cacheNormalizedCards } = require('../utils/cardCache');
 const { start: inBackground } = require('../utils/backgroundWork');
 
 const KEEP_MS = 10 * 60 * 1000;
@@ -120,8 +119,9 @@ function pictures(entries) {
   return [{
     key: `pictures|${names.join('|')}`,
     run: async () => {
-      const { cards } = await require('../scryfallApi').bulkFetchByIdentifier(names.map(name => ({ name })));
-      await cacheNormalizedCards(cards, 'mtg');
+      const scryfallApi = require('../scryfallApi');
+      const { cards } = await scryfallApi.bulkFetchByIdentifier(names.map(name => ({ name })));
+      await scryfallApi.cacheCards(cards);
     },
   }];
 }

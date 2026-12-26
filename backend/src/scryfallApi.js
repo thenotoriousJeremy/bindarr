@@ -1,5 +1,5 @@
 const db = require('./db');
-const { parseCardRow, recordPrice } = require('./utils/priceHelpers');
+const { parseCardRow, recordPrice, keepStoredPrices } = require('./utils/priceHelpers');
 const { runSweep, cardsToPriceSql } = require('./utils/priceSweeps');
 const { parseSetList } = require('./utils/setQuery');
 const { rulesTextFields } = require('./utils/mtgRulesText');
@@ -283,6 +283,10 @@ const unpriced = (c) => c && !languages.isEnglish(c.language)
 // fixes them all. A printing with a price of its own, EUR included, keeps it. Only
 // an English row already cached is used; the price sweep and getPrintingInLang
 // fetch it first when it matters.
+//
+// A card somebody holds keeps a price Scryfall does not quote today (keepStoredPrices).
+// Both are written into `cards`, so that a caller that answers with them, or records
+// their price, has what is stored.
 async function cacheCards(cards) {
   for (const card of cards || []) {
     if (!unpriced(card)) continue;
@@ -294,6 +298,8 @@ async function cacheCards(cards) {
     );
     if (english) Object.assign(card, english);
   }
+  const kept = await keepStoredPrices(cards || []);
+  kept.forEach((card, i) => Object.assign(cards[i], card));
   return cacheNormalizedCards(cards, 'mtg');
 }
 
