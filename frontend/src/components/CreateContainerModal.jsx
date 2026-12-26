@@ -82,7 +82,7 @@ export default function CreateContainerModal({ onClose, onCreate, setsList = [],
   };
 
   return (
-    <Modal onClose={onClose} label={t('places.new')} closeOnBackdrop={false} className="glass-panel new-place">
+    <Modal onClose={onClose} label={t('places.new')} dirty={!!name.trim() || rules.length > 0} closeOnBackdrop={false} className="glass-panel new-place">
       <form onSubmit={submit}>
         <header>
           <h3>{t('places.new')}</h3>

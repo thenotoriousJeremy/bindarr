@@ -23,6 +23,11 @@ function InstanceSettings({ showToast, deviceMode = false }) {
   const [sealedTcgExtra, setSealedTcgExtra] = useState(false);
   const [friendsMembers, setFriendsMembers] = useState(true);
   const [settingsLoading, setSettingsLoading] = useState(false);
+  // Nothing can be changed or saved until the real settings are here: the form's
+  // own starting values would be written over them.
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const locked = settingsLoading || !loaded;
   const hasFriends = useFriendsStatus().mode !== 'off' && !deviceMode;
   const mountedRef = useRef(true);
 
@@ -36,21 +41,29 @@ function InstanceSettings({ showToast, deviceMode = false }) {
     setFriendsMembers(data.friends_members !== false);
   };
 
+  const load = async () => {
+    setLoadError('');
+    try {
+      const { data } = await fetchJson('/api/settings');
+      if (!mountedRef.current) return;
+      applySettings(data);
+      setLoaded(true);
+    } catch (err) {
+      console.error(err);
+      if (mountedRef.current) setLoadError(failureText(t, err, 'admin.errLoadSettings'));
+    }
+  };
+
   useEffect(() => {
     mountedRef.current = true;
-    (async () => {
-      try {
-        const { data } = await fetchJson('/api/settings');
-        if (mountedRef.current) applySettings(data);
-      } catch (err) {
-        console.error(err);
-      }
-    })();
+    load();
     return () => { mountedRef.current = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, and on Try again
   }, []);
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
+    if (!loaded) return;
     setSettingsLoading(true);
     try {
       const { data } = await sendJson('/api/settings', 'PUT', {
@@ -80,6 +93,12 @@ function InstanceSettings({ showToast, deviceMode = false }) {
         <Globe size={18} style={{ color: 'var(--accent-blue)' }} />
         {t(deviceMode ? 'settings.dataSourcesTitle' : 'admin.instanceTitle')}
       </h3>
+      {loadError && (
+        <div role="alert" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', fontSize: '0.85rem' }}>
+          <span>{loadError}</span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={load}>{t('common.retry')}</button>
+        </div>
+      )}
       <form onSubmit={handleSaveSettings} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         {!deviceMode && (
           <>
@@ -97,7 +116,7 @@ function InstanceSettings({ showToast, deviceMode = false }) {
                 placeholder="https://cards.example.com"
                 value={publicBaseUrl}
                 onChange={(e) => setPublicBaseUrl(e.target.value)}
-                disabled={settingsLoading}
+                disabled={locked}
               />
             </div>
           </>
@@ -115,7 +134,7 @@ function InstanceSettings({ showToast, deviceMode = false }) {
             className="select-control"
             value={pokemonProvider}
             onChange={(e) => setPokemonProvider(e.target.value)}
-            disabled={settingsLoading}
+            disabled={locked}
           >
             {/* TCGdex first: it is the default. pokemontcg.io is listed only so an
                 install still pinned to it shows its real setting until it migrates. */}
@@ -142,7 +161,7 @@ function InstanceSettings({ showToast, deviceMode = false }) {
             className="select-control"
             value={mtgPriceSource}
             onChange={(e) => setMtgPriceSource(e.target.value)}
-            disabled={settingsLoading}
+            disabled={locked}
           >
             <option value="tcgplayer">{t('admin.mtgPriceTcgplayer')}</option>
             <option value="cardmarket">{t('admin.mtgPriceCardmarket')}</option>
@@ -165,7 +184,7 @@ function InstanceSettings({ showToast, deviceMode = false }) {
             className="select-control"
             value={priceRefreshDays}
             onChange={(e) => setPriceRefreshDays(Number(e.target.value))}
-            disabled={settingsLoading}
+            disabled={locked}
           >
             <option value={1}>{t('admin.priceRefreshDaily')}</option>
             <option value={3}>{t('admin.priceRefresh3')}</option>
@@ -186,7 +205,7 @@ function InstanceSettings({ showToast, deviceMode = false }) {
               type="checkbox"
               checked={sealedTcgExtra}
               onChange={(e) => setSealedTcgExtra(e.target.checked)}
-              disabled={settingsLoading}
+              disabled={locked}
             />
             {t('admin.sealedTcgExtra')}
           </label>
@@ -201,7 +220,7 @@ function InstanceSettings({ showToast, deviceMode = false }) {
                 type="checkbox"
                 checked={friendsMembers}
                 onChange={(e) => setFriendsMembers(e.target.checked)}
-                disabled={settingsLoading}
+                disabled={locked}
               />
               {t('admin.friendsMembers')}
             </label>
@@ -210,7 +229,7 @@ function InstanceSettings({ showToast, deviceMode = false }) {
             </p>
           </div>
         )}
-        <button type="submit" className="btn btn-primary" style={{ padding: '0.6rem', fontWeight: 700, alignSelf: 'flex-start' }} disabled={settingsLoading}>
+        <button type="submit" className="btn btn-primary" style={{ padding: '0.6rem', fontWeight: 700, alignSelf: 'flex-start' }} disabled={locked}>
           {settingsLoading ? <div className="spinner" style={{ width: '14px', height: '14px', margin: 0, borderWidth: '2px' }}></div> : t('common.save')}
         </button>
       </form>

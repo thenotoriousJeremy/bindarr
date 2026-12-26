@@ -9,6 +9,7 @@ import { useFx } from '../utils/useFx';
 import { isBinderType, conditionLabel } from '../utils/cardOptions';
 import { displayName, langLabel } from '../utils/languages';
 import { useLongPress } from '../utils/useLongPress';
+import { onActivateKey } from '../utils/a11y';
 import { pageColumns as resolvePageColumns, layoutPockets } from '../utils/binderLayout';
 import CardImage from './CardImage';
 import BinderArtPiece from './BinderArtPiece';
@@ -64,6 +65,10 @@ function ActiveDragDropPocket({ dropId, dropData, dragId, dragCard, style, child
     </div>
   );
 }
+
+// A pocket holds pictures and sometimes a button of its own, so it is no <button>:
+// this makes it one to the keyboard too. Dragging stays with the mouse.
+const pressable = (activate) => ({ role: 'button', tabIndex: 0, onClick: activate, onKeyDown: onActivateKey(activate) });
 
 function DroppablePocket({ enabled, dropId, dropData, dragId, dragCard, children, ...divProps }) {
   if (!enabled) return <div {...divProps}>{children}</div>;
@@ -529,7 +534,7 @@ export default function CompartmentView({
                     ...(isGrey(card.entry_id) ? { opacity: 0.3, filter: 'grayscale(1) brightness(0.5)' } : {})
                   }}
                   {...pressHandlers(card.entry_id)}
-                  onClick={() => {
+                  {...pressable(() => {
                     if (placementMode) {
                       if (pickedEntryId && pickedEntryId !== card.entry_id) onPlaceSlot(compartment.id, pos, card.entry_id);
                       else onPickCard(card.entry_id);
@@ -543,7 +548,7 @@ export default function CompartmentView({
                     }
                     if (card.entry_id === currentActiveId) onCardClick && onCardClick(card);
                     else setCurrentActiveId(card.entry_id);
-                  }}
+                  })}
                 >
                   <CardImage card={card} alt={displayName(card)} title={displayName(card)} loading="lazy" decoding="async" />
                   {getFoilOverlayClass(card.printing) && <div className={getFoilOverlayClass(card.printing)} style={{ borderRadius: '4px' }} />}
@@ -582,7 +587,7 @@ export default function CompartmentView({
                   dropData={{ compartmentId: compartment.id, slot: pos, occupantEntryId: null }}
                   key={`empty-${i}`}
                   className={`binder-pocket empty ${artPockets?.get(i) ? 'has-art' : ''}`}
-                  onClick={placementMode && pickedEntryId ? () => onPlaceSlot(compartment.id, pos, null) : undefined}
+                  {...(placementMode && pickedEntryId ? pressable(() => onPlaceSlot(compartment.id, pos, null)) : {})}
                   style={{
                     ...(isTarget ? { borderColor: 'var(--accent-green)', background: 'rgba(34,197,94,0.1)' } : {}),
                     ...(placementMode && pickedEntryId ? { cursor: 'pointer', borderColor: 'var(--accent-blue)', background: 'var(--surface-2)' } : {})

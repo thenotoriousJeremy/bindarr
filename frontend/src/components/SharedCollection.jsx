@@ -349,16 +349,16 @@ function SharedCollection({ shareToken }) {
       <div className="glass-panel" style={{ marginBottom: '1.5rem' }}>
         <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div className="form-group" style={{ marginBottom: 0, flex: '1 1 220px' }}>
-            <label>{t('common.search')}</label>
+            <label htmlFor="shared-search">{t('common.search')}</label>
             <div style={{ position: 'relative' }}>
-              <input type="text" className="input-control" placeholder={t('deck.findCard')}
+              <input id="shared-search" type="text" className="input-control" placeholder={t('deck.findCard')}
                 value={searchFilter} onChange={(e) => setSearchFilter(e.target.value)} style={{ width: '100%', paddingLeft: '2.5rem' }} />
               <Search size={16} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             </div>
           </div>
           <div className="form-group" style={{ marginBottom: 0, flex: '1 1 160px' }}>
-            <label>{t('find.sort')}</label>
-            <select className="select-control" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+            <label htmlFor="shared-sort">{t('find.sort')}</label>
+            <select id="shared-sort" className="select-control" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
               <option value="added-newest">{t('find.order.added')}</option>
               {['name-asc', 'name-desc', 'price-desc', 'price-asc', 'qty-desc', 'set-asc', 'number-asc', 'type-asc', 'color-asc', 'rarity-desc', 'rarity-asc', 'language-asc']
                 .map(key => <option key={key} value={key}>{t(`collection.sort.${key}`)}</option>)}
@@ -374,22 +374,22 @@ function SharedCollection({ shareToken }) {
           <div style={{ marginTop: '1rem' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.75rem' }}>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label>{t('panel.type')}</label>
-                <select className="select-control" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+                <label htmlFor="shared-type">{t('panel.type')}</label>
+                <select id="shared-type" className="select-control" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
                   <option value="">{t('sealed.allTypes')}</option>
                   {uniqueTypes.map(type => <option key={type} value={type}>{type}</option>)}
                 </select>
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label>{t('panel.rarity')}</label>
-                <select className="select-control" value={rarityFilter} onChange={(e) => setRarityFilter(e.target.value)}>
+                <label htmlFor="shared-rarity">{t('panel.rarity')}</label>
+                <select id="shared-rarity" className="select-control" value={rarityFilter} onChange={(e) => setRarityFilter(e.target.value)}>
                   <option value="">{t('collection.allRarities')}</option>
                   {uniqueRarities.map(r => <option key={r} value={r}>{r}</option>)}
                 </select>
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label>{t('panel.finish')}</label>
-                <select className="select-control" value={printingFilter} onChange={(e) => setPrintingFilter(e.target.value)}>
+                <label htmlFor="shared-finish">{t('panel.finish')}</label>
+                <select id="shared-finish" className="select-control" value={printingFilter} onChange={(e) => setPrintingFilter(e.target.value)}>
                   <option value="">{t('collection.allPrintings')}</option>
                   {PRINTINGS.map(p => <option key={p} value={p}>{printingLabel(t, p)}</option>)}
                 </select>

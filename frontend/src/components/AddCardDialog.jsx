@@ -54,6 +54,10 @@ export default function AddCardDialog({ card, start = {}, box = null, onWrong, o
   const [zoom, setZoom] = useState(false);
   const busy = useRef(false);
   const [adding, setAdding] = useState(false);
+  // What has been typed or picked, which Esc, Back and the backdrop ask about.
+  const [spoken, setSpoken] = useState(false);
+  const dirty = spoken || countsTouched.current || paid !== '' || grader !== 'Raw' || grade !== '' || cert !== '';
+  const said = (set) => (value) => { setSpoken(true); set(value); };
   const paidPlaceholder = loadStoredUser()?.default_price_paid === false ? '0.00' : t('addFlow.paidDefault');
 
   const changeCounts = (next) => { countsTouched.current = true; setCounts(next); };
@@ -114,8 +118,8 @@ export default function AddCardDialog({ card, start = {}, box = null, onWrong, o
     let message;
     if (why) message = t('addFlow.addedThenFailed', { name, finishes, error: why });
     // Each copy is filed on its own: some may have found no place in the box.
-    else if (box && results.some(r => r.rule_rejected)) message = `${name} ${t('run.notTaken', { place: box.name })}`;
-    else if (box && added.unplaced > 0) message = `${name} ${t('run.noRoom', { place: box.name, count: added.unplaced })}`;
+    else if (box && results.some(r => r.rule_rejected)) message = t('run.namedNotTaken', { name, place: box.name });
+    else if (box && added.unplaced > 0) message = t('run.namedNoRoom', { name, place: box.name, count: added.unplaced });
     else if (done.length > 1) message = t('addFlow.addedFinishes', { name, finishes });
     else message = t('sets.addedOne', { name });
     // The printing that was added, which another language may have made another card.
@@ -129,7 +133,7 @@ export default function AddCardDialog({ card, start = {}, box = null, onWrong, o
 
   return (
     <>
-      <Modal onClose={onClose} labelledBy={titleId} overlayClassName="modal-overlay modal-overlay--sheet" className="add-card-dialog">
+      <Modal onClose={onClose} dirty={dirty} labelledBy={titleId} overlayClassName="modal-overlay modal-overlay--sheet" className="add-card-dialog">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
           <div style={{ minWidth: 0 }}>
             <h3 id={titleId} style={{ color: 'var(--text-strong)', fontSize: '1.25rem', margin: 0 }}>{t('panel.addOne')}</h3>
@@ -172,7 +176,7 @@ export default function AddCardDialog({ card, start = {}, box = null, onWrong, o
           <CardEntryFields
             showQuantity={false} showPrinting={false} game={game}
             purchasePrice={paid} condition={condition} language={language}
-            onPurchasePrice={setPaid} onCondition={setCondition} onLanguage={changeLanguage}
+            onPurchasePrice={setPaid} onCondition={said(setCondition)} onLanguage={said(changeLanguage)}
             pricePlaceholder={paidPlaceholder}
             grader={grader} grade={grade} certNumber={cert}
             onGrader={setGrader} onGrade={setGrade} onCertNumber={setCert}
