@@ -36,7 +36,20 @@ try {
   assert.strictEqual(modelAssets.isPresent(corn), false, 'a truncated file is neither');
   assert.strictEqual(modelAssets.isOutdated(corn), false, 'a truncated file is not an old model');
 
-  console.log('PASS: modelassets.test.js');
-} finally {
+} catch (e) {
   fs.rmSync(dir, { recursive: true, force: true });
+  throw e;
 }
+
+// A write that fails (a full disk, a refused file) is an error to the caller, not
+// an unheard event that ends the process. The temp file's name is taken by a
+// folder, so it cannot be opened for writing.
+(async () => {
+  fs.rmSync(file, { force: true });
+  fs.mkdirSync(`${file}.tmp`);
+  const fetchImpl = async () => ({ ok: true, body: (async function* () {
+    for (let i = 0; i < 3; i++) yield Buffer.alloc(1 << 20);
+  })() });
+  await assert.rejects(modelAssets.fetchAsset(corn, null, { fetchImpl }), /EISDIR|EPERM|EACCES|illegal operation/);
+  console.log('PASS: modelassets.test.js');
+})().finally(() => fs.rmSync(dir, { recursive: true, force: true }));

@@ -162,6 +162,7 @@ async function fetchGradedPrice({ game, name, setName, number, grader, grade, tc
   let cards = tcgPlayerId
     ? cardsOf(await query({ tcgPlayerId: String(tcgPlayerId), includeEbay: true, limit: 1 }, apiKey))
     : [];
+  const byId = cards.length > 0;
 
   if (!cards.length && name) {
     cards = cardsOf(await query({
@@ -176,10 +177,13 @@ async function fetchGradedPrice({ game, name, setName, number, grader, grade, tc
     throw new GradedPriceError(404, `There are no prices for ${name || tcgPlayerId}. Enter the value by hand.`);
   }
 
-  // An id lookup returns the one card asked for; only a name search needs sorting out.
-  const card = cards.length === 1 ? cards[0] : pickCard(cards, number);
+  // An id lookup returns the one card asked for. What a name search finds has to
+  // carry the number too, even when it finds only one.
+  const card = byId ? cards[0] : pickCard(cards, number);
   if (!card) {
-    throw new GradedPriceError(404, `None of the ${cards.length} cards called ${name} is #${number}. Enter the value by hand.`);
+    throw new GradedPriceError(404, cards.length === 1
+      ? `The only ${name} with prices isn't #${number}. Enter the value by hand.`
+      : `None of the ${cards.length} cards called ${name} is #${number}. Enter the value by hand.`);
   }
 
   const byGrade = card.ebay?.salesByGrade || {};

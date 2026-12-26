@@ -87,6 +87,36 @@ const price = (id) => db.get(
   await tcgApi.updateCollectionPrices(true);
   assert.deepStrictEqual(asked, []);
 
+  // --- a failed Scryfall batch keeps the others ---
+  const scryfall = require('../src/scryfallApi');
+  const uuid = (i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+  for (let i = 0; i < 80; i++) {
+    await card(`mtg-${uuid(i)}`, 'mtg');
+    await own(`mtg-${uuid(i)}`, 'mtg');
+  }
+  let batch = 0;
+  scryfall.client.post = async (url, body) => {
+    if (++batch === 1) throw Object.assign(new Error('bad request'), { response: { status: 400 } });
+    return { data: { not_found: [], data: body.identifiers.map((i) => ({
+      id: i.id, lang: 'en', name: 'N', set: 's', set_name: 'S', collector_number: '1', rarity: 'common', prices: { usd: '3.00' },
+    })) } };
+  };
+  await scryfall.updateCollectionPrices(true);
+  const repriced = await db.get(`SELECT COUNT(*) AS n FROM card_cache WHERE game = 'mtg' AND price_trend = 3`);
+  assert.strictEqual(repriced.n, 5, 'the batch after the failed one is stored');
+  assert.strictEqual((await db.get(`SELECT mtg_prices_swept_at AS at FROM app_settings`)).at, null, 'and the sweep stays due');
+
+  // --- a graded price is for the card's own number ---
+  const graded = require('../src/gradedPrices');
+  graded.client.get = async () => ({ data: { data: [{ name: 'Pikachu', cardNumber: '58', ebay: { salesByGrade: { psa_10: { medianPrice: 9, count: 1 } } } }] } });
+  await assert.rejects(graded.fetchGradedPrice({ game: 'pokemon', name: 'Pikachu', number: '4', grader: 'PSA', grade: '10', apiKey: 'k' }), /isn't #4/);
+
+  // --- history points stay in the order they were recorded ---
+  const { recordPrice } = require('../src/utils/priceHelpers');
+  await db.run(`INSERT INTO price_history (card_id, price, currency, recorded_at) VALUES ('lorcana-x', 1, 'USD', '2999-01-01 00:00:00')`);
+  await recordPrice('lorcana-x', 2);
+  assert.strictEqual((await db.get(`SELECT price FROM price_history WHERE card_id = 'lorcana-x' ORDER BY recorded_at DESC LIMIT 1`)).price, 2);
+
   console.log('kept prices self-check passed');
 })().then(() => 0, (e) => { console.error(e); return 1; }).then(async (code) => {
   await new Promise(resolve => db.dbConnection.close(() => resolve()));
