@@ -21,7 +21,7 @@
     "test:utils": "node --test \"src/utils/*.test.js\""
   },
   "dependencies": {
-    "@capacitor-community/sqlite": "^8.1.1",
+    "@capacitor-community/sqlite": "^9.0.0",
     "@capacitor/android": "^8.7.1",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.3",
