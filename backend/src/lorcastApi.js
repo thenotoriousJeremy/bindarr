@@ -1,5 +1,5 @@
 const db = require('./db');
-const { parseCardRow, recordPrice } = require('./utils/priceHelpers');
+const { parseCardRow, recordPrice, keepStoredPrices } = require('./utils/priceHelpers');
 const { runSweep, cardsToPriceSql, priceOneByOne } = require('./utils/priceSweeps');
 const { parseSetList } = require('./utils/setQuery');
 const cardSearchSql = require('./utils/cardSearchSql');
@@ -87,7 +87,11 @@ function normalizeCard(raw, lang = 'English') {
   };
 }
 
+// The cards are given the prices that stay (keepStoredPrices), so that a caller that
+// answers with them shows what is stored.
 const cacheCards = async (cards) => {
+  const kept = await keepStoredPrices(cards);
+  kept.forEach((card, i) => Object.assign(cards[i], card));
   await cacheNormalizedCards(cards, 'lorcana');
   const withProduct = (cards || []).filter(c => c && c.id && c.tcgplayer_product_id);
   if (withProduct.length) {
@@ -322,8 +326,8 @@ async function updateCollectionPrices(force = false) {
         const rawId = String(item.card_id).replace(/^lorcana-/, '');
         const resp = await lorcastGetRetried(`/cards/${encodeURIComponent(rawId)}`);
         if (!resp.data) return;
-        const card = normalizeCard(resp.data);
         // What Lorcast does not quote today keeps the price it had.
+        const [card] = await keepStoredPrices([normalizeCard(resp.data)], new Set([item.card_id]));
         await db.run(
           `UPDATE card_cache
               SET price_trend = COALESCE(?, price_trend), price_normal = COALESCE(?, price_normal),
