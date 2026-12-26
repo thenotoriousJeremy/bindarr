@@ -179,6 +179,7 @@ function normalizeItem(item) {
     place: placeNamed(item.place ?? item.location_name),
     place_type: item.location_type,
     place_page: item.place_page ?? item.sub_location_1,
+    place_page_number: item.place_page_number ?? item.compartment_idx,
     place_slot: item.place_slot ?? item.sub_location_2,
   };
 }
