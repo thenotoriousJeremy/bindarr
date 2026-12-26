@@ -20,10 +20,17 @@ export function entriesOf(card, variants = false) {
 // Complete: nothing left to get for this card in this view.
 export const isComplete = (card, variants = false) => entriesOf(card, variants).every(e => e.owned);
 
-// show: 'all' | 'owned' | 'missing'. In the variant view a card with one finish
-// still to get is "missing" — there is something to buy — and only a card with
-// every finish is "owned".
-export function filterCards(cards, { show = 'all', variants = false } = {}) {
+// The names of the set's cards that are had or wanted in any version.
+export const coveredNames = (cards, { variants = false, wanted } = {}) =>
+  new Set((cards || []).filter(c => isComplete(c, variants) || wanted(c)).map(c => c.name));
+
+// show: 'all' | 'owned' | 'missing' | 'unlisted'. In the variant view a card with one
+// finish still to get is "missing" — there is something to buy — and only a card with
+// every finish is "owned". 'unlisted' is the missing cards that are not `wanted(card)`,
+// on a wishlist, either. With `covered` (coveredNames of the whole set, not
+// only the cards asked for), another number of the same card accounts for one too.
+export function filterCards(cards, { show = 'all', variants = false, wanted, covered = null } = {}) {
+  if (show === 'unlisted') return (cards || []).filter(c => !isComplete(c, variants) && !wanted(c) && !covered?.has(c.name));
   if (show === 'owned') return (cards || []).filter(c => isComplete(c, variants));
   if (show === 'missing') return (cards || []).filter(c => !isComplete(c, variants));
   return cards || [];
