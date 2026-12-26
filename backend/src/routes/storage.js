@@ -77,7 +77,7 @@ async function loadEntries(entryIds, userId) {
   for (const part of chunked(entryIds)) {
     rows.push(...await db.all(`
       SELECT c.id, c.id AS entry_id, c.card_id, c.quantity, c.condition, c.grader, c.printing, c.language, c.favorite, c.is_trade, c.list_type, c.added_at,
-             cc.name, cc.printed_name, cc.set_id, cc.set_name, cc.number, cc.types, cc.subtypes, cc.supertype, cc.rarity, cc.image_url, cc.orientation,
+             cc.name, cc.printed_name, cc.set_id, cc.set_name, cc.number, cc.types, cc.subtypes, cc.supertype, cc.rarity, cc.image_url, cc.orientation, c.grade,
              cc.game, cc.cmc, cc.color_identity,
              cc.price_trend, cc.price_normal, cc.price_holofoil, cc.price_reverse_holofoil
       FROM collection c
@@ -189,10 +189,21 @@ async function looseEntries(req) {
   return ids.map(id => entries.get(id)).filter(Boolean);
 }
 
+// What the put-away screen reads of a card: a whole row each made the answer for a
+// few thousand loose cards several megabytes.
+const SHOWN = ['entry_id', 'card_id', 'name', 'printed_name', 'game', 'language', 'supertype', 'set_id', 'set_name', 'number',
+  'image_url', 'orientation', 'printing', 'condition', 'grader', 'grade'];
+const shown = ({ entry, recommended, choices }) => ({
+  entry: Object.fromEntries(SHOWN.map(key => [key, entry[key]])),
+  // Why the place was chosen is for the filing rules, not this screen.
+  recommended: recommended && { ...recommended, reason: undefined, label: undefined },
+  choices,
+});
+
 // 1b. Where the cards that are in no container go, across all of them (utils/putAway).
 router.post('/locations/put-away', route("Couldn't work out where the cards go", async (req, res) => {
   const { places } = await planPutAway(db, req.user.id, await looseEntries(req));
-  res.json({ cards: places, obvious: places.filter(p => p.recommended).length });
+  res.json({ cards: places.map(shown), obvious: places.filter(p => p.recommended).length });
 }));
 
 // The same, done: every card with an obvious place is filed there, the rest stay.
