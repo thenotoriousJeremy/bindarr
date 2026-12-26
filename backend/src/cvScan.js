@@ -352,24 +352,67 @@ async function detectAndDewarp(session, imageBuffer) {
   };
 }
 
-// Which set each catalog row belongs to, aligned with `ids`.
+// Which set each catalog row belongs to, as far as card_cache says, aligned with
+// `ids`; `rowIds` are the same rows' card ids.
 //
-// Built lazily and only when a set filter is first used: it is one pass over
-// card_cache, and a user who never scopes a scan should not pay for it. Rows the
-// cache does not know get null, which the filter treats as "not in your sets" —
-// the user asked for specific sets, and an unknown set is not one of them.
+// Built only when a set filter is first used, and a user who never scopes a scan
+// does not pay for it. After that only the rows card_cache has gained since are
+// read, so a card looked up a minute ago is in its set.
 async function rowSets(s, game) {
-  if (s.setOf) return s.setOf;
   const db = require('./db');
-  const rows = await db.all(`SELECT id, set_id FROM card_cache WHERE game = ?`, [game]);
-  const byId = new Map(rows.map(r => [r.id, (r.set_id || '').toLowerCase()]));
-  s.setOf = s.ids.map((raw) => {
-    const id = String(raw).replace(/_back$/, '');
-    return byId.get(s.local ? id : `${game}-${id}`) ?? null;
-  });
-  const known = s.setOf.filter(Boolean).length;
-  console.log(`cvScan: ${game} set index built, ${known}/${s.n} rows have a known set`);
+  const top = (await db.get(`SELECT MAX(rowid) AS top FROM card_cache`))?.top || 0;
+  if (s.setOf && top === s.setTop) return s.setOf;
+  const grown = s.setOf && top > s.setTop;
+  const rows = await db.all(`SELECT id, set_id FROM card_cache WHERE game = ? AND rowid > ?`, [game, grown ? s.setTop : 0]);
+  if (!grown) s.setById = new Map();
+  for (const r of rows) s.setById.set(r.id, (r.set_id || '').toLowerCase());
+  if (!s.rowIds) {
+    s.rowIds = s.ids.map((raw) => {
+      const id = String(raw).replace(/_back$/, '');
+      return s.local ? id : `${game}-${id}`;
+    });
+  }
+  if (!s.setOf || rows.length) s.setOf = s.rowIds.map(id => s.setById.get(id) ?? null);
+  s.setTop = top;
   return s.setOf;
+}
+
+// Set listings being fetched for a scan, and those the provider had nothing for.
+const listing = new Set();
+const noListing = new Set();
+
+function fetchListing(game, set, lang, key) {
+  if (listing.has(key)) return;
+  listing.add(key);
+  require('./utils/backgroundWork').start(`set list for a scan (${game} ${set})`, () => require('./setListing').getListing(game, set, lang))
+    .then((got) => { if (got) noListing.delete(key); else noListing.add(key); })
+    .catch((e) => console.warn(`cvScan: could not list ${game} set ${set}: ${e.message}`))
+    .finally(() => listing.delete(key));
+}
+
+// Every card id of the picked sets, from their set listings (setListing.js): a
+// downloaded catalog holds whole sets, card_cache only the cards somebody has
+// looked up. Null when a set has no listing yet. It is then fetched in the
+// background, since a scan does not wait for a provider. `optional`: the catalog
+// is not in the language scanned, so a set its language lacks is just empty there.
+async function listedIds(game, sets, lang, optional) {
+  const setListing = require('./setListing');
+  const { parseSqliteUtc } = require('./utils/priceHelpers');
+  const db = require('./db');
+  const ids = new Set();
+  let complete = true;
+  for (const set of sets) {
+    if (setListing.listedFromCache(game, set)) continue;
+    const key = setListing.listingKey(game, set, lang);
+    const row = await db.get(`SELECT card_ids, fetched_at FROM set_listings WHERE game = ? AND language = ? AND set_id = ?`,
+      [game, key.lang, key.setId]);
+    const name = `${game}|${key.lang}|${key.setId}`;
+    if (row) for (const id of JSON.parse(row.card_ids)) ids.add(id);
+    else if (!(optional && noListing.has(name))) complete = false;
+    // A set still being revealed grows, so an old listing is read again.
+    if (!row || Date.now() - parseSqliteUtc(row.fetched_at).getTime() > setListing.LISTING_TTL_MS) fetchListing(game, set, lang, name);
+  }
+  return complete ? ids : null;
 }
 
 // Brute-force cosine. Both sides are L2-normalised, so the dot product IS the
@@ -459,18 +502,30 @@ async function match(imageBuffer, game = 'mtg', topK = 8, opts = {}) {
   const want = new Set(wanted.flatMap(x => [x, games.bareSetId(x), `${game}-${games.bareSetId(x)}`]));
   let scoped = null;
   const search = [];
+  let unlisted = false;
   for (const c of cats) {
     if (!wanted.length) { search.push({ c, allow: null }); continue; }
     const setOf = await rowSets(c, game);
-    const rows = setOf.reduce((acc, v) => acc + (v && want.has(v) ? 1 : 0), 0);
+    // Rows card_cache does not know may belong to a picked set.
+    const listed = setOf.includes(null)
+      ? await listedIds(game, wanted, c.lang, c.lang !== (opts.lang || 'English'))
+      : new Set();
+    if (!listed) { unlisted = true; continue; }
+    const rowIds = c.rowIds;
+    const allow = (i) => want.has(setOf[i]) || listed.has(rowIds[i]);
+    let rows = 0;
+    for (let i = 0; i < c.n; i++) if (allow(i)) rows++;
     if (!rows) continue;
-    search.push({ c, allow: (i) => setOf[i] && want.has(setOf[i]) });
+    search.push({ c, allow });
     scoped = { sets: wanted, rows: (scoped ? scoped.rows : 0) + rows };
   }
-  // Every catalog empty in scope: ignoring the filter beats returning nothing at
-  // all, which reads to the user as "your card could not be identified".
-  if (wanted.length && !search.length) {
-    console.warn(`cvScan: no ${game} catalog rows in sets [${wanted}] — scanning unscoped`);
+  // A picked set not listed yet, or every catalog empty in scope: ignoring the
+  // filter beats leaving the right card out without a word. The answer then has
+  // no `scoped`.
+  if (wanted.length && (unlisted || !search.length)) {
+    console.warn(`cvScan: ${unlisted ? 'no list yet of' : `no ${game} catalog rows in`} sets [${wanted}] — scanning unscoped`);
+    scoped = null;
+    search.length = 0;
     for (const c of cats) search.push({ c, allow: null });
   }
 
