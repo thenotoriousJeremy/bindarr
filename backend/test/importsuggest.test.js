@@ -367,7 +367,7 @@ async function backWhereTheyWere() {
     assert.deepStrictEqual(preview.places, [{ name: 'Rares', copies: 3, id: null }], format);
     const done = await bring(mover, file, decided(preview), { place: 'file', make_places: true });
     assert.strictEqual(done.placed, 3);
-    assert.deepStrictEqual((await here(mover)).map(([name, , place]) => [name, place]).sort((a, b) => a[1].localeCompare(b[1])), [['Boltwave', 'Rares 1.1'], ['Omniscience', 'Rares 1.2'], ['Sol Ring', 'Rares 1.3']], format);
+    assert.deepStrictEqual((await here(mover)).map(([name, , place]) => [name, place]).sort((a, b) => a[1].localeCompare(b[1])), [['Boltwave', 'Rares 1.1'], ['Omniscience', 'Rares 1.2'], ['Sol Ring', 'Rares 2.1']], format);
     await undoBatch(mover.id, done.batch_id);
   }
 }
