@@ -263,9 +263,10 @@ the normal test suites.
 
 ## Local build
 
-Node 22.12 or later and npm 10 or later (Vite 8 and the Capacitor CLI refuse
-anything older); Node 24 is what CI and the release builds use. Android Studio for
-Android, Xcode on macOS for iOS.
+Node 24 or later (the Capacitor CLI refuses anything older). Android needs JDK 21
+and Android Studio; iOS needs macOS with Xcode 27. The apps run on Android 8 (API 26)
+and iOS 16, or later. `targetSdkVersion` stays at 36 until the app asks for Android 17's
+local network permission (`frontend/android/variables.gradle`).
 
 ```bash
 cd frontend

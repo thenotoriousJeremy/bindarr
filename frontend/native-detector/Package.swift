@@ -18,14 +18,14 @@ import PackageDescription
 // (`swift package compute-checksum`, the zip's SHA-256).
 let package = Package(
     name: "BindarrNativeDetector",
-    platforms: [.iOS(.v15)],
+    platforms: [.iOS(.v16)],
     products: [
         .library(
             name: "BindarrNativeDetector",
             targets: ["NativeDetectorPlugin"])
     ],
     dependencies: [
-        .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", from: "8.0.0")
+        .package(name: "capacitor-ios", path: "../ios/App/CapApp-SPM/symlinks/capacitor-ios")
     ],
     targets: [
         .binaryTarget(
@@ -45,8 +45,7 @@ let package = Package(
         .target(
             name: "NativeDetectorPlugin",
             dependencies: [
-                .product(name: "Capacitor", package: "capacitor-swift-pm"),
-                .product(name: "Cordova", package: "capacitor-swift-pm"),
+                .product(name: "Capacitor", package: "capacitor-ios"),
                 "BindarrOrt"
             ],
             path: "ios/Sources/NativeDetectorPlugin")

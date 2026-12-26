@@ -6,6 +6,9 @@
     "CapacitorHttp": {
       "enabled": true
     },
+    "SystemBars": {
+      "insetsHandling": "css"
+    },
     "StatusBar": {
       "overlaysWebView": false
     },

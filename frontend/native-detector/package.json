@@ -11,5 +11,8 @@
     "android": {
       "src": "android"
     }
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=9.0.0"
   }
 }
