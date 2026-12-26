@@ -14,6 +14,7 @@ release also carries fuller notes on its
 - **Every message can be closed**, not only the ones that say something went wrong. Thanks [@nunezruj88](https://github.com/nunezruj88) ([#245](https://github.com/thenotoriousJeremy/bindarr/pull/245)).
 
 ### Fixed
+- **"Quantity, high → low" sorts your cards by how many copies you have**, on a shared collection too. It didn't change the order before. Thanks [@richsoni](https://github.com/richsoni) ([#254](https://github.com/thenotoriousJeremy/bindarr/pull/254)).
 - **Pokémon cards you don't own have their rarity and type**, also the Japanese ones and the ones only TCGplayer lists. Many had only a name and a number until you added them, so filters missed them. TCGplayer doesn't give the type of its Japanese cards.
 - **A card whose rarity isn't known no longer turns into a Common** when you add it. **None** means no rarity is printed on the card.
 

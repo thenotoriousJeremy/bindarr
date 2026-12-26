@@ -10,7 +10,7 @@ import VirtualGrid from './VirtualGrid';
 import { sortCardsByOrder } from '../utils/cardSort';
 import { displayName, langLabel, translatedName } from '../utils/languages';
 import { useNameDictionaries } from '../utils/useNameDictionaries';
-import { stackCollectionRows } from '../utils/stackTiles';
+import { mergeAlike, stackCollectionRows } from '../utils/stackTiles';
 import CardImage from './CardImage';
 import { useT } from '../utils/i18n';
 import { onActivateKey } from '../utils/a11y';
@@ -167,20 +167,8 @@ function SharedCollection({ shareToken }) {
   const processedCollection = useMemo(() => {
     if (!stackCards) return filteredCollection;
 
-    const groups = {};
-    filteredCollection.forEach(item => {
-      let key = item.card_id;
-      if (stackByCondition) key += `-${item.condition}`;
-      if (stackByPrinting) key += `-${item.printing}`;
-
-      if (!groups[key]) {
-        groups[key] = { ...item };
-      } else {
-        groups[key].quantity = (groups[key].quantity || 1) + (item.quantity || 1);
-      }
-    });
-    return Object.values(groups);
-  }, [filteredCollection, stackCards, stackByCondition, stackByPrinting]);
+    return mergeAlike(filteredCollection, { byCondition: stackByCondition, byPrinting: stackByPrinting, mostFirst: sortBy === 'qty-desc' });
+  }, [filteredCollection, stackCards, stackByCondition, stackByPrinting, sortBy]);
 
   // The grid draws only the rows near the viewport (VirtualGrid): a public
   // collection of thousands of cards was rendered whole, image tags and all.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { duplicateRowFilter, stackCollectionRows, stackPocketCards, stackExtras, groupCopies, mixedFields, spareCopyIds } from './stackTiles.js';
+import { duplicateRowFilter, mergeAlike, stackCollectionRows, stackPocketCards, stackExtras, groupCopies, mixedFields, spareCopyIds } from './stackTiles.js';
 
 const row = (entry_id, extra = {}) => ({
   entry_id, card_id: 'mtg-a', quantity: 1, condition: 'Near Mint', printing: 'Normal', language: 'English', ...extra,
@@ -119,4 +119,14 @@ test('spares: the copies past a playset, keeping the best', () => {
   const spares = spareCopyIds(rows, () => 3);
   assert.deepEqual([...spares].sort(), [1, 4], 'the slab, the filed copy and the oldest NM stay; the damaged and newest NM go');
   assert.equal(spareCopyIds(rows, () => 10).size, 0);
+});
+
+test('the shared page orders by quantity once the copies are added up', () => {
+  const row = (entry_id, card_id, printing = 'Normal') => ({ entry_id, card_id, printing, quantity: 1 });
+  const rows = [row(1, 'pika'), row(2, 'mew'), row(3, 'mew', 'Holofoil'), row(4, 'mew')];
+  const tiles = (options) => mergeAlike(rows, options).map(t => [t.card_id, t.quantity]);
+  assert.deepEqual(tiles({}), [['pika', 1], ['mew', 3]]);
+  assert.deepEqual(tiles({ mostFirst: true }), [['mew', 3], ['pika', 1]]);
+  assert.deepEqual(tiles({ byPrinting: true, mostFirst: true }), [['mew', 2], ['pika', 1], ['mew', 1]]);
+  assert.equal(rows[1].quantity, 1, 'the rows themselves are left alone');
 });

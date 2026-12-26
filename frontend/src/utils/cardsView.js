@@ -83,8 +83,13 @@ const NO_STACKS = {};
 export function sortCopies(rows, sortBy, sets, stacks = NO_STACKS) {
   if (sortBy === 'qty-desc') {
     const counts = stackCounts(rows, stacks);
-    const copies = (item) => counts.get(stackKeyOf(item, stacks)) || 0;
-    rows.sort((a, b) => copies(b) - copies(a));
+    const keys = new Map(rows.map(item => [item, stackKeyOf(item, stacks)]));
+    const copies = (item) => counts.get(keys.get(item)) || 0;
+    // Stacks of one size keep the order they came in, and the copies of a stack stay next
+    // to each other: with stacking off every copy is a tile of its own.
+    const first = new Map();
+    for (const item of rows) if (!first.has(keys.get(item))) first.set(keys.get(item), first.size);
+    rows.sort((a, b) => copies(b) - copies(a) || first.get(keys.get(a)) - first.get(keys.get(b)));
   } else if (CUSTOM_SORTS[sortBy]) rows.sort(CUSTOM_SORTS[sortBy]);
   else sortCardsByOrder(rows, SORT_CRITERIA[sortBy] || SORT_CRITERIA['added-newest'], undefined, sets);
   return rows;

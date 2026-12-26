@@ -73,6 +73,16 @@ test('quantity orders by the copies each stack holds, each row being one copy', 
   assert.deepEqual(byFinish.at(-1) === 1 || byFinish.at(-1) === 3, true, 'a stack of one last');
 });
 
+test('quantity keeps the copies of a card together when their counts tie', () => {
+  const rows = [
+    copy(1, { card_id: 'mew', name: 'Mew' }),
+    copy(2, { card_id: 'abra', name: 'Abra' }),
+    copy(3, { card_id: 'mew', name: 'Mew' }),
+    copy(4, { card_id: 'abra', name: 'Abra' }),
+  ];
+  assert.deepEqual(sortCopies(rows, 'qty-desc', []).map(r => r.name), ['Mew', 'Mew', 'Abra', 'Abra']);
+});
+
 test('a saved view reads whole, however old or odd it is', () => {
   assert.deepEqual({ ...readView(null), columns: null }, { ...FILTERS, ...DISPLAY });
   const view = readView({ sortBy: 'gone', viewMode: 'cube', tagFilter: 'x', setFilter: ['Base'], other: 1 });
