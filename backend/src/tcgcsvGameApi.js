@@ -33,7 +33,7 @@ const games = require('./utils/games');
 const tcgcsv = require('./tcgcsvApi');
 const { productImageUrl } = require('./utils/tcgcsvSlim');
 const { cacheNormalizedCards } = require('./utils/cardCache');
-const { parseCardRow, recordPrice } = require('./utils/priceHelpers');
+const { parseCardRow, recordPrice, heldCardIds, keepStoredPrices, HELD_CARDS_SQL } = require('./utils/priceHelpers');
 const { runSweep } = require('./utils/priceSweeps');
 const { parseSetList, setSqlFilter } = require('./utils/setQuery');
 const cardSearchSql = require('./utils/cardSearchSql');
@@ -155,15 +155,17 @@ const hashOf = (value) => crypto.createHash('sha256').update(JSON.stringify(valu
 // 50 rows keeps a statement at 450 parameters, under the 999 older SQLite allows.
 const PRICE_CHUNK = 50;
 const PRICE_FIELDS = ['price_trend', 'price_normal', 'price_holofoil', 'price_1st_edition'];
-async function writePrices(game, products, quotes, idFor = (pid) => cardIdFor(game, pid)) {
+// A card in `held` keeps what it has where today's data quotes nothing.
+async function writePrices(game, products, quotes, held = new Set(), idFor = (pid) => cardIdFor(game, pid)) {
   for (let i = 0; i < products.length; i += PRICE_CHUNK) {
     const chunk = products.slice(i, i + PRICE_CHUNK).map(p => ({
       id: idFor(p.productId), cols: priceColumns(quotes.get(p.productId)),
     }));
     const params = [];
     const sets = PRICE_FIELDS.map((field) => {
-      const whens = chunk.map(({ id, cols }) => { params.push(id, cols[field]); return 'WHEN ? THEN ?'; }).join(' ');
-      return `${field} = CASE id ${whens} ELSE ${field} END`;
+      const whens = chunk.filter(({ id, cols }) => cols[field] != null || !held.has(id))
+        .map(({ id, cols }) => { params.push(id, cols[field]); return 'WHEN ? THEN ?'; }).join(' ');
+      return whens ? `${field} = CASE id ${whens} ELSE ${field} END` : `${field} = ${field}`;
     });
     params.push(...chunk.map(c => c.id));
     await db.run(
@@ -211,6 +213,7 @@ async function refreshCatalogue(game, { force = false } = {}) {
   const productHashes = force || !state ? {} : { ...state.product_hashes };
   const priceHashes = force || !state ? {} : { ...state.price_hashes };
   let cards = 0, priced = 0;
+  const held = await heldCardIds();
 
   for (const g of groups) {
     let products, prices;
@@ -242,14 +245,14 @@ async function refreshCatalogue(game, { force = false } = {}) {
       if (productsChanged) {
         // Card rows carry this version's prices too, so a group is one pass.
         const rows = products.map(p => ({ ...normalizeProduct(game, p, setId, g.name || ''), ...priceColumns(quotes.get(p.productId)) }));
-        await cacheNormalizedCards(rows, game);
+        await cacheNormalizedCards(await keepStoredPrices(rows, held), game);
         // The set page lists the set anew, new cards included (setListing.js).
         await db.run(`DELETE FROM set_listings WHERE game = ? AND set_id = ?`, [game, setId]);
         cards += rows.length;
       }
       // price_1st_edition is not one of the shared writer's columns (only TCGCSV
       // ever fills it), and a price-only change needs no card rewrite.
-      await writePrices(game, products, quotes);
+      await writePrices(game, products, quotes, held);
       priced += products.length;
     });
     productHashes[g.groupId] = productHash;
@@ -504,7 +507,7 @@ async function updateCollectionPrices(force = false) {
           const owned = await db.all(
             `SELECT DISTINCT cc.id, cc.price_trend FROM card_cache cc
               WHERE cc.id LIKE 'tcgplayer-%' AND cc.price_trend > 0
-                AND cc.id IN (SELECT card_id FROM collection UNION SELECT card_id FROM deck_cards)`
+                AND cc.id IN (${HELD_CARDS_SQL})`
           );
           for (const c of owned) await recordPrice(c.id, c.price_trend);
         } catch (e) {
@@ -518,7 +521,7 @@ async function updateCollectionPrices(force = false) {
           const owned = await db.all(
             `SELECT DISTINCT cc.id, cc.price_trend FROM card_cache cc
               WHERE cc.game = ? AND cc.price_trend > 0
-                AND cc.id IN (SELECT card_id FROM collection UNION SELECT card_id FROM deck_cards)`,
+                AND cc.id IN (${HELD_CARDS_SQL})`,
             [game]
           );
           for (const c of owned) await recordPrice(c.id, c.price_trend);

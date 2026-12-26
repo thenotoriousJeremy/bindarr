@@ -323,12 +323,14 @@ async function updateCollectionPrices(force = false) {
         const resp = await lorcastGetRetried(`/cards/${encodeURIComponent(rawId)}`);
         if (!resp.data) return;
         const card = normalizeCard(resp.data);
+        // What Lorcast does not quote today keeps the price it had.
         await db.run(
           `UPDATE card_cache
-              SET price_trend = ?, price_normal = ?, price_holofoil = ?,
-                  tcgplayer_product_id = ?, price_source = 'lorcast', price_currency = 'USD'
+              SET price_trend = COALESCE(?, price_trend), price_normal = COALESCE(?, price_normal),
+                  price_holofoil = COALESCE(?, price_holofoil),
+                  tcgplayer_product_id = COALESCE(?, tcgplayer_product_id), price_source = 'lorcast', price_currency = 'USD'
             WHERE id = ?`,
-          [card.price_trend, card.price_normal, card.price_holofoil, card.tcgplayer_product_id, item.card_id]
+          [card.price_trend || null, card.price_normal || null, card.price_holofoil || null, card.tcgplayer_product_id, item.card_id]
         );
         if (card.price_trend > 0) await recordPrice(item.card_id, card.price_trend);
         got();
