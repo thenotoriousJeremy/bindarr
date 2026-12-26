@@ -66,8 +66,8 @@ export default function CopyList({
   // Japanese words are matched through the English name the dictionaries map them to.
   const namesReady = useNameDictionaries(hasJapaneseText(view.searchFilter));
   const rows = useMemo(
-    () => sortCopies(filterCopies(here, view, { all, syntax, english: namesReady ? translateJapaneseName : undefined }), view.sortBy, sets),
-    [here, all, view, syntax, namesReady, sets]
+    () => sortCopies(filterCopies(here, view, { all, syntax, english: namesReady ? translateJapaneseName : undefined }), view.sortBy, sets, stacks),
+    [here, all, view, syntax, namesReady, sets, stacks]
   );
   // A tile stands for all the copies in its stack.
   const stacked = useMemo(() => (view.stackCards ? stackCollectionRows(rows, stacks) : rows), [rows, view.stackCards, stacks]);

@@ -65,7 +65,6 @@ const gainOf = (item) => (paidFor(item) > 0 ? (Number(item.price_trend) || 0) - 
 const nullsLast = (x, y, dir) => (x == null ? (y == null ? 0 : 1) : y == null ? -1 : (x - y) * dir);
 // What a copy cost and what it gained are no card's order.
 const CUSTOM_SORTS = {
-  'qty-desc': (a, b) => (b.quantity || 0) - (a.quantity || 0),
   'paid-desc': (a, b) => nullsLast(paidFor(a), paidFor(b), -1),
   'paid-asc': (a, b) => nullsLast(paidFor(a), paidFor(b), 1),
   'gain-desc': (a, b) => nullsLast(gainOf(a), gainOf(b), -1),
@@ -76,13 +75,21 @@ export const SORT_KEYS = ['added-newest', 'added-oldest', 'name-asc', 'name-desc
   'number-asc', 'type-asc', 'color-asc', 'rarity-desc', 'rarity-asc', 'language-asc', 'favorite-first', 'condition-asc',
   'paid-desc', 'paid-asc', 'gain-desc', 'gain-asc'];
 
-export function sortCopies(rows, sortBy, sets) {
-  if (CUSTOM_SORTS[sortBy]) rows.sort(CUSTOM_SORTS[sortBy]);
+const NO_STACKS = {};
+
+// `stacks` are the page's stack options (stackOptionsOf): "Quantity" orders by how many of
+// these copies each stack holds. A row is one copy (db/migrations.js splitStackedRows), so
+// its own quantity says nothing.
+export function sortCopies(rows, sortBy, sets, stacks = NO_STACKS) {
+  if (sortBy === 'qty-desc') {
+    const counts = stackCounts(rows, stacks);
+    const copies = (item) => counts.get(stackKeyOf(item, stacks)) || 0;
+    rows.sort((a, b) => copies(b) - copies(a));
+  } else if (CUSTOM_SORTS[sortBy]) rows.sort(CUSTOM_SORTS[sortBy]);
   else sortCardsByOrder(rows, SORT_CRITERIA[sortBy] || SORT_CRITERIA['added-newest'], undefined, sets);
   return rows;
 }
 
-const NO_STACKS = {};
 export const stackOptionsOf = (view) => (view.stackCards ? { byCondition: view.stackByCondition, byPrinting: view.stackByPrinting } : NO_STACKS);
 
 // Every row with what the search terms and the table read beyond the row itself: how many
