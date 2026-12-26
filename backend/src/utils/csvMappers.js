@@ -235,6 +235,7 @@ const FIELD_COLUMNS = {
   place: ['locationcontainer', 'foldername', 'bindername', 'binder', 'folder', 'container', 'location', 'storage', 'box'],
   // Bindarr's own again: the page or row, and the pocket on it.
   place_page: ['sublocationpagerow'],
+  place_page_number: ['pagenumber'],
   place_slot: ['sublocationslotsection'],
   // Only Bindarr's own: what the owner says a copy is worth. Other apps' "market
   // value" columns are the market's price, which no copy should be pinned to.
@@ -390,6 +391,7 @@ function mapRow(row, { preset = PRESETS.generic, game = null, mtgFile = false, f
     market_value: value === undefined ? null : parsePrice(value),
     place: read('place'),
     place_page: read('place_page'),
+    place_page_number: read('place_page_number'),
     place_slot: read('place_slot'),
   };
 }

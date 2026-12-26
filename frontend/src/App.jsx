@@ -969,7 +969,9 @@ function App() {
             crash stays in its tab and clears when you leave it. */}
         {mountedTabs.map(tab => (
           <div
-            key={`${tab}:${prefsVersion}:${ANY_GAME_TABS.has(tab) ? 0 : gameSwitches}`}
+            // Cards follows the games and the currency by itself, and reading all of
+            // them again for the account's preferences is the whole collection twice.
+            key={`${tab}:${tab === 'collection' ? 0 : prefsVersion}:${ANY_GAME_TABS.has(tab) ? 0 : gameSwitches}`}
             className={tab === activeTab ? 'tab-pane view-transition' : 'tab-pane tab-pane-hidden'}
           >
             <ErrorBoundary active={tab === activeTab} t={t}>

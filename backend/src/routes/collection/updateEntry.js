@@ -10,6 +10,7 @@ const { route, Refusal } = require('../../utils/route');
 const { rebalanceCompartmentByScheme, isBinderType } = require('../../utils/compartmentSort');
 const { resolveCompartmentAndPosition, describePlacement, reconcileIdenticalRows, setTileQuantity, tileMembers, ownedLocation, ownedCompartment, emptyPocket } = require('../../utils/collectionHelpers');
 const { readUpdate } = require('./updateRequest');
+const { syncDecksFor } = require('../../utils/deckAllocation');
 const {
   conflictingSealedLinks, moveCopiesToWishlist, ownsSealedUnit, cardIdForLanguage,
   certInUse, certInUseMessage, sameCardName, placedAt,
@@ -281,8 +282,12 @@ async function writeUpdate(id, userId, update, cards) {
     await resort(userId, locationId, compartmentId);
   }
   if (cards.swapped) await recordPrice(cards.swapped.id, cards.swapped.price_trend);
+  if (after.card_id !== row.card_id) await syncDecksFor(userId, [row.id], [after.card_id]);
   const copies = await setQuantity(id, userId, update.quantity, tile);
-  const historyBatch = await recordEdit(userId, row, after);
+  // The copy's place once the containers were renumbered: an Undo only moves a
+  // copy that is still where the history says this put it.
+  const placed = await db.get(`SELECT location_id, compartment_id, position FROM collection WHERE id = ? AND user_id = ?`, [id, userId]);
+  const historyBatch = await recordEdit(userId, row, { ...after, ...placed });
 
   return {
     history_batch: historyBatch,

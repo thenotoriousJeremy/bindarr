@@ -136,16 +136,21 @@ const dbConnection = new sqlite3.Database(dbPath, (err) => {
 const txScope = new AsyncLocalStorage();
 let owner = null;     // the open transaction, if any
 let inFlight = 0;     // statements handed to sqlite3 and not yet answered
+// Moves with every run(), when it is handed over and again when it has answered,
+// so what was read can be told apart from what is there now (writeCount).
+let writes = 0;
 const waiting = [];   // first come, first served: { tx, start }
 
 function dispatch(method, sql, params) {
   inFlight++;
+  if (method === 'run') writes++;
   return new Promise((resolve, reject) => {
     let settled = false;
     const done = (err, result) => {
       if (settled) return;
       settled = true;
       inFlight--;
+      if (method === 'run') writes++;
       if (err) {
         if (typeof err === 'object') err.sql = sql;   // the text only, never the values
         reject(err);
@@ -351,6 +356,7 @@ function outsideTransaction(fn) {
 }
 
 module.exports = {
+  writeCount: () => writes,
   dbConnection,
   dbPath,
   // Settles once the connection is open and configured; initDb awaits it.

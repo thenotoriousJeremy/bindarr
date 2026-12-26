@@ -47,3 +47,21 @@ export async function loadCollectionPages(baseUrl, { signal, push, fetchImpl, fi
   const rest = await Promise.all(restOffsets(total, firstSize, pageSize).map(offset => page(pageSize, offset).then(r => r.data)));
   return waiting.overAll(baseUrl, mergePages([first, ...rest]));
 }
+
+// The game on screen first, so its cards show without waiting for every other
+// game's, then the whole list as before: it is what the page keeps, what a change
+// of game shows at once and what is there without a connection. With no game to
+// put first, or with cards on screen already (no `push`), only the whole list.
+export async function loadGameFirst(baseUrl, game, { push, ...options } = {}) {
+  if (!push || !game) return loadCollectionPages(baseUrl, { push, ...options });
+  try {
+    const sep = baseUrl.includes('?') ? '&' : '?';
+    const mine = await loadCollectionPages(`${baseUrl}${sep}game=${encodeURIComponent(game)}`, { push, ...options });
+    if (mine.length) push(mine);
+  } catch (error) {
+    // Without a connection this game's own list may never have been kept.
+    if (options.signal?.aborted) throw error;
+    return loadCollectionPages(baseUrl, { push, ...options });
+  }
+  return loadCollectionPages(baseUrl, options);
+}

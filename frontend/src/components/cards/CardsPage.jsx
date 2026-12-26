@@ -13,10 +13,10 @@ import TrashList from './TrashList';
 import ViewMenu from './ViewMenu';
 import { copiesIn, describeCopies, filterCopies, inScope, parseScope, readView, showsCopies, stackOptionsOf, viewToSave } from '../../utils/cardsView';
 import { useCardsView } from '../../utils/useCardsView';
-import { loadCollectionPages } from '../../utils/collectionPages';
+import { loadGameFirst } from '../../utils/collectionPages';
 import { navigate, setTabParam, useTabParam } from '../../utils/router';
 import { routePath } from '../../utils/routes';
-import { useCurrentGame, useIsShown } from '../../utils/currentGame';
+import { useCurrentGame, useIsShown, useShownGames } from '../../utils/currentGame';
 import { LEGACY_GAME } from '../../utils/games';
 import { shownSummary } from '../../utils/listText';
 import { useApi } from '../../utils/useApi';
@@ -78,12 +78,14 @@ function CardsPage({ active = true, ask = null, onAsked, statsTrigger, onUpdate,
     const timer = setTimeout(() => setReady(true), 800);
     return () => clearTimeout(timer);
   }, [ready, active]);
-  const source = useApi(COPIES, ({ signal, hasData, push }) => loadCollectionPages(COPIES, { signal, push: hasData ? null : push }), { enabled: ready, deps: [stamp] });
+  const game = useCurrentGame();
+  // With one game there is nothing to put first: it would only be read twice.
+  const first = useShownGames().length > 1 ? game : '';
+  const source = useApi(COPIES, ({ signal, hasData, push }) => loadGameFirst(COPIES, first, { signal, push: hasData ? null : push }), { enabled: ready, deps: [stamp] });
   // The first cards show at once, but nothing is counted until all are in.
   const [whole, setWhole] = useState(false);
   if (!whole && source.data && !source.refreshing && !source.loading) setWhole(true);
 
-  const game = useCurrentGame();
   const isShown = useIsShown();
   const rows = useMemo(() => (source.data || NONE).filter(item => isShown(item.game || LEGACY_GAME)), [source.data, isShown]);
   const { data: locationsData } = useApi('/api/locations', null, { deps: [stamp] });
