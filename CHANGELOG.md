@@ -41,6 +41,7 @@ release also carries fuller notes on its
 - **The server could get stuck and lose what you saved.** After a big change, such as deleting 2,000 cards, saves could look fine and be gone at the next restart. Its log said `cannot start a transaction within a transaction`.
 - **Adding, editing and deleting cards works over plain `http`**, at an address such as `http://192.168.1.10`. It has been broken since 2.0.0. The copy buttons work there too.
 - **English Pokémon cards that share a number with another version get TCGplayer prices again.** They kept the price from the day you added them, so your totals may change.
+- **Magic and Lorcana cards keep their price when Scryfall or Lorcast has none that day.** A search could set it to 0. A card also no longer takes the price of its foil when only the foil has one.
 - **Scanning in one set can find all of its cards**, also the ones this server hasn't seen yet.
 - **Undo after moving several copies with the edit form puts all of them back.** Some stayed behind.
 - **A shared collection converts currencies before it adds them up**, and says which game each card is from.
