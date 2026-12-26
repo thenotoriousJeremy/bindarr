@@ -3444,5 +3444,9 @@
   "sets.grayMissing": "6310e12a:e584125f",
   "sets.noDetails.one": "c3479770:1b2a668e",
   "sets.noDetails.many": "b2dca271:b2f448be",
-  "sets.noDetails.other": "b2dca271:b2f448be"
+  "sets.noDetails.other": "b2dca271:b2f448be",
+  "login.errBadAnswer": "4e4841ee:479d6f99",
+  "admin.passwordUpdatedKey": "68e50dd6:16410627",
+  "settings.passwordUpdatedKey": "8975ee37:728270d8",
+  "apiError.friendBoxUnshared": "f7899f8a:05111499"
 }

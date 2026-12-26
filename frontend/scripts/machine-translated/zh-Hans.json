@@ -2949,5 +2949,9 @@
   "scan.timer": "f9a58325:cdeec2b3",
   "scan.timerSound": "5c5db105:2aff9ce5",
   "sets.grayMissing": "55a81fce:e584125f",
-  "sets.noDetails.other": "dafda52b:b2f448be"
+  "sets.noDetails.other": "dafda52b:b2f448be",
+  "login.errBadAnswer": "6ecc0a6b:479d6f99",
+  "admin.passwordUpdatedKey": "0659e864:16410627",
+  "settings.passwordUpdatedKey": "9ee200ad:728270d8",
+  "apiError.friendBoxUnshared": "c927a056:05111499"
 }

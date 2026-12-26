@@ -3654,5 +3654,9 @@
   "sets.noDetails.one": "96294c34:1b2a668e",
   "sets.noDetails.few": "e0a10761:b2f448be",
   "sets.noDetails.many": "e0a10761:b2f448be",
-  "sets.noDetails.other": "2798053f:b2f448be"
+  "sets.noDetails.other": "2798053f:b2f448be",
+  "login.errBadAnswer": "5806f348:479d6f99",
+  "admin.passwordUpdatedKey": "6ffeeebc:16410627",
+  "settings.passwordUpdatedKey": "c15e339b:728270d8",
+  "apiError.friendBoxUnshared": "f5d8d677:05111499"
 }
