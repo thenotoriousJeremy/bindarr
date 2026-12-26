@@ -4,7 +4,7 @@ ext {
     junitVersion = project.hasProperty('junitVersion') ? rootProject.ext.junitVersion : '4.13.2'
     // Pinned to what the backend's onnxruntime-node and the Python tooling run, so
     // a model that loads on the server loads here.
-    onnxruntimeVersion = '1.31.1'
+    onnxruntimeVersion = '1.32.0'
 }
 
 apply plugin: 'com.android.library'
