@@ -5,7 +5,7 @@
 // A place is obvious when one container fits the card better than every other. What makes
 // it fit, most telling first:
 //   - a slab box, for a graded card (and only for one);
-//   - a pocket the binder keeps for this very card;
+//   - a pocket planned for this very card, or one the binder keeps for it;
 //   - filing rules that take the card, which its owner wrote for cards like it;
 //   - more copies of the card's set than any other container has;
 //   - being for the card's game rather than for any.
@@ -83,7 +83,7 @@ async function planPutAway(database, userId, entries) {
         location, recommended, one,
         fit: [
           location.type === SLABS ? 1 : 0,
-          one.ranges && fixedSlotFor(entry, one.ranges) && /^Fixed slot/.test(recommended.reason || '') ? 1 : 0,
+          recommended.planned || (one.ranges && fixedSlotFor(entry, one.ranges) && /^Fixed slot/.test(recommended.reason || '')) ? 1 : 0,
           one.rules ? 1 : 0,
           one.sets.get(setKey(entry)) || 0,
           location.game && location.game !== 'any' ? 1 : 0,

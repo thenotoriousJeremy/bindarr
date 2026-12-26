@@ -3,6 +3,7 @@
 // to import each other.
 const db = require('../db');
 const { FilingPlan, compartmentLabel, isBinderType, locationAcceptsCard, stackKey } = require('./compartmentSort');
+const { pocketsFor } = require('./plannedPockets');
 
 // Mirrors the locations.type CHECK constraint in db/schema.js.
 const LOCATION_TYPES = ['Binder', 'Toploader Binder', 'Box', 'Toploader Box', 'Graded Slab Box', 'Display Shelf / Stand', 'Deck Box', 'Tin / Case', 'Other'];
@@ -136,7 +137,10 @@ async function emptyPocket(page, copy, userId) {
   const twin = page.allow_stacking && there.find(o => o.position >= 1000 && stackKey(o) === stackKey(copy));
   if (twin) return twin.position;
   const used = new Set(there.map(o => Math.floor(o.position / 1000)));
-  for (let pocket = 1; pocket <= page.capacity; pocket++) if (!used.has(pocket)) return pocket * 1000;
+  // Its own planned pocket first, and never one planned for another card.
+  const planned = await pocketsFor(db, page.id, copy.card_id, used);
+  if (planned.mine) return planned.mine * 1000;
+  for (let pocket = 1; pocket <= page.capacity; pocket++) if (!used.has(pocket) && !planned.others.has(pocket)) return pocket * 1000;
   return null;
 }
 
@@ -236,10 +240,14 @@ async function compartmentRoom(dbClient, userId, row) {
     [row.compartment_id, userId]
   );
   const pockets = new Set(occupants.map(o => Math.floor((o.position || 0) / 1000)));
+  // Pockets planned for other cards are not room for more copies of this one.
+  const planned = await pocketsFor(dbClient, row.compartment_id, row.card_id, pockets);
+  if (planned.mine) planned.others.add(planned.mine);
+  for (const pocket of planned.others) pockets.add(pocket);
   return {
     stacking: false,
     capacity: comp.capacity,
-    used: occupants.reduce((n, o) => n + (o.quantity || 1), 0),
+    used: occupants.reduce((n, o) => n + (o.quantity || 1), 0) + planned.others.size,
     pockets: comp.sort_order === 'custom' && isBinderType(comp.type) ? pockets : null,
   };
 }

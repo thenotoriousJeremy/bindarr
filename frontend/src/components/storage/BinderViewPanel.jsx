@@ -41,7 +41,7 @@ export default function BinderViewPanel({
   handleSetCapacity, handleRemoveCompartment, handleToggleCompartmentLock, openCompartmentRules,
   openCard, handleDeleteCard, handleMoveCard,
   focusEntryId, storage, keptPockets, onKeptCard,
-  moveMode, pickedEntryId, handlePickCard, handlePlaceSlot, dndEnabled,
+  moveMode, pickedEntryId, handlePickCard, handlePlaceSlot, dndEnabled, planned,
   binderActiveEntryId, setBinderActiveEntryId, artByPage,
 }) {
   const { t } = useT();
@@ -73,6 +73,10 @@ export default function BinderViewPanel({
     onMoveCard: handleMoveCard,
     keptPockets: keptPockets.get(c.id) || null,
     onKeptCard,
+    plans: planned.view.pages.get(c.id) || null,
+    onPlanPocket: selectedLoc.sort_order === 'custom' && !selectedLoc.locked && !c.locked
+      ? (compartmentId, pocket) => planned.setPicking({ compartmentId, pocket }) : null,
+    onOpenPlan: planned.setOpened,
     focusEntryId,
     selectMode: storage.selectMode,
     selectedIds: storage.selectedIds,

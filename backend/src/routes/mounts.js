@@ -45,6 +45,8 @@ const API_MOUNTS = [
   { path: '/api/find', router: () => require('./find'), device: 'mount' },
   { path: '/api', router: () => require('./collection'), device: 'mount' },
   { path: '/api', router: () => require('./storage'), device: 'mount' },
+  // Cards planned into binder pockets: full paths inside (/planned-pockets...).
+  { path: '/api', router: () => require('./plannedPockets'), device: 'mount' },
   { path: '/api', router: () => require('./stats'), device: 'mount' },
   { path: '/api', router: () => require('./importExport'), device: 'mount' },
   { path: '/api', router: () => require('./notes'), device: 'mount' },

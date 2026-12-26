@@ -9,6 +9,7 @@ const { recordEvents, diff, newBatchId } = require('../../utils/collectionHistor
 const { route, Refusal } = require('../../utils/route');
 const { rebalanceCompartmentByScheme, isBinderType } = require('../../utils/compartmentSort');
 const { resolveCompartmentAndPosition, describePlacement, reconcileIdenticalRows, setTileQuantity, tileMembers, ownedLocation, ownedCompartment, emptyPocket } = require('../../utils/collectionHelpers');
+const { pocketOf, exchangePlans } = require('../../utils/plannedPockets');
 const { readUpdate } = require('./updateRequest');
 const { syncDecksFor } = require('../../utils/deckAllocation');
 const {
@@ -277,6 +278,11 @@ async function writeUpdate(id, userId, update, cards) {
   await checkSealedLink(id, row, update.sealed_unit_id, userId);
   await checkCert(id, update.grading, userId);
 
+  // Put on another page by hand: a plan it filled goes with it.
+  if (!move.isMoving && move.writes && move.target.compartment_id && move.target.compartment_id !== row.compartment_id) {
+    await exchangePlans(userId, { compartment_id: row.compartment_id, pocket: pocketOf(row.position) },
+      { compartment_id: move.target.compartment_id, pocket: pocketOf(move.target.position) }, { leaving: [row.id] });
+  }
   const after = await writeColumns(id, userId, row, columnsToWrite(row, update, cards, move));
   for (const [locationId, compartmentId] of compartmentsToResort(row, update, cards, move)) {
     await resort(userId, locationId, compartmentId);

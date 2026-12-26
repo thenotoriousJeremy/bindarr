@@ -6,6 +6,10 @@ const { describePlacement } = require('../../utils/collectionHelpers');
 const { placementFor } = require('../../utils/collectionTrash');
 const { placesOf, recordMoved } = require('../../utils/collectionHistory');
 const { route } = require('../../utils/route');
+const { pocketOf, exchangePlans } = require('../../utils/plannedPockets');
+
+// The pocket a copy is in, as utils/plannedPockets reads one.
+const pocketAt = (copy) => ({ compartment_id: copy.compartment_id, pocket: pocketOf(copy.position) });
 
 // 4b. Manual tap-to-place (Custom order)
 //
@@ -39,6 +43,7 @@ const placeEntry = route("Couldn't place the card", async (req, res) => {
           [other.compartment_id, other.location_id, other.position, id, req.user.id]);
         return { status: 200, body: { message: 'Card stacked', placement: await describePlacement(db, id, req.user.id) } };
       }
+      await exchangePlans(req.user.id, pocketAt(entry), pocketAt(other), { leaving: [entry.id], coming: [other.id] });
       await db.run(`UPDATE collection SET compartment_id = ?, location_id = ?, position = ? WHERE id = ? AND user_id = ?`,
         [other.compartment_id, other.location_id, other.position, id, req.user.id]);
       await db.run(`UPDATE collection SET compartment_id = ?, location_id = ?, position = ? WHERE id = ? AND user_id = ?`,
@@ -70,6 +75,7 @@ const placeEntry = route("Couldn't place the card", async (req, res) => {
 
     const sourceComp = entry.compartment_id;
     if (isBinder) {
+      await exchangePlans(req.user.id, pocketAt(entry), { compartment_id: comp.id, pocket: slot }, { leaving: [entry.id] });
       await db.run(`UPDATE collection SET compartment_id = ?, location_id = ?, position = ? WHERE id = ? AND user_id = ?`,
         [compartment_id, comp.loc_id, slot * 1000, id, req.user.id]);
     } else {
