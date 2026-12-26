@@ -237,15 +237,6 @@ button, input, select, textarea {
   padding: 1.5rem;
 }
 
-/* Glow Cards based on Pokemon Types */
-.type-glow-fire { border-color: rgba(248, 113, 113, 0.4); box-shadow: 0 4px 20px rgba(248, 113, 113, 0.15); }
-.type-glow-water { border-color: rgba(96, 165, 250, 0.4); box-shadow: 0 4px 20px rgba(96, 165, 250, 0.15); }
-.type-glow-grass { border-color: rgba(74, 222, 128, 0.4); box-shadow: 0 4px 20px rgba(74, 222, 128, 0.15); }
-.type-glow-lightning { border-color: rgba(250, 204, 21, 0.4); box-shadow: 0 4px 20px rgba(250, 204, 21, 0.15); }
-.type-glow-psychic { border-color: rgba(192, 132, 252, 0.4); box-shadow: 0 4px 20px rgba(192, 132, 252, 0.15); }
-.type-glow-dragon { border-color: rgba(168, 85, 247, 0.4); box-shadow: 0 4px 20px rgba(168, 85, 247, 0.15); }
-.type-glow-normal { border-color: var(--border-glass); }
-
 /* Header & Title Component */
 .app-header {
   display: flex;
@@ -435,27 +426,6 @@ textarea.input-control {
   }
 }
 
-/* Five cards once something has been sold (Realized Gain beside the unrealized
-   one): a row of five where they fit, else the last card takes two columns so no
-   row ends in a gap. */
-@media (max-width: 1279px) {
-  .metrics-grid--five > :last-child {
-    grid-column: span 2;
-  }
-}
-
-@media (min-width: 1024px) {
-  .metrics-grid.metrics-grid--five {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-
-@media (min-width: 1280px) {
-  .metrics-grid.metrics-grid--five {
-    grid-template-columns: repeat(5, 1fr);
-  }
-}
-
 .metric-card {
   display: flex;
   flex-direction: column;
@@ -495,15 +465,6 @@ textarea.input-control {
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
-
-.metric-footer {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  margin-top: 0.5rem;
-}
-
-.metric-footer.positive { color: var(--type-grass); }
-.metric-footer.negative { color: #f87171; }
 
 /* Clickable list rows (Top Valuable, Recent Additions) */
 .dashboard-card-clickable {
@@ -658,17 +619,6 @@ textarea.input-control {
 
 /* The collection grid mounts only the rows in view, which needs every tile the
    same height: the set line truncates like the name does instead of wrapping. */
-.tcg-card-meta-single {
-  gap: 0.35rem;
-  white-space: nowrap;
-}
-.tcg-card-meta-single > span:first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.tcg-card-meta-single > .tcg-card-price { flex-shrink: 0; }
-
 .tcg-card-price {
   font-weight: 600;
   color: var(--accent-yellow);
@@ -1935,8 +1885,6 @@ textarea.input-control {
   box-shadow: var(--tab-on-glow);
 }
 
-@keyframes recPulse { 0% { box-shadow: 0 0 0px var(--accent-yellow-glow); border-color: rgba(234, 179, 8, 0.4); } 50% { box-shadow: 0 0 15px var(--accent-yellow-glow); border-color: rgba(234, 179, 8, 1); } 100% { box-shadow: 0 0 0px var(--accent-yellow-glow); border-color: rgba(234, 179, 8, 0.4); } } .recommended-ghost { border: 2px dashed var(--accent-yellow) !important; animation: recPulse 1.5s infinite ease-in-out; } @keyframes recPulseOpacity { 0% { opacity: 0.3; } 50% { opacity: 0.7; } 100% { opacity: 0.3; } } .recommended-ghost img { animation: recPulseOpacity 1.5s infinite ease-in-out; }
-
 @keyframes row-flash { 0% { background-color: rgba(234, 179, 8, 0.4); } 100% { background-color: rgba(0,0,0,0.1); } } .row-flash { animation: row-flash 1.5s ease-out; }
 
 @keyframes pulseHighlight {
@@ -1944,12 +1892,6 @@ textarea.input-control {
   70% { box-shadow: 0 0 0 15px rgba(255, 193, 7, 0); }
   100% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0); }
 }
-.flash-highlight {
-  animation: pulseHighlight 1s ease-out 3;
-  border-color: #ffc107 !important;
-  z-index: 100 !important;
-}
-
 .focus-flash {
   animation: pulseHighlight 1s ease-out 3 !important;
   border: 2.5px solid #facc15 !important;
@@ -2191,28 +2133,5 @@ textarea.input-control {
 .wish-heart:focus-visible {
   outline: 2px solid var(--accent-red);
   outline-offset: 2px;
-}
-
-/* Selection bubble on a card in select mode (Browse). */
-.select-check {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 20;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.6);
-  border: 2px solid #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-size: 0.8rem;
-  font-weight: 900;
-}
-.select-check.on {
-  background: var(--accent-blue);
-  color: var(--on-blue);
 }
 
