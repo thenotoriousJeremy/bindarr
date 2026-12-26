@@ -2968,5 +2968,14 @@
   "settings.restoreArtMissing": "9229f4ca:56caf600",
   "sets.show.unlisted": "92843c39:cc3db256",
   "sets.anyVersion": "2ba2f0a8:43dcec8a",
-  "sets.anyVersionHint": "431dddc8:12babffc"
+  "sets.anyVersionHint": "431dddc8:12babffc",
+  "box.open": "03a3cc95:0664efa6",
+  "box.which": "b36d2d3d:512fd3c6",
+  "box.new": "757f0b76:fb123eb9",
+  "box.name": "d44e9b3d:dcd1d522",
+  "box.defaultName": "0775595b:364ab826",
+  "box.how": "db99d983:0c707eb9",
+  "box.start": "743497b6:3e95e8f3",
+  "box.shared": "22e8b29a:6bbd11e4",
+  "box.errPrice": "65e27f7f:4cc93cf9"
 }

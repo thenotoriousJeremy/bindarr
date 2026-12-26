@@ -9,10 +9,12 @@ release also carries fuller notes on its
 ### Added
 - **A sale, gift or trade keeps a record of each card that left**: its notes, tags and the sealed product it was opened from, also after the trash is emptied. Nothing shows it yet; it's in your account backup.
 - **Not wishlisted** in an open set shows the cards you neither have nor have on a wishlist. With **Any version counts**, another number of the same card counts too. Thanks [@ragingivy](https://github.com/ragingivy) ([#256](https://github.com/thenotoriousJeremy/bindarr/pull/256)).
+- **Open a box in the scanner.** Enter what it cost, or pick a sealed one you have, and scan. The price is split over the cards, more for the dearer ones ([#255](https://github.com/thenotoriousJeremy/bindarr/issues/255)).
 - **A timer for Auto-add** in the scanner, off until you set it under **Camera**. Once a card lies still, it counts down up to 5 seconds, set in quarter-second steps, with a rising tone, then clicks and scans the card. Take the card away to cancel.
 - **An open set has the filters of the Cards page**: words, rarity, type, cost, price and the search syntax. **Gray out missing** can be turned off to see every card in color.
 
 ### Changed
+- **Cards scanned out of an opened product share its price by value**, no longer evenly. A price paid you typed stays, and cards you sold keep their share.
 - **Every message can be closed**, not only the ones that say something went wrong. Thanks [@nunezruj88](https://github.com/nunezruj88) ([#245](https://github.com/thenotoriousJeremy/bindarr/pull/245)).
 
 ### Fixed

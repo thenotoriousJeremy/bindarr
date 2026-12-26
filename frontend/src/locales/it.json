@@ -3729,5 +3729,14 @@
   "putAway.back": "Torna al suggerimento",
   "putAway.inOrder": "È tutto in ordine",
   "putAway.reviewHint": "Sposta ogni carta nel posto indicato",
-  "putAway.allText": "Ogni carta va dove sta meglio. Puoi annullare."
+  "putAway.allText": "Ogni carta va dove sta meglio. Puoi annullare.",
+  "box.open": "Apri un box",
+  "box.which": "Box",
+  "box.new": "Uno nuovo",
+  "box.name": "Nome",
+  "box.defaultName": "Box di bustine",
+  "box.how": "Il prezzo viene diviso tra le carte che scansioni da ora. Quelle di maggior valore ne prendono di più.",
+  "box.start": "Inizia a scansionare",
+  "box.shared": "{price} pagato, diviso tra queste carte",
+  "box.errPrice": "Inserisci quanto hai pagato"
 }

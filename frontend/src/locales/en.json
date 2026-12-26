@@ -3494,5 +3494,14 @@
   "putAway.back": "Back to the suggestion",
   "putAway.inOrder": "Everything's in order",
   "putAway.reviewHint": "Move each card to the spot shown",
-  "putAway.allText": "Each card goes where it fits best. You can undo this."
+  "putAway.allText": "Each card goes where it fits best. You can undo this.",
+  "box.open": "Open a box",
+  "box.which": "Box",
+  "box.new": "A new one",
+  "box.name": "Name",
+  "box.defaultName": "Booster box",
+  "box.how": "The price is split over the cards you scan next. Dearer cards get more.",
+  "box.start": "Start scanning",
+  "box.shared": "{price} paid, split over these cards",
+  "box.errPrice": "Enter what you paid"
 }

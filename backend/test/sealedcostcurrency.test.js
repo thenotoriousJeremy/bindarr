@@ -25,7 +25,7 @@ async function split() {
     )).lastID);
   }
   const paid = async () => {
-    await allocateSealedUnitCost(unit, user, 90, 'weighted');
+    await allocateSealedUnitCost(unit, user, 90, { method: 'weighted' });
     const rows = await db.all(`SELECT purchase_price FROM collection WHERE id IN (?, ?) ORDER BY id`, ids);
     return rows.map(row => row.purchase_price);
   };

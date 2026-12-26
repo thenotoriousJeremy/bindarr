@@ -8,7 +8,7 @@
 // up to the total exactly and none is below zero. Its self-check sat behind
 // require.main, where no test runner ever ran it; it lives here now.
 const assert = require('assert');
-const { splitPrice } = require('../src/utils/splitPrice');
+const { splitPrice, boxShares } = require('../src/utils/splitPrice');
 
 const cents = (shares) => shares.reduce((s, x) => s + Math.round(x * 100), 0);
 
@@ -61,3 +61,12 @@ for (let run = 0; run < 2000; run++) {
   }
 }
 console.log('PASS: 2,000 random splits sum exactly, never go negative, and keep value order');
+
+// --- a box's cost over its cards (boxShares) --------------------------------------
+assert.deepStrictEqual(boxShares([8, 2], 100), [80, 20], 'by value');
+assert.deepStrictEqual(boxShares([6, 0, 2], 100), [50, 33.33, 16.67], 'an unpriced card counts as the median of the priced ones');
+assert.deepStrictEqual(boxShares([9, 1, 0, 2], 14), [9, 1, 2, 2], 'the median, not the mean: one dear card does not lift it');
+assert.strictEqual(cents(boxShares([0, 0, 0], 10)), 1000, 'no price at all: an equal split, nothing lost');
+assert.deepStrictEqual(boxShares([NaN, undefined, null], 9), [3, 3, 3], 'never NaN');
+assert.deepStrictEqual(boxShares([8, 2], 10, 'equal'), [5, 5]);
+console.log('PASS: a box cost is shared by value, unpriced cards included');

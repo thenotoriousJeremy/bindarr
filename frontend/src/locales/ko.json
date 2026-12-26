@@ -3261,5 +3261,14 @@
   "putAway.back": "추천 자리로",
   "putAway.inOrder": "모두 순서대로예요",
   "putAway.reviewHint": "표시된 자리로 카드를 옮겨 주세요",
-  "putAway.allText": "카드마다 가장 알맞은 곳에 넣어요. 되돌릴 수 있어요."
+  "putAway.allText": "카드마다 가장 알맞은 곳에 넣어요. 되돌릴 수 있어요.",
+  "box.open": "박스 개봉",
+  "box.which": "박스",
+  "box.new": "새 박스",
+  "box.name": "이름",
+  "box.defaultName": "부스터 박스",
+  "box.how": "지금부터 스캔하는 카드에 가격을 나눠요. 비싼 카드일수록 더 많이 배분돼요.",
+  "box.start": "스캔 시작",
+  "box.shared": "구매가 {price}, 이 카드들에 나눔",
+  "box.errPrice": "지불한 금액을 입력하세요"
 }

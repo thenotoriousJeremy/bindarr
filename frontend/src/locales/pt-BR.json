@@ -3729,5 +3729,14 @@
   "putAway.back": "Voltar à sugestão",
   "putAway.inOrder": "Está tudo em ordem",
   "putAway.reviewHint": "Mova cada carta para o lugar mostrado",
-  "putAway.allText": "Cada carta vai para onde cabe melhor. Dá para desfazer."
+  "putAway.allText": "Cada carta vai para onde cabe melhor. Dá para desfazer.",
+  "box.open": "Abrir uma caixa",
+  "box.which": "Caixa",
+  "box.new": "Uma nova",
+  "box.name": "Nome",
+  "box.defaultName": "Caixa de boosters",
+  "box.how": "O preço é dividido entre as cartas que você escanear em seguida. As mais caras recebem mais.",
+  "box.start": "Começar a escanear",
+  "box.shared": "{price} pago, dividido entre estas cartas",
+  "box.errPrice": "Informe quanto você pagou"
 }

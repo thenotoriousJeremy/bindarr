@@ -25,7 +25,7 @@ const BATCH_ID = /^[0-9a-f-]{36}$/;
 const UNDOABLE = new Set([
   'condition', 'printing', 'language', 'card_id', 'purchase_price', 'notes', 'is_trade', 'favorite',
   'added_at', 'signed', 'altered', 'misprint', 'proxy', 'grader', 'grade', 'cert_number',
-  'market_value', 'market_value_source', 'market_value_at', 'sealed_unit_id',
+  'market_value', 'market_value_source', 'market_value_at', 'sealed_unit_id', 'box_share',
 ]);
 const PLACEMENT = ['location_id', 'compartment_id', 'position'];
 // Fields a container sorts by (shared/cardSort.mjs criteria): a copy whose value

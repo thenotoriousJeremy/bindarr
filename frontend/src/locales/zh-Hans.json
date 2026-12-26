@@ -3261,5 +3261,14 @@
   "putAway.back": "回到建议位置",
   "putAway.inOrder": "全部顺序正确",
   "putAway.reviewHint": "把每张卡移到所示位置",
-  "putAway.allText": "每张卡放到最合适的地方。可以撤销。"
+  "putAway.allText": "每张卡放到最合适的地方。可以撤销。",
+  "box.open": "开一盒",
+  "box.which": "盒子",
+  "box.new": "新的一盒",
+  "box.name": "名称",
+  "box.defaultName": "补充包盒",
+  "box.how": "价格会分摊到接下来扫描的卡牌上，越贵的卡分得越多。",
+  "box.start": "开始扫描",
+  "box.shared": "已付 {price}，分摊到这些卡牌",
+  "box.errPrice": "请输入支付金额"
 }

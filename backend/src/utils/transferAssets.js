@@ -354,7 +354,8 @@ async function loadCard(ownerId, item, { asOwner = true, requireMarked = false, 
   return {
     item_type: 'card',
     source_collection_id: row.id,
-    source_sealed_unit_id: null,
+    // The box it was pulled from, so the box's price counts what left with it.
+    source_sealed_unit_id: row.sealed_unit_id,
     quantity,
     purchase_cost: row.purchase_price,
     market_value: resolveCardPrice(row) || 0,

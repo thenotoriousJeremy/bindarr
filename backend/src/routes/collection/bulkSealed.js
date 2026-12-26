@@ -71,7 +71,7 @@ async function linkCopies(ids, userId, unitId) {
 // What linking can change: the link and price of the copies selected or already in
 // the unit, and what the boxes opened out of it cost.
 async function snapshot(ids, userId, unitId) {
-  const columns = `SELECT c.id, c.card_id, c.sealed_unit_id, c.purchase_price FROM collection c`;
+  const columns = `SELECT c.id, c.card_id, c.sealed_unit_id, c.purchase_price, c.box_share FROM collection c`;
   const copies = await selectOwned(`${columns} WHERE c.id IN (%IDS%) AND c.user_id = ?`, ids, userId);
   const boxes = [];
   if (unitId) {
@@ -86,7 +86,7 @@ async function recorded(ids, userId, unitId, write) {
   const before = await snapshot(ids, userId, unitId);
   const answer = await write();
   const after = await snapshot(ids, userId, unitId);
-  const changes = new Map([...before.copies].map(([id, copy]) => [id, diff(copy, after.copies.get(id), ['sealed_unit_id', 'purchase_price'])]));
+  const changes = new Map([...before.copies].map(([id, copy]) => [id, diff(copy, after.copies.get(id), ['sealed_unit_id', 'purchase_price', 'box_share'])]));
   const prices = Object.entries(diff(Object.fromEntries(before.boxes), Object.fromEntries(after.boxes)));
   // The history is the copies', so the boxes' prices go with one of them.
   if (prices.length && changes.size) {
@@ -127,7 +127,10 @@ async function linkSealedUnit(ids, value, user) {
   return db.withTransaction(() => recorded(ids, user.id, unitId, async () => {
     await ownedUnit(user.id, unitId);
     const rows = await linkCopies(ids, user.id, unitId);
-    const allocation = await allocateSealedUnitCost(unitId, user.id, total, method);
+    // The choice holds for the cards scanned after it.
+    await db.run(`UPDATE sealed_units SET split_method = ? WHERE id = ?`, [method, unitId]);
+    // Asked for with its own button and total, so it replaces typed prices too.
+    const allocation = await allocateSealedUnitCost(unitId, user.id, total, { method, overwrite: true });
     return { message: `${allocation.cardCount} linked, $${total.toFixed(2)} split across ${allocation.componentCount}`, affected: rows.length };
   }));
 }

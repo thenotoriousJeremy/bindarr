@@ -1184,6 +1184,13 @@ async function addCollectionManagement(addColumns) {
     misprint: 'INTEGER NOT NULL DEFAULT 0',
     proxy: 'INTEGER NOT NULL DEFAULT 0',
   });
+  // Sharing a box's price over its cards (utils/sealedCostAllocation.js).
+  // box_share is what that last wrote as a copy's price paid, -1 for a price the
+  // owner gave when adding it: a price paid that differs was typed by hand, and
+  // is left alone when cards are added. split_method is how the unit was last
+  // shared, NULL for by value.
+  await addColumns('collection', { box_share: 'REAL' });
+  await addColumns('sealed_units', { split_method: 'TEXT' });
   // Magic's etched foils, priced by Scryfall apart from the traditional foil.
   await addColumns('card_cache', { price_etched: 'REAL' });
   // How the owner values copies: by condition (Near Mint less a share per grade,

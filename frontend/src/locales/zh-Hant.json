@@ -3261,5 +3261,14 @@
   "putAway.back": "回到建議位置",
   "putAway.inOrder": "全部都照順序了",
   "putAway.reviewHint": "把每張卡移到顯示的位置",
-  "putAway.allText": "每張卡放到最適合的位置，可以復原。"
+  "putAway.allText": "每張卡放到最適合的位置，可以復原。",
+  "box.open": "開一盒",
+  "box.which": "盒子",
+  "box.new": "新的一盒",
+  "box.name": "名稱",
+  "box.defaultName": "補充包盒",
+  "box.how": "價格會分攤到接下來掃描的卡牌上，越貴的卡分得越多。",
+  "box.start": "開始掃描",
+  "box.shared": "已付 {price}，分攤到這些卡牌",
+  "box.errPrice": "請輸入支付金額"
 }
