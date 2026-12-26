@@ -66,7 +66,8 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
   const cards = useMemo(() => (data?.cards || NONE).map(card => ({ ...card, set_name: null, price_trend: card.price })), [data]);
   const syntax = useMemo(() => compileCollectionFilter(view.searchFilter), [view.searchFilter]);
   const narrowed = useMemo(() => filterCopies(cards, view, { syntax }), [cards, view, syntax]);
-  const list = useListAction({ game: data?.game, ids: [...(selected || [])], showToast, onDone: () => setSelected(null) });
+  // The set is read again: the cards just listed are not "Not wishlisted" any more.
+  const list = useListAction({ game: data?.game, ids: [...(selected || [])], showToast, onDone: () => { setSelected(null); one.load(); } });
 
   const open = useStableCallback((card) => {
     if (selected) {

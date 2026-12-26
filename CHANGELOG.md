@@ -7,6 +7,7 @@ release also carries fuller notes on its
 ## [Unreleased]
 
 ### Added
+- **Not wishlisted** in an open set shows the cards you neither have nor have on a wishlist. With **Any version counts**, another number of the same card counts too. Thanks [@ragingivy](https://github.com/ragingivy) ([#256](https://github.com/thenotoriousJeremy/bindarr/pull/256)).
 - **A timer for Auto-add** in the scanner, off until you set it under **Camera**. Once a card lies still, it counts down up to 5 seconds, set in quarter-second steps, with a rising tone, then clicks and scans the card. Take the card away to cancel.
 - **An open set has the filters of the Cards page**: words, rarity, type, cost, price and the search syntax. **Gray out missing** can be turned off to see every card in color.
 

@@ -2949,5 +2949,8 @@
   "scan.timer": "f9a58325:cdeec2b3",
   "scan.timerSound": "5c5db105:2aff9ce5",
   "sets.grayMissing": "55a81fce:e584125f",
-  "sets.noDetails.other": "dafda52b:b2f448be"
+  "sets.noDetails.other": "dafda52b:b2f448be",
+  "sets.show.unlisted": "92843c39:cc3db256",
+  "sets.anyVersion": "2ba2f0a8:43dcec8a",
+  "sets.anyVersionHint": "431dddc8:12babffc"
 }

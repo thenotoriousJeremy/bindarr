@@ -3230,5 +3230,8 @@
   "scan.timerSound": "75839753:2aff9ce5",
   "sets.grayMissing": "10678977:e584125f",
   "sets.noDetails.one": "c71e1612:1b2a668e",
-  "sets.noDetails.other": "61bfaa38:b2f448be"
+  "sets.noDetails.other": "61bfaa38:b2f448be",
+  "sets.show.unlisted": "7f6209b9:cc3db256",
+  "sets.anyVersion": "f8dc0de3:43dcec8a",
+  "sets.anyVersionHint": "42a84f27:12babffc"
 }
