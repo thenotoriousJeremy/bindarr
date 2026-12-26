@@ -102,7 +102,9 @@ The first search in a game downloads its card list, which takes a few seconds. Y
 
 For cards no database has, such as those from a discontinued game (Altered) or the 1999 Digimon Digi-Battle and D-Tector cards. Turn on **Custom cards** under **Settings → Games**, then choose **+ Add → Custom card**. Enter a name and a set, plus a number, rarity, type, language and picture if you like. A set is just the name you type, and **Sets** shows how much of it you own.
 
-You can store, list, tag, share and trade custom cards like any others. They have no market price (you can still enter a price paid and a custom value), can't be scanned and can't go in decks.
+You can store, list, tag, share and trade custom cards like any others. They have no market price (you can still enter a price paid and a custom value) and can't go in decks.
+
+The camera scanner knows custom cards once they have pictures and an admin has built their catalog under **Admin → Scan catalogs**. Nothing is downloaded. Build it again after adding cards or pictures. A phone without a server can't scan them.
 
 Everyone on the server can find and collect a custom card. Only the person who created it or an admin can edit or delete it, and it can't be deleted while someone has it in a collection, a list or the trash. A phone without a server can't add pictures.
 

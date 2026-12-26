@@ -630,6 +630,36 @@ async function match(imageBuffer, game = 'mtg', topK = 8, opts = {}) {
   };
 }
 
+// Whether a detected quad is a card lying inside a picture: card-shaped, standing
+// up, and clearly less than all of it. On a flat scan of a card the detector finds
+// boxes printed on it instead (mostly wider than tall), which this leaves out.
+function isCardInside(quad, width, height) {
+  if (!quad || quad.length !== 4) return false;
+  const side = (i, j) => Math.hypot(quad[i].x - quad[j].x, quad[i].y - quad[j].y);
+  const shape = (side(0, 1) + side(3, 2)) / (side(1, 2) + side(0, 3));
+  let area = 0;
+  for (let i = 0; i < 4; i++) {
+    const p = quad[i], q = quad[(i + 1) % 4];
+    area += p.x * q.y - q.x * p.y;
+  }
+  const covered = Math.abs(area) / 2 / (width * height);
+  return shape > 0.6 && shape < 0.82 && covered > 0.12 && covered < 0.85;
+}
+
+// The card cut out of a photo of it on a table, as a PNG, or null when the picture
+// is the card itself. For catalogs built from people's own pictures (custom cards):
+// a scan is cut out of its frame the same way, and a photo embedded with the table
+// around it matched about one scan in four.
+async function cardInPicture(imageBuffer) {
+  const { corn } = await loadModels();
+  const det = await detectAndDewarp(corn, imageBuffer);
+  if (!det.detected) return null;
+  const meta = await sharp(imageBuffer).metadata();
+  const width = Math.min(meta.width, DEWARP_SOURCE_WIDTH);
+  if (!isCardInside(det.corners, width, meta.height * width / meta.width)) return null;
+  return sharp(Buffer.from(det.rgb), { raw: { width: EMBED_SIZE, height: EMBED_SIZE, channels: 3 } }).png().toBuffer();
+}
+
 // Score a list of cards against an image embedding and sort them by visual similarity.
 async function scoreCards(imageBuffer, game = 'mtg', cards = [], opts = {}) {
   if (!cards || cards.length <= 1 || (!imageBuffer && !opts.embedding)) return cards;
@@ -739,5 +769,5 @@ function reloadModels() {
 
 // toTensor for catalog.js, which embeds with it; detectAndDewarp for
 // test/scanshared.test.js, which holds it to the code it replaced.
-module.exports = { match, load, loadAll, isBuilt, builtLangs, reload, reloadModels, scoreCards, setSource, toTensor, detectAndDewarp, hasBindarr, STRONG_SIM, STRONG_MARGIN, GAP_FLOOR };
+module.exports = { match, load, loadAll, isBuilt, builtLangs, reload, reloadModels, scoreCards, setSource, toTensor, detectAndDewarp, hasBindarr, cardInPicture, isCardInside, STRONG_SIM, STRONG_MARGIN, GAP_FLOOR };
 

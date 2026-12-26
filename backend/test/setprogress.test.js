@@ -103,6 +103,9 @@ async function main() {
   assert.deepStrictEqual(sets.map(s => [s.setId, s.game, s.lang, s.ownedUnique, s.totalCards]), [['mh3', 'mtg', 'en', 2, 3], ['lea', 'mtg', 'en', 1, 295]]);
   assert.deepStrictEqual([sets[0].pictures.sort(), sets[0].missing_value, sets[0].unpriced_missing], [['mtg-breaker-en.png', 'mtg-breaker-ja.png'], { USD: 2.5 }, 0]);
   assert.strictEqual(sets[1].missing_value, undefined, 'a set never opened has no list to price');
+  // A card with no image_url is offered by id, for art added here (custom cards).
+  assert.deepStrictEqual(sets[0].artless, ['mtg-emrakul'], 'the owned card with no image goes by id');
+  assert.ok(sets[1].artless.length > 0 && sets[1].pictures.length === 0, 'and so do all of a set with none');
   assert.deepStrictEqual((await started({ games: 'pokemon,lorcana' })).body.sets.map(s => s.game).sort(), ['lorcana', 'pokemon']);
 
   // Cards sharing a number (#222): two owned are two, and the dashboard agrees with

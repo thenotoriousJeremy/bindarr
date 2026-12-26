@@ -2,6 +2,7 @@
 // typed line means. Pure; utils/useSetList.js asks the server for them.
 import { fold } from '../../../shared/cardFind.mjs';
 import { setCode } from './languages.js';
+import { artUrl } from './cardArt.js';
 
 const OWN_SHOWN = 12;
 const SHOWN = 60;
@@ -41,10 +42,18 @@ const symbolOf = (s) => {
 export const seriesOf = (s) => (s && s.game !== 'mtg' && s.series !== s.name && s.series) || '';
 const byCode = (sets) => new Map(sets.map(s => [codeOf(s.id), s]));
 const asOwn = (m, s) => ({
-  id: m.setId, name: m.setName, lang: m.lang, owned: m.ownedUnique, total: m.totalCards, percent: m.percent, pictures: m.pictures || [],
+  id: m.setId, name: m.setName, lang: m.lang, owned: m.ownedUnique, total: m.totalCards, percent: m.percent, pictures: m.pictures || [], artless: m.artless || [],
   missing_value: m.missing_value, unpriced_missing: m.unpriced_missing,
   series: seriesOf(s), year: year(s), date: String(s?.release_date || ''), code: codeOf(m.setId), other: s?.ptcgo_code, symbol: symbolOf(s),
 });
+
+// Up to three pictures of a set's owned cards: their images, then art added on this
+// install for cards that have none (`art` is the art index, utils/cardArt.js), which
+// is the only picture a custom card usually has.
+export const picturesOf = (set, art) => [
+  ...(set.pictures || []),
+  ...(set.artless || []).filter(id => art && art.has(id)).map(artUrl),
+].slice(0, 3);
 
 // The three sets somebody is closest to finishing.
 export function collecting(mine, sets) {
