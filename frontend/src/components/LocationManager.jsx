@@ -289,6 +289,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
           setsList={setsShown}
           filterFieldOptions={filterFieldOptions}
           saveCompartmentRules={saveCompartmentRules}
+          game={selectedLoc?.game}
         />
       )}
 

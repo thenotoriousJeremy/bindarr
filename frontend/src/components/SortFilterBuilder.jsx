@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, X, Plus } from 'lucide-react';
 import { printingLabel } from '../utils/cardOptions';
-import { LANGUAGE_NAMES, langLabel } from '../utils/languages';
+import { getLanguagesForGame, LANGUAGE_NAMES, langLabel } from '../utils/languages';
 import { useT } from '../utils/i18n';
+import { useSetsIn } from '../utils/useSetsIn';
 
 // A rule's dropdowns, each as wide as what is chosen in it: nothing is cut off on a phone, and
 // a short rule still fits on one line.
@@ -223,8 +225,64 @@ const KNOWN_OPTIONS = {
   color_identity: ['W', 'U', 'B', 'R', 'G', 'Colorless']
 };
 
+// What a rule on a set field stores for a set. Magic cards carry Scryfall's bare code
+// ("mh3"), where the sets table prefixes the id ("mtg-mh3"): a rule on the prefixed one
+// never matched.
+const SET_VALUES = {
+  set_name: (s) => s.name,
+  set_id: (s) => (s.game === 'mtg' ? String(s.id).replace(/^mtg-/, '') : s.id),
+};
+
+// A rule's value. For a Pokémon set, another language than English lists all its sets.
+// `game` is the game the container takes; one of another game has no use for them.
+function RuleValue({ rule, options: known, setsList, game, onChange }) {
+  const { t } = useT();
+  const [lang, setLang] = useState('en');
+  const byLanguage = !!SET_VALUES[rule.field] && (!game || game === 'any' || game === 'pokemon') && setsList.some(s => s.game === 'pokemon');
+  const sets = useSetsIn(byLanguage ? lang : 'en', setsList);
+  let options = byLanguage && lang !== 'en' ? [...new Set(sets.map(SET_VALUES[rule.field]))] : known;
+  // What a rule already says is always one of them, such as a set of another game.
+  // Also while another language's list is on its way, or the rule would look unset.
+  if (rule.value && (options.length > 0 || byLanguage) && !options.some(o => String(o) === String(rule.value))) options = [rule.value, ...options];
+
+  // Equals on an enumerable field: real <select> so the choices show on click. datalist
+  // only surfaced on typing (looked empty). contains/numeric operators keep free text +
+  // datalist suggestions.
+  return (
+    <>
+      {byLanguage && (
+        <select className="select-control" style={SNUG} value={lang} aria-label={t('filter.field.language')} onChange={(e) => setLang(e.target.value)}>
+          {getLanguagesForGame('pokemon').map(l => <option key={l.code} value={l.code}>{langLabel(l.code)}</option>)}
+        </select>
+      )}
+      {rule.operator === 'equals' && (options.length > 0 || byLanguage) ? (
+        <select className="select-control" style={FITTED} value={rule.value || ''} onChange={(e) => onChange(e.target.value)}>
+          <option value="">{t('filter.selectValue')}</option>
+          {options.map(opt => <option key={opt} value={opt}>{valueLabel(t, rule.field, opt)}</option>)}
+        </select>
+      ) : (
+        <>
+          <input
+            className="input-control"
+            style={{ flex: 1, minWidth: '100px', padding: '0.2rem' }}
+            placeholder={t('filter.value')}
+            list={`opts-${rule.id}`}
+            value={rule.value || ''}
+            onChange={(e) => onChange(e.target.value)}
+          />
+          {options.length > 0 && (
+            <datalist id={`opts-${rule.id}`}>
+              {options.map(opt => <option key={opt} value={opt} />)}
+            </datalist>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
 // `bare` leaves out its own heading, for a form that has one.
-export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {}, bare = false }) {
+export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {}, bare = false, game }) {
   const { t } = useT();
   const rules = withIds(value);
 
@@ -254,14 +312,9 @@ export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {
         let options = fieldOptions[rule.field] || [];
         if (options.length === 0) {
           options = KNOWN_OPTIONS[rule.field] || [];
-          if (rule.field === 'set_name') options = setsList.map(s => s.name);
-          // Magic cards carry Scryfall's bare code ("mh3"), where the sets table
-          // prefixes the id ("mtg-mh3"): a rule on the prefixed one never matched.
-          if (rule.field === 'set_id') options = setsList.map(s => (s.game === 'mtg' ? String(s.id).replace(/^mtg-/, '') : s.id));
+          if (SET_VALUES[rule.field]) options = setsList.map(SET_VALUES[rule.field]);
         }
-        // What a rule already says is always one of them, such as a set of another game.
-        if (rule.value && options.length > 0 && !options.some(o => String(o) === String(rule.value))) options = [rule.value, ...options];
-        
+
         return (
           <div key={rule.id} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap', background: 'var(--surface-2)', padding: '0.4rem', borderRadius: '4px', border: '1px solid var(--border-glass)' }}>
             <select
@@ -290,36 +343,7 @@ export function FilterBuilder({ value, onChange, setsList = [], fieldOptions = {
               {FILTER_OPERATORS.map(o => <option key={o.value} value={o.value}>{t(`filter.op.${o.key}`)}</option>)}
             </select>
             {rule.operator !== 'exists' && (
-              // Equals on an enumerable field: real <select> so the choices
-              // show on click. datalist only surfaced on typing (looked empty).
-              // contains/numeric operators keep free text + datalist suggestions.
-              options.length > 0 && rule.operator === 'equals' ? (
-                <select
-                  className="select-control"
-                  style={FITTED}
-                  value={rule.value || ''}
-                  onChange={(e) => updateRule(rule.id, { value: e.target.value })}
-                >
-                  <option value="">{t('filter.selectValue')}</option>
-                  {options.map(opt => <option key={opt} value={opt}>{valueLabel(t, rule.field, opt)}</option>)}
-                </select>
-              ) : (
-                <>
-                  <input
-                    className="input-control"
-                    style={{ flex: 1, minWidth: '100px', padding: '0.2rem' }}
-                    placeholder={t('filter.value')}
-                    list={`opts-${rule.id}`}
-                    value={rule.value || ''}
-                    onChange={(e) => updateRule(rule.id, { value: e.target.value })}
-                  />
-                  {options.length > 0 && (
-                    <datalist id={`opts-${rule.id}`}>
-                      {options.map(opt => <option key={opt} value={opt} />)}
-                    </datalist>
-                  )}
-                </>
-              )
+              <RuleValue rule={rule} options={options} setsList={setsList} game={game} onChange={(v) => updateRule(rule.id, { value: v })} />
             )}
             <button
               type="button"

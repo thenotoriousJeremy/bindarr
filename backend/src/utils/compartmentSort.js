@@ -1,3 +1,4 @@
+const languages = require('./languages');
 const db = require('../db');
 const { resolveCardPrice } = require('./priceHelpers');
 
@@ -187,6 +188,8 @@ function occupancySql(stacking) {
 // pocket their collector number names, so #23 sits in slot 23 even while 1-22
 // are still missing. Stored as JSON [{ set_id, start_slot, max_number }]; NULL
 // means off. Slots are counted across the whole binder in page order, 1-based.
+// An entry for a set picked from a non-English list also keeps that `lang`, so its
+// card list can be read again; matching a card does not look at it.
 const FIXED_SLOT_LIMIT = 100000;
 
 // Validates what a client sent and returns the JSON to store (null = off).
@@ -211,10 +214,12 @@ function normalizeFixedSlots(input) {
     if (!setId || setId.length > 64) throw new Error('Each fixed slot entry needs a set_id');
     if (seen.has(fixedSetKey(setId))) throw new Error(`Set ${setId} is listed twice`);
     seen.add(fixedSetKey(setId));
+    const lang = e.lang ? languages.toCode(e.lang) : 'en';
     return {
       set_id: setId,
       start_slot: e.start_slot == null || e.start_slot === '' ? 1 : intIn(e.start_slot, 'start_slot'),
-      max_number: e.max_number == null || e.max_number === '' ? null : intIn(e.max_number, 'max_number')
+      max_number: e.max_number == null || e.max_number === '' ? null : intIn(e.max_number, 'max_number'),
+      ...(lang !== 'en' && { lang })
     };
   });
   return JSON.stringify(out);

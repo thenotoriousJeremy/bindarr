@@ -76,6 +76,8 @@ function slotMath() {
   assert.strictEqual(normalizeFixedSlots([]), null, 'an empty list is off');
   assert.strictEqual(normalizeFixedSlots(null), null, 'null is off');
   assert.deepStrictEqual(JSON.parse(normalizeFixedSlots([{ set_id: ' s1 ' }])), [{ set_id: 's1', start_slot: 1, max_number: null }]);
+  assert.strictEqual(JSON.parse(normalizeFixedSlots([{ set_id: 'SV2a', lang: 'Japanese' }]))[0].lang, 'ja', 'a non-English list is remembered');
+  assert.strictEqual('lang' in JSON.parse(normalizeFixedSlots([{ set_id: 's1', lang: 'en' }]))[0], false, 'English is the default');
   for (const bad of [
     [{ set_id: 's1', start_slot: 0 }], [{ set_id: 's1', start_slot: 1.5 }], [{ set_id: 's1', max_number: 'ten' }],
     [{ set_id: '' }], [{ set_id: 's1' }, { set_id: 'S1' }], { set_id: 's1' }, [{ set_id: 's1', start_slot: 1e9 }]

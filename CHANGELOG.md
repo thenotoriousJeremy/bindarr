@@ -18,6 +18,7 @@ release also carries fuller notes on its
 ### Fixed
 - **A deck takes cards from its own deck box first** ([#259](https://github.com/thenotoriousJeremy/bindarr/issues/259)). Two decks sharing cards, such as two precons, sent you to the newer deck's box. A box is a deck's own when its name holds the deck's name; other decks' boxes are now the last place looked.
 - **"Quantity, high → low" sorts your cards by how many copies you have**, on a shared collection too. It didn't change the order before. Thanks [@richsoni](https://github.com/richsoni) ([#254](https://github.com/thenotoriousJeremy/bindarr/pull/254)).
+- **A binder's fixed pockets and filing rules offer Pokémon sets in every language**, not only the English ones. Thanks [@ragingivy](https://github.com/ragingivy) ([#258](https://github.com/thenotoriousJeremy/bindarr/pull/258)).
 - **Pokémon cards you don't own have their rarity and type**, also the Japanese ones and the ones only TCGplayer lists. Many had only a name and a number until you added them, so filters missed them. TCGplayer doesn't give the type of its Japanese cards.
 - **A card whose rarity isn't known no longer turns into a Common** when you add it. **None** means no rarity is printed on the card.
 
