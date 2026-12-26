@@ -3,7 +3,9 @@
 // through run/get/all, withTransaction or runExclusive below: db.js re-exports
 // them for the rest of the backend, and initDb (./migrations.js) calls them
 // directly.
-const sqlite3 = require('sqlite3').verbose();
+// Not .verbose(): it builds a stack trace for every statement, up to half the time of a
+// small one. A statement that fails carries its text instead (dispatch).
+const sqlite3 = require('sqlite3');
 const path = require('path');
 const fs = require('fs');
 const { AsyncLocalStorage } = require('async_hooks');
@@ -144,7 +146,10 @@ function dispatch(method, sql, params) {
       if (settled) return;
       settled = true;
       inFlight--;
-      if (err) reject(err);
+      if (err) {
+        if (typeof err === 'object') err.sql = sql;   // the text only, never the values
+        reject(err);
+      }
       else resolve(result);
       pump();
     };

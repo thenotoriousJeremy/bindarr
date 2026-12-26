@@ -48,6 +48,9 @@ async function cleanup() {
 }
 
 async function main() {
+  // As initDb does: a write before the connection is set up fails its switch to WAL,
+  // and every commit after that waits for the disk.
+  await require('../src/db/connection').opened;
   await db.run(`CREATE TABLE t (name TEXT PRIMARY KEY)`);
   await db.run(`CREATE TABLE counter (id INTEGER PRIMARY KEY, n INTEGER NOT NULL)`);
   await db.run(`INSERT INTO counter (id, n) VALUES (1, 0)`);
