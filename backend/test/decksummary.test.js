@@ -97,7 +97,7 @@ async function run() {
   const decks = await all(`SELECT * FROM decks WHERE user_id = 1`);
   await deckSummaries(decks, 1);
   db.all = all;
-  assert.strictEqual(reads.length, 2, 'the cards and the copies, once each');
+  assert.strictEqual(reads.length, 3, 'the cards, the copies and the deck boxes, once each');
   console.log('PASS: the deck list is read in a fixed number of queries');
 
   const cover = await call('put', '/:id', { params: { id: short }, body: { name: 'Short', cover_card_id: 'bolt' } });
