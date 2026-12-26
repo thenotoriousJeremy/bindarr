@@ -24,6 +24,7 @@ const db = require('../src/db');
 const games = require('../src/utils/games');
 const cardArt = require('../src/cardArt');
 const catalog = require('../src/catalog');
+const cvScan = require('../src/cvScan');
 const cardSets = require('../src/cardSets');
 const { resolveCandidates } = require('../src/scanCandidates');
 
@@ -152,7 +153,29 @@ async function main() {
     await build({ embedder: embedder(), sets: [GERMAN] });
     assert.deepStrictEqual([...readMeta().ids].sort(), ['custom-de-001', 'custom-st-004']);
 
-    // --- 9. With no picture left, there is no catalog. ------------------------------
+    // --- 9. A photo of a card on a table gets a second row, of the card alone. ----
+    const table = path.join(artDir, 'custom-st-004.png');
+    const photo = embedder();
+    photo.card = async () => Buffer.from('cut');
+    const touch = (min) => { const t = new Date(Date.now() + min * 60000); fs.utimesSync(table, t, t); };
+    touch(3);
+    await build({ embedder: photo });
+    assert.ok(readMeta().ids.includes('custom-st-004_back'), 'the cut-out is a row of the card');
+    const cards = async () => (await catalog.list()).find(c => c.game === 'custom').built.rows;
+    assert.strictEqual(await cards(), readMeta().ids.filter(id => !id.endsWith('_back')).length, 'counted once');
+    await build({ embedder: embedder() });
+    assert.ok(readMeta().ids.includes('custom-st-004_back'), 'reused with its card');
+    touch(4);
+    await build({ embedder: embedder() });
+    assert.ok(!readMeta().ids.includes('custom-st-004_back'), 'no cut-out of the old picture stays');
+
+    // A card inside a picture: card-shaped, upright, and not the whole of it.
+    const box = (w, h) => [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }];
+    assert.ok(cvScan.isCardInside(box(360, 500), 720, 960));
+    assert.ok(!cvScan.isCardInside(box(400, 300), 420, 588), 'an art window');
+    assert.ok(!cvScan.isCardInside(box(415, 580), 420, 588), 'the card is the picture');
+
+    // --- 10. With no picture left, there is no catalog. ------------------------------
     await db.run(`UPDATE card_cache SET image_url = '' WHERE game = 'custom'`);
     fs.rmSync(path.join(artDir, 'custom-st-004.png'));
     cardArt.invalidate();

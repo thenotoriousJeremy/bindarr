@@ -39,6 +39,11 @@ const NOTE = { color: 'var(--text-muted)', fontSize: '0.75rem', margin: 0, lineH
 const ROW = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' };
 const BTN = { display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0, height: '34px' };
 
+// Built from the cards on the server (custom cards): one catalog for every
+// language, nothing to download, and minutes rather than hours.
+const isLocalGame = (game) => gameInfo(game)?.scan?.source === 'local';
+const catalogName = (game, lang) => (isLocalGame(game) ? gameLabel(game) : `${gameLabel(game)} · ${langLabel(lang)}`);
+
 function pct(a, b) {
   if (!b) return null;
   return Math.min(100, Math.round((a / b) * 100));
@@ -803,15 +808,14 @@ export default function CatalogPanel({ showToast }) {
     const indexed = c.built ? c.built.rows : 0;
     const busy = running && running.game === c.game && running.lang === c.lang;
     const indexable = c.withArt ?? c.cached;
-    // Built from the cards here: nothing to download, and minutes rather than hours.
-    const local = gameInfo(c.game)?.scan?.source === 'local';
+    const local = isLocalGame(c.game);
     const warn = (c.built && indexable > indexed) || !!c.newSets;
     return (
       <details key={`${c.game}|${c.lang}`} style={INNER}>
         <summary style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
           <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-strong)' }}>
             {gameLabel(c.game)}
-            <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}> · {langLabel(c.lang)}</span>
+            {!local && <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}> · {langLabel(c.lang)}</span>}
           </span>
           <span style={{ fontSize: '0.8rem', color: c.built ? 'var(--accent-green)' : 'var(--text-secondary)' }}>
             {c.built ? t('catalog.nIndexed', { count: num(indexed) }) : c.published ? t('catalog.readyMadeInUse') : t('scan.setNotBuilt')}
@@ -959,7 +963,7 @@ export default function CatalogPanel({ showToast }) {
           <div style={INNER}>
             <div style={ROW}>
               <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-strong)' }}>
-                {gameLabel(running.game)} · {langLabel(running.lang)}
+                {catalogName(running.game, running.lang)}
               </span>
               <button type="button" className="btn btn-secondary btn-sm" onClick={stop} disabled={running.cancelled}
                 style={BTN}>
@@ -978,7 +982,7 @@ export default function CatalogPanel({ showToast }) {
           <p style={{ ...HINT, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
             {last.phase === 'error'
               ? <><AlertTriangle size={15} color="var(--accent-red)" /> {t('catalog.lastBuildFailed', { message: last.message })}</>
-              : <><Check size={15} color="var(--accent-green)" /> {gameLabel(last.game)} · {langLabel(last.lang)}: {last.message}</>}
+              : <><Check size={15} color="var(--accent-green)" /> {catalogName(last.game, last.lang)}: {last.message}</>}
           </p>
         )}
 

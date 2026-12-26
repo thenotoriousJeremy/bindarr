@@ -267,7 +267,7 @@ async function list() {
         const meta = readMeta(game, lang);
         if (meta) {
           built = {
-            rows: meta.ids.length,
+            rows: cardRowCount(game, meta.ids),
             builtAt: meta.builtAt,
             bytes: fs.statSync(binPath(game, lang)).size,
             // The sets a scoped catalog covers, or null for the whole game: what
@@ -694,6 +694,10 @@ function artSource(row, added) {
   return local ? null : { url, src: url };
 }
 
+// A catalog's rows as the panel counts them: a custom card's cut-out is not a
+// second card.
+const cardRowCount = (game, ids) => (games.scansLocally(game) ? ids.filter(id => !id.endsWith('_back')).length : ids.length);
+
 // Loads what artSource named: added art and data: urls from here, anything else
 // downloaded.
 async function loadImage(url) {
@@ -783,6 +787,8 @@ async function defaultEmbedder() {
   return {
     fetch: loadImage,
     embed: (buf) => pool.embed(buf),
+    // The card inside an uploaded photo of it, or null (cvScan.cardInPicture).
+    card: (buf) => cvScan.cardInPicture(buf).catch(() => null),
     close: () => pool.close(),
     size: pool.size,
     workers: pool.workers,
@@ -860,6 +866,9 @@ async function embedPhase(job) {
   for (const task of tasks) {
     if (prev && prev.vecs.has(task.id) && artKey(prev.srcs.get(task.id)) === artKey(task.src)) {
       ids.push(task.id); vecs.push(prev.vecs.get(task.id)); srcs[task.id] = task.src;
+      // A custom card's second row (below) goes with its first.
+      const cut = local && prev.vecs.get(`${task.id}_back`);
+      if (cut) { ids.push(`${task.id}_back`); vecs.push(cut); srcs[`${task.id}_back`] = task.src; }
       reused++; job.done++;
     } else {
       queue.push(task);
@@ -885,8 +894,15 @@ async function embedPhase(job) {
         const task = queue.shift();
         inflight.set(task.id, Promise.resolve()
           .then(() => embedder.fetch(task.url))
-          .then(buf => embedder.embed(buf))
-          .then(vec => ({ task, vec }), err => ({ task, err })));
+          .then(async (buf) => {
+            const vec = await embedder.embed(buf);
+            // A custom card's picture may be a photo of it on a table: the card
+            // cut out of it is a second row, under `_back`, which every reader
+            // folds onto the card (custom cards have no back faces).
+            const cut = local && embedder.card ? await embedder.card(buf) : null;
+            return { task, vec, cut: cut ? await embedder.embed(cut) : null };
+          })
+          .catch(err => ({ task, err })));
       }
     };
     pump();
@@ -898,6 +914,11 @@ async function embedPhase(job) {
         ids.push(settled.task.id);
         vecs.push(settled.vec);
         srcs[settled.task.id] = settled.task.src;
+        if (settled.cut) {
+          ids.push(`${settled.task.id}_back`);
+          vecs.push(settled.cut);
+          srcs[`${settled.task.id}_back`] = settled.task.src;
+        }
         built++;
       }
       job.done++;
@@ -932,10 +953,16 @@ async function embedPhase(job) {
   if (!scoped) listed = new Set(rows.map(r => r.id));
   else if (local) listed = new Set((await cardsWithArt([])).map(r => r.id));
   if (prev) {
+    const done = new Set(ids);
     for (const { id, vec, src } of keptFromPrev(prev, ids)) {
-      if (listed && !listed.has(String(id).replace(/_back$/, ''))) continue;
+      const card = String(id).replace(/_back$/, '');
+      if (listed && !listed.has(card)) continue;
+      // A custom card embedded this run has all its rows already: an old cut-out
+      // is of the old picture.
+      if (local && id !== card && done.has(card)) continue;
       ids.push(id); vecs.push(vec);
       if (src) srcs[id] = src;
+      if (local && id !== card) continue;   // one card, counted once
       if (scoped) reused++; else kept++;
     }
   }
@@ -972,7 +999,7 @@ async function embedPhase(job) {
   fs.renameSync(binPath(job.game, job.lang) + '.tmp', binPath(job.game, job.lang));
   fs.renameSync(metaPath(job.game, job.lang) + '.tmp', metaPath(job.game, job.lang));
   cvScan.reload(job.game, job.lang);
-  return { built, reused, failed, kept, wrote: true, rows: ids.length };
+  return { built, reused, failed, kept, wrote: true, rows: cardRowCount(job.game, ids) };
 }
 
 function start(game, lang = 'English', opts = {}) {

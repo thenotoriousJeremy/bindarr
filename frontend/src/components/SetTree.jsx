@@ -90,7 +90,8 @@ export default function SetTree({
                   style={{ accentColor: 'var(--accent-green)', flexShrink: 0 }}
                 />
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
-                <code style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', flexShrink: 0 }}>{code}</code>
+                {/* A custom set's id is made from its name, for the database: no code to show. */}
+                {!String(s.id).startsWith('custom-') && <code style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', flexShrink: 0 }}>{code}</code>}
               </label>
               {kids.length > 0 && (
                 <span style={{ fontSize: '0.62rem', color: on && kidsOn ? 'var(--accent-green)' : 'var(--text-muted)', flexShrink: 0 }}>
