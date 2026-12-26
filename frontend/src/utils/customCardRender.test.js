@@ -47,6 +47,11 @@ test('a page that needs decks asks for a game when the app is in Custom cards; s
   assert.match(render(GameChips, { value: 'pokemon', onChange: noop }), /Custom/);
   assert.match(render(GameChips, { value: 'pokemon', onChange: noop, feature: 'scan' }), /Custom/);
   assert.doesNotMatch(render(GameChips, { value: 'pokemon', onChange: noop, feature: 'decks' }), /Custom/);
+  // A phone without a server has no catalog to scan them with.
+  localStorage.setItem('bindarr_mode', 'device');
+  assert.match(render(Page, { feature: 'scan' }), /pokemon\|true/);
+  assert.doesNotMatch(render(GameChips, { value: 'pokemon', onChange: noop, feature: 'scan' }), /Custom/);
+  localStorage.removeItem('bindarr_mode');
   setCurrentGame('pokemon');
   localStorage.removeItem('shown_games');
 });

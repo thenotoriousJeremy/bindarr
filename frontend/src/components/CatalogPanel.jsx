@@ -803,6 +803,8 @@ export default function CatalogPanel({ showToast }) {
     const indexed = c.built ? c.built.rows : 0;
     const busy = running && running.game === c.game && running.lang === c.lang;
     const indexable = c.withArt ?? c.cached;
+    // Built from the cards here: nothing to download, and minutes rather than hours.
+    const local = gameInfo(c.game)?.scan?.source === 'local';
     const warn = (c.built && indexable > indexed) || !!c.newSets;
     return (
       <details key={`${c.game}|${c.lang}`} style={INNER}>
@@ -819,11 +821,11 @@ export default function CatalogPanel({ showToast }) {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', paddingTop: '0.75rem' }}>
           <p style={HINT}>
-            {c.claimed
+            {local ? t('cards.nCards', { count: c.cached }) : c.claimed
               ? t('catalog.nOfKnownDownloaded', { cached: num(c.cached), claimed: num(c.claimed) })
               : t('catalog.nDownloaded', { cached: num(c.cached) })}
           </p>
-          {coverage != null && <Bar value={coverage} />}
+          {!local && coverage != null && <Bar value={coverage} />}
           {/* Picking sets comes FIRST and is the primary button; the whole-game
               build is the expensive fallback and now says so. The two used to be
               the other way round, with "Build all" the only visible action and the
@@ -847,7 +849,7 @@ export default function CatalogPanel({ showToast }) {
               {c.built ? <RefreshCw size={14} /> : <Play size={14} />}
               {busy ? t('catalog.btnBuilding') : c.built ? t('catalog.updateEverythingBuilt') : t('catalog.buildEverySet')}
             </button>
-            {!c.built && (
+            {!c.built && !local && (
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                 {t('catalog.wholeGameHint')}
               </span>

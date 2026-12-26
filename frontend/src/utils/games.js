@@ -28,7 +28,14 @@ export const gameInfo = (game) => byValue.get(String(game || '')) || null;
 
 // Whether a game's registry entry switches a feature on (shared/games.json
 // `features`); mirrors backend/src/utils/games.hasFeature.
-export const hasFeature = (game, feature) => !!gameInfo(game)?.features?.[feature];
+export const hasFeature = (game, feature) => {
+  const entry = gameInfo(game);
+  // Custom cards are scanned from a catalog a server builds. A phone without a
+  // server (apiBase.js's device and demo modes) has none to download.
+  if (feature === 'scan' && entry?.scan?.source === 'local'
+    && ['device', 'demo'].includes(globalThis.localStorage?.getItem('bindarr_mode'))) return false;
+  return !!entry?.features?.[feature];
+};
 // How many copies of one card make a playset (a deck's limit): copies past it are
 // spares. 4 where the registry says nothing, as on the server (utils/games.js).
 export const playsetFor = (game) => (Number.isInteger(gameInfo(game)?.playset) ? gameInfo(game).playset : 4);

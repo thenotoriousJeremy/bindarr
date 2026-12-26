@@ -258,6 +258,9 @@ const LIST_ALL_TTL_MS = 60 * 60 * 1000;
 const listAllMemo = new Map();
 
 async function listAllSets(game, lang) {
+  // Custom sets come and go as people type and delete cards, and reading them
+  // costs one query: never remembered.
+  if (games.scansLocally(game)) return listAllSetsUncached(game, lang);
   const exclusions = await getScanExclusions();
   const provider = game === 'pokemon' ? await pokemonProvider.providerFor(langOf(lang)) : '';
   const key = JSON.stringify([game, langOf(lang), provider, exclusions]);
@@ -271,11 +274,12 @@ async function listAllSets(game, lang) {
 
 async function listAllSetsUncached(game, lang) {
   const code = langOf(lang);
-  // Custom cards: the sets are the ones somebody made here, all of them cached.
+  // Custom cards: the sets are the ones somebody made here, all of them cached,
+  // in every language (their one catalog holds them all).
   if (games.scansLocally(game)) {
     const rows = await require('./db').all(
-      `SELECT DISTINCT set_id FROM card_cache WHERE game = ? AND language = ? AND set_id IS NOT NULL AND set_id != ''`,
-      [game, languages.toName(lang) || 'English']
+      `SELECT DISTINCT set_id FROM card_cache WHERE game = ? AND set_id IS NOT NULL AND set_id != ''`,
+      [game]
     );
     return rows.map(r => r.set_id);
   }

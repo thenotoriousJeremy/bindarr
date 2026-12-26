@@ -114,6 +114,50 @@ async function main() {
     assert.ok(named.card, 'the match resolves to the card');
     assert.strictEqual(named.card.name, 'Android Nightmares');
     assert.strictEqual(named.set, SET);
+
+    // --- 6. One catalog, of every language; an address is never fetched. -----------
+    const GERMAN = 'custom-deutsch-0123abcd';
+    await db.run(
+      `INSERT INTO card_cache (id, name, set_id, set_name, number, game, language, image_url)
+       VALUES ('custom-de-001', 'Alarmstufe Gelb', ?, 'Deutsch', '1', 'custom', 'German', ?)`, [GERMAN, PIXEL]
+    );
+    await card('custom-st-005', 'Only An Address', 'http://192.0.2.1/005.jpg');
+    assert.ok((await cardSets.listAllSets('custom', 'English')).includes(GERMAN), 'sets of every language');
+    assert.deepStrictEqual((await catalog.setsBehind('custom', 'English')).pending, []);
+    const all = embedder();
+    catalog.start('custom', 'German', { embedder: all });
+    await catalog.whenIdle();
+    assert.strictEqual(catalog.lastResult().lang, 'English');
+    assert.ok(readMeta().ids.includes('custom-de-001'), 'a German card is in it');
+    assert.ok(!readMeta().ids.includes('custom-st-005'), 'an http picture is not downloaded');
+    assert.ok(!all.seen.some(u => u.startsWith('http')));
+    const rows = (await catalog.list()).filter(c => c.game === 'custom');
+    assert.deepStrictEqual(rows.map(c => [c.lang, c.cached]), [['English', 6]], 'one row for the game');
+    assert.deepStrictEqual((await catalog.setCounts('custom', 'German')).sets[GERMAN], { cached: 1, embedded: 1 });
+
+    // --- 7. A replaced picture marks its set for the weekly update. -----------------
+    assert.deepStrictEqual(await catalog.grownSets('custom', 'English'), []);
+    const evenLater = new Date(Date.now() + 120000);
+    fs.utimesSync(path.join(artDir, 'custom-st-001.png'), evenLater, evenLater);
+    const setKey = games.bareSetId(SET);
+    assert.deepStrictEqual(await catalog.grownSets('custom', 'English'), [setKey]);
+
+    // --- 8. A deleted card and a removed picture leave the catalog, --------------
+    //        also in a build of another set, and a deleted card is never offered.
+    await db.run(`DELETE FROM card_cache WHERE id = 'custom-st-002'`);
+    fs.rmSync(path.join(artDir, 'custom-st-001.png'));
+    cardArt.invalidate();
+    assert.deepStrictEqual(
+      await resolveCandidates([{ cardId: 'custom-st-002', score: 0.9 }], { game: 'custom', langName: 'English' }), []);
+    await build({ embedder: embedder(), sets: [GERMAN] });
+    assert.deepStrictEqual([...readMeta().ids].sort(), ['custom-de-001', 'custom-st-004']);
+
+    // --- 9. With no picture left, there is no catalog. ------------------------------
+    await db.run(`UPDATE card_cache SET image_url = '' WHERE game = 'custom'`);
+    fs.rmSync(path.join(artDir, 'custom-st-004.png'));
+    cardArt.invalidate();
+    await build({ embedder: embedder() });
+    assert.ok(!fs.existsSync(catalog.metaPath('custom', 'English')), 'the old catalog is gone');
   } finally {
     console.log = quiet;
   }
@@ -122,10 +166,11 @@ async function main() {
 
 main().then(() => {
   db.close?.();
-  fs.rmSync(dir, { recursive: true, force: true });
+  // Windows keeps the database file open until the process is gone.
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* left in the temp dir */ }
   process.exit(0);
 }, (err) => {
   console.error(err);
-  fs.rmSync(dir, { recursive: true, force: true });
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* left in the temp dir */ }
   process.exit(1);
 });
