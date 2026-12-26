@@ -118,4 +118,4 @@ async function move(ids, value, user) {
   return moveAnswer(outcome);
 }
 
-module.exports = { move };
+module.exports = { move, selfSorting };

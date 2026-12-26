@@ -36,6 +36,7 @@ const { rebalanceCompartments } = require('../../utils/compartmentSort');
 const { placeCopies, ownedLocation } = require('../../utils/collectionHelpers');
 const { recordEvents, diff, newBatchId, SORTED_BY } = require('../../utils/collectionHistory');
 const { route, Refusal } = require('../../utils/route');
+const { selfSorting } = require('./bulkMove');
 const {
   CONDITIONS, PRINTINGS, COPY_FLAGS, readPurchasePrice, readAddedAt, cardIdForLanguage, printingAllowed,
   chunks, holes, readGrading, readMarketValue, certInUse, certInUseMessage, sameCardName, placedAt,
@@ -306,6 +307,7 @@ async function applyCopyChanges(user, entryIds, rawChanges, { count = null, even
     // A move: filed against the container's own order, as the bulk move files them.
     let noRoom = 0;
     let refused = 0;
+    const moved = [];
     if (changes.location_id !== undefined) {
       const moving = rows.filter(row => changes.location_id === null
         ? (row.location_id != null || row.compartment_id != null)
@@ -332,14 +334,26 @@ async function applyCopyChanges(user, entryIds, rawChanges, { count = null, even
             : placedAt(place, changes.location_id);
           await db.run(`UPDATE collection SET location_id = ?, compartment_id = ?, position = ? WHERE id = ? AND user_id = ?`,
             [target.location_id, target.compartment_id, target.position, row.id, user.id]);
-          Object.assign(eventFor(row).changes, diff(row, target));
-          if (row.compartment_id) touched.add(row.compartment_id);
+          moved.push(row);
         }
         if (plan) for (const compartmentId of plan.touched()) touched.add(compartmentId);
+        // As the bulk move does: a Custom container they left keeps its gaps, which
+        // is how an Undo puts several copies back in their own order.
+        for (const compartmentId of await selfSorting(moved.map(row => row.compartment_id))) touched.add(compartmentId);
       }
     }
 
     if (touched.size) await rebalanceCompartments(db, [...touched]);
+    // Recorded as each one ended up once the containers were renumbered: an Undo
+    // only moves a copy that is still where the history says this put it.
+    for (const part of chunks(moved.map(row => row.id))) {
+      const after = new Map((await db.all(
+        `SELECT id, location_id, compartment_id, position FROM collection WHERE id IN (${holes(part)}) AND user_id = ?`, [...part, user.id]
+      )).map(({ id, ...place }) => [id, place]));
+      for (const row of moved) {
+        if (after.has(row.id)) Object.assign(eventFor(row).changes, diff(row, after.get(row.id)));
+      }
+    }
     const recorded = [...events.values()].filter(e => Object.keys(e.changes).length);
     await recordEvents(user.id, recorded, { batchId });
     return {

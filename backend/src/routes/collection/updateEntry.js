@@ -282,7 +282,10 @@ async function writeUpdate(id, userId, update, cards) {
   }
   if (cards.swapped) await recordPrice(cards.swapped.id, cards.swapped.price_trend);
   const copies = await setQuantity(id, userId, update.quantity, tile);
-  const historyBatch = await recordEdit(userId, row, after);
+  // The copy's place once the containers were renumbered: an Undo only moves a
+  // copy that is still where the history says this put it.
+  const placed = await db.get(`SELECT location_id, compartment_id, position FROM collection WHERE id = ? AND user_id = ?`, [id, userId]);
+  const historyBatch = await recordEdit(userId, row, { ...after, ...placed });
 
   return {
     history_batch: historyBatch,
