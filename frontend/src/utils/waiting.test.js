@@ -273,3 +273,21 @@ test('what needs the server is not kept', () => {
   ];
   for (const [method, url, body] of no) assert.equal(readChange(method, url, body, id), null, `${method} ${url}`);
 });
+
+test('a set page read offline counts what is still waiting', async () => {
+  const { app, net, ask } = setup();
+  const answer = () => ({ cards: [
+    { id: 'z', owned: 0, variants: [{ printing: 'Normal', owned: 0 }] },
+    { id: 'a', owned: 2, owned_printings: { Normal: 2 }, variants: [{ printing: 'Normal', owned: 2 }] },
+  ] });
+  const read = () => app.remember('/api/set-completion?set=base1&game=pokemon', answer()).cards.map(c => [c.id, c.owned]);
+  net.off = true;
+  // A card there is no copy of yet, and a copy read before taken out.
+  await ask('POST', '/api/collection', { card_id: 'z', quantity: 1, printing: 'Normal' });
+  assert.deepEqual(read(), [['z', 1], ['a', 2]]);
+  await ask('DELETE', '/api/collection/1');
+  assert.deepEqual(read(), [['z', 1], ['a', 1]]);
+  net.off = false;
+  await app.flush();
+  assert.deepEqual(read(), [['z', 0], ['a', 2]], 'once sent, the answer is the server\'s own');
+});

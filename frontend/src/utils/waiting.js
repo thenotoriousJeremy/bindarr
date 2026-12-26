@@ -17,7 +17,7 @@
 // Never lost quietly: one the server refuses stays on the list, with the reason, until
 // the user puts it away. The list is per account and server, and outlives the session.
 import { loadStoredUser } from './storedUser.js';
-import { answerFor, copiesAfter, idsOfChange, isWaitingId, madeBy, missedBy, namesWaitingCopy, overCopies, overDeck, readChange, requestFor } from './waitingOps.js';
+import { answerFor, copiesAfter, idsOfChange, isWaitingId, madeBy, missedBy, namesWaitingCopy, overCopies, overDeck, overSet, readChange, requestFor } from './waitingOps.js';
 
 export const SENT_HEADER = 'X-Bindarr-Change';
 export const BACK_HEADER = 'X-Bindarr-Take-Back';
@@ -126,6 +126,7 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
     const [path, query = ''] = url.split('?');
     if (path === '/api/collection' && Array.isArray(data)) return /(^|&)limit=/.test(query) ? data : overCopies(data, after().done, query);
     if (/^\/api\/decks\/\d+$/.test(path)) { const { rowOf, likeCard, done } = after(); return overDeck(data, pending(), id => rowOf(id) || done.get(id), likeCard); }
+    if (path === '/api/set-completion') return overSet(data, pending(), after().rowOf);
     if (path === '/api/lists/default' && Array.isArray(data.card_ids)) {
       const ids = new Set(data.card_ids);
       for (const one of pending()) {
@@ -141,7 +142,10 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
   const KEPT = /^\/api\/(collection|decks|lists|locations|tags)(?=[/?]|$)/;
   // Every answer a page reads goes through here (utils/request.js fetchJson).
   const remember = (url, data, res) => {
-    if (!mine() || !KEPT.test(url)) return data;
+    if (!mine()) return data;
+    // Counted over, never kept: offline it is the service worker that has it.
+    if (url.startsWith('/api/set-completion?')) return show(url, data);
+    if (!KEPT.test(url)) return data;
     if (/^\/api\/collection\?/.test(url) && Array.isArray(data)) {
       // A page or a container read whole: what was in it and is no more has gone.
       const whole = /[?&](compartment|location)_id=(\d+)/.exec(url);
