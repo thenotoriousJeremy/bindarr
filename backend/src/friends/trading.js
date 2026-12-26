@@ -136,7 +136,8 @@ async function act(userId, id, may, changes) {
 }
 
 const answer = (userId, id, yes, note) => act(
-  userId, id, row => !row.mine && row.state === 'open', { state: yes ? 'accepted' : 'declined', answer: cleanNote(note) || null }
+  userId, id, row => !row.mine && row.state === 'open',
+  { state: yes ? 'accepted' : 'declined', answer: cleanNote(note) || null, said_yes: yes ? 1 : 0 }
 );
 // One's own request, or an agreement either side goes back on before anything was swapped.
 const cancel = (userId, id) => act(

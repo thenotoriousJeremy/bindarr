@@ -15,6 +15,10 @@
 //
 // Two words that cross on the way have to end the same on both sides. A request taken
 // back beats a yes, unless somebody has recorded the swap by then: that has happened.
+//
+// Nobody can say yes for somebody else either. A request of theirs is agreed only by this
+// account's answer (`said_yes`), whatever their server claims, and one first heard of
+// arrives unanswered.
 'use strict';
 
 const db = require('../db');
@@ -50,12 +54,14 @@ async function begin(profile, link, item, now) {
   // Swapped long ago and unknown here: cleared from the list (friends/feed.js purge).
   if (item.done === true && at < now - KEEP_MS) return false;
   const { n, open } = await db.get(`SELECT COUNT(*) AS n, SUM(state = 'open') AS open FROM friend_trades WHERE link_id = ? AND mine = 0`, [link.id]);
+  // It arrives unanswered even when they have it as agreed (this side lost its row, and
+  // the answer with it): only this account says yes. So each one counts toward the limit.
   if (n >= FROM_ONE_MAX || open >= OPEN_MAX) return false;
   const news = !link.muted && item.state === 'open' && at >= link.news_from - 1000;
   await db.run(
     `INSERT INTO friend_trades (user_id, link_id, trade_id, mine, state, their_done, news, at, changed_at, note, give, want)
-     VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [profile.user_id, link.id, item.id, item.state, item.done === true ? 1 : 0, news ? 1 : 0, at, now, cleanNote(item.note) || null,
+     VALUES (?, ?, ?, 0, 'open', ?, ?, ?, ?, ?, ?, ?)`,
+    [profile.user_id, link.id, item.id, item.done === true ? 1 : 0, news ? 1 : 0, at, now, cleanNote(item.note) || null,
       JSON.stringify(give), JSON.stringify(want)]
   );
   if (news) await notices.friendTrade(link, 'offered', { give, want, note: cleanNote(item.note) });
@@ -63,8 +69,11 @@ async function begin(profile, link, item, now) {
 }
 
 function stateAfter(row, item) {
-  if (item.done === true && ['open', 'cancelled'].includes(row.state)) return 'accepted';
+  // A swap says they said yes to our request. Of theirs, it takes our own yes.
+  if (item.done === true && ['open', 'cancelled'].includes(row.state) && (row.mine || row.said_yes)) return 'accepted';
   if (row.mine && row.state === 'open' && ['accepted', 'declined', 'cancelled'].includes(item.state)) return item.state;
+  // They lost their yes (an old backup) and have answered no since.
+  if (row.mine && row.state === 'accepted' && !row.done && !row.their_done && item.state === 'declined') return 'declined';
   if (item.state === 'cancelled' && !row.done && ['open', 'accepted'].includes(row.state)) return 'cancelled';
   return row.state;
 }
@@ -82,7 +91,7 @@ async function apply(profile, link, item, now = Date.now()) {
     `UPDATE friend_trades SET state = ?, their_done = ?, answer = ?, news = ?, hidden = 0, changed_at = ? WHERE id = ?`,
     [state, theirDone, answer, link.muted ? row.news : 1, now, row.id]
   );
-  const event = state !== row.state ? state : theirDone && !row.their_done ? 'swapped' : null;
+  const event = state !== row.state ? state : theirDone && !row.their_done && state === 'accepted' ? 'swapped' : null;
   if (event && !link.muted) {
     await notices.friendTrade(link, event, { give: JSON.parse(row.give), want: JSON.parse(row.want), note: event === 'swapped' ? null : answer });
   }

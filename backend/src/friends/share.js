@@ -17,7 +17,7 @@ const { deliver } = require('./delivery');
 const { randomId } = require('./keys');
 const { Refused, profileOn } = require('./people');
 const { nextSeq } = require('./profile');
-const { boxOf, copiesIn } = require('./shelf');
+const { boxOf, copiesIn, gamesWhere } = require('./shelf');
 const { copyValue } = require('../utils/priceHelpers');
 
 async function share(userId, locationId, note) {
@@ -25,9 +25,16 @@ async function share(userId, locationId, note) {
     const profile = await profileOn(userId);
     const box = await boxOf(userId, locationId);
     if (!box) throw new Refused("Couldn't find that binder or box", 404, 'container_not_found');
-    const rows = await copiesIn(userId, locationId);
+    // Only the games that are shared, as with every post.
+    const games = gamesWhere(profile, false);
+    const rows = await copiesIn(userId, locationId, games);
     const cards = rows.map(row => ({ card: shelfCard(row, { place: true }), value: copyValue(row) })).filter(({ card }) => card);
-    if (!cards.length) throw new Refused("It's empty. Add some cards first.", 400, 'friend_box_empty');
+    if (!cards.length) {
+      if (games.params.length && (await copiesIn(userId, locationId)).length) {
+        throw new Refused("None of these cards are from a game you share with friends.", 400, 'friend_box_unshared');
+      }
+      throw new Refused("It's empty. Add some cards first.", 400, 'friend_box_empty');
+    }
 
     for (const { id: earlier } of await db.all(
       `SELECT id FROM friend_posts WHERE user_id = ? AND box = ? AND box IS NOT NULL AND state = 'live'`, [userId, locationId]
