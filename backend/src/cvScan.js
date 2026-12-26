@@ -739,5 +739,5 @@ function reloadModels() {
 
 // toTensor for catalog.js, which embeds with it; detectAndDewarp for
 // test/scanshared.test.js, which holds it to the code it replaced.
-module.exports = { match, load, loadAll, isBuilt, builtLangs, reload, reloadModels, scoreCards, setSource, toTensor, detectAndDewarp, STRONG_SIM, STRONG_MARGIN, GAP_FLOOR };
+module.exports = { match, load, loadAll, isBuilt, builtLangs, reload, reloadModels, scoreCards, setSource, toTensor, detectAndDewarp, hasBindarr, STRONG_SIM, STRONG_MARGIN, GAP_FLOOR };
 
