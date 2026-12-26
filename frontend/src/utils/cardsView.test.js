@@ -55,6 +55,34 @@ test('the order: what is not known comes last both ways', () => {
   assert.deepEqual(order('condition-asc').at(-1), 2);
 });
 
+test('quantity orders by the copies each stack holds, each row being one copy', () => {
+  const rows = [
+    copy(1, { card_id: 'pika', name: 'Pikachu' }),
+    copy(2, { card_id: 'mew', name: 'Mew' }),
+    copy(3, { card_id: 'eevee', name: 'Eevee', printing: 'Holofoil' }),
+    copy(4, { card_id: 'mew', name: 'Mew' }),
+    copy(5, { card_id: 'eevee', name: 'Eevee' }),
+    copy(6, { card_id: 'mew', name: 'Mew', condition: 'Damaged' }),
+    copy(7, { card_id: 'eevee', name: 'Eevee' }),
+  ];
+  const names = (stacks) => [...new Set(sortCopies([...rows], 'qty-desc', [], stacks).map(r => r.name))];
+  assert.deepEqual(names({}), ['Mew', 'Eevee', 'Pikachu'], 'three Mews, three Eevees, one Pikachu');
+  // Split by finish: the two plain Eevees are one stack and the holo another.
+  const byFinish = sortCopies([...rows], 'qty-desc', [], { byPrinting: true }).map(r => r.entry_id);
+  assert.deepEqual(byFinish.slice(0, 3).sort(), [2, 4, 6], 'the three Mews first');
+  assert.deepEqual(byFinish.at(-1) === 1 || byFinish.at(-1) === 3, true, 'a stack of one last');
+});
+
+test('quantity keeps the copies of a card together when their counts tie', () => {
+  const rows = [
+    copy(1, { card_id: 'mew', name: 'Mew' }),
+    copy(2, { card_id: 'abra', name: 'Abra' }),
+    copy(3, { card_id: 'mew', name: 'Mew' }),
+    copy(4, { card_id: 'abra', name: 'Abra' }),
+  ];
+  assert.deepEqual(sortCopies(rows, 'qty-desc', []).map(r => r.name), ['Mew', 'Mew', 'Abra', 'Abra']);
+});
+
 test('a saved view reads whole, however old or odd it is', () => {
   assert.deepEqual({ ...readView(null), columns: null }, { ...FILTERS, ...DISPLAY });
   const view = readView({ sortBy: 'gone', viewMode: 'cube', tagFilter: 'x', setFilter: ['Base'], other: 1 });
