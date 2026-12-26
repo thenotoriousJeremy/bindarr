@@ -9,13 +9,41 @@ release also carries fuller notes on its
 ### Added
 - **A timer for Auto-add** in the scanner, off until you set it under **Camera**. Once a card lies still, it counts down up to 5 seconds, set in quarter-second steps, with a rising tone, then clicks and scans the card. Take the card away to cancel.
 - **An open set has the filters of the Cards page**: words, rarity, type, cost, price and the search syntax. **Gray out missing** can be turned off to see every card in color.
+- **A backup holds your binder art and the cards of decks you've taken out.** Restoring one used to lose both. A backup carries up to 48 MB of pictures.
+- **Adding a deck to your collection has Undo.**
+- **A card's history shows when it was put away or moved to another pocket.**
+- **The phone's screen stays on while you scan.**
+- **An app that keeps your cards on the phone shows the date of your last backup file.** On Android it also warns when your cards are too big for Google's own backup (25 MB).
 
 ### Changed
 - **Every message can be closed**, not only the ones that say something went wrong. Thanks [@nunezruj88](https://github.com/nunezruj88) ([#245](https://github.com/thenotoriousJeremy/bindarr/pull/245)).
+- **Pasting a list into a deck adds to it.** **Use the list's counts instead of adding** replaces the counts, as before. Only exact names match, and the cards you don't have are listed as **Missing**.
+- **Changing or resetting a password removes the user's API key.** Create a new one for whatever used it.
+- **Restoring a backup empties the trash.** An older **Undo** would have added its cards a second time.
+- **Home and Cards are faster with many cards.** With 20,000, Home for all games takes about 1 second, before 4 to 5, and restoring a backup about 5 seconds, before 90.
+- **Back asks before it closes a form you've typed in.**
+- An exported CSV has a **Page Number**, and an import into a new or empty binder or box puts each card back in its page and pocket.
+- The server keeps up to 64 MB of its database in memory. Set `SQLITE_CACHE_MB` lower on a small one.
 
 ### Fixed
 - **Pokémon cards you don't own have their rarity and type**, also the Japanese ones and the ones only TCGplayer lists. Many had only a name and a number until you added them, so filters missed them. TCGplayer doesn't give the type of its Japanese cards.
 - **A card whose rarity isn't known no longer turns into a Common** when you add it. **None** means no rarity is printed on the card.
+- **The server could get stuck and lose what you saved.** After a big change, such as deleting 2,000 cards, saves could look fine and be gone at the next restart. Its log said `cannot start a transaction within a transaction`.
+- **Adding, editing and deleting cards works over plain `http`**, at an address such as `http://192.168.1.10`. It has been broken since 2.0.0. The copy buttons work there too.
+- **English Pokémon cards that share a number with another version get TCGplayer prices again.** They kept the price from the day you added them, so your totals may change.
+- **Scanning in one set can find all of its cards**, also the ones this server hasn't seen yet.
+- **Undo after moving several copies with the edit form puts all of them back.** Some stayed behind.
+- **A shared collection converts currencies before it adds them up**, and says which game each card is from.
+- **A box you post shows friends only the games you share.** Post a box again to update an older one.
+- **A trade is only agreed once you agree to it.** A friend's changed server could say you had.
+- Lowering a count keeps the copy a deck has out, and a deck lets go of a copy you change to another printing.
+- Wishlist alerts work for games with TCGplayer prices only, and a graded price is for the right card number.
+- Cards you get in a trade keep their condition and finish.
+- Number boxes let you clear them and type.
+- Server settings can't be saved before they've loaded. The defaults could replace yours.
+- Offline, a set counts the cards you've added or deleted, and changes also wait when a proxy says the server is down.
+- The pockets of a binder open with the keyboard, and more fields have a name for screen readers.
+- Pages move less while they load, Sets most of all.
 
 ## [2.0.2] - 2026-12-24
 
