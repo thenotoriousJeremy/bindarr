@@ -3,6 +3,9 @@ import { Search, Trophy, Compass, Library, ShieldAlert, X, MapPin, ListFilter } 
 import Logo from './Logo';
 import RiotNotice from './RiotNotice';
 import Price from './Price';
+import { useFx } from '../utils/useFx';
+import { useApi } from '../utils/useApi';
+import { fetchJson } from '../utils/request';
 import { PRINTINGS, conditionLabel, printingLabel } from '../utils/cardOptions';
 import { getFoilOverlayClass, getPrintingBadgeLabel, getPrintingBadgeStyle } from '../utils/cardPrinting';
 import Modal from './Modal';
@@ -32,8 +35,6 @@ const SORT_CRITERIA = {
   'added-newest': [{ by: 'added_at', dir: 'desc' }, { by: 'entry_id', dir: 'desc' }],
   'name-asc': [{ by: 'name', dir: 'asc' }],
   'name-desc': [{ by: 'name', dir: 'desc' }],
-  'price-desc': [{ by: 'price', dir: 'desc' }],
-  'price-asc': [{ by: 'price', dir: 'asc' }],
   'set-asc': [{ by: 'set', dir: 'asc' }, { by: 'number', dir: 'asc' }],
   'number-asc': [{ by: 'number', dir: 'asc' }, { by: 'name', dir: 'asc' }],
   'rarity-desc': [{ by: 'rarity', dir: 'desc' }, { by: 'name', dir: 'asc' }],
@@ -86,16 +87,15 @@ const SharedTile = memo(function SharedTile({ card, shareLocations, onOpen, t })
   );
 });
 
+const listInAddress = () => new URLSearchParams(window.location.search).get('list') || 'collection';
+
 function SharedCollection({ shareToken }) {
-  const { t, locale } = useT();
-  const getInitialList = () => new URLSearchParams(window.location.search).get('list') || 'collection';
+  const { t } = useT();
+  const { show } = useFx();
   // A tag the owner shared (?list=tag&tag=<id>): their copies carrying it.
   const [tagId] = useState(() => new URLSearchParams(window.location.search).get('tag'));
 
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [listType, setListType] = useState(getInitialList);
+  const [listType, setListType] = useState(listInAddress);
 
   const [searchFilter, setSearchFilter] = useState('');
   const [rarityFilter, setRarityFilter] = useState('');
@@ -111,27 +111,21 @@ function SharedCollection({ shareToken }) {
 
   const [activeCard, setActiveCard] = useState(null);
 
+  // Back and Forward change the list too.
   useEffect(() => {
-    const fetchSharedData = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        const tagQuery = listType === 'tag' && tagId ? `&tag=${encodeURIComponent(tagId)}` : '';
-        const response = await fetch(`/api/shared/${shareToken}?list=${listType}${tagQuery}`);
-        if (!response.ok) {
-          const errData = await response.json();
-          throw new Error(apiErrorText(t, errData, 'shared.errLoad'));
-        }
-        setData(await response.json());
-      } catch (err) {
-        console.error(err);
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchSharedData();
-  }, [shareToken, listType, tagId, t]);
+    const read = () => setListType(listInAddress());
+    window.addEventListener('popstate', read);
+    return () => window.removeEventListener('popstate', read);
+  }, []);
+
+  // Latest wins, and an answer says which list it is, so one tab never shows another's cards.
+  const tagQuery = listType === 'tag' && tagId ? `&tag=${encodeURIComponent(tagId)}` : '';
+  const url = `/api/shared/${shareToken}?list=${encodeURIComponent(listType)}${tagQuery}`;
+  const { data: answer, error } = useApi(url, async ({ signal }) => ({ url, body: (await fetchJson(url, { signal })).data }));
+  const data = answer?.url === url ? answer.body : undefined;
+  // The tag's name stays on its tab while another list is shown.
+  const [tagName, setTagName] = useState(null);
+  if (data?.tag && data.tag.name !== tagName) setTagName(data.tag.name);
 
   const collection = useMemo(() => data?.collection || [], [data]);
   const shareLocations = data?.shareLocations;
@@ -142,10 +136,13 @@ function SharedCollection({ shareToken }) {
     [collection]
   );
 
+  // Prices are quoted in more than one currency, so they are compared as shown.
+  const worth = useCallback((card) => show(card.price_trend, card.price_currency).amount, [show]);
+
   // Copies alike are one card of the list, as on Home.
   const topValuable = useMemo(
-    () => stackCollectionRows([...collection].sort((a, b) => (b.price_trend || 0) - (a.price_trend || 0)), { byCondition: true, byPrinting: true }).slice(0, 5),
-    [collection]
+    () => stackCollectionRows([...collection].sort((a, b) => worth(b) - worth(a)), { byCondition: true, byPrinting: true }).slice(0, 5),
+    [collection, worth]
   );
 
   const filteredCollection = useMemo(() => {
@@ -160,8 +157,10 @@ function SharedCollection({ shareToken }) {
       return matchesSearch && matchesRarity && matchesPrinting && matchesType;
     });
     if (sortBy === 'qty-desc') return result.sort((a, b) => (b.quantity || 0) - (a.quantity || 0));
+    if (sortBy === 'price-desc') return result.sort((a, b) => worth(b) - worth(a));
+    if (sortBy === 'price-asc') return result.sort((a, b) => worth(a) - worth(b));
     return sortCardsByOrder(result, SORT_CRITERIA[sortBy] || SORT_CRITERIA['added-newest']);
-  }, [collection, searchFilter, rarityFilter, printingFilter, typeFilter, sortBy]);
+  }, [collection, searchFilter, rarityFilter, printingFilter, typeFilter, sortBy, worth]);
 
   // Group duplicate cards if stack option is active (default true)
   const processedCollection = useMemo(() => {
@@ -188,21 +187,13 @@ function SharedCollection({ shareToken }) {
     <SharedTile key={card.entry_id} card={card} shareLocations={shareLocations} onOpen={setActiveCard} t={t} />
   ), [shareLocations, t]);
 
-  if (loading) {
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
-        <div className="spinner"></div>
-      </div>
-    );
-  }
-
-  if (error) {
+  if (error && !data) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80vh', padding: '1rem' }}>
         <div className="glass-panel" style={{ textAlign: 'center', maxWidth: '400px', width: '100%', padding: '2.5rem 1.5rem', border: '1px solid rgba(255, 71, 71, 0.2)' }}>
           <ShieldAlert size={48} style={{ color: 'var(--accent-red)', marginBottom: '1rem' }} />
           <h2 style={{ color: 'var(--text-strong)', fontSize: '1.25rem', marginBottom: '0.5rem' }}>{t('shared.unavailable')}</h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{error}</p>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{apiErrorText(t, error.body, 'shared.errLoad')}</p>
           <a href="/" style={{
             display: 'inline-block', marginTop: '1.5rem', padding: '0.5rem 1.5rem',
             backgroundColor: 'var(--accent-blue)', color: 'var(--on-blue)',
@@ -215,12 +206,6 @@ function SharedCollection({ shareToken }) {
     );
   }
 
-  const { owner, stats } = data;
-  const { summary, types, rarities, sets = [] } = stats;
-
-  const typeChartData = types.map((entry, i) => ({ name: entry.name, value: entry.value, color: typeChartColor(entry.name, i) }));
-  const rarityChartData = rarities.map((r, i) => ({ ...r, fill: CHART_PALETTE[i % CHART_PALETTE.length] }));
-
   const handleTabChange = (type) => {
     setListType(type);
     const themeParam = new URLSearchParams(window.location.search).get('theme');
@@ -229,6 +214,49 @@ function SharedCollection({ shareToken }) {
     const newUrl = `${window.location.protocol}//${window.location.host}${window.location.pathname}?list=${type}${qTag}${qTheme}`;
     window.history.pushState({ path: newUrl }, '', newUrl);
   };
+
+  const header = (
+    <>
+      {/* Header */}
+      <header className="app-header">
+        <div className="logo-section">
+          <div className="logo-icon"><Logo /></div>
+          <h1 className="logo-text">Bindarr</h1>
+        </div>
+      </header>
+
+      {/* Public Sub Navigation Tabs */}
+      <div className="sub-nav-tabs" style={{ marginBottom: '1.5rem' }}>
+        {['collection', 'wishlist', 'trade'].map((val) => (
+          <button key={val} className={`sub-nav-tab ${listType === val ? 'active' : ''}`} onClick={() => handleTabChange(val)}>
+            {t(val === 'trade' ? 'cards.trade' : `shared.${val}.tab`)}
+          </button>
+        ))}
+        {tagId && (
+          <button className={`sub-nav-tab ${listType === 'tag' ? 'active' : ''}`} onClick={() => handleTabChange('tag')}>
+            {tagName || t('tags.title')}
+          </button>
+        )}
+      </div>
+    </>
+  );
+
+  if (!data) {
+    return (
+      <div className="app-container" style={{ paddingBottom: '3rem' }}>
+        {header}
+        <div style={{ display: 'flex', justifyContent: 'center', minHeight: '60vh', paddingTop: '4rem' }}>
+          <div className="spinner" aria-label={t('common.loading')}></div>
+        </div>
+      </div>
+    );
+  }
+
+  const { owner, stats } = data;
+  const { summary, types, rarities, sets = [] } = stats;
+
+  const typeChartData = types.map((entry, i) => ({ name: entry.name, value: entry.value, color: typeChartColor(entry.name, i) }));
+  const rarityChartData = rarities.map((r, i) => ({ ...r, fill: CHART_PALETTE[i % CHART_PALETTE.length] }));
 
   const kind = ['collection', 'wishlist', 'trade'].includes(listType) ? listType : 'collection';
   const sharedTag = listType === 'tag' ? data?.tag : null;
@@ -251,27 +279,7 @@ function SharedCollection({ shareToken }) {
 
   return (
     <div className="app-container" style={{ paddingBottom: '3rem' }}>
-      {/* Header */}
-      <header className="app-header">
-        <div className="logo-section">
-          <div className="logo-icon"><Logo /></div>
-          <h1 className="logo-text">Bindarr</h1>
-        </div>
-      </header>
-
-      {/* Public Sub Navigation Tabs */}
-      <div className="sub-nav-tabs" style={{ marginBottom: '1.5rem' }}>
-        {['collection', 'wishlist', 'trade'].map((val) => (
-          <button key={val} className={`sub-nav-tab ${listType === val ? 'active' : ''}`} onClick={() => handleTabChange(val)}>
-            {t(val === 'trade' ? 'cards.trade' : `shared.${val}.tab`)}
-          </button>
-        ))}
-        {tagId && (
-          <button className={`sub-nav-tab ${listType === 'tag' ? 'active' : ''}`} onClick={() => handleTabChange('tag')}>
-            {data?.tag?.name || t('tags.title')}
-          </button>
-        )}
-      </div>
+      {header}
 
       {/* Title block */}
       <div className="glass-panel" style={{ marginBottom: '1.5rem' }}>
@@ -282,7 +290,7 @@ function SharedCollection({ shareToken }) {
       <div className="metrics-grid" style={{ marginBottom: '1.5rem' }}>
         <div className="glass-panel metric-card">
           <div className="metric-header"><span>{t('dash.value')}</span><Trophy size={18} style={{ color: 'var(--accent-yellow)' }} /></div>
-          <div className="metric-value">${summary.totalValue.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div className="metric-value">{summary.totalValue == null ? '—' : <Price value={summary.totalValue} currency={summary.currency} />}</div>
         </div>
         <div className="glass-panel metric-card">
           <div className="metric-header"><span>{t('nav.cards')}</span><Library size={18} /></div>
@@ -304,7 +312,7 @@ function SharedCollection({ shareToken }) {
                 <div className="chart-empty">{t('shared.noData')}</div>
               ) : (
                 <Suspense fallback={<ChartFallback />}>
-                  <SharedSetBars data={sets} />
+                  <SharedSetBars data={sets} currency={summary.currency} />
                 </Suspense>
               )}
             </div>

@@ -211,13 +211,16 @@ function Login({ onLoginSuccess }) {
         : '/api/auth/login';
 
     try {
+      // What the browser says when this fails, or when a proxy answers with its own page,
+      // means nothing to anyone, so both are put in words here.
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(setupRequired && setupCodeRequired ? { username, password, setup_code: setupCode } : { username, password })
-      });
+      }).catch((err) => { console.error(err); throw new Error(t('common.errBackend')); });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
+      if (!data) throw new Error(t('login.errBadAnswer', { status: response.status }));
       if (!response.ok) {
         throw new Error(SETUP_CODE_ERRORS[data?.code] ? t(SETUP_CODE_ERRORS[data.code]) : apiErrorText(t, data, 'login.errFailed'));
       }
@@ -349,7 +352,7 @@ function Login({ onLoginSuccess }) {
         )}
 
         {error && (
-          <div className="glass-panel" style={{
+          <div role="alert" className="glass-panel" style={{
             padding: '0.75rem 1rem',
             borderLeft: '3px solid var(--accent-red)',
             backgroundColor: 'rgba(239, 68, 68, 0.1)',
@@ -613,7 +616,7 @@ function Login({ onLoginSuccess }) {
               style={{
                 background: 'none',
                 border: 'none',
-                color: 'var(--accent-red)',
+                color: 'var(--accent-blue)',
                 fontWeight: 600,
                 cursor: 'pointer',
                 textDecoration: 'underline',

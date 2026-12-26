@@ -61,7 +61,7 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
     backup: <BackupSection showToast={showToast} onDataChanged={onDataChanged} />,
     // Sent by a server; a phone-only install has none to send them.
     notifications: <NotificationSettings isAdmin={user?.role === 'admin'} showToast={showToast} />,
-    password: <PasswordSection showToast={showToast} />,
+    password: <PasswordSection user={user} onUpdateUser={onUpdateUser} showToast={showToast} />,
     keys: <KeysSection user={user} onUpdateUser={onUpdateUser} showToast={showToast} deviceMode={deviceMode} origin={origin} />,
     device: <DeviceSection onLeaveDevice={onLeaveDevice} />,
     scanning: (

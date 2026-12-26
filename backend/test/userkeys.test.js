@@ -192,6 +192,17 @@ async function main() {
   assert.strictEqual(await providerOf(), null);
   console.log('PASS: the price service is the account\'s own choice, checked and reported');
 
+  // --- A new password takes the API key with it ---------------------------------------
+  // Last, as it changes the password. Whoever had a session could have made a key.
+  await db.run(`UPDATE users SET api_key = ? WHERE id = ?`, [SECRETS.api_key, userId]);
+  const changed = await api('PUT', '/api/auth/settings', { token, body: { current_password: 'keeper-password-1', password: 'keeper-password-2' } });
+  assert.strictEqual(changed.status, 200);
+  assert.strictEqual(changed.body.api_key_removed, true, 'and the person is told');
+  assert.strictEqual((await api('GET', '/api/auth/me', { token: SECRETS.api_key })).status, 401);
+  const again = await api('PUT', '/api/auth/settings', { token, body: { current_password: 'keeper-password-2', password: 'keeper-password-3' } });
+  assert.ok(!('api_key_removed' in again.body), 'nothing to tell without a key');
+  console.log('PASS: changing the password removes the API key');
+
   console.log('PASS: userkeys.test.js');
 }
 

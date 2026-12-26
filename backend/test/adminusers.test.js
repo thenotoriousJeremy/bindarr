@@ -54,6 +54,16 @@ async function main() {
   const { userCount, totalCards } = await require('../src/utils/collectionMetrics')(db);
   assert.deepStrictEqual([userCount, totalCards], [2, 2], 'and adds no card to the total');
 
+  // A reset password takes the member's API key with it.
+  await db.run(`UPDATE users SET api_key = 'bnd_members_key' WHERE id = ?`, [member.lastID]);
+  const reset = await fetch(`${base}/api/admin/users/${member.lastID}`, {
+    method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: 'a-new-password' }),
+  });
+  assert.strictEqual(reset.status, 200);
+  assert.strictEqual((await reset.json()).api_key_removed, true);
+  assert.strictEqual((await db.get(`SELECT api_key FROM users WHERE id = ?`, [member.lastID])).api_key, null);
+
   console.log('adminusers.test.js: all assertions passed');
 }
 
