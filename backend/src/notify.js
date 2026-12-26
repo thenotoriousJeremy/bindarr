@@ -544,9 +544,10 @@ async function handle(event) {
 
 // Fire and forget. Returns immediately; never throws, never rejects.
 function emit(event) {
-  setImmediate(() => {
+  // Outside any transaction it is told from, which will not wait for it.
+  db.outsideTransaction(() => setImmediate(() => {
     handle(event).catch(err => console.error(`notify: ${event && event.type} failed:`, err.message));
-  });
+  }));
 }
 
 // Resume whatever was still queued when the server last stopped.

@@ -190,6 +190,50 @@ async function main() {
     assert.deepStrictEqual(await names(), ['stale'], 'the leftover write ran on its own instead of inside the rolled-back transaction');
   }
 
+  // --- a nested transaction nobody awaits never outlives the one it joined ------------
+  // Its SAVEPOINT used to reach SQLite just after the COMMIT, which opened a transaction
+  // nobody ever closed: every later write reported success and was gone after a restart.
+  await reset();
+  {
+    const other = new sqlite3.Database(tmpDb);
+    const onDisk = () => new Promise((resolve, reject) => other.get(`SELECT COUNT(*) AS n FROM t`, (err, row) => (err ? reject(err) : resolve(row.n))));
+    const ROUNDS = 300;
+    for (let i = 0; i < ROUNDS; i++) {
+      let late;
+      const outer = db.withTransaction(async () => {
+        await db.run(`INSERT INTO t (name) VALUES (?)`, [`outer ${i}`]);
+        late = (async () => {
+          for (let k = 0; k < i % 9; k++) await null;
+          await db.withTransaction(() => db.run(`INSERT INTO t (name) VALUES (?)`, [`late ${i}`]));
+        })();
+        if (i % 5 === 4) throw new Error('undone');
+      });
+      if (i % 5 === 4) await assert.rejects(outer, /undone/);
+      else await outer;
+      await within(3000, late, 'the unawaited transaction');
+    }
+    await db.run(`INSERT INTO t (name) VALUES ('written after')`);
+    const seen = (await names()).length;
+    assert.ok(seen > ROUNDS, 'the writes were made');
+    assert.strictEqual(await onDisk(), seen, 'what this process sees is what is on disk');
+    await new Promise(resolve => other.close(() => resolve()));
+  }
+
+  // --- a transaction left open is found, and what was written in it is kept --------------
+  await reset();
+  {
+    await new Promise((resolve, reject) => db.dbConnection.run('BEGIN', err => (err ? reject(err) : resolve())));
+    await db.run(`INSERT INTO t (name) VALUES ('reported as saved')`);
+    const said = [];
+    const real = console.error;
+    console.error = (...args) => said.push(args.join(' '));
+    try {
+      await db.withTransaction(async () => { await db.run(`INSERT INTO t (name) VALUES ('undone')`); throw new Error('no'); }).catch(() => {});
+    } finally { console.error = real; }
+    assert.deepStrictEqual(await names(), ['reported as saved']);
+    assert.ok(said.some(line => /left open/.test(line)), 'and it is in the log');
+  }
+
   // --- a BEGIN that fails does not wedge the connection --------------------------------
   {
     const other = new sqlite3.Database(tmpDb);

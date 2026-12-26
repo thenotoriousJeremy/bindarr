@@ -101,7 +101,8 @@ function arm(at) {
   timer = null;
   if (!running) return;
   if (at === Infinity) return;   // nobody follows
-  timer = setTimeout(() => { check(); }, Math.max(MINUTE / 2, at - Date.now()));
+  // Outside any transaction it is armed from: its work is its own.
+  timer = db.outsideTransaction(() => setTimeout(() => { check(); }, Math.max(MINUTE / 2, at - Date.now())));
   if (timer.unref) timer.unref();
 }
 

@@ -38,7 +38,17 @@ const json = (status, body) => new Response(JSON.stringify(body), { status, head
 const parse = (body) => { try { return typeof body === 'string' ? JSON.parse(body) : null; } catch { return null; } };
 const slim = (row) => { const kept = { ...row }; delete kept.oracle_text; return kept; };
 
-export function createWaiting({ storage, owner, offline, unreachable = () => {}, send, now = () => Date.now(), newKey = () => crypto.randomUUID(), lock = (work) => work() }) {
+// A version 4 UUID. crypto.randomUUID exists only on https and localhost, and Bindarr is
+// often opened at a plain http:// address on a home network; getRandomValues is everywhere.
+export function uuid() {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const hex = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+
+export function createWaiting({ storage, owner, offline, unreachable = () => {}, send, now = () => Date.now(), newKey = uuid, lock = (work) => work() }) {
   const listeners = new Set();
   const flushed = new Set();
   let version = 0;

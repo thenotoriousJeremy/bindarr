@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BACK_HEADER, SENT_HEADER, createWaiting } from './waiting.js';
+import { BACK_HEADER, SENT_HEADER, createWaiting, uuid } from './waiting.js';
 import { readChange } from './waitingOps.js';
 
 // A device with two cards on it and a server that does what the real one does, as far as
@@ -46,6 +46,22 @@ function setup() {
   };
   return { app, make, net, rows, list, ask, user, store };
 }
+
+test('a change gets its key over plain http, where crypto.randomUUID is missing', async (t) => {
+  const real = globalThis.crypto;
+  const plain = { getRandomValues: (array) => real.getRandomValues(array) };
+  Object.defineProperty(globalThis, 'crypto', { configurable: true, value: plain });
+  t.after(() => Object.defineProperty(globalThis, 'crypto', { configurable: true, value: real }));
+  const sent = [];
+  const app = createWaiting({
+    storage: { getItem: () => null, setItem: () => {}, removeItem: () => {} }, owner: () => 'server|1', offline: () => false,
+    send: async (url, { headers }) => { sent.push(headers[SENT_HEADER]); return new Response('{}', { status: 200 }); },
+  });
+  assert.equal((await app.handle('DELETE', '/api/collection/5', { method: 'DELETE' })).status, 200);
+  assert.match(sent[0], /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.notEqual(uuid(), uuid());
+});
+
 const ids = (list) => list.map(row => row.entry_id);
 const more = (n, stack) => ['PUT', `/api/collection/${stack[0]}`, { quantity: n, stack_entry_ids: stack }];
 
