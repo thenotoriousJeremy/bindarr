@@ -30,6 +30,7 @@ const { realizedGains, saleSummary, backInCollectionSql, cents, money } = requir
 const { resolveCardForAdd } = require('./collection/add');
 const { AddCardError, CONDITIONS, PRINTINGS } = require('./collection/shared');
 const T = require('../utils/transferAssets');
+const { cardEntryJson, sealedEntryJson } = require('../utils/saleEntry');
 
 const DEAL_TYPES = ['gift', 'trade', 'sale'];
 
@@ -350,17 +351,21 @@ async function saveExternalTransaction(user, {
     const transactionId = transaction.lastID;
 
     // Recorded before the copies leave, while the rows they point at still exist.
+    // entry_json keeps the whole copy and its lot for good (utils/saleEntry).
     for (const asset of given) {
       const prices = sold ? sold.get(assetKeyOf(asset)) : null;
+      const entryJson = asset.item_type === 'card'
+        ? await cardEntryJson(asset.leaving_id, user.id, asset.source_collection_id)
+        : await sealedEntryJson(asset.source_sealed_unit_id, asset.row.purchase_id);
       for (let copy = 0; copy < asset.quantity; copy++) {
         await db.run(
           `INSERT INTO external_transaction_items
              (transaction_id, direction, item_type, source_collection_id, source_sealed_unit_id,
-              quantity, purchase_cost, sale_price, item_snapshot)
-           VALUES (?, 'given', ?, ?, ?, 1, ?, ?, ?)`,
+              quantity, purchase_cost, sale_price, item_snapshot, entry_json)
+           VALUES (?, 'given', ?, ?, ?, 1, ?, ?, ?, ?)`,
           [transactionId, asset.item_type, asset.item_type === 'card' ? asset.leaving_id : null,
             asset.source_sealed_unit_id, asset.purchase_cost, prices ? prices[copy] : null,
-            JSON.stringify(asset.snapshot)]
+            JSON.stringify(asset.snapshot), entryJson]
         );
       }
     }
