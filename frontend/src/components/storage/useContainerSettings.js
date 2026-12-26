@@ -19,7 +19,7 @@ export default function useContainerSettings({
   const [stackingDraft, setStackingDraft] = useState(false);
   // Binder page width in pockets: '' = automatic (from the page capacity).
   const [columnsDraft, setColumnsDraft] = useState('');
-  // Fixed slots by collector number: null = off, else rows of { set_id, start_slot, max_number }.
+  // Fixed slots by collector number: null = off, else rows of { set_id, start_slot, max_number, lang? }.
   const [fixedDraft, setFixedDraft] = useState(null);
   const [gameDraft, setGameDraft] = useState('any');
 
@@ -78,7 +78,8 @@ export default function useContainerSettings({
     const fixedRows = (fixedDraft || []).filter(r => r.set_id).map(r => ({
       set_id: r.set_id,
       start_slot: parseInt(r.start_slot, 10) || 1,
-      max_number: r.max_number === '' || r.max_number == null ? null : parseInt(r.max_number, 10)
+      max_number: r.max_number === '' || r.max_number == null ? null : parseInt(r.max_number, 10),
+      ...(r.lang && r.lang !== 'en' && { lang: r.lang })
     }));
     const fixedSlots = fixedRows.length > 0 ? fixedRows : null;
     const fixedChanged = JSON.stringify(fixedSlots) !== (selectedLoc.fixed_slots || 'null');

@@ -7,6 +7,8 @@ import Modal from '../Modal';
 import { LEGACY_GAME } from '../../utils/games';
 import { useT } from '../../utils/i18n';
 import { fillParts } from '../../utils/translate';
+import { getLanguagesForGame, langLabel } from '../../utils/languages';
+import { useSetsIn } from '../../utils/useSetsIn';
 
 // The container's editors: its own settings, one row/page's filing rules, and
 // the "apply this capacity to every row?" question. Drafts and the save
@@ -47,6 +49,56 @@ export function CapacitySyncModal({ capacityUpdatePending, setCapacityUpdatePend
           <button className="btn btn-primary" onClick={() => { handleSetCapacity(capacityUpdatePending.id, capacityUpdatePending.capacity, true); setCapacityUpdatePending(null); }}>{t('loc.applyToAll')}</button>
         </div>
     </Modal>
+  );
+}
+
+const FIELD = { display: 'flex', flexDirection: 'column', gap: '0.15rem', fontSize: '0.65rem', color: 'var(--text-secondary)', minWidth: 0 };
+const CONTROL = { fontSize: '0.75rem', padding: '0.3rem' };
+
+// One set of a binder with fixed slots. Pokémon sets differ by language, so the language
+// says which list the set is picked from.
+function FixedSlotRow({ row, game, setsList, onChange, onRemove }) {
+  const { t } = useT();
+  const pokemon = game === 'pokemon' || (game === 'any' && setsList.some(s => s.game === 'pokemon'));
+  const lang = row.lang || 'en';
+  const sets = useSetsIn(pokemon ? lang : 'en', setsList);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: pokemon ? '8rem minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: '0.35rem' }}>
+        {pokemon && (
+          <label style={FIELD}>
+            {t('filter.field.language')}
+            <select className="select-control" value={lang} onChange={(e) => onChange({ lang: e.target.value, set_id: '' })} style={CONTROL}>
+              {getLanguagesForGame('pokemon').map(l => <option key={l.code} value={l.code}>{langLabel(l.code)}</option>)}
+            </select>
+          </label>
+        )}
+        <label style={FIELD}>
+          {t('panel.set')}
+          <select className="select-control" value={row.set_id} onChange={(e) => onChange({ set_id: e.target.value })} style={CONTROL}>
+            <option value="">—</option>
+            {/* A saved set that is not listed (another game's, or gone from the catalogue) still shows, rather than reading as unset. */}
+            {row.set_id && !sets.some(s => s.id === row.set_id) && <option value={row.set_id}>{row.set_id}</option>}
+            {sets
+              .filter(s => game === 'any' || s.game === game || s.id === row.set_id)
+              .map(s => <option key={s.id} value={s.id}>{s.name} ({s.ptcgo_code || s.id})</option>)}
+          </select>
+        </label>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) auto', gap: '0.35rem', alignItems: 'end' }}>
+        <label style={FIELD}>
+          {t('loc.fixedSlotsStart')}
+          <input type="number" min="1" className="input-control" value={row.start_slot} onChange={(e) => onChange({ start_slot: e.target.value })} style={CONTROL} />
+        </label>
+        <label style={FIELD}>
+          {t('loc.fixedSlotsMax')}
+          <input type="number" min="1" className="input-control" value={row.max_number} placeholder={t('loc.fixedSlotsNoMax')} onChange={(e) => onChange({ max_number: e.target.value })} style={CONTROL} />
+        </label>
+        <button type="button" className="btn btn-secondary btn-icon-only" onClick={onRemove} title={t('loc.fixedSlotsRemove')} aria-label={t('loc.fixedSlotsRemove')} style={{ width: '28px', height: '28px', padding: 0 }}>
+          <X size={14} />
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -155,35 +207,16 @@ export default function ContainerSettingsModal({
             </div>
             {fixedDraft && (
               <>
-                {fixedDraft.map((row, i) => {
-                  const update = (patch) => setFixedDraft(fixedDraft.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-                  return (
-                    <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 4.5rem 4.5rem auto', gap: '0.35rem', alignItems: 'end' }}>
-                      <label style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', fontSize: '0.65rem', color: 'var(--text-secondary)', minWidth: 0 }}>
-                        {t('panel.set')}
-                        <select className="select-control" value={row.set_id} onChange={(e) => update({ set_id: e.target.value })} style={{ fontSize: '0.75rem', padding: '0.3rem' }}>
-                          <option value="">—</option>
-                          {/* A saved set that is not listed (another game's, or gone from the catalogue) still shows, rather than reading as unset. */}
-                          {row.set_id && !setsList.some(s => s.id === row.set_id) && <option value={row.set_id}>{row.set_id}</option>}
-                          {setsList
-                            .filter(s => gameDraft === 'any' || s.game === gameDraft || s.id === row.set_id)
-                            .map(s => <option key={s.id} value={s.id}>{s.name} ({s.ptcgo_code || s.id})</option>)}
-                        </select>
-                      </label>
-                      <label style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', fontSize: '0.65rem', color: 'var(--text-secondary)' }}>
-                        {t('loc.fixedSlotsStart')}
-                        <input type="number" min="1" className="input-control" value={row.start_slot} onChange={(e) => update({ start_slot: e.target.value })} style={{ fontSize: '0.75rem', padding: '0.3rem' }} />
-                      </label>
-                      <label style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', fontSize: '0.65rem', color: 'var(--text-secondary)' }}>
-                        {t('loc.fixedSlotsMax')}
-                        <input type="number" min="1" className="input-control" value={row.max_number} placeholder={t('loc.fixedSlotsNoMax')} onChange={(e) => update({ max_number: e.target.value })} style={{ fontSize: '0.75rem', padding: '0.3rem' }} />
-                      </label>
-                      <button type="button" className="btn btn-secondary btn-icon-only" onClick={() => setFixedDraft(fixedDraft.filter((_, j) => j !== i))} title={t('loc.fixedSlotsRemove')} aria-label={t('loc.fixedSlotsRemove')} style={{ width: '28px', height: '28px', padding: 0 }}>
-                        <X size={14} />
-                      </button>
-                    </div>
-                  );
-                })}
+                {fixedDraft.map((row, i) => (
+                  <FixedSlotRow
+                    key={i}
+                    row={row}
+                    game={gameDraft}
+                    setsList={setsList}
+                    onChange={(patch) => setFixedDraft(fixedDraft.map((r, j) => (j === i ? { ...r, ...patch } : r)))}
+                    onRemove={() => setFixedDraft(fixedDraft.filter((_, j) => j !== i))}
+                  />
+                ))}
                 <button type="button" className="btn btn-secondary" onClick={() => setFixedDraft([...fixedDraft, { set_id: '', start_slot: 1, max_number: '' }])} style={{ alignSelf: 'flex-start', fontSize: '0.72rem', padding: '0.25rem 0.5rem' }}>
                   <Plus size={12} /> {t('loc.fixedSlotsAdd')}
                 </button>
