@@ -118,8 +118,8 @@ export default function AddCardDialog({ card, start = {}, box = null, onWrong, o
     let message;
     if (why) message = t('addFlow.addedThenFailed', { name, finishes, error: why });
     // Each copy is filed on its own: some may have found no place in the box.
-    else if (box && results.some(r => r.rule_rejected)) message = `${name} ${t('run.notTaken', { place: box.name })}`;
-    else if (box && added.unplaced > 0) message = `${name} ${t('run.noRoom', { place: box.name, count: added.unplaced })}`;
+    else if (box && results.some(r => r.rule_rejected)) message = t('run.namedNotTaken', { name, place: box.name });
+    else if (box && added.unplaced > 0) message = t('run.namedNoRoom', { name, place: box.name, count: added.unplaced });
     else if (done.length > 1) message = t('addFlow.addedFinishes', { name, finishes });
     else message = t('sets.addedOne', { name });
     // The printing that was added, which another language may have made another card.

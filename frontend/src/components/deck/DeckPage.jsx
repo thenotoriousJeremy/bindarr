@@ -15,7 +15,7 @@ export default function DeckPage({
   deck, place, game, rules, onBack, board, onBoard, view, locations, saving, busy, blocked, inDeck,
   onPut, onQty, onMove, onCommander, onPreview, onWant, onHand, onCopy, onTake, onDialog, onDuplicate, onDelete, onAnyPrinting, showToast,
 }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const phone = usePhone();
   const out = !!deck.checked_out;
   const main = deck.cards.filter(c => !isSideboard(c));
@@ -64,7 +64,7 @@ export default function DeckPage({
           {deck.description && <p className="deck-description">{deck.description}</p>}
           {out && (
             <p className="deck-out-since">
-              <DoorOpen size={15} aria-hidden="true" /> {deck.checked_out_at ? t('deck.status.outSince', { date: new Date(deck.checked_out_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }) }) : t('deck.status.out')}
+              <DoorOpen size={15} aria-hidden="true" /> {deck.checked_out_at ? t('deck.status.outSince', { date: new Date(deck.checked_out_at).toLocaleDateString(locale, { month: 'long', day: 'numeric' }) }) : t('deck.status.out')}
             </p>
           )}
         </div>

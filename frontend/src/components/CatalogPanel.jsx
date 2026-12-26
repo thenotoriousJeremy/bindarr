@@ -5,6 +5,7 @@ import { useT } from '../utils/i18n';
 import { gameInfo, gameLabel, isGameEnabled } from '../utils/games';
 import { langInText, langLabel } from '../utils/languages';
 import { calendarDateText } from '../utils/transferView';
+import { byteSize, count, megabytes } from '../utils/byteSize';
 
 // Scan catalogs.
 //
@@ -45,17 +46,14 @@ function pct(a, b) {
 }
 
 function Bar({ value, tone = 'var(--accent-green)' }) {
+  const shown = Math.max(0, Math.min(100, value));
   return (
-    <div style={{ height: 6, borderRadius: 3, background: 'var(--surface-2)', overflow: 'hidden' }}>
-      <div style={{ width: `${Math.max(0, Math.min(100, value))}%`, height: '100%', background: tone, transition: 'width 0.3s' }} />
+    <div role="progressbar" aria-valuenow={Math.round(shown) || 0} aria-valuemin={0} aria-valuemax={100} style={{ height: 6, borderRadius: 3, background: 'var(--surface-2)', overflow: 'hidden' }}>
+      <div style={{ width: `${shown}%`, height: '100%', background: tone, transition: 'width 0.3s' }} />
     </div>
   );
 }
 
-const mb = (n) => `${(n / 1024 / 1024).toFixed(1)} MB`;
-// A weekly delta is kilobytes; "0.0 MB" would read as nothing to download.
-const size = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : mb(n));
-const num = (n) => Number(n || 0).toLocaleString();
 
 // An always-open sub-panel, for the things a user has to see rather than find.
 //
@@ -98,7 +96,7 @@ function EngineCard({ engine, onDownload, busy }) {
       <div style={ROW}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', flex: '1 1 20rem' }}>
           <p style={HINT}>
-            {t('catalog.engineDesc', { size: mb(models.reduce((n, m) => n + m.bytes, 0)) })}
+            {t('catalog.engineDesc', { size: megabytes(models.reduce((n, m) => n + m.bytes, 0)) })}
           </p>
           {/* Said plainly, because it is the reason this is a button at all. */}
           <p style={NOTE}>
@@ -176,8 +174,8 @@ function ReleaseCatalogsCard({ releases, onInstall, onRemove, busy, enginePresen
                     {gameLabel(c.game)}
                     <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}> · {langLabel(c.lang)}</span>
                   </td>
-                  <td>{num(c.rows)}</td>
-                  <td>{c.bytes ? size(c.bytes) : '—'}</td>
+                  <td>{count(c.rows)}</td>
+                  <td>{c.bytes ? byteSize(c.bytes) : '—'}</td>
                   <td className="hide-mobile">{c.updatedAt ? new Date(c.updatedAt).toLocaleDateString(locale, { dateStyle: 'medium' }) : '—'}</td>
                   <td style={{ textAlign: 'right' }}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', justifyContent: 'flex-end' }}>
@@ -223,7 +221,7 @@ function ReleaseCatalogsCard({ releases, onInstall, onRemove, busy, enginePresen
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
           <div style={{ ...ROW, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
             <span>{t('catalog.downloadingWithName', { name: job.name || job.key })}</span>
-            <span>{size(job.done || 0)} / {size(job.total || 0)}</span>
+            <span>{byteSize(job.done || 0)} / {byteSize(job.total || 0)}</span>
           </div>
           <Bar value={pct(job.done, job.total) ?? 0} tone="var(--accent-blue)" />
         </div>
@@ -284,7 +282,7 @@ function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, produ
             {cats.map(c => (
               <tr key={c.name}>
                 <td style={{ fontWeight: 600, color: 'var(--text-strong)' }}>{gameLabel(c.game)}</td>
-                <td>{mb(c.bytes)}</td>
+                <td>{megabytes(c.bytes)}</td>
                 <td className="hide-mobile">{calendarDateText(c.snapshot, locale)}</td>
                 <td style={{ textAlign: 'right' }}>
                   {c.present
@@ -316,7 +314,7 @@ function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, produ
           <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-strong)' }}>
             {t('catalog.productMapTitle')}
             <span style={{ fontWeight: 500, color: mapRows ? 'var(--accent-green)' : 'var(--text-secondary)' }}>
-              {' · '}{mapJob ? t('catalog.productMapBuilding') : mapRows ? t('catalog.productMapMapped', { count: num(mapRows) }) : t('scan.setNotBuilt')}
+              {' · '}{mapJob ? t('catalog.productMapBuilding') : mapRows ? t('catalog.productMapMapped', { count: count(mapRows) }) : t('scan.setNotBuilt')}
             </span>
           </span>
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -343,7 +341,7 @@ function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, produ
           <>
             <div style={{ ...ROW, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
               <span>{mapJob.phase === 'groups' ? t('catalog.loadingSets') : mapJob.message || t('catalog.loadingSets')}</span>
-              <span>{t('catalog.productMapCardsCount', { done: mapJob.done, total: mapJob.total || '?', cards: num(mapJob.rows) })}</span>
+              <span>{t('catalog.productMapCardsCount', { done: mapJob.done, total: mapJob.total || '?', cards: count(mapJob.rows) })}</span>
             </div>
             <Bar value={pct(mapJob.done, mapJob.total) ?? 0} tone="var(--accent-blue)" />
           </>
@@ -529,12 +527,12 @@ function OtherLanguages({ disabled, onBuild, showToast }) {
                       {/* withArt, not cached: a card with no artwork can never be
                           embedded, so it is not a card we can index. */}
                       <td>
-                        {num(l.withArt)}/{num(l.claimed)}
+                        {count(l.withArt)}/{count(l.claimed)}
                         {l.claimed ? <span style={{ color: 'var(--text-muted)' }}> · {pct(l.withArt, l.claimed)}%</span> : null}
                       </td>
-                      <td className="hide-mobile">{num(l.sets)}</td>
+                      <td className="hide-mobile">{count(l.sets)}</td>
                       <td style={{ color: l.built ? 'var(--accent-green)' : 'var(--text-secondary)' }}>
-                        {l.built ? t('catalog.nIndexed', { count: num(l.built.rows) }) : t('scan.setNotBuilt')}
+                        {l.built ? t('catalog.nIndexed', { count: count(l.built.rows) }) : t('scan.setNotBuilt')}
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         <button type="button" className="btn btn-secondary btn-sm" disabled={disabled}
@@ -812,7 +810,7 @@ export default function CatalogPanel({ showToast }) {
             <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}> · {langLabel(c.lang)}</span>
           </span>
           <span style={{ fontSize: '0.8rem', color: c.built ? 'var(--accent-green)' : 'var(--text-secondary)' }}>
-            {c.built ? t('catalog.nIndexed', { count: num(indexed) }) : c.published ? t('catalog.readyMadeInUse') : t('scan.setNotBuilt')}
+            {c.built ? t('catalog.nIndexed', { count: count(indexed) }) : c.published ? t('catalog.readyMadeInUse') : t('scan.setNotBuilt')}
           </span>
           {warn && <AlertTriangle size={14} color="var(--accent-yellow)" />}
         </summary>
@@ -820,8 +818,8 @@ export default function CatalogPanel({ showToast }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', paddingTop: '0.75rem' }}>
           <p style={HINT}>
             {c.claimed
-              ? t('catalog.nOfKnownDownloaded', { cached: num(c.cached), claimed: num(c.claimed) })
-              : t('catalog.nDownloaded', { cached: num(c.cached) })}
+              ? t('catalog.nOfKnownDownloaded', { cached: count(c.cached), claimed: count(c.claimed) })
+              : t('catalog.nDownloaded', { cached: count(c.cached) })}
           </p>
           {coverage != null && <Bar value={coverage} />}
           {/* Picking sets comes FIRST and is the primary button; the whole-game
@@ -862,7 +860,7 @@ export default function CatalogPanel({ showToast }) {
               other 15 have no image at all. */}
           {c.built && indexable > indexed && (
             <p style={{ ...NOTE, color: 'var(--accent-yellow)' }}>
-              {t('catalog.notIndexedYet', { count: num(indexable - indexed) })}
+              {t('catalog.notIndexedYet', { count: count(indexable - indexed) })}
             </p>
           )}
           {/* The warning above compares downloaded against indexed, so it stays
@@ -873,7 +871,7 @@ export default function CatalogPanel({ showToast }) {
               46 unbuildable promo/sample sets and told the user to build them. */}
           {!!c.newSets && (
             <p style={{ ...NOTE, color: 'var(--accent-yellow)' }}>
-              {t('catalog.newSetsWarning', { count: num(c.newSets) })}
+              {t('catalog.newSetsWarning', { count: count(c.newSets) })}
             </p>
           )}
         </div>
@@ -934,7 +932,7 @@ export default function CatalogPanel({ showToast }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
           <div style={{ ...ROW, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
             <span>{engine.progress.phase === 'error' ? engine.progress.message : t('catalog.downloadingWithName', { name: engine.progress.name })}</span>
-            <span>{mb(engine.progress.done)} / {mb(engine.progress.total)}</span>
+            <span>{megabytes(engine.progress.done)} / {megabytes(engine.progress.total)}</span>
           </div>
           <Bar value={pct(engine.progress.done, engine.progress.total) ?? 0} tone="var(--accent-blue)" />
         </div>
