@@ -4,7 +4,7 @@ name: Build Mobile Apps
 # push a v* tag  -> release: runs the test suite first, then also uploads the
 # Android .aab to Google Play (internal and closed testing) and the iOS .ipa to TestFlight, and
 # attaches both to the GitHub Release. Store-upload steps are gated on the tag
-# event, so dispatch never touches a store.
+# event, so dispatch never puts anything in a store; Apple only checks the .ipa.
 #
 # Pull requests that touch the native projects get a debug build in android.yml.
 on:
@@ -209,7 +209,8 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         working-directory: frontend/ios/App
         run: |
-          VERSION="${{ github.ref_type == 'tag' && github.ref_name || '0.0.0' }}"
+          VERSION="${{ github.ref_type == 'tag' && github.ref_name || '' }}"
+          VERSION="${VERSION:-$(node -p "require('../../package.json').version")}"
           xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -archivePath $RUNNER_TEMP/App.xcarchive \
             -destination 'generic/platform=iOS' \
@@ -220,6 +221,24 @@ jobs:
             DEVELOPMENT_TEAM=${{ secrets.APPLE_TEAM_ID }} \
             BINDARR_PROVISIONING_PROFILE="${{ secrets.IOS_PROVISIONING_PROFILE_NAME }}" \
             archive
+
+      # ONNX Runtime is a static library, so Xcode puts a small stand-in in its
+      # framework, built for the app's own minimum iOS version, and leaves
+      # Microsoft's lower one in the framework's Info.plist. App Store Connect
+      # refuses an app where the two differ (90208).
+      - name: Give the ONNX Runtime framework the app's minimum iOS version
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          APP="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
+          FRAMEWORK="$APP/Frameworks/onnxruntime.framework"
+          MIN=$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist")
+          xcrun vtool -show-build "$FRAMEWORK/onnxruntime"
+          xcrun vtool -show-build "$FRAMEWORK/onnxruntime" | grep -qE "(minos|version) $MIN$"
+          /usr/libexec/PlistBuddy -c "Set :MinimumOSVersion $MIN" "$FRAMEWORK/Info.plist"
+          # Changing a signed framework breaks its signature, and then the app's.
+          codesign --force --sign "Apple Distribution" "$FRAMEWORK"
+          codesign --force --sign "Apple Distribution" --preserve-metadata=identifier,entitlements,flags "$APP"
+          codesign --verify --deep --strict "$APP"
 
       - name: Export IPA
         if: steps.gate.outputs.ready == 'true'
@@ -236,8 +255,9 @@ jobs:
           name: ios-ipa
           path: ${{ runner.temp }}/export/*.ipa
 
+      # A run by hand has Apple check the build without uploading it.
       - name: Upload to TestFlight
-        if: steps.gate.outputs.ready == 'true' && github.ref_type == 'tag'
+        if: steps.gate.outputs.ready == 'true'
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -246,7 +266,7 @@ jobs:
           mkdir -p ~/.appstoreconnect/private_keys
           echo "$ASC_API_KEY_BASE64" | base64 -d > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
           IPA=$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)
-          xcrun altool --upload-app --type ios --file "$IPA" \
+          xcrun altool ${{ github.ref_type == 'tag' && '--upload-app' || '--validate-app' }} --type ios --file "$IPA" \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
 
       # Handed to the release job, which is the only one that can write.
