@@ -26,7 +26,7 @@ test('composite paints rgba over its backdrop', () => {
 
 test('every look has its block, and every game a look', () => {
   assert.deepEqual(Object.keys(themes).sort(), [...LOOKS].sort());
-  // Custom cards are of no one game, and Marvel Champions is not in the apps: both stay
+  // Custom cards are of no one game, and nobody has drawn Marvel Champions one: both stay
   // plain, with a tint.
   for (const { value } of GAMES) assert.equal(LOOKS.includes(value), !['champions', 'custom'].includes(value), value);
 });

@@ -15,7 +15,9 @@
 //                    request that started it has answered, in its own turn, and
 //                    lets the turn go while it downloads. Fire and forget: never
 //                    await it from code that holds the turn (a request, a job),
-//                    which would wait for a turn it holds itself.
+//                    which would wait for a turn it holds itself. A request that
+//                    needs what a long download brings joins it (below), and never
+//                    from inside a transaction, which can't let its turn go.
 //   join(promise)    awaits work another caller started and may still be running
 //                    — an "already in flight, share it" branch. The caller lets
 //                    its turn go while it waits: the work may need that turn to

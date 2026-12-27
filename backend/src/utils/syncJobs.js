@@ -35,13 +35,14 @@ async function syncSets(force = false) {
 // is one request too (pokemontcg.io pages, which is two), and TCGdex fetches set
 // details only for sets that do not have them yet — the new ones. Riftbound is
 // left to the weekly refresh: its set list IS its whole catalogue. So is Marvel
-// Champions', but MarvelCDB says when nothing has changed, and then sends nothing.
-async function checkSets() {
+// Champions', but MarvelCDB says when nothing has changed, and then sends nothing. A phone
+// can't be told that (embedded/index.js, askOutright), and waits for the weekly refresh.
+async function checkSets({ onPhone = false } = {}) {
   const pokemon = await require('./pokemonProvider').apiFor('English');
   await pokemon.fetchAndCacheSets(true);
   await scryfallApi.fetchAndCacheSets(true);
   await lorcastApi.fetchAndCacheSets(true);
-  await require('../marvelcdbApi').fetchAndCacheSets(true);
+  if (!onPhone) await require('../marvelcdbApi').fetchAndCacheSets(true);
 }
 
 // Every provider's price refresh, through utils/priceSweeps: its one ordered list,

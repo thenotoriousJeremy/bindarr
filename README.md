@@ -79,7 +79,7 @@ Other ways to run it (prebuilt server binary, mobile apps, building from source)
 - **Android**: [join the test on Google Play](https://play.google.com/apps/testing/com.bindarr.app), or install the APK from the [latest release](https://github.com/thenotoriousJeremy/bindarr/releases/latest).
 - **iOS**: [join the test on TestFlight](https://testflight.apple.com/join/Jeb9vU7Q).
 
-The apps leave out Riftbound and Marvel Champions, which are only in the web version. [More about the apps](docs/install.md#mobile-apps).
+[More about the apps](docs/install.md#mobile-apps).
 
 ## Documentation
 

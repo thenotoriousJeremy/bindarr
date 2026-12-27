@@ -11,17 +11,9 @@
 // registry the backend reads too (the import attribute is what lets the bare-Node
 // tests load it). Each entry carries its value and labels plus
 // what the game supports — see gameInfo below.
-import GAME_TABLE from '../../../shared/games.json' with { type: 'json' };
+import GAMES from '../../../shared/games.json' with { type: 'json' };
 
-// A game marked `nativeApp: false` is left out of the store-distributed native
-// app. Riftbound is: Riot's fan policy (Legal Jibber Jabber, section 3) does not
-// allow projects using its IP on the App Store or Google Play without a licence
-// or an approved Riot API key, and Bindarr has neither. Marvel Champions is too: what
-// Asmodee, its publisher's owner, allows a fan project does not cover apps. The web app
-// is unaffected.
-// window.Capacitor is what the native shell injects; bare Node has none.
-const isNativeShell = () => !!globalThis.Capacitor?.isNativePlatform?.();
-export const GAMES = GAME_TABLE.filter(g => g.nativeApp !== false || !isNativeShell());
+export { GAMES };
 
 const byValue = new Map(GAMES.map(g => [g.value, g]));
 
@@ -155,8 +147,8 @@ export function addOwnedGames(games) {
 // must not go off later for having no cards.
 export function setGameEnabled(game, enabled) {
   if (!ALL.includes(game)) return false;
-  // Read unfiltered: the account's choice for a game this build leaves out
-  // (Riftbound in the store app) has to survive the write.
+  // Read unfiltered: the account's choice for a game this version doesn't know (a phone
+  // app older than its server) has to survive the write.
   const hidden = new Set(readRaw(KEY));
   const shown = new Set(readRaw(SHOWN_KEY));
   const visible = enabledGames().filter(g => g !== game);

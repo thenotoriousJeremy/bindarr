@@ -56,7 +56,7 @@ SHARE WITH FRIENDS
 • On an iPhone or iPad without a server, Friends is off until you turn it on.
 
 GAMES
-Pokémon, Magic: The Gathering, Disney Lorcana, Riftbound, Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited and the Gundam Card Game.
+Pokémon, Magic: The Gathering, Disney Lorcana, Riftbound, Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited, the Gundam Card Game and Marvel Champions.
 
 YOUR DATA STAYS YOURS
 Your collection is stored on your device or on your own server. The developer runs no accounts and receives none of your data. Bindarr is open source.

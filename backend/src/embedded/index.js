@@ -92,11 +92,20 @@ const awayFromTurn = (fn) => {
   return unit && unit.background && !inTransaction() ? lock.away(unit, fn) : fn();
 };
 let already = false;
+
+// "Has this changed since?" is asked as if for the first time. Android's web view can't
+// pass on the 304 it may be answered with (WebResourceResponse refuses every 3xx status),
+// so that would look like no connection.
+const CONDITIONS = ['if-none-match', 'if-modified-since'];
+const askOutright = (config) => (config && config.headers
+  ? { ...config, headers: Object.fromEntries(Object.entries(config.headers).filter(([name]) => !CONDITIONS.includes(name.toLowerCase()))) }
+  : config);
+
 const { Axios } = require('axios');
 if (Axios && Axios.prototype && typeof Axios.prototype.request === 'function') {
   const requestOverNetwork = Axios.prototype.request;
   Axios.prototype.request = function requestOutsideTheTurn(...args) {
-    const send = () => requestOverNetwork.apply(this, args);
+    const send = () => requestOverNetwork.apply(this, args.map(askOutright));
     return already ? send() : awayFromTurn(send);
   };
 } else {
@@ -247,7 +256,7 @@ function refreshSets() {
 function dailySetCheck() {
   return background('set check', async () => {
     if (!(await due('sets_checked_at', DAY))) return;
-    await checkSets();
+    await checkSets({ onPhone: true });
     await deviceState('sets_checked_at', Date.now());
     await require('../utils/compartmentSort').loadSetsCache(db);
   });

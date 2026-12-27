@@ -616,7 +616,8 @@ it is printed. Real-model accuracy is unmeasured.
 catalogue in one answer (~4.3k cards), on first use, cached through
 `cacheNormalizedCards`. `sets-check` asks daily with `If-Modified-Since`, on installs
 that hold its cards, and an unchanged catalogue is an empty 304
-(`app_settings.marvelcdb_version`; raise `SHAPE` when normalizing changes).
+(`app_settings.marvelcdb_version`; raise `SHAPE` when normalizing changes). A phone
+without a server can't be answered so and fetches it all, weekly (MOBILE.md).
 
 MarvelCDB has a row per printed side and per letter. `realCards()` makes one card of the
 sides of one, keeps the lettered rows that are cards of their own, and leaves out strays.
@@ -635,7 +636,6 @@ Deck rules are `championsWarnings` in `shared/deckRules.mjs`: the hero, their ow
 aspects, and the heroes whose card changes those rules (`attributes.requirements`,
 `options`). A MarvelCDB list names its hero without a count and calls cards by their short
 name with the product in brackets: `LIST_NAMES` and `heroLeftOut` read those.
-`nativeApp: false` keeps the game out of the store apps, as with Riftbound.
 
 #### Two names per card, and which is which
 

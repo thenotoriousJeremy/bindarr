@@ -25,8 +25,8 @@ const KEYS = {
 const LISTS = ['hidden_games', 'shown_games'];
 
 // The stored value of one setting, or undefined when nothing was chosen. Lists
-// are passed on whole: a game this build leaves out (Riftbound in the store app)
-// must stay as it is on the account.
+// are passed on whole: a game this version doesn't know (a phone app older than its
+// server) must stay as it is on the account.
 function readStored(key) {
   const raw = localStorage.getItem(KEYS[key]);
   if (raw === null) return undefined;

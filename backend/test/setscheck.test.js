@@ -67,6 +67,17 @@ async function main() {
     assert.ok(await db.get(`SELECT 1 FROM sets WHERE id = 'mtg-fdn'`), 'Magic sets are listed');
     assert.ok(await db.get(`SELECT 1 FROM sets WHERE id = 'lorcana-7'`), 'Lorcana sets are listed');
 
+    // Marvel Champions' whole list: a server is told when nothing has changed, a phone isn't.
+    const marvelcdb = require('../src/marvelcdbApi');
+    const { fetchAndCacheSets } = marvelcdb;
+    let asked = 0;
+    marvelcdb.fetchAndCacheSets = async () => { asked++; };
+    await checkSets({ onPhone: true });
+    assert.strictEqual(asked, 0, 'a phone leaves it to the weekly refresh');
+    await checkSets();
+    assert.strictEqual(asked, 1);
+    marvelcdb.fetchAndCacheSets = fetchAndCacheSets;
+
     // --- 2. TCGplayer groups no set matches, recent and not supplemental. ----------
     await db.run(`UPDATE app_settings SET tcgcsv_data_version = 'v1' WHERE id = 1`);
     const groups = [
