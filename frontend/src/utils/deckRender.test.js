@@ -152,6 +152,12 @@ test('a game that keeps no sideboard shows one only when the deck has one', asyn
   assert.match(text(await page(imported, 'Standard')()), /Sideboard 1/);
 });
 
+test('a hand can be drawn from a deck, but not in Riftbound', async () => {
+  const shown = (game, format) => page({ id: 8, name: 'Deck', game, cards: [card('a', 'Jinx', {})] }, format)();
+  assert.match(await shown('mtg', 'Modern'), /aria-label="Draw a hand"/);
+  assert.doesNotMatch(await shown('riftbound', 'Constructed'), /Draw a hand/);
+});
+
 test('a deck that is out says since when and offers to take it back', async () => {
   const shown = text(await page({ id: 7, name: 'Away', game: 'mtg', checked_out: 1, checked_out_at: '2026-01-03T12:00:00Z', cards: [] }, 'Modern')());
   assert.match(shown, /Taken out January 3/);
