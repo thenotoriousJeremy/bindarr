@@ -24,6 +24,7 @@ release also carries fuller notes on its
 - The details of a card you don't have no longer end in a stray 0.
 - An exported CSV leaves the rarity empty for a card that has none. It said Common.
 - On Android without a server, the feed said it couldn't load somebody's posts when they had nothing new.
+- On a phone without a server, the scanner left out some of your games if you opened it right after starting the app.
 
 ## [2.1.1] - 2026-12-26
 

@@ -66,6 +66,28 @@ function publish(generation, ids, { damaged = false } = {}) {
 }
 const start = () => assets.initScanAssets({ MODELS, CATALOGS: [], release: { base: BASE, model: 'milo1', segments, fits: async () => true } });
 const names = () => [...phone.files.keys()].sort();
+const until = async (done) => { for (let i = 0; i < 100 && !done(); i++) await new Promise(ok => setTimeout(ok, 10)); };
+
+// First here: only before the first start does the app not know yet where its list is.
+test('a scan page opened while the app still starts gets the whole list', async () => {
+  const list = `${BASE}/catalogs.json`;
+  await assets.loadReleaseIndex();
+  assert.equal(assets.getSnapshot(), null, 'nothing to offer yet');
+  await start();                               // GitHub answers with an error
+  await assets.loadReleaseIndex();
+  assert.deepEqual(assets.getSnapshot().catalogs, []);
+  phone.served.set(list, new TextEncoder().encode(JSON.stringify({
+    catalogs: [{ game: 'riftbound', lang: 'English', model: 'milo1', bytes: 5, updatedAt: '2026-12-21' }],
+  })));
+  await assets.loadReleaseIndex();             // the page is opened again
+  assert.deepEqual(assets.getSnapshot().catalogs.map(c => c.game), ['riftbound']);
+
+  const later = await vite.ssrLoadModule('/src/device/scanAssets.js?another-launch');
+  await later.loadReleaseIndex();
+  await later.initScanAssets({ MODELS, CATALOGS: [], release: { base: BASE, model: 'milo1', segments, fits: async () => true } });
+  await until(() => later.getSnapshot().catalogs.length);
+  assert.deepEqual(later.getSnapshot().catalogs.map(c => c.game), ['riftbound'], 'without the page being opened again');
+});
 
 test('scan data is downloaded, checked and read back, and what was cut off is cleared away', async () => {
   phone.files.set('NOCLOUD/scan/model.onnx.part', new Uint8Array(9));   // the app was closed mid-download

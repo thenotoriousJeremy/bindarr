@@ -200,14 +200,17 @@ async function moveFromOldHome(names) {
 // What the release offers, for sizes and dates before anything is downloaded.
 // Asked for by the scan-setup screen when it opens (DeviceScanSetup), never at
 // launch: nothing goes to GitHub until the owner looks at scanning. Once is enough
-// per launch.
+// per launch. That screen can be open before the app has started and knows where the
+// release is: then initScanAssets asks.
+let indexWanted = false;
 let indexAsked = false;
 export async function loadReleaseIndex() {
+  indexWanted = !release;
   if (!release || !supported || indexAsked) return;
   indexAsked = true;
   try {
     const res = await fetch(`${release.base}/catalogs.json`, { cache: 'no-store' });
-    if (!res.ok) return;
+    if (!res.ok) throw new Error(`catalogs.json: HTTP ${res.status}`);
     const j = await readCappedJson(res, INDEX_MAX_BYTES, 'catalogs.json');
     if (j && Array.isArray(j.catalogs)) {
       index = { ...j, catalogs: j.catalogs.filter(c => c.model === release.model) };
@@ -248,6 +251,7 @@ export async function initScanAssets({ MODELS, CATALOGS, release: rel }) {
   await refresh();
   await checkFit();
   emit();
+  if (indexWanted) loadReleaseIndex();
 }
 
 // One file to DIR/name through the native downloader, checked against its size
