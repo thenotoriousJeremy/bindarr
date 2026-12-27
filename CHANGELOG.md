@@ -15,6 +15,7 @@ release also carries fuller notes on its
 ### Changed
 - **The Add button for selected cards is no longer red**, in the search and in sets. It looked like Delete.
 - **Custom cards don't show $0.00.** Nobody prices them, so they show a value once you set one.
+- **Riftbound decks have no Draw a hand.** It dealt seven cards and set six prize cards aside, and Riftbound has no prize cards.
 
 ### Fixed
 - **Home shows the sets you're working on when you've finished four or more.** The finished ones took their place.
