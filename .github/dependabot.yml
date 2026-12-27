@@ -1,5 +1,5 @@
-# Weekly dependency updates for the three npm packages (root, backend, frontend
-# are separate lockfiles, not a workspace), the workflows' actions, and the
+# Weekly dependency updates for the four npm packages (root, backend, frontend,
+# website are separate lockfiles, not a workspace), the workflows' actions, and the
 # Docker base images.
 #
 # Minor and patch bumps arrive as ONE grouped pull request per package, so a
@@ -80,6 +80,13 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: '@capacitor/status-bar'
         update-types: [version-update:semver-major]
+
+  - package-ecosystem: npm
+    directory: /website
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
 
   # The Android app and its own plugin: the Android Gradle plugin, Google services and
   # ONNX Runtime. The plugin's onnxruntimeVersion must not be older than the

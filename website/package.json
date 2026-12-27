@@ -1,0 +1,16 @@
+{
+  "name": "bindarr-website",
+  "private": true,
+  "description": "bindarr.dev",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs --serve"
+  },
+  "devDependencies": {
+    "marked": "^18.4.4"
+  }
+}

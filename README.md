@@ -12,7 +12,7 @@ Scan cards with your phone, track prices, know which binder pocket each card is 
 [![Docker image](https://img.shields.io/badge/ghcr.io-bindarr-2496ED?logo=docker&logoColor=white)](https://github.com/thenotoriousJeremy/bindarr/pkgs/container/bindarr)
 [![License: MIT](https://img.shields.io/github/license/thenotoriousJeremy/bindarr?color=blue)](LICENSE)
 
-[Live demo](https://thenotoriousjeremy.github.io/bindarr/) · [Install](docs/install.md) · [Docs](#documentation) · [Report a bug](https://github.com/thenotoriousJeremy/bindarr/issues/new)
+[bindarr.dev](https://bindarr.dev/) · [Live demo](https://bindarr.dev/demo/) · [Install](docs/install.md) · [Docs](#documentation) · [Report a bug](https://github.com/thenotoriousJeremy/bindarr/issues/new)
 
 </div>
 
@@ -20,7 +20,7 @@ Scan cards with your phone, track prices, know which binder pocket each card is 
 
 ![Bindarr, a self-hosted collection manager for trading cards. Three phones in front of a binder: a Lorcana collection's value over a year, a binder page with cards from nine games, and the camera scanning a Charizard](docs/images/hero.jpg)
 
-The [demo](https://thenotoriousjeremy.github.io/bindarr/) runs the real app on sample data. Edits aren't saved and scanning is off.
+The [demo](https://bindarr.dev/demo/) runs the real app on sample data. Edits aren't saved and scanning is off.
 
 ## Games
 

@@ -142,7 +142,7 @@ export function parseSetParam(param) {
   return game && set ? { game, set, lang: lang || 'en' } : null;
 }
 
-// The app lives under Vite's base ('/' normally, '/bindarr/' for the demo
+// The app lives under Vite's base ('/' normally, '/demo/' for the demo
 // build). These convert between the browser's pathname and the app path.
 export function stripBase(pathname, base = '/') {
   const b = base.replace(/\/+$/, '');

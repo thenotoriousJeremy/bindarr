@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} · Bindarr</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{url}}">
+<meta property="og:type" content="article">
+<meta property="og:url" content="{{url}}">
+<meta property="og:title" content="{{title}} · Bindarr">
+<meta property="og:description" content="{{description}}">
+<meta property="og:image" content="https://bindarr.dev/images/og.jpg">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/outfit-v15-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="page">
+<a class="skip" href="#content">Skip to the content</a>
+{{header}}
+<div class="docs">
+<nav aria-label="Docs"><ul>
+{{menu}}
+</ul></nav>
+<main class="doc" id="content">
+{{body}}
+</main>
+</div>
+{{footer}}
+<script src="/site.js" defer></script>
+</body>
+</html>

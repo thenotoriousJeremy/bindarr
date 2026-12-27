@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found · Bindarr</title>
+<meta name="robots" content="noindex">
+<script>
+// The demo's own addresses, like /demo/cards, have no file behind them. It opens there itself.
+if (location.pathname.startsWith('/demo/')) {
+  fetch('/demo/').then(r => (r.ok ? r.text() : Promise.reject())).then((html) => {
+    document.open();
+    document.write(html);
+    document.close();
+  }).catch(() => location.replace('/'));
+}
+</script>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="page">
+{{header}}
+<main class="doc is-alone">
+<h1>Page not found</h1>
+<p>Go to the <a href="/">home page</a> or the <a href="/docs/">docs</a>.</p>
+</main>
+{{footer}}
+</body>
+</html>
