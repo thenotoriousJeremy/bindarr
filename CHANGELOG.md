@@ -6,6 +6,11 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-26
+
+### Fixed
+- **The iPhone app is on TestFlight again.** Apple refused the 2.1.0 build. Nothing else is different from 2.1.0.
+
 ## [2.1.0] - 2026-12-26
 
 ### Added

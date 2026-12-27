@@ -577,7 +577,9 @@ async function testHowOftenAnybodyIsCalled() {
     await beta.friends.start();
     await pass(2 * MINUTE, 5000);
     net.traffic.length = 0;
-    await pass(6 * HOUR, MINUTE);
+    // In small steps: two calls due within one step go out together, and neither server
+    // hears the other first. With steps of a minute that was every second time.
+    await pass(6 * HOUR, 5000);
     const to = (name) => net.traffic.filter(request => request.to === `http://${name}.example.com`).length;
     const [calls, away] = [to('alpha') + to('beta'), to('away')];
     assert.ok(calls >= 50 && calls <= 95, `two reachable servers make one call every five minutes between them, not ${calls} in six hours`);
