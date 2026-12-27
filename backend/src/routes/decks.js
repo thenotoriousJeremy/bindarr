@@ -11,7 +11,7 @@ const { deckSummaries, previewList } = require('../utils/deckSummary');
 const scryfallApi = require('../scryfallApi');
 const { parseManaboxText, parseDecklist } = require('../utils/csvMappers');
 const { nameSpellings } = require('../../../shared/decklist.mjs');
-const { matchImport } = require('../utils/deckImport');
+const { cardsOfProduct, matchImport } = require('../utils/deckImport');
 const { parseBoard } = require('../utils/deckBoards');
 const { route } = require('../utils/route');
 
@@ -61,6 +61,7 @@ async function resolveDecklistLines(text, game, { userId = null, unmatched = [] 
       if (!byPrinting.has(key)) byPrinting.set(key, r.id);
     }
   }
+  const owned = `EXISTS (SELECT 1 FROM collection c WHERE c.user_id = ? AND c.card_id = card_cache.id AND c.list_type = 'collection')`;
   const byName = new Map();
   const spellings = (p) => nameSpellings(p.name, game).map(lower);
   const names = [...new Set(lines.flatMap(spellings).filter(Boolean))];
@@ -69,29 +70,51 @@ async function resolveDecklistLines(text, game, { userId = null, unmatched = [] 
     const rows = await db.all(
       `SELECT id, LOWER(name) AS name_key FROM card_cache
         WHERE game = ? AND LOWER(name) IN (${part.map(() => '?').join(', ')})
-        ORDER BY EXISTS (SELECT 1 FROM collection c WHERE c.user_id = ? AND c.card_id = card_cache.id AND c.list_type = 'collection') DESC, rowid`,
+        ORDER BY ${owned} DESC, rowid`,
       [game, ...part, userId]
     );
     for (const r of rows) if (!byName.has(r.name_key)) byName.set(r.name_key, r.id);
   }
-  // Riftbound: a line whose name only exists with a printing suffix ("Vex -
-  // Gloomist (Alternate Art)") is still that card. Plain printings come first.
-  const byRiftName = new Map();
-  let riftName;
-  if (game === 'riftbound' && lines.some(p => !spellings(p).some(n => byName.has(n)))) {
-    ({ riftboundName: riftName } = await loadRules());
-    const rows = await db.all(`SELECT id, name FROM card_cache WHERE game = ? ORDER BY name LIKE '%)', rowid`, [game]);
-    for (const r of rows) if (!byRiftName.has(riftName(r.name))) byRiftName.set(riftName(r.name), r.id);
+  // A line whose name only exists with more after it is still that card: "Vex -
+  // Gloomist (Alternate Art)", "Black Cat (Felicia Hardy)". Plain printings come first.
+  // In Marvel Champions what follows tells apart cards that a list calls the same, so
+  // there one the user owns does, also before another card called just that.
+  const byShortName = new Map();
+  const ownedFirst = game === 'champions';
+  const rules = await loadRules();
+  const shortName = rules.LIST_NAMES[game];
+  const ofProduct = await cardsOfProduct(game);
+  if (shortName) {
+    const rows = await db.all(`SELECT id, name, ${owned} AS owned FROM card_cache WHERE game = ? ORDER BY ${ownedFirst ? 'owned DESC, ' : ''}name LIKE '%)', rowid`, [userId, game]);
+    for (const r of rows) {
+      const short = shortName(r.name);
+      if (!byShortName.has(short)) byShortName.set(short, r);
+    }
   }
+  const cardOf = (p) => {
+    const exact = spellings(p).map(n => byName.get(n)).find(Boolean);
+    if (!shortName) return exact;
+    const loose = byShortName.get(shortName(p.name));
+    const mine = ownedFirst && loose?.owned && !p.name.endsWith(')');
+    return ofProduct(p)?.[0].id || (mine ? loose.id : exact || loose?.id);
+  };
   const out = [];
   for (const p of lines) {
     const printing = p.set_code && p.collector_number
       ? byPrinting.get(JSON.stringify([lower(p.set_code), String(p.collector_number)]))
       : null;
-    const cardId = printing || spellings(p).map(n => byName.get(n)).find(Boolean)
-      || (riftName && byRiftName.get(riftName(p.name)));
+    const cardId = printing || cardOf(p);
     if (cardId) out.push({ cardId, quantity: p.quantity, board: p.board, commander: p.commander });
     else unmatched.push({ name: p.name, quantity: p.quantity });
+  }
+  if (game === 'champions') {
+    const cards = await db.all(
+      `SELECT id, supertype, types, attributes FROM card_cache WHERE game = ? AND (supertype = 'Hero' OR id IN (SELECT value FROM json_each(?)))`,
+      [game, JSON.stringify(out.map(e => e.cardId))]
+    );
+    const listed = new Set(out.map(e => e.cardId));
+    const heroes = rules.heroLeftOut(cards.filter(c => listed.has(c.id)), cards);
+    out.unshift(...heroes.map(c => ({ cardId: c.id, quantity: 1, board: 'main', commander: false })));
   }
   return out;
 }
@@ -266,6 +289,7 @@ router.get('/:id', route("Couldn't load the deck", async (req, res) => {
       cc.color_identity,
       cc.oracle_id,
       cc.oracle_text,
+      cc.attributes,
       cc.game,
       cc.orientation
     FROM deck_cards dc

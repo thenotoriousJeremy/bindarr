@@ -57,6 +57,14 @@ const IMOEN = mtg('Imoen, Mystic Trickster', 'Legendary Creature — Human Wizar
 const DONNA = mtg('Donna Noble', 'Legendary Creature — Human', { identity: ['Red'], text: 'Whenever Donna Noble or a creature you control is dealt damage, Donna Noble deals that much damage to target opponent.\nDoctor\'s companion (You can have two commanders if the other is the Doctor.)' });
 const TENTH_DOCTOR = mtg('The Tenth Doctor', 'Legendary Creature — Time Lord Doctor', { identity: ['Red', 'Green', 'Blue'], text: 'Allons-y! — Whenever you expend 4, ...' });
 const GOBLIN = mtg('Goblin Guide', 'Creature — Goblin Scout', { identity: ['Red'], text: 'Haste' });
+// Marvel Champions cards, with the facts MarvelCDB gives of them.
+const ch = (name, type, aspect, facts = {}, traits = []) => ({
+  id: `champions-${name}`, oracle_id: `champions-${name}`, name, game: 'champions', supertype: type, subtypes: traits, types: [aspect], attributes: JSON.stringify(facts),
+});
+const SPIDER = { set_code: 'spider_man', set_type: 'hero', deck_limit: 13 };
+const SPIDEY = ch('Spider-Man (Peter Parker)', 'Hero', 'Hero', { ...SPIDER, own_cards: 15 });
+// `n` cards of an aspect, up to three of each.
+const chCards = (aspect, n, name = 'Card') => Array.from({ length: Math.ceil(n / 3) }, (_, i) => inDeck(ch(`${aspect} ${name} ${i}`, 'Support', aspect), Math.min(3, n - 3 * i)));
 const TEFERI = mtg('Teferi, Master of Time', 'Legendary Planeswalker — Teferi', { identity: ['Blue'], text: 'You may activate loyalty abilities of Teferi on any player\'s turn any time you could cast an instant.' });
 const GRIST = mtg('Grist, the Hunger Tide', 'Legendary Planeswalker — Grist', { identity: ['Black', 'Green'], text: 'As long as Grist isn\'t on the battlefield, it\'s a 1/1 Insect creature in addition to its other types.\nGrist, the Hunger Tide can be your commander.' });
 
@@ -73,6 +81,7 @@ async function testRuleTable() {
   const commanderRules = R.rulesFor('mtg', 'Commander / EDH');
   const modern = R.rulesFor('mtg', 'Modern');
   const warn = (format, cards) => R.deckWarnings({ game: 'mtg', format, cards });
+  const champions = (cards) => R.deckWarnings({ game: 'champions', format: 'Standard', cards });
 
   const GOBLIN_TOKEN = mtg('Goblin', 'Token Creature — Goblin', { identity: ['Red'] });
   const EMBLEM = mtg('Elspeth, Knight-Errant Emblem', 'Emblem — Elspeth');
@@ -375,6 +384,63 @@ async function testRuleTable() {
       const w = R.deckWarnings({ game: 'riftbound', format: 'Constructed', cards: [...base, side(unit, 2)] });
       assert.deepStrictEqual(w.filter(x => x.code === 'rb_tooManyCopies'), [{ code: 'rb_tooManyCopies', name: 'Jinx - Rebel', count: 4, max: 3 }]);
       assert.strictEqual(w.find(x => x.code === 'rb_mainDeckSize').count, 2, 'the Main Deck is the main deck\'s cards');
+    }],
+
+    // --- Marvel Champions: `attributes` as backend/src/marvelcdbApi.js keeps them ---
+    ['Marvel Champions: a hero, their own cards, one aspect and basic cards', () => {
+      const own = [inDeck(SPIDEY), inDeck(ch('Web-Shooter', 'Upgrade', 'Hero', { ...SPIDER, deck_limit: 2 }), 2), inDeck(ch('Swinging Web Kick', 'Event', 'Hero', SPIDER), 13)];
+      const deck = [...own, ...chCards('Justice', 15), ...chCards('Basic', 10)];
+      assert.deepStrictEqual(champions(deck), [], 'the hero card is not one of the 40');
+      assert.deepStrictEqual(champions([...deck, inDeck(ch('Suit', 'Upgrade', 'Hero', { ...SPIDER, permanent: true })), inDeck(ch('Medal', 'Upgrade', 'Campaign'))]), [],
+        'nor is what starts in play, or what a campaign gives');
+      assert.deepStrictEqual(champions(deck.slice(0, -1)), [{ code: 'size_min', min: 40, actual: 39 }]);
+      assert.deepStrictEqual(champions([...deck, ...chCards('Basic', 11, 'More')]), [{ code: 'size_max', max: 50, actual: 51 }]);
+      assert.deepStrictEqual(champions([...own.slice(0, 2), ...chCards('Justice', 38)]), [{ code: 'ch_ownCards', hero: 'Spider-Man', count: 2, all: 15 }]);
+      assert.deepStrictEqual(champions([...deck, inDeck(ch('Shuri', 'Ally', 'Hero', { set_code: 'black_panther', set_type: 'hero' }))]),
+        [{ code: 'ch_otherHero', hero: 'Spider-Man', names: ['Shuri'] }]);
+      assert.deepStrictEqual(champions([...deck, inDeck(ch('Rhino (I)', 'Villain', 'Encounter'))]), [{ code: 'ch_encounter', names: ['Rhino (I)'] }]);
+      assert.deepStrictEqual(champions([...deck, inDeck(ch('Tackle', 'Event', 'Aggression'))]),
+        [{ code: 'ch_aspects', hero: 'Spider-Man', count: 1, aspects: ['Justice', 'Aggression'] }]);
+      assert.deepStrictEqual(champions(deck.slice(1)), [{ code: 'ch_heroes', count: 0 }], 'without a hero nothing more is said');
+      assert.deepStrictEqual(champions([...deck, inDeck(ch('Hulk (Bruce Banner)', 'Hero', 'Hero', { set_code: 'hulk', set_type: 'hero' }))]), [{ code: 'ch_heroes', count: 2 }]);
+      assert.deepStrictEqual(champions([...deck, inDeck({ ...SPIDEY, id: 'b', oracle_id: 'b', name: 'Spider-Man (Armored)' })]), [], 'one hero may have several cards');
+    }],
+    ['Marvel Champions: a card says itself how many a deck may hold', () => {
+      const rules = R.rulesFor('champions', 'Standard');
+      const fury = ch('Nick Fury', 'Ally', 'Basic', { deck_limit: 1 });
+      assert.deepStrictEqual([SPIDEY, fury, ch('Energy', 'Resource', 'Basic', { deck_limit: 1 }), ch('Tackle', 'Event', 'Aggression', { deck_limit: 3 }), ch('?', 'Event', 'Basic', {})]
+        .map(c => R.copyLimit(c, rules)), [1, 1, 1, 3, 3]);
+      const again = { ...fury, id: 'champions-nick-2' };
+      assert.strictEqual(R.copyKey(again, 'champions'), R.copyKey(fury, 'champions'), 'a card printed again is the same card');
+      assert.ok(R.sameCard(fury, again, 'champions', true));
+      assert.deepStrictEqual([R.defaultAnyPrinting('champions'), R.defaultTargetSize('champions', 'Standard')], [true, 41]);
+    }],
+    ['Marvel Champions: heroes with a rule of their own', () => {
+      const hero = (name, facts) => [inDeck(ch(name, 'Hero', 'Hero', { set_code: name, set_type: 'hero', own_cards: 15, ...facts })),
+        inDeck(ch(`${name} card`, 'Event', 'Hero', { set_code: name, set_type: 'hero', deck_limit: 15 }), 15)];
+      const event = (aspect, n, trait = 'Attack') => inDeck(ch(`${aspect} ${trait}`, 'Event', aspect, { deck_limit: 9 }, [trait]), n);
+      const gamora = hero('Gamora', { options: [{ limit: 6, trait: ['attack', 'thwart'], type: ['event'] }] });
+      assert.deepStrictEqual(champions([...gamora, ...chCards('Justice', 19), event('Aggression', 6)]), []);
+      assert.deepStrictEqual(champions([...gamora, ...chCards('Justice', 18), event('Aggression', 7)]), [{ code: 'ch_extraCards', hero: 'Gamora', count: 7, max: 6 }]);
+      assert.deepStrictEqual(champions([...gamora, ...chCards('Justice', 19), event('Aggression', 6, 'Defense')]).map(w => w.code), ['ch_aspects']);
+      const woman = hero('Spider-Woman', { requirements: [{ aspects: 2 }] });
+      assert.deepStrictEqual(champions([...woman, ...chCards('Justice', 12), ...chCards('Aggression', 12), ...chCards('Basic', 1)]), []);
+      assert.deepStrictEqual(champions([...woman, ...chCards('Justice', 13), ...chCards('Aggression', 12)]),
+        [{ code: 'ch_equalAspects', hero: 'Spider-Woman', count: 2, aspects: ['Justice ×13', 'Aggression ×12'] }]);
+      const hill = hero('Maria Hill', { options: [{ name_limit: 3, trait: ['S.H.I.E.L.D.'], type: ['support'], use_deck_limit: true }] });
+      const support = (n) => Array.from({ length: n }, (_, i) => inDeck(ch(`Base ${i}`, 'Support', 'Aggression', {}, ['S.H.I.E.L.D.']), 3));
+      assert.deepStrictEqual(champions([...hill, ...chCards('Justice', 16), ...support(3)]), []);
+      assert.deepStrictEqual(champions([...hill, ...chCards('Justice', 13), ...support(4)]), [{ code: 'ch_extraNames', hero: 'Maria Hill', count: 4, max: 3 }]);
+      const warlock = hero('Adam Warlock', { requirements: [{ aspects: 4, limit: 1 }] });
+      const six = (aspect, extra = 0) => Array.from({ length: 6 - extra }, (_, i) => inDeck(ch(`${aspect} ${i}`, 'Event', aspect), i < extra ? 2 : 1));
+      const rest = [...six('Aggression'), ...six('Leadership'), ...six('Protection'), ...chCards('Basic', 1)];
+      assert.deepStrictEqual(champions([...warlock, ...six('Justice'), ...rest]), []);
+      assert.deepStrictEqual(champions([...warlock, ...six('Justice', 1), ...rest]), [{ code: 'copy_limit', name: 'Justice 0', count: 2, limit: 1 }]);
+    }],
+    ['a list may call a card by less than its whole name', () => {
+      assert.strictEqual(R.LIST_NAMES.champions('Black Cat (Felicia Hardy)'), R.LIST_NAMES.champions('Black Cat (Core Set)'));
+      assert.strictEqual(R.LIST_NAMES.champions('Rhino (I)'), 'rhino');
+      assert.strictEqual(R.LIST_NAMES.riftbound('Vex - Gloomist (Alternate Art)'), R.LIST_NAMES.riftbound('Vex, Gloomist'));
     }],
   ];
 

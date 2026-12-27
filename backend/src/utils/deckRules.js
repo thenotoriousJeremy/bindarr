@@ -15,7 +15,7 @@ function loadRules() {
 }
 
 // The card_cache columns the shared rules read.
-const RULE_COLUMNS = 'id, name, supertype, subtypes, types, game, oracle_id, oracle_text';
+const RULE_COLUMNS = 'id, name, supertype, subtypes, types, game, oracle_id, oracle_text, attributes';
 
 // Validate setting a deck's copy count of `cardId` in `board` ('main' or 'side') to
 // `newQty`. Returns { ok: true } or { ok: false, error }. Enforces:

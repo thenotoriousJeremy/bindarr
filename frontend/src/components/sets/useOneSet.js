@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { displayName, langName } from '../../utils/languages';
-import { printingLabel } from '../../utils/cardOptions';
+import { hasFinishes, printingLabel } from '../../utils/cardOptions';
 import { addsFor, adjustOwned, bulkAddBatches } from '../../utils/setCompletion';
 import { apiErrorText } from '../../utils/apiError';
 import { fetchJson, isAbortError, LatestRequest, sendJson } from '../../utils/request';
@@ -92,7 +92,7 @@ export function useOneSet({ game, set, lang, active, trigger, onUpdate, showToas
         try {
           const { data: body } = await sendJson('/api/set-completion/remove', 'POST', { card_id: card.id, printing });
           showToast(
-            t('addFlow.removedOne', { name: displayName(card), finish: printingLabel(t, body.printing, card.game) }),
+            hasFinishes(card.game) ? t('addFlow.removedOne', { name: displayName(card), finish: printingLabel(t, body.printing, card.game) }) : t('lists.removed', { name: displayName(card) }),
             undoToast(body.trash_batch ? { kind: 'trash', batch: body.trash_batch } : null, { showToast, t, onDone: reread }),
           );
         } catch (err) {

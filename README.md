@@ -24,17 +24,18 @@ The [demo](https://thenotoriousjeremy.github.io/bindarr/) runs the real app on s
 
 ## Games
 
-Pokémon, Magic: The Gathering, Disney Lorcana, Riftbound, Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited and the Gundam Card Game.
+Pokémon, Magic: The Gathering, Disney Lorcana, Riftbound, Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited, the Gundam Card Game and Marvel Champions.
 
 For anything else (a discontinued game, promos or an old set no database has), turn on [**Custom cards**](docs/using-bindarr.md#custom-cards) and add the cards yourself.
 
 ## Features
 
-- **Camera scanning**: identifies a card from a photo of its artwork, for every game.
+- **Camera scanning**: identifies a card from a photo of its artwork, for every game but Marvel Champions.
 - **Storage**: binders by page and pocket, boxes by row and divider. Drag cards into place, or print your own artwork as pocket inserts.
 - **Prices and value**: market prices, value trends, set completion, graded slab values, and alerts through Discord, ntfy, Apprise or a webhook.
 - **Decks**: build from what you own, check the format's rules, and find every card when you take the deck out.
 - **Lists**: a wishlist and any number of lists, with your max price, the current price and what the rest would cost.
+- **Whole packs**: in a game without boosters, such as Marvel Champions, tick the packs you have and all their cards go in.
 - **Sealed product**: track boxes and packs one by one, and link the cards you pull to them.
 - **Trades and gifts** between accounts on the same server.
 - **A feed of your friends' cards**: see the cards your friends add, browse their collections and offer trades, on your server or theirs, with no service in between.
@@ -78,7 +79,7 @@ Other ways to run it (prebuilt server binary, mobile apps, building from source)
 - **Android**: [join the test on Google Play](https://play.google.com/apps/testing/com.bindarr.app), or install the APK from the [latest release](https://github.com/thenotoriousJeremy/bindarr/releases/latest).
 - **iOS**: [join the test on TestFlight](https://testflight.apple.com/join/Jeb9vU7Q).
 
-The apps leave out Riftbound, which is only in the web version. [More about the apps](docs/install.md#mobile-apps).
+The apps leave out Riftbound and Marvel Champions, which are only in the web version. [More about the apps](docs/install.md#mobile-apps).
 
 ## Documentation
 

@@ -13,12 +13,14 @@ export const PRINTINGS = ['Normal', 'Holofoil', 'Reverse Holofoil', '1st Edition
 
 // A game's finishes, as stored values. A two-finish game files its foil under
 // 'Holofoil' (the column its foil price lives in) and labels it "Foil"; Yu-Gi-Oh!
-// prints by edition; Magic adds the etched foil, which Scryfall prices on its own.
+// prints by edition; Magic adds the etched foil, which Scryfall prices on its own; and
+// Marvel Champions has no foils at all.
 export const PRINTING_KINDS = {
   pokemon: ['Normal', 'Holofoil', 'Reverse Holofoil', '1st Edition', 'Promo'],
   foil: ['Normal', 'Holofoil'],
   'foil-etched': ['Normal', 'Holofoil', 'Etched'],
   edition: ['Normal', '1st Edition'],
+  plain: ['Normal'],
 };
 
 // The stored finishes a game offers, by its registry entry (or kind name). An

@@ -108,9 +108,10 @@
   cursor: pointer;
 }
 
+/* The bar's own colors the other way round, which stand out in every look. */
 .pick-bar > button.is-solid {
-  background: var(--accent-red);
-  color: var(--text-on-accent);
+  background: var(--bg-primary);
+  color: var(--text-primary);
 }
 
 .pick-bar > button:disabled {

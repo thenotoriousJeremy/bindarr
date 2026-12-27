@@ -37,7 +37,9 @@ const CARD_COLUMNS = `id, name, printed_name, number, supertype, rarity, image_u
   price_trend, price_normal, price_holofoil, price_reverse_holofoil, price_1st_edition, price_currency,
   price_source, tcgplayer_product_id,
   -- What the page's filters and its search syntax read, as on the Cards page.
-  types, subtypes, cmc, color_identity, type_line, oracle_text, mana_cost, power, toughness, loyalty, keywords`;
+  types, subtypes, cmc, color_identity, type_line, oracle_text, mana_cost, power, toughness, loyalty, keywords,
+  -- How it lies, and what its panel says of one nobody owns.
+  orientation, artist, card_text, attributes`;
 
 async function cardRows(ids) {
   const rows = [];

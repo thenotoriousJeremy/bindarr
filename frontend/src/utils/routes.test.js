@@ -76,6 +76,9 @@ test('a run of numbers is typed against a set, addressed as on the Sets page', (
   const deck = routePath('precons', 'DandânDeck_SLD');
   assert.deepEqual(parseRoute(deck), { tab: 'precons', param: 'DandânDeck_SLD' });
   assert.equal(parseRoute('/precons/a%2Fb'), null);
+  assert.deepEqual(parseRoute('/packs'), { tab: 'packs', param: null });
+  assert.deepEqual(parseRoute(routePath('packs', 'add')), { tab: 'packs', param: 'add' }, 'a phone\'s second step');
+  assert.equal(parseRoute('/packs/core'), null);
 });
 
 test('a search keeps its line in the query string', () => {

@@ -2,6 +2,7 @@
 // by, kept apart from the screen so the sort can be tested. A row is a grid tile
 // (one copy, or a stack with `stack` totals from stackCollectionRows).
 
+import { hasFinishes } from './cardOptions.js';
 import { langLabel } from './languages.js';
 
 const CONDITION_RANK = { 'Near Mint': 0, 'Lightly Played': 1, 'Moderately Played': 2, 'Heavily Played': 3, 'Damaged': 4 };
@@ -48,6 +49,10 @@ export const COLUMNS = {
 };
 export const COLUMN_KEYS = Object.keys(COLUMNS);
 export const DEFAULT_COLUMNS = ['card', 'set', 'number', 'finish', 'condition', 'container', 'qty', 'paid', 'value', 'gain'];
+
+// The columns `game` has nothing for: a finish where its cards have no other, and worth
+// where nobody prices them (`priced`, utils/games.js showsWorth).
+export const emptyColumns = (game, priced) => [...(game && !hasFinishes(game) ? ['finish'] : []), ...(priced ? [] : ['value', 'gain'])];
 
 // The columns a saved list names: known ones only, the card always there, in the order above.
 export function readColumns(list) {

@@ -12,12 +12,12 @@ import { SORT_KEYS, copiesIn, describeCopies, filterCopies, filtersOn, inScope, 
 import { cardKeys, focusCard } from '../../utils/cardKeys';
 import { spareCopyIds, stackCollectionRows } from '../../utils/stackTiles';
 import { chipsOf, listFilters } from '../../utils/cardFilters';
-import { readColumns, sortRows } from '../../utils/collectionTable';
+import { emptyColumns, readColumns, sortRows } from '../../utils/collectionTable';
 import { compileCollectionFilter } from '../../utils/scryfallSyntax';
 import { placeOfCopy, placeText, stackPlaceNote } from '../../utils/finder';
 import { getCardDisplayName, hasJapaneseText, translateJapaneseName } from '../../utils/langHelper';
 import { useNameDictionaries } from '../../utils/useNameDictionaries';
-import { playsetFor } from '../../utils/games';
+import { playsetFor, showsWorth } from '../../utils/games';
 import { priceText } from '../../utils/formatPrice';
 import { formatCount } from '../../utils/translate';
 import { totalPrices } from '../../utils/convertPrice';
@@ -81,6 +81,8 @@ export default function CopyList({
     [rows, currency, fx]
   );
   const worth = total.total != null ? priceText(total.total, total.currency) : total.subtotals.map(x => priceText(x.amount, x.currency)).join(' + ');
+  const priced = showsWorth(game, total.total ?? 1);
+  const without = useMemo(() => emptyColumns(game, priced), [game, priced]);
   const converted = total.converted
     ? `${t('fx.convertedTotal', { currency: total.currency, date: total.date })} · ${t('fx.subtotals', { list: total.subtotals.map(x => priceText(x.amount, x.currency)).join(' · ') })}`
     : undefined;
@@ -277,9 +279,9 @@ export default function CopyList({
   // eslint-disable-next-line react-hooks/exhaustive-deps -- chosenOf reads selectedIds, listed
   ), [selectedIds, selectMode, filing, activate, step, pressHandlers, openId, t]);
   const renderRow = useCallback((item) => (
-    <CollectionRow key={item.entry_id} item={item} open={item.entry_id === openId} selectedCount={chosenOf(item)} place={placeOf(item)} selectMode={selectMode} onActivate={activate} onQuantity={setCount} pressHandlers={pressHandlers} t={t} />
+    <CollectionRow key={item.entry_id} item={item} open={item.entry_id === openId} selectedCount={chosenOf(item)} place={placeOf(item)} priced={priced} selectMode={selectMode} onActivate={activate} onQuantity={setCount} pressHandlers={pressHandlers} t={t} />
   // eslint-disable-next-line react-hooks/exhaustive-deps -- chosenOf reads selectedIds, listed
-  ), [selectedIds, selectMode, activate, setCount, placeOf, pressHandlers, openId, t]);
+  ), [selectedIds, selectMode, activate, setCount, placeOf, priced, pressHandlers, openId, t]);
 
   // A heading pressed: up, then down, then back to the order above.
   const sortTable = (key) => set({ tableSort: view.tableSort?.key !== key ? { key, dir: 'asc' } : view.tableSort.dir === 'asc' ? { key, dir: 'desc' } : null });
@@ -324,8 +326,8 @@ export default function CopyList({
   const about = !loading && here.length > 0 && (
     <span title={converted}>
       {on > 0
-        ? t('cards.someOf', { count: copiesIn(here), some: formatCount(count), price: worth })
-        : t('cards.count', { count, price: worth })}
+        ? priced ? t('cards.someOf', { count: copiesIn(here), some: formatCount(count), price: worth }) : t('pick.of', { count: formatCount(count), total: formatCount(copiesIn(here)) })
+        : priced ? t('cards.count', { count, price: worth }) : t('cards.nCards', { count })}
       {refreshing && !whole ? ` · ${t('collection.loadingMore')}` : ''}
     </span>
   );
@@ -373,7 +375,7 @@ export default function CopyList({
         <VirtualGrid ref={gridRef} items={tiles} renderItem={renderTile} className="card-grid" />
       ) : view.viewMode === 'table' ? (
         <CollectionTable
-          gridRef={gridRef} rows={tiles} places={places} placeOf={placeOf} openId={openId} columns={view.columns} onColumns={(next) => set({ columns: readColumns(next) })} sort={view.tableSort} onSort={sortTable}
+          gridRef={gridRef} rows={tiles} places={places} placeOf={placeOf} openId={openId} columns={view.columns} without={without} onColumns={(next) => set({ columns: readColumns(next) })} sort={view.tableSort} onSort={sortTable}
           selectMode={selectMode} selectedIds={selectedIds} onActivate={activate} onPick={pick}
           onPickAll={(all) => { if (!all) { exitSelectMode(); return; } if (!selectMode) { setFiltering(false); setOpened(null); setSelectMode(true); } pickToo(rows); }}
           onEdit={editRow} onMove={moveRow} onQuantity={setRowQuantity} onExport={() => exportCopies(rows.map(item => item.entry_id), { showToast, t })}
@@ -387,11 +389,11 @@ export default function CopyList({
                 <th scope="col">{t('find.col.name')}</th>
                 <th scope="col" className="copy-wide">{t('panel.details')}</th>
                 <th scope="col" className="copy-wide">{t('nav.storage')}</th>
-                <th scope="col" className="cards-num">{t('find.price')}</th>
+                {priced && <th scope="col" className="cards-num">{t('find.price')}</th>}
                 <th scope="col" className="cards-num">{t('importer.col.copies')}</th>
               </tr>
             </thead>
-            <VirtualGrid ref={gridRef} items={tiles} renderItem={renderRow} as="tbody" spacer="rows" spacerColSpan={phone ? 3 : 5} />
+            <VirtualGrid ref={gridRef} items={tiles} renderItem={renderRow} as="tbody" spacer="rows" spacerColSpan={(phone ? 2 : 4) + (priced ? 1 : 0)} />
           </table>
         </div>
       )}

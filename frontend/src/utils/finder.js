@@ -159,7 +159,7 @@ export function nextRow(rows, id, step) {
 // ---------------------------------------------------------------- in words
 
 // What a game calls a card's kind, where that is not its type.
-const KIND = { mtg: 'color', lorcana: 'ink', onepiece: 'color', digimon: 'color', gundam: 'color' };
+const KIND = { mtg: 'color', lorcana: 'ink', onepiece: 'color', digimon: 'color', gundam: 'color', champions: 'aspect' };
 
 // A chip as { name, value }: "set 151", "over $20". `symbol` is the currency's.
 export function chipText(t, chip, game, symbol = '$') {

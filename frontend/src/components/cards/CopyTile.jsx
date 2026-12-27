@@ -6,6 +6,7 @@ import { PickBox } from '../SelectionBar';
 import { getCardDisplayName } from '../../utils/langHelper';
 import { COPY_FLAGS, conditionLabel, conditionShort, printingLabel, printingShort } from '../../utils/cardOptions';
 import { getFoilOverlayClass } from '../../utils/cardPrinting';
+import { showsWorth } from '../../utils/games';
 import { getCardRarityBorder } from '../../utils/cardRarity';
 import { formatCount } from '../../utils/translate';
 import { onActivateKey } from '../../utils/a11y';
@@ -37,6 +38,7 @@ export const CollectionTile = memo(function CollectionTile({ item, open, selecte
   const picked = selectedCount > 0;
   const label = labelOf(t, item, filing);
   const slab = item.grader && item.grader !== 'Raw';
+  const price = stack?.mixedPrinting ? stack.dominantPrice : item.price_trend;
   const about = [
     item.number && `#${item.number}`,
     stack?.mixedPrinting ? counted(stack.printings, p => printingShort(t, p, item.game)) : printing !== 'Normal' && printingShort(t, printing, item.game),
@@ -69,7 +71,7 @@ export const CollectionTile = memo(function CollectionTile({ item, open, selecte
       <span className="copy-tile-set">{item.set_name}</span>
       <span className="find-tile-line">
         <span title={about}>{(stack ? stack.favorite : Number(item.favorite)) ? <Star size={13} fill="currentColor" role="img" aria-label={t('panel.favorite')} /> : null}{about}</span>
-        <b><Price value={stack?.mixedPrinting ? stack.dominantPrice : item.price_trend} currency={item.price_currency} /></b>
+        {showsWorth(item.game, price) && <b><Price value={price} currency={item.price_currency} /></b>}
       </span>
     </div>
   );
@@ -78,7 +80,7 @@ export const CollectionTile = memo(function CollectionTile({ item, open, selecte
 // One line of the list: the card, what kind of copy it is, where it is, what each is worth
 // and how many there are, with −/+ to have one fewer or one more. A slab is one copy, so it
 // has neither. `place` says where it is, in two lines: the container, and where in it. On a phone the kind and the place are under the name (cards.css).
-export const CollectionRow = memo(function CollectionRow({ item, open: isOpen, place, selectedCount, selectMode, onActivate, onQuantity, pressHandlers, t }) {
+export const CollectionRow = memo(function CollectionRow({ item, open: isOpen, place, priced, selectedCount, selectMode, onActivate, onQuantity, pressHandlers, t }) {
   const foilClass = getFoilOverlayClass(item.printing);
   const name = getCardDisplayName(item.name, item.language, item.printed_name);
   const total = item.member_ids ? item.member_ids.length : 1;
@@ -108,14 +110,14 @@ export const CollectionRow = memo(function CollectionRow({ item, open: isOpen, p
           <div>
             <b role="button" tabIndex={0} data-open="" {...open}>{name}</b>
             <span>{item.set_name} · #{item.number}</span>
-            <span className="copy-more">{finishes}, {kind}</span>
+            <span className="copy-more">{[finishes, kind].filter(Boolean).join(', ')}</span>
             <span className="copy-more">{where}</span>
           </div>
         </div>
       </td>
-      <td className="copy-wide">{finishes}<span>{kind}</span></td>
+      <td className="copy-wide">{finishes || kind}{finishes && <span>{kind}</span>}</td>
       <td className="copy-wide" title={where}>{box}{inside && <span>{inside}</span>}</td>
-      <td className="cards-num"><Price value={item.price_trend} currency={item.price_currency} /></td>
+      {priced && <td className="cards-num">{showsWorth(item.game, item.price_trend) && <Price value={item.price_trend} currency={item.price_currency} />}</td>}
       <td className="cards-num">
         {slab || selectMode ? <span className="count-only">×{item.quantity}</span> : (
           <span className="count-stepper">

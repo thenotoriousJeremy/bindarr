@@ -5,11 +5,11 @@ import Modal from '../Modal';
 import WhichCopies from './WhichCopies';
 import { apiErrorText, failureText } from '../../utils/apiError';
 import { localInputValue } from '../../utils/addedAt';
-import { CONDITIONS, COPY_FLAGS, GRADERS, GRADES, conditionLabel, getLanguageNamesForGame, getPrintings, printingLabel } from '../../utils/cardOptions';
+import { CONDITIONS, COPY_FLAGS, GRADERS, GRADES, conditionLabel, getLanguageNamesForGame, getPrintings, hasFinishes, printingLabel } from '../../utils/cardOptions';
 import { KEEP, changesOf, formOf, pickCopies, reachOf } from '../../utils/copyForm';
 import { placeOfCopy, placeText } from '../../utils/finder';
 import { currencySymbol, formatPrice } from '../../utils/formatPrice';
-import { gameOfCard, takesGame } from '../../utils/games';
+import { gameOfCard, hasBoosters, showsWorth, takesGame } from '../../utils/games';
 import { langLabel } from '../../utils/languages';
 import { fetchJson, sendJson } from '../../utils/request';
 import { marketPrice } from '../../utils/resolveCardPrice';
@@ -108,10 +108,11 @@ export default function CopyForm({ rows, pool, how = 'one', start = {}, copies, 
     </label>
   );
 
+  const market = marketPrice(card, now.printing || card.printing);
   const what = [
     printingLabel(t, card.printing, game),
     placeText(t, placeOfCopy(card)),
-  ].join(' · ');
+  ].filter(Boolean).join(' · ');
   return (
     <Modal onClose={onClose} labelledBy="copy-form" dirty={Object.keys(changes).length > 0} overlayClassName="modal-overlay modal-overlay--sheet" className="add-card-dialog copy-form">
       <div className="add-sheet-head">
@@ -123,7 +124,7 @@ export default function CopyForm({ rows, pool, how = 'one', start = {}, copies, 
         <WhichCopies label={t('panel.change', { count: all.length })} pool={pool.length} all={all.length} value={which} onChange={setWhich} />
         {form.mixed.size > 0 && <p className="add-hint">{t('stack.mixedHint')}</p>}
 
-        <fieldset className="copy-graded">
+        {(graded || hasBoosters(game)) && <fieldset className="copy-graded">
           <label className="scan-switch">
             <span>{t('panel.graded')}</span>
             <span className="switch-control">
@@ -147,11 +148,11 @@ export default function CopyForm({ rows, pool, how = 'one', start = {}, copies, 
               )}
             </div>
           )}
-        </fieldset>
+        </fieldset>}
 
         <div className="copy-fields">
           {!graded && pick('condition', t('card.condition'), CONDITIONS.map(c => [c, conditionLabel(t, c)]))}
-          {pick('printing', t('panel.finish'), getPrintings(game).map(p => [p.value, printingLabel(t, p.value, game)]))}
+          {hasFinishes(game) && pick('printing', t('panel.finish'), getPrintings(game).map(p => [p.value, printingLabel(t, p.value, game)]))}
           {pick('language', t('card.language'), getLanguageNamesForGame(game).map(l => [l, langLabel(l)]))}
           {pick('location_id', t('nav.storage'), [
             ...(form.mixed.has('location_id') ? [[KEEP, t('stack.keepContainers')]] : []),
@@ -163,7 +164,7 @@ export default function CopyForm({ rows, pool, how = 'one', start = {}, copies, 
             <input type="datetime-local" className="input-control" value={now.added_at} max={localInputValue(new Date())} onChange={put('added_at')} />
           </label>
           {money('purchase_price', t('panel.paid'), '')}
-          {money('market_value', t('panel.worth'), formatPrice(marketPrice(card, now.printing || card.printing)))}
+          {money('market_value', t('panel.worth'), showsWorth(game, market) ? formatPrice(market) : '')}
         </div>
         {fetchKind && (
           <button type="button" className="finder-link" onClick={fetchValue} disabled={fetching}>

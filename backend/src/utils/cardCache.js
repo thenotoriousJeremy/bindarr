@@ -121,6 +121,8 @@ const NAME_CLAUSE = `name = CASE
 // at least as much as a brief does.
 //
 // `opts.keepPrices`: the provider carries no prices; see PRICE_COLUMNS above.
+//
+// `opts.noRarity`: the game has no rarities, so a card without one is not a Common.
 async function cacheNormalizedCards(cards, game, opts = {}) {
   const stamp = opts.incomplete ? `'1970-01-01 00:00:00'` : 'CURRENT_TIMESTAMP';
   const setClause = opts.keepPrices ? KEEP_PRICES_SET_CLAUSE : SET_CLAUSE;
@@ -136,7 +138,7 @@ async function cacheNormalizedCards(cards, game, opts = {}) {
       params.push(
         c.id, c.name || '', c.supertype || '',
         JSON.stringify(c.subtypes || []), JSON.stringify(c.types || []),
-        c.rarity || (game === 'pokemon' && c.supertype ? null : 'Common'), c.set_id || '', c.set_name || '', c.number || '',
+        c.rarity || (opts.noRarity || (game === 'pokemon' && c.supertype) ? null : 'Common'), c.set_id || '', c.set_name || '', c.number || '',
         // Only double-faced Magic cards have a back; null for every other row.
         c.image_url || '', c.image_url_back || null, num(c.price_trend), num(c.price_normal),
         num(c.price_holofoil), num(c.price_reverse_holofoil), num(c.price_avg1),

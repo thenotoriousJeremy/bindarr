@@ -2,6 +2,7 @@ import { Suspense, useState } from 'react';
 import { lazyWithReload } from '../../utils/lazyWithReload';
 import { conditionLabel } from '../../utils/cardOptions';
 import { priceText } from '../../utils/formatPrice';
+import { gameOfCard, showsWorth } from '../../utils/games';
 import { notListed, priceSource } from '../../utils/marketplaceLinks';
 import { loadStoredUser } from '../../utils/storedUser';
 import { historyUrl } from '../../utils/valueTimeline';
@@ -21,12 +22,14 @@ function sourceLabel(id) {
 }
 
 // What the card fetches and how that moved, what was paid for the copies, and what is up
-// on them. `price` is the market's for the finish shown; `rows` are the copies, if any.
+// on them. `price` is the market's for the finish shown; `rows` are the copies, if any. Of a
+// game nobody prices, only what was paid and a value set on a copy are left to say.
 export default function CardPrices({ card, price, rows }) {
   const { t, locale } = useT();
   const { show, currency } = useFx();
   const [range, setRange] = useState('30d');
-  const { data, loading, error } = useApi(historyUrl(card.card_id || card.id, range));
+  const priced = showsWorth(gameOfCard(card), price);
+  const { data, loading, error } = useApi(priced ? historyUrl(card.card_id || card.id, range) : null);
   const points = (data?.data || []).map(d => ({ ...d, ts: new Date(d.recorded_at).getTime() }));
   const enough = points.length > 1 && !data?.insufficientHistory;
   const day = (at) => new Date(at).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
@@ -64,12 +67,14 @@ export default function CardPrices({ card, price, rows }) {
           <figcaption><span>{day(points[0].recorded_at)}</span><span>{day(points.at(-1).recorded_at)}</span></figcaption>
         </figure>
       )}
-      {!enough && <p className="add-hint">{loading ? t('common.loading') : t(error ? 'panel.noHistory' : 'priceHistory.insufficient')}</p>}
-      <div className="card-ranges" role="group" aria-label={t('priceHistory.title')}>
-        {['30d', 'all'].map(key => <button key={key} type="button" className="finder-link" aria-pressed={range === key} onClick={() => setRange(key)}>{t(`home.period.${key}`)}</button>)}
-      </div>
+      {priced && !enough && <p className="add-hint">{loading ? t('common.loading') : t(error ? 'panel.noHistory' : 'priceHistory.insufficient')}</p>}
+      {priced && (
+        <div className="card-ranges" role="group" aria-label={t('priceHistory.title')}>
+          {['30d', 'all'].map(key => <button key={key} type="button" className="finder-link" aria-pressed={range === key} onClick={() => setRange(key)}>{t(`home.period.${key}`)}</button>)}
+        </div>
+      )}
       <dl className="card-facts">
-        <div><dt>{from ? t(from.english ? 'panel.marketAtEnglish' : 'panel.marketAt', { source: from.name }) : t('panel.market')}</dt><dd>{price > 0 ? show(price, card.price_currency).text : t('panel.noPrice')}</dd></div>
+        {priced && <div><dt>{from ? t(from.english ? 'panel.marketAtEnglish' : 'panel.marketAt', { source: from.name }) : t('panel.market')}</dt><dd>{price > 0 ? show(price, card.price_currency).text : t('panel.noPrice')}</dd></div>}
         {owned.length > 0 && worthOf(owned) !== show(price * owned.length, card.price_currency).amount && (
           <div><dt>{t('panel.yours', { count: owned.length })}</dt><dd>{priceText(worthOf(owned), currency)}</dd></div>
         )}

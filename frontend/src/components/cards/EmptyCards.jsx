@@ -1,13 +1,14 @@
-import { FileUp, ScanLine, Search } from 'lucide-react';
-import { gameLabel } from '../../utils/games';
+import { Boxes, FileUp, ScanLine, Search } from 'lucide-react';
+import { gameLabel, offersPacks } from '../../utils/games';
 import { useT } from '../../utils/i18n';
 
-// A game nobody has cards of yet: the ways to get some in, and where the others are.
+// A game nobody has cards of yet: the ways to get some in, and where the others are. A game
+// without boosters starts with its packs.
 // `other` is the game with the most cards, { game, n }, if any has some.
 export default function EmptyCards({ game, other, nav }) {
   const { t } = useT();
   const ways = [
-    ['scan', ScanLine, nav.scan], ['import', FileUp, nav.importList], ['find', Search, nav.find],
+    game && offersPacks(game) ? ['packs', Boxes, nav.packs] : ['scan', ScanLine, nav.scan], ['import', FileUp, nav.importList], ['find', Search, nav.find],
   ];
   return (
     <div className="cards-empty">

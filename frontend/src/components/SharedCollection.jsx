@@ -11,6 +11,7 @@ import { getFoilOverlayClass, getPrintingBadgeLabel, getPrintingBadgeStyle } fro
 import Modal from './Modal';
 import VirtualGrid from './VirtualGrid';
 import { sortCardsByOrder } from '../utils/cardSort';
+import { showsWorth } from '../utils/games';
 import { displayName, langLabel, translatedName } from '../utils/languages';
 import { useNameDictionaries } from '../utils/useNameDictionaries';
 import { mergeAlike, stackCollectionRows } from '../utils/stackTiles';
@@ -75,7 +76,7 @@ const SharedTile = memo(function SharedTile({ card, shareLocations, onOpen, t })
         <div className="tcg-card-name">{displayName(card)}</div>
         <div className="tcg-card-meta">
           <span style={{ fontSize: '0.7rem' }}>{card.set_name} · #{card.number}</span>
-          <span className="tcg-card-price"><Price value={card.price_trend} currency={card.price_currency} /></span>
+          {showsWorth(card.game, card.price_trend) && <span className="tcg-card-price"><Price value={card.price_trend} currency={card.price_currency} /></span>}
         </div>
         {keptIn(t, card, shareLocations) && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
@@ -278,7 +279,7 @@ function SharedCollection({ shareToken }) {
       <div className="metrics-grid" style={{ marginBottom: '1.5rem' }}>
         <div className="glass-panel metric-card">
           <div className="metric-header"><span>{t('dash.value')}</span><Trophy size={18} style={{ color: 'var(--accent-yellow)' }} /></div>
-          <div className="metric-value">{summary.totalValue == null ? '—' : <Price value={summary.totalValue} currency={summary.currency} />}</div>
+          <div className="metric-value">{summary.totalValue == null || !collection.some(card => showsWorth(card.game, card.price_trend)) ? '—' : <Price value={summary.totalValue} currency={summary.currency} />}</div>
         </div>
         <div className="glass-panel metric-card">
           <div className="metric-header"><span>{t('nav.cards')}</span><Library size={18} /></div>
@@ -325,7 +326,7 @@ function SharedCollection({ shareToken }) {
                   <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-strong)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayName(card)}</div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[card.set_name, card.rarity].filter(Boolean).join(' · ')}</div>
                 </div>
-                <div style={{ fontWeight: 800, color: 'var(--accent-yellow)', fontSize: '0.9rem' }}><Price value={card.price_trend} currency={card.price_currency} /></div>
+                <div style={{ fontWeight: 800, color: 'var(--accent-yellow)', fontSize: '0.9rem' }}>{showsWorth(card.game, card.price_trend) && <Price value={card.price_trend} currency={card.price_currency} />}</div>
               </div>
             ))}
             {topValuable.length === 0 && <div className="chart-empty">{t('cards.empty')}</div>}
@@ -440,10 +441,10 @@ function SharedCollection({ shareToken }) {
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{[activeCard.set_name, activeCard.number && `#${activeCard.number}`].filter(Boolean).join(' · ')}</p>
               </div>
               <div style={{ borderTop: '1px solid var(--border-glass)', paddingTop: '1rem', display: 'flex', gap: '2rem' }}>
-                <div>
+                {showsWorth(activeCard.game, activeCard.price_trend) && <div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('dash.value')}</div>
                   <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--accent-yellow)' }}><Price value={activeCard.price_trend} currency={activeCard.price_currency} /></div>
-                </div>
+                </div>}
                 <div>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t('card.quantity')}</div>
                   <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-strong)' }}>×{activeCard.quantity}</div>

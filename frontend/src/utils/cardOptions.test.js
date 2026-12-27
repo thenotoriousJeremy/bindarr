@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CONDITIONS, PRINTINGS, getPrintings, conditionLabel, conditionShort, namedPages, pageName, printingLabel } from './cardOptions.js';
+import { CONDITIONS, PRINTINGS, getPrintings, conditionLabel, conditionShort, hasFinishes, namedPages, pageName, printingLabel } from './cardOptions.js';
 import { getPrintingBadgeLabel } from './cardPrinting.js';
 import { translate } from './translate.js';
 
@@ -39,6 +39,12 @@ test('printing labels follow the game, as the picker does', () => {
   for (const game of ['pokemon', 'mtg', 'lorcana']) {
     for (const { value, label } of getPrintings(game)) assert.equal(printingLabel(tEn, value, game), label);
   }
+});
+
+test('a game with one finish names none', () => {
+  assert.deepEqual(getPrintings('champions').map(p => p.value), ['Normal']);
+  assert.deepEqual(['champions', 'pokemon', 'mtg', 'custom', undefined].map(hasFinishes), [false, true, true, true, true]);
+  assert.equal(printingLabel(tEn, 'Normal', 'champions'), '');
 });
 
 test('a value with no key shows as stored', () => {

@@ -44,5 +44,5 @@ export function toggleTab(user, tab) {
 export const isOpening = (type, openedBefore) => type === 'navigate' || (type === 'reload' && !openedBefore);
 
 // The tab a page belongs to: its own, or Cards for the pages that are part of it.
-const PART_OF = { scan: 'collection', numbers: 'collection', slab: 'collection', import: 'collection', precons: 'collection' };
+const PART_OF = { scan: 'collection', numbers: 'collection', slab: 'collection', import: 'collection', precons: 'collection', packs: 'collection' };
 export const tabOf = (page) => PART_OF[page] || page;

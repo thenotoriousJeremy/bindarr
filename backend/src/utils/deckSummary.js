@@ -7,7 +7,7 @@ const { loadRules } = require('./deckRules');
 const { planDecks } = require('./deckAllocation');
 const { compartmentLabel } = require('./compartmentSort');
 
-const CARD_COLUMNS = `cc.name, cc.printed_name, cc.oracle_id, cc.oracle_text, cc.supertype, cc.subtypes,
+const CARD_COLUMNS = `cc.name, cc.printed_name, cc.oracle_id, cc.oracle_text, cc.supertype, cc.subtypes, cc.attributes,
   cc.types, cc.color_identity, cc.number, cc.set_name, cc.image_url, cc.price_trend, cc.price_currency, cc.game AS card_game`;
 
 // Adds `copies` of a card's price to a { currency: amount } total.
@@ -115,7 +115,7 @@ async function deckSummaries(decks, userId) {
       value,
       short_count: counted.reduce((n, p) => n + p.need, 0),
       short_value: short,
-      rule_problems: rows.length ? warningsOf(rules, deck, rows.filter(r => r.name)).filter(w => !/^size_/.test(w.code)).length : 0,
+      rule_problems: rows.length ? warningsOf(rules, deck, rows.filter(r => r.name)).filter(w => !/^size_(exact|min)$/.test(w.code)).length : 0,
       place: placeOf(plan),
       pictures: pictures(deck, rows),
     };

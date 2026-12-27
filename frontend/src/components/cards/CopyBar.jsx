@@ -9,7 +9,7 @@ import { useListAction } from '../useListAction';
 import { totalPrices } from '../../utils/convertPrice';
 import { exportCopies } from '../../utils/exportCopies';
 import { priceText } from '../../utils/formatPrice';
-import { takesGame } from '../../utils/games';
+import { showsWorth, takesGame } from '../../utils/games';
 import { useApi } from '../../utils/useApi';
 import { useFx } from '../../utils/useFx';
 import { useT } from '../../utils/i18n';
@@ -61,7 +61,7 @@ export default function CopyBar({ picks, rows, places, here = null, game, stamp,
   const close = () => setDialog(null);
   return (
     <>
-      {chosen.length > 0 && <SelectionBar about={t('cards.count', { count: chosen.length, price })} actions={actions} onClear={clearSelection} />}
+      {chosen.length > 0 && <SelectionBar about={showsWorth(game, worth.total ?? 1) ? t('cards.count', { count: chosen.length, price }) : t('cards.nCards', { count: chosen.length })} actions={actions} onClear={clearSelection} />}
       {dialog && createPortal(
         dialog === 'edit' ? <BulkEditDialog rows={chosen} showToast={showToast} onClose={close} onApplied={done} />
           : dialog === 'sell' ? <SellCopiesDialog entryIds={ids} showToast={showToast} onClose={close} onDone={done} />

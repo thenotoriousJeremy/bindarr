@@ -88,6 +88,9 @@ const KEYS = {
   view_name_taken: 'apiError.viewNameTaken',
   too_many_views: 'apiError.tooManyViews',
   invalid_condition_factors: 'apiError.invalidConditionFactors',
+  // Packs (routes/packs.js).
+  packs_unavailable: 'packs.errUnavailable',
+  pack_not_found: 'packs.errGone',
   // What a slab's number is of (routes/collection/search.js asks PSA).
   psa_no_key: 'apiError.psaNoKey',
   psa_key_refused: 'apiError.psaKeyRefused',

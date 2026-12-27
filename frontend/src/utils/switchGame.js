@@ -1,10 +1,11 @@
 import { setCurrentGame } from './currentGame.js';
+import { hasBoosters } from './games.js';
 import { currentPath, forgetSubViews, navigate, navigateUp } from './router.js';
 import { parseFindParam, parseRoute, routePath } from './routes.js';
 
 // What is open in these tabs is of one game, but for a list or a container of any (and
 // a tag, or the trash).
-const OF_ONE_GAME = ['sets', 'deckbuilder', 'collection', 'storage', 'find', 'numbers', 'precons', 'sealed'];
+const OF_ONE_GAME = ['sets', 'deckbuilder', 'collection', 'storage', 'find', 'numbers', 'precons', 'packs', 'sealed'];
 const CAN_BE_OF_ANY = ['collection', 'storage'];
 export const forgetOpened = () => forgetSubViews(OF_ONE_GAME);
 
@@ -23,5 +24,7 @@ export function switchGame(game) {
     if (tab === 'find') navigate(routePath(tab, { ...parseFindParam(param), game }));
     else if (!CAN_BE_OF_ANY.includes(tab) || shownGame) navigateUp(routePath(tab));
   }
+  // Not a page of every game's (App.jsx).
+  if (tab === 'sealed' && !hasBoosters(game)) navigate(routePath('dashboard'));
   setCurrentGame(game);
 }

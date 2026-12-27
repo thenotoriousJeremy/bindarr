@@ -13,8 +13,8 @@ export const PICKER_FIELDS = [
   'name', 'printed_name', 'set_name', 'number', 'rarity',
   // The picture: its card back when there is none, and a card drawn on its side.
   'image_url', 'game', 'orientation',
-  // The copy limit: basics, and a card whose own text sets one.
-  'supertype', 'subtypes', 'oracle_text',
+  // The copy limit: basics, and a card that sets one of its own.
+  'supertype', 'subtypes', 'oracle_text', 'attributes',
   'types', 'cmc',
 ];
 

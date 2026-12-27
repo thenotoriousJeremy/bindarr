@@ -11,11 +11,28 @@ const { nameSpellings } = require('../../../shared/decklist.mjs');
 const fold = (name) => String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{S}]+/gu, ' ').trim();
 
+// In a game whose lists call a card less than its full name (shared/deckRules.mjs
+// LIST_NAMES), what a line means that says the product too: "Black Cat (Core Set)" is the
+// Black Cat (Felicia Hardy) from there, and no other Black Cat. Answers a function from a
+// parsed line to those cards, or null where the line names no product. A product with a
+// short name, "(Thor)", was read as a set's code. A hero comes last: there, heroes have no
+// count and so no line.
+async function cardsOfProduct(game) {
+  const shortName = (await loadRules()).LIST_NAMES[game];
+  if (!shortName) return () => null;
+  const byProduct = new Map();
+  for (const card of await db.all(`SELECT id, name, set_name, oracle_id FROM card_cache WHERE game = ? ORDER BY supertype = 'Hero', rowid`, [game])) {
+    const key = fold(`${shortName(card.name)} (${card.set_name})`);
+    byProduct.set(key, [...(byProduct.get(key) || []), card]);
+  }
+  return (line) => byProduct.get(fold(line.set_code ? `${shortName(line.name)} (${line.set_code})` : line.name)) || null;
+}
+
 // A line that is a card's code and nothing else, as One Piece and Gundam apps write.
 const CARD_CODE = /^[a-z]{1,4}\d*-\d+$/i;
 
 // A lookup of the owned cards a parsed line can mean.
-function finder(owned, game, rules) {
+function finder(owned, game, rules, ofProduct) {
   const add = (map, key, card) => {
     if (!key) return;
     const list = map.get(key);
@@ -25,7 +42,8 @@ function finder(owned, game, rules) {
   const byName = new Map();
   const byFace = new Map();
   const byCode = new Map();
-  const byRift = new Map();
+  const byShort = new Map();
+  const shortName = rules.LIST_NAMES[game];
   for (const card of owned) {
     for (const name of [card.name, card.printed_name]) {
       add(byName, fold(name), card);
@@ -34,17 +52,19 @@ function finder(owned, game, rules) {
       if (back) add(byFace, fold(front), card);
     }
     add(byCode, fold(card.number), card);
-    if (game === 'riftbound') add(byRift, fold(rules.riftboundName(card.name)), card);
+    if (shortName) add(byShort, fold(shortName(card.name)), card);
   }
-  // Riftbound: "Vex - Gloomist (Alternate Art)" is still Vex, the plain printing first.
+  // "Vex - Gloomist (Alternate Art)" is still Vex, the plain printing first.
   const suffixed = (card) => (card.name.endsWith(')') ? 1 : 0);
   return (line) => {
+    const product = ofProduct(line);
+    if (product) return owned.filter(o => product.some(c => c.id === o.card_id || (c.oracle_id && c.oracle_id === o.oracle_id)));
     const spellings = nameSpellings(line.name, game).map(fold);
     const of = (map) => [...new Set(spellings.flatMap(key => map.get(key) || []))];
     let found = of(byName);
     if (!found.length) found = of(byFace);
-    if (!found.length && game === 'riftbound') {
-      found = [...(byRift.get(fold(rules.riftboundName(line.name))) || [])].sort((a, b) => suffixed(a) - suffixed(b));
+    if (!found.length && shortName) {
+      found = [...(byShort.get(fold(shortName(line.name))) || [])].sort((a, b) => suffixed(a) - suffixed(b));
     }
     if (!found.length && CARD_CODE.test(line.name)) found = byCode.get(fold(line.name)) || [];
     if (!line.set_code || !line.collector_number) return found;
@@ -62,8 +82,8 @@ function finder(owned, game, rules) {
 // `added` is the card's count in that board once the list is added to what is there,
 // `set` once its count is the list's instead. Both stop at the copies owned and at
 // the format's copy limit, so that the deck takes what is sent.
-function planImport({ lines, owned, deckRows, game, format, anyPrinting, rules }) {
-  const find = finder(owned, game, rules);
+function planImport({ lines, owned, deckRows, game, format, anyPrinting, rules, ofProduct = () => null }) {
+  const find = finder(owned, game, rules, ofProduct);
   const same = (a, b) => rules.sameCard(a, b, game, anyPrinting);
   const sum = (list) => list.reduce((n, row) => n + row.quantity, 0);
   const ownedOf = (card) => sum(owned.filter(o => same(card, o)));
@@ -84,6 +104,13 @@ function planImport({ lines, owned, deckRows, game, format, anyPrinting, rules }
       entry.commander = entry.commander || line.commander;
     } else {
       out.set(key, { name: line.name, board: line.board, commander: line.commander, requested: line.quantity, card });
+    }
+  }
+
+  if (game === 'champions') {
+    const listed = [...out.values()].map(e => e.card).filter(Boolean);
+    for (const hero of rules.heroLeftOut([...listed, ...deckRows], owned)) {
+      out.set(`main ${hero.card_id}`, { name: hero.name, board: 'main', commander: false, requested: 1, card: hero });
     }
   }
 
@@ -127,7 +154,7 @@ function planImport({ lines, owned, deckRows, game, format, anyPrinting, rules }
   }));
 }
 
-const COLUMNS = `cc.id AS card_id, cc.name, cc.printed_name, cc.set_id, cc.number, cc.oracle_id, cc.supertype, cc.subtypes, cc.oracle_text`;
+const COLUMNS = `cc.id AS card_id, cc.name, cc.printed_name, cc.set_id, cc.set_name, cc.number, cc.oracle_id, cc.supertype, cc.subtypes, cc.types, cc.oracle_text, cc.attributes`;
 
 async function matchImport(deck, text, userId) {
   const game = deck.game || 'pokemon';
@@ -146,7 +173,7 @@ async function matchImport(deck, text, userId) {
     [deck.id]
   );
   const anyPrinting = !!deck.any_printing && rules.supportsAnyPrinting(game);
-  return planImport({ lines, owned, deckRows, game, format: deck.format, anyPrinting, rules });
+  return planImport({ lines, owned, deckRows, game, format: deck.format, anyPrinting, rules, ofProduct: await cardsOfProduct(game) });
 }
 
-module.exports = { matchImport, planImport };
+module.exports = { cardsOfProduct, matchImport, planImport };

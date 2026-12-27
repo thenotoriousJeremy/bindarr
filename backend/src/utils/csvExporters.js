@@ -88,7 +88,7 @@ const EXPORT_FORMATS = {
       'Set Name': item.set_name || '',
       'Set ID': item.set_id || item.set_code || '',
       'Card Number': numberOf(item),
-      'Rarity': item.rarity || 'Common',
+      'Rarity': item.rarity || '',
       'Quantity': copiesOf(item),
       'Condition': item.condition || 'Near Mint',
       'Printing': item.printing || 'Normal',

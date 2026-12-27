@@ -98,4 +98,28 @@ assert.strictEqual(
 const many = Array.from({ length: 9 }, (_, i) => ({ name: `Card ${i}`, colors: ['G'] }));
 assert.match(ruleWarningText(t, { code: 'color_identity', identity: [], cards: many }), /^9 cards .*\(colorless\).*Card 5 \(G\) \+3 more$/);
 
+// Marvel Champions: what a deck has wrong, in words. Aspects, heroes and counts are named.
+assert.deepStrictEqual(formatNames('champions'), ['Standard', 'Casual']);
+const hero = (name, code, attributes = {}) => ({ id: name, name, quantity: 1, game: 'champions', supertype: 'Hero', types: ['Hero'], attributes: { set_type: 'hero', set_code: code, ...attributes } });
+const ally = (name, aspect, quantity = 1, attributes = {}) => ({ id: name, name, quantity, game: 'champions', supertype: 'Ally', types: [aspect], attributes });
+const spidey = hero('Spider-Man (Peter Parker)', 'spider_man', { own_cards: 15 });
+const said = (cards) => deckWarnings({ game: 'champions', format: 'Standard', cards })
+  .filter(w => w.code.startsWith('ch_')).map(w => ruleWarningText(t, w, 'Standard'));
+assert.deepStrictEqual(said([]), ['Needs exactly one hero (has 0)']);
+assert.deepStrictEqual(said([spidey, hero('Thor (Thor Odinson)', 'thor')]), ['Needs exactly one hero (has 2)']);
+assert.deepStrictEqual(said([
+  spidey, ally('Black Cat (Felicia Hardy)', 'Hero', 1, { set_type: 'hero', set_code: 'spider_man' }), ally('Lady Sif', 'Hero', 1, { set_type: 'hero', set_code: 'thor' }),
+  ally('Daredevil', 'Justice', 2), ally('Hulk', 'Aggression'), ally('Shocker', 'Encounter'),
+]), [
+  "Encounter cards can't be in a deck: Shocker",
+  'Needs all 15 Spider-Man cards (has 1)',
+  'Cards of another hero: Lady Sif',
+  'Spider-Man decks use 1 aspect (has Justice, Aggression)',
+]);
+// The rules few heroes have, each in the plural its number asks for.
+const rule = (code, more) => ruleWarningText(t, { code, hero: 'Spider-Woman', ...more }, 'Standard');
+assert.strictEqual(rule('ch_equalAspects', { count: 2, aspects: ['Justice ×3', 'Aggression ×1'] }), 'Spider-Woman needs the same number of cards from 2 aspects (has Justice ×3, Aggression ×1)');
+assert.strictEqual(rule('ch_extraCards', { count: 7, max: 6 }), '7 cards from other aspects (limit 6)');
+assert.strictEqual(rule('ch_extraNames', { count: 1, max: 0 }), '1 different card from other aspects (limit 0)');
+
 console.log('deckRules self-check passed');

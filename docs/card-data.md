@@ -3,6 +3,7 @@
 - [Where cards come from](#where-cards-come-from)
 - [Pokémon](#pokémon)
 - [Riftbound](#riftbound)
+- [Marvel Champions](#marvel-champions)
 - [Prices](#prices)
 - [The TCGCSV mirror](#the-tcgcsv-mirror)
 
@@ -15,9 +16,10 @@
 | Disney Lorcana | [Lorcast](https://lorcast.com) | Lorcast |
 | Riftbound | [RiftCodex](https://riftcodex.com) | TCGplayer via TCGCSV |
 | Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited, Gundam | TCGplayer's catalog via TCGCSV | TCGplayer via TCGCSV |
+| Marvel Champions | [MarvelCDB](https://marvelcdb.com) | None |
 | Custom cards | [Typed in by you](using-bindarr.md#custom-cards) | None |
 
-Card details are cached in the database. Riftbound and the TCGplayer-catalog games download nothing until someone on the server uses them. [PRIVACY.md](../PRIVACY.md) lists exactly what each service receives.
+Card details are cached in the database. Riftbound, Marvel Champions and the TCGplayer-catalog games download nothing until someone on the server uses them. [PRIVACY.md](../PRIVACY.md) lists exactly what each service receives.
 
 ## Pokémon
 
@@ -66,6 +68,16 @@ The API charges credits, mostly for prices, so Bindarr fetches prices only when 
 ## Riftbound
 
 Card data comes from RiftCodex, a free community API. Art is loaded from Riot's own CDN; none is bundled. Sets TCGplayer sells that RiftCodex hasn't added yet (such as Radiance) come from TCGplayer's catalog. Their cards get the ids RiftCodex will use, so nothing changes in anyone's collection when RiftCodex catches up. Decks are checked against Riot's construction rules.
+
+## Marvel Champions
+
+Cards and pictures come from [MarvelCDB](https://marvelcdb.com), a free community database that needs no key. Bindarr ships none of them. The whole card list (about 700 KB) is downloaded when someone on the server first uses the game, then checked for changes once a day.
+
+- Each product is a set here: the core set, and the hero, scenario and campaign packs. Bindarr knows how many copies of a card each one holds, so you can [add whole packs](using-bindarr.md#adding-cards).
+- A card printed on both sides, such as a hero, is one card.
+- There are no rarities, finishes or market prices, and no scan catalog. You can still enter what you paid and a custom value.
+- Some of the newest cards have no picture until MarvelCDB has one. An admin can add one on the card.
+- The mobile apps leave the game out. See [Mobile apps](install.md#mobile-apps).
 
 ## Prices
 

@@ -129,14 +129,15 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
 
   const flipped = back && !!shown.image_url_back;
   // No id: contributed art is front art, and must not cover the back.
-  const face = flipped ? { name: shown.name, game: shown.game, image_url: shown.image_url_back } : shown;
+  const face = flipped ? { name: shown.name, game: shown.game, image_url: shown.image_url_back, orientation: shown.orientation } : shown;
   // A custom card's details, its picture too, are its creator's to change.
   const has = (feature) => gameInfo(game)?.features?.[feature] !== false;
   const customId = game === 'custom' ? shown.card_id || shown.id : null;
   const { data: custom } = useApi(customId && `/api/custom-cards/${encodeURIComponent(customId)}`);
   const art = useCardArt(shown, { showToast, onChanged, mayEdit: !!customId && custom?.id === customId && !!custom.can_edit });
-  // Nobody prices one: the tab is for what was paid and a value set on the copy.
-  const tabs = TABS.filter(key => key === 'details' || !customId || (key === 'prices' && owned));
+  // In a game nobody prices, the tab is for what was paid and a value set on the copy.
+  const priced = has('prices');
+  const tabs = TABS.filter(key => key === 'details' || (key === 'prices' ? priced || owned : !customId));
 
   const press = useStableCallback((e) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat && !/^Arrow/.test(e.key)) return;
@@ -158,7 +159,7 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
   }, [press]);
 
   // How it moved lately, by the same answer the prices' chart draws.
-  const { data: history } = useApi(historyUrl(shown.card_id || shown.id));
+  const { data: history } = useApi(priced ? historyUrl(shown.card_id || shown.id) : null);
   const points = history?.insufficientHistory ? [] : history?.data || [];
   const moved = points.length > 1 ? points.at(-1).price - points[0].price : 0;
   // A value set on the copy does not move with the market.
@@ -225,7 +226,7 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
   const reach = reachOf(which, pool, ids);
   const reached = pickCopies(known.filter(row => reach.ids.includes(row.entry_id)), reach.count || reach.ids.length).map(row => row.entry_id);
   const ask = (label) => <WhichCopies label={label} pool={pool.length} all={ids.length} value={which} onChange={setWhich} />;
-  const at = tabs.includes(tab) ? tab : customId ? 'details' : owned ? 'prices' : 'printings';
+  const at = tabs.includes(tab) ? tab : !priced ? 'details' : owned ? 'prices' : 'printings';
 
   return (
     <>

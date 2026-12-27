@@ -3,7 +3,7 @@ import { CircleAlert, Upload } from 'lucide-react';
 import DeckDialog from './DeckDialog';
 import AnyPrintingField from './AnyPrintingField';
 import GameChips from '../GameChips';
-import { formatNames, defaultTargetSize, supportsAnyPrinting } from '../../utils/deckRules';
+import { formatNames, defaultTargetSize, rulesFor, supportsAnyPrinting } from '../../utils/deckRules';
 import { offersPrecons } from '../../utils/games';
 import { useT } from '../../utils/i18n';
 import { failureText } from '../../utils/apiError';
@@ -168,7 +168,7 @@ export default function DeckNewDialog({ form, showToast, onClose, onMade, onRead
                 </div>
               )}
               <textarea className="input-control deck-text" rows={12} value={text} onChange={(e) => set.text(e.target.value)} placeholder={t('deck.importPlaceholder')} aria-label={t('deck.pasteList')} />
-              <p className="home-note">{t('deck.importSectionsHint')}</p>
+              {rulesFor(game, format).sideboard && <p className="home-note">{t('deck.importSectionsHint')}</p>}
             </div>
             <div className="deck-preview" aria-live="polite">
               <Preview preview={preview} target={target} want={want} setWant={set.want} />

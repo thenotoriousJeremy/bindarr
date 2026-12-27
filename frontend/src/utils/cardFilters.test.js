@@ -29,6 +29,16 @@ test('a filter offers what the cards have, with how many copies', () => {
   assert.equal(by(filters, 'sealed'), undefined, 'nothing came from a pack');
 });
 
+test('a game\'s own words for its filters, and none for what its cards never have', () => {
+  const rows = ['Justice', 'Aggression'].map((aspect, i) => copy(i + 1, { game: 'champions', set_name: 'Core Set', types: [aspect], supertype: 'Ally', cmc: i + 2 }));
+  const names = (game, more = rows) => listFilters(t, { view: readView({}), rows: more, places: [], tags: [], game }).map(f => f.label);
+  const own = names('champions');
+  for (const name of ['Aspect', 'Type', 'Cost']) assert.ok(own.includes(name), `${name} in ${own.join(', ')}`);
+  for (const id of ['finish', 'graded', 'cost']) assert.equal(by(listFilters(t, { view: readView({}), rows, places: [], tags: [], game: 'champions' }), id) === undefined, id !== 'cost', id);
+  const common = names('mtg', rows.map(row => ({ ...row, game: 'mtg' })));
+  assert.ok(!common.includes('Aspect') && common.includes(t('sort.by.cmc')) && common.includes('Finish'), common.join(', '));
+});
+
 test('a value no card has any more can still be taken off', () => {
   const { filters } = look({ setFilter: ['Gone Set'], tagFilter: [99] });
   assert.deepEqual(by(filters, 'set').options.at(-1), { value: 'Gone Set', label: 'Gone Set', n: 0 });

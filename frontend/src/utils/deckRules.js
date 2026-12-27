@@ -66,6 +66,11 @@ export function ruleWarningText(t, warning, format) {
       // Riftbound's own rules (shared/deckRules.mjs riftboundWarnings): one string
       // each under deck.rb.<rule>, with the warning's details as its placeholders.
       if (String(warning.code).startsWith('rb_')) return t(`deck.rb.${warning.code.slice(3)}`, warning);
+      // Marvel Champions' (championsWarnings) are the same, under deck.ch.<rule>.
+      if (String(warning.code).startsWith('ch_')) {
+        const { code, names, aspects, ...rest } = warning;
+        return t(`deck.ch.${code.slice(3)}`, { ...rest, ...(names ? { names: listNames(t, names) } : {}), ...(aspects ? { aspects: aspects.join(', ') } : {}) });
+      }
       return warning.code;
   }
 }

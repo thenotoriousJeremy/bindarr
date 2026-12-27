@@ -11,7 +11,7 @@ import GameChips from '../GameChips';
 import SealedCatalogPicker from '../SealedCatalogPicker';
 import LoadMore from './LoadMore';
 import QuantityInput from '../QuantityInput';
-import { CONDITIONS, conditionLabel, getPrintings, printingLabel } from '../../utils/cardOptions';
+import { CONDITIONS, conditionLabel, getPrintings, hasFinishes, printingLabel } from '../../utils/cardOptions';
 
 // Deals recorded with people outside Bindarr: a local record only, nobody is
 // sent a proposal. Kept on every device, the phone in device mode included.
@@ -163,10 +163,12 @@ export function ExternalReceivedItems({ items, onItemsChange, disabled = false }
                     onChange={event => update(item, { condition: event.target.value })}>
                     {CONDITIONS.map(value => <option key={value} value={value}>{conditionLabel(t, value)}</option>)}
                   </select>
-                  <select className="select-control" value={item.printing} disabled={disabled} aria-label={`${t('panel.finish')}: ${item.name}`}
-                    onChange={event => update(item, { printing: event.target.value })}>
-                    {getPrintings(item.game).map(({ value }) => <option key={value} value={value}>{printingLabel(t, value, item.game)}</option>)}
-                  </select>
+                  {hasFinishes(item.game) && (
+                    <select className="select-control" value={item.printing} disabled={disabled} aria-label={`${t('panel.finish')}: ${item.name}`}
+                      onChange={event => update(item, { printing: event.target.value })}>
+                      {getPrintings(item.game).map(({ value }) => <option key={value} value={value}>{printingLabel(t, value, item.game)}</option>)}
+                    </select>
+                  )}
                 </>
               )}
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>

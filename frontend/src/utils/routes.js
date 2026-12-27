@@ -27,6 +27,7 @@ export const TAB_PATHS = {
   slab: 'slab',
   import: 'import',
   precons: 'precons',
+  packs: 'packs',
 };
 
 // Where a tab used to be. Such an address still opens it, and becomes the one it has now
@@ -47,6 +48,8 @@ const PARAM_PATTERNS = {
   numbers: SET_SEGMENTS,
   // MTGJSON's name of a ready-made deck: DeathToll_DSC.
   precons: [/^[\p{L}\p{N}_-]{1,200}$/u],
+  // A phone's second step: where the packs picked are to go.
+  packs: [/^add$/],
 };
 // What the page of cards can be on: the wishlist, a tag... (utils/cardsView.js parseScope).
 const CARDS_PARAM = /^(unsorted|for-trade|favorites|wishlist|trash|(lists|tags|views)\/\d+)$/;

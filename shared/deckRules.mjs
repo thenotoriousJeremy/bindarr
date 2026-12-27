@@ -254,6 +254,117 @@ function riftboundWarnings(list, side = []) {
   return warnings;
 }
 
+// --- Marvel Champions ----------------------------------------------------------
+//
+// One hero with every card of their own, and 40 to 50 cards besides the hero card:
+// the hero's, basic cards and those of one aspect, no more copies of a card than it
+// allows itself (three of most). What a hero may do differently, like Spider-Woman's
+// two aspects, comes with the hero's card (`attributes`, backend/src/marvelcdbApi.js).
+
+const factsOf = (card) => {
+  const raw = card && card.attributes;
+  if (typeof raw !== 'string') return raw || {};
+  try { return JSON.parse(raw) || {}; } catch { return {}; }
+};
+// 'Hero', an aspect, 'Basic', 'Campaign' or 'Encounter'.
+const chColor = (card) => parseList(card && card.types)[0] || '';
+const chAspect = (card) => (/^(hero|basic|campaign|encounter)?$/i.test(chColor(card)) ? null : chColor(card));
+const isChHero = (card) => /^(hero|alter-ego)$/i.test(String((card && card.supertype) || ''));
+const isChEncounter = (card) => chColor(card) === 'Encounter';
+// In the box with the deck, but not among its 40 to 50 cards: what starts in play, the
+// second deck some heroes have, and what a campaign hands out.
+const isBesideChDeck = (card) => {
+  const { permanent, set_type: kind } = factsOf(card);
+  return isChHero(card) || isChEncounter(card) || !!permanent || kind === 'hero_special' || chColor(card) === 'Campaign';
+};
+const championsCopyLimit = (card) => (isChHero(card) ? 1 : factsOf(card).deck_limit || null);
+const championsKey = (card) => (card && card.oracle_id) || foldName(card && card.name);
+
+// What a list calls a card by where the game's full names say more: "Vex - Gloomist"
+// for one with a printing after it, "Black Cat" for "Black Cat (Felicia Hardy)".
+export const LIST_NAMES = {
+  riftbound: riftboundName,
+  champions: (name) => foldName(String(name || '').replace(/(\s*\([^()]*\))+\s*$/, '')),
+};
+
+// The hero cards a list leaves out: MarvelCDB writes the hero without a count, so it is
+// read off their own cards. `heroes` are the hero cards to choose from.
+export function heroLeftOut(cards, heroes) {
+  if (cards.some(isChHero)) return [];
+  const own = new Set(cards.filter(c => factsOf(c).set_type === 'hero' && !isChEncounter(c)).map(c => factsOf(c).set_code));
+  return own.size === 1 ? heroes.filter(c => isChHero(c) && own.has(factsOf(c).set_code)) : [];
+}
+
+// Whether a hero's own rule lets this card in from an aspect the deck is not of:
+// { type: ['event'], trait: ['attack', 'thwart'], resource: ['energy'] }.
+function chRuleTakes(rule, card) {
+  const type = String(card.supertype || '').toLowerCase().replace(/ /g, '_');
+  const traits = typeWords(card).map(t => String(t).toLowerCase());
+  return (!rule.type || rule.type.includes(type))
+    && (!rule.trait || rule.trait.some(t => traits.includes(String(t).toLowerCase())))
+    && (!rule.resource || rule.resource.some(r => factsOf(card)[r] > 0));
+}
+
+// What a Marvel Champions deck breaks besides its size and copies, each
+// { code: 'ch_*', ...details }.
+function championsWarnings(list) {
+  const warnings = [];
+  const add = (code, details) => warnings.push({ code: `ch_${code}`, ...details });
+  const count = (cards) => cards.reduce((n, c) => n + Number(c.quantity), 0);
+  const names = (cards) => [...new Set(cards.map(c => c.name))];
+
+  const encounter = list.filter(isChEncounter);
+  if (encounter.length) add('encounter', { names: names(encounter) });
+
+  // Told apart by their set: Ironheart has three hero cards.
+  const heroes = new Map(list.filter(isChHero).map(c => [factsOf(c).set_code || c.name, c]));
+  if (heroes.size !== 1) add('heroes', { count: heroes.size });
+  if (heroes.size !== 1) return warnings;
+  const [[own, card]] = heroes;
+  const hero = String(card.name).replace(/\s*\([^()]*\)$/, '');
+  const { own_cards: ownCards = 0, options = [], requirements } = factsOf(card);
+  const { aspects: most = 1, limit } = (requirements || [])[0] || {};
+
+  const deck = list.filter(c => !isBesideChDeck(c));
+  const ofAHero = deck.filter(c => factsOf(c).set_type === 'hero');
+  const mine = ofAHero.filter(c => factsOf(c).set_code === own);
+  if (count(mine) < ownCards) add('ownCards', { hero, count: count(mine), all: ownCards });
+  const others = ofAHero.filter(c => !mine.includes(c));
+  if (others.length) add('otherHero', { hero, names: names(others) });
+
+  // An aspect with a card no rule lets in is one the deck is of; after those, the
+  // ones with most cards.
+  const rest = deck.filter(c => !ofAHero.includes(c));
+  const cards = new Map();
+  for (const c of rest.filter(chAspect)) cards.set(chAspect(c), [...(cards.get(chAspect(c)) || []), c]);
+  const letIn = (c) => options.some(rule => chRuleTakes(rule, c));
+  const bound = [...cards.keys()].filter(a => !cards.get(a).every(letIn));
+  if (bound.length > most) {
+    add('aspects', { hero, count: most, aspects: bound });
+  } else {
+    const byCount = [...cards.keys()].sort((a, b) => count(cards.get(b)) - count(cards.get(a)));
+    const chosen = [...new Set([...bound, ...byCount])].slice(0, most);
+    for (const rule of options) {
+      const extra = rest.filter(c => chAspect(c) && !chosen.includes(chAspect(c)) && chRuleTakes(rule, c));
+      if (rule.limit && count(extra) > rule.limit) add('extraCards', { hero, count: count(extra), max: rule.limit });
+      if (rule.name_limit && names(extra).length > rule.name_limit) add('extraNames', { hero, count: names(extra).length, max: rule.name_limit });
+    }
+    // Two aspects or four go in with as many cards each.
+    const each = chosen.map(a => count(cards.get(a)));
+    if (most > 1 && each.length && (each.length < most || new Set(each).size > 1)) {
+      add('equalAspects', { hero, count: most, aspects: chosen.map((a, i) => `${a} ×${each[i]}`) });
+    }
+  }
+
+  if (limit) {
+    for (const key of new Set(rest.map(championsKey))) {
+      const copies = rest.filter(c => championsKey(c) === key);
+      if (count(copies) > limit) warnings.push({ code: 'copy_limit', name: copies[0].name, count: count(copies), limit });
+    }
+  }
+  return warnings;
+}
+
 // The table. One entry per game, one row per format: adding either is one entry.
 //
 //   rules        what every format of the game uses unless its row says otherwise —
@@ -273,8 +384,9 @@ function riftboundWarnings(list, side = []) {
 //   copyKey      what counts as one card for the copy limit (default: its name).
 //   warnings     the game's own construction rules, replacing the generic size
 //                and copy checks: (main deck, sideboard) -> warnings.
+//   moreWarnings the same, for rules a game has on top of the generic ones.
 //   sizeExcludes cards kept in the list that the size rule does not count (Gundam's
-//                separate resource deck).
+//                separate resource deck, Marvel Champions' hero card).
 //   outsideDeck  cards a list may hold that are not part of the deck at all
 //                (Magic's tokens and emblems, which are made in play): no size,
 //                copy, commander or colour rule counts them, and they are listed
@@ -397,6 +509,17 @@ export const DECK_GAMES = {
     copyKey: gundamCardKey,
     sameCard: (a, b) => gundamCardKey(a) === gundamCardKey(b),
     anyPrinting: true,
+    formats: [{ name: 'Standard' }, { name: 'Casual' }],
+  },
+  champions: {
+    rules: { size: { min: 40, max: 50 }, copies: 3 },
+    sizeExcludes: isBesideChDeck,
+    targetSize: 41,   // with the hero card
+    printedLimit: championsCopyLimit,
+    copyKey: championsKey,
+    sameCard: sameOracleCard,
+    anyPrinting: true,
+    moreWarnings: championsWarnings,
     formats: [{ name: 'Standard' }, { name: 'Casual' }],
   },
 };
@@ -607,9 +730,9 @@ export function deckWarnings({ game, format, cards, sideboard = null }) {
   const inList = (cards || []).filter(c => c && Number(c.quantity) > 0 && !isOutsideDeck(c, game));
   const list = inList.filter(c => !isSideboard(c));
   const side = inList.filter(isSideboard);
-  const own = gameEntry(game).warnings;
+  const { warnings: own, moreWarnings: more } = gameEntry(game);
   const warnings = own ? own(list, side) : formatWarnings(rules, game, list, side);
-  return [...warnings, ...sideboardWarnings(sideboard, side)];
+  return [...warnings, ...(more ? more(list, side) : []), ...sideboardWarnings(sideboard, side)];
 }
 
 // What a sideboard breaks of `rule` (sideboardRule). A format with no rule says

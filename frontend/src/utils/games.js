@@ -16,7 +16,9 @@ import GAME_TABLE from '../../../shared/games.json' with { type: 'json' };
 // A game marked `nativeApp: false` is left out of the store-distributed native
 // app. Riftbound is: Riot's fan policy (Legal Jibber Jabber, section 3) does not
 // allow projects using its IP on the App Store or Google Play without a licence
-// or an approved Riot API key, and Bindarr has neither. The web app is unaffected.
+// or an approved Riot API key, and Bindarr has neither. Marvel Champions is too: what
+// Asmodee, its publisher's owner, allows a fan project does not cover apps. The web app
+// is unaffected.
 // window.Capacitor is what the native shell injects; bare Node has none.
 const isNativeShell = () => !!globalThis.Capacitor?.isNativePlatform?.();
 export const GAMES = GAME_TABLE.filter(g => g.nativeApp !== false || !isNativeShell());
@@ -45,6 +47,19 @@ export const playsetFor = (game) => (Number.isInteger(gameInfo(game)?.playset) ?
 export const preconGames = () => enabledGames().filter(g => hasFeature(g, 'precons'));
 // Whether the game has any, or with none given (All games) whether one of them does.
 export const offersPrecons = (game) => (game ? hasFeature(game, 'precons') : preconGames().length > 0);
+
+// The same for games whose products always hold the same cards, and are added whole
+// (routes/packs.js).
+export const packGames = () => enabledGames().filter(g => hasFeature(g, 'packs'));
+export const offersPacks = (game) => (game ? hasFeature(game, 'packs') : packGames().length > 0);
+// The others come in boosters: cards to scan one by one and to grade, and products worth
+// keeping sealed.
+export const hasBoosters = (game) => !game || !hasFeature(game, 'packs');
+
+// Whether to show what a card, or all of a game's, is worth. Some games' cards nobody
+// prices (Marvel Champions, custom cards), and $0.00 would say nothing there: only a value
+// the owner gave one is shown.
+export const showsWorth = (game, amount) => amount > 0 || gameInfo(game)?.features?.prices !== false;
 
 // The game rows from before multi-game support belong to.
 export const LEGACY_GAME = (GAMES.find(g => g.legacy) || GAMES[0]).value;

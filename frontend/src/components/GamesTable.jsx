@@ -1,4 +1,4 @@
-import { gameLabel } from '../utils/games';
+import { gameLabel, showsWorth } from '../utils/games';
 import { priceText } from '../utils/formatPrice';
 import { switchGame } from '../utils/switchGame';
 import { formatCount } from '../utils/translate';
@@ -12,8 +12,10 @@ import { useT } from '../utils/i18n';
 export default function GamesTable({ games, currency }) {
   const { t } = useT();
   const most = Math.max(...games.map(g => g.value || 0));
-  const change = ({ change: moved }) => {
-    if (moved == null) return '—';
+  const unpriced = (row) => row.value == null || !showsWorth(row.game, row.value);
+  const change = (row) => {
+    const { change: moved } = row;
+    if (moved == null || unpriced(row)) return '—';
     return <span className={moved > 0 ? 'games-up' : moved < 0 ? 'games-down' : undefined}>{moved > 0 ? '+' : moved < 0 ? '−' : ''}{priceText(Math.abs(moved), currency)}</span>;
   };
   return (
@@ -48,8 +50,8 @@ export default function GamesTable({ games, currency }) {
                 {row.value > 0 && <span className="games-bar" style={{ width: `${Math.max(1, (row.value / most) * 100)}%` }} />}
               </td>
               <td>
-                <b>{row.value == null ? '—' : priceText(row.value, currency)}</b>
-                <small className="games-narrow">{row.change != null && change(row)}</small>
+                <b>{unpriced(row) ? '—' : priceText(row.value, currency)}</b>
+                <small className="games-narrow">{row.change != null && !unpriced(row) && change(row)}</small>
               </td>
               <td className="games-wide">{change(row)}</td>
               <td className="games-wide">{formatCount(row.cards)}</td>

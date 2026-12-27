@@ -8,7 +8,7 @@ import HomeNumbers from './HomeNumbers';
 import Moved from './Moved';
 import Todo from './Todo';
 import ValueChart from './ValueChart';
-import { gameLabel } from '../../utils/games';
+import { gameLabel, showsWorth } from '../../utils/games';
 import { useCurrentGame, useShownGames } from '../../utils/currentGame';
 import { displayName } from '../../utils/languages';
 import { priceText } from '../../utils/formatPrice';
@@ -49,7 +49,9 @@ function HomePage({ active = true, statsTrigger, nav, onUpdate, showToast, onPro
   const statsQuery = useApi(`/api/stats?currency=${currency}&${ofGame}`, null, { deps: [stamp] });
   const stats = statsQuery.data || null;
   const some = !!stats && stats.summary.totalCards > 0;
-  const historyQuery = useApi(`/api/stats/history?detail=1&period=${period}&currency=${currency}&${ofGame}`, null, { enabled: some, deps: [stamp] });
+  // With no value to speak of, Home counts the cards instead.
+  const priced = some && showsWorth(game, stats.summary.totalValue ?? 1);
+  const historyQuery = useApi(`/api/stats/history?detail=1&period=${period}&currency=${currency}&${ofGame}`, null, { enabled: priced, deps: [stamp] });
   // The chart and the change above it read this one answer, so they cannot disagree.
   const timeline = readTimeline(historyQuery.data);
   const todoQuery = useApi(`/api/stats/todo?currency=${currency}&${ofGame}`, null, { enabled: some && !numbers, deps: [stamp] });
@@ -89,7 +91,7 @@ function HomePage({ active = true, statsTrigger, nav, onUpdate, showToast, onPro
   const chart = <ValueChart timeline={timeline} query={historyQuery} currency={stats.summary.valueCurrency} />;
 
   if (numbers) {
-    return <HomeNumbers stats={stats} game={game} timeline={timeline} periods={periods} chart={chart} nav={nav} />;
+    return <HomeNumbers stats={stats} game={game} timeline={timeline} periods={priced && periods} chart={priced && chart} nav={nav} />;
   }
 
   const { summary, topValuable, recentAdditions = [] } = stats;
@@ -97,24 +99,25 @@ function HomePage({ active = true, statsTrigger, nav, onUpdate, showToast, onPro
   // In All games a card says which one it is of.
   const about = (card) => [!game && gameLabel(card.game, true), card.set_name, card.number && `#${card.number}`].filter(Boolean).join(' · ');
   const open = (card) => setOpened({ entries: [card.entry_id] });
+  const todo = <Todo data={todoQuery.data} nav={nav} onOpen={setOpened} />;
 
   return (
     <div className="home">
       <PokemonMigrationNotice onNavigate={nav.goTab} />
       <div className="home-head">
         <div>
-          <h1 title={summary.converted ? t('fx.convertedTotal', { currency: summary.valueCurrency, date: summary.fxDate }) : undefined}>{worthText(summary)}</h1>
-          <p>{t('cards.nCards', { count: summary.totalCards })} <Moved timeline={timeline} period={period} currency={summary.valueCurrency} /></p>
+          <h1 title={summary.converted ? t('fx.convertedTotal', { currency: summary.valueCurrency, date: summary.fxDate }) : undefined}>{priced ? worthText(summary) : t('cards.nCards', { count: summary.totalCards })}</h1>
+          {priced && <p>{t('cards.nCards', { count: summary.totalCards })} <Moved timeline={timeline} period={period} currency={summary.valueCurrency} /></p>}
         </div>
         <button type="button" className="finder-link" onClick={() => navigate(routePath('dashboard', 'stats'))}>{t('home.numbers')} <ArrowRight size={16} aria-hidden="true" /></button>
-        {periods}
+        {priced && periods}
       </div>
-      {chart}
+      {priced && chart}
       {!game && gamesTable}
 
       <div className="home-columns">
         <div>
-          <Todo data={todoQuery.data} nav={nav} onOpen={setOpened} />
+          {priced && todo}
           {recentAdditions.length > 0 && (
             <section className="glass-panel home-panel">
               <header>
@@ -133,6 +136,7 @@ function HomePage({ active = true, statsTrigger, nav, onUpdate, showToast, onPro
           )}
         </div>
         <div>
+          {!priced && todo}
           {collecting.length > 0 && (
             <section className="glass-panel home-panel">
               <header>
@@ -148,7 +152,7 @@ function HomePage({ active = true, statsTrigger, nav, onUpdate, showToast, onPro
               ))}
             </section>
           )}
-          <section className="glass-panel home-panel">
+          {priced && <section className="glass-panel home-panel">
             <header><h2>{t('home.dearest')}</h2></header>
             {topValuable.slice(0, 4).map((card) => {
               const moved = card.moved == null ? null : show(Math.abs(card.moved), card.price_currency);
@@ -163,7 +167,7 @@ function HomePage({ active = true, statsTrigger, nav, onUpdate, showToast, onPro
                 </button>
               );
             })}
-          </section>
+          </section>}
         </div>
       </div>
 

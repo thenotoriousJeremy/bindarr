@@ -914,6 +914,8 @@ async function addCollectionColumns(addColumns) {
   await addColumns('app_settings', { riftbound_prices_swept_at: 'DATETIME' });
   // The games served from TCGplayer's catalogue (tcgcsvGameApi): one sweep for all.
   await addColumns('app_settings', { tcgcsvgames_prices_swept_at: 'DATETIME' });
+  // Which state of MarvelCDB's cards is cached (marvelcdbApi.cachedVersion).
+  await addColumns('app_settings', { marvelcdb_version: 'TEXT' });
 
   await addColumns('collection', {
     user_id: 'INTEGER REFERENCES users(id) ON DELETE CASCADE',

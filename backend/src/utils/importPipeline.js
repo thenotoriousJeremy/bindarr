@@ -913,8 +913,10 @@ async function asksOf(file, plan, user, before) {
 // records it (routes/collection/add.js): nothing, or (the owner's default,
 // users.default_price_paid) what the copy is worth the day it comes in, so its
 // gain starts at zero instead of at its whole value. Not known, for a card whose price
-// has not been looked up yet: $0 would show all of it as gain once it has.
+// has not been looked up yet: $0 would show all of it as gain once it has. Nor for a card
+// of a game sold in packs that always hold the same ones, which has no price of its own.
 function defaultPricePaid(user, card, copy, valuation) {
+  if (games.hasFeature(card.game, 'packs')) return null;
   if (user && user.default_price_paid != null && !Number(user.default_price_paid)) return 0;
   if (briefFields(card)) return null;
   return copyValue({ ...card, ...copy, market_value: null }, valuation) || 0;

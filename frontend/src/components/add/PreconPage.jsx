@@ -7,7 +7,7 @@ import { failureText } from '../../utils/apiError';
 import { useCurrentGame } from '../../utils/currentGame';
 import { gameLabel, offersPrecons, preconGames } from '../../utils/games';
 import { useT } from '../../utils/i18n';
-import { goToTab, navigate, setTabParam, useTabParam } from '../../utils/router';
+import { closeToTop, goToTab, navigate, setTabParam, useTabParam } from '../../utils/router';
 import { routePath } from '../../utils/routes';
 import { sendJson } from '../../utils/request';
 import { switchGame } from '../../utils/switchGame';
@@ -64,8 +64,7 @@ function PreconPage({ active = true, offline = false, onChanged, showToast }) {
     try {
       const { data: made } = await sendJson('/api/precons/import', 'POST', { file, ...how });
       setDone({ ...made, name: made.deck?.name || deck.name });
-      setTabParam('precons', null);
-      window.scrollTo(0, 0);
+      closeToTop('precons');
       onChanged();
     } catch (err) {
       setRefused({ text: failureText(t, err, 'precon.errImport'), cards: err.body?.unresolved || [] });

@@ -4,6 +4,7 @@ import CardImage from './CardImage';
 import Price from './Price';
 import { useT } from '../utils/i18n';
 import { onActivateKey } from '../utils/a11y';
+import { showsWorth } from '../utils/games';
 import { langCode } from '../utils/languages';
 import { LatestRequest, isAbortError } from '../utils/request';
 
@@ -87,7 +88,7 @@ export default function PrintingPicker({ card, onPick, onCancel, showToast }) {
             <div className="tcg-card-info" style={{ textAlign: 'center', marginTop: '0.35rem' }}>
               <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>#{p.number}</div>
               <div style={{ fontSize: '0.65rem', color: 'var(--text-secondary)' }}>{p.set_name}</div>
-              <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--accent-yellow)' }}><Price value={p.price_trend} currency={p.price_currency} /></div>
+              <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--accent-yellow)' }}>{showsWorth(p.game, p.price_trend) && <Price value={p.price_trend} currency={p.price_currency} />}</div>
             </div>
           </div>
         ))}

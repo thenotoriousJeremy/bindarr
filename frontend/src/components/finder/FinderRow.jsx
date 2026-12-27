@@ -7,7 +7,7 @@ import { copyToAdd, stackPlaceText } from '../../utils/finder';
 import { conditionShort, containerTypeKey, printingShort } from '../../utils/cardOptions';
 import { displayName, isEnglish, langLabel } from '../../utils/languages';
 import { resolveCardPrice } from '../../utils/resolveCardPrice';
-import { gameLabel } from '../../utils/games';
+import { gameLabel, showsWorth } from '../../utils/games';
 import { useT } from '../../utils/i18n';
 
 // The name with the letters typed picked out.
@@ -36,13 +36,14 @@ const Facts = ({ set, rest }) => <span className="finder-facts">{set && <span cl
 // A stack of the user's copies: what they are, and where.
 function OwnRow({ row: { card, stack }, row, words, game, justAdded, cell }) {
   const { t } = useT();
+  const price = resolveCardPrice(card, stack.finish);
   return (
     <>
       <What card={card} name={displayName(card)} words={words} cell={cell}>
         <Facts set={card.set_name} rest={facts([numberOf(card), printingShort(t, stack.finish, game), stack.grader ? `${stack.grader} ${stack.grade ?? ''}`.trim() : conditionShort(t, stack.condition), !isEnglish(stack.language) && langLabel(stack.language)])} />
         <span className="finder-place"><MapPin size={14} aria-hidden="true" /> {stackPlaceText(t, stack, justAdded === row.id)}</span>
       </What>
-      <div {...cell} className="finder-price"><Price value={resolveCardPrice(card, stack.finish)} currency={card.price_currency} /></div>
+      <div {...cell} className="finder-price">{showsWorth(game, price) && <Price value={price} currency={card.price_currency} />}</div>
     </>
   );
 }

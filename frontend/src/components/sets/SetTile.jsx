@@ -4,10 +4,14 @@ import CardImage from '../CardImage';
 import Price from '../Price';
 import { PickBox } from '../SelectionBar';
 import WishlistHeart from '../WishlistHeart';
-import { printingLabel, printingShort } from '../../utils/cardOptions';
+import { hasFinishes, printingLabel, printingShort } from '../../utils/cardOptions';
 import { usualFinish } from '../../utils/addFlow';
 import { displayName } from '../../utils/languages';
 import { useT } from '../../utils/i18n';
+
+// What a + does, with the finish it adds where the game has more than one.
+const addText = (t, card, finish) => (hasFinishes(card.game) ? t('addFlow.addOne', { name: displayName(card), finish: printingLabel(t, finish, card.game) })
+  : t('addFlow.addOnePlain', { name: displayName(card) }));
 
 // How many there are, with − and + around it; "+ Add" while there is none. `printing` null
 // is the card itself: + adds its usual finish, − takes any copy.
@@ -15,7 +19,7 @@ function Count({ card, printing, count, onAdd, onRemove, always = false }) {
   const { t } = useT();
   const name = displayName(card);
   const finish = printing || usualFinish(card, card.game);
-  const addLabel = t('addFlow.addOne', { name, finish: printingLabel(t, finish, card.game) });
+  const addLabel = addText(t, card, finish);
   if (!count && !always) {
     return <button type="button" className="count-add" onClick={() => onAdd(card, finish)} aria-label={addLabel}><Plus size={16} aria-hidden="true" /> <span>{t('common.add')}</span></button>;
   }
@@ -54,7 +58,7 @@ export default memo(function SetTile({ card, variants, phone, selecting, selecte
       )) : phone ? (
         <div className="find-tile-act">
           {card.owned > 0 && <b className="count-only">×{card.owned}</b>}
-          <button type="button" className="set-plus" onClick={() => onAdd(card, usual, true)} aria-label={t('addFlow.addOne', { name, finish: printingLabel(t, usual, card.game) })}><Plus size={20} aria-hidden="true" /></button>
+          <button type="button" className="set-plus" onClick={() => onAdd(card, usual, true)} aria-label={addText(t, card, usual)}><Plus size={20} aria-hidden="true" /></button>
         </div>
       ) : <div className="find-tile-act"><Count card={card} printing={null} count={card.owned} onAdd={onAdd} onRemove={onRemove} /></div>)}
     </li>

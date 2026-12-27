@@ -1806,6 +1806,7 @@
 :root[data-theme="light"][data-tint="fab"] { --tint: #8a1a20; --tint-ink: #ffffff; }
 :root[data-theme="light"][data-tint="swu"] { --tint: #1a5f8a; --tint-ink: #ffffff; }
 :root[data-theme="light"][data-tint="gundam"] { --tint: #1b4fb3; --tint-ink: #ffffff; }
+:root[data-theme="light"][data-tint="champions"] { --tint: #a83a05; --tint-ink: #ffffff; }
 :root[data-theme="light"][data-tint="custom"] { --tint: #3d4654; --tint-ink: #ffffff; }
 :root[data-theme="dark"], [data-look="dark"] { --tint: #edede9; --tint-ink: #17181a; }
 :root[data-theme="dark"][data-tint="pokemon"] { --tint: #ff6b7e; --tint-ink: #17181a; }
@@ -1818,4 +1819,5 @@
 :root[data-theme="dark"][data-tint="fab"] { --tint: #ff8a80; --tint-ink: #17181a; }
 :root[data-theme="dark"][data-tint="swu"] { --tint: #57c7ff; --tint-ink: #17181a; }
 :root[data-theme="dark"][data-tint="gundam"] { --tint: #8fb0ff; --tint-ink: #17181a; }
+:root[data-theme="dark"][data-tint="champions"] { --tint: #ffd338; --tint-ink: #17181a; }
 :root[data-theme="dark"][data-tint="custom"] { --tint: #b4bfce; --tint-ink: #17181a; }

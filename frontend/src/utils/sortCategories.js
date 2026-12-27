@@ -34,7 +34,7 @@ export function categoryForField(t, card, field, setsList = []) {
     case 'rarity':
       return card.rarity || 'Common';
     case 'printing':
-      return printingLabel(t, card.printing || 'Normal', card.game);
+      return printingLabel(t, card.printing || 'Normal', card.game) || t('printing.normal');
     case 'language':
       return langLabel(card.language || 'English');
     case 'price': {

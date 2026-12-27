@@ -1,0 +1,8 @@
+[
+{"name":"Core Set","code":"core","position":1,"available":"2019-11-01","known":216,"total":355},
+{"name":"The Green Goblin","code":"gob","position":2,"available":"2019-12-20","known":61,"total":78},
+{"name":"Captain America","code":"cap","position":4,"available":"2019-12-20","known":35,"total":56},
+{"name":"The Rise of Red Skull","code":"trors","position":11,"available":"2020-09-04","known":191,"total":56},
+{"name":"SP//dr","code":"spdr","position":32,"available":"2022-07-15","known":39,"total":60},
+{"name":"Age of Apocalypse","code":"aoa","position":46,"available":"2024-03-29","known":226,"total":271}
+]

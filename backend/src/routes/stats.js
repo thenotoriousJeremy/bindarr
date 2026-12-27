@@ -223,8 +223,9 @@ router.get('/stats', route("Couldn't load your numbers", async (req, res) => {
 
   const setProgress = await setCompletionProgress(rows);
 
-  // Sort set progress by completion percentage descending
-  setProgress.sort((a, b) => b.percent - a.percent);
+  // The fullest first, and those with nothing missing last: Home shows what is in progress.
+  const full = (set) => Number(set.ownedUnique >= set.totalCards);
+  setProgress.sort((a, b) => full(a) - full(b) || b.percent - a.percent);
 
   const mintRate = totalCards > 0 ? parseFloat(((nearMintCount / totalCards) * 100).toFixed(1)) : 0.0;
   const vintageRatio = totalCards > 0 ? parseFloat(((vintageCount / totalCards) * 100).toFixed(1)) : 0.0;

@@ -118,7 +118,7 @@ export default function BulkEditDialog({ rows, onClose, onApplied, showToast }) 
       <form onSubmit={submit}>
         <div className="copy-fields">
           {pick('condition', t('card.condition'), CONDITIONS.map(c => [c, conditionLabel(t, c)]))}
-          {pick('printing', t('panel.finish'), options.printings.map(p => [p.value, printingLabel(t, p.value, oneGame || p.game)]))}
+          {options.printings.length > 1 && pick('printing', t('panel.finish'), options.printings.map(p => [p.value, printingLabel(t, p.value, oneGame || p.game)]))}
           {pick('language', t('card.language'), options.languages.map(l => [l, langLabel(l)]))}
           {money('paid', 'paidMode', t('panel.paid'), [
             ['each', t('bulkEdit.each')], ['weighted', t('bulkEdit.byWorth')], ['equal', t('bulkEdit.evenly')], ['none', t('lists.noPrice')],

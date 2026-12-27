@@ -3,6 +3,7 @@ import { buildDeckExport, buylistNeeds } from '../../utils/deckText';
 import { isSideboard } from '../../utils/deckRules';
 import { buildMassEntry, massEntryPage } from '../../utils/tcgMassEntryUrl';
 import { saveFile, safeFileName } from '../../utils/saveFile';
+import { gameInfo } from '../../utils/games';
 import { useT } from '../../utils/i18n';
 import { copyText } from '../../utils/clipboard';
 
@@ -16,6 +17,7 @@ export default function DeckCopyDialog({ deck, rules, format, setFormat, onClose
   const own = { mtg: ['mtga', 'deck.formatMtga'], pokemon: ['ptcgl', 'deck.chipTcgl'] }[game];
   const formats = [...(own ? [own] : []), ['plain', 'deck.chipPlain'], ['buylist', 'deck.chipMissing']];
   const chosen = formats.some(([key]) => key === format) ? format : formats[0][0];
+  const sold = !!gameInfo(game)?.marketplaces?.tcgplayer;
   // A Commander section only for a format with a command zone: a deck moved to
   // another format keeps the crowns it had.
   const text = buildDeckExport(deck.cards, chosen, { commanders: !!rules.commander });
@@ -44,7 +46,7 @@ export default function DeckCopyDialog({ deck, rules, format, setFormat, onClose
     <DeckDialog title={t('cards.export')} onClose={onClose}
       foot={(
         <>
-          {chosen === 'buylist' && <button type="button" className="btn btn-secondary" onClick={openMassEntry}>{t('deck.copyOpenTcg')}</button>}
+          {sold && chosen === 'buylist' && <button type="button" className="btn btn-secondary" onClick={openMassEntry}>{t('deck.copyOpenTcg')}</button>}
           <button type="button" className="btn btn-secondary" onClick={save}>{t('deck.saveFile')}</button>
           <button type="button" className="btn btn-primary" onClick={copy}>{t('common.copy')}</button>
         </>
@@ -54,7 +56,7 @@ export default function DeckCopyDialog({ deck, rules, format, setFormat, onClose
           <button key={key} type="button" className="finder-chip" aria-pressed={chosen === key} onClick={() => setFormat(key)}>{t(label)}</button>
         ))}
       </div>
-      {chosen === 'buylist' && <p className="home-note">{t('deck.buylistHint')}</p>}
+      {sold && chosen === 'buylist' && <p className="home-note">{t('deck.buylistHint')}</p>}
       {chosen !== 'buylist' && deck.cards.some(isSideboard) && <p className="home-note">{t('deck.exportSideboardHint')}</p>}
       <textarea readOnly className="input-control deck-text" rows={12} value={text} aria-label={t('cards.export')} />
     </DeckDialog>
