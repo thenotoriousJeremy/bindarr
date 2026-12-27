@@ -1,13 +1,22 @@
-name: Deploy Demo to GitHub Pages
+name: Deploy bindarr.dev
 
-# Builds the frontend in demo mode (fixture-backed, no backend) and publishes it
-# to GitHub Pages. Manual dispatch, plus any push to main that touches the
-# frontend. Enable Pages -> Source: GitHub Actions in repo settings once.
+# Builds the website (website/: the home page, and the docs from docs/*.md) and
+# the demo (the frontend with fixtures, no backend), and publishes both to GitHub
+# Pages: the website at the root, the demo under /demo/. Manual dispatch, plus any
+# push to main that touches what they are made from. The domain is set in the
+# repository's Pages settings; a CNAME file would be ignored.
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
-    paths: [ 'frontend/**' ]
+    paths:
+      - 'website/**'
+      - 'docs/*.md'
+      - 'README.md'
+      - 'PRIVACY.md'
+      - 'frontend/**'
+      - 'shared/**'
+      - '.github/workflows/website.yml'
 
 # Nothing by default; each job asks for what it needs. The build runs npm ci and
 # the whole frontend toolchain, so it can only read (configure-pages reads the
@@ -38,17 +47,23 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Build demo bundle
+      - name: Build the website
+        working-directory: website
+        run: |
+          npm ci
+          npm run build
+      - name: Build the demo
         working-directory: frontend
         env:
           VITE_DEMO: '1'
         run: |
           npm ci
           npm run build
+          mv dist ../website/dist/demo
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: frontend/dist
+          path: website/dist
 
   deploy:
     needs: build

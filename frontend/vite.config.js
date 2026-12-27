@@ -30,9 +30,9 @@ const servePublicOrt = {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  // Demo build is served from https://<user>.github.io/bindarr/, so assets need
+  // Demo build is served from https://bindarr.dev/demo/ (website.yml), so assets need
   // that sub-path prefix. Every other build (web/mobile) stays root-relative.
-  base: process.env.VITE_DEMO ? '/bindarr/' : '/',
+  base: process.env.VITE_DEMO ? '/demo/' : '/',
   // serviceWorker emits /sw.js (offline shell + last-read data) on a web build
   // only; the device-mode harness answers /api in the page and gets none.
   plugins: [react(), basicSsl(), ...(deviceWeb ? [servePublicOrt] : [serviceWorker({ version: pkg.version })])],

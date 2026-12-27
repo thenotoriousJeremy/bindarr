@@ -114,6 +114,24 @@ jobs:
         working-directory: frontend
         run: npm run check:locales
 
+  # bindarr.dev is made from docs/*.md, PRIVACY.md and the README, and its build
+  # stops on a link to a page, a heading or a file that isn't there. website.yml
+  # runs it only after a merge.
+  website:
+    name: Website and docs links
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build the website
+        working-directory: website
+        run: |
+          npm ci
+          npm run build
+
   # The TCGCSV mirror's sync script lives at the repo root and its workflow is
   # dispatch-only, so nothing else tests it before merge. Offline and
   # fixture-backed; needs no install.

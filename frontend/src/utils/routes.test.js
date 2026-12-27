@@ -101,7 +101,7 @@ test('a search keeps its line in the query string', () => {
 
 test('the address keeps its query for a search only', () => {
   assert.equal(appPath('/find', '?q=mew&game=pokemon', '/'), '/find?game=pokemon&q=mew');
-  assert.equal(appPath('/bindarr/find', '?q=mew', '/bindarr/'), '/find?q=mew');
+  assert.equal(appPath('/demo/find', '?q=mew', '/demo/'), '/find?q=mew');
   assert.equal(appPath('/decks/3', '?x=1', '/'), '/decks/3');
   assert.equal(appPath('/', '?oidc_code=abc', '/'), '/');
   const s = memoryStorage();
@@ -131,13 +131,13 @@ test('non-routes parse to null', () => {
   }
 });
 
-test('base path is stripped and restored (demo build lives under /bindarr/)', () => {
+test('base path is stripped and restored (demo build lives under /demo/)', () => {
   assert.equal(stripBase('/decks/3', '/'), '/decks/3');
-  assert.equal(stripBase('/bindarr/decks/3', '/bindarr/'), '/decks/3');
-  assert.equal(stripBase('/bindarr', '/bindarr/'), '/');
-  assert.equal(stripBase('/bindarr/', '/bindarr/'), '/');
+  assert.equal(stripBase('/demo/decks/3', '/demo/'), '/decks/3');
+  assert.equal(stripBase('/demo', '/demo/'), '/');
+  assert.equal(stripBase('/demo/', '/demo/'), '/');
   assert.equal(withBase('/decks/3', '/'), '/decks/3');
-  assert.equal(withBase('/decks/3', '/bindarr/'), '/bindarr/decks/3');
+  assert.equal(withBase('/decks/3', '/demo/'), '/demo/decks/3');
 });
 
 test('an intended deep link survives the login screen, once', () => {

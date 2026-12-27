@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bindarr, a self-hosted collection manager for trading cards</title>
+<meta name="description" content="Scan cards with your phone, track prices, know which binder pocket each card is in, and build decks from what you own.">
+<link rel="canonical" href="https://bindarr.dev/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://bindarr.dev/">
+<meta property="og:title" content="Bindarr">
+<meta property="og:description" content="A self-hosted collection manager for trading cards">
+<meta property="og:image" content="https://bindarr.dev/images/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/outfit-v15-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/home.css">
+</head>
+<body class="home">
+<a class="skip" href="#storage">Skip to the content</a>
+
+<header class="hero">
+  <nav class="top" aria-label="Main">
+    <a href="/docs/">Docs</a>
+    <a href="/demo/">Demo</a>
+    <a href="https://github.com/thenotoriousJeremy/bindarr">GitHub</a>
+  </nav>
+  <div class="hero-in">
+    <div class="hero-text">
+      <h1><img src="/logo.svg" alt="" width="96" height="96">Bindarr</h1>
+      <p class="lead">A self-hosted collection manager for trading cards. Scan them, price them, and find them in your binders.</p>
+      <p class="works"><b>Works with</b> Pokémon, Magic: The Gathering, Lorcana, <span>Yu-Gi-Oh!</span>, One Piece, Riftbound, Digimon, Flesh and Blood, Star Wars: Unlimited, Gundam and Marvel Champions.</p>
+      <p class="do"><a class="button" href="/demo/">Try the demo</a><a class="button is-quiet" href="#install">Install</a></p>
+    </div>
+    <img class="phones" src="/images/phones-1600.webp" srcset="/images/phones-900.webp 900w, /images/phones-1600.webp 1600w" sizes="(max-width: 760px) 146vw, (max-width: 1020px) 92vw, 56vw" width="1600" height="1357" fetchpriority="high"
+      alt="Three phones: a Lorcana collection's value over a year, a binder page with cards from nine games, and the camera scanning a Charizard">
+  </div>
+  <nav class="box" aria-label="On this page">
+    <a class="scanning" href="#scanning" style="--i:1;--c:1"><span>Scanning</span></a>
+    <a class="prices" href="#prices" style="--i:2;--c:2"><span>Prices</span></a>
+    <a class="decks" href="#decks" style="--i:3;--c:3"><span>Decks</span></a>
+    <a class="friends is-back" href="#friends" style="--i:4;--c:0"><span>Friends</span></a>
+    <a class="games is-back" href="#games" style="--i:5;--c:1"><span>Games</span></a>
+    <a class="more is-back" href="#more" style="--i:6;--c:2"><span>More</span></a>
+    <a class="install is-back" href="#install" style="--i:7;--c:3"><span>Install</span></a>
+  </nav>
+</header>
+
+<main>
+<section class="part storage" id="storage" style="--i:0;--c:0">
+  <h2>Storage</h2>
+  <div class="in">
+    <div class="say is-wide">
+      <p class="first">Set up your binders page by page and your boxes row by row. Open a card to see the binder, page and pocket it's in.</p>
+      <div>
+        <p><b>Put away</b> goes through your unsorted cards one at a time and shows you the page and pocket for each.</p>
+        <p>You can lay your own artwork across a page and print it as inserts for the pockets.</p>
+        <p><a href="/docs/using-bindarr/#binders-and-boxes">More about binders and boxes</a></p>
+      </div>
+    </div>
+    <div class="shots">
+      <picture>
+        <source media="(max-width: 760px)" srcset="/images/storage-m.webp" width="900" height="1344">
+        <img class="spread" src="/images/storage-1300.webp" srcset="/images/storage-1300.webp 1300w, /images/storage-2224.webp 2223w" sizes="(max-width: 1240px) 90vw, 1112px" width="2223" height="1547" loading="lazy" alt="Two pages of a binder in Bindarr, with nine Magic cards on each">
+      </picture>
+      <img class="place" src="/images/place.webp" width="820" height="1670" loading="lazy" alt="The page of a card, Nicol Bolas, the Ravager. It's in Commander Staples, page 2, pocket 3.">
+    </div>
+  </div>
+</section>
+
+<section class="part scanning" id="scanning" style="--i:1;--c:1">
+  <h2>Scanning</h2>
+  <div class="in">
+    <div class="say">
+      <p class="first">Put a card in front of the camera. Bindarr recognizes it by its artwork and adds it to your collection.</p>
+    </div>
+    <div class="say">
+      <p>Your own server does the matching. Without a server, the phone does. The picture isn't sent to anyone else.</p>
+      <p>Works for every game but Marvel Champions. First, you download the scanner and a catalog for each game.</p>
+      <p><a href="/docs/scanning/">More about scanning</a></p>
+    </div>
+    <div class="shots"><div class="phone"><img src="/images/scan.webp" width="920" height="2000" loading="lazy" alt="The camera in Bindarr with a Pikachu card in view, outlined in green. It says: Pikachu added."></div></div>
+  </div>
+</section>
+
+<section class="part prices" id="prices" style="--i:2;--c:2">
+  <h2>Prices</h2>
+  <div class="in">
+    <div class="say">
+      <p class="first">Market prices for your cards, how they've changed, and what you paid</p>
+      <p>Graded cards and sealed boxes can have their own value.</p>
+      <p>Set a max price for a card on your wishlist, and your server sends you a message on Discord or ntfy when it drops to that.</p>
+      <p><a href="/docs/card-data/#prices">Where prices come from</a></p>
+    </div>
+    <div class="shots">
+      <picture>
+        <source media="(max-width: 760px)" srcset="/images/prices-m.webp" width="900" height="1029">
+        <img src="/images/prices-1200.webp" srcset="/images/prices-1200.webp 1200w, /images/prices-2000.webp 2000w" sizes="(max-width: 1100px) 90vw, 1000px" width="2000" height="1364" loading="lazy" alt="Stats of a Lorcana collection: value, price paid, gain, a chart over a year, and the value of each set">
+      </picture>
+    </div>
+  </div>
+</section>
+
+<section class="part decks" id="decks" style="--i:3;--c:3">
+  <h2>Decks</h2>
+  <div class="in">
+    <div class="say">
+      <p class="first">Build a deck from the cards you own. Bindarr shows which cards you're missing and checks the format's rules.</p>
+      <p><b>Take out</b> lists the deck's cards by binder and box. <b>Put back</b> shows the same list when you return them.</p>
+      <p>Paste a list from another app, or start from a precon.</p>
+      <p><a href="/docs/using-bindarr/#decks">More about decks</a></p>
+    </div>
+    <div class="shots">
+      <picture>
+        <source media="(max-width: 760px)" srcset="/images/decks-m.webp" width="900" height="1746">
+        <img class="list" src="/images/decks.webp" width="1076" height="2100" loading="lazy" alt="A Riftbound deck, Jinx, Loose Cannon: each card with its price, how many are in the deck, and the box it's in">
+      </picture>
+      <img class="side" src="/images/decks-side.webp" width="580" height="1320" loading="lazy" alt="Cards by cost, and the deck check: legal in Constructed, 56 cards, 3 missing for $17.88">
+    </div>
+  </div>
+</section>
+
+<section class="part friends" id="friends" style="--i:4;--c:0">
+  <h2>Friends</h2>
+  <div class="in">
+    <div class="say">
+      <p class="first">You see the cards your friends add and the binders they share, and you can offer trades.</p>
+      <p>They can be on your server or run their own Bindarr. Yours and theirs connect to each other directly.</p>
+      <p>Friends never see what you paid, what a card is worth or your notes.</p>
+      <p><a href="/docs/friends/">More about friends</a></p>
+    </div>
+    <div class="shots">
+      <picture>
+        <source media="(max-width: 760px)" srcset="/images/friends-m.webp" width="900" height="1406">
+        <img class="posts" src="/images/friends.webp" width="1360" height="1310" loading="lazy" alt="The feed. Robin added 5 cards. Sam shared a binder called Goat Format.">
+      </picture>
+      <img class="trade" src="/images/trade.webp" width="1100" height="579" loading="lazy" alt="Robin wants to trade: Dark Magician and Summoned Skull for Blue-Eyes Ultimate Dragon">
+    </div>
+  </div>
+</section>
+
+<section class="part games" id="games" style="--i:5;--c:1">
+  <h2>Games</h2>
+  <div class="in">
+    <div class="say is-wide">
+      <p class="first">Pokémon, Magic: The Gathering, Disney Lorcana, Riftbound, <span>Yu-Gi-Oh!</span>, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited, the Gundam Card Game and Marvel Champions</p>
+      <div>
+        <!-- after 2.1.1 --><p>Coming with the next version: Marvel Champions, and Riftbound in the phone apps</p><!-- end -->
+        <p>Each game has its own colors in the app. This page uses some of them. You can also pick one theme for all games.</p>
+        <p>For anything else, like a discontinued game, add the cards yourself as <a href="/docs/using-bindarr/#custom-cards">custom cards</a>.</p>
+      </div>
+    </div>
+    <div class="shots">
+      <img class="spread" src="/images/games-1400.webp" srcset="/images/games-1400.webp 1400w, /images/games-2476.webp 2476w" sizes="(max-width: 1400px) 92vw, 1320px" width="2476" height="1729" loading="lazy" alt="Two pages of a binder with cards from all eleven games">
+    </div>
+  </div>
+</section>
+
+<section class="part more" id="more" style="--i:6;--c:2">
+  <h2>More</h2>
+  <div class="in">
+    <dl>
+      <div><dt>Sets</dt><dd>How far along each set is, and which cards are missing</dd></div>
+      <div><dt>Lists</dt><dd>A wishlist and as many other lists as you like</dd></div>
+      <div><dt>Sealed product</dt><dd>Boxes and packs, one by one, linked to the cards you pulled from them</dd></div>
+      <div><dt>Trades and sales</dt><dd>Trade with people on your server, and keep track of what you sold</dd></div>
+      <div><dt>Import</dt><dd>Moxfield, Archidekt, Deckbox, ManaBox, Dragon Shield, TCGplayer and other CSV files, or a plain list of names</dd></div>
+      <div><dt>Export</dt><dd>CSV, JSON, a full backup, or a file for another app</dd></div>
+      <div><dt>Languages</dt><dd>Cards in 11 languages, and the app in 11 languages</dd></div>
+      <div><dt>Accounts</dt><dd>As many as you like on one server, with single sign-on (OpenID Connect)</dd></div>
+      <div><dt>Share links</dt><dd>Show your collection, your wishlist or one tag to anyone with the link</dd></div>
+      <div><dt>Without a connection</dt><dd>You can still look things up and make changes. They sync later.</dd></div>
+    </dl>
+    <p><a href="/docs/using-bindarr/">Everything Bindarr does</a></p>
+  </div>
+</section>
+
+<section class="part install" id="install" style="--i:7;--c:3">
+  <h2>Install</h2>
+  <div class="in">
+    <div class="steps">
+      <p class="first">On a server with Docker, save this as <code>docker-compose.yml</code>:</p>
+      {{compose}}
+      <p>Start it and look up the setup code:</p>
+      {{start}}
+      <p>Open <code>http://localhost:3001</code>, enter the code and create the admin account. To scan cards, download the scanner and a catalog for each game under <b>Admin → Scan catalogs</b>.</p>
+      <p><a href="/docs/install/">More about installing</a></p>
+    </div>
+    <div class="ways">
+      <h3>Without Docker</h3>
+      <p>Each <a href="https://github.com/thenotoriousJeremy/bindarr/releases/latest">release</a> has a server for Windows, macOS and Linux.</p>
+      <h3>Android</h3>
+      <p><a href="https://play.google.com/apps/testing/com.bindarr.app">Join the test on Google Play</a> or <a href="https://github.com/thenotoriousJeremy/bindarr/releases/latest">download the APK</a>.</p>
+      <h3>iPhone and iPad</h3>
+      <p><a href="https://testflight.apple.com/join/Jeb9vU7Q">Join the test on TestFlight</a>.</p>
+      <h3>Without a server</h3>
+      <p>The phone apps also work on their own. Your collection is then only on the phone, with no account.</p>
+      <h3>Cost</h3>
+      <p>Free. The code is on <a href="https://github.com/thenotoriousJeremy/bindarr">GitHub</a> under the MIT license.</p>
+    </div>
+  </div>
+</section>
+</main>
+{{footer}}
+<script src="/site.js" defer></script>
+</body>
+</html>

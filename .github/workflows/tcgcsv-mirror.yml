@@ -7,7 +7,7 @@ name: TCGCSV mirror
 # Published to the orphan branch `tcgcsv-mirror` as a single force-pushed commit,
 # read by instances through
 #   https://raw.githubusercontent.com/thenotoriousJeremy/bindarr/tcgcsv-mirror
-# Not GitHub Pages: Pages already serves the demo (pages-demo.yml), and a second
+# Not GitHub Pages: Pages already serves bindarr.dev (website.yml), and a second
 # deploy would replace it.
 on:
   workflow_dispatch:
