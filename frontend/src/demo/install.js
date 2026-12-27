@@ -5,6 +5,7 @@
 import { friendsAnswer } from './friends.js';
 
 import { demoFind } from './find.js';
+import { ORIGINS, originsCards, originsPage } from './origins.js';
 import { demoStats } from './stats.js';
 import { demoLocations, demoPutAway } from './storage.js';
 
@@ -35,6 +36,20 @@ localStorage.setItem('bindarr_user', JSON.stringify({ username: 'demo', role: 'a
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 
+// The copies a request asks for: of one game or card, or in one place
+// (backend/src/routes/collection/entries.js).
+const NARROWED_BY = ['game', 'card_id', 'location_id', 'compartment_id'];
+const copiesFor = (query) => sample.collection.filter(row => NARROWED_BY.every(key => !query.has(key) || String(row[key] ?? 'none') === query.get(key)));
+
+// What reaches past the collection in Riftbound, and so needs every card of Origins:
+// read when it is first asked for.
+const needsOrigins = (path, query) => (path === '/api/set-completion' ? query.get('set') === ORIGINS
+  : /^\/api\/(find|search)(\/|$)/.test(path) && [query.get('game'), ...(query.get('games') || '').split(',')].includes('riftbound'));
+async function fromOrigins(path, query) {
+  const cards = originsCards((await import('./origins.json')).default);
+  return json(path === '/api/set-completion' ? originsPage(cards, sample) : demoFind(path, query, { ...sample, origins: cards }) || {});
+}
+
 const orig = window.fetch.bind(window);
 
 window.fetch = (input, opts = {}) => {
@@ -51,7 +66,14 @@ window.fetch = (input, opts = {}) => {
     const { body, status } = friendsAnswer(method, path + (url.includes('?') ? url.slice(url.indexOf('?')) : ''), routes['/api/collection']);
     return Promise.resolve(json(body, status));
   }
-  if (method === 'GET' && path === '/api/set-completion') return Promise.resolve(json({ error: 'The demo only knows the cards in its collection' }, 404));
+  if (method === 'GET' && needsOrigins(path, query)) return fromOrigins(path, query);
+  if (method === 'GET' && path === '/api/collection') return Promise.resolve(json(copiesFor(query)));
+  // The copies of a card that is opened.
+  if (method === 'POST' && path === '/api/collection/lookup') {
+    const wanted = JSON.parse(opts.body).entry_ids.map(Number);
+    return Promise.resolve(json(sample.collection.filter(row => wanted.includes(row.entry_id))));
+  }
+  if (method === 'GET' && path === '/api/set-completion') return Promise.resolve(json({ error: "The demo doesn't have this set's cards" }, 404));
   if (method === 'GET' && (path.startsWith('/api/stats') || path === '/api/set-completion/started')) return Promise.resolve(json(demoStats(path, query, sample) || {}));
   if (method === 'GET' && path === '/api/locations') return Promise.resolve(json(demoLocations(sample)));
   if (method === 'POST' && /^\/api\/locations\/(put-away|\d+\/recommend)$/.test(path)) return Promise.resolve(json(demoPutAway(path, JSON.parse(opts.body || '{}'), sample)));
