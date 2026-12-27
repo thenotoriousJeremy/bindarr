@@ -39,7 +39,7 @@ const SITE = 'https://marvelcdb.com';
 const CARDS = '/api/public/cards/?encounter=1';
 const PACKS = '/api/public/packs/';
 // Raise it when normalizing changes, and every install fetches the cards again.
-const SHAPE = 1;
+const SHAPE = 2;
 // An id that is not cached may be newer than the cache, so it can refresh, at most
 // this often.
 const MISS_REFRESH_MS = 60 * 60 * 1000;
@@ -177,6 +177,8 @@ function nameOf({ front, faces }) {
 const ownSet = (r) => r.card_set_code && r.faction_code !== 'encounter';
 const isIdentity = (r) => r.type_code === 'hero' || r.type_code === 'alter_ego';
 const isPermanent = (card) => card.faces.some(f => f.permanent);
+// The cards a hero starts with: the alter-ego's, for that side lies up at first.
+const openingHand = (card) => number(card.faces.find(f => f.type_code === 'alter_ego')?.hand_size);
 
 // MarvelCDB's rows -> the cards as card_cache keeps them. Pure.
 function normalizeCatalogue(rows) {
@@ -223,9 +225,9 @@ function normalizeCatalogue(rows) {
         ...(number(front.set_position) ? { set_number: number(front.set_position) } : {}),
         ...(front.deck_limit ? { deck_limit: front.deck_limit } : {}),
         ...(isPermanent(c) ? { permanent: true } : {}),
-        // What the deck rules read (shared/deckRules.mjs).
+        // What the deck rules (shared/deckRules.mjs) and an opening hand read.
         ...(front.resource_energy ? { energy: front.resource_energy } : {}),
-        ...(identity ? { own_cards: ownCards.get(front.card_set_code) || 0 } : {}),
+        ...(identity ? { own_cards: ownCards.get(front.card_set_code) || 0, hand_size: openingHand(c) } : {}),
         ...(front.deck_options ? { options: front.deck_options } : {}),
         ...(front.deck_requirements ? { requirements: front.deck_requirements } : {}),
       },

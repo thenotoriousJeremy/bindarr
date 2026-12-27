@@ -261,7 +261,8 @@ function riftboundWarnings(list, side = []) {
 // allows itself (three of most). What a hero may do differently, like Spider-Woman's
 // two aspects, comes with the hero's card (`attributes`, backend/src/marvelcdbApi.js).
 
-const factsOf = (card) => {
+// The numbers and facts on a card (`attributes`), parsed or as the database keeps them.
+export const factsOf = (card) => {
   const raw = card && card.attributes;
   if (typeof raw !== 'string') return raw || {};
   try { return JSON.parse(raw) || {}; } catch { return {}; }
@@ -573,6 +574,13 @@ export function isBasicEnergyOrLand(card, game) {
 export function isOutsideDeck(card, game) {
   const entry = gameEntry(game || (card && card.game));
   return !!(card && entry.outsideDeck && entry.outsideDeck(card));
+}
+
+// Whether a card in a deck's list lies beside the deck itself (the game's
+// `sizeExcludes`: Gundam's resource deck, a Marvel Champions hero).
+export function isBesideDeck(card, game) {
+  const entry = gameEntry(game || (card && card.game));
+  return !!(card && entry.sizeExcludes && entry.sizeExcludes(card));
 }
 
 // Whether a deck card is in the deck's sideboard (deck_cards.board) rather than

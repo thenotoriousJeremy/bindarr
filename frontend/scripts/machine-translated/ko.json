@@ -3080,5 +3080,8 @@
   "deck.ch.aspects.other": "da56173c:ad3929c7",
   "deck.ch.equalAspects.other": "c0c10cb6:91649fa8",
   "deck.ch.extraCards.other": "864a8404:8a6e2d54",
-  "deck.ch.extraNames.other": "ba0dfc33:14c95fd3"
+  "deck.ch.extraNames.other": "ba0dfc33:14c95fd3",
+  "deck.lifeAside.other": "b8a2735f:bad871ce",
+  "deck.securityAside.other": "ceff30aa:7160f535",
+  "deck.shieldsAside.other": "35af003f:0268ccc4"
 }

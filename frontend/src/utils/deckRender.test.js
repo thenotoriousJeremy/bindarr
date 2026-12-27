@@ -158,6 +158,23 @@ test('a hand can be drawn from a deck, but not in Riftbound', async () => {
   assert.doesNotMatch(await shown('riftbound', 'Constructed'), /Draw a hand/);
 });
 
+test('the opening hand is dealt as the game deals it', async () => {
+  const { default: DeckHandDialog } = await load('/src/components/deck/DeckHandDialog.jsx');
+  const dealt = (game, cards, format) => render(DeckHandDialog, { deck: { format, cards }, game, onClose: noop, onPreview: noop });
+  const inHand = (html) => [...html.matchAll(/<li><button type="button" aria-label="([^"]*)"/g)].map(m => m[1]);
+  const onePiece = dealt('onepiece', [
+    card('l', 'Luffy', { supertype: 'Leader', subtypes: [], attributes: { Life: '4' } }), card('n', 'Nami', { supertype: 'Character', subtypes: [], quantity: 50 }),
+  ], 'Standard');
+  assert.deepEqual(inHand(onePiece), Array(5).fill('Nami'));
+  assert.match(text(onePiece), /4 life cards set aside 41 cards left New hand Draw a card/);
+  const edh = dealt('mtg', [card('k', 'Krenko', { is_commander: 1 }), card('m', 'Mountain', { quantity: 99, subtypes: ['Basic', 'Land'] })], 'Commander / EDH');
+  assert.deepEqual(inHand(edh), Array(7).fill('Mountain'));
+  assert.match(text(edh), /92 cards left New hand Mulligan to 6 Draw a card/);
+  assert.doesNotMatch(text(edh), /set aside/);
+  const pokemon = text(dealt('pokemon', [card('p', 'Pikachu', { supertype: 'Pokémon', subtypes: [], quantity: 60 })], 'Standard'));
+  assert.match(pokemon, /6 prize cards set aside 47 cards left New hand Draw a card/);
+});
+
 test('a deck that is out says since when and offers to take it back', async () => {
   const shown = text(await page({ id: 7, name: 'Away', game: 'mtg', checked_out: 1, checked_out_at: '2026-01-03T12:00:00Z', cards: [] }, 'Modern')());
   assert.match(shown, /Taken out January 3/);

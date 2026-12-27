@@ -95,6 +95,7 @@ Other ways to run it (prebuilt server binary, mobile apps, building from source)
 | [MOBILE.md](MOBILE.md) | The mobile apps and running without a server |
 | [PROJECT.md](PROJECT.md) | Architecture and code layout |
 | [PRIVACY.md](PRIVACY.md) | Every service Bindarr contacts, and what it sends |
+| [TERMS.md](TERMS.md) | The terms for using the apps, the server, the website and the demo |
 
 ## Contributing
 

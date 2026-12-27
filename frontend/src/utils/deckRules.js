@@ -9,7 +9,7 @@ import { gameInfo } from './games.js';
 
 export {
   formatNames, defaultFormat, defaultTargetSize, supportsAnyPrinting, defaultAnyPrinting,
-  copyLimit, isBasicEnergyOrLand, isOutsideDeck, isMtgToken, isSideboard, offersSideboard,
+  copyLimit, factsOf, isBasicEnergyOrLand, isBesideDeck, isOutsideDeck, isMtgToken, isSideboard, offersSideboard,
 } from '../../../shared/deckRules.mjs';
 
 // The rules a deck is held to, its sideboard among them (`sideboard`: null, or

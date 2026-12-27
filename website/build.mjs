@@ -26,6 +26,7 @@ const PAGES = [
   { file: 'docs/backups.md', url: '/docs/backups/' },
   { file: 'docs/configuration.md', url: '/docs/configuration/' },
   { file: 'PRIVACY.md', url: '/privacy/' },
+  { file: 'TERMS.md', url: '/terms/' },
 ];
 
 const text = async (file) => (await readFile(file, 'utf8')).replace(/\r\n/g, '\n');

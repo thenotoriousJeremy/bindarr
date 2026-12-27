@@ -11,6 +11,7 @@ release also carries fuller notes on its
 - **Add whole packs.** A Marvel Champions pack always holds the same cards, so tick the packs you have under **+ Add → Whole packs** and every card goes in, as many times as it's in the pack. They can go into a new box each, one binder or box, or Unsorted. Undo takes it all back.
 - **Marvel Champions decks** are checked against the game's rules: one hero with all of their cards, the aspects, copy limits and 40 to 50 cards. You can paste a list copied from MarvelCDB, hero included.
 - **Riftbound is in the mobile apps**, with or without a server. Until now only the web version had it.
+- **[Terms of service](TERMS.md)** for the apps, the server, the website and the demo.
 
 ### Changed
 - **The Add button for selected cards is no longer red**, in the search and in sets. It looked like Delete.
@@ -18,6 +19,9 @@ release also carries fuller notes on its
 - **Riftbound decks have no Draw a hand.** It dealt seven cards and set six prize cards aside, and Riftbound has no prize cards.
 
 ### Fixed
+- **Draw a hand follows each game's own rules.** It always drew seven cards and, outside Magic, set six prize cards aside, which only Pokémon has. The hand now has the size the game says. One Piece sets life cards aside, Digimon security cards and Gundam shields. Leaders, heroes, equipment and the Extra Deck are never in the hand.
+- **Draw a hand leaves the commander out** in Magic's Commander and Brawl.
+- **A smaller hand is only offered in Magic.** In the other games a new hand has as many cards as the first.
 - **Home shows the sets you're working on when you've finished four or more.** The finished ones took their place.
 - **After you add a precon on a phone, the message with Undo is in sight.** The page stayed scrolled down.
 - **Sideways cards are shown whole**, lying on their side, in the search, in sets and in a deck's pictures. Riftbound's battlefields were cut to their middle there.
