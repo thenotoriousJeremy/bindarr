@@ -61,7 +61,7 @@ details. Each is governed by its own privacy policy.
 | Scryfall | `api.scryfall.com`, `data.scryfall.io` | Magic cards, sets and prices; its bulk card file when an admin builds a whole English Magic scan catalog | Search terms; for the daily price refresh, the set and number (or name) of each Magic card you own or have in a deck |
 | Lorcast | `api.lorcast.com` | Disney Lorcana cards, sets and prices | Search terms, set and card ids; price refreshes for the Lorcana cards you own |
 | RiftCodex | `api.riftcodex.com` | The Riftbound card list, downloaded whole on first use and refreshed weekly | Nothing beyond the request |
-| MarvelCDB | `marvelcdb.com` | The Marvel Champions card list, downloaded whole on first use, then checked for changes once a day | Nothing beyond the request |
+| MarvelCDB | `marvelcdb.com` | The Marvel Champions card list, downloaded whole on first use, then checked for changes once a day (in device mode, downloaded again once a week) | Nothing beyond the request |
 | MTGJSON | `mtgjson.com` | Preconstructed Magic decks and Secret Lair drops, when you browse or import them | Which deck |
 | TCGplayer prices, through the project's TCGCSV mirror | `raw.githubusercontent.com` (GitHub) | Daily price files, so installs never contact TCGCSV themselves; the card lists of the games served from TCGplayer's catalog (Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited, Gundam) once one is switched on, and of the Pokémon cards TCGdex lacks | Which price files are downloaded follows the sets your collection and lists hold (and sealed products, if enabled); no card list. `TCGCSV_BASE_URL` can point it elsewhere |
 

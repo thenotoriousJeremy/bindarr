@@ -139,7 +139,13 @@ the UI makes is answered in-process.
   come from the last version synced. A game's first use writes its card list in the
   background too: until it is done, its search and set list answer with what is
   cached and say so (`X-Catalogue-Pending`), and the app shows "downloading" rather
-  than "no matches". Leaving device mode stops these jobs.
+  than "no matches". Riftbound's and Marvel Champions' whole card lists download on
+  first use as a job of their own: the page that asked waits for it, the rest of the
+  app doesn't. Leaving device mode stops these jobs.
+- A phone never asks a provider only for what has changed (`If-None-Match`,
+  `If-Modified-Since`; `askOutright` in `backend/src/embedded/index.js`): Android's
+  web view can't pass on the 304 it may get, and the app would take it for a failed
+  connection.
 - There is one account and no login. The phone's owner is the `admin` user, with a
   session that never expires.
 

@@ -7,9 +7,10 @@ release also carries fuller notes on its
 ## [Unreleased]
 
 ### Added
-- **Marvel Champions.** Turn it on under **Settings → Games**: the core set and every hero, scenario and campaign pack, with cards and pictures from [MarvelCDB](https://marvelcdb.com). Storage, lists, trades and sets work as in any other game. There are no market prices and no camera scanning, and the mobile apps leave the game out.
+- **Marvel Champions.** Turn it on under **Settings → Games**: the core set and every hero, scenario and campaign pack, with cards and pictures from [MarvelCDB](https://marvelcdb.com). Storage, lists, trades and sets work as in any other game. There are no market prices and no camera scanning.
 - **Add whole packs.** A Marvel Champions pack always holds the same cards, so tick the packs you have under **+ Add → Whole packs** and every card goes in, as many times as it's in the pack. They can go into a new box each, one binder or box, or Unsorted. Undo takes it all back.
 - **Marvel Champions decks** are checked against the game's rules: one hero with all of their cards, the aspects, copy limits and 40 to 50 cards. You can paste a list copied from MarvelCDB, hero included.
+- **Riftbound is in the mobile apps**, with or without a server. Until now only the web version had it.
 
 ### Changed
 - **The Add button for selected cards is no longer red**, in the search and in sets. It looked like Delete.
@@ -22,6 +23,7 @@ release also carries fuller notes on its
 - **A Riftbound card opened from its set shows its text and numbers**, also when you don't have it.
 - The details of a card you don't have no longer end in a stray 0.
 - An exported CSV leaves the rarity empty for a card that has none. It said Common.
+- On Android without a server, the feed said it couldn't load somebody's posts when they had nothing new.
 
 ## [2.1.1] - 2026-12-26
 

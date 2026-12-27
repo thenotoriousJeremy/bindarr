@@ -11,8 +11,6 @@ globalThis.localStorage = {
 };
 globalThis.window = { location: { pathname: '/', search: '' } };
 globalThis.document = { documentElement: { setAttribute() {}, removeAttribute() {} } };
-// The store-distributed app, which leaves Riftbound out of GAMES.
-globalThis.Capacitor = { isNativePlatform: () => true };
 
 const { applyUiPrefs, saveUiPrefs, storedPrefs } = await import('./uiPrefs.js');
 const { GAMES, enabledGames, setGameEnabled, defaultGame } = await import('./games.js');
@@ -48,7 +46,7 @@ test('choices made before the account kept any are offered to it once', () => {
   setGameEnabled('mtg', false);
   store.set('bindarr_currency', 'JPY');
   const { push, gamesChanged, currencyChanged } = applyUiPrefs(ash(null));
-  assert.deepEqual(push, { hidden_games: ['mtg'], shown_games: ['pokemon', 'lorcana'], currency: 'JPY' });
+  assert.deepEqual(push, { hidden_games: ['mtg'], shown_games: ['pokemon', 'lorcana', 'riftbound'], currency: 'JPY' });
   assert.equal(gamesChanged || currencyChanged, false);
   assert.equal(applyUiPrefs(ash(push)).push, null);
 });
@@ -57,7 +55,7 @@ test('a key the account lacks is offered, the rest come from it', () => {
   store.set('bindarr_currency', 'JPY');
   setGameEnabled('mtg', false);
   const { push } = applyUiPrefs(ash({ currency: 'EUR' }));
-  assert.deepEqual(push, { hidden_games: ['mtg'], shown_games: ['pokemon', 'lorcana'] });
+  assert.deepEqual(push, { hidden_games: ['mtg'], shown_games: ['pokemon', 'lorcana', 'riftbound'] });
   assert.equal(getCurrency(), 'EUR');
 });
 
@@ -96,21 +94,21 @@ test('the next account on this browser gets none of the last one\'s choices', ()
   assert.equal(applyUiPrefs(misty(null), 'https://other.test').push, null);
 });
 
-test('the store app keeps the account\'s Riftbound choice', () => {
-  assert.ok(!GAMES.some(g => g.value === 'riftbound'));
+test('an app older than its server keeps the account\'s choice for a game it doesn\'t know', () => {
+  assert.ok(!GAMES.some(g => g.value === 'later'));
   for (const prefs of [
-    { hidden_games: ['riftbound'], shown_games: [], default_game: 'riftbound' },
-    { hidden_games: [], shown_games: ['riftbound'], default_game: 'riftbound' },
+    { hidden_games: ['later'], shown_games: [], default_game: 'later' },
+    { hidden_games: [], shown_games: ['later'], default_game: 'later' },
   ]) {
     applyUiPrefs(ash(prefs));
     assert.equal(setGameEnabled('mtg', false), true);
     assert.equal(setGameEnabled('mtg', true), true);
     const sent = storedPrefs(['hidden_games', 'shown_games']);
-    assert.equal(sent.hidden_games.includes('riftbound'), prefs.hidden_games.includes('riftbound'));
-    assert.equal(sent.shown_games.includes('riftbound'), prefs.shown_games.includes('riftbound'));
+    assert.equal(sent.hidden_games.includes('later'), prefs.hidden_games.includes('later'));
+    assert.equal(sent.shown_games.includes('later'), prefs.shown_games.includes('later'));
     assert.deepEqual(list('shown_games'), sent.shown_games);
-    assert.equal(store.get('default_game'), 'riftbound');
-    assert.ok(!enabledGames().includes('riftbound'));
+    assert.equal(store.get('default_game'), 'later');
+    assert.ok(!enabledGames().includes('later'));
   }
 });
 

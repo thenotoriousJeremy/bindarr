@@ -1,20 +1,19 @@
 import { useId, useState } from 'react';
-import GAME_TABLE from '../../../../shared/games.json' with { type: 'json' };
 import { isDeviceMode } from '../../apiBase';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
 import { ask } from '../../utils/ask';
 import { useT } from '../../utils/i18n';
-import { gameOptions } from '../../utils/games';
+import { GAMES, gameOptions } from '../../utils/games';
 import { currencySymbol, getCurrency } from '../../utils/formatPrice';
 import { sizeText } from '../../utils/friendsView';
 import SettingsSwitch from '../settings/SettingsSwitch';
 import PictureButtons from './PictureButtons';
 import { Avatar } from './parts';
 
-// Every game there is, also one this build leaves out (utils/games.js): turning one off
-// must not turn off another that has no box here.
-const ALL_GAMES = GAME_TABLE.map(game => game.value);
+// Every game there is, also one switched off in Settings: turning one off must not turn
+// off another that has no box here.
+const ALL_GAMES = GAMES.map(game => game.value);
 
 function Games({ games, onSave }) {
   const { t } = useT();

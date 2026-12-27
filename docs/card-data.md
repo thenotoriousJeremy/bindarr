@@ -71,13 +71,12 @@ Card data comes from RiftCodex, a free community API. Art is loaded from Riot's 
 
 ## Marvel Champions
 
-Cards and pictures come from [MarvelCDB](https://marvelcdb.com), a free community database that needs no key. Bindarr ships none of them. The whole card list (about 700 KB) is downloaded when someone on the server first uses the game, then checked for changes once a day.
+Cards and pictures come from [MarvelCDB](https://marvelcdb.com), a free community database that needs no key. Bindarr ships none of them. The whole card list (about 700 KB) is downloaded when someone first uses the game, then checked for changes once a day. A phone without a server downloads it again once a week.
 
 - Each product is a set here: the core set, and the hero, scenario and campaign packs. Bindarr knows how many copies of a card each one holds, so you can [add whole packs](using-bindarr.md#adding-cards).
 - A card printed on both sides, such as a hero, is one card.
 - There are no rarities, finishes or market prices, and no scan catalog. You can still enter what you paid and a custom value.
 - Some of the newest cards have no picture until MarvelCDB has one. An admin can add one on the card.
-- The mobile apps leave the game out. See [Mobile apps](install.md#mobile-apps).
 
 ## Prices
 

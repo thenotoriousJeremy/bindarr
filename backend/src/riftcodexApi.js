@@ -350,10 +350,13 @@ let lastFailureAt = 0;
 // cost one attempt per few minutes, not one per page view.
 const FAILURE_BACKOFF_MS = 5 * 60 * 1000;
 
-// Fetch the whole catalogue and cache it. Concurrent callers share one fetch.
+// Fetch the whole catalogue and cache it. Concurrent callers share one fetch, which on a
+// phone is a job of its own (utils/backgroundWork): ~16 pages can take minutes, and the
+// app goes on while they wait for it.
 function refreshCatalogue() {
-  if (refreshing) return require('./utils/backgroundWork').join(refreshing);   // on a phone, its runner may need the turn
-  refreshing = (async () => {
+  const work = require('./utils/backgroundWork');
+  if (refreshing) return work.join(refreshing);
+  refreshing = work.start('Riftbound cards', async () => {
     const sets = await fetchAllPages('/sets');
     const cards = normalizeCatalogue(await fetchAllPages('/cards'));
     if (!cards.length) throw new Error('RiftCodex returned no cards');
@@ -369,8 +372,8 @@ function refreshCatalogue() {
     lastRefreshAt = Date.now();
     console.log(`Riftbound: cached ${cards.length} cards in ${new Set(cards.map(c => c.set_id)).size} sets from RiftCodex.`);
     return cards.length;
-  })().finally(() => { refreshing = null; });
-  return refreshing;
+  }).finally(() => { refreshing = null; });
+  return work.join(refreshing);
 }
 
 // Make sure there is a catalogue to read. Fetches only when none is cached, and

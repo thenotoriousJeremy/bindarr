@@ -29,7 +29,8 @@
 // (utils/providerClient) and, between two transactions, for any request queued behind
 // it (yield()). A request is the exception it cannot be: the route makes
 // its provider calls in the middle of its turn, which on a phone with one user
-// means the next request waits for that answer, at most a provider timeout.
+// means the next request waits for that answer, at most a provider timeout. A longer
+// download is a job of its own that the request joins (riftcodexApi, marvelcdbApi).
 'use strict';
 
 function abortError() {

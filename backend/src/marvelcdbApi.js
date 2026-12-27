@@ -9,7 +9,8 @@
 // compressed) and says when it last changed, so it is fetched whole, cached in
 // card_cache and read from there, and a refresh that finds nothing new costs an empty
 // 304. Like Riftbound's (riftcodexApi.js) it is fetched the first time something needs
-// a card or a set, and refreshed only on an install that has used the game.
+// a card or a set, and refreshed only on an install that has used the game: daily, and
+// weekly on a phone without a server, which gets the whole answer each time (utils/syncJobs).
 //
 // ONE ROW PER REAL CARD. MarvelCDB has a row per printed side: 01001a is Spider-Man
 // and 01001b Peter Parker, the back of the same card. It also has lettered rows that
@@ -247,20 +248,26 @@ function kindOf(code, rows) {
 
 // --- fetching and caching ----------------------------------------------------------------
 
-async function cacheSets(packs, rows, cards) {
+// One product at a time, its row and its cards: a phone's database takes turns, and between
+// two of them the rest of the app gets one (embedded/units.js).
+async function cacheProducts(packs, rows, cards) {
   const listed = new Map((packs || []).filter(p => p && p.code).map(p => [p.code, p]));
   const rowsOf = new Map();
   for (const r of rows) (rowsOf.get(r.pack_code) || rowsOf.set(r.pack_code, []).get(r.pack_code)).push(r);
-  const counts = new Map();
-  for (const c of cards) counts.set(c.set_id, (counts.get(c.set_id) || 0) + 1);
+  const cardsOf = new Map();
+  for (const c of cards) (cardsOf.get(c.set_id) || cardsOf.set(c.set_id, []).get(c.set_id)).push(c);
   for (const [code, own] of rowsOf) {
     const pack = listed.get(code) || {};
-    await db.run(
-      `INSERT OR REPLACE INTO sets (id, name, series, printed_total, total, release_date, ptcgo_code, symbol_url, logo_url, game)
-       VALUES (?, ?, ?, NULL, ?, ?, ?, '', '', ?)`,
-      [PREFIX + code, pack.name || own[0].pack_name || code, kindOf(code, own), counts.get(PREFIX + code) || null,
-        String(pack.available || '').slice(0, 10), code.toUpperCase(), GAME]
-    );
+    const held = cardsOf.get(PREFIX + code) || [];
+    await db.withTransaction(async () => {
+      await db.run(
+        `INSERT OR REPLACE INTO sets (id, name, series, printed_total, total, release_date, ptcgo_code, symbol_url, logo_url, game)
+         VALUES (?, ?, ?, NULL, ?, ?, ?, '', '', ?)`,
+        [PREFIX + code, pack.name || own[0].pack_name || code, kindOf(code, own), held.length || null,
+          String(pack.available || '').slice(0, 10), code.toUpperCase(), GAME]
+      );
+      await cacheNormalizedCards(held, GAME, { keepPrices: true, noRarity: true });
+    });
   }
 }
 
@@ -294,28 +301,29 @@ let refreshing = null;
 let lastRefreshAt = 0;
 let lastFailureAt = 0;
 
-// Bring the cards up to date. Concurrent callers share one fetch.
+// Bring the cards up to date. Concurrent callers share one fetch, which on a phone is a
+// job of its own (utils/backgroundWork): the app goes on while they wait for it.
 function refreshCatalogue() {
-  if (refreshing) return require('./utils/backgroundWork').join(refreshing);   // on a phone, its runner may need the turn
-  refreshing = (async () => {
+  const work = require('./utils/backgroundWork');
+  if (refreshing) return work.join(refreshing);
+  refreshing = work.start('Marvel Champions cards', async () => {
     const { changed } = await cachedVersion();
     const answer = await marvelcdb.get(CARDS, {
       headers: changed ? { 'If-Modified-Since': changed } : {},
       validateStatus: (status) => (status >= 200 && status < 300) || (status === 304 && !!changed),
     });
     lastRefreshAt = Date.now();
-    if (answer.status === 304) return 0;
+    if (answer.status === 304 || (changed && answer.headers?.['last-modified'] === changed)) return 0;
     const cards = normalizeCatalogue(Array.isArray(answer.data) ? answer.data : null);
     if (!cards.length) throw new Error('MarvelCDB returned no cards');
     const { data: packs } = await marvelcdb.get(PACKS);
-    await cacheNormalizedCards(cards, GAME, { keepPrices: true, noRarity: true });
+    await cacheProducts(Array.isArray(packs) ? packs : [], answer.data.filter(r => r && r.pack_code), cards);
     await dropGone(cards);
-    await cacheSets(Array.isArray(packs) ? packs : [], answer.data.filter(r => r && r.pack_code), cards);
     await db.run(`UPDATE app_settings SET marvelcdb_version = ? WHERE id = 1`, [`${SHAPE}|${answer.headers?.['last-modified'] || ''}`]);
     console.log(`Marvel Champions: cached ${cards.length} cards in ${new Set(cards.map(c => c.set_id)).size} products from MarvelCDB.`);
     return cards.length;
-  })().finally(() => { refreshing = null; });
-  return refreshing;
+  }).finally(() => { refreshing = null; });
+  return work.join(refreshing);
 }
 
 // Make sure there is a catalogue to read, with the codes the other providers fail with
