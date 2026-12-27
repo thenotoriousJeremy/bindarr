@@ -277,6 +277,23 @@ async function listRiftbound(setId) {
   };
 }
 
+// --- Marvel Champions: MarvelCDB ----------------------------------------------------
+
+// Every card is cached at once (marvelcdbApi), so a product's listing is a read of that,
+// fetching them first if none are. English only.
+async function listChampions(setId) {
+  const marvelcdbApi = require('./marvelcdbApi');
+  const id = marvelcdbApi.setIdOf(setId);
+  const cards = await marvelcdbApi.getCardsBySet(id);
+  if (!cards.length) return null;
+  const row = await db.get(`SELECT name, release_date FROM sets WHERE id = ?`, [id]);
+  return {
+    ids: cards.map(c => c.id),
+    set: { id, name: (row && row.name) || cards[0].set_name || id, release_date: (row && row.release_date) || '', total: cards.length },
+    source: 'marvelcdb',
+  };
+}
+
 // --- Yu-Gi-Oh!, One Piece, Digimon...: TCGplayer's catalogue -----------------------
 
 const isCatalogueGame = (game) => games.get(game)?.provider === 'tcgcsv';
@@ -334,6 +351,7 @@ const LISTERS = {
   pokemon: listPokemon,
   lorcana: listLorcana,
   riftbound: listRiftbound,
+  champions: listChampions,
   custom: listCustom,
 };
 for (const { value } of games.GAMES) {
@@ -347,6 +365,7 @@ function listingKey(game, setId, lang) {
   if (game === 'mtg') return { setId: mtgCode(setId), lang: 'en' };
   if (game === 'lorcana') return { setId: lorcanaId(setId), lang: 'en' };
   if (game === 'riftbound') return { setId: riftboundId(setId), lang: 'en' };
+  if (game === 'champions') return { setId: require('./marvelcdbApi').setIdOf(setId), lang: 'en' };
   if (isCatalogueGame(game)) return { setId: catalogueId(game, setId), lang: 'en' };
   if (game === 'custom') return { setId: customId(setId), lang: 'en' };
   return { setId: String(setId || '').trim(), lang: languages.toCode(lang) };
@@ -359,6 +378,7 @@ async function currentSource(game, lang) {
   if (game === 'mtg') return 'scryfall';
   if (game === 'lorcana') return 'lorcast';
   if (game === 'riftbound') return 'riftcodex';
+  if (game === 'champions') return 'marvelcdb';
   if (game === 'pokemon') return pokemonProvider.providerFor(lang);
   if (isCatalogueGame(game)) return 'tcgcsv';
   return game;
@@ -440,7 +460,7 @@ async function getListing(game, setId, lang, { refresh = false, name = null } = 
 const supports = (game) => Object.prototype.hasOwnProperty.call(LISTERS, game);
 
 // A set whose listing is simply its cached rows: nothing has to be fetched to list it.
-const listedFromCache = (game, setId) => isCatalogueGame(game) || /^tcgp-/i.test(String(setId || ''));
+const listedFromCache = (game, setId) => isCatalogueGame(game) || game === 'champions' || /^tcgp-/i.test(String(setId || ''));
 
 module.exports = {
   LISTERS, getListing, listingKey, supports, listedFromCache,

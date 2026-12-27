@@ -4,7 +4,7 @@ import HeaderMenu from './HeaderMenu';
 import GamesDialog from './GamesDialog';
 import { useCurrentGame, useShownGames } from '../utils/currentGame';
 import { switchGame } from '../utils/switchGame';
-import { gameLabel } from '../utils/games';
+import { gameLabel, showsWorth } from '../utils/games';
 import { getCurrency, priceText } from '../utils/formatPrice';
 import { useApi } from '../utils/useApi';
 import { useT } from '../utils/i18n';
@@ -18,8 +18,8 @@ function Games({ game, shown, entry, onPick, onChoose }) {
   const of = (g) => data?.byGame && (data.byGame[g] || NONE);
   const all = data?.byGame && shown.map(of).reduce((sum, x) => ({ cards: sum.cards + x.cards, value: sum.value + x.value }), NONE);
   // No currency: the prices are in several, with no rates to add them up by.
-  const counted = (x) => x && (
-    <span className="game-row-count">{t('cards.nCards', { count: x.cards })}{x.cards > 0 && data.currency && <><br />{priceText(x.value, data.currency)}</>}</span>
+  const counted = (g, x) => x && (
+    <span className="game-row-count">{t('cards.nCards', { count: x.cards })}{x.cards > 0 && data.currency && showsWorth(g, x.value) && <><br />{priceText(x.value, data.currency)}</>}</span>
   );
   const row = (value, name, numbers, look) => {
     const on = value === game;
@@ -28,7 +28,7 @@ function Games({ game, shown, entry, onPick, onChoose }) {
       <button key={value || 'all'} type="button" {...look} {...props} {...(props.role ? { 'aria-checked': on } : { 'aria-current': on || undefined })} onClick={() => onPick(value)}>
         {!value && <Layers size={20} aria-hidden="true" />}
         <span className="game-row-name">{name}</span>
-        {counted(numbers)}
+        {counted(value, numbers)}
         <span className="game-row-mark">{on && <Check size={22} strokeWidth={3} aria-hidden="true" />}</span>
       </button>
     );

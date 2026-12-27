@@ -117,9 +117,11 @@ function checkAddBody(body) {
 // (the owner's default, users.default_price_paid) what the copy is worth the day
 // it is added, so its gain starts at zero instead of at its whole value. Never for
 // a copy opened from a sealed unit, whose cost is the unit's, shared out when it
-// is linked (utils/sealedCostAllocation).
+// is linked (utils/sealedCostAllocation). A game sold in packs that always hold the same
+// cards (Marvel Champions) has no price for one card, so there it is not known.
 function defaultPricePaid(user, card, copy) {
   if (copy.sealed_unit_id != null) return 0;
+  if (games.hasFeature(card.game, 'packs')) return null;
   if (user && user.default_price_paid != null && !Number(user.default_price_paid)) return 0;
   return copyValue({ ...card, ...copy, market_value: null }, valuationOf(user)) || 0;
 }

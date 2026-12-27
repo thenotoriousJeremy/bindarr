@@ -142,4 +142,17 @@ assert.deepStrictEqual(preconGames(), []);
 assert.strictEqual(setGameEnabled('mtg', true), true);
 assert.deepStrictEqual(preconGames(), ['mtg']);
 
+// Marvel Champions is added by whole packs, whose cards are known: nothing to open, scan,
+// grade or price. Like Riftbound it stays out of the store-distributed apps.
+const { hasBoosters, offersPacks, packGames, showsWorth } = await import('./games.js');
+assert.strictEqual(gameInfo('champions').nativeApp, false);
+assert.strictEqual(gameOfCard({ id: 'champions-01001a' }), 'champions');
+assert.deepStrictEqual([hasBoosters('champions'), hasBoosters('pokemon'), hasBoosters('')], [false, true, true], 'All games has some with boosters');
+assert.deepStrictEqual([packGames(), offersPacks('')], [[], false], 'off until someone switches it on');
+assert.strictEqual(setGameEnabled('champions', true), true);
+assert.deepStrictEqual([packGames(), offersPacks(''), offersPacks('champions'), offersPacks('mtg')], [['champions'], true, true, false]);
+// What nobody prices shows no $0.00, but a value its owner set.
+assert.deepStrictEqual([showsWorth('champions', 0), showsWorth('custom', 0), showsWorth('champions', 3)], [false, false, true]);
+assert.deepStrictEqual([showsWorth('pokemon', 0), showsWorth('', 0)], [true, true]);
+
 console.log('games self-check passed');

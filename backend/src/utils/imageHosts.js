@@ -8,6 +8,7 @@
 //   Lorcast            cards.lorcast.io
 //   pokemontcgapi.com  media.rarebit.app
 //   Riftbound          cmsassets.rgpub.io
+//   MarvelCDB          marvelcdb.com
 //   TCGCSV / TCGplayer sealed products tcgplayer-cdn.tcgplayer.com
 //
 // Read by the page's Content-Security-Policy (server.js), and by the friends feed,
@@ -18,7 +19,7 @@ const IMAGE_HOSTS = [
   'https://images.pokemontcg.io', 'https://images.scrydex.com', 'https://assets.tcgdex.net',
   'https://cards.scryfall.io', 'https://svgs.scryfall.io', 'https://c1.scryfall.com', 'https://img.scryfall.com',
   'https://cards.lorcast.io', 'https://media.rarebit.app', 'https://cmsassets.rgpub.io',
-  'https://tcgplayer-cdn.tcgplayer.com',
+  'https://marvelcdb.com', 'https://tcgplayer-cdn.tcgplayer.com',
 ];
 
 module.exports = { IMAGE_HOSTS };

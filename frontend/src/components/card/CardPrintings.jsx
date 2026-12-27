@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react';
 import Price from '../Price';
 import WishlistHeart from '../WishlistHeart';
 import { printingsUrl } from '../../utils/finder';
-import { gameOfCard } from '../../utils/games';
+import { gameOfCard, showsWorth } from '../../utils/games';
 import { useApi } from '../../utils/useApi';
 import { useT } from '../../utils/i18n';
 
@@ -35,7 +35,7 @@ export default function CardPrintings({ card, owned, onAdd, onWrong, showToast }
           {rows.map(({ card: one, have }) => (
             <li key={one.id} aria-current={one.id === here ? 'true' : undefined}>
               <span>{one.set_name}<small>#{one.number}{have > 0 && ` · ${t('panel.have', { count: have })}`}</small></span>
-              <b><Price value={one.price_trend} currency={one.price_currency} /></b>
+              <b>{showsWorth(one.game, one.price_trend) && <Price value={one.price_trend} currency={one.price_currency} />}</b>
               {one.id === here && owned ? <small>{t('panel.thisOne')}</small>
                 : owned ? <button type="button" className="finder-chip" onClick={() => onAdd(one)} aria-label={t('panel.addPrinting', { set: one.set_name, number: one.number })}><Plus size={16} aria-hidden="true" /> {t('common.add')}</button>
                   : <WishlistHeart card={one} showToast={showToast} variant="plain" size={18} />}

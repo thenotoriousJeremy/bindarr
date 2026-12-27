@@ -609,11 +609,11 @@
   width: 26%;
 }
 
-.copy-table th:nth-child(4) {
+.copy-table th.cards-num:nth-last-child(2) {
   width: 104px;
 }
 
-.copy-table th:nth-child(5) {
+.copy-table th:last-child {
   width: 128px;
 }
 
@@ -902,11 +902,11 @@
     height: 96px;
   }
 
-  .copy-table th:nth-child(4) {
+  .copy-table th.cards-num:nth-last-child(2) {
     width: 78px;
   }
 
-  .copy-table th:nth-child(5) {
+  .copy-table th:last-child {
     width: 100px;
   }
 

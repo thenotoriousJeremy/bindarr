@@ -70,15 +70,17 @@ export function forgetSubViews(tabs) {
 
 // Go up to `path` (deck -> deck list). When the current entry was opened from
 // there, step back to it rather than stacking a new entry, so Back afterwards
-// leaves the tab instead of reopening what was just closed.
+// leaves the tab instead of reopening what was just closed. Answers whether it stepped back.
 export function navigateUp(path) {
   const n = getNav();
-  if (n.state()?.from === path && n.canGoBack()) {
+  const back = n.state()?.from === path && n.canGoBack();
+  if (back) {
     setCurrent(path);
     n.back();
   } else {
     navigate(path);
   }
+  return back;
 }
 
 // Leave a page by its own button: to where it was opened from, or to `tab` if the app was
@@ -127,6 +129,17 @@ export function setTabParam(tab, value, { replace = false } = {}) {
   if (path === current) return;
   if (value == null && !replace) navigateUp(path);
   else navigate(path, { replace });
+}
+
+// Close what a tab has open and be at the top of its first page, which says what was done.
+// After a step back the browser puts the page where it was left, so the top is asked for
+// again then. A tab that isn't shown any more only shows its first page next.
+export function closeToTop(tab) {
+  if (parseRoute(current)?.tab !== tab) { setTabParam(tab, null); return; }
+  const top = () => window.scrollTo(0, 0);
+  const path = routePath(tab);
+  if (path !== current && navigateUp(path)) window.addEventListener('popstate', () => requestAnimationFrame(top), { once: true });
+  top();
 }
 
 // Each snapshot doubles as the server snapshot, which react-dom/server requires

@@ -24,8 +24,8 @@ export default function DeckSide({ deck, game, rules, onWant }) {
   const target = deck.target_size || rules.size.exact || rules.size.min || 60;
   const sideCount = copiesIn(side, game);
   const sideMax = rules.sideboard?.max ?? null;
-  // The size has a line of its own.
-  const warnings = deckWarnings({ game, format: deck.format, cards: deck.cards }).filter(w => !/^size_/.test(w.code));
+  // A deck still short of its size has a line of its own.
+  const warnings = deckWarnings({ game, format: deck.format, cards: deck.cards }).filter(w => !/^size_(exact|min)$/.test(w.code));
   const sizeBroken = total < target || (rules.size.exact && total > rules.size.exact);
   const short = deck.cards.filter(c => missingCopies(c) > 0 && !isOutsideDeck(c, game));
   const shortCount = short.reduce((n, c) => n + missingCopies(c), 0);
@@ -89,8 +89,10 @@ export default function DeckSide({ deck, game, rules, onWant }) {
         <dl>
           <dt>{t('deck.uniqueCards')}</dt>
           <dd>{formatCount(unique)}</dd>
-          <dt>{t(game === 'mtg' ? 'deck.basicLands' : 'deck.basicEnergy')}</dt>
-          <dd>{formatCount(basics)}</dd>
+          {game !== 'champions' && <>
+            <dt>{t(game === 'mtg' ? 'deck.basicLands' : 'deck.basicEnergy')}</dt>
+            <dd>{formatCount(basics)}</dd>
+          </>}
           {(offersSideboard(rules.sideboard) || side.length > 0) && (
             <>
               <dt>{t('deck.sideboard')}</dt>

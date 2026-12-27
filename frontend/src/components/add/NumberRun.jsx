@@ -170,12 +170,14 @@ function NumberRun({ active = true, offline = false, onChanged, onOpenSet, showT
           </select>
         </Field>
       )}
-      <Field label={t('find.col.finish')}>
-        <select className="select-control" value={finish} onChange={(e) => setFinish(e.target.value)}>
-          <option value="">{t(taking ? 'run.anyFinish' : 'run.usualFinish')}</option>
-          {finishes.map(p => <option key={p.value} value={p.value}>{printingLabel(t, p.value, game)}</option>)}
-        </select>
-      </Field>
+      {finishes.length > 1 && (
+        <Field label={t('find.col.finish')}>
+          <select className="select-control" value={finish} onChange={(e) => setFinish(e.target.value)}>
+            <option value="">{t(taking ? 'run.anyFinish' : 'run.usualFinish')}</option>
+            {finishes.map(p => <option key={p.value} value={p.value}>{printingLabel(t, p.value, game)}</option>)}
+          </select>
+        </Field>
+      )}
       {languages.length > 1 && (listed || !taking) && (
         <Field label={t('card.language')}>
           <select className="select-control" value={lang} onChange={(e) => changeLanguage(e.target.value)}>
@@ -194,7 +196,7 @@ function NumberRun({ active = true, offline = false, onChanged, onOpenSet, showT
     </>
   );
   const chosenText = [
-    !taking && conditionLabel(t, condition), finish ? printingLabel(t, finish, game) : taking && t('run.anyFinish'),
+    !taking && conditionLabel(t, condition), finishes.length > 1 && (finish ? printingLabel(t, finish, game) : taking && t('run.anyFinish')),
     languages.length > 1 && (listed || !taking) && langLabel(lang), !taking && (box ? box.name : t('cards.unsorted')),
   ].filter(Boolean).join(' · ');
 

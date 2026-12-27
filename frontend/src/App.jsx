@@ -19,7 +19,7 @@ import { useStableCallback, useStableHandlers } from './utils/useStableCallback'
 import { clearApiCache } from './utils/useApi';
 import { fetchJson, isAbortError } from './utils/request';
 import { isNative, isDemo, isDeviceMode, setDeviceMode, getServerUrl } from './apiBase';
-import { addOwnedGames } from './utils/games';
+import { addOwnedGames, hasBoosters } from './utils/games';
 import { applyUiPrefs, saveUiPrefs, storedPrefs } from './utils/uiPrefs';
 import { getCurrency } from './utils/formatPrice';
 import { setOpeningUnit } from './utils/openingUnit';
@@ -62,6 +62,7 @@ const NumberRun = lazyWithReload(() => import('./components/add/NumberRun'));
 const SlabPage = lazyWithReload(() => import('./components/add/SlabPage'));
 const ImportPage = lazyWithReload(() => import('./components/add/ImportPage'));
 const PreconPage = lazyWithReload(() => import('./components/add/PreconPage'));
+const PacksPage = lazyWithReload(() => import('./components/add/PacksPage'));
 const TradesPage = lazyWithReload(() => import('./components/transfers/TradesPage'));
 const Help = lazyWithReload(() => import('./components/help/Help'));
 const NewCustomCard = lazyWithReload(() => import('./components/NewCustomCard'));
@@ -341,7 +342,7 @@ function App() {
   const [newCard, setNewCard] = useState(null); // the custom card being made: { name }
   const addBy = useStableCallback(way => {
     if (way === 'find') { finderRef.current?.focus(); return; }
-    if (['sealed', 'scan', 'slab', 'import'].includes(way)) { goTab(way); return; }
+    if (['sealed', 'scan', 'slab', 'import', 'packs'].includes(way)) { goTab(way); return; }
     if (way === 'rapid') {
       // From a set's page, a run of that set's numbers.
       const set = activeTab === 'sets' && getTabParam('sets');
@@ -368,7 +369,8 @@ function App() {
   // rest. And the keys that do the same (utils/useShortcuts.js).
   // Whether this server has Friends, and the number on its tab (utils/friendsStatus.js).
   const friends = useFriendsWatch(!shareToken && token && user ? user.username : null, activeTab === 'friends');
-  const { bar, rest } = splitTabs(user, { phone: usePhone(), shows: friends.shows, friends: friends.on });
+  const showsTab = (tab) => friends.shows(tab) && (tab !== 'sealed' || hasBoosters(game));
+  const { bar, rest } = splitTabs(user, { phone: usePhone(), shows: showsTab, friends: friends.on });
   useStartPage(!shareToken && !!token && !!user, friends.on && !hiddenTabs(user).includes('friends'));
   const tabsShown = bar.join();
   const addMenuRef = useRef(null);
@@ -390,6 +392,7 @@ function App() {
     // A copy, in the box it is in.
     showCopy: (card) => { setSelectedLocationId(card.location_id || 'unsorted'); setFocusEntryId(card.entry_id || card.id); goTab('storage'); },
     scan: () => addBy('scan'),
+    packs: () => addBy('packs'),
     importList: () => addBy('import'),
     createCard: (name) => setNewCard({ name }),
     find: () => addBy('find'),
@@ -897,6 +900,8 @@ function App() {
         return <ImportPage active={active} offline={offline && !deviceMode} onChanged={handleDataChanged} showToast={showToast} />;
       case 'precons':
         return <PreconPage active={active} offline={offline && !deviceMode} onChanged={handleDataChanged} showToast={showToast} />;
+      case 'packs':
+        return <PacksPage active={active} offline={offline && !deviceMode} onChanged={handleDataChanged} showToast={showToast} />;
       case 'friends':
         return <Friends active={active} user={user} onUpdate={triggerRefresh} showToast={showToast} />;
       case 'settings':

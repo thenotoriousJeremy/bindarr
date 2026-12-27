@@ -21,13 +21,11 @@ const mtgjsonApi = require('../mtgjsonApi');
 const scryfallApi = require('../scryfallApi');
 const languages = require('../utils/languages');
 const { importLimiter, searchLimiter } = require('../middleware/auth');
-const { placeCopies } = require('../utils/collectionHelpers');
-const { rebalanceCompartments } = require('../utils/compartmentSort');
+const { addCopies } = require('../utils/addCopies');
 const { route } = require('../utils/route');
 const { copyValue, valuationOf } = require('../utils/priceHelpers');
 const { defaultPricePaid } = require('../utils/importPipeline');
-const { newContainer } = require('../utils/importPlaces');
-const { newBatchId, recordEvents } = require('../utils/collectionHistory');
+const { newBatchId } = require('../utils/collectionHistory');
 const { fold } = require('../../../shared/cardFind.mjs');
 
 const router = express.Router();
@@ -232,7 +230,7 @@ router.post('/import', importLimiter, route('Precon import failed', async (req, 
   if (!FILE_NAME.test(String(file || ''))) return res.status(400).json({ error: 'A precon file name is required' });
   const toCollection = mode !== 'deck';
   const boxed = toCollection && deckBox === true;
-  let locationId = (!boxed && req.body.location_id) || null;
+  const locationId = (!boxed && req.body.location_id) || null;
   const toDeck = mode !== 'collection';
 
   if (toCollection && locationId) {
@@ -275,8 +273,6 @@ router.post('/import', importLimiter, route('Precon import failed', async (req, 
   const name = String(deckName || '').trim().slice(0, 100) || deck.name;
   await db.withTransaction(async () => {
     if (toCollection) {
-      // A copy is a row, as everywhere else (#64), each placed against the
-      // copies filed before it.
       const copies = [];
       for (const e of entries) {
         const cardId = resolved.get(e);
@@ -287,39 +283,9 @@ router.post('/import', importLimiter, route('Precon import failed', async (req, 
         const paid = defaultPricePaid(req.user, cards.get(cardId) || {}, { printing, condition: 'Near Mint' }, valuation);
         for (let i = 0; i < e.count; i++) copies.push({ card_id: cardId, printing, language, paid });
       }
-      if (boxed) {
-        locationId = await newContainer(req.user.id, { name, type: 'Deck Box', game: 'mtg', count: 1, capacity: Math.max(60, copies.length) });
-        place = { id: locationId, name };
-      }
-      const events = [];
-      const { placements, plan } = await placeCopies({ locationId, userId: req.user.id, copies });
-      for (let i = 0; i < copies.length; i++) {
-        const spot = placements[i];
-        const compartmentId = spot.compartment_id || null;
-        if (locationId && !compartmentId) unplaced++;
-        const { lastID } = await db.run(
-          `INSERT INTO collection
-             (card_id, user_id, quantity, condition, printing, language, purchase_price,
-              location_id, compartment_id, position, list_type, game)
-           VALUES (?, ?, 1, 'Near Mint', ?, ?, ?, ?, ?, ?, 'collection', 'mtg')`,
-          [copies[i].card_id, req.user.id, copies[i].printing, copies[i].language, copies[i].paid,
-            compartmentId ? (spot.location_id || locationId) : null, compartmentId, compartmentId ? spot.position : 0]
-        );
-        events.push({
-          entry_id: lastID, card_id: copies[i].card_id, event: 'added',
-          changes: {
-            // `source` as for any import (utils/importPipeline.js): not posted to friends.
-            created: [null, true], source: [null, 'import'], printing: [null, copies[i].printing], condition: [null, 'Near Mint'], purchase_price: [null, copies[i].paid],
-            ...(place ? { made_place: [null, place.id] } : {}),
-          },
-        });
-        added++;
-      }
-      await recordEvents(req.user.id, events, { batchId });
-      // Each compartment is renumbered by its own container's order: one a copy
-      // overflowed into used to be re-sorted by the scheme of the container the
-      // import was filed to.
-      if (plan) await rebalanceCompartments(db, plan.touched());
+      ({ added, unplaced, place } = await addCopies(req.user.id, copies, {
+        game: 'mtg', batchId, locationId, box: boxed ? { name, type: 'Deck Box' } : null,
+      }));
     }
     if (toDeck) {
       const commander = (deck.boards.commander || []).length > 0 || /commander/i.test(deck.type);

@@ -27,6 +27,9 @@ const ETCHED_PRINTINGS = [...TWO_FINISH_PRINTINGS, { value: 'Etched', label: 'Et
 // Pokémon's finishes: every stored value but Etched, which no Pokémon card has.
 const POKEMON_PRINTINGS = ALL_PRINTINGS.filter(p => p !== 'Etched').map(p => ({ value: p, label: p }));
 
+// Marvel Champions has no foils: every copy is stored as 'Normal'.
+const ONE_PRINTING = [{ value: 'Normal', label: 'Normal' }];
+
 // Printing/finish {value,label} options for a card's game. Value stays within
 // the collection.printing CHECK constraint; only the label is game-specific.
 export function getPrintings(game) {
@@ -35,8 +38,13 @@ export function getPrintings(game) {
   if (printings === 'foil-etched') return ETCHED_PRINTINGS;
   if (printings === 'edition') return EDITION_PRINTINGS;
   if (printings === 'pokemon') return POKEMON_PRINTINGS;
+  if (printings === 'plain') return ONE_PRINTING;
   return PRINTINGS.map(p => ({ value: p, label: p }));
 }
+
+// Whether a game's cards come in more than one finish. Where they don't, no screen asks
+// for it or names it: printingLabel and printingShort say nothing.
+export const hasFinishes = (game) => getPrintings(game).length > 1;
 
 // The finishes offered for a set of copies that may span games (a selection, an
 // unfiltered grid): every game's finishes together, or one game's when given.
@@ -88,6 +96,7 @@ export const conditionShort = (t, condition) => {
 
 const printingKey = (printing, game) => PRINTING_KEYS[getPrintings(game).find(p => p.value === printing)?.label || printing];
 export const printingLabel = (t, printing, game) => {
+  if (!hasFinishes(game)) return '';
   const key = printingKey(printing, game);
   return key ? t(`printing.${key}`) : (printing || '');
 };

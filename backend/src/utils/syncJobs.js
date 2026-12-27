@@ -21,6 +21,8 @@ async function syncSets(force = false) {
   // Riftbound refreshes only when forced (the weekly sets-refresh job) and only on an
   // install that has used it; first use fetches the catalogue itself (riftcodexApi).
   await require('../riftcodexApi').fetchAndCacheSets(force);
+  // So does Marvel Champions.
+  await require('../marvelcdbApi').fetchAndCacheSets(force);
   // The TCGplayer-catalogue games: only those someone has opened, and from the
   // local TCGCSV cache — no request of their own.
   const tcgcsvGames = require('../tcgcsvGameApi');
@@ -32,12 +34,14 @@ async function syncSets(force = false) {
 // Scryfall and Lorcast answer with one list each, the Pokémon provider's list
 // is one request too (pokemontcg.io pages, which is two), and TCGdex fetches set
 // details only for sets that do not have them yet — the new ones. Riftbound is
-// left to the weekly refresh: its set list IS its whole catalogue.
+// left to the weekly refresh: its set list IS its whole catalogue. So is Marvel
+// Champions', but MarvelCDB says when nothing has changed, and then sends nothing.
 async function checkSets() {
   const pokemon = await require('./pokemonProvider').apiFor('English');
   await pokemon.fetchAndCacheSets(true);
   await scryfallApi.fetchAndCacheSets(true);
   await lorcastApi.fetchAndCacheSets(true);
+  await require('../marvelcdbApi').fetchAndCacheSets(true);
 }
 
 // Every provider's price refresh, through utils/priceSweeps: its one ordered list,

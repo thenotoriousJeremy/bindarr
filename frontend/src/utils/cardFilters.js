@@ -9,8 +9,8 @@
 //   range   `min` and `max` hold its ends; `type` is money or date
 //   ticks   `ticks` [{ label, hint?, on, put(checked) }]; `least` one that takes a number
 // Whatever turns something on or off is a change to the view, for useCardsView's `set`.
-import { CONDITIONS, COPY_FLAGS, GRADERS, conditionLabel, printingLabel, printingsFor } from './cardOptions.js';
-import { LEGACY_GAME, takesGame } from './games.js';
+import { CONDITIONS, COPY_FLAGS, GRADERS, conditionLabel, hasFinishes, printingLabel, printingsFor } from './cardOptions.js';
+import { LEGACY_GAME, hasFeature, takesGame } from './games.js';
 import { activeCurrencySymbol } from './formatPrice.js';
 import { dateText } from './friendsView.js';
 import { langLabel } from './languages.js';
@@ -18,6 +18,8 @@ import { langLabel } from './languages.js';
 export const FILTER_GROUPS = ['card', 'copy', 'money', 'shown'];
 // What can be asked of a card nobody has to own, as in an open set.
 export const CARD_FILTERS = ['words', 'rarity', 'type', 'category', 'cost', 'price'];
+// A game's own words for a filter, where the common ones are another game's.
+const OWN_WORDS = { champions: { type: 'champions.aspect', category: 'panel.type', cost: 'champions.cost' } };
 
 // The copies that have each value: a Map of the value as text -> { value, n }.
 function countBy(rows, read) {
@@ -68,19 +70,21 @@ export function listFilters(t, { view, rows, places, tags, game, only }) {
   const inDeck = (value, label) => ({ label, on: view.deckFilter === value, put: (on) => ({ deckFilter: on ? value : '' }) });
 
   const games = game ? [game] : [...countBy(rows, r => [r.game || LEGACY_GAME]).keys()];
+  const own = OWN_WORDS[game] || {};
+  const isGraded = (r) => !!r.grader && r.grader !== 'Raw';
   return [
     { id: 'words', group: 'card', label: t('filters.words'), kind: 'words' },
     choice('set', 'card', t('panel.set'), 'setFilter', r => [r.set_name]),
     choice('rarity', 'card', t('panel.rarity'), 'rarityFilter', r => [r.rarity]),
-    choice('type', 'card', t('collection.fType'), 'typeFilter', r => r.types || []),
-    choice('category', 'card', t('filter.field.supertype'), 'supertypeFilter', r => [r.supertype]),
-    choice('cost', 'card', t('sort.by.cmc'), 'cmcFilter', r => [r.cmc], null, lowest),
+    choice('type', 'card', t(own.type || 'collection.fType'), 'typeFilter', r => r.types || []),
+    choice('category', 'card', t(own.category || 'filter.field.supertype'), 'supertypeFilter', r => [r.supertype]),
+    choice('cost', 'card', t(own.cost || 'sort.by.cmc'), 'cmcFilter', r => [r.cmc], null, lowest),
 
     choice('condition', 'copy', t('card.condition'), 'conditionFilter', r => [r.condition], CONDITIONS.map(c => ({ value: c, label: conditionLabel(t, c) }))),
-    choice('finish', 'copy', t('panel.finish'), 'printingFilter', r => [r.printing], printingsFor(games).map(p => ({ value: p.value, label: printingLabel(t, p.value, game || undefined) }))),
+    choice('finish', 'copy', t('panel.finish'), 'printingFilter', r => [r.printing], !games.some(hasFinishes) ? [] : printingsFor(games).map(p => ({ value: p.value, label: printingLabel(t, p.value, game || undefined) }))),
     choice('language', 'copy', t('card.language'), 'languageFilter', r => [r.language], null, most, langLabel),
     // Any graded comes first: slabs are asked for more often than one grader's.
-    choice('graded', 'copy', t('card.grader'), 'graderFilter', r => (r.grader && r.grader !== 'Raw' ? ['__graded', r.grader] : ['Raw']),
+    choice('graded', 'copy', t('card.grader'), 'graderFilter', r => (isGraded(r) ? ['__graded', r.grader] : games.some(g => hasFeature(g, 'grading')) ? ['Raw'] : []),
       [{ value: '__graded', label: t('collection.anyGraded') }, ...GRADERS.map(g => ({ value: g, label: g === 'Raw' ? t('card.graderRaw') : g }))]),
     choice('marks', 'copy', t('copyFlag.group'), 'flagFilter', r => COPY_FLAGS.filter(f => Number(r[f])), COPY_FLAGS.map(f => ({ value: f, label: t(`copyFlag.${f}`) }))),
     choice('place', 'copy', t('nav.storage'), 'locationFilter', r => [r.location_id || 'unassigned'],

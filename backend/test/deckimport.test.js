@@ -18,10 +18,11 @@ async function main() {
   await db.initDb();
   const userId = (await db.run(`INSERT INTO users (username, password_hash, role, share_token) VALUES ('import', 'x', 'member', 'importtoken')`)).lastID;
 
-  const card = async (id, name, owned, { number = '1', set = 'lea', game = 'mtg', supertype = 'MTG', subtypes = [], printed = null } = {}) => {
+  const card = async (id, name, owned, { number = '1', set = 'lea', setName = null, game = 'mtg', supertype = 'MTG', subtypes = [], types = [], facts = null, oracle = null, printed = null } = {}) => {
     await db.run(
-      `INSERT INTO card_cache (id, name, printed_name, game, set_id, number, language, supertype, subtypes) VALUES (?, ?, ?, ?, ?, ?, 'English', ?, ?)`,
-      [id, name, printed, game, set, number, supertype, JSON.stringify(subtypes)]
+      `INSERT INTO card_cache (id, name, printed_name, game, set_id, set_name, number, language, supertype, subtypes, types, attributes, oracle_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'English', ?, ?, ?, ?, ?)`,
+      [id, name, printed, game, set, setName, number, supertype, JSON.stringify(subtypes), JSON.stringify(types), facts && JSON.stringify(facts), oracle]
     );
     for (let i = 0; i < owned; i++) await db.run(`INSERT INTO collection (card_id, user_id, quantity, list_type) VALUES (?, ?, 1, 'collection')`, [id, userId]);
   };
@@ -70,6 +71,54 @@ async function main() {
     const long = await match(Array.from({ length: 400 }, (_, i) => `1 Nobody ${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`).join('\n'));
     assert.strictEqual(long.status, 200);
     assert.strictEqual(long.lines.length, 400);
+
+    // Marvel Champions: a card's second name is part of its name here, where a list has the
+    // product or nothing at all.
+    const champion = (id, name, owned, setName, more = {}) => card(id, name, owned, { game: 'champions', set: `champions-${setName}`, setName, supertype: 'Ally', types: ['Basic'], ...more });
+    const his = { types: ['Hero'], facts: { set_code: 'spider_man', set_type: 'hero' } };
+    await champion('spidey', 'Spider-Man (Peter Parker)', 1, 'Core Set', { ...his, supertype: 'Hero', facts: { ...his.facts, own_cards: 15 } });
+    await champion('cat', 'Black Cat (Felicia Hardy)', 1, 'Core Set', his);
+    await champion('murdock', 'Daredevil (Matt Murdock)', 1, 'Core Set', { oracle: 'murdock' });
+    await champion('miles', 'Spider-Man (Miles Morales)', 1, 'Sinister Motives');
+    await champion('daredevil', 'Daredevil', 0, 'SP//dr');
+    await champion('sif', 'Lady Sif', 0, 'Thor');
+    await champion('sif-2', 'Lady Sif (Sif)', 1, 'Civil War');
+    await champion('murdock-2', 'Daredevil (Matt Murdock)', 0, 'Elektra', { oracle: 'murdock' });
+    await champion('civil', 'Spider-Man', 0, 'Civil War');
+    const heroDeck = (await db.run(`INSERT INTO decks (name, game, format, user_id) VALUES ('h', 'champions', 'Standard', ?)`, [userId])).lastID;
+    const lists = async (text) => {
+      const res = await fetch(`http://127.0.0.1:${server.address().port}/api/decks/preview`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decklist_text: text, game: 'champions' }),
+      });
+      const deck = (await db.run(`INSERT INTO decks (name, game, format, user_id) VALUES ('n', 'champions', 'Standard', ?)`, [userId])).lastID;
+      return { made: (await res.json()).lines.map(l => [l.card_id, l.quantity]), added: (await match(text, deck)).lines.map(l => [l.card_id, l.added]) };
+    };
+    // As MarvelCDB writes one: the hero without a count, so their own cards say who it is.
+    const site = `Web of Justice
+
+Spider-Man
+
+Packs: From Core Set to Civil War
+
+Allies
+
+1x Black Cat (Core Set)
+1x Spider-Man (Civil War)
+1x Lady Sif (Thor)
+1x Daredevil (Elektra)`;
+    assert.deepStrictEqual(await lists(site), {
+      made: [['spidey', 1], ['cat', 1], ['civil', 1], ['sif', 1], ['murdock-2', 1]],
+      // Into a deck go cards the user has: the same Daredevil from another product, but no
+      // other Spider-Man or Lady Sif.
+      added: [['cat', 1], [null, 0], [null, 0], ['murdock', 1], ['spidey', 1]],
+    });
+    // By its name alone, a card is the one the user has.
+    assert.deepStrictEqual((await lists('1 Daredevil\n1 Spider-Man (Miles Morales)\n1 Nobody (Core Set)')),
+      { made: [['murdock', 1], ['miles', 1]], added: [['murdock', 1], ['miles', 1], [null, 0]] });
+    // A hero in the list or in the deck is not added again.
+    assert.deepStrictEqual((await lists('1 Spider-Man (Peter Parker)\n1 Black Cat')).made, [['spidey', 1], ['cat', 1]]);
+    await db.run(`INSERT INTO deck_cards (deck_id, card_id, board, quantity) VALUES (?, 'spidey', 'main', 1)`, [heroDeck]);
+    assert.deepStrictEqual((await match('1x Black Cat (Core Set)', heroDeck)).lines.map(l => l.card_id), ['cat']);
 
     assert.strictEqual((await match('1 Island', deckId + 99)).status, 404);
     console.log('PASS: a pasted list adds to the deck, by exact names');

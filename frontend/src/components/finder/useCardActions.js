@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { copyToAdd, ownRow } from '../../utils/finder';
-import { printingShort, conditionLabel } from '../../utils/cardOptions';
+import { printingShort, conditionLabel, hasFinishes } from '../../utils/cardOptions';
 import { displayName } from '../../utils/languages';
 import { addedUndo, runUndo, undoResult } from '../../utils/undo';
 import { apiErrorText } from '../../utils/apiError';
@@ -91,7 +91,8 @@ export function useCardActions({ game, chips, answered, onChanged, say }) {
       const { data } = await sendJson('/api/collection', 'POST', { ...copy, card_id: card.id, game: its, quantity: 1, location_id: null });
       const added = data.ids?.length ? data.ids : [data.id];
       const text = count > 1 ? t('finder.said.addedMore', { name, count })
-        : t('finder.said.added', { name, condition: conditionLabel(t, copy.condition), finish: printingShort(t, copy.printing, its) });
+        : !hasFinishes(its) ? t('sets.addedOne', { name })
+          : t('finder.said.added', { name, condition: conditionLabel(t, copy.condition), finish: printingShort(t, copy.printing, its) });
       return { text, undo: takeBack(addedUndo(added)), added };
     });
     // Where the card is found from now on: among the user's own.

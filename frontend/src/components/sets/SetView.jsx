@@ -1,12 +1,12 @@
 import { Suspense, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowUpDown, Copy, CopyPlus, Ellipsis, ExternalLink, Heart, ListFilter, MousePointerClick, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ArrowUpDown, Boxes, Copy, CopyPlus, Ellipsis, ExternalLink, Heart, ListFilter, MousePointerClick, RefreshCw } from 'lucide-react';
 import MenuButton from '../MenuButton';
 import FilterList, { FilterChips } from '../cards/FilterList';
 import SelectionBar, { SelectHead } from '../SelectionBar';
 import { useListAction } from '../useListAction';
 import SetTile from './SetTile';
 import { useOneSet } from './useOneSet';
-import { gameInfo } from '../../utils/games';
+import { gameInfo, hasFeature } from '../../utils/games';
 import { CARD_FILTERS, chipsOf, listFilters } from '../../utils/cardFilters';
 import { FILTERS, filterCopies, filtersOn } from '../../utils/cardsView';
 import { compileCollectionFilter } from '../../utils/scryfallSyntax';
@@ -15,10 +15,12 @@ import { currencyTotals, listAsText } from '../../utils/listText';
 import { priceText } from '../../utils/formatPrice';
 import { lazyWithReload } from '../../utils/lazyWithReload';
 import { navigateUp } from '../../utils/router';
+import { sendJson } from '../../utils/request';
 import { SORTS, coveredNames, filterCards, isComplete, purchaseList, sortCards } from '../../utils/setCompletion';
 import { codeOf, seriesOf } from '../../utils/setList';
 import { buildMassEntry, massEntryPage } from '../../utils/tcgMassEntryUrl';
 import { formatCount } from '../../utils/translate';
+import { undoToast } from '../../utils/undo';
 import { usePhone } from '../../utils/useMediaQuery';
 import { useMissingValue } from '../../utils/useMissingValue';
 import { useShownTrigger } from '../../utils/useShownTrigger';
@@ -60,6 +62,7 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
   const [anyVersion, setAnyVersion] = useState(false);
   const [selected, setSelected] = useState(null); // a Set of card ids while selecting
   const [opened, setOpened] = useState(null);
+  const [packing, setPacking] = useState(false);
   const one = useOneSet({ game, set, lang, active, trigger: useShownTrigger(statsTrigger, active), onUpdate, showToast });
   const { data, error, adding } = one;
   // As the filters read a card. All are of one set, whose name says nothing here: "151"
@@ -140,19 +143,38 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
   };
   const addMany = async (mode) => { if (await one.addMany(mode, { selected: selected || new Set(), variants }) && mode === 'selected') setSelected(null); };
 
+  // A pack always holds the same cards, some of them several times: added whole, it has
+  // the right number of each (routes/packs.js).
+  const packed = hasFeature(data.game, 'packs');
+  const addPack = async () => {
+    setPacking(true);
+    try {
+      const { data: made } = await sendJson('/api/packs/import', 'POST', { packs: [data.set.id] });
+      showToast(t('lists.collected', { count: made.added }), undoToast({ kind: 'history', batch: made.batch_id }, { showToast, t, onDone: onUpdate }));
+      onUpdate();
+    } catch (err) {
+      showToast(failureText(t, err, 'packs.errAdd'), { error: true });
+    }
+    setPacking(false);
+  };
+
   const priced = gameInfo(data.game)?.features?.prices !== false;
   const none = missing.length === 0;
   const buyLabel = t('sets.buyN', { count: summary.missing });
+  const whole = packed && { key: 'pack', label: t('packs.whole'), Icon: Boxes, onSelect: addPack, disabled: packing };
   const outside = [
+    whole,
     { key: 'copy', label: t('sets.copyList'), Icon: Copy, onSelect: copyList, disabled: !shown.length },
     { key: 'want', label: t('sets.wantAll'), Icon: Heart, onSelect: wantAll, disabled: none },
     priced && { key: 'buy', label: buyLabel, Icon: ExternalLink, onSelect: buy, disabled: none },
   ].filter(Boolean);
   const more = [
     { key: 'select', label: t('collection.select'), Icon: MousePointerClick, onSelect: () => setSelected(new Set()) },
-    { key: 'add', label: t('addFlow.addAllMissing'), Icon: CopyPlus, onSelect: () => addMany('missing'), disabled: none || !!adding, title: t(variants ? 'addFlow.addAllMissingPrintingsHint' : 'addFlow.addAllMissingHint') },
+    // A second one: on a computer the first has a button.
+    !phone && none && whole,
+    !packed && { key: 'add', label: t('addFlow.addAllMissing'), Icon: CopyPlus, onSelect: () => addMany('missing'), disabled: none || !!adding, title: t(variants ? 'addFlow.addAllMissingPrintingsHint' : 'addFlow.addAllMissingHint') },
     { key: 'reload', label: t('sets.refresh'), Icon: RefreshCw, onSelect: () => one.load({ refresh: true }), disabled: one.loading },
-  ];
+  ].filter(Boolean);
 
   return (
     <div className="sets-page set-page">
@@ -167,6 +189,7 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
             <button type="button" className="finder-chip" onClick={copyList} disabled={!shown.length} title={t('sets.copyListHint')}><Copy size={16} aria-hidden="true" /> {t('sets.copyList')}</button>
             <button type="button" className="finder-chip" onClick={wantAll} disabled={none}><Heart size={16} aria-hidden="true" /> {t('sets.wantAll')}</button>
             {priced && !none && <button type="button" className="btn btn-primary" onClick={buy} title={t('sets.buyMissing')}><ExternalLink size={16} aria-hidden="true" /> {buyLabel}</button>}
+            {packed && !none && <button type="button" className="btn btn-primary" onClick={addPack} disabled={packing}><Boxes size={16} aria-hidden="true" /> {t('packs.whole')}</button>}
           </>}
           <MenuButton label={t('sets.moreActions')} buttonClassName="finder-tool" groups={phone ? [{ items: outside }, { items: more }] : [{ items: more }]}><Ellipsis size={20} aria-hidden="true" /></MenuButton>
         </div>

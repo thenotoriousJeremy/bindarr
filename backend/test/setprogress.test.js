@@ -84,6 +84,15 @@ async function main() {
     'lorcana-1': ['The First Chapter', 1, 204],
   });
 
+  // Four, the fullest first, and one with nothing missing last: Home shows what is in
+  // progress.
+  await db.run(`INSERT INTO sets (id, name, printed_total, total, game) VALUES ('lorcana-p', 'Promo', 1, 1, 'lorcana')`);
+  await db.run(`INSERT INTO card_cache (id, name, set_id, set_name, number, game, language) VALUES ('lorcana-promo', 'Mickey Mouse', 'lorcana-p', 'Promo', '1', 'lorcana', 'English')`);
+  await db.run(`INSERT INTO collection (card_id, user_id, quantity, list_type, game) VALUES ('lorcana-promo', 1, 1, 'collection', 'lorcana')`);
+  assert.deepStrictEqual((await stats({ game: 'lorcana' })).map(s => [s.setId, s.percent]), [['lorcana-1', 0.5], ['lorcana-p', 100]]);
+  assert.deepStrictEqual((await stats()).map(s => s.setId), ['sv1', 'mh3', 'lorcana-1', 'lea']);
+  await db.run(`DELETE FROM collection WHERE card_id = 'lorcana-promo'`);
+
   // The per-game view keeps to its game.
   assert.deepStrictEqual(Object.keys(bySet(await stats({ game: 'mtg' }))).sort(), ['lea', 'mh3']);
   assert.deepStrictEqual(Object.keys(bySet(await stats({ game: 'lorcana' }))), ['lorcana-1']);

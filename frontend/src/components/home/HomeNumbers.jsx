@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, CircleHelp } from 'lucide-react';
 import RiotNotice from '../RiotNotice';
 import { navigateUp } from '../../utils/router';
 import { getCurrency, priceText } from '../../utils/formatPrice';
+import { showsWorth } from '../../utils/games';
 import { formatCount } from '../../utils/translate';
 import { useT } from '../../utils/i18n';
 
@@ -51,7 +52,8 @@ function Bars({ title, items, format, nav, children }) {
 }
 
 // Home "In numbers" (/stats): what the cards are worth, what was paid, what that gained,
-// and what they are made of.
+// and what they are made of. In a game nobody prices it is about what was paid, and how
+// many cards there are of each kind.
 export default function HomeNumbers({ stats, game, timeline, periods, chart, nav }) {
   const { t } = useT();
   const { summary } = stats;
@@ -62,10 +64,13 @@ export default function HomeNumbers({ stats, game, timeline, periods, chart, nav
   const unpaid = summary.totalCards - (paid?.cards ?? summary.totalCards);
   const each = Object.entries(summary.valueByCurrency || {}).map(([c, v]) => priceText(v, c));
 
+  const priced = showsWorth(game, summary.totalValue ?? 1);
+  const spent = priced ? paid : paid?.cards > 0 && paid;
+
   const tiles = [
-    { key: 'worth', value: summary.totalValue != null ? priceText(summary.totalValue, unit) : each.join(' + ') || priceText(0), about: t('cards.nCards', { count: summary.totalCards }) },
-    paid && { key: 'paid', value: typed(summary.totalSpent), about: t('home.forSome', { count: paid.cards }) },
-    paid && { key: paid.gain < 0 ? 'loss' : 'gain', ...gain(paid.cards ? paid.gain : null), about: paid.cards && paid.worth == null ? t('fx.gainNeedsRate') : paid.cards ? t('home.worthNow', { price: priceText(paid.worth, unit) }) : t('home.nonePaid') },
+    priced && { key: 'worth', value: summary.totalValue != null ? priceText(summary.totalValue, unit) : each.join(' + ') || priceText(0), about: t('cards.nCards', { count: summary.totalCards }) },
+    spent && { key: 'paid', value: typed(summary.totalSpent), about: t('home.forSome', { count: paid.cards }) },
+    priced && paid && { key: paid.gain < 0 ? 'loss' : 'gain', ...gain(paid.cards ? paid.gain : null), about: paid.cards && paid.worth == null ? t('fx.gainNeedsRate') : paid.cards ? t('home.worthNow', { price: priceText(paid.worth, unit) }) : t('home.nonePaid') },
     realized?.sold > 0 && {
       key: 'sold', ...gain(realized.gain),
       about: realized.gain == null ? t('fx.gainNeedsRate') : [t('home.sold', { count: realized.sold, price: typed(realized.proceeds) }), realized.unknownCost > 0 && t('sale.realizedNoCost', { count: realized.unknownCost })].filter(Boolean).join(' · '),
@@ -73,16 +78,18 @@ export default function HomeNumbers({ stats, game, timeline, periods, chart, nav
   ].filter(Boolean);
 
   const byCount = (list) => [...list].sort((a, b) => b.value - a.value);
-  const sets = stats.sets.filter(set => set.value != null).map(set => ({ name: set.name, value: set.value, filters: { setFilter: [set.name] } }));
+  const sets = stats.sets.filter(set => !priced || set.value != null).map(set => ({ name: set.name, value: priced ? set.value : set.count, filters: { setFilter: [set.name] } }));
   const otherSets = (summary.setCount ?? sets.length) - SETS;
+  const all = priced ? summary.totalValue : summary.totalCards;
   const bySet = otherSets > 0 && sets.length > SETS
-    ? [...sets.slice(0, SETS), { name: t('home.otherSets', { count: otherSets }), value: Math.max(0, summary.totalValue - sets.slice(0, SETS).reduce((n, s) => n + s.value, 0)), other: true }]
+    ? [...sets.slice(0, SETS), { name: t('home.otherSets', { count: otherSets }), value: Math.max(0, all - sets.slice(0, SETS).reduce((n, s) => n + s.value, 0)), other: true }]
     : sets;
   const byType = byCount(stats.types).map(({ name, value }) => ({
     name: name === 'Trainer' ? t('home.trainers') : name, value, filters: TYPES[name] ? TYPES[name](game) : { typeFilter: [name] },
   }));
   const byRarity = shorten(byCount(stats.rarities).map(({ name, value }) => ({ name, value, filters: name === 'Unknown' ? null : { rarityFilter: [name] } })), RARITIES, t('home.other'));
-  const added = timeline?.change?.addedCopies > 0 ? timeline.change.added : 0;
+  const rated = stats.rarities.some(({ name }) => name !== 'Unknown');
+  const added = priced && timeline?.change?.addedCopies > 0 ? timeline.change.added : 0;
 
   return (
     <div className="home">
@@ -91,7 +98,7 @@ export default function HomeNumbers({ stats, game, timeline, periods, chart, nav
         <button type="button" className="finder-link" onClick={() => navigateUp('/')}><ArrowLeft size={16} aria-hidden="true" /> {t('nav.home')}</button>
         {periods}
       </div>
-      <dl className="home-tiles">
+      {tiles.length > 0 && <dl className="home-tiles">
         {tiles.map(({ key, value, about, tone }) => (
           <div key={key} className="glass-panel">
             <dt>{t(`home.tile.${key}`)}</dt>
@@ -99,10 +106,10 @@ export default function HomeNumbers({ stats, game, timeline, periods, chart, nav
             <dd>{about}</dd>
           </div>
         ))}
-      </dl>
+      </dl>}
       {summary.converted && <p className="home-note">{t('fx.convertedTotal', { currency: unit, date: summary.fxDate })}<br />{t('fx.subtotals', { list: each.join(' · ') })}</p>}
       {summary.totalValue == null && each.length > 1 && <p className="home-note">{t('fx.noRatesTotal')}</p>}
-      {unpaid > 0 && (
+      {spent && unpaid > 0 && (
         <div className="glass-panel home-ask">
           <CircleHelp size={20} aria-hidden="true" />
           <span>{t('home.unpaid', { count: unpaid })}</span>
@@ -112,11 +119,11 @@ export default function HomeNumbers({ stats, game, timeline, periods, chart, nav
       {chart}
       {added > 0 && <p className="home-note">{t('home.added', { price: priceText(added, unit) })}</p>}
       <div className="home-kinds">
-        <Bars title={t('home.bySet')} items={bySet} format={(n) => priceText(n, unit)} nav={nav} />
+        <Bars title={t(priced ? 'home.bySet' : 'home.nBySet')} items={bySet} format={(n) => (priced ? priceText(n, unit) : formatCount(n))} nav={nav} />
         <Bars title={t(game === 'mtg' ? 'home.byColor' : game === 'riftbound' ? 'home.byDomain' : 'home.byType')} items={byType} format={formatCount} nav={nav}>
           {game === 'riftbound' && <RiotNotice style={{ margin: '0 0 0.5rem' }} />}
         </Bars>
-        <Bars title={t('home.byRarity')} items={byRarity} format={formatCount} nav={nav} />
+        {rated && <Bars title={t('home.byRarity')} items={byRarity} format={formatCount} nav={nav} />}
       </div>
     </div>
   );

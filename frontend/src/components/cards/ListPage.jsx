@@ -8,7 +8,7 @@ import AddFinder from '../finder/AddFinder';
 import CardsHead from './CardsHead';
 import { goToTab } from '../../utils/router';
 import { wishlist } from '../../utils/wishlist';
-import { gameLabel, gameOfCard, LEGACY_GAME } from '../../utils/games';
+import { gameLabel, gameOfCard, LEGACY_GAME, showsWorth } from '../../utils/games';
 import { useCurrentGame } from '../../utils/currentGame';
 import { useAdoptGame } from '../../utils/useAdoptGame';
 import { useMixedGames } from '../../utils/mixedGames';
@@ -260,6 +260,7 @@ export default function ListPage({ listId, active = true, statsTrigger, showToas
   const s = summaryOf(shown);
   const cost = totalPrices(currencyTotals(s.missing_value), currency, fx);
   const price = cost.total != null ? priceText(cost.total, cost.currency) : cost.subtotals.map(x => priceText(x.amount, x.currency)).join(' + ');
+  const priced = showsWorth(detail.game || here, cost.total ?? 1);
   const converted = cost.converted ? t('fx.convertedTotal', { currency: cost.currency, date: cost.date }) : undefined;
   const copyAll = async () => {
     const text = listAsText(shown, { useMissing: s.missing > 0 });
@@ -291,7 +292,7 @@ export default function ListPage({ listId, active = true, statsTrigger, showToas
   const onIt = new Set(detail.items.map(item => item.card_id));
   const about = shown.length > 0 && (
     <span title={converted}>
-      {[t('cards.nCards', { count: s.wanted }), s.missing > 0 && price && t('lists.toBuy', { price }), s.unpriced > 0 && t('lists.unpriced', { count: s.unpriced })].filter(Boolean).join(' · ')}
+      {[t('cards.nCards', { count: s.wanted }), priced && s.missing > 0 && price && t('lists.toBuy', { price }), priced && s.unpriced > 0 && t('lists.unpriced', { count: s.unpriced })].filter(Boolean).join(' · ')}
     </span>
   );
   const canBuy = toBuy.length > 0 && buyGame && productLine(buyGame);

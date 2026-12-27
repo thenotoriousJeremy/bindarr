@@ -57,6 +57,7 @@ export default function CardDetails({ card, rows, onViewTrade }) {
   const { data: decks } = useApi(`/api/cards/${encodeURIComponent(card.card_id || card.id)}/decks`);
   const stats = statsOf(card);
   const riftbound = card.game === 'riftbound';
+  const champions = card.game === 'champions';
   const kinds = [...many(card.types), ...many(card.subtypes)];
   const once = (list) => [...new Set(list.filter(Boolean))];
   const added = once(owned.map(row => row.added_at)).map(parseSqliteUtc).filter(Boolean).sort((a, b) => a - b);
@@ -71,12 +72,15 @@ export default function CardDetails({ card, rows, onViewTrade }) {
       <dl className="card-facts">
         {fact(t('panel.english'), translatedName(card))}
         {fact(t('panel.rarity'), card.rarity)}
-        {fact(t('panel.type'), kinds.length || card.game !== 'mtg' ? [riftbound && card.supertype, ...new Set(kinds)].filter(Boolean).join(', ') : t('deck.chartColorless'))}
+        {fact(t('panel.type'), kinds.length || card.game !== 'mtg' ? once([(riftbound || champions) && card.supertype, ...kinds]).join(', ') : t('deck.chartColorless'))}
         {riftbound && stats && fact(t('home.numbers'), ['energy', 'might', 'power'].filter(k => stats[k] != null).map(k => `${t(`riftbound.${k}`)} ${stats[k]}`).join(' · '))}
         {fact(t('panel.set'), card.set_name)}
+        {/* What it is kept and played with: a hero's cards, a villain's, a module's. */}
+        {champions && stats?.set && fact(t(stats.set_type === 'hero' ? 'champions.hero' : 'champions.encounterSet'), stats.set)}
+        {champions && stats && fact(t('champions.inPack'), `×${stats.quantity}`)}
         {fact(t('card.language'), (owned.length ? once(owned.map(row => row.language)) : [card.language]).map(langLabel).join(', '))}
         {fact(t('card.certNumber'), once(owned.map(row => row.cert_number)).join(', '))}
-        {fact(t('panel.added'), added.length > 1 && day(added[0]) !== day(added.at(-1)) ? `${day(added[0])} – ${day(added.at(-1))}` : added.length && day(added[0]))}
+        {fact(t('panel.added'), added.length > 1 && day(added[0]) !== day(added.at(-1)) ? `${day(added[0])} – ${day(added.at(-1))}` : added.length > 0 && day(added[0]))}
         {fact(t('panel.artist'), card.artist)}
         {came.map(one => (
           <div key={`${one.type}${one.id}`}>
@@ -90,7 +94,7 @@ export default function CardDetails({ card, rows, onViewTrade }) {
           deck.other_printings_qty > 0 && t('lists.deckQtyOther', { count: deck.other_printings_qty }),
         ].filter(Boolean).join(' · ')))}
       </dl>
-      {riftbound && card.card_text && <p className="card-text">{card.card_text}</p>}
+      {(riftbound || champions) && card.card_text && <p className="card-text">{card.card_text}</p>}
       {pulled.map(row => <Pulled key={row.sealed_unit_id} row={row} />)}
       {/* Riot requires this next to its cards. */}
       {riftbound && <RiotNotice />}

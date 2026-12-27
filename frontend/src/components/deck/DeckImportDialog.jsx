@@ -110,7 +110,7 @@ export default function DeckImportDialog({
         disabled={!!progress}
         onChange={e => { setImportText(e.target.value); setImportComparison(null); }}
       />
-      <p className="home-note">{t('deck.importSectionsHint')}</p>
+      {deckRules.sideboard && <p className="home-note">{t('deck.importSectionsHint')}</p>}
 
       {progress ? (
         <p className="home-note" role="status">{t('deck.importProgress', progress)}</p>

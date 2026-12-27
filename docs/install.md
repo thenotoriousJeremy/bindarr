@@ -99,7 +99,7 @@ If your server's certificate comes from a private CA, install that CA on the pho
 - **Android:** Settings → Security → Encryption & credentials → Install a certificate → CA certificate.
 - **iOS:** install the profile, then turn on full trust for it under Settings → General → About → Certificate Trust Settings.
 
-Riftbound is hidden in the mobile apps, the APK included: Riot's fan policy doesn't allow its cards in App Store or Google Play apps.
+Riftbound is hidden in the mobile apps, the APK included: Riot's fan policy doesn't allow its cards in App Store or Google Play apps. Marvel Champions is left out too, to stay clear of its publisher's rules for fan projects.
 
 ## From source
 

@@ -44,9 +44,10 @@ function compareNumbers(a, b) {
   return numberKey(a).localeCompare(numberKey(b), undefined, { numeric: true });
 }
 
-// What a card is, for the filters of the set's page: lists as lists, and only what is known.
+// What a card is, for the filters of the set's page and for opening one: lists as lists,
+// and only what is known.
 const LISTS = ['types', 'subtypes', 'color_identity', 'keywords'];
-const FACTS = ['supertype', 'cmc', 'type_line', 'oracle_text', 'mana_cost', 'power', 'toughness', 'loyalty'];
+const FACTS = ['supertype', 'cmc', 'type_line', 'oracle_text', 'mana_cost', 'power', 'toughness', 'loyalty', 'orientation', 'artist', 'card_text', 'attributes'];
 function factsOf(card) {
   const out = {};
   for (const key of FACTS) if (card[key] != null && card[key] !== '') out[key] = card[key];

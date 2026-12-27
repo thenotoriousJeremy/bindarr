@@ -59,6 +59,7 @@ How the English texts are written: buttons, labels, messages and these docs. Fol
 | Allowed cards | What a binder, box or page takes | rules, restrictions |
 | take out, put back | A deck's cards leaving storage and returning | check out, in play, pull |
 | pulled | Cards you opened from a sealed product | |
+| pack | A product you add whole, such as a Marvel Champions hero pack. One with random cards is a booster pack. | expansion |
 | card, copy | The card, and each one of it you have | entry, item |
 | printing | One release of a card: its set and number | version |
 | finish | Normal, Foil, Holo | printing |

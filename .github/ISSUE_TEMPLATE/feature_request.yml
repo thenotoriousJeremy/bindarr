@@ -27,5 +27,6 @@ body:
         - "Magic: The Gathering"
         - Disney Lorcana
         - Riftbound
+        - Marvel Champions
     validations:
       required: false

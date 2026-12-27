@@ -51,6 +51,8 @@ router.get('/', route("Couldn't load the sets", async (req, res) => {
     await require('../riftcodexApi').ensureCatalogue().catch(() => {});
     await require('../riftboundTcgplayer').ensure().catch(() => {});
   }
+  // Marvel Champions' products arrive with its cards in the same way.
+  if (game === 'champions') await require('../marvelcdbApi').ensureCatalogue().catch(() => {});
   // English Pokémon sets TCGdex lacks (World Championship decks, Prize Pack...)
   // are written into `sets` from TCGplayer, in the background: this list is
   // what is cached now, and opening Add Cards never waits on a download.

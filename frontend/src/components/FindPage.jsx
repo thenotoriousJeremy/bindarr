@@ -49,7 +49,7 @@ const priceOf = (row, game, chips) => resolveCardPrice(row.card, row.kind === 'o
 function aboutRow(t, row, game, chips) {
   if (row.kind !== 'own') return row.card.incomplete ? '' : printingShort(t, copyToAdd(row.card, chips, game).printing, game);
   const { stack } = row;
-  return [printingShort(t, stack.finish, game), stack.grader ? `${stack.grader} ${stack.grade ?? ''}`.trim() : conditionShort(t, stack.condition)].join(' · ');
+  return [printingShort(t, stack.finish, game), stack.grader ? `${stack.grader} ${stack.grade ?? ''}`.trim() : conditionShort(t, stack.condition)].filter(Boolean).join(' · ');
 }
 
 // The count and the heart of a row, or while cards are being picked whether it is.

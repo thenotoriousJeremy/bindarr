@@ -195,6 +195,26 @@
     "psaBrand": "GUNDAM"
   },
   {
+    "value": "champions",
+    "label": "Marvel Champions: The Card Game",
+    "short": "Marvel Champions",
+    "idPrefixes": ["champions-"],
+    "setIdPrefix": "champions-",
+    "provider": "marvelcdb",
+    "defaultEnabled": false,
+    "languages": ["en"],
+    "printings": "plain",
+    "playset": 3,
+    "features": { "prices": false, "scan": false, "grading": false, "gradedPrices": false, "decks": true, "packs": true },
+    "deck": { "defaultFormat": "Standard", "defaultSize": 40 },
+    "cardBack": "default",
+    "marketplaces": { "tcgplayer": false, "cardmarket": false, "tcgplayerSearchLine": null },
+    "tcgplayerCategories": [],
+    "scan": { "publishedIds": null },
+    "psaBrand": null,
+    "nativeApp": false
+  },
+  {
     "value": "custom",
     "label": "Custom cards",
     "short": "Custom",

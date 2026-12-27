@@ -92,6 +92,8 @@ The first search in a game downloads its card list, which takes a few seconds. Y
 
 **Precon deck.** Magic precons, bundles and Secret Lair drops, by name or set. You see what's inside, its value and how many of the cards you own, then add it as cards, a deck or both, with a deck box in Storage if you want one. You can undo it all at once.
 
+**Whole packs.** For Marvel Champions, where every pack of a kind holds the same cards. Tick the packs you have, choose where the cards go (one binder or box, a new box for each pack, or Unsorted) and add them all. Every card goes in as many times as it's in the pack. Open a ticked pack to see its cards first. **Undo** takes back the cards and the new boxes. Adding a pack you already have adds a second one.
+
 **Sets.** The three sets you're closest to finishing come first, then every set in the game. **Started** hides the sets you have nothing from. In an open set, **Filter** works as it does in **Cards**, with everything that applies to cards you don't have. Cards you don't have are gray. Turn off **Gray out missing** to see them in color. **Not wishlisted** shows the cards you neither have nor have on a wishlist. With **Any version counts**, having or wishlisting another number of the same card in the set hides it too. Every card has − and +, and so does every finish if you turn on **Count every finish**. + adds a Near Mint copy in the set's language. − moves one to the trash. Select cards to add one of each. **Add all missing**, in the set's options, adds everything you don't have yet.
 
 **Lists and the wishlist.** They're at the side of **Cards**. On a phone, tap the page's name. For each card, set this printing or any, the lowest condition you'd accept, how many you want and your max price. The price turns green when it's at or below that. **Add cards** searches without leaving the list, **Buy on TCGplayer** opens the missing cards there, the cart next to a card looks for it on TCGplayer, Cardmarket and eBay (up to your max price), and the options menu copies the list as text. Max prices aren't shown on a shared wishlist.
@@ -129,7 +131,7 @@ Below that are prices, your gain, every printing with how many you own, and deta
 
 ### Editing many cards at once
 
-Click **Select**, or long-press a card. A tap selects the whole stack, and − and + select fewer or more. **Select spares** picks the copies beyond a playset (4 in most games, 3 in Yu-Gi-Oh!, Flesh and Blood, Star Wars: Unlimited and Riftbound). The bar at the bottom shows how many are selected, their value and what you can do with them:
+Click **Select**, or long-press a card. A tap selects the whole stack, and − and + select fewer or more. **Select spares** picks the copies beyond a playset (4 in most games, 3 in Yu-Gi-Oh!, Flesh and Blood, Star Wars: Unlimited, Riftbound and Marvel Champions). The bar at the bottom shows how many are selected, their value and what you can do with them:
 
 - **Move to…** puts them in a binder or box, or in Unsorted.
 - **Add to deck**, **Add to list**, **Mark for trade**, **Sell**, **Export** and **Delete**.
@@ -228,7 +230,7 @@ Bindarr's CSV and JSON files keep everything about a copy: notes, tags, for trad
 
 **Decks** shows each deck's value and status: **Ready to play**, how many cards are missing, **Unfinished**, **Not legal** or **Taken out**. If all the cards of a ready deck are in one place, it says where. **List missing cards** makes a list of what you need. **Search and sort** also filters by status.
 
-**New deck** asks for a name, format and size, and starts empty, from a pasted list or from a precon. When you paste a list or a ManaBox export, you see how many of the cards you own and about what the rest cost before you create the deck.
+**New deck** asks for a name, format and size, and starts empty, from a pasted list or from a precon. When you paste a list or a ManaBox export, you see how many of the cards you own and about what the rest cost before you create the deck. A Marvel Champions list copied from MarvelCDB works too, and brings its hero along.
 
 In a deck, **Search cards** looks through your own cards. Turn off **Owned** to search every card. **Add** puts the card in the main deck or the sideboard, whichever is open. **Deck check** lists what breaks the format's rules: size, copy limits, Commander color identity and each game's own rules. Tokens in a Magic list don't count toward the size. **Deck options** has the name, format and size, the cover card and label, **Any printing counts**, where the cards are, pasting a list, adding the deck to your collection, duplicating and deleting it.
 

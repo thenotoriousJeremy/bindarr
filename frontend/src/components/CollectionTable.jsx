@@ -1,10 +1,10 @@
-import { memo, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowUp, Columns3, Download } from 'lucide-react';
 import { useT } from '../utils/i18n';
 import Price from './Price';
 import VirtualGrid from './VirtualGrid';
-import { CONDITIONS, conditionLabel, conditionShort, getPrintings, printingLabel, getLanguageNamesForGame } from '../utils/cardOptions';
+import { CONDITIONS, conditionLabel, conditionShort, getPrintings, hasFinishes, printingLabel, getLanguageNamesForGame } from '../utils/cardOptions';
 import { COLUMNS, COLUMN_KEYS, eachPaid, eachGain, eachValue } from '../utils/collectionTable';
 import { priceText } from '../utils/formatPrice';
 import { formatCount } from '../utils/translate';
@@ -13,9 +13,10 @@ import { useEscape } from '../utils/a11y';
 import { tagChipStyle } from '../utils/useTags';
 import { getCardDisplayName } from '../utils/langHelper';
 import { langLabel } from '../utils/languages';
-import { takesGame } from '../utils/games';
+import { showsWorth, takesGame } from '../utils/games';
 
 const MIXED = '__mixed';
+const NONE = [];
 
 // A choice: open as soon as it is there, saved when one is made.
 function Choice({ label, value, options, onSave, onEnd }) {
@@ -75,7 +76,7 @@ const TableRow = memo(function TableRow({ row, place, places, columns, open, sel
   const cell = {
     set: { text: row.set_name },
     number: { text: row.number && `#${row.number}` },
-    finish: {
+    finish: !hasFinishes(game) ? { text: '–' } : {
       text: stack?.mixedPrinting ? t('bulkEdit.mixed') : printingLabel(t, row.printing, game),
       value: stack?.mixedPrinting ? MIXED : row.printing,
       options: [...(stack?.mixedPrinting ? mixed : []), ...getPrintings(game).map(p => [p.value, printingLabel(t, p.value, game)])],
@@ -102,7 +103,7 @@ const TableRow = memo(function TableRow({ row, place, places, columns, open, sel
       text: paid == null ? '–' : priceText(paid), value: paid == null ? '' : String(Math.round(paid * 100) / 100), number: 'decimal',
       save: (text) => { const amount = readAmount(text); if (!text.trim() || amount != null) onEdit(row, { purchase_price: amount }); },
     },
-    value: { text: <Price value={eachValue(row)} currency={row.price_currency} /> },
+    value: { text: showsWorth(game, eachValue(row)) ? <Price value={eachValue(row)} currency={row.price_currency} /> : '–' },
     gain: { text: gain == null ? '–' : <span className={up < 0 ? 'home-down' : up > 0 ? 'home-up' : undefined}>{up < 0 ? '−' : up > 0 ? '+' : ''}<Price value={Math.abs(up)} currency={row.price_currency} /></span> },
     rarity: { text: row.rarity },
     language: {
@@ -151,7 +152,7 @@ const TableRow = memo(function TableRow({ row, place, places, columns, open, sel
 });
 
 // Which columns there are: a panel under its button that stays while they are ticked.
-function Columns({ columns, onColumns }) {
+function Columns({ columns, without, onColumns }) {
   const { t } = useT();
   const [at, setAt] = useState(null);
   const button = useRef(null);
@@ -174,7 +175,7 @@ function Columns({ columns, onColumns }) {
           <div className="table-columns-behind" onPointerDown={() => setAt(null)} />
           <fieldset className="table-columns" style={at}>
             <legend>{t('table.columns')}</legend>
-            {COLUMN_KEYS.filter(key => key !== 'card').map((key, i) => (
+            {COLUMN_KEYS.filter(key => key !== 'card' && !without.includes(key)).map((key, i) => (
               <label key={key} className="bulk-tick">
                 <input type="checkbox" autoFocus={i === 0} checked={columns.includes(key)}
                   onChange={(e) => onColumns(e.target.checked ? [...columns, key] : columns.filter(c => c !== key))} />
@@ -192,10 +193,12 @@ function Columns({ columns, onColumns }) {
 // The collection as a table: the columns the owner picks, sorted by pressing a heading, and
 // what a copy is changed by pressing it. A row can stand for several copies: a change goes
 // for every one, and prices are for one of them. `placeOf(row)` says where it is, in lines.
+// `without` are the columns the game has nothing for; the owner's choice keeps them.
 export default function CollectionTable({
-  gridRef, rows, places, placeOf, openId, columns, onColumns, sort, onSort, selectMode, selectedIds, onActivate, onPick, onPickAll, onEdit, onMove, onQuantity, onExport, pressHandlers, tagById,
+  gridRef, rows, places, placeOf, openId, columns: chosenColumns, without = NONE, onColumns, sort, onSort, selectMode, selectedIds, onActivate, onPick, onPickAll, onEdit, onMove, onQuantity, onExport, pressHandlers, tagById,
 }) {
   const { t } = useT();
+  const columns = useMemo(() => chosenColumns.filter(key => !without.includes(key)), [chosenColumns, without]);
   const membersOf = (row) => row.member_ids || [row.entry_id];
   const every = rows.length > 0 && selectedIds.size > 0 && rows.every(row => membersOf(row).every(id => selectedIds.has(id)));
 
@@ -213,7 +216,7 @@ export default function CollectionTable({
     <>
       <div className="table-head">
         <p>{t('table.hint')}</p>
-        <Columns columns={columns} onColumns={onColumns} />
+        <Columns columns={chosenColumns} without={without} onColumns={onColumns} />
         {!selectMode && <button type="button" className="finder-chip" onClick={onExport} title={t('table.exportHint')}><Download size={16} aria-hidden="true" /> {t('cards.export')}</button>}
       </div>
       <div className="glass-panel cell-table">

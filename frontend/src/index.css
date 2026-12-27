@@ -1061,6 +1061,22 @@ textarea.input-control {
   transform: translate(-50%, -50%) rotate(90deg);
 }
 
+/* The same in a tile whose picture has no box of its own (search, sets, a deck in
+   pictures): once turned it fits a portrait card's room, which its margins make, as
+   shares of the tile's width. */
+.find-tile-open > img[data-orientation="landscape"],
+.deck-pictures li > button > img[data-orientation="landscape"] {
+  width: calc(100% / 0.718);
+  max-width: none;
+  aspect-ratio: 1 / 0.718;
+  margin: 19.64% -19.64%;
+  transform: rotate(90deg);
+}
+
+.find-tile-open > img[data-orientation="landscape"] {
+  margin-bottom: calc(19.64% + 0.45rem);
+}
+
 /* First pocket of each set run — marks where sets change. */
 .binder-pocket.set-start {
   border-left: 3px solid var(--accent-blue);

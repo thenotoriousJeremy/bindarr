@@ -610,6 +610,33 @@ cached sets, `catalog.embedUrl` embeds Riot's full-width art; landscape art is
 squashed into the square as printed, like the camera dewarp of a card held the way
 it is printed. Real-model accuracy is unmeasured.
 
+#### Marvel Champions
+
+`marvelcdbApi.js` reads MarvelCDB (free, no key, `MARVELCDB_BASE_URL`): the whole
+catalogue in one answer (~4.3k cards), on first use, cached through
+`cacheNormalizedCards`. `sets-check` asks daily with `If-Modified-Since`, on installs
+that hold its cards, and an unchanged catalogue is an empty 304
+(`app_settings.marvelcdb_version`; raise `SHAPE` when normalizing changes).
+
+MarvelCDB has a row per printed side and per letter. `realCards()` makes one card of the
+sides of one, keeps the lettered rows that are cards of their own, and leaves out strays.
+Ids are `champions-` + its code (`champions-01097`, `champions-01043a`). A "set" is a
+product, `attributes.quantity` is how many copies it holds, and a reprint shares its
+`oracle_id` with the first printing.
+
+The game has no boosters, finishes, rarities or prices. What the UI leaves out for that is
+asked of the registry (`hasBoosters`, `offersPacks`, `showsWorth` in `utils/games.js`,
+`hasFinishes` in `utils/cardOptions.js`), not of the game's name, and a game with
+`features.packs` gets the pack page. `routes/packs.js` lists the packs with how much of
+each is owned, and adds up to 200 at once, one history batch for all, new boxes included.
+What one card of a pack cost stays unknown (`purchase_price` null).
+
+Deck rules are `championsWarnings` in `shared/deckRules.mjs`: the hero, their own cards,
+aspects, and the heroes whose card changes those rules (`attributes.requirements`,
+`options`). A MarvelCDB list names its hero without a count and calls cards by their short
+name with the product in brackets: `LIST_NAMES` and `heroLeftOut` read those.
+`nativeApp: false` keeps the game out of the store apps, as with Riftbound.
+
 #### Two names per card, and which is which
 
 `card_cache.name` is the **searchable** name and `printed_name` is the name **on the
@@ -1309,6 +1336,7 @@ place go through `utils/mixedGames.js`.
 | `add/SlabPage` | "Graded card" (`/slab`): what PSA says of a certificate number (`GET /api/collection/cert/:certNumber`) or a card found by hand, shown as the slab it is (`add/SlabCard`) before it goes in. `add/LabelScanner` reads the code on a label, where the browser can |
 | `add/ImportPage` | "Import cards" (`/import`): a file or pasted text (`add/ImportStart`), what the server found in it and the lines that need an answer (`add/ImportCheck`, `add/ImportAsks`), a CSV's columns where nobody knows them (`add/ColumnMapper`) and what became of it (`add/ImportDone`). The answers and the counts are `utils/collectionImport.js` |
 | `add/PreconPage` | "Precon deck" (`/precons/BloodRites_LCC`): MTGJSON's decks by name or set (`GET /api/precons`), one of them with what it is worth (`add/PreconDeck`, `/precons/deck`, `/precons/worth`), and what became of it (`add/PreconDone`) |
+| `add/PacksPage` | "Add packs" (`/packs`): whole products of a game without boosters (`GET /api/packs`), ticked by kind, with where they go and what is in each (`add/PackCards`). On a phone that is a second step (`/packs/add`) |
 | `SetPicker` | The field that finds a set by name or code, the ones collected first. On the Sets page and the one above |
 | `AccountMenu` | The round button in the header: the tabs not on the bar, settings, the server for its admin, help |
 | `HeaderMenu` | What those two and `GameMenu` are made of: a menu under its button, a sheet on a phone |

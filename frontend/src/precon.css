@@ -190,6 +190,101 @@
   padding-left: 0;
 }
 
+/* ---------------------------------------------------------------- packs (PacksPage.jsx) */
+
+/* What was picked stays in sight beside the list. */
+.packs-list {
+  max-height: 60vh;
+  margin: 0 -0.75rem;
+  padding: 0 0.75rem;
+  overflow-y: auto;
+}
+
+.packs-list section + section {
+  margin-top: 1.25rem;
+}
+
+.packs-kind {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.35rem;
+}
+
+.packs-kind .finder-link:disabled {
+  color: var(--text-secondary);
+  text-decoration: none;
+  cursor: default;
+}
+
+.packs-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.packs-list .find-choice {
+  gap: 0.9rem;
+  min-height: 54px;
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--border-glass);
+  font-size: 1rem;
+}
+
+.packs-list .find-choice > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.packs-list small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.packs-list em {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.packs-list em.is-owned {
+  color: var(--accent-green);
+  font-weight: 700;
+}
+
+.packs-picked {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.packs-picked h3:focus {
+  outline: none;
+}
+
+.packs-picked .btn-primary {
+  align-self: flex-start;
+}
+
+.packs-picked .precon-back {
+  align-self: flex-start;
+  margin: 0;
+}
+
+.packs-contents {
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
+.packs-contents .add-more + .add-more {
+  border-top: 1px solid var(--border-glass);
+}
+
 /* Two narrow columns: the kind of deck goes under its name. */
 @media (min-width: 769px) and (max-width: 1000px) {
   .precon-search {
@@ -221,11 +316,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .precon-list {
+  .precon-list,
+  .packs-list,
+  .packs-contents {
     max-height: none;
   }
 
-  .precon-deck .btn-primary {
+  .precon-deck .btn-primary,
+  .packs-picked .btn-primary {
     align-self: stretch;
   }
 }

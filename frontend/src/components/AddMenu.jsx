@@ -1,13 +1,13 @@
-import { Award, Camera, FileUp, Keyboard, Package, PackageOpen, PenLine, Plus, Search } from 'lucide-react';
+import { Award, Boxes, Camera, FileUp, Keyboard, Package, PackageOpen, PenLine, Plus, Search } from 'lucide-react';
 import HeaderMenu from './HeaderMenu';
 import { useCurrentGame } from '../utils/currentGame';
-import { isGameEnabled, offersPrecons } from '../utils/games';
+import { hasBoosters, isGameEnabled, offersPacks, offersPrecons } from '../utils/games';
 import { usePhone } from '../utils/useMediaQuery';
 import { useT } from '../utils/i18n';
 
 // Every way to add cards, in the order offered. On a phone the camera is first.
 const WAYS = [
-  ['find', Search], ['scan', Camera], ['rapid', Keyboard], ['slab', Award], ['import', FileUp], ['precon', PackageOpen], ['sealed', Package], ['custom', PenLine],
+  ['packs', Boxes], ['find', Search], ['scan', Camera], ['rapid', Keyboard], ['slab', Award], ['import', FileUp], ['precon', PackageOpen], ['sealed', Package], ['custom', PenLine],
 ];
 
 // "+ Add", in the header of every page: a menu of the ways to add cards. `onPick(way)`
@@ -16,9 +16,14 @@ export default function AddMenu({ ref, onPick }) {
   const { t } = useT();
   const phone = usePhone();
   const game = useCurrentGame();
-  const offered = { precon: () => offersPrecons(game), custom: () => (game ? game === 'custom' : isGameEnabled('custom')) };
+  const boosters = () => hasBoosters(game);
+  const offered = {
+    packs: () => offersPacks(game), scan: boosters, slab: boosters, sealed: boosters,
+    precon: () => offersPrecons(game), custom: () => (game ? game === 'custom' : isGameEnabled('custom')),
+  };
   const shown = WAYS.filter(([way]) => !offered[way] || offered[way]());
-  const ways = phone ? [shown.find(([way]) => way === 'scan'), ...shown.filter(([way]) => way !== 'scan')] : shown;
+  const first = ([way]) => way === 'scan';
+  const ways = phone ? [...shown.filter(first), ...shown.filter(one => !first(one))] : shown;
   const title = t('addMenu.title');
   return (
     <HeaderMenu

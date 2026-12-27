@@ -2,8 +2,8 @@
 //
 // A source's whole list is fetched the first time a game is searched and again every
 // few days, in the background: the search answers from what is here meanwhile. Two
-// kinds. Lorcana, Riftbound and the TCGplayer games fetch complete cards, which their
-// own modules write to card_cache. TCGdex and Scryfall list a card's name (TCGdex its
+// kinds. Lorcana, Riftbound, Marvel Champions and the TCGplayer games fetch complete
+// cards, which their own modules write to card_cache. TCGdex and Scryfall list a card's name (TCGdex its
 // number and picture too), and that goes in card_name_list, not card_cache: a row
 // there is a card this install uses, whose price is kept up to date (db/searchIndex.js).
 //
@@ -66,6 +66,7 @@ async function sourceFor(game, code) {
     return { name: 'lorcast', fill: async () => { if (!(await require('../lorcastApi').cacheAllCards()).length) throw new Error('UPSTREAM_UNAVAILABLE'); return true; } };
   }
   if (provider === 'riftcodex') return { name: 'riftcodex', fill: async () => { await require('../riftcodexApi').ensureCatalogue(); return true; } };
+  if (provider === 'marvelcdb') return { name: 'marvelcdb', fill: async () => { await require('../marvelcdbApi').ensureCatalogue(); return true; } };
   if (provider === 'tcgcsv') {
     return {
       name: 'tcgcsv',

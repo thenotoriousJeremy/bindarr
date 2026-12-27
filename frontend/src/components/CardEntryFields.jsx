@@ -135,7 +135,7 @@ export default function CardEntryFields({
   return (
     <>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.75rem' }}>{showQuantity && Quantity}{Price}</div>
-      <div className="card-entry-fields-row-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.75rem' }}>{Condition}{showPrinting && Printing}{Language}</div>
+      <div className="card-entry-fields-row-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.75rem' }}>{Condition}{showPrinting && printings.length > 1 && Printing}{Language}</div>
       {Grading}
       {Flags}
     </>

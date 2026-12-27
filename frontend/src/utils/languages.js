@@ -125,6 +125,8 @@ export function setCode(card) {
 
 // Set code plus collector number, for places that don't already show the number.
 export function setReference(card) {
+  // A Marvel Champions pack's code is MarvelCDB's own, and printed on no card.
+  if (card?.game === 'champions') return card.number ? `#${card.number}` : null;
   const code = setCode(card);
   if (!code) return null;
   return card.number ? `${code} #${card.number}` : code;

@@ -8,6 +8,7 @@ import { copyToAdd, lineOfName, nextRow, remember, rowsOf } from '../../utils/fi
 import { findParam } from '../../utils/routes';
 import { setTabParam } from '../../utils/router';
 import { lastGame, useCurrentGame } from '../../utils/currentGame';
+import { hasBoosters } from '../../utils/games';
 import { switchGame } from '../../utils/switchGame';
 import { saySwitched } from '../../utils/useAdoptGame';
 import { usePhone } from '../../utils/useMediaQuery';
@@ -340,7 +341,7 @@ export default function Finder({ ref, owner, offline, results = null, onUpdate, 
           {line ? (
             <button type="button" className="finder-tool" onClick={() => { edit(''); input.current?.focus(); }} aria-label={t('common.clearSearch')} title={t('common.clearSearch')}><X size={18} aria-hidden="true" /></button>
           ) : !phone && <kbd className="finder-hint" aria-hidden="true">/</kbd>}
-          <button type="button" className="finder-tool" onClick={on.scan} aria-label={t('finder.scan')} title={t('finder.scan')}><Camera size={19} aria-hidden="true" /></button>
+          {hasBoosters(game) && <button type="button" className="finder-tool" onClick={on.scan} aria-label={t('finder.scan')} title={t('finder.scan')}><Camera size={19} aria-hidden="true" /></button>}
         </div>
       </div>
       {open && (

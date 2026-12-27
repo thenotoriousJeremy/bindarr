@@ -74,6 +74,7 @@ Node reads it once at startup, so it must be in the container's environment, not
 | `POKEMON_TCG_API_KEY` | | Only for installs still on pokemontcg.io. Ignored from 1 March 2027, when it shuts down. |
 | `TCGCSV_BASE_URL` | the project's mirror | Where TCGplayer data comes from. See [the TCGCSV mirror](card-data.md#the-tcgcsv-mirror). Don't point it at tcgcsv.com. |
 | `RIFTCODEX_BASE_URL` | `https://api.riftcodex.com` | Riftbound card data. |
+| `MARVELCDB_BASE_URL` | `https://marvelcdb.com` | Marvel Champions card data. |
 | `CV_MODEL_DIR` | `/app/database/models` in Docker | Scan models and catalogs. Must be persistent storage. |
 | `CV_SCAN_GAP` | `0.10` | How far the best match must beat the next before it counts. Lower accepts more guesses. |
 | `CATALOG_AUTO_UPDATE` | on | `0` stops adding newly released cards to your catalogs. |
