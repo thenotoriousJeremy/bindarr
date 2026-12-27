@@ -3329,5 +3329,11 @@
   "deck.ch.extraCards.one": "e649b3a7:b48ac113",
   "deck.ch.extraCards.other": "e4f30e8d:8a6e2d54",
   "deck.ch.extraNames.one": "3e2f4652:eed4a817",
-  "deck.ch.extraNames.other": "68fa7b2d:14c95fd3"
+  "deck.ch.extraNames.other": "68fa7b2d:14c95fd3",
+  "deck.lifeAside.one": "2fd5d00c:d8bf3711",
+  "deck.lifeAside.other": "5d6a6b3a:bad871ce",
+  "deck.securityAside.one": "6a3fb079:a11cc6c0",
+  "deck.securityAside.other": "b81c15bc:7160f535",
+  "deck.shieldsAside.one": "b73f08fc:c7f03f62",
+  "deck.shieldsAside.other": "17ad48d7:0268ccc4"
 }

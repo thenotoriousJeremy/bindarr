@@ -108,6 +108,7 @@ function normalizing() {
 
   assert.deepStrictEqual(by.get('01004').attributes, { quantity: 2, set: 'Spider-Man', set_code: 'spider_man', set_type: 'hero', set_number: 4, deck_limit: 2 });
   assert.strictEqual(spider.attributes.own_cards, 1 + 2 + 3, 'the hero cards of a Spider-Man deck');
+  assert.strictEqual(spider.attributes.hand_size, 6, 'what Peter Parker starts with, one more than Spider-Man');
   assert.deepStrictEqual(by.get('04031').attributes.requirements, [{ aspects: 2 }]);
   assert.deepStrictEqual(by.get('01066').types, ['Leadership']);
   assert.deepStrictEqual(by.get('01088').types, ['Basic']);

@@ -3570,5 +3570,14 @@
   "deck.ch.extraCards.other": "7c4d7633:8a6e2d54",
   "deck.ch.extraNames.one": "7c6be8e2:eed4a817",
   "deck.ch.extraNames.many": "927cc915:14c95fd3",
-  "deck.ch.extraNames.other": "927cc915:14c95fd3"
+  "deck.ch.extraNames.other": "927cc915:14c95fd3",
+  "deck.lifeAside.one": "7e448b34:d8bf3711",
+  "deck.lifeAside.many": "4c83f9ea:bad871ce",
+  "deck.lifeAside.other": "4c83f9ea:bad871ce",
+  "deck.securityAside.one": "b1997842:a11cc6c0",
+  "deck.securityAside.many": "1a1af231:7160f535",
+  "deck.securityAside.other": "1a1af231:7160f535",
+  "deck.shieldsAside.one": "822432db:c7f03f62",
+  "deck.shieldsAside.many": "0878f48d:0268ccc4",
+  "deck.shieldsAside.other": "0878f48d:0268ccc4"
 }

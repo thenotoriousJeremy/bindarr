@@ -7,6 +7,7 @@ import { useT } from '../../utils/i18n';
 import { usePhone } from '../../utils/useMediaQuery';
 import { isSideboard, offersSideboard, supportsAnyPrinting } from '../../utils/deckRules';
 import { copiesIn, inOwnBox } from '../../utils/deckView';
+import { hasOpening } from '../../utils/openingHand';
 import { missingCopies } from './deckHelpers';
 
 // The open deck: what it is and what can be done with it, the finder, the cards
@@ -24,8 +25,6 @@ export default function DeckPage({
   const short = deck.cards.reduce((n, c) => n + (missingCopies(c) || 0), 0);
   const takesSide = offersSideboard(rules.sideboard) || sideCount > 0;
   const addTo = offersSideboard(rules.sideboard) && board === 'side' ? 'side' : 'main';
-  // A Riftbound list has the legend, runes and battlefields in it, and no hand is drawn from those.
-  const drawsHand = game !== 'riftbound';
 
   const cards = [deck.format, t('cards.nCards', { count: total })].filter(Boolean).join(' · ');
   const about = sideCount > 0 ? t('deck.andSideboard', { cards, count: sideCount }) : cards;
@@ -71,7 +70,7 @@ export default function DeckPage({
           )}
         </div>
         <div className="cards-tools">
-          {drawsHand && <button type="button" className="btn btn-secondary" onClick={onHand} aria-label={t('deck.drawHand')}><Shuffle size={16} aria-hidden="true" /><span className="decks-wide">{t('deck.drawHand')}</span></button>}
+          {hasOpening(game) && <button type="button" className="btn btn-secondary" onClick={onHand} aria-label={t('deck.drawHand')}><Shuffle size={16} aria-hidden="true" /><span className="decks-wide">{t('deck.drawHand')}</span></button>}
           <button type="button" className="btn btn-secondary decks-wide" onClick={onCopy}><Copy size={16} aria-hidden="true" /> {t('cards.export')}</button>
           <button type="button" className="btn btn-secondary decks-wide" onClick={onTake} disabled={busy}><DoorOpen size={16} aria-hidden="true" /> {takeLabel}</button>
           <MenuButton label={t('deck.more')} buttonClassName="btn btn-secondary btn-icon-only" menuClassName="kebab-dropdown deck-menu" groups={groups}>

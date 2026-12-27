@@ -18,6 +18,9 @@ release also carries fuller notes on its
 - **Riftbound decks have no Draw a hand.** It dealt seven cards and set six prize cards aside, and Riftbound has no prize cards.
 
 ### Fixed
+- **Draw a hand follows each game's own rules.** It always drew seven cards and, outside Magic, set six prize cards aside, which only Pokémon has. The hand now has the size the game says. One Piece sets life cards aside, Digimon security cards and Gundam shields. Leaders, heroes, equipment and the Extra Deck are never in the hand.
+- **Draw a hand leaves the commander out** in Magic's Commander and Brawl.
+- **A smaller hand is only offered in Magic.** In the other games a new hand has as many cards as the first.
 - **Home shows the sets you're working on when you've finished four or more.** The finished ones took their place.
 - **After you add a precon on a phone, the message with Undo is in sight.** The page stayed scrolled down.
 - **Sideways cards are shown whole**, lying on their side, in the search, in sets and in a deck's pictures. Riftbound's battlefields were cut to their middle there.

@@ -9,6 +9,7 @@ import CardImage from './CardImage';
 import GoneThing from './GoneThing';
 import { useT } from '../utils/i18n';
 import { rulesFor, copyLimit } from '../utils/deckRules';
+import { openingOf } from '../utils/openingHand';
 import { deckCardUndo, trashUndo, undoToast } from '../utils/undo';
 import { failureText } from '../utils/apiError';
 import { fetchJson, sendJson } from '../utils/request';
@@ -321,6 +322,11 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
   const copyLimitText = (card) => (limitFor(card) === 1
     ? t('deck.errSingleton', { name: displayName(card) })
     : t('deck.errCopyLimit', { count: limitFor(card), name: displayName(card) }));
+  // A leader or a hero alone leaves nothing to draw from.
+  const drawHand = () => {
+    if (openingOf({ game: deckGame, format: shown.format, cards: shown.cards }).deck.length) setDialog('hand');
+    else showToast(t('deck.errEmptyDeck'), { error: true });
+  };
 
   if (gone && gone === deckParam) {
     return (
@@ -350,7 +356,7 @@ function DeckBuilder({ showToast, statsTrigger, active = true, onUpdate }) {
           view={{ ...view, onBy: (by) => setView(v => ({ ...v, by })), onView: (next) => setView(v => ({ ...v, view: next })) }}
           locations={deckCardLocations} saving={savingCard} busy={moving} blocked={(card) => (atCopyLimit(card) ? copyLimitText(card) : null)}
           inDeck={copiesInDeck} onPut={putCard} onQty={setQty} onMove={moveCard} onCommander={toggleCommander}
-          onPreview={setPreviewCard} onWant={wantMissing} onHand={() => (shown.cards.length ? setDialog('hand') : showToast(t('deck.errEmptyDeck'), { error: true }))}
+          onPreview={setPreviewCard} onWant={wantMissing} onHand={drawHand}
           onCopy={() => setDialog('copy')} onTake={() => takeOrReturn(shown)}
           onDialog={(name) => (name === 'where' ? openGuide('where', shown) : setDialog(name))}
           onDuplicate={duplicateDeck} onDelete={deleteDeck} onAnyPrinting={() => saveDeck({ any_printing: !shown.any_printing })} showToast={showToast}
