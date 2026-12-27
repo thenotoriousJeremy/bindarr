@@ -1,6 +1,6 @@
 {
   "name": "bindarr-backend",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "Backend API for Bindarr",
   "main": "src/server.js",
   "engines": {
