@@ -269,6 +269,26 @@ button.sealed-unit-name {
   gap: 0.9rem 1rem;
 }
 
+.sealed-cards li > button,
+.sealed-card-rows li > button:first-child {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sealed-cards li > button {
+  display: block;
+  width: 100%;
+}
+
+:is(.sealed-cards li > button, .sealed-card-rows li > button:first-child):hover b {
+  text-decoration: underline;
+}
+
 .sealed-cards img {
   width: 100%;
   aspect-ratio: 0.718;
@@ -276,7 +296,7 @@ button.sealed-unit-name {
   border-radius: 6px;
 }
 
-.sealed-cards li > span {
+.sealed-cards li > button > span {
   display: flex;
   justify-content: space-between;
   gap: 0.4rem;
@@ -299,7 +319,7 @@ button.sealed-unit-name {
   border-top: 1px solid var(--border-glass);
 }
 
-.sealed-card-rows li > span:first-child {
+.sealed-card-rows li > button:first-child {
   display: flex;
   flex: 1;
   flex-direction: column;

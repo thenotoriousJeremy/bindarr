@@ -896,7 +896,7 @@ function App() {
       case 'notes':
         return <Notes active={active} showToast={showToast} />;
       case 'sealed':
-        return <SealedPage active={active} statsTrigger={statsTrigger} showToast={showToast} onUpdate={triggerRefresh} onProposeTrade={proposeSealedTrade} onSell={sellSealed} nav={cardNav} />;
+        return <SealedPage active={active} statsTrigger={statsTrigger} showToast={showToast} onUpdate={triggerRefresh} onProposeTrade={proposeSealedTrade} onSell={sellSealed} onProposeCard={proposeCardTrade} onViewTrade={openTradeHistory} nav={cardNav} />;
       case 'find':
         return <FindPage active={active} statsTrigger={statsTrigger} offline={offline && !deviceMode} showToast={showToast} nav={cardNav} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'scan':

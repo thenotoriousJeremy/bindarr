@@ -22,7 +22,7 @@ import { useShownTrigger } from '../../utils/useShownTrigger';
 import { useT } from '../../utils/i18n';
 
 // One purchase: its units, what it is worth, what came out of the opened ones.
-export default function ProductPage({ active, statsTrigger, id, purchase, loading, opening, onChanged, onEdit, showToast, onProposeTrade, onSell, nav }) {
+export default function ProductPage({ active, statsTrigger, id, purchase, loading, opening, onChanged, onEdit, showToast, onProposeTrade, onSell, onProposeCard, onViewTrade, nav }) {
   const { t, locale } = useT();
   const shown = useShownTrigger(statsTrigger, active);
   const [version, setVersion] = useState(0);
@@ -164,7 +164,7 @@ export default function ProductPage({ active, statsTrigger, id, purchase, loadin
         <div>
           {opened && (
             <Pulled key={opened.id} unit={opened} several={list.filter(u => u.opened_at).length > 1} cards={pulled.data ? cards : null} cost={pulled.data?.cost}
-              onScan={() => opening.scan(purchase, opened)} onLink={() => setLinking(opened)} onChanged={changed} showToast={showToast} nav={nav} />
+              onScan={() => opening.scan(purchase, opened)} onLink={() => setLinking(opened)} onChanged={changed} showToast={showToast} onProposeCard={onProposeCard} onViewTrade={onViewTrade} nav={nav} />
           )}
           {purchasePanel}
         </div>
