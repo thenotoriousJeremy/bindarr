@@ -12,6 +12,7 @@
 - [Binders and boxes](#binders-and-boxes)
 - [Sealed product](#sealed-product)
 - [Trades and gifts](#trades-and-gifts)
+- [Managing a collection together](#managing-a-collection-together)
 - [Settings](#settings)
 - [Friends](#friends)
 - [API access](#api-access)
@@ -284,6 +285,20 @@ Prices for sealed Magic and Lorcana products are off by default. An admin can tu
 Next to the offers are your cards for trade and **People**, everyone you trade with. **Finished** has past trades and **Sales** what you sold (see [Selling](#selling)).
 
 A trade can have cards from several games. You see the ones from the game you're in, and **All games** shows the rest. To find a card in a long list, use the search box above it. Your browser's own search only finds what's on screen.
+
+## Managing a collection together
+
+Under **Settings → Manage together**, pick one or more people on your server; typing narrows the list. A username that contains an @ isn't listed, since it can be an email address, so type it in full. They then have your collection in their account menu, next to their own, and a bar on every page says whose they're in.
+
+They can add, scan, import, edit, move and delete your cards, and work on your binders, boxes, decks, lists and sealed products. The history of a card says who changed it. What they delete goes to your trash for 30 days.
+
+Some changes can't be taken back later, the same as when you make them: a card taken off a list or out of a deck, a card planned into a pocket, a saved view, the settings of a binder, box or page, and what is written on a deck, list, tag or sealed product, such as its name, notes or price. Nothing says who made those.
+
+They can't see your notes, trades, sales, friends or backups, or who you got a card from. They can't change your account, turn sharing on, change a custom card, re-sort a binder or box you ordered by hand, change the price of a sealed product once you typed your own total for a box of it, record a sale, take one back or delete forever. What you already share stays shared: a card they mark for trade or give a shared tag shows up there too.
+
+Remove them on the same page. It takes effect at once. This needs a server and works in the browser. API keys only reach your own collection.
+
+If you go back to a Bindarr without this, have everyone return to their own collection first.
 
 ## Settings
 

@@ -25,7 +25,7 @@ export default function OpenBox({ game, onClose, showToast }) {
   const [busy, setBusy] = useState(false);
   const unit = units.find(u => String(u.id) === picked) || null;
   // Only the buyer says what a box cost.
-  const asksPrice = !unit || (unit.unit_price == null && unit.buyer_username === loadStoredUser()?.username);
+  const asksPrice = !unit || (unit.unit_price == null && unit.buyer_username === (loadStoredUser()?.collection_of || loadStoredUser())?.username);
 
   const start = async (e) => {
     e.preventDefault();

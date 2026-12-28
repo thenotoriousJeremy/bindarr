@@ -291,13 +291,16 @@ async function compose(userId, { now = Date.now(), finish = false } = {}) {
       // new: "+" keeps SQLite off the (user_id, entry_id) index, which would read the
       // account's whole history to find it.
       const events = await db.all(
-        `SELECT id, entry_id, event, changes, created_at FROM collection_events
+        `SELECT id, entry_id, event, changes, created_at,
+                EXISTS (SELECT 1 FROM collection_event_actors a WHERE a.event_id = collection_events.id) AS by_helper
+           FROM collection_events
           WHERE id > ? AND +user_id = ? ORDER BY id LIMIT ${PAGE}`,
         [cursor, userId]
       );
       for (const event of events) {
         if (IRRELEVANT.has(event.event)) continue;
         if (!ADDS.has(event.event)) { touched.add(event.entry_id); continue; }
+        if (event.by_helper) continue; // the feed says what its owner did
         if (isImport(event)) continue;
         const at = parseSqliteUtc(event.created_at).getTime() || now;
         if (sitting && over(at)) {

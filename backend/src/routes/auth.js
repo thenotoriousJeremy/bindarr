@@ -23,6 +23,7 @@ const REGISTRATION_ENABLED = process.env.ALLOW_REGISTRATION === 'true';
 const APP_VERSION = require('../../package.json').version;
 const { route } = require('../utils/route');
 const { meetQuietly } = require('../friends/members');
+const { helpingWith } = require('../members/session');
 
 // --- Claiming a fresh install -------------------------------------------------
 //
@@ -590,7 +591,12 @@ router.post('/logout', authenticateToken, route("Couldn't log out", async (req, 
 router.get('/me', authenticateToken, route("Couldn't load your profile", async (req, res) => {
   const row = await db.get(`SELECT trades_enabled FROM users WHERE id = ?`, [req.user.id]);
   const user = { ...req.user, trades_enabled: row ? row.trades_enabled : 0 };
-  res.json({ user: { id: req.user.id, ...(await sessionUser(user)), oidc_sub: req.user.oidc_sub } });
+  // In somebody else's collection `id` is its owner's and `actor_id` one's own.
+  if (req.sharedWith) user.trades_enabled = 0;
+  res.json({ user: {
+    id: req.user.id, ...(await sessionUser(user)), oidc_sub: req.user.oidc_sub,
+    actor_id: req.actor.id, collection_of: req.sharedWith || null, helping: await helpingWith(req.actor.id),
+  } });
 }));
 
 // The API key used to be readable again here, which meant storing it as-is: a

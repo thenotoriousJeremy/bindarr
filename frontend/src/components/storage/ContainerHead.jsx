@@ -10,6 +10,7 @@ import { formatCount } from '../../utils/translate';
 import { useFriendsStatus } from '../../utils/useFriendsStatus';
 import { usePhone } from '../../utils/useMediaQuery';
 import { useT } from '../../utils/i18n';
+import { collectionOf } from '../../utils/sharedCollection';
 
 // The head of an open binder or box: what it holds and is worth, Arrange, Select and its
 // menu; below it, what can be done with the cards picked inside. `shownCards` are those of
@@ -39,7 +40,7 @@ export default function ContainerHead({
   const groups = [
     { items: [
       { key: 'settings', Icon: Settings, label: t('settings.title'), hint: t('places.menu.settingsHint'), disabled: locked, onSelect: onSettings },
-      { key: 'resort', Icon: ArrowUpDown, label: t('places.menu.order'), hint: isCustom ? undefined : t('places.menu.orderHint'), disabled: locked || held === 0, onSelect: onResort },
+      { key: 'resort', Icon: ArrowUpDown, label: t('places.menu.order'), hint: isCustom ? undefined : t('places.menu.orderHint'), disabled: locked || held === 0 || (isCustom && !!collectionOf()), onSelect: onResort },
       { key: 'add', Icon: Plus, label: t(isBinder ? 'places.menu.addPage' : 'places.menu.addRow'), disabled: locked, onSelect: () => onAddCompartment() },
     ] },
     { label: t('common.view'), items: looks.map(({ key, on, pick }) => ({ key, Icon: LOOKS[key], label: t(`places.look.${key}`), checked: on, onSelect: pick })) },

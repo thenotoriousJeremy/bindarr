@@ -16,6 +16,7 @@ import Modal from '../Modal';
 import Price from '../Price';
 import PrintingPicker from '../PrintingPicker';
 import SellCopiesDialog from '../SellCopiesDialog';
+import { collectionOf } from '../../utils/sharedCollection';
 import TagPicker from '../TagPicker';
 import WishlistHeart from '../WishlistHeart';
 import CardDetails from './CardDetails';
@@ -213,7 +214,7 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
   const visit = (url) => window.open(url, '_blank', 'noopener');
   const more = [
     { items: [
-      owned && { key: 'sell', label: t('pick.sell'), Icon: HandCoins, onSelect: () => open('sell', { pool: ids }) },
+      owned && !collectionOf() && { key: 'sell', label: t('pick.sell'), Icon: HandCoins, onSelect: () => open('sell', { pool: ids }) },
       owned && has('grading') && { key: 'graded', label: t('panel.nowGraded'), Icon: Award, onSelect: () => change(null, { start: { grader: 'PSA' } }), disabled: !full },
       owned && !customId && { key: 'printing', label: t('scan.changePrinting'), Icon: Layers, onSelect: () => open('printing', { pool: ids }) },
       owned && { key: 'history', label: t('history.title'), Icon: History, onSelect: () => open('history') },

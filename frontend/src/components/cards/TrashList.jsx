@@ -9,6 +9,7 @@ import { sendJson } from '../../utils/request';
 import { failureText } from '../../utils/apiError';
 import { daysLeft, parseSqliteUtc, runUndo, trashCount, undoSaid } from '../../utils/undo';
 import { useT } from '../../utils/i18n';
+import { collectionOf } from '../../utils/sharedCollection';
 
 const NAMES = 2;
 const DAYS = 30;
@@ -55,6 +56,7 @@ function Thing({ item }) {
 export default function TrashList({ source, onPick, onChanged, showToast }) {
   const { t, locale } = useT();
   const [busy, setBusy] = useState(false);
+  const forever = !collectionOf(); // for the cards' owner
   const rows = [...(source.data?.batches || []), ...(source.data?.items || [])].sort((a, b) => b.deleted_at.localeCompare(a.deleted_at));
   const count = trashCount(source.data) || 0;
 
@@ -85,7 +87,7 @@ export default function TrashList({ source, onPick, onChanged, showToast }) {
   return (
     <>
       <CardsHead title={t('trash.title')} onPick={onPick} about={count > 0 && t('trash.about', { count, days: DAYS })}>
-        {count > 0 && <button type="button" className="finder-chip" disabled={busy} onClick={() => remove(null)}><Trash2 size={16} aria-hidden="true" /> {t('trash.emptyAll')}</button>}
+        {count > 0 && forever && <button type="button" className="finder-chip" disabled={busy} onClick={() => remove(null)}><Trash2 size={16} aria-hidden="true" /> {t('trash.emptyAll')}</button>}
       </CardsHead>
       {!source.data && !source.error ? <div key="wait" className="spinner" /> : !rows.length ? (
         <div className="cards-none"><p><b>{t(source.error ? 'trash.errLoad' : 'trash.empty')}</b></p>{!source.error && <p>{t('trash.emptyHint', { days: DAYS })}</p>}</div>
@@ -109,7 +111,7 @@ export default function TrashList({ source, onPick, onChanged, showToast }) {
                     <td>
                       <div className="cards-row-acts">
                         <button type="button" className="finder-chip" disabled={busy} onClick={() => restore(row)}><RotateCcw size={15} aria-hidden="true" /> {t('trash.putBack')}</button>
-                        <button type="button" className="finder-tool" disabled={busy} onClick={() => remove(row)} aria-label={t('trash.deleteForever')} title={t('trash.deleteForever')}><Trash2 size={17} aria-hidden="true" /></button>
+                        {forever && <button type="button" className="finder-tool" disabled={busy} onClick={() => remove(row)} aria-label={t('trash.deleteForever')} title={t('trash.deleteForever')}><Trash2 size={17} aria-hidden="true" /></button>}
                       </div>
                     </td>
                   </tr>

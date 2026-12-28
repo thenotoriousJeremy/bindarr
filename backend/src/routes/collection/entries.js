@@ -11,6 +11,8 @@ const { checkedOutAllocation } = require('../../utils/collectionHelpers');
 const { trashEntries } = require('../../utils/collectionTrash');
 const { updateEntry } = require('./updateEntry');
 const { route } = require('../../utils/route');
+const { recordEvents, diff, newBatchId } = require('../../utils/collectionHistory');
+const { hideDealings } = require('../../members/privacy');
 
 // A copy's tags, as a comma-separated list of tag ids (formatCollectionRows turns
 // it into an array). The primary key (collection_id, tag_id) answers it per row.
@@ -428,7 +430,7 @@ const listCollection = route("Couldn't load your collection", async (req, res) =
   }
 
   const alloc = await checkedOutAllocation(req.user.id);
-  res.json(formatCollectionRows(rows, alloc, slim, valuationOf(req.user)));
+  res.json(formatCollectionRows(hideDealings(req, rows), alloc, slim, valuationOf(req.user)));
 });
 
 // 2a. One entry with every column: what the card popup shows when the grid it
@@ -450,7 +452,7 @@ const getEntry = route("Couldn't load the card", async (req, res, next) => {
   `, [req.params.id, req.user.id]);
   if (!row) return res.status(404).json({ error: "That card isn't in your collection anymore" });
   const alloc = await checkedOutAllocation(req.user.id);
-  res.json(formatCollectionRows([row], alloc, false, valuationOf(req.user))[0]);
+  res.json(formatCollectionRows(hideDealings(req, [row]), alloc, false, valuationOf(req.user))[0]);
 });
 
 // 2b. Several entries with every column, in the order asked: the card popup on a
@@ -475,7 +477,7 @@ const lookupEntries = route("Couldn't load the cards", async (req, res) => {
     ORDER BY sel.key
   `, [JSON.stringify(ids), req.user.id]);
   const alloc = await checkedOutAllocation(req.user.id);
-  res.json(formatCollectionRows(rows, alloc, false, valuationOf(req.user)));
+  res.json(formatCollectionRows(hideDealings(req, rows), alloc, false, valuationOf(req.user)));
 });
 
 // 4a. Fetch this copy's value from its owner's price service and store it.
@@ -491,7 +493,7 @@ const lookupEntries = route("Couldn't load the cards", async (req, res) => {
 // its condition sold for.
 const fetchMarketValue = route("Couldn't load the graded price", async (req, res) => {
   const entry = await db.get(`
-    SELECT c.id, c.grade, c.grader, c.condition, cc.name, cc.set_name, cc.number, cc.game, cc.tcgplayer_product_id,
+    SELECT c.id, c.card_id, c.market_value, c.market_value_source, c.market_value_at, c.grade, c.grader, c.condition, cc.name, cc.set_name, cc.number, cc.game, cc.tcgplayer_product_id,
            cc.price_currency
     FROM collection c JOIN card_cache cc ON cc.id = c.card_id
     WHERE c.id = ? AND c.user_id = ?`, [req.params.id, req.user.id]);
@@ -537,16 +539,22 @@ const fetchMarketValue = route("Couldn't load the graded price", async (req, res
      WHERE id = ? AND user_id = ?`,
     [result.price, result.source, req.params.id, req.user.id]
   );
+  // The value in its place may be one the owner typed.
+  if (req.sharedWith) {
+    const now = await db.get(`SELECT market_value, market_value_source, market_value_at FROM collection WHERE id = ?`, [entry.id]);
+    if (now) await recordEvents(req.user.id, [{ entry_id: entry.id, card_id: entry.card_id, event: 'edited', changes: diff(entry, now, Object.keys(now)) }], { batchId: newBatchId() });
+  }
   res.json({ market_value: result.price, source: result.source, basis: result.basis, currency: result.currency });
 });
 
 // 5. Delete Card from Collection
 // Into the trash, so it can be undone (utils/collectionTrash.js). ?trash=0 skips
 // the trash, for a client undoing its own add: that copy never existed as far as
-// the user is concerned, and listing it in the trash would only be noise.
+// the user is concerned, and listing it in the trash would only be noise. Not for
+// somebody helping with the collection: what they take out, its owner can put back.
 const deleteEntry = route({ error: "Couldn't delete the card", code: 'delete_failed' }, async (req, res) => {
   const { id } = req.params;
-  if (req.query.trash === '0') {
+  if (req.query.trash === '0' && !req.sharedWith) {
     const result = await db.run(`DELETE FROM collection WHERE id = ? AND user_id = ?`, [id, req.user.id]);
     if (result.changes === 0) return res.status(404).json({ error: "That card isn't in your collection anymore", code: 'entry_not_found' });
     return res.json({ message: 'Card deleted' });

@@ -3,6 +3,7 @@ import { CURRENCIES, getCurrency, setCurrency } from '../../utils/formatPrice';
 import { saveUiPrefs, storedPrefs } from '../../utils/uiPrefs';
 import { useT } from '../../utils/i18n';
 import { apiErrorText } from '../../utils/apiError';
+import { collectionOf } from '../../utils/sharedCollection';
 import ValuationSettings from '../ValuationSettings';
 
 // Which currency prices are shown in, and how copies are valued.
@@ -46,7 +47,8 @@ export default function PricesSection({ user, onUpdateUser, showToast, onChanged
           </div>
         </div>
       </div>
-      <ValuationSettings user={user} onUpdateUser={onUpdateUser} showToast={showToast} onChanged={onChanged} />
+      {/* What the cards are worth is their owner's to say. */}
+      {!collectionOf(user) && <ValuationSettings user={user} onUpdateUser={onUpdateUser} showToast={showToast} onChanged={onChanged} />}
     </>
   );
 }

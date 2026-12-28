@@ -1228,6 +1228,10 @@ async function addCollectionManagement(addColumns) {
   await addColumns('tags', { color: `TEXT DEFAULT '#3B82F6'`, created_at: 'DATETIME', shared: 'INTEGER NOT NULL DEFAULT 0' });
   await create('collection_events', 'idx_collection_events_entry', 'idx_collection_events_batch');
   await create('saved_views');
+  await create(
+    'collection_members', 'idx_collection_members_member', 'session_collections',
+    'collection_event_actors', 'idx_collection_event_actors_actor'
+  );
   // Cards planned into binder pockets.
   await create('planned_pockets', 'idx_planned_pockets_user');
   // The price a sale fetched: per copy sold, and for the deal as a whole.

@@ -6,6 +6,7 @@ import Toast from './components/Toast';
 import AccountMenu from './components/AccountMenu';
 import AddMenu from './components/AddMenu';
 import OfflineBar from './components/OfflineBar';
+import SharedBar from './components/SharedBar';
 import GameMenu from './components/GameMenu';
 import Finder from './components/finder/Finder';
 import { showToast as pushToast, dismissToast, getToast, subscribeToast } from './utils/toast';
@@ -25,7 +26,9 @@ import { getCurrency } from './utils/formatPrice';
 import { setOpeningUnit } from './utils/openingUnit';
 import { offersTradeShortcuts } from './utils/tradeAccess';
 import { parseOidcReturn, takeVerifier } from './utils/nativeOidc';
-import { isSessionExpired } from './utils/sessionExpiry';
+import { isSuperseded, keepSession, sessionToken, watchSession } from './utils/session';
+import { isOwnersPage } from './utils/sharedCollection';
+import { useSharedCollection } from './utils/useSharedCollection';
 import { loadStoredUser, saveStoredUser } from './utils/storedUser';
 import { readOidcCode } from './utils/webOidc';
 import { clearOfflineData, isOffline, isWriteMethod, noteApiResponse, noteApiUnreachable, offlineWriteResponse, setWriteBlockedText, subscribeOffline } from './utils/offline';
@@ -120,10 +123,6 @@ function ChunkFallback() {
   );
 }
 
-const endIfExpired = (response) => isSessionExpired(response).then(expired => {
-  if (expired) window.dispatchEvent(new Event('bindarr_logout'));
-});
-
 // Global fetch interceptor to append authorization headers and handle 401s
 const originalFetch = window.fetch;
 window.fetch = function (input, options = {}) {
@@ -136,7 +135,7 @@ window.fetch = function (input, options = {}) {
   const isApi = url.startsWith('/api/') && !isDeviceMode();
   const method = options.method || (input && input.method);
   const write = isApi && isWriteMethod(method);
-  const token = localStorage.getItem('bindarr_token');
+  const token = sessionToken();
   const finalOptions = { ...options };
   if (token && url.startsWith('/api/') && !isPublicOrAuthRoute) {
     finalOptions.headers = {
@@ -148,11 +147,7 @@ window.fetch = function (input, options = {}) {
     if (isApi) noteApiResponse(response);
     // An accepted write the other tabs may not hear about (utils/unseenWrites).
     if (isDataWrite(method, url, response.ok)) noteWrite();
-    if (response.status === 401 && !isPublicOrAuthRoute) {
-      // Only the auth gate's "this session is gone" signs out -- not every 401
-      // (utils/sessionExpiry). Read off a clone, so the caller still gets the body.
-      endIfExpired(response);
-    }
+    if (!isPublicOrAuthRoute) watchSession(response);
     return response;
   };
   const failed = (err) => {
@@ -196,13 +191,9 @@ startWaiting({
   unreachable: noteApiUnreachable,
   send: (url, options = {}) => originalFetch(url, {
     ...options,
-    headers: { ...options.headers, Authorization: `Bearer ${localStorage.getItem('bindarr_token')}` },
-  }).then(response => {
-    noteApiResponse(response);
-    // The changes stay for when they log in again, which they have to be asked to.
-    if (response.status === 401) endIfExpired(response);
-    return response;
-  }),
+    headers: { ...options.headers, Authorization: `Bearer ${sessionToken()}` },
+    // On a 401 the changes stay for when they log in again, which they have to be asked to.
+  }).then(response => { noteApiResponse(response); watchSession(response); return response; }),
 });
 
 // bindarr://oidc links already acted on. Module-level, not state: getLaunchUrl
@@ -214,7 +205,7 @@ const handledOidcReturns = new Set();
 
 function App() {
   const { t } = useT();
-  const [token, setToken] = useState(localStorage.getItem('bindarr_token'));
+  const [token, setToken] = useState(sessionToken);
   // Through utils/storedUser, which also strips the API keys older builds kept in
   // this copy.
   const [user, setUser] = useState(() => loadStoredUser());
@@ -375,10 +366,11 @@ function App() {
   // The menu: a phone's bar has fewer tabs (utils/navTabs.js), and the account menu the
   // rest. And the keys that do the same (utils/useShortcuts.js).
   // Whether this server has Friends, and the number on its tab (utils/friendsStatus.js).
-  const friends = useFriendsWatch(!shareToken && token && user ? user.username : null, activeTab === 'friends');
-  const showsTab = (tab) => friends.shows(tab) && (tab !== 'sealed' || hasBoosters(game));
-  const { bar, rest } = splitTabs(user, { phone: usePhone(), shows: showsTab, friends: friends.on });
-  useStartPage(!shareToken && !!token && !!user, friends.on && !hiddenTabs(user).includes('friends'));
+  const { shared, go: goToCollection } = useSharedCollection(user);
+  const friends = useFriendsWatch(!shareToken && token && user && !shared ? user.username : null, activeTab === 'friends');
+  const showsTab = (tab) => friends.shows(tab) && !isOwnersPage(tab, user) && (tab !== 'sealed' || hasBoosters(game));
+  const { bar, rest } = splitTabs(user, { phone: usePhone(), shows: showsTab, friends: friends.on && !shared });
+  useStartPage(!shareToken && !!token && !!user && !shared, friends.on && !hiddenTabs(user).includes('friends'));
   const tabsShown = bar.join();
   const addMenuRef = useRef(null);
   useShortcuts({
@@ -440,7 +432,7 @@ function App() {
   const keepOnAccount = useStableCallback((account, prefs) => {
     saveUiPrefs(account, prefs)
       .then(ui_prefs => {
-        if (!ui_prefs) return;
+        if (!ui_prefs || isSuperseded()) return;
         setUser(prev => {
           if (!prev || prev.id !== account.id) return prev;
           const next = { ...prev, ui_prefs };
@@ -486,7 +478,7 @@ function App() {
         // Same completion as handleLoginSuccess, as in the native hand-off.
         setToken(data.token);
         setUser(data.user);
-        localStorage.setItem('bindarr_token', data.token);
+        keepSession(data.token);
         saveStoredUser(data.user);
         applyAccountPrefs(data.user);
         showToast(t('toast.welcomeBack', { name: data.user.username }));
@@ -538,7 +530,7 @@ function App() {
           // not have to be re-registered on every render.
           setToken(data.token);
           setUser(data.user);
-          localStorage.setItem('bindarr_token', data.token);
+          keepSession(data.token);
           saveStoredUser(data.user);
           applyAccountPrefs(data.user);
           showToast(t('toast.welcomeBack', { name: data.user.username }));
@@ -575,7 +567,7 @@ function App() {
         return data.user;
       })
       .then(profile => {
-        if (!active) return;
+        if (!active || isSuperseded()) return;
         setUser(profile);
         saveStoredUser(profile);
         applyAccountPrefs(profile);
@@ -686,7 +678,7 @@ function App() {
     const handleAutoLogout = () => {
       setToken(null);
       setUser(null);
-      localStorage.removeItem('bindarr_token');
+      keepSession(null);
       localStorage.removeItem('bindarr_user');
       clearOfflineData();
       resetTabs();
@@ -706,7 +698,7 @@ function App() {
     fetch('/api/auth/me')
       .then(res => (res.ok ? res.json() : null))
       .then(data => {
-        if (cancelled || !data || !data.user) return;
+        if (cancelled || !data || !data.user || isSuperseded()) return;
         setUser(prev => (JSON.stringify(prev) === JSON.stringify(data.user) ? prev : data.user));
         saveStoredUser(data.user);
         applyAccountPrefs(data.user);
@@ -752,7 +744,7 @@ function App() {
   const handleLoginSuccess = (newToken, newUser) => {
     setToken(newToken);
     setUser(newUser);
-    localStorage.setItem('bindarr_token', newToken);
+    keepSession(newToken);
     saveStoredUser(newUser);
     applyAccountPrefs(newUser);
     showToast(isDemo() ? t('demo.ready') : isDeviceMode() ? t('toast.deviceReady') : t('toast.welcomeBack', { name: newUser.username }));
@@ -768,7 +760,7 @@ function App() {
     setDeviceMode(false);
     setToken(null);
     setUser(null);
-    localStorage.removeItem('bindarr_token');
+    keepSession(null);
     localStorage.removeItem('bindarr_user');
     resetTabs();
     // The demo's database was open in this page, and a page opens only one.
@@ -782,7 +774,7 @@ function App() {
 
     setToken(null);
     setUser(null);
-    localStorage.removeItem('bindarr_token');
+    keepSession(null);
     localStorage.removeItem('bindarr_user');
     // The last account's collection must not stay readable offline. Changes it has not
     // sent stay, and go when it signs in here again.
@@ -793,7 +785,7 @@ function App() {
 
   const handleUpdateUser = useStableCallback((updatedUser) => {
     setUser(updatedUser);
-    saveStoredUser(updatedUser);
+    if (!isSuperseded()) saveStoredUser(updatedUser);
   });
 
   const triggerRefresh = useCallback(() => {
@@ -845,7 +837,7 @@ function App() {
   // "Propose trade" on a card or sealed unit starts an offer to another member,
   // and a phone on its own has none (utils/tradeAccess). Its deals with people
   // outside Bindarr are still under Trades.
-  const tradeShortcuts = offersTradeShortcuts({ deviceMode });
+  const tradeShortcuts = offersTradeShortcuts({ deviceMode }) && !shared;
   const proposeCardTrade = tradeShortcuts ? openTradeComposer : undefined;
   const proposeSealedTrade = tradeShortcuts ? openSealedTradeComposer : undefined;
 
@@ -853,7 +845,7 @@ function App() {
   // its statsTrigger refetches until it is shown again (utils/useShownTrigger).
   const renderTab = (tab) => {
     const active = tab === activeTab;
-    switch (tab === 'admin' && !showAdmin ? 'dashboard' : tab) {
+    switch ((tab === 'admin' && !showAdmin) || isOwnersPage(tab, user) ? 'dashboard' : tab) {
       case 'dashboard':
         return <HomePage active={active} statsTrigger={statsTrigger} nav={cardNav} onUpdate={triggerRefresh} showToast={showToast} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'collection':
@@ -896,7 +888,7 @@ function App() {
       case 'notes':
         return <Notes active={active} showToast={showToast} />;
       case 'sealed':
-        return <SealedPage active={active} statsTrigger={statsTrigger} showToast={showToast} onUpdate={triggerRefresh} onProposeTrade={proposeSealedTrade} onSell={sellSealed} nav={cardNav} />;
+        return <SealedPage active={active} statsTrigger={statsTrigger} showToast={showToast} onUpdate={triggerRefresh} onProposeTrade={proposeSealedTrade} onSell={shared ? undefined : sellSealed} nav={cardNav} />;
       case 'find':
         return <FindPage active={active} statsTrigger={statsTrigger} offline={offline && !deviceMode} showToast={showToast} nav={cardNav} onProposeTrade={proposeCardTrade} onViewTrade={openTradeHistory} />;
       case 'scan':
@@ -914,7 +906,7 @@ function App() {
       case 'friends':
         return <Friends active={active} user={user} onUpdate={triggerRefresh} showToast={showToast} />;
       case 'settings':
-        return <Settings active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={handleUpdateUser} showToast={showToast} onLeaveDevice={handleLeaveDevice} onDataChanged={handleDataChanged} />;
+        return <Settings active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={handleUpdateUser} showToast={showToast} onLeaveDevice={handleLeaveDevice} onDataChanged={handleDataChanged} onOpenCollection={goToCollection} />;
       case 'admin':
         return <AdminPanel showToast={showToast} onRunSetup={runSetup} />;
       default:
@@ -946,7 +938,7 @@ function App() {
         <AddMenu ref={addMenuRef} onPick={addBy} />
         <AccountMenu
           user={user} tabs={rest} page={activeTab} deviceMode={deviceMode} admin={showAdmin}
-          on={{ page: goTab, settings: (section) => goToSection('settings', section), help: setHelp, logOut: handleLogout }}
+          on={{ page: goTab, settings: (section) => goToSection('settings', section), help: setHelp, logOut: handleLogout, collection: goToCollection }}
         />
       </header>
 
@@ -967,6 +959,7 @@ function App() {
         })}
       </nav>
 
+      {shared && <SharedBar owner={shared} onLeave={() => goToCollection(null)} />}
       {!deviceMode && <OfflineBar offline={offline} onChanged={triggerRefresh} />}
       {demo && (
         <div className="offline-bar demo-bar" role="note">

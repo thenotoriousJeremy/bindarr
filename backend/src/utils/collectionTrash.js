@@ -407,6 +407,7 @@ async function restoreBatch(batchId, userId) {
     let skipped = 0;
     let unsorted = 0;
     const wanted = [];
+    const left = [];       // skipped, by entry id
     const homeless = [];   // their binder or box is not there now
 
     const copies = [];
@@ -434,6 +435,7 @@ async function restoreBatch(batchId, userId) {
         if (!(await clearDanglingReferences(references, values, PLACED, known))) {
           console.warn(`Trash restore: entry ${t.entry_id} could not be restored: a row it cannot do without is gone`);
           dropped++;
+          left.push(t.entry_id);
           continue;
         }
         if (place.compartment_id) (await view.comp(place.compartment_id)).copies.push(values);
@@ -450,6 +452,7 @@ async function restoreBatch(batchId, userId) {
         }
         console.warn(`Trash restore: entry ${part[0].t.entry_id} could not be restored:`, err.message);
         skipped++;
+        left.push(part[0].t.entry_id);
         return;
       }
       skipped += dropped;
@@ -477,9 +480,12 @@ async function restoreBatch(batchId, userId) {
       wishlisted = added + merged;
       skipped += wanted.filter(w => missing.includes(w.card_id)).length;
     }
-    // Skipped rows leave too: a copy whose slab is back in the collection under a
-    // new entry is not something a second restore could fix.
-    await db.run(`DELETE FROM collection_trash WHERE batch_id = ? AND user_id = ?`, [batchId, userId]);
+    // Skipped rows stay for their 30 days: the slab's new entry, which is in the way of the
+    // old one, may be deleted yet, and it does not have what was written on the old one.
+    await db.run(
+      `DELETE FROM collection_trash WHERE batch_id = ? AND user_id = ? AND entry_id NOT IN (SELECT value FROM json_each(?))`,
+      [batchId, userId, JSON.stringify(left)]
+    );
     return { found: true, restored, skipped, unsorted, wishlisted };
   });
 }

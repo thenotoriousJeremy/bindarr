@@ -4,6 +4,7 @@ import CustomCardForm from './CustomCardForm';
 import { useT } from '../utils/i18n';
 import { failureText } from '../utils/apiError';
 import { ask } from '../utils/ask';
+import { collectionOf } from '../utils/sharedCollection';
 import { useApi } from '../utils/useApi';
 import { sendJson } from '../utils/request';
 
@@ -15,7 +16,7 @@ export default function CustomCardActions({ cardId, onChanged, showToast }) {
   const [version, setVersion] = useState(0);
   const { data: card } = useApi(`/api/custom-cards/${encodeURIComponent(cardId)}?v=${version}`);
   const [editing, setEditing] = useState(false);
-  if (!card || card.id !== cardId || !card.can_edit) return null;
+  if (!card || card.id !== cardId || !card.can_edit || collectionOf()) return null;
 
   const remove = async () => {
     if (!await ask({ title: t('trash.askThing', { name: card.name }), text: t('trash.noWayBack'), yes: t('trash.deleteForever') })) return;

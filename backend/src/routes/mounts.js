@@ -81,6 +81,8 @@ const API_MOUNTS = [
   { path: '/api/precons', router: () => require('./precons'), device: 'mount' },
   { path: '/api/packs', router: () => require('./packs'), device: 'mount' },
   { path: '/api/friends', router: () => require('./friends'), device: 'mount' },
+  // Who else can open a collection: other users, so a server.
+  { path: '/api/members', router: 'members', device: 501 },
   // Price alerts go out through webhooks and mail relays a server reaches.
   { path: '/api/notifications', router: 'notifications', device: 501 },
 ];

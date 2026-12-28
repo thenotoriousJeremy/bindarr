@@ -15,6 +15,7 @@ import { failureText } from '../../utils/apiError';
 import { useFx } from '../../utils/useFx';
 import { useLongPress } from '../../utils/useLongPress';
 import { useT } from '../../utils/i18n';
+import { collectionOf } from '../../utils/sharedCollection';
 
 const VIEW_KEY = 'bindarr_sealed_view';
 const savedView = () => { try { return localStorage.getItem(VIEW_KEY) === 'pictures' ? 'pictures' : 'table'; } catch { return 'table'; } };
@@ -43,7 +44,9 @@ export default function SealedOverview({ purchases, loading, game, elsewhere, fi
   const allChosen = shareable.length > 0 && shareable.every(p => picked.has(p.id));
   const toggle = (id) => setPicked((now) => { const next = new Set(now); if (!next.delete(id)) next.add(id); return next; });
   const stopSelecting = () => { setSelecting(false); setPicked(new Set()); };
-  const press = useLongPress((id) => { setSelecting(true); setPicked(now => new Set(now).add(id)); });
+  // Selecting is for sharing them with the server, which is their owner's to do.
+  const helping = !!collectionOf();
+  const press = useLongPress((id) => { if (helping) return; setSelecting(true); setPicked(now => new Set(now).add(id)); });
 
   const activate = (p) => {
     if (press.fired.current) { press.fired.current = false; return; }
@@ -109,9 +112,9 @@ export default function SealedOverview({ purchases, loading, game, elsewhere, fi
               <ListFilter size={16} aria-hidden="true" /> <span className="sealed-wide">{active ? t('sealed.filterN', { count: active }) : t('find.filter')}</span>
               {active > 0 && <span className="sealed-phone">{active}</span>}
             </button>
-            <button type="button" className="finder-chip" aria-pressed={selecting} title={t('collection.selectHint')} aria-label={t(selecting ? 'common.done' : 'collection.select')} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
+            {!helping && <button type="button" className="finder-chip" aria-pressed={selecting} title={t('collection.selectHint')} aria-label={t(selecting ? 'common.done' : 'collection.select')} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
               <MousePointerClick size={16} aria-hidden="true" /> <span className="sealed-wide">{t(selecting ? 'common.done' : 'collection.select')}</span>
-            </button>
+            </button>}
           </>
         )}
         {/* With nothing bought yet, the one button is in the middle of the page. */}

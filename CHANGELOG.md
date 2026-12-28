@@ -10,6 +10,11 @@ release also carries fuller notes on its
 
 - **What a half-scanned box still has to give.** With only some of a box's cards in,
   its page says how much of the price no card carries yet.
+- **Manage a collection together.** Under **Settings → Manage together**, pick one or more
+  users of your server. They open your collection from their account menu, with their own
+  login, and can add, edit and delete cards there. The history of a card says who changed
+  it, and what they delete goes to your trash. Your notes, trades, backups and account stay
+  yours.
 
 ### Changed
 
@@ -57,6 +62,8 @@ release also carries fuller notes on its
 - **A scan data build could hang on a download that stopped.** It gives up after two
   minutes without data.
 - **The record of sent notifications kept growing.** It is cleared after 90 days.
+- **Restoring a graded card whose certificate number is in your collection again** removed
+  the old card from the trash. It stays there now.
 
 ## [2.2.0] - 2026-12-27
 

@@ -10,6 +10,7 @@ import { failureText } from '../../utils/apiError';
 import { displayName } from '../../utils/languages';
 import { useApi } from '../../utils/useApi';
 import { useT } from '../../utils/i18n';
+import { collectionOf } from '../../utils/sharedCollection';
 
 // Which opened unit this purchase was inside, so what that one cost is shared with it.
 function CameOutOf({ purchase, version, onChanged, showToast }) {
@@ -95,9 +96,10 @@ export default function PurchasePanel({ purchase, unit, cards, total, version, o
             </div>
             <button type="button" className="finder-chip" onClick={() => onEdit(purchase)}><Pencil size={15} aria-hidden="true" /> {t('common.edit')}</button>
           </header>
-          <Contents productId={purchase.product_id} productName={purchase.product_name} game={purchase.game} seen={seenParts(purchase)} showToast={showToast} onSaved={onChanged} />
+          {/* What is inside a product is the whole server's list, not this collection's. */}
+          {!collectionOf() && <Contents productId={purchase.product_id} productName={purchase.product_name} game={purchase.game} seen={seenParts(purchase)} showToast={showToast} onSaved={onChanged} />}
           {/* A phone on its own has nobody to share it with. */}
-          {purchase.sealed_count > 0 && !isDeviceMode() && (
+          {purchase.sealed_count > 0 && !isDeviceMode() && !collectionOf() && (
             <div className="sealed-setting">
               <div>
                 <b>{t('sealed.anyoneCanOpen')}</b>
