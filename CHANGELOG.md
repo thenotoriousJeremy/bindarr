@@ -6,6 +6,8 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-27
+
 ### Added
 - **Marvel Champions.** Turn it on under **Settings → Games**: the core set and every hero, scenario and campaign pack, with cards and pictures from [MarvelCDB](https://marvelcdb.com). Storage, lists, trades and sets work as in any other game. There are no market prices and no camera scanning.
 - **Add whole packs.** A Marvel Champions pack always holds the same cards, so tick the packs you have under **+ Add → Whole packs** and every card goes in, as many times as it's in the pack. They can go into a new box each, one binder or box, or Unsorted. Undo takes it all back.
