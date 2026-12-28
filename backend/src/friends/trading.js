@@ -23,7 +23,7 @@ const { nextSeq, profileOf } = require('./profile');
 const { COPIES_MAX, LINES_MAX, OPEN_MAX, apply, cleanSide, itemOf } = require('./trades');
 
 const PAGE = 50;                 // finished ones; what still waits for somebody is all shown
-const GRADED = /^(PSA|BGS|CGC|SGC|TAG)(?: (.+))?$/;
+const GRADED = /^(PSA|BGS|CGC|SGC|TAG|AGS)(?: (.+))?$/;
 
 const gone = () => new Refused('That trade is gone', 404, 'friend_trade_gone');
 const moved = () => new Refused('This trade changed while you were looking. Check it again.', 409, 'friend_trade_changed');

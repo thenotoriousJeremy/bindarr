@@ -82,6 +82,18 @@ test('the form that changes copies asks which, where there are several', async (
   assert.match(show({ start: { grader: 'PSA' } }), /Cert number/);
 });
 
+test('the cert number of a slab leads to its page at the grader', async () => {
+  const { default: CopyForm } = await load('/src/components/card/CopyForm.jsx');
+  const { default: CardDetails } = await load('/src/components/card/CardDetails.jsx');
+  const ags = { ...CARD, grader: 'AGS', grade: 7, cert_number: '00142853' };
+  const form = (row) => render(CopyForm, { rows: [row], pool: [7], copies: { busy: false }, onClose: noop, showToast: noop }).replace(/<!-- -->/g, '');
+  assert.match(form(ags), /<option value="AGS" selected="">AGS<.*<option value="1\.5">.*href="https:\/\/agscard\.com\/feed\/00142853\/view"[^>]*>See it at AGS</s);
+  assert.doesNotMatch(form({ ...ags, grader: 'BGS' }), /See it at/, 'no known address');
+  assert.doesNotMatch(form({ ...ags, cert_number: null }), /See it at/);
+  const facts = render(CardDetails, { card: CARD, rows: [ags, { ...ags, entry_id: 8, grader: 'BGS', cert_number: '0012345678' }] }).replace(/<!-- -->/g, '');
+  assert.match(facts, /Cert number<\/dt><dd><a [^>]*href="https:\/\/agscard\.com\/feed\/00142853\/view"[^>]*>AGS 00142853<\/a>, BGS 0012345678<\/dd>/);
+});
+
 test('a value of your own is the copy\'s, not the market\'s', async () => {
   const { default: CardPanel } = await load('/src/components/card/CardPanel.jsx');
   const { default: CopyForm } = await load('/src/components/card/CopyForm.jsx');

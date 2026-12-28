@@ -125,6 +125,7 @@
   "bulk.result.unlinked.other": "{count} 枚の未開封商品との紐付けを解除しました",
   "bulk.selected": "{count} 件選択中",
   "card.certNumber": "鑑定番号",
+  "card.certPage": "{grader} で見る",
   "card.certPlaceholder": "例: 82613901",
   "condition.nearMint": "ニアミント",
   "condition.lightlyPlayed": "軽い使用感",

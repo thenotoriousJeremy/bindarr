@@ -11,11 +11,11 @@ import WhichCard from '../scanner/WhichCard';
 import WhichList from '../scanner/WhichList';
 import { GRADING, certNumber, labelText, readCode, slabName } from '../../utils/slab';
 import { addedUndo, undoToast } from '../../utils/undo';
-import { canPriceSlab } from '../../utils/valueFetch';
+import { canPriceSlab, needsPriceKey } from '../../utils/valueFetch';
 import { celebrate } from '../../utils/celebrate';
 import { displayName, langCode } from '../../utils/languages';
 import { failureText } from '../../utils/apiError';
-import { gameLabel, hasFeature, isGameEnabled, takesGame } from '../../utils/games';
+import { gameLabel, isGameEnabled, takesGame } from '../../utils/games';
 import { goToSection } from '../../utils/router';
 import { LatestRequest, fetchJson, isAbortError, sendJson } from '../../utils/request';
 import { loadStoredUser } from '../../utils/storedUser';
@@ -166,7 +166,7 @@ function SlabPage({ active = true, offline = false, onChanged, showToast, onShow
   const beside = (row) => canPriceSlab({ ...row.copy, game: row.card.game }, user) && (
     <button type="button" className="finder-link" disabled={offline || pricing !== null} onClick={() => price(row)}>{t(pricing === row.key ? 'slab.asking' : 'dash.value')}</button>
   );
-  const unpriced = adding.rows.some(row => hasFeature(row.card.game, 'gradedPrices')) && !adding.rows.some(row => canPriceSlab({ ...row.copy, game: row.card.game, grade: 1 }, user));
+  const unpriced = adding.rows.some(row => needsPriceKey({ ...row.copy, game: row.card.game }, user));
 
   const byHand = (what = 'slab.byHand') => <button type="button" className="finder-link" onClick={() => setPicking(true)}>{t(what)}</button>;
   const toKeys = <button type="button" className="finder-link" onClick={() => goToSection('settings', 'keys')}>{t('slab.toKeys')}</button>;

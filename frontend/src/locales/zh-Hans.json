@@ -125,6 +125,7 @@
   "bulk.result.unlinked.other": "{count} 张卡已与未拆封产品取消关联",
   "bulk.selected": "已选 {count} 张",
   "card.certNumber": "证书号",
+  "card.certPage": "在 {grader} 查看",
   "card.certPlaceholder": "例如 82613901",
   "condition.nearMint": "近完美",
   "condition.lightlyPlayed": "轻微磨损",

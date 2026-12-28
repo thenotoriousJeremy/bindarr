@@ -33,17 +33,17 @@ export function labelFinish(cert, card) {
   return told && getPrintings(card.game).some(p => p.value === told) ? told : usualFinish(card, card.game);
 }
 
-// A number as it is kept. PSA's are digits, whatever is typed between them; another
-// grader's can have letters.
+// A number as it is kept. PSA's and AGS's are digits, whatever is typed between them;
+// another grader's can have letters.
 export const certNumber = (grader, text) => {
   const typed = String(text || '').normalize('NFKC').trim();
-  return grader === 'PSA' ? typed.replace(/\D/g, '') : typed.replace(/^#/, '').trim().toUpperCase();
+  return grader === 'PSA' || grader === 'AGS' ? typed.replace(/\D/g, '') : typed.replace(/^#/, '').trim().toUpperCase();
 };
 
 // A slab's code is the address of its page at the grader, or on an older one the bare
 // number: { grader, number }, the grader null where only a number is there, or null for
 // what is neither.
-const SITES = [[/psacard\.com/i, 'PSA'], [/beckett(-[a-z]+)?\.com/i, 'BGS'], [/cgc[a-z]*\.com/i, 'CGC'], [/gosgc\.com/i, 'SGC'], [/taggrading\.com/i, 'TAG']];
+const SITES = [[/psacard\.com/i, 'PSA'], [/beckett(-[a-z]+)?\.com/i, 'BGS'], [/cgc[a-z]*\.com/i, 'CGC'], [/gosgc\.com/i, 'SGC'], [/taggrading\.com/i, 'TAG'], [/agscard\.com/i, 'AGS']];
 const NUMBER = /^[A-Z]{0,3}\d{5,12}$/i;
 export function readCode(text) {
   const code = String(text || '').trim();
@@ -52,4 +52,19 @@ export function readCode(text) {
   // The number is a part of the path or a value after it, and the last one of its kind.
   const number = grader && code.split(/[/?&=#]+/).filter(part => NUMBER.test(part)).at(-1);
   return number ? { grader, number: number.toUpperCase() } : null;
+}
+
+// The page a grader has for one slab, or null where its address isn't known (BGS, CGC, SGC)
+// or the text is not plainly one number: an imported "PSA 10 82613901" would lead to somebody
+// else's slab. AGS finds a number only with all eight digits.
+const PAGES = {
+  PSA: [/^\d{5,10}$/, number => `https://www.psacard.com/cert/${number}`],
+  TAG: [/^[A-Z]{0,3}\d{5,12}$/, number => `https://my.taggrading.com/card/${number}`],
+  AGS: [/^\d{1,8}$/, number => `https://agscard.com/feed/${number.padStart(8, '0')}/view`],
+};
+export function certPage(grader, text) {
+  if (!Object.hasOwn(PAGES, grader)) return null;
+  const [one, address] = PAGES[grader];
+  const number = String(text || '').normalize('NFKC').trim().replace(/^#\s*/, '').toUpperCase();
+  return one.test(number) ? address(number) : null;
 }

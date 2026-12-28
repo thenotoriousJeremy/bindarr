@@ -8,6 +8,10 @@ release also carries fuller notes on its
 
 ### Added
 
+- **AGS slabs.** Pick AGS as the grader when you add or edit a graded card. There is no price
+  source for them yet, so set a custom value.
+- **The grades 4.5, 3.5, 2.5 and 1.5**, for every grader.
+- **The cert number of a slab opens its page at the grader**, for PSA, TAG and AGS.
 - **What a half-scanned box still has to give.** With only some of a box's cards in,
   its page says how much of the price no card carries yet.
 

@@ -164,6 +164,7 @@ reads(POKEMON, [
   ['send to psa', '[tag Send to PSA]'],
   ['psa 10 charizard', '[grade PSA 10] charizard'],
   ['bgs 9.5', '[grade BGS 9.5]'],
+  ['ags 8.5 mew', '[grade AGS 8.5] mew'],
   ['graded mew', '[grade] mew'],
   ['pikachu japanese', '[lang Japanese] pikachu'],
   ['special illustration rare', '[rar Special illustration rare]'],
