@@ -9,7 +9,7 @@ import MenuButton from '../MenuButton';
 import Price from '../Price';
 import { gameLabel } from '../../utils/games';
 import { priceText } from '../../utils/formatPrice';
-import { canOpen, dayText, isMine, unitToOpen } from '../../utils/sealedView';
+import { canOpen, dayText, isMine, seenParts, unitToOpen } from '../../utils/sealedView';
 import { provenanceText } from '../../utils/transferView';
 import { setTabParam } from '../../utils/router';
 import { trashUndo, undoToast } from '../../utils/undo';
@@ -37,7 +37,7 @@ export default function ProductPage({ active, statsTrigger, id, purchase, loadin
   const game = useCurrentGame();
   // Its buyer has the list of what is in one to change; anybody else reads it.
   const recipe = useApi(purchase && !purchase.is_owner && purchase.template_id ? `/api/sealed/templates/${purchase.template_id}` : null, null, { deps: [shown] });
-  const parts = purchase?.is_owner ? [] : recipe.data?.template?.components || [];
+  const parts = purchase?.is_owner ? [] : seenParts(purchase) || recipe.data?.template?.components || [];
   useAdoptGame(active, purchase?.game || null);
 
   const changed = () => { setVersion(v => v + 1); onChanged(); };
@@ -125,7 +125,7 @@ export default function ProductPage({ active, statsTrigger, id, purchase, loadin
   );
 
   const purchasePanel = (purchase.is_owner || cards.length > 0) && (
-    <PurchasePanel purchase={purchase} unit={opened} cards={cards} version={version} onEdit={onEdit} onChanged={changed} showToast={showToast} />
+    <PurchasePanel purchase={purchase} unit={opened} cards={cards} total={opened ? pulled.data?.split_total : null} version={version} onEdit={onEdit} onChanged={changed} showToast={showToast} />
   );
 
   return (
@@ -163,7 +163,7 @@ export default function ProductPage({ active, statsTrigger, id, purchase, loadin
         </div>
         <div>
           {opened && (
-            <Pulled key={opened.id} unit={opened} several={list.filter(u => u.opened_at).length > 1} cards={pulled.data ? cards : null}
+            <Pulled key={opened.id} unit={opened} several={list.filter(u => u.opened_at).length > 1} cards={pulled.data ? cards : null} cost={pulled.data?.cost}
               onScan={() => opening.scan(purchase, opened)} onLink={() => setLinking(opened)} onChanged={changed} showToast={showToast} nav={nav} />
           )}
           {purchasePanel}

@@ -4,7 +4,7 @@ const { withTransaction } = require('../db');
 const { trashThing } = require('../utils/thingTrash');
 const tcgcsv = require('../tcgcsvApi');
 const { productCardCount, unitCardProgress, recipeMemo } = require('../utils/sealedContents');
-const { allocateSealedUnitCost } = require('../utils/sealedCostAllocation');
+const { allocateSealedUnitCost, unitCost, unitTotal } = require('../utils/sealedCostAllocation');
 const {
   VISIBLE_UNIT_WHERE,
   OWNED_UNIT_WHERE,
@@ -13,6 +13,10 @@ const {
 } = require('../utils/sealedOwnership');
 const { attachSealedProvenance } = require('../utils/transferAssets');
 const { route, Refusal } = require('../utils/route');
+const {
+  COMPONENT_TYPES, MAX_QUANTITY, MAX_TEMPLATE_COMPONENTS,
+  matchTemplate, versionOf, trusts, seenJson, recipeForOpening, assertNoRecipeCycle,
+} = require('../utils/sealedRecipes');
 const { resolveCardPrice, copyValue, valuationOf } = require('../utils/priceHelpers');
 
 const router = express.Router();
@@ -20,14 +24,12 @@ const router = express.Router();
 // Every game in the registry. This was a hard-coded three, so Riftbound sealed
 // product could be neither recorded nor given a recipe.
 const GAMES = require('../utils/games').VALUES;
-// Units, extra units and recipe components are written one row each inside a
-// write transaction on the shared connection, so the count is bounded: nobody
-// buys more than a thousand of one product in one go, and an unbounded value
-// would hold the database for as long as the loop takes.
-const MAX_QUANTITY = 1000;
-const MAX_TEMPLATE_COMPONENTS = 100;
 
-// Integer 1..MAX_QUANTITY, or the fallback when the field was not sent.
+// Integer 1..MAX_QUANTITY, or the fallback when the field was not sent. Units, extra
+// units and recipe components are written one row each inside a write transaction on
+// the shared connection, so the count is bounded: nobody buys more than a thousand of
+// one product in one go, and an unbounded value would hold the database for as long
+// as the loop takes.
 function parseQuantity(value, field, fallback = 1) {
   if (value === undefined || value === null || value === '') return fallback;
   const n = Number(value);
@@ -75,95 +77,6 @@ function assertCanToggleUnit(unit, userId, opened) {
   }
   if (!opened && !isPurchaseOwner && !isUnitClaimant) {
     throw new Refusal(403, 'Only the person who bought or claimed it can reseal it');
-  }
-}
-
-// The recipe for a product, by product identity: by product_id when the purchase
-// is catalog-linked, else an exact product_name match. Returns the template plus
-// its components, or null.
-//
-// Recipes are shared, one per product, so reading one is anyone's. Applying one
-// without being asked is not: with `trustedBy`, only a recipe that user created,
-// or an admin did, is returned. Opening a unit passes the purchase's buyer, so
-// another member's recipe can no longer decide which cards land in their
-// collection; they still see it, and get it by saving the purchase with it.
-async function matchTemplate(userId, productId, productName, game, { trustedBy = null } = {}) {
-  const trust = trustedBy == null ? '' : ` AND (user_id = ? OR user_id IN (SELECT id FROM users WHERE role = 'admin'))`;
-  const trustParams = trustedBy == null ? [] : [trustedBy];
-  const template = productId
-    ? await db.get(`SELECT * FROM sealed_templates WHERE product_id = ? AND game = ?${trust}`, [productId, game || 'pokemon', ...trustParams])
-    : await db.get(`SELECT * FROM sealed_templates WHERE product_id IS NULL AND product_name = ? COLLATE NOCASE AND game = ?${trust}`, [productName, game || 'pokemon', ...trustParams]);
-  if (!template) return null;
-  const components = await db.all(`SELECT * FROM sealed_template_components WHERE template_id = ?`, [template.id]);
-  return { ...template, components };
-}
-
-// The recipe opening a unit of `purchase` applies: the one the purchase was saved
-// with, else one its buyer may be given without asking (matchTemplate trustedBy).
-async function recipeForOpening(purchase) {
-  if (!purchase) return { template: null, attach: false };
-  if (purchase.template_id) {
-    const template = await db.get(`SELECT * FROM sealed_templates WHERE id = ?`, [purchase.template_id]);
-    if (template) template.components = await db.all(`SELECT * FROM sealed_template_components WHERE template_id = ?`, [template.id]);
-    return { template, attach: false };
-  }
-  const template = await matchTemplate(purchase.user_id, purchase.product_id, purchase.product_name, purchase.game, { trustedBy: purchase.user_id });
-  return { template, attach: !!template };
-}
-
-async function assertNoRecipeCycle(productId, productName, game, existingTemplateId, candidateComponents) {
-  const templates = await db.all(`SELECT id, product_id, product_name, game FROM sealed_templates`);
-  const components = await db.all(`SELECT * FROM sealed_template_components`);
-  const componentsByTemplate = new Map();
-  for (const component of components) {
-    const list = componentsByTemplate.get(component.template_id) || [];
-    list.push(component);
-    componentsByTemplate.set(component.template_id, list);
-  }
-  const rootProductId = productId == null || productId === '' ? null : Number(productId);
-  const rootName = String(productName).trim().toLowerCase();
-  const findTemplate = (childProductId, childProductName, childGame) => {
-    const resolvedGame = childGame || game;
-    if (childProductId != null) {
-      return templates.find(template =>
-        Number(template.product_id) === Number(childProductId) && template.game === resolvedGame);
-    }
-    const normalizedName = String(childProductName || '').trim().toLowerCase();
-    return templates.find(template => template.product_id == null
-      && template.product_name.toLocaleLowerCase() === normalizedName
-      && template.game === resolvedGame);
-  };
-  const matchesRoot = (childProductId, childProductName, childGame) => {
-    if ((childGame || game) !== game) return false;
-    if (rootProductId != null) {
-      return childProductId != null && Number(childProductId) === rootProductId;
-    }
-    return childProductId == null
-      && String(childProductName || '').trim().toLowerCase() === rootName;
-  };
-  const visited = new Set();
-  const visit = (childProductId, childProductName, childGame) => {
-    if (matchesRoot(childProductId, childProductName, childGame)) {
-      throw new Refusal(400, "A product can't contain itself");
-    }
-    const childTemplate = findTemplate(childProductId, childProductName, childGame);
-    if (!childTemplate) return;
-    if (Number(childTemplate.id) === Number(existingTemplateId)) {
-      throw new Refusal(400, "A product can't contain itself");
-    }
-    if (visited.has(childTemplate.id)) return;
-    visited.add(childTemplate.id);
-    for (const child of componentsByTemplate.get(childTemplate.id) || []) {
-      if (child.component_type === 'product') {
-        visit(child.product_id, child.product_name, child.game || childTemplate.game);
-      }
-    }
-  };
-
-  for (const component of candidateComponents) {
-    if (component.component_type === 'product') {
-      visit(component.product_id, component.product_name, component.game || game);
-    }
   }
 }
 
@@ -551,7 +464,7 @@ router.post('/sealed/purchases', route("Couldn't add the sealed product", async 
     product_id, product_name, set_name, sealed_type, game = 'pokemon',
     image_url, store = '', purchase_date = '', unit_price = null, quantity = 1, notes = '',
     expected_packs = null, expected_cards = null, contents_note = '', market_value = null,
-    available_to_all = false,
+    available_to_all = false, recipe_seen: recipeSeen = null,
   } = req.body || {};
 
   const qty = parseQuantity(quantity, 'quantity');
@@ -581,18 +494,23 @@ router.post('/sealed/purchases', route("Couldn't add the sealed product", async 
     return res.status(400).json({ error: 'Enter a product name' });
   }
   const trimmedName = String(name).trim();
-  const template = await matchTemplate(req.user.id, product_id || null, trimmedName, game);
+  const template = await matchTemplate(product_id || null, trimmedName, game);
+  // Another member's recipe comes along only as the buyer was shown it: `recipe_seen` is
+  // the version the match route gave out. Anything else is linked and never applied.
+  const seen = template && recipeSeen === versionOf(template) && !(await trusts(req.user.id, template))
+    ? seenJson(template.components) : null;
 
   const purchase = await withTransaction(async () => {
     const result = await db.run(
       `INSERT INTO sealed_purchases
          (user_id, product_id, product_name, set_name, sealed_type, game, image_url, store, purchase_date, unit_price, quantity, notes,
-          expected_packs, expected_cards, contents_note, template_id, market_value, market_value_source, market_value_at, available_to_all)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE CURRENT_TIMESTAMP END, ?)`,
+          expected_packs, expected_cards, contents_note, template_id, recipe_seen, market_value, market_value_source, market_value_at, available_to_all)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE CURRENT_TIMESTAMP END, ?)`,
       [req.user.id, product_id || null, trimmedName, setName || null, type || null, gameValue,
         image || null, store, purchase_date, unitPrice, qty, notes,
         expectedPacks, expectedCards, contents_note,
         template ? template.id : null,
+        seen,
         marketValue,
         marketValue == null ? null : 'manual',
         marketValue,
@@ -667,7 +585,13 @@ router.put('/sealed/purchases/:id', route("Couldn't save the sealed product", as
     if (expected_packs !== undefined) { sets.push('expected_packs = ?'); params.push(parseAmount(expected_packs, 'expected_packs', { integer: true })); }
     if (expected_cards !== undefined) { sets.push('expected_cards = ?'); params.push(parseAmount(expected_cards, 'expected_cards', { integer: true })); }
     if (contents_note !== undefined) { sets.push('contents_note = ?'); params.push(contents_note); }
-    if (unit_price !== undefined) { sets.push('unit_price = ?'); params.push(parseAmount(unit_price, 'unit_price')); }
+    if (unit_price !== undefined) {
+      const price = parseAmount(unit_price, 'unit_price');
+      sets.push('unit_price = ?');
+      params.push(price);
+      // A new price is what its units cost now, whatever total was shared out before.
+      if (price !== purchase.unit_price) await db.run(`UPDATE sealed_units SET split_total = NULL WHERE purchase_id = ?`, [purchase.id]);
+    }
     if (notes !== undefined) { sets.push('notes = ?'); params.push(notes); }
     if (available_to_all !== undefined) {
       sets.push('available_to_all = ?');
@@ -782,8 +706,8 @@ router.put('/sealed/purchases/:id/source-unit', route("Couldn't link the sealed 
     const affectedUnits = new Set([purchase.source_unit_id, newSourceUnitId].filter(Boolean));
     for (const unitId of affectedUnits) {
       const source = await getOwnedUnit(req.user.id, unitId);
-      if (source?.unit_price != null) {
-        await allocateSealedUnitCost(source.id, req.user.id, source.unit_price);
+      if (source && unitTotal(source) != null) {
+        await allocateSealedUnitCost(source.id, req.user.id, unitTotal(source));
       }
     }
   });
@@ -943,7 +867,7 @@ router.get('/sealed/units/:id/cards', route("Couldn't load the linked cards", as
   if (!unit) return res.status(404).json({ error: "Couldn't find that sealed product" });
   const cards = await linkedCards(unit.id, req.user);
   const progress = await unitCardProgress(req.user.id, unit.id);
-  res.json({ cards, progress });
+  res.json({ cards, progress, cost: await unitCost(unit, req.user.id), split_total: unit.split_total });
 }));
 
 // Opened units with no cards linked yet, for the "link cards from this pack"
@@ -1041,8 +965,8 @@ router.get('/sealed/stats', route("Couldn't load the sealed numbers", async (req
 // show "this product has a saved recipe" instead of a blank "define contents".
 router.get('/sealed/templates/match', route("Couldn't look up what's inside", async (req, res) => {
   const { product_id, product_name, game } = req.query;
-  const template = await matchTemplate(req.user.id, product_id ? Number(product_id) : null, product_name || '', game);
-  res.json({ template });
+  const template = await matchTemplate(product_id ? Number(product_id) : null, product_name || '', game);
+  res.json({ template: template && { ...template, version: versionOf(template) } });
 }));
 
 router.get('/sealed/templates', route("Couldn't load what's inside", async (req, res) => {
@@ -1052,8 +976,6 @@ router.get('/sealed/templates', route("Couldn't load what's inside", async (req,
   }
   res.json({ templates });
 }));
-
-const COMPONENT_TYPES = ['card', 'product'];
 
 // Create or replace a product's shared card total and components in one call.
 // The editor sends the full component list, so wholesale delete+reinsert is
@@ -1094,7 +1016,7 @@ router.post('/sealed/templates', route("Couldn't save what's inside", async (req
     throw new Refusal(400, `You can list up to ${MAX_QUANTITY} items in total`);
   }
   const template = await withTransaction(async () => {
-    const existing = await matchTemplate(req.user.id, product_id, String(product_name).trim(), templateGame);
+    const existing = await matchTemplate(product_id, String(product_name).trim(), templateGame);
     await assertNoRecipeCycle(
       product_id, String(product_name).trim(), templateGame, existing?.id, parsedComponents
     );
@@ -1136,6 +1058,8 @@ router.post('/sealed/templates', route("Couldn't save what's inside", async (req
         [templateId, String(product_name).trim(), templateGame, req.user.id]
       );
     }
+    // What they saw before is replaced by what they just saved.
+    await db.run(`UPDATE sealed_purchases SET recipe_seen = NULL WHERE template_id = ? AND user_id = ?`, [templateId, req.user.id]);
     if (!existing && expectedCards == null) {
       await db.run(
         `UPDATE sealed_templates
@@ -1154,7 +1078,7 @@ router.post('/sealed/templates', route("Couldn't save what's inside", async (req
     return db.get(`SELECT * FROM sealed_templates WHERE id = ?`, [templateId]);
   });
   template.components = await db.all(`SELECT * FROM sealed_template_components WHERE template_id = ?`, [template.id]);
-  res.status(201).json({ template });
+  res.status(201).json({ template: { ...template, version: versionOf(template) } });
 }));
 
 // One template by id, for displaying "this purchase's recipe" on a purchase card.

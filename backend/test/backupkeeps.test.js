@@ -118,6 +118,13 @@ async function main() {
   const old = JSON.parse(JSON.stringify(backup));
   delete old.data.binder_artwork;
   delete old.data.binder_art_layers;
+  // A deck whose copies did not come back is not out, also with its holdings in the file.
+  const lost = JSON.parse(JSON.stringify(old));
+  lost.data.decks.push({ id: 901, name: 'Lost', game: 'mtg', checked_out: 1 });
+  lost.data.deck_allocations.push({ id: 9001, deck_id: 901, entry_id: 987654, card_id: 'c1' });
+  await restore(alice, lost);
+  assert.deepStrictEqual((await heldBy(alice)).map(d => [d.name, d.checked_out]), [['Lost', 0], ['Out', 1]]);
+
   delete old.data.deck_allocations;
   old.data.decks.push({ id: 900, name: 'Nothing left', game: 'mtg', checked_out: 1 });
   old.data.deck_cards.push({ deck_id: 900, card_id: 'c1', quantity: 1 });

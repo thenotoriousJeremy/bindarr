@@ -89,7 +89,11 @@ async function startHttps(app, dir) {
   try {
     const { key, cert, selfSigned } = await loadOrCreateCert(dir);
     servingSelfSigned = Boolean(selfSigned);
-    const server = https.createServer({ key, cert }, app).listen(port, '0.0.0.0', () => {
+    const server = https.createServer({ key, cert }, app);
+    // A port already taken arrives here as an event, not as a throw, and with nobody
+    // listening for it the whole process ends.
+    server.on('error', (err) => console.error(`HTTPS listener on port ${port}: ${err.message}`));
+    server.listen(port, '0.0.0.0', () => {
       console.log(`HTTPS on port ${port}${selfSigned ? ' (self-signed — expect a one-time browser warning)' : ''}`);
       console.log(`Card scanning from phones needs this https:// address, not http://`);
     });

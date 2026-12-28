@@ -43,6 +43,12 @@ const GROUPS = ['price', 'wishlist', 'friends', 'admin'];
 const MAX_ATTEMPTS = 5;
 const BACKOFF_BASE_MS = 30 * 1000;           // 30s, 2m, 8m, 32m, then the cap
 const BACKOFF_CAP_MS = 60 * 60 * 1000;
+// "Wait" (429) is not a failure of the channel, so it does not use up an attempt, but a
+// receiver decides what it says: no wait is longer than the cap, and a message told to
+// wait this often is given up on. The first few waits are as asked, then they grow.
+const MAX_RATE_LIMITS = 12;
+const PATIENT_RATE_LIMITS = 3;
+const WAIT_CAP_MS = 60 * 60 * 1000;
 const SEND_TIMEOUT_MS = 10 * 1000;
 const MAX_RESPONSE_BYTES = 64 * 1024;
 // A card is not reported twice inside this window, however far it moves: the
@@ -128,13 +134,15 @@ async function post(rawUrl, body, headers = {}, timeoutMs = SEND_TIMEOUT_MS) {
 // X-RateLimit-Remaining: 0 / X-RateLimit-Reset-After headers on a success.
 const blockedUntil = new Map();
 
+const waitMs = (seconds) => Math.min(WAIT_CAP_MS, Math.ceil(Number(seconds) * 1000));
+
 function retryAfterMs(res) {
   try {
     const j = JSON.parse(res.text);
-    if (j && Number(j.retry_after) > 0) return Math.ceil(Number(j.retry_after) * 1000);
+    if (j && Number(j.retry_after) > 0) return waitMs(j.retry_after);
   } catch { /* not JSON */ }
   const h = Number(res.headers['retry-after']);
-  return h > 0 ? Math.ceil(h * 1000) : 5000;
+  return h > 0 ? waitMs(h) : 5000;
 }
 
 // Send one message to one channel. Resolves on a 2xx; otherwise rejects with an
@@ -150,7 +158,7 @@ async function send(channel, message) {
   }
   if (channel.type === 'discord' && res.headers['x-ratelimit-remaining'] === '0') {
     const after = Number(res.headers['x-ratelimit-reset-after']);
-    if (after > 0) blockedUntil.set(channel.id, Date.now() + Math.ceil(after * 1000));
+    if (after > 0) blockedUntil.set(channel.id, Date.now() + waitMs(after));
   }
   if (res.status >= 200 && res.status < 300) return;
   const err = new Error(`HTTP ${res.status}`);
@@ -198,16 +206,16 @@ async function deliver(row) {
       [row.id]
     );
   } catch (err) {
-    // A 429 is Discord asking us to wait, not the channel failing: it does not use
-    // up an attempt.
     const attempts = row.attempts + (err.retryAfterMs ? 0 : 1);
-    const failed = attempts >= MAX_ATTEMPTS;
+    const limited = row.rate_limits + (err.retryAfterMs ? 1 : 0);
+    const failed = attempts >= MAX_ATTEMPTS || limited >= MAX_RATE_LIMITS;
+    const growing = limited > PATIENT_RATE_LIMITS ? Math.min(WAIT_CAP_MS, 5000 * 2 ** (limited - PATIENT_RATE_LIMITS)) : 0;
+    const wait = err.retryAfterMs ? Math.max(err.retryAfterMs, growing) : backoffMs(attempts);
     await db.run(
-      `UPDATE notification_log SET status = ?, attempts = ?, error = ?, next_attempt_at = ? WHERE id = ?`,
-      [failed ? 'failed' : 'pending', attempts, clip(err.message, 300),
-        Date.now() + (err.retryAfterMs || backoffMs(attempts)), row.id]
+      `UPDATE notification_log SET status = ?, attempts = ?, rate_limits = ?, error = ?, next_attempt_at = ? WHERE id = ?`,
+      [failed ? 'failed' : 'pending', attempts, limited, clip(err.message, 300), Date.now() + wait, row.id]
     );
-    if (failed) console.warn(`notify: giving up on message ${row.id} to channel ${channel.id} after ${attempts} attempts: ${err.message}`);
+    if (failed) console.warn(`notify: giving up on message ${row.id} to channel ${channel.id} after ${attempts + limited} tries: ${err.message}`);
   }
 }
 
@@ -232,7 +240,8 @@ async function scheduleNext() {
   if (stopped) return;
   const row = await db.get(`SELECT MIN(next_attempt_at) AS at FROM notification_log WHERE status = 'pending'`);
   if (!row || row.at == null) return;
-  timer = setTimeout(() => { timer = null; kick(); }, Math.max(0, row.at - Date.now()) + 50);
+  // Never past the cap: a longer one than setTimeout can count fires at once, over and over.
+  timer = setTimeout(() => { timer = null; kick(); }, Math.min(WAIT_CAP_MS, Math.max(0, row.at - Date.now())) + 50);
   if (timer.unref) timer.unref();
 }
 

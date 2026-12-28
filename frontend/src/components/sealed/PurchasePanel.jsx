@@ -4,7 +4,7 @@ import Contents from './Contents';
 import ShareMethod from './ShareMethod';
 import { isDeviceMode } from '../../apiBase';
 import { priceText } from '../../utils/formatPrice';
-import { dayText } from '../../utils/sealedView';
+import { dayText, seenParts } from '../../utils/sealedView';
 import { sendJson } from '../../utils/request';
 import { failureText } from '../../utils/apiError';
 import { displayName } from '../../utils/languages';
@@ -47,13 +47,13 @@ function CameOutOf({ purchase, version, onChanged, showToast }) {
 }
 
 // The price of an opened unit, shared over the cards that came out of it.
-function SharePrice({ purchase, unit, cards, onChanged, showToast }) {
+function SharePrice({ purchase, unit, cards, total, onChanged, showToast }) {
   const { t } = useT();
   const count = cards.reduce((n, c) => n + (c.quantity || 1), 0);
   const priced = cards.filter(c => c.purchase_price > 0).sort((a, b) => b.purchase_price - a.purchase_price);
   return (
     <div className="sealed-setting sealed-setting--down">
-      <ShareMethod key={unit.id} entryIds={cards.map(c => c.entry_id)} unit={unit} price={purchase.unit_price}
+      <ShareMethod key={`${unit.id}/${total ?? ''}`} entryIds={cards.map(c => c.entry_id)} unit={unit} price={total ?? purchase.unit_price}
         label={t('sealed.shareOver', { count })} onDone={onChanged} showToast={showToast} />
       {priced.length > 1 && priced[0].purchase_price > priced[priced.length - 1].purchase_price && (
         <small>{t('sealed.shared2', { most: priceText(priced[0].purchase_price), name: displayName(priced[0]), least: priceText(priced[priced.length - 1].purchase_price) })}</small>
@@ -64,7 +64,7 @@ function SharePrice({ purchase, unit, cards, onChanged, showToast }) {
 
 // The purchase itself, for its buyer: what was paid, what is in one, who may open one,
 // and what it came out of. Whoever opened a unit can share its price over its cards.
-export default function PurchasePanel({ purchase, unit, cards, version, onEdit, onChanged, showToast }) {
+export default function PurchasePanel({ purchase, unit, cards, total, version, onEdit, onChanged, showToast }) {
   const { t, locale } = useT();
   const [saving, setSaving] = useState(false);
   const share = async () => {
@@ -95,7 +95,7 @@ export default function PurchasePanel({ purchase, unit, cards, version, onEdit, 
             </div>
             <button type="button" className="finder-chip" onClick={() => onEdit(purchase)}><Pencil size={15} aria-hidden="true" /> {t('common.edit')}</button>
           </header>
-          <Contents productId={purchase.product_id} productName={purchase.product_name} game={purchase.game} showToast={showToast} onSaved={onChanged} />
+          <Contents productId={purchase.product_id} productName={purchase.product_name} game={purchase.game} seen={seenParts(purchase)} showToast={showToast} onSaved={onChanged} />
           {/* A phone on its own has nobody to share it with. */}
           {purchase.sealed_count > 0 && !isDeviceMode() && (
             <div className="sealed-setting">
@@ -111,7 +111,7 @@ export default function PurchasePanel({ purchase, unit, cards, version, onEdit, 
           )}
         </>
       )}
-      {unit && cards.length > 0 && <SharePrice purchase={purchase} unit={unit} cards={cards} onChanged={onChanged} showToast={showToast} />}
+      {unit && cards.length > 0 && <SharePrice purchase={purchase} unit={unit} cards={cards} total={total} onChanged={onChanged} showToast={showToast} />}
       {purchase.is_owner && <CameOutOf purchase={purchase} version={version} onChanged={onChanged} showToast={showToast} />}
     </section>
   );

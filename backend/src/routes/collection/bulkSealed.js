@@ -4,7 +4,7 @@
 // the unit's price replaces what was paid for every card in it, the ones linked
 // earlier too, so an Undo has to be able to put all of it back.
 const db = require('../../db');
-const { allocateSealedUnitCost } = require('../../utils/sealedCostAllocation');
+const { allocateSealedUnitCost, giveBackShares, unitTotal } = require('../../utils/sealedCostAllocation');
 const { unitCardProgress } = require('../../utils/sealedContents');
 const { getOwnedUnit } = require('../../utils/sealedOwnership');
 const { recordEvents, diff, newBatchId } = require('../../utils/collectionHistory');
@@ -69,29 +69,37 @@ async function linkCopies(ids, userId, unitId) {
 }
 
 // What linking can change: the link and price of the copies selected or already in
-// the unit, and what the boxes opened out of it cost.
-async function snapshot(ids, userId, unitId) {
+// the units, what the boxes opened out of them cost, and how the units are shared.
+async function snapshot(ids, userId, unitIds) {
   const columns = `SELECT c.id, c.card_id, c.sealed_unit_id, c.purchase_price, c.box_share FROM collection c`;
   const copies = await selectOwned(`${columns} WHERE c.id IN (%IDS%) AND c.user_id = ?`, ids, userId);
   const boxes = [];
-  if (unitId) {
+  const splits = [];
+  for (const unitId of unitIds) {
     copies.push(...await db.all(`${columns} WHERE c.sealed_unit_id = ? AND c.user_id = ?`, [unitId, userId]));
     boxes.push(...await db.all(`SELECT id, unit_price FROM sealed_purchases WHERE source_unit_id = ? AND user_id = ?`, [unitId, userId]));
+    splits.push(await db.get(`SELECT id, split_method, split_total FROM sealed_units WHERE id = ?`, [unitId]));
   }
-  return { copies: new Map(copies.map(c => [c.id, c])), boxes: new Map(boxes.map(b => [b.id, b.unit_price])) };
+  return {
+    copies: new Map(copies.map(c => [c.id, c])),
+    boxes: new Map(boxes.map(b => [b.id, b.unit_price])),
+    splits: new Map(splits.filter(Boolean).map(({ id, ...split }) => [id, split])),
+  };
 }
 
 // Run `write`, and record what it changed. Resolves its answer with the batch to undo.
-async function recorded(ids, userId, unitId, write) {
-  const before = await snapshot(ids, userId, unitId);
+async function recorded(ids, userId, unitIds, write) {
+  const before = await snapshot(ids, userId, unitIds);
   const answer = await write();
-  const after = await snapshot(ids, userId, unitId);
+  const after = await snapshot(ids, userId, unitIds);
   const changes = new Map([...before.copies].map(([id, copy]) => [id, diff(copy, after.copies.get(id), ['sealed_unit_id', 'purchase_price', 'box_share'])]));
   const prices = Object.entries(diff(Object.fromEntries(before.boxes), Object.fromEntries(after.boxes)));
-  // The history is the copies', so the boxes' prices go with one of them.
-  if (prices.length && changes.size) {
+  const splits = [...before.splits].filter(([id, was]) => Object.keys(diff(was, after.splits.get(id))).length);
+  // The history is the copies', so the boxes' prices and the units' split go with one of them.
+  if ((prices.length || splits.length) && changes.size) {
     const [first] = [...changes.entries()].find(([, change]) => Object.keys(change).length) || [...changes.entries()][0];
-    changes.get(first).sealed_prices = Object.fromEntries(prices);
+    if (prices.length) changes.get(first).sealed_prices = Object.fromEntries(prices);
+    if (splits.length) changes.get(first).sealed_splits = Object.fromEntries(splits.map(([id, was]) => [id, [was, after.splits.get(id)]]));
   }
   const events = [...changes].filter(([, change]) => Object.keys(change).length)
     .map(([id, change]) => ({ entry_id: id, card_id: before.copies.get(id).card_id, event: 'edited', changes: change }));
@@ -100,21 +108,31 @@ async function recorded(ids, userId, unitId, write) {
   return { ...answer, history_batch: events.length ? batchId : null };
 }
 
-// Link, or unlink with value null, at the price the unit was bought for.
+// Take copies out of the units they are linked to, which share their price again over
+// what is left.
+async function unlink(ids, user) {
+  const linked = await selectOwned(`SELECT id, sealed_unit_id FROM collection c WHERE c.id IN (%IDS%) AND c.user_id = ?`, ids, user.id);
+  const unitIds = [...new Set(linked.map(row => row.sealed_unit_id).filter(id => id != null))];
+  return recorded(ids, user.id, unitIds, async () => {
+    const changes = await updateOwned('sealed_unit_id = ?', [null], ids, user.id);
+    await giveBackShares(ids, unitIds, user.id);
+    return { message: `${changes} unlinked`, affected: changes };
+  });
+}
+
+// Link, or unlink with value null, at what the unit cost.
 async function setSealedUnit(ids, value, user) {
   const unitId = readTargetId(value, "Couldn't find that sealed product");
-  return db.withTransaction(() => recorded(ids, user.id, unitId, async () => {
-    if (!unitId) {
-      const changes = await updateOwned('sealed_unit_id = ?', [null], ids, user.id);
-      return { message: `${changes} unlinked`, affected: changes };
-    }
+  if (!unitId) return db.withTransaction(() => unlink(ids, user));
+  return db.withTransaction(() => recorded(ids, user.id, [unitId], async () => {
     const unit = await ownedUnit(user.id, unitId);
     const rows = await linkCopies(ids, user.id, unitId);
-    if (unit.unit_price != null && rows.length) {
-      const allocation = await allocateSealedUnitCost(unitId, user.id, unit.unit_price);
+    const total = unitTotal(unit);
+    if (total != null && rows.length) {
+      const allocation = await allocateSealedUnitCost(unitId, user.id, total);
       if (allocation.componentCount === 0) throw new Refusal(400, 'Add the cards that came out of it first');
     }
-    return { message: `${copiesIn(rows)} linked, $${Number(unit.unit_price || 0).toFixed(2)} split across the pack`, affected: rows.length };
+    return { message: `${copiesIn(rows)} linked, $${Number(total || 0).toFixed(2)} split across the pack`, affected: rows.length };
   }));
 }
 
@@ -124,11 +142,13 @@ async function linkSealedUnit(ids, value, user) {
   const total = Number(value && value.total);
   const method = value && value.method === 'equal' ? 'equal' : 'weighted';
   if (!unitId || !(total >= 0)) throw new Refusal(400, 'Invalid sealed unit or total');
-  return db.withTransaction(() => recorded(ids, user.id, unitId, async () => {
-    await ownedUnit(user.id, unitId);
+  return db.withTransaction(() => recorded(ids, user.id, [unitId], async () => {
+    const unit = await ownedUnit(user.id, unitId);
     const rows = await linkCopies(ids, user.id, unitId);
-    // The choice holds for the cards scanned after it.
-    await db.run(`UPDATE sealed_units SET split_method = ? WHERE id = ?`, [method, unitId]);
+    // The choice holds for the cards scanned after it. A total that is the unit's own
+    // price is not kept apart, so it follows when that price is edited.
+    const own = unit.unit_price != null && Math.abs(total - unit.unit_price) < 0.005;
+    await db.run(`UPDATE sealed_units SET split_method = ?, split_total = ? WHERE id = ?`, [method, own ? null : total, unitId]);
     // Asked for with its own button and total, so it replaces typed prices too.
     const allocation = await allocateSealedUnitCost(unitId, user.id, total, { method, overwrite: true });
     return { message: `${allocation.cardCount} linked, $${total.toFixed(2)} split across ${allocation.componentCount}`, affected: rows.length };

@@ -77,6 +77,15 @@ const { loadOrCreateCert, startHttps, viaSelfSignedTls } = require('../src/utils
     assert.deepStrictEqual(await ask(https, `https://127.0.0.1:${tlsPort}/probe`, { 'X-Forwarded-Proto': 'https' }), { selfSigned: false },
       'a reverse proxy in front: the browser saw its certificate');
     delete process.env.TRUST_PROXY;
+    // The port already taken: said in the log, and the process goes on.
+    const said = [];
+    const { error } = console;
+    console.error = (line) => said.push(String(line));
+    const second = await startHttps(probe, tlsDir);
+    await new Promise(resolve => setTimeout(resolve, 200));
+    console.error = error;
+    assert.ok(!second.listening);
+    assert.ok(said.some(line => line.includes(String(tlsPort)) && line.includes('EADDRINUSE')), said.join());
   } finally {
     delete process.env.TRUST_PROXY;
     delete process.env.HTTPS_PORT;

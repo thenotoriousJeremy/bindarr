@@ -87,6 +87,48 @@ async function main() {
   assert.deepStrictEqual(await paid([cheap, unpriced, late, last, extra]), [14, 14, 14, 14, 14]);
   console.log('PASS: the split asked for by button, and its method, hold');
 
+  // A card taken out of the box gives its share back, by either way of taking it out.
+  const { history_batch: gone } = await ok('POST', '/api/collection/bulk', { entry_ids: [extra], action: 'set_sealed_unit', value: null });
+  assert.deepStrictEqual(await paid([cheap, unpriced, late, last, extra]), [17.5, 17.5, 17.5, 17.5, null]);
+  await ok('POST', `/api/collection/history/${gone}/undo`);
+  assert.deepStrictEqual(await paid([cheap, unpriced, late, last, extra]), [14, 14, 14, 14, 14]);
+  const { history_batch: single } = await ok('PUT', `/api/collection/${extra}`, { sealed_unit_id: null });
+  assert.deepStrictEqual(await paid([cheap, unpriced, late, last, extra]), [17.5, 17.5, 17.5, 17.5, null]);
+  await ok('POST', `/api/collection/history/${single}/undo`);
+  assert.deepStrictEqual(await paid([cheap, unpriced, late, last, extra]), [14, 14, 14, 14, 14]);
+  // A price typed by hand goes with it.
+  await ok('PUT', `/api/collection/${extra}`, { purchase_price: 5 });
+  await ok('POST', '/api/collection/bulk', { entry_ids: [extra], action: 'set_sealed_unit', value: null });
+  assert.deepStrictEqual(await paid([last, extra]), [17.5, 5]);
+  console.log('PASS: a card taken out of the box gives its share of the price back');
+
+  // A total typed for the split holds for the cards added after it, until it is undone
+  // or the box's own price is edited.
+  const split = (total) => ok('POST', '/api/collection/bulk', { entry_ids: [cheap], action: 'link_sealed_unit', value: { unit_id: unit, total, method: 'equal' } });
+  const { history_batch: typed } = await split(130);
+  assert.deepStrictEqual(await paid([cheap, last]), [25, 25]);
+  const more = await add('box-late');
+  await out([more]);
+  assert.deepStrictEqual(await paid([cheap, last, more]), [20, 20, 20], '130 less the 30 sold, over five');
+  await ok('POST', '/api/collection/bulk', { entry_ids: [more], action: 'set_sealed_unit', value: null });
+  await ok('POST', `/api/collection/history/${typed}/undo`);
+  await out([more]);
+  assert.deepStrictEqual(await paid([cheap, last, more]), [14, 14, 14], 'undone, the box costs 100 again');
+  await split(130);
+  await ok('PUT', `/api/sealed/purchases/${purchase.id}`, { unit_price: 80 });
+  await out([more]);
+  assert.deepStrictEqual(await paid([cheap, last, more]), [10, 10, 10]);
+  console.log('PASS: a total typed for the split is kept');
+
+  // A few cards of a big box: they carry their part of the price, and the rest is said.
+  const big = (await ok('POST', '/api/sealed/purchases', { product_name: 'Big box', game: 'pokemon', unit_price: 100, expected_cards: 10 })).purchase;
+  const bigUnit = (await ok('GET', `/api/sealed/purchases/${big.id}`)).units[0].id;
+  await ok('PUT', `/api/sealed/units/${bigUnit}/open`, { opened: true });
+  await ok('POST', '/api/collection/bulk', { entry_ids: [await add('box-dear'), await add('box-cheap')], action: 'set_sealed_unit', value: bigUnit });
+  assert.deepStrictEqual((await ok('GET', `/api/sealed/units/${bigUnit}/cards`)).cost, { total: 100, left: 80 });
+  assert.strictEqual((await ok('GET', `/api/sealed/units/${unit}/cards`)).cost.left, 0);
+  console.log('PASS: the part of a box no card carries yet is told');
+
   // Someone else's box takes none of your cards.
   const theirs = await srv.request('POST', '/api/collection/bulk', { as: bob, body: { entry_ids: [extra], action: 'set_sealed_unit', value: unit } });
   assert.strictEqual(theirs.status, 400, theirs.text);

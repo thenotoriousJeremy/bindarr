@@ -40,6 +40,7 @@ async function run([command, username, target, ...numbers], say = console.log) {
   if (['add', 'drop'].includes(command) && (!target || !numbers.length || !numbers.every(n => /^\d+$/.test(n)))) throw new Usage(USAGE);
 
   // Here and not at the top: db.js opens the database as soon as it is loaded.
+  require('./databaseOwner').becomeDatabaseOwner();
   const db = require('../src/db');
   const feed = require('../src/friends/feed');
   const { MAX_BYTES } = require('../src/friends/follow');

@@ -73,8 +73,10 @@ export default function useFiling({ selectedLoc, unsortedCards, unsortedPile, re
       const moved = data.filter(({ was, recommended }) => !was || !recommended
         || was.compartment_id !== recommended.compartment_id || was.position !== recommended.position);
       if (moved.length === 0) { showToast(t('loc.alreadyInOrder')); return; }
-      setWalk({ cards: moved.filter(c => c.recommended).map(c => ({ ...c, choices: [] })), into: selectedLoc.id, review: true });
-      showToast(t('loc.resorted'), undoToast(resortUndo(selectedLoc.id, data), {
+      const walk = moved.filter(c => c.recommended).map(c => ({ ...c, choices: [] }));
+      if (walk.length) setWalk({ cards: walk, into: selectedLoc.id, review: true });
+      const out = data.filter(c => !c.recommended).length;
+      showToast([walk.length && t('loc.resorted'), out && t('loc.resortedOut', { count: out })].filter(Boolean).join(' '), undoToast(resortUndo(selectedLoc.id, data), {
         showToast, t, onDone: async () => { setWalk(null); await refreshAll(); notifyChanged(); }
       }));
     } catch (err) { failed(err, 'loc.errResort'); }

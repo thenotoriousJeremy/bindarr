@@ -51,6 +51,7 @@ const friendsBackup = require('../friends/backup');
 const artBackup = require('../utils/binderArtBackup');
 const { syncDeckAllocation } = require('../utils/deckAllocation');
 const { insertRows } = require('../utils/insertRows');
+const recipes = require('../utils/sealedRecipes');
 
 const router = express.Router();
 
@@ -389,33 +390,50 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
     // file is the server's own recipe for that product, by the identity its
     // unique indexes give it, where there is one; only a product with none gets
     // the file's recipe, components and all, as the restorer's.
+    //
+    // A recipe the app would not have saved (too much in it, or a product inside
+    // itself) is left out. Where the server's recipe is another member's, the
+    // purchase keeps the contents the file has for it, as its buyer knew them.
     const templateMap = new Map();
-    const createdTemplates = new Set();
+    const fileParts = new Map();
+    for (const row of list('sealed_template_components')) {
+      if (row.card_id && !cardKnown(row.card_id)) continue;
+      if (!fileParts.has(row.template_id)) fileParts.set(row.template_id, []);
+      fileParts.get(row.template_id).push(row);
+    }
+    const seenParts = new Map();
+    const graph = list('sealed_templates').length ? await recipes.recipeGraph() : null;
     for (const row of list('sealed_templates')) {
       const game = row.game || 'pokemon';
       const same = row.product_id != null
-        ? await db.get(`SELECT id FROM sealed_templates WHERE game = ? AND product_id = ?`, [game, row.product_id])
+        ? await db.get(`SELECT id, user_id FROM sealed_templates WHERE game = ? AND product_id = ?`, [game, row.product_id])
         : await db.get(
-          `SELECT id FROM sealed_templates WHERE game = ? AND product_id IS NULL AND product_name = ? COLLATE NOCASE`,
+          `SELECT id, user_id FROM sealed_templates WHERE game = ? AND product_id IS NULL AND product_name = ? COLLATE NOCASE`,
           [game, row.product_name]
         );
-      if (same) {
+      const parts = fileParts.get(row.id) || [];
+      const fits = recipes.withinLimits(parts);
+      if (same) {   // an existing recipe keeps its own contents
         templateMap.set(row.id, same.id);
+        if (fits && !(await recipes.trusts(uid, same))) seenParts.set(row.id, recipes.seenJson(parts));
         continue;
       }
-      templateMap.set(row.id, await insert(shape.sealed_templates, row, { user_id: uid, game }));
-      createdTemplates.add(row.id);
+      if (!fits || graph.loops(row.product_id, row.product_name, game, null, parts)) continue;
+      const templateId = await insert(shape.sealed_templates, row, { user_id: uid, game });
+      templateMap.set(row.id, templateId);
+      for (const part of parts) await insert(shape.sealed_template_components, part, { template_id: templateId });
+      graph.add({ id: templateId, product_id: row.product_id, product_name: row.product_name, game }, parts);
     }
-    for (const row of list('sealed_template_components')) {
-      if (!createdTemplates.has(row.template_id)) continue;   // an existing recipe keeps its own
-      if (row.card_id && !cardKnown(row.card_id)) continue;
-      await insert(shape.sealed_template_components, row, { template_id: templateMap.get(row.template_id) });
-    }
+    const recipeSeenOf = (row) => {
+      const kept = (recipes.readSeen(row.recipe_seen) || []).filter(c => !c.card_id || cardKnown(c.card_id));
+      return kept.length ? recipes.seenJson(kept) : seenParts.get(row.template_id) ?? null;
+    };
     const purchaseMap = new Map();
     for (const row of list('sealed_purchases')) {
       purchaseMap.set(row.id, await insert(shape.sealed_purchases, row, {
         user_id: uid,
         template_id: row.template_id == null ? null : (templateMap.get(row.template_id) ?? null),
+        recipe_seen: recipeSeenOf(row),
         source_unit_id: null,
       }));
     }
@@ -435,8 +453,19 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
         claimed_by_user_id: ownClaim ? uid : null,
       }));
     }
+    // What came out of what, unless the file has a box come out of itself.
+    const purchaseOfUnit = new Map(list('sealed_units').map(u => [u && u.id, u && u.purchase_id]));
+    const sourceOf = new Map(list('sealed_purchases').map(p => [p && p.id, p && p.source_unit_id != null ? purchaseOfUnit.get(p.source_unit_id) : null]));
+    const outOfItself = (id) => {
+      const seen = new Set();
+      for (let at = sourceOf.get(id); at != null && !seen.has(at); at = sourceOf.get(at)) {
+        if (at === id) return true;
+        seen.add(at);
+      }
+      return false;
+    };
     for (const row of list('sealed_purchases')) {
-      const unitId = row.source_unit_id == null ? null : unitMap.get(row.source_unit_id);
+      const unitId = row.source_unit_id == null || outOfItself(row.id) ? null : unitMap.get(row.source_unit_id);
       if (unitId != null) await db.run(`UPDATE sealed_purchases SET source_unit_id = ? WHERE id = ?`, [unitId, purchaseMap.get(row.id)]);
     }
 
@@ -560,13 +589,13 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
       const out = await db.all(`SELECT id FROM decks WHERE user_id = ? AND checked_out = 1 ORDER BY checked_out_at IS NULL, checked_out_at, id`, [uid]);
       for (const { id } of out) {
         await syncDeckAllocation(id, uid);
-        await db.run(
-          `UPDATE decks SET checked_out = 0, checked_out_at = NULL
-            WHERE id = ? AND NOT EXISTS (SELECT 1 FROM deck_allocations WHERE deck_id = ?)`,
-          [id, id]
-        );
       }
     }
+    await db.run(
+      `UPDATE decks SET checked_out = 0, checked_out_at = NULL
+        WHERE user_id = ? AND checked_out = 1 AND NOT EXISTS (SELECT 1 FROM deck_allocations WHERE deck_id = decks.id)`,
+      [uid]
+    );
     // Lists after decks: a deck's missing-cards list points at the deck. Items
     // naming a card the backup could not supply are skipped, as copies are.
     const listMap = new Map();

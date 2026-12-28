@@ -502,6 +502,8 @@ async function createCoreTables(addColumns) {
     'notification_target_state', 'notification_log', 'idx_notification_log_queue', 'idx_notification_log_dedupe',
     'binder_artwork', 'idx_binder_artwork_user', 'binder_art_layers', 'idx_binder_art_layers_user'
   );
+  // How often a message was told to wait (429).
+  await addColumns('notification_log', { rate_limits: 'INTEGER NOT NULL DEFAULT 0' });
   // A channel from before these two groups gets them if it was sent price moves. One
   // that was switched to server problems only stays that way.
   await withTransaction(async () => {
@@ -870,6 +872,22 @@ async function addSealedColumns(addColumns) {
   });
   await migrateSealedTemplatesToShared();
   await create('idx_sealed_templates_user', 'idx_sealed_templates_global_product', 'idx_sealed_templates_global_name');
+  await withTransaction(async () => {
+    // Another member's recipe, as the buyer saw it when they saved the purchase
+    // (utils/sealedRecipes.js). A purchase from before this keeps what the recipe says
+    // now, so a later edit does not reach it.
+    if (!(await addColumns('sealed_purchases', { recipe_seen: 'TEXT' })).length) return;
+    const { seenJson } = require('../utils/sealedRecipes');
+    const followed = await all(
+      `SELECT p.id, p.template_id FROM sealed_purchases p
+         JOIN sealed_templates t ON t.id = p.template_id
+        WHERE t.user_id != p.user_id AND t.user_id NOT IN (SELECT id FROM users WHERE role = 'admin')`
+    );
+    for (const { id, template_id: templateId } of followed) {
+      const components = await all(`SELECT * FROM sealed_template_components WHERE template_id = ?`, [templateId]);
+      await run(`UPDATE sealed_purchases SET recipe_seen = ? WHERE id = ?`, [seenJson(components), id]);
+    }
+  });
 
   // Idempotency guard: a template's components are created once per unit, the
   // first time it's marked opened. Without this, toggling opened -> closed ->
@@ -1190,9 +1208,10 @@ async function addCollectionManagement(addColumns) {
   // box_share is what that last wrote as a copy's price paid, -1 for a price the
   // owner gave when adding it: a price paid that differs was typed by hand, and
   // is left alone when cards are added. split_method is how the unit was last
-  // shared, NULL for by value.
+  // shared, NULL for by value, and split_total the price it was shared at when that
+  // was not the unit's own.
   await addColumns('collection', { box_share: 'REAL' });
-  await addColumns('sealed_units', { split_method: 'TEXT' });
+  await addColumns('sealed_units', { split_method: 'TEXT', split_total: 'REAL' });
   // Magic's etched foils, priced by Scryfall apart from the traditional foil.
   await addColumns('card_cache', { price_etched: 'REAL' });
   // How the owner values copies: by condition (Near Mint less a share per grade,

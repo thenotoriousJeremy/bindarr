@@ -12,6 +12,7 @@
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
+require('./databaseOwner.js').becomeDatabaseOwner(); // before the database is opened
 const db = require('../src/db');
 const catalog = require('../src/catalog');
 

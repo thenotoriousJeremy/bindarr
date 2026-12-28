@@ -29,6 +29,7 @@ import { createRequire } from 'node:module';
 // assert the wrong one.
 const { MODELS, CATALOGS, LICENSE, assetUrl } = createRequire(import.meta.url)('../src/utils/modelAssets.js');
 const { createHash } = createRequire(import.meta.url)('crypto');
+const { becomeDatabaseOwner } = createRequire(import.meta.url)('./databaseOwner.js');
 
 const mb = (n) => `${(n / 1024 / 1024).toFixed(1)} MB`;
 
@@ -70,6 +71,7 @@ console.log(`cornelius and milo are ${LICENSE.spdx} (${LICENSE.urls.join(', ')})
 console.log('Bindarr is MIT. Running them in your own install is your call to make;');
 console.log('shipping them onward is a licensing decision.');
 
+becomeDatabaseOwner(MODEL_DIR);
 fs.mkdirSync(MODEL_DIR, { recursive: true });
 let fetched = 0;
 for (const item of wanted) {
