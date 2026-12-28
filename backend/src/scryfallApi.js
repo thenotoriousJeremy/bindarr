@@ -1,5 +1,5 @@
 const db = require('./db');
-const { parseCardRow, recordPrice, keepStoredPrices } = require('./utils/priceHelpers');
+const { ageMs, parseCardRow, recordPrice, keepStoredPrices } = require('./utils/priceHelpers');
 const { runSweep, cardsToPriceSql } = require('./utils/priceSweeps');
 const { parseSetList } = require('./utils/setQuery');
 const { rulesTextFields } = require('./utils/mtgRulesText');
@@ -550,7 +550,7 @@ async function runSearch(meta, nameQuery = '', numberQuery = '', setQuery = '', 
     localResults = await queryLocal();
     if (localResults.length > 0) {
       // Refresh stale prices in the background; return the cached rows instantly.
-      const stale = localResults.filter(r => (Date.now() - new Date(r.last_updated).getTime()) > CACHE_AGE_LIMIT_MS);
+      const stale = localResults.filter(r => ageMs(r.last_updated) > CACHE_AGE_LIMIT_MS);
       if (stale.length > 0) {
         // Batched: a page is now up to 250 rows, and one request per stale row
         // was a 250-call burst behind a single search. Not waited for

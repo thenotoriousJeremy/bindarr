@@ -598,7 +598,17 @@ async function flush() {
   await kick();
 }
 
+// What was sent, or never will be, is of no use after a while. The last of each channel
+// stays, since the settings say how that went.
+const LOG_DAYS = 90;
+const purgeLog = () => db.run(
+  `DELETE FROM notification_log WHERE status <> 'pending' AND created_at < DATETIME('now', ?)
+      AND id NOT IN (SELECT MAX(id) FROM notification_log WHERE channel_id IS NOT NULL AND status <> 'pending' GROUP BY channel_id)`,
+  [`-${LOG_DAYS} days`]
+);
+
 module.exports = {
+  purgeLog,
   emit, tell, start, stop, flush, sendTest, send, post, isMove, checkPriceMoves, checkUserPrices, checkUserTargets, notifyAdmins, kick,
   GROUPS, DEFAULT_PREFS, MAX_ATTEMPTS, PRICE_COOLDOWN_MS, ADMIN_DEDUPE_MS,
   _blockedUntil: blockedUntil,

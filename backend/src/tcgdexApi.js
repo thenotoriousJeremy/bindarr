@@ -10,7 +10,7 @@
 // { cards, total } of card_cache-shaped rows, so routes/collection.js can pick a
 // provider and treat the answer identically.
 const db = require('./db');
-const { parseCardRow, recordStoredPrice } = require('./utils/priceHelpers');
+const { ageMs, parseCardRow, recordStoredPrice } = require('./utils/priceHelpers');
 const { runSweep, leftDue, cardsToPriceSql } = require('./utils/priceSweeps');
 const { parseSetList } = require('./utils/setQuery');
 const cardSearchSql = require('./utils/cardSearchSql');
@@ -186,7 +186,7 @@ async function hydrateCard(id) {
   const row = await db.get(`SELECT supertype, last_updated FROM card_cache WHERE id = ?`, [id]);
   if (!row) return null;
   const thin = !row.supertype;
-  const stale = Date.now() - new Date(row.last_updated).getTime() >= CACHE_AGE_LIMIT_MS;
+  const stale = ageMs(row.last_updated) >= CACHE_AGE_LIMIT_MS;
   if (!thin && !stale) return null;
 
   const code = idLanguage(id);
@@ -314,7 +314,7 @@ async function runSearch(nameQuery = '', numberQuery = '', setQuery = '', scope 
     if (localResults.length > 0 && !onlyFallback) {
       // Only TCGdex's own rows can be refreshed from TCGdex.
       const stale = localResults.filter(r => String(r.id).startsWith('tcgdex-')
-        && (Date.now() - new Date(r.last_updated).getTime()) > CACHE_AGE_LIMIT_MS);
+        && ageMs(r.last_updated) > CACHE_AGE_LIMIT_MS);
       if (stale.length > 0) refreshInBackground(code, stale);
       return localResults.map(parseCardRow);
     }
@@ -409,7 +409,7 @@ const idLanguage = (id) => splitId(id).lang;
 
 async function getCardById(id) {
   const cached = await db.get(`SELECT * FROM card_cache WHERE id = ?`, [id]);
-  if (cached && (Date.now() - new Date(cached.last_updated).getTime() < CACHE_AGE_LIMIT_MS)) {
+  if (cached && ageMs(cached.last_updated) < CACHE_AGE_LIMIT_MS) {
     return parseCardRow(cached);
   }
   const code = idLanguage(id);

@@ -51,6 +51,12 @@ release also carries fuller notes on its
 - **A change whose connection dropped was called "not sure it was saved"** while the server
   was still saving it.
 - **Links to shared tags and to the wishlist didn't work when copied in the phone app.**
+- **One damaged card could empty a whole page of cards.** It is shown without the damaged
+  part now, and a shared page that fails says so instead of staying blank.
+- **Prices were refreshed hours too late or too early** on servers not set to UTC.
+- **A scan data build could hang on a download that stopped.** It gives up after two
+  minutes without data.
+- **The record of sent notifications kept growing.** It is cleared after 90 days.
 
 ## [2.2.0] - 2026-12-27
 

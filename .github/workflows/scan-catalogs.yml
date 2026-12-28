@@ -41,6 +41,9 @@ concurrency:
 
 env:
   TAG: scan-catalogs
+  # onnxruntime-node's install script otherwise downloads ~245 MB of CUDA
+  # libraries; the catalogs are built on the CPU.
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
   # Every scanned game in English, and Japanese Pokémon (a set structure of its
   # own, which the English catalog cannot answer for). Other languages fall back
   # to the English catalog by art, as before.

@@ -458,6 +458,12 @@ const scheduler = createScheduler({
       run: () => purgeSentChanges(),
     },
     {
+      // Messages sent, or given up on, long ago (notify.js).
+      name: 'notification-log-purge',
+      every: () => 24 * HOUR,
+      run: () => notify.purgeLog(),
+    },
+    {
       // Friends' posts past their 90 days, unused friend codes (friends/feed.js).
       name: 'friends-purge',
       every: () => 24 * HOUR,

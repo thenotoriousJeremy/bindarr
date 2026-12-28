@@ -41,7 +41,6 @@ export default function Pulled({ unit, several, cards, cost, onScan, onLink, onC
       </header>
       {!cards && <p className="home-note" role="status">{t('common.loading')}</p>}
       {cards && !count && <p className="home-note">{t('cards.empty')}</p>}
-      {count > 0 && cost?.left > 0 && <p className="home-note">{t('sealed.costLeft', { left: priceText(cost.left), total: priceText(cost.total) })}</p>}
       {!all && (
         <ul className="sealed-cards">
           {sorted.slice(0, FIRST).map(card => (
@@ -68,6 +67,7 @@ export default function Pulled({ unit, several, cards, cost, onScan, onLink, onC
           ))}
         </ul>
       )}
+      {count > 0 && cost?.left > 0 && <p className="home-note">{t('sealed.costLeft', { left: priceText(cost.left), total: priceText(cost.total) })}</p>}
       <div className="sealed-links">
         {count > 0 && (
           <button type="button" className="finder-link" aria-expanded={all} onClick={() => setAll(!all)}>
