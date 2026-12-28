@@ -27,6 +27,8 @@ const BACK = 'X-Bindarr-Take-Back';
 const KEY = /^[\w-]{8,64}$/;
 // Longer than anyone's changes should have to wait.
 const KEEP_DAYS = 90;
+// Longer than any change takes.
+const GIVE_UP_MS = Number(process.env.SENT_ONCE_GIVE_UP_MS) || 10 * 60 * 1000;
 
 const running = new Set();
 
@@ -41,7 +43,8 @@ async function sentOnce(req, res, next) {
   const busy = () => res.status(409).json({ error: 'This change is still being saved', code: 'change_running' });
   if (running.has(name)) return busy();
   running.add(name);
-  const over = () => running.delete(name);
+  let givenUp = null;
+  const over = () => { clearTimeout(givenUp); running.delete(name); };
   try {
     const { changes } = await db.run(`INSERT OR IGNORE INTO sent_changes (user_id, change_key) VALUES (?, ?)`, mine);
     if (!changes) {
@@ -77,8 +80,15 @@ async function sentOnce(req, res, next) {
       .then(() => { over(); answer(body); });
     return res;
   };
-  // Closed without an answer: the row stays, and says that nobody knows.
-  res.on('close', over);
+  // The connection dropped, which stops nobody: the change is still being made, and is
+  // answered above once it is. One that never is stays without an answer, and after a
+  // while the row says that nobody knows.
+  res.on('finish', over);
+  res.on('close', () => {
+    if (!running.has(name) || res.writableFinished) return;
+    givenUp = setTimeout(over, GIVE_UP_MS);
+    givenUp.unref?.();
+  });
   return next();
 }
 

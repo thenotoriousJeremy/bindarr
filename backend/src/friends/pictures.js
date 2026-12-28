@@ -32,6 +32,9 @@ function sizeOf(base64) {
     if (bytes[at] !== 0xff) return null;
     if (marker === 0xff) { at++; continue; }   // padding
     if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { height: two(at + 5), width: two(at + 7) };
+    // Marks without a length, or the picture itself before anything said its size: no
+    // camera or app writes that, and a decoder that steps over it reads another size.
+    if (marker < 0xc0 || (marker >= 0xd0 && marker <= 0xda)) return null;
     if (two(at + 2) < 2) return null;
     at += 2 + two(at + 2);
   }

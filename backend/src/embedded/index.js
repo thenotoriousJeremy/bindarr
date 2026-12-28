@@ -122,7 +122,7 @@ require('../utils/backgroundWork').installDevice({
   start: (name, fn) => background(name, () => fn()),
   join: (promise) => {
     const unit = lock.running();
-    return unit && !inTransaction() ? lock.away(unit, () => promise) : promise;
+    return unit && !inTransaction() ? lock.away(unit, () => promise, { shared: true }) : promise;
   },
   away: awayFromTurn,
   stillAway: (fn) => {
@@ -527,7 +527,8 @@ function boot() {
 async function start({ background: withJobs = true, demo: withSamples = false } = {}) {
   if (withSamples) demo = true;
   const session = await boot();
-  if (withJobs) startBackground();
+  // The demo is its samples, whoever looks at it: nothing in it is brought up to date.
+  if (withJobs && !demo) startBackground();
   return session;
 }
 

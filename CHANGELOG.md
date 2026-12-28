@@ -35,6 +35,22 @@ release also carries fuller notes on its
 - **A webhook asking for a very long wait kept the server busy.** Bindarr waits an hour at
   the most, and gives up on a message after being told to wait 12 times.
 - **Maintenance scripts run with `docker exec` could leave files the server can't open.**
+- **Friends could open a binder of a game you don't share**, empty and with its name, by
+  guessing its number. It is refused now.
+- **Turning on Friends without a name used your whole username**, which can be an email
+  address. Only the part before the @ is used now.
+- **`FRIENDS=local` still made one call when you blocked a friend on another server.**
+- **Uploaded pictures are checked more strictly**: photos and pictures only, up to 64
+  megapixels. A profile picture can no longer claim a false size.
+- **Scans sent to the API as a sideways photo** are turned the right way first.
+- **The phone app waited while it downloaded several things at once** in the background.
+- **The demo no longer updates prices and sets in the background.**
+- **Changes made offline**: grades can be edited, and one more copy can be undone from the
+  table. Sending stops cleanly when the phone is full, and asks you to log in again when
+  your session has ended. After you restore a backup, old cards no longer show up offline.
+- **A change whose connection dropped was called "not sure it was saved"** while the server
+  was still saving it.
+- **Links to shared tags and to the wishlist didn't work when copied in the phone app.**
 
 ## [2.2.0] - 2026-12-27
 

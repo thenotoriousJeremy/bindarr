@@ -27,7 +27,7 @@ import { useMultiSelect } from '../../utils/useMultiSelect';
 import { useStableCallback } from '../../utils/useStableCallback';
 import { bulkResultText } from '../../utils/bulkResult';
 import { exportCopies } from '../../utils/exportCopies';
-import { historyUndo, undoFor, trashUndo, undoToast } from '../../utils/undo';
+import { addedUndo, historyUndo, undoFor, trashUndo, undoToast } from '../../utils/undo';
 import { isOffline } from '../../utils/offline';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
@@ -181,7 +181,9 @@ export default function CopyList({
       // A new copy is made from the one that looks like most of the stack.
       const target = item.stack?.dominantId || item.entry_id;
       const { data } = await sendJson(`/api/collection/${target}`, 'PUT', { quantity, stack_entry_ids: idsOf(item) });
-      const undo = trashUndo(data) || historyUndo({ history_batch: data.added_batch });
+      // One made without a connection has no batch: its copies go again.
+      const made = (data.stack_entry_ids || []).filter(id => !idsOf(item).includes(id));
+      const undo = trashUndo(data) || historyUndo({ history_batch: data.added_batch }) || addedUndo(made);
       showToast(t(data.unplaced_copies ? 'stack.addedOneUnsorted' : 'common.saved'), undoToast(undo, { showToast, t, onDone: refresh }));
       refresh();
     } catch (err) {

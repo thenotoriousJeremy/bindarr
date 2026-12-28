@@ -9,6 +9,7 @@ import { copyText } from '../utils/clipboard';
 import { apiErrorText } from '../utils/apiError';
 import { TAG_COLORS } from '../utils/useTags';
 import { loadStoredUser } from '../utils/storedUser';
+import { useShareOrigin } from '../utils/shareOrigin';
 
 // The user's tags: rename, recolour, share and delete. Which copies carry a tag is
 // set from the collection (the card popup, Edit N copies), so this only manages
@@ -60,7 +61,8 @@ export default function TagManager({ tags, onCreate, onChanged, onClose, showToa
     }
   };
 
-  const shareUrl = (tag) => `${window.location.origin}/share/${user.share_token}?list=tag&tag=${tag.id}`;
+  const origin = useShareOrigin(shareOn);
+  const shareUrl = (tag) => `${origin}/share/${user.share_token}?list=tag&tag=${tag.id}`;
   const copy = async (tag) => {
     // Not copied: the link stays on screen to copy by hand.
     if (!await copyText(shareUrl(tag))) return showToast(shareUrl(tag), { error: true });

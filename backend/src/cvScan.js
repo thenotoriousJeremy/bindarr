@@ -17,6 +17,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
+const { MAX_INPUT_PIXELS, FORMATS } = require('./utils/photoLimits');
 const ort = require('onnxruntime-node');
 const { loadNpz } = require('./utils/npz');
 const games = require('./utils/games');
@@ -305,23 +306,36 @@ function toTensor(rgb, size) {
   return new ort.Tensor('float32', imagenetChw(rgb, size, 3), [1, 3, size, size]);
 }
 
+// A photo somebody sent, the way up it was taken: a phone writes the pixels as the sensor
+// lies and says in the file how to turn them. The page turns them itself, so this is for
+// whoever sends a file to the API. No larger than a camera makes them.
+const photo = (imageBuffer) => sharp(imageBuffer, { limitInputPixels: MAX_INPUT_PIXELS }).rotate();
+
+// The picture is one, and not a drawing program (utils/photoLimits).
+async function checkPhoto(imageBuffer) {
+  const { format } = await sharp(imageBuffer, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
+  if (!FORMATS.has(format)) throw new Error(`not a photo: ${format}`);
+}
+
 // Detect the card and return a dewarped EMBED_SIZE square of raw RGB.
 // An already-rectified crop from the browser. Resized rather than trusted to
 // be exact: JPEG round-trips and older clients can hand over something a few
 // pixels off, and milo's input dimensions are not negotiable.
 async function useClientCrop(imageBuffer) {
-  const { data } = await sharp(imageBuffer).resize(EMBED_SIZE, EMBED_SIZE, { fit: 'fill' })
+  await checkPhoto(imageBuffer);
+  const { data } = await photo(imageBuffer).resize(EMBED_SIZE, EMBED_SIZE, { fit: 'fill' })
     .removeAlpha().raw().toBuffer({ resolveWithObject: true });
   return { rgb: data, detected: true, sharpness: 1, clientCrop: true };
 }
 
 async function detectAndDewarp(session, imageBuffer) {
+  await checkPhoto(imageBuffer);
   // One decode, downscaled once (DEWARP_SOURCE_WIDTH, 1200px).
-  const { data: rgb, info } = await sharp(imageBuffer)
+  const { data: rgb, info } = await photo(imageBuffer)
     .resize({ width: DEWARP_SOURCE_WIDTH, withoutEnlargement: true })
     .removeAlpha().raw().toBuffer({ resolveWithObject: true });
 
-  const { data: small } = await sharp(imageBuffer)
+  const { data: small } = await photo(imageBuffer)
     .resize(CORN_SIZE, CORN_SIZE, { fit: 'fill' })
     .removeAlpha().raw().toBuffer({ resolveWithObject: true });
 
@@ -332,7 +346,7 @@ async function detectAndDewarp(session, imageBuffer) {
   // Not a card in view. Matching the raw frame anyway is what the previous
   // detector did on a miss, and it still recovers most of them.
   if (!(sharpness > SHARPNESS_GATE)) {
-    const { data } = await sharp(imageBuffer).resize(EMBED_SIZE, EMBED_SIZE, { fit: 'fill' })
+    const { data } = await photo(imageBuffer).resize(EMBED_SIZE, EMBED_SIZE, { fit: 'fill' })
       .removeAlpha().raw().toBuffer({ resolveWithObject: true });
     return { rgb: data, detected: false, sharpness };
   }
@@ -342,7 +356,7 @@ async function detectAndDewarp(session, imageBuffer) {
   // they do not span a plane: then the raw frame is matched too.
   const { quad: src, M } = dewarpTransform(corners, info.width, info.height, { nullIfSingular: true });
   if (!M) {
-    const { data } = await sharp(imageBuffer).resize(EMBED_SIZE, EMBED_SIZE, { fit: 'fill' })
+    const { data } = await photo(imageBuffer).resize(EMBED_SIZE, EMBED_SIZE, { fit: 'fill' })
       .removeAlpha().raw().toBuffer({ resolveWithObject: true });
     return { rgb: data, detected: false, sharpness };
   }
@@ -654,7 +668,7 @@ async function cardInPicture(imageBuffer) {
   const { corn } = await loadModels();
   const det = await detectAndDewarp(corn, imageBuffer);
   if (!det.detected) return null;
-  const meta = await sharp(imageBuffer).metadata();
+  const { autoOrient: meta } = await sharp(imageBuffer).metadata();
   const width = Math.min(meta.width, DEWARP_SOURCE_WIDTH);
   if (!isCardInside(det.corners, width, meta.height * width / meta.width)) return null;
   return sharp(Buffer.from(det.rgb), { raw: { width: EMBED_SIZE, height: EMBED_SIZE, channels: 3 } }).png().toBuffer();

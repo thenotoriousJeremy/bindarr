@@ -223,7 +223,7 @@ async function block(userId, id) {
   });
   contact.forget(link.id);
   changed(userId);
-  if (link.status === 'friends' && !link.local_user_id && link.address) {
+  if (link.status === 'friends' && !link.local_user_id && link.address && mode() === 'on') {
     const profile = await profileOf(userId);
     backgroundWork.start('friends goodbye', () => post(link.address, envelopes.seal(profile, { ...link, secret: null }, parting(profile, link))))
       .catch(() => {});   // they will hear it when they call

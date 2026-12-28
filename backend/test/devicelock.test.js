@@ -278,6 +278,41 @@ const slowly = (config) => sleep(20).then(() => ({ data: config.url, status: 200
 // A job with two downloads at once lets its own turn go, and only its own. The
 // second download starts in the same breath as the first, when whoever was next has
 // been given the turn but has not started: that turn is not the job's to let go.
+// The first download is back and the second takes its time: the app is not held up.
+async function testTheAppWaitsForNoOtherDownload() {
+  const slow = gate();
+  const provider = require('axios').create({
+    adapter: async (config) => {
+      if (config.url === '/slow') await slow.promise;
+      return { data: config.url, status: 200, statusText: 'OK', headers: {}, config };
+    },
+  });
+  const order = [];
+  const job = embedded.background('a quick and a slow download', () => Promise.all(['/quick', '/slow'].map(async (url) => {
+    order.push((await provider.get(url)).data);
+    await db.run(`INSERT INTO notes (user_id, title) VALUES (1, ?)`, [`got ${url}`]);
+  })));
+  await sleep(50);
+  const during = await within(call('POST', '/api/notes', { title: 'beside the slow one' }), 1000);
+  assert.notStrictEqual(during, 'still waiting', 'a request is answered while the job waits for its other download');
+  slow.open();
+  assert.notStrictEqual(await within(job, 1000), 'still waiting');
+  assert.deepStrictEqual(order, ['/quick', '/slow']);
+  assert.strictEqual(await count(`SELECT COUNT(*) n FROM notes WHERE title LIKE 'got %'`), 2);
+}
+
+// Two halves of one job want the same list: one gets it, the other waits for the first,
+// which is not to wait for the other in turn.
+async function testHalvesOfOneJobShareAList() {
+  const { join } = require('../src/utils/backgroundWork');
+  const provider = require('axios').create({ adapter: slowly });
+  const job = embedded.background('halves', async () => {
+    const list = provider.get('/list').then(async (res) => { await db.run(`INSERT INTO notes (user_id, title) VALUES (1, 'shared list')`); return res.data; });
+    return Promise.all([list, join(list)]);
+  });
+  assert.notStrictEqual(await within(job, 2000), 'still waiting');
+}
+
 async function testASecondDownloadLetsNobodyElsesTurnGo() {
   const provider = require('axios').create({ adapter: slowly });
   const order = [];
@@ -389,6 +424,8 @@ async function main() {
     await testDownloadsLetTheTurnGo();
     await testJoiningSharedWorkDoesNotDeadlock();
     await testASecondDownloadLetsNobodyElsesTurnGo();
+    await testTheAppWaitsForNoOtherDownload();
+    await testHalvesOfOneJobShareAList();
     await testWaitingForAProviderDoesNotDeadlock();
     await testMoreLookUpsThanAreMadeAtOnce();
   } finally {

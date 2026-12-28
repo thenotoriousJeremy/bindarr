@@ -48,4 +48,4 @@ async function meet() {
 // For whoever only sets it off: an account is made, or the server started, all the same.
 const meetQuietly = () => meet().catch(error => console.error('Friends could not be turned on for the members:', error));
 
-module.exports = { membersMeet, meet, meetQuietly };
+module.exports = { nameOf, membersMeet, meet, meetQuietly };

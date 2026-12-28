@@ -53,6 +53,16 @@ async function main() {
   assert.strictEqual((await db.get(`SELECT COUNT(*) AS n FROM friend_trades WHERE state = 'open'`)).n, 1);
   assert.ok((await db.get(`SELECT COUNT(*) AS n FROM friend_inbox WHERE wants IS NOT NULL`)).n >= 1, 'a post has a card on the wishlist');
 
+  // Opened as the app opens it, with the jobs, it still asks nobody for anything.
+  const { defaults } = require('axios');
+  const asked = [];
+  defaults.adapter = async (config) => { asked.push(config.url); throw new Error('no network'); };
+  await embedded.start({ demo: true });
+  await embedded.start();   // back from a server
+  await new Promise(resolve => setTimeout(resolve, 300));
+  assert.deepStrictEqual(asked, []);
+  assert.strictEqual(await Promise.race([embedded.stop().then(() => 'done'), new Promise(resolve => setTimeout(resolve, 1000, 'busy'))]), 'done');
+
   // It is a collection like any other: changes are kept, and another start adds nothing.
   await ok('POST', '/api/notes', { title: 'Mine', body: '' });
   const { fill } = require('../src/embedded/demo');

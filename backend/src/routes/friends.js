@@ -17,7 +17,7 @@ const { mine, visit } = require('../friends/visit');
 const sync = require('../friends/sync');
 const { mode, ownAddress } = require('../friends/address');
 const { cleanName, cleanText } = require('../friends/cards');
-const { membersMeet } = require('../friends/members');
+const { membersMeet, nameOf } = require('../friends/members');
 const follow = require('../friends/follow');
 const { changed, ownLink } = require('../friends/links');
 const { answersAt } = require('../friends/transport');
@@ -139,7 +139,7 @@ router.put('/profile', route(async (req) => {
   const before = await profiles.profileOf(userId);
   const on = !!(before && before.enabled);
   if (body.enabled === true && !on) {
-    const name = changes.name || (before && before.name) || cleanName(req.user.username);
+    const name = changes.name || (before && before.name) || nameOf(req.user.username);
     await profiles.turnOn(userId, name);
   } else if (body.closed === false) {
     await profiles.reopen(userId);

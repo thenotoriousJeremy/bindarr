@@ -319,3 +319,41 @@ test('Undo in another tab while this one is sending is not lost', async () => {
   assert.match(net.calls.at(-1)[1], /\/trash\/T1\/restore$/);
   assert.equal(app.left(), 0);
 });
+
+test('a full device stops the sending, rather than going round it for ever', async () => {
+  const { app, net, ask, store } = setup();
+  net.off = true;
+  await ask('DELETE', '/api/collection/3');
+  await ask('POST', '/api/collection/bulk', { entry_ids: [1], action: 'trade' });
+  net.off = false;
+  // Nothing at all can be written: nothing is sent, and it ends.
+  const { set } = store;
+  store.set = () => { throw new Error('QuotaExceededError'); };
+  assert.equal((await app.flush()).sent, 0);
+  assert.equal(net.calls.length, 0);
+  // Only what takes no more room than before: the changes still go.
+  store.set = (k, v) => { if (v.length > (store.get(k) || '').length) throw new Error('QuotaExceededError'); return set.call(store, k, v); };
+  assert.equal((await app.flush()).sent, 2);
+  assert.equal(app.items().length, 0);
+});
+
+test('a grade can be written down without a connection', async () => {
+  const { app, net, list, ask } = setup();
+  net.off = true;
+  assert.equal((await ask('POST', '/api/collection/edit', { entry_ids: [1], changes: { grader: 'PSA', grade: 9, cert_number: '123' } })).affected, 1);
+  const row = list().find(one => one.entry_id === 1);
+  assert.deepEqual([row.grader, row.grade, row.cert_number], ['PSA', 9, '123']);
+  await ask('POST', '/api/collection/edit', { entry_ids: [1], changes: { grader: 'Raw', grade: null, cert_number: '' } });
+  assert.equal(list().find(one => one.entry_id === 1).cert_number, null);
+  net.off = false;
+  await app.flush();
+  assert.deepEqual(net.calls[0][2].changes, { grader: 'PSA', grade: 9, cert_number: '123' });
+});
+
+test('after a backup is put back, nothing read before it stands in for an answer', async () => {
+  const { app, net } = setup();
+  net.off = true;
+  assert.ok(app.recalled('GET', '/api/collection?list_type=collection'));
+  app.forgetAll();
+  assert.equal(app.recalled('GET', '/api/collection?list_type=collection'), null);
+});

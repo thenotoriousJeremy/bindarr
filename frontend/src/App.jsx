@@ -120,6 +120,10 @@ function ChunkFallback() {
   );
 }
 
+const endIfExpired = (response) => isSessionExpired(response).then(expired => {
+  if (expired) window.dispatchEvent(new Event('bindarr_logout'));
+});
+
 // Global fetch interceptor to append authorization headers and handle 401s
 const originalFetch = window.fetch;
 window.fetch = function (input, options = {}) {
@@ -147,9 +151,7 @@ window.fetch = function (input, options = {}) {
     if (response.status === 401 && !isPublicOrAuthRoute) {
       // Only the auth gate's "this session is gone" signs out -- not every 401
       // (utils/sessionExpiry). Read off a clone, so the caller still gets the body.
-      isSessionExpired(response).then(expired => {
-        if (expired) window.dispatchEvent(new Event('bindarr_logout'));
-      });
+      endIfExpired(response);
     }
     return response;
   };
@@ -195,7 +197,12 @@ startWaiting({
   send: (url, options = {}) => originalFetch(url, {
     ...options,
     headers: { ...options.headers, Authorization: `Bearer ${localStorage.getItem('bindarr_token')}` },
-  }).then(response => { noteApiResponse(response); return response; }),
+  }).then(response => {
+    noteApiResponse(response);
+    // The changes stay for when they log in again, which they have to be asked to.
+    if (response.status === 401) endIfExpired(response);
+    return response;
+  }),
 });
 
 // bindarr://oidc links already acted on. Module-level, not state: getLaunchUrl

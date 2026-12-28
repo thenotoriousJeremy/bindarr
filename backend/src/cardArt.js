@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const db = require('./db');
+const { MAX_INPUT_PIXELS, FORMATS } = require('./utils/photoLimits');
 
 // Art for cards the upstream APIs have no image for. Two layers, checked in this
 // order:
@@ -72,10 +73,11 @@ async function save(cardId, buffer) {
   if (buffer.length > MAX_UPLOAD_BYTES) throw new Error('Image too large');
 
   const sharp = require('sharp');
-  const meta = await sharp(buffer).metadata();
-  if (!meta.width || !meta.height) throw new Error('Not a readable image');
+  const limits = { limitInputPixels: MAX_INPUT_PIXELS };
+  const meta = await sharp(buffer, limits).metadata();
+  if (!meta.width || !meta.height || !FORMATS.has(meta.format)) throw new Error('Not a readable image');
 
-  const png = await sharp(buffer)
+  const png = await sharp(buffer, limits)
     .rotate()
     .resize({ width: MAX_WIDTH, withoutEnlargement: true })
     .png({ compressionLevel: 9 })

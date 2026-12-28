@@ -22,7 +22,8 @@ import { adjustOwned } from './setCompletion.js';
 
 const BULK = new Set(['delete', 'move', 'trade', 'untrade', 'condition', 'printing', 'language', 'add_to_deck']);
 const PLAIN = ['condition', 'printing', 'language', 'purchase_price', 'is_trade', 'favorite', 'signed', 'altered', 'misprint', 'proxy', 'added_at', 'market_value', 'location_id'];
-const EDITS = new Set([...PLAIN, 'notes', 'grading', 'tags_add', 'tags_remove']);
+const GRADING = ['grader', 'grade', 'cert_number'];
+const EDITS = new Set([...PLAIN, ...GRADING, 'notes', 'tags_add', 'tags_remove']);
 const ADD_MAX = 50;
 
 const numbers = (list) => [...new Set((Array.isArray(list) ? list : []).map(Number).filter(Number.isInteger))];
@@ -172,7 +173,11 @@ function edited(row, changes) {
     const old = String(row.notes || '').trimEnd();
     next.notes = changes.notes.mode === 'append' && old ? `${old}\n${changes.notes.text}` : changes.notes.text;
   }
-  if (changes.grading) Object.assign(next, { grader: changes.grading.grader, grade: changes.grading.grade, cert_number: changes.grading.cert });
+  if (changes.grader !== undefined) {
+    // A raw card has neither, as the server keeps it.
+    const graded = changes.grader !== 'Raw';
+    Object.assign(next, { grader: changes.grader, grade: graded ? changes.grade ?? null : null, cert_number: graded ? changes.cert_number || null : null });
+  }
   if (changes.tags_add || changes.tags_remove) {
     next.tag_ids = [...new Set([...(row.tag_ids || []).filter(id => !(changes.tags_remove || []).includes(id)), ...(changes.tags_add || [])])];
   }

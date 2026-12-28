@@ -208,6 +208,18 @@ async function testAContainerOfTwoGames() {
   assert.doesNotMatch(JSON.stringify(await alpha.feed.open(cat.id, id)), /Hidden Monster/);
   await alpha.profile.save(ann.id, { games: null });
   await alpha.composer.remove(ann.id, id);
+
+  // Everything open, but not every game: a container of another game is not there, not
+  // even its name for whoever guesses its number.
+  const secret = await container(ann, 'Monsters');
+  await add(alpha, ann.id, await card(alpha, 'Hidden Monster', { game: 'pokemon' }), { location_id: secret.id, compartment_id: secret.pages[0] });
+  await alpha.profile.save(ann.id, { games: '["mtg"]' });
+  await opens(ann, ['storage']);
+  assert.deepStrictEqual(await look(cat, 'Ann', { view: 'box', box: secret.id }), { refused: true });
+  assert.deepStrictEqual(names(await look(cat, 'Ann', { view: 'box', box: mixed.id })), ['Spell']);
+  await alpha.profile.save(ann.id, { games: null });
+  assert.deepStrictEqual(names(await look(cat, 'Ann', { view: 'box', box: secret.id })), ['Hidden Monster']);
+  await opens(ann, []);
 }
 
 async function testABigContainer() {
