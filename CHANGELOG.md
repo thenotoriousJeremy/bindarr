@@ -6,6 +6,36 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+### Added
+
+- **What a half-scanned box still has to give.** With only some of a box's cards in,
+  its page says how much of the price no card carries yet.
+
+### Changed
+
+- **Another member's list of what is in a product no longer changes your purchases.**
+  Opening one adds what the list said when you saved the purchase. A list you were never
+  shown adds nothing. Your own lists and an admin's work as before.
+
+### Fixed
+
+- **Sorting a full binder lost sight of cards.** Cards that no longer fit go to Unsorted,
+  Bindarr says how many, and Undo brings them back.
+- **A card taken out of a box kept its share of the price.** The share goes back to the
+  cards still in the box. A price you typed yourself stays.
+- **A total you typed for a box was forgotten when more cards were added.** It holds now,
+  until you change the price of the box.
+- **A planned card could be moved to a binder that doesn't allow its game.**
+- **Restoring a backup accepted lists of contents the app itself refuses**, such as a
+  product that contains itself. It also left a deck marked as taken out when none of its
+  copies came back.
+- **The container didn't start with certificates mounted read-only inside the data
+  folder**, or with a broken link in it. The examples now mount them at `/certs`.
+- **A taken HTTPS port stopped the whole server.** It is logged, and plain HTTP goes on.
+- **A webhook asking for a very long wait kept the server busy.** Bindarr waits an hour at
+  the most, and gives up on a message after being told to wait 12 times.
+- **Maintenance scripts run with `docker exec` could leave files the server can't open.**
+
 ## [2.2.0] - 2026-12-27
 
 ### Added

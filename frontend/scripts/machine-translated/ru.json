@@ -3789,5 +3789,10 @@
   "deck.shieldsAside.one": "cfafaeac:c7f03f62",
   "deck.shieldsAside.few": "82dd6108:0268ccc4",
   "deck.shieldsAside.many": "a8012822:0268ccc4",
-  "deck.shieldsAside.other": "82dd6108:0268ccc4"
+  "deck.shieldsAside.other": "82dd6108:0268ccc4",
+  "loc.resortedOut.one": "f2657dc7:73891918",
+  "loc.resortedOut.few": "4e01d89f:e4926028",
+  "loc.resortedOut.many": "2bc3e480:e4926028",
+  "loc.resortedOut.other": "4e01d89f:e4926028",
+  "sealed.costLeft": "d7e08145:44b6421e"
 }

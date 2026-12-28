@@ -10,6 +10,7 @@ const { route, Refusal } = require('../../utils/route');
 const { rebalanceCompartmentByScheme, isBinderType } = require('../../utils/compartmentSort');
 const { resolveCompartmentAndPosition, describePlacement, reconcileIdenticalRows, setTileQuantity, tileMembers, ownedLocation, ownedCompartment, emptyPocket } = require('../../utils/collectionHelpers');
 const { pocketOf, exchangePlans } = require('../../utils/plannedPockets');
+const { giveBackShares } = require('../../utils/sealedCostAllocation');
 const { readUpdate } = require('./updateRequest');
 const { syncDecksFor } = require('../../utils/deckAllocation');
 const {
@@ -21,7 +22,7 @@ const {
 const HISTORY_FIELDS = [
   'condition', 'printing', 'language', 'card_id', 'purchase_price', 'notes', 'is_trade', 'favorite', 'added_at',
   'signed', 'altered', 'misprint', 'proxy', 'grader', 'grade', 'cert_number', 'market_value', 'market_value_source',
-  'market_value_at', 'location_id', 'compartment_id', 'position', 'sealed_unit_id',
+  'market_value_at', 'location_id', 'compartment_id', 'position', 'sealed_unit_id', 'box_share',
 ];
 const PLACEMENT_FIELDS = ['location_id', 'compartment_id', 'position'];
 // Stands for CURRENT_TIMESTAMP among the values to write.
@@ -257,14 +258,25 @@ async function setQuantity(id, userId, quantity, tile) {
 
 // The edit in the copy's history, as one batch an Undo can put back. A quantity
 // change records its own copies (reconcileStack). Null when nothing changed.
-async function recordEdit(userId, row, after) {
+async function recordEdit(userId, row, after, others = []) {
   const changes = diff(row, after, HISTORY_FIELDS);
   const fields = Object.keys(changes);
   if (!fields.length) return null;
   const batchId = newBatchId();
   const event = fields.every(f => PLACEMENT_FIELDS.includes(f)) ? 'moved' : 'edited';
-  await recordEvents(userId, [{ entry_id: row.id, card_id: after.card_id, event, changes }], { batchId });
+  await recordEvents(userId, [{ entry_id: row.id, card_id: after.card_id, event, changes }, ...others], { batchId });
   return batchId;
+}
+
+// A copy taken out of its box: what sharing the box's price again changed for the cards
+// still in it goes in the same history batch.
+async function leaveBox(row, userId) {
+  const inIt = () => db.all(`SELECT id, card_id, purchase_price, box_share FROM collection WHERE sealed_unit_id = ? AND user_id = ?`, [row.sealed_unit_id, userId]);
+  const before = await inIt();
+  await giveBackShares([row.id], [row.sealed_unit_id], userId);
+  const now = new Map((await inIt()).map(copy => [copy.id, copy]));
+  return before.map(copy => ({ entry_id: copy.id, card_id: copy.card_id, event: 'edited', changes: diff(copy, now.get(copy.id), ['purchase_price', 'box_share']) }))
+    .filter(event => Object.keys(event.changes).length);
 }
 
 // The whole edit, inside one transaction: where the copy goes, the checks on what
@@ -283,7 +295,12 @@ async function writeUpdate(id, userId, update, cards) {
     await exchangePlans(userId, { compartment_id: row.compartment_id, pocket: pocketOf(row.position) },
       { compartment_id: move.target.compartment_id, pocket: pocketOf(move.target.position) }, { leaving: [row.id] });
   }
-  const after = await writeColumns(id, userId, row, columnsToWrite(row, update, cards, move));
+  let after = await writeColumns(id, userId, row, columnsToWrite(row, update, cards, move));
+  let others = [];
+  if (row.sealed_unit_id != null && after.sealed_unit_id == null) {
+    others = await leaveBox(row, userId);
+    after = await findEntry(id, userId);
+  }
   for (const [locationId, compartmentId] of compartmentsToResort(row, update, cards, move)) {
     await resort(userId, locationId, compartmentId);
   }
@@ -293,7 +310,7 @@ async function writeUpdate(id, userId, update, cards) {
   // The copy's place once the containers were renumbered: an Undo only moves a
   // copy that is still where the history says this put it.
   const placed = await db.get(`SELECT location_id, compartment_id, position FROM collection WHERE id = ? AND user_id = ?`, [id, userId]);
-  const historyBatch = await recordEdit(userId, row, { ...after, ...placed });
+  const historyBatch = await recordEdit(userId, row, { ...after, ...placed }, others);
 
   return {
     history_batch: historyBatch,

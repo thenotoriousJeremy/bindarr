@@ -198,6 +198,26 @@ async function main() {
   assert.strictEqual(fetched.length, 0);
   console.log('PASS: a recipe new to the server is made with its components; names match regardless of case');
 
+  // --- a recipe the app would not have saved ---------------------------------------------
+  const count = (await recipes()).length;
+  const bad = JSON.parse(JSON.stringify(file));
+  const T = (id, product_name) => ({ id, user_id: 4242, product_id: null, product_name, game: 'mtg' });
+  const P = (id, template_id, product_name, quantity = 1) => ({ id, template_id, component_type: 'product', quantity, product_name, game: 'mtg' });
+  bad.data.sealed_templates.push(T(9301, 'Loop A'), T(9302, 'Loop B'), T(9303, 'Huge'), T(9304, 'Endless'));
+  bad.data.sealed_template_components.push(P(9401, 9301, 'Loop B'), P(9402, 9302, 'Loop A'), P(9403, 9303, 'Booster Pack', 5000));
+  for (let i = 0; i < 101; i++) bad.data.sealed_template_components.push(P(9500 + i, 9304, `Part ${i}`));
+  // And a box that came out of a box that came out of it.
+  bad.data.sealed_purchases.push(
+    { id: 9601, user_id: 4242, product_name: 'Out A', game: 'mtg', quantity: 1, source_unit_id: 9702 },
+    { id: 9602, user_id: 4242, product_name: 'Out B', game: 'mtg', quantity: 1, source_unit_id: 9701 });
+  bad.data.sealed_units.push({ id: 9701, purchase_id: 9601 }, { id: 9702, purchase_id: 9602 });
+  r = await api(dana, 'POST', '/api/backup/restore', { backup: bad });
+  assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+  assert.deepStrictEqual((await recipes()).slice(count).map(t => t.product_name), ['Loop A'], 'the first of a loop is no loop; the rest stay out');
+  assert.deepStrictEqual((await db.all(`SELECT source_unit_id FROM sealed_purchases WHERE user_id = ? AND product_name LIKE 'Out %'`, [dana])).map(p => p.source_unit_id), [null, null]);
+  await db.run(`DELETE FROM sealed_templates WHERE product_name = 'Loop A'`);
+  console.log('PASS: a restored recipe keeps the limits a saved one has');
+
   // --- a backup without recipes ---------------------------------------------------------
   const old = JSON.parse(JSON.stringify(file));
   delete old.data.sealed_templates;

@@ -3335,5 +3335,8 @@
   "deck.securityAside.one": "6a3fb079:a11cc6c0",
   "deck.securityAside.other": "b81c15bc:7160f535",
   "deck.shieldsAside.one": "b73f08fc:c7f03f62",
-  "deck.shieldsAside.other": "17ad48d7:0268ccc4"
+  "deck.shieldsAside.other": "17ad48d7:0268ccc4",
+  "loc.resortedOut.one": "f85b69fa:73891918",
+  "loc.resortedOut.other": "6d089181:e4926028",
+  "sealed.costLeft": "6b02fac7:44b6421e"
 }

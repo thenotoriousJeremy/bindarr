@@ -135,4 +135,41 @@ async function allocateSealedUnitCost(unitId, userId, total, { method, overwrite
   return { linkedRows, cardCount, componentCount };
 }
 
-module.exports = { allocateSealedUnitCost };
+// What a unit's cost is shared out from: the total its owner gave for it, else its price.
+const unitTotal = (unit) => unit.split_total ?? unit.unit_price;
+
+// The copies that no longer belong to a unit give their share of its price back: a price
+// the split wrote goes, one typed by hand stays. The units they came out of then share
+// their price over what is left in them. Call once the copies are unlinked.
+async function giveBackShares(ids, unitIds, userId) {
+  await db.run(
+    `UPDATE collection SET
+        purchase_price = CASE WHEN ABS(purchase_price - box_share) <= 0.0099 THEN NULL ELSE purchase_price END,
+        box_share = CASE WHEN ABS(purchase_price - box_share) <= 0.0099 OR purchase_price IS NULL THEN NULL ELSE -1 END
+      WHERE user_id = ? AND sealed_unit_id IS NULL AND box_share IS NOT NULL AND box_share != -1
+        AND id IN (SELECT value FROM json_each(?))`,
+    [userId, JSON.stringify(ids.map(Number))]
+  );
+  for (const unitId of unitIds) {
+    const unit = await getOwnedUnit(userId, unitId);
+    if (unit && unitTotal(unit) != null) await allocateSealedUnitCost(unitId, userId, unitTotal(unit));
+  }
+}
+
+// What a unit cost and how much of that no card or product out of it carries yet, as when
+// 15 cards of a 360-card box are in. Null when nobody said what it cost.
+async function unitCost(unit, userId) {
+  const total = unitTotal(unit);
+  if (total == null) return null;
+  const { cost: cards } = await db.get(
+    `SELECT COALESCE(SUM(quantity * purchase_price), 0) AS cost FROM collection WHERE sealed_unit_id = ? AND user_id = ?`, [unit.id, userId]
+  );
+  const { cost: inside } = await db.get(
+    `SELECT COALESCE(SUM(p.unit_price), 0) AS cost FROM sealed_purchases p JOIN sealed_units u ON u.purchase_id = p.id
+      WHERE p.source_unit_id = ? AND p.user_id = ?`, [unit.id, userId]
+  );
+  const gone = await goneCopies(unit.id, userId);
+  return { total, left: Math.max(0, Math.round((total - cards - inside - gone.cost) * 100) / 100) };
+}
+
+module.exports = { allocateSealedUnitCost, giveBackShares, unitCost, unitTotal };

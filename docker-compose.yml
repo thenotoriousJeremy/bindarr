@@ -19,7 +19,7 @@ services:
       # - PROMETHEUS_METRICS_ENABLED=false # Prometheus /metrics on its own port (not published above; add "9100:9100" to scrape from outside)
       # - PROMETHEUS_PORT=9100             # Port of that listener
       # - PROMETHEUS_METRICS_TOKEN=        # Require "Authorization: Bearer <token>" on /metrics
-      # - SSL_CERT_PATH=                   # Your own certificate, e.g. /app/database/certs/fullchain.pem. Omit for an auto-generated self-signed one
+      # - SSL_CERT_PATH=                   # Your own certificate, e.g. /certs/fullchain.pem (mount it: ./certs:/certs:ro). Omit for an auto-generated self-signed one
       # - SSL_KEY_PATH=                    # Its private key
       # - POKEMONTCGAPI_KEY=               # Optional provider; also select it in Admin -> Instance Settings
       # - POKEMON_TCG_API_KEY=             # Only if you already hold one. Raises the rate limit for the deprecated pokemontcg.io provider (registrations closed; keys stop working 2027-03-01). TCGdex, the default, needs no key

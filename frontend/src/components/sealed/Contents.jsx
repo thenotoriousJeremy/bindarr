@@ -8,8 +8,10 @@ import SealedCatalogPicker from '../SealedCatalogPicker';
 // What is in one of a product: cards that are always there (a promo, an oversized card;
 // not a whole deck, since the number multiplies one card) and products inside it (a deck
 // or a pack is its own sealed product, opened later). One list per product, shared by
-// everybody on the server.
-export default function Contents({ productId, productName, game, showToast, onSaved }) {
+// everybody on the server. `seen` is what the buyer was shown of another member's list
+// when they saved the purchase: opening one adds that, so that is what is shown.
+// `onShown` is told which version of the list is on screen, for the purchase being saved.
+export default function Contents({ productId, productName, game, seen = null, showToast, onSaved, onShown }) {
   const { t } = useT();
   const [components, setComponents] = useState([]);
   const [expectedCards, setExpectedCards] = useState('');
@@ -29,7 +31,12 @@ export default function Contents({ productId, productName, game, showToast, onSa
   // so a repeated component (e.g. the same booster pack) starts pre-filled.
   const [knownCounts, setKnownCounts] = useState({ byId: {}, byName: {} });
 
+  const onShownRef = useRef(onShown);
+  onShownRef.current = onShown;
+  const seenRef = useRef(seen);
+  seenRef.current = seen;
   useEffect(() => {
+    onShownRef.current?.(null);
     if (!productName) { setLoading(false); return; }
     setLoading(true);
     setExistingId(null);
@@ -50,7 +57,8 @@ export default function Contents({ productId, productName, game, showToast, onSa
           setExistingId(d.template.id);
           setExpectedCards(d.template.expected_cards ?? '');
           setExpectedCardsEdited(false);
-          setComponents(d.template.components.map(c => ({
+          onShownRef.current?.(d.template.version || null);
+          setComponents((seenRef.current || d.template.components).map(c => ({
             ...c,
             label: c.component_type === 'card' ? (c.card_id || '') : c.product_name,
           })));

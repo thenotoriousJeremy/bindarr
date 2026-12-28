@@ -23,6 +23,8 @@ const DOTENV = { override: false, quiet: true };
 require('dotenv').config(DOTENV);
 require('dotenv').config({ ...DOTENV, path: path.join(__dirname, '..', '.env') });
 
+const { becomeDatabaseOwner } = require('./databaseOwner');
+
 const MIN_LENGTH = 8; // the app's own minimum (routes/auth.js, routes/admin.js)
 
 // 20 characters from a URL-safe alphabet: 120 bits, nothing to escape in a shell.
@@ -59,20 +61,6 @@ async function resetPassword(username, { password } = {}) {
     apiKeyRemoved = (await db.run(`UPDATE users SET api_key = NULL WHERE id = ? AND api_key IS NOT NULL`, [user.id])).changes > 0;
   });
   return { username: user.username, password: next, generated, signedOut, apiKeyRemoved };
-}
-
-// docker exec runs as root unless told otherwise, while the server runs as the
-// unprivileged `node` user (entrypoint.sh drops to it with gosu). A root process
-// writing the database can leave root-owned -wal/-shm files beside it, which the
-// server then cannot open. So a root run becomes whoever owns the database's
-// directory -- `node`, in the image -- before anything is opened.
-function becomeDatabaseOwner(dir) {
-  if (typeof process.getuid !== 'function' || process.getuid() !== 0) return;
-  const owner = fs.statSync(dir);
-  if (owner.uid === 0) return;
-  process.setgroups([owner.gid]);
-  process.setgid(owner.gid);
-  process.setuid(owner.uid);
 }
 
 async function main() {

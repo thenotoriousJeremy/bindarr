@@ -24,6 +24,7 @@
 // Run: node scripts/measure-scan-floor.js [game] [language] [sampleSize]
 const sharp = require('sharp');
 const ort = require('onnxruntime-node');
+require('./databaseOwner').becomeDatabaseOwner(); // before the database is opened
 const db = require('../src/db');
 const cvScan = require('../src/cvScan');
 

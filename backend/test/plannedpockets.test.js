@@ -186,6 +186,18 @@ async function testMoves() {
   await plan(b, 0, 2, 'c1');
   assert.strictEqual((await move('c1', 1, 1)).body.code, 'pocket_planned');
   await clear();
+
+  // Between binders, a card goes only where its game is allowed, both ways.
+  const near = await binder('Near');
+  const far = await binder('Far');
+  const { game } = await db.get(`SELECT game FROM card_cache WHERE id = 'c1'`);
+  await plan(near, 0, 1, 'c1');
+  await db.run(`UPDATE locations SET game = 'lorcana' WHERE id = ?`, [far.id]);
+  const across = async () => call('POST', `/api/planned-pockets/${await planId('c1')}/move`, { body: { compartment_id: far.pages[0], pocket: 1 } });
+  assert.strictEqual((await across()).body.code, 'plan_not_allowed');
+  await db.run(`UPDATE locations SET game = ? WHERE id = ?`, [game, far.id]);
+  assert.strictEqual((await across()).status, 200);
+  await clear();
 }
 
 async function testTrashAndBackup() {

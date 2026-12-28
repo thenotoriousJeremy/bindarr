@@ -29,9 +29,20 @@ mkdir -p /app/database
 #
 # find touches only what is actually wrong, so a correct volume costs one stat
 # walk and no writes at all.
+#
+# What cannot be changed does not stop the server: certificates mounted read-only into
+# the volume work as long as node can read them. A link is followed once, for a
+# directory kept on another disk, and then taken over itself (-h), so a link to
+# something that is gone is no error either.
 if [ -n "$(find /app/database ! -user node -print -quit)" ]; then
   echo "entrypoint: taking ownership of /app/database for node user..."
-  find /app/database ! -user node -exec chown node:node {} +
+  find /app/database -type l ! -user node -exec chown node:node {} + 2>/dev/null || true
+  find /app/database ! -user node -exec chown -h node:node {} + 2>/dev/null || true
+  left="$(find /app/database ! -user node -print | head -n 5)"
+  if [ -n "$left" ]; then
+    echo "entrypoint: could not take these over (mounted read-only?). They only need to be readable by node:"
+    echo "$left"
+  fi
 fi
 
 # exec, and gosu execs in turn, so node replaces this shell as PID 1 and is the

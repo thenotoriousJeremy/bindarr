@@ -81,3 +81,13 @@ export function dayText(value, locale, now = new Date()) {
 
 // Your own unit (bought or claimed by you), which can be sold or offered in a trade.
 export const isMine = (unit, purchase) => (unit.claimed_by_user_id == null ? !!purchase.is_owner : !!unit.claimed_by_me);
+
+// What the buyer was shown of another member's list of contents when they saved the
+// purchase, which is what opening one adds. Null when the list is their own or an admin's.
+export function seenParts(purchase) {
+  if (!purchase?.recipe_seen) return null;
+  try {
+    const parts = JSON.parse(purchase.recipe_seen);
+    return Array.isArray(parts) ? parts : null;
+  } catch { return null; }
+}

@@ -107,6 +107,18 @@ router.post('/planned-pockets/:id/move', route("Couldn't place the card", async 
     const to = await pageFor(compartmentId, pocket, req.user.id);
     const there = await handPocket(req.user.id, { compartment_id: to.id, pocket });
     const coming = there.cards.map(c => c.id);
+    // Between binders, each side takes only its own game, as when planning a card.
+    const fits = async (page, cardIds) => {
+      for (const cardId of cardIds) {
+        const card = await db.get(`SELECT * FROM card_cache WHERE id = ?`, [cardId]);
+        if (card && !locationAcceptsCard({ game: page.game }, card)) return false;
+      }
+      return true;
+    };
+    const back = [...there.cards.map(c => c.card_id), ...(there.plan ? [there.plan.card_id] : [])];
+    if (from.location_id !== to.location_id && !(await fits(to, [plan.card_id]) && await fits(from, back))) {
+      throw new Refusal(400, "That binder doesn't allow this card", 'plan_not_allowed');
+    }
     const moved = await exchangePlans(req.user.id,
       { compartment_id: from.id, pocket: plan.pocket }, { compartment_id: to.id, pocket }, { coming });
     if (!moved) throw new Refusal(409, 'That pocket already has a planned card', 'pocket_planned');

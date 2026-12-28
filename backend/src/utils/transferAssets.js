@@ -475,7 +475,7 @@ function sameAsset(itemType, offered, current) {
 async function moveSealedUnit(unitId, fromPurchaseId, toPurchaseId) {
   const moved = await db.run(
     `UPDATE sealed_units
-        SET purchase_id = ?, claimed_by_user_id = NULL, is_trade = 0, components_applied_at = NULL
+        SET purchase_id = ?, claimed_by_user_id = NULL, is_trade = 0, components_applied_at = NULL, split_total = NULL
       WHERE id = ? AND purchase_id = ? AND opened_at IS NULL`,
     [toPurchaseId, unitId, fromPurchaseId]
   );

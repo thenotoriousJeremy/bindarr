@@ -868,6 +868,13 @@ router.post('/locations/:id/resort', route("Couldn't sort the cards", async (req
     const was = new Map(before.map(c => [c.id, { compartment_id: c.compartment_id, position: c.position }]));
 
     await db.run(`UPDATE collection SET compartment_id = NULL, position = 0 WHERE location_id = ? AND user_id = ?`, [id, req.user.id]);
+    // A card with no place here any more (the container is full, or its rules changed)
+    // goes to Unsorted. Left in the container without a page, no view showed it.
+    const out = placed.filter(p => !p.recommended).map(p => p.entry.entry_id);
+    await db.run(
+      `UPDATE collection SET location_id = NULL WHERE user_id = ? AND id IN (SELECT value FROM json_each(?))`,
+      [req.user.id, JSON.stringify(out)]
+    );
     await writePlacements(db, placed.filter(p => p.recommended).map(p => ({
       id: p.entry.entry_id,
       location_id: p.recommended.location_id || Number(id),
@@ -907,16 +914,16 @@ router.post('/locations/:id/resort/undo', route("Couldn't undo the sorting", asy
       if (!now || now.compartment_id !== copy.compartment_id || (now.compartment_id !== null && now.position !== copy.position)) throw changed();
       byId.delete(copy.id);
     }
-    // The rest went on to another container, which has its own order.
+    // The rest went on to another container, which has its own order, or to Unsorted.
     const over = await db.all(
-      `SELECT id, compartment_id FROM collection WHERE user_id = ? AND id IN (SELECT value FROM json_each(?))`,
+      `SELECT id, location_id, compartment_id FROM collection WHERE user_id = ? AND id IN (SELECT value FROM json_each(?))`,
       [req.user.id, JSON.stringify([...byId.keys()])]
     );
-    if (over.some(copy => copy.compartment_id === null || copy.compartment_id !== byId.get(copy.id).now.compartment_id)) throw changed();
+    if (over.some(copy => copy.compartment_id !== byId.get(copy.id).now.compartment_id || (copy.compartment_id === null && copy.location_id !== null))) throw changed();
     const still = new Set([...here, ...over].map(copy => copy.id));
     const before = await placesOf(req.user.id, [...still]);
     await writePlacements(db, copies.filter(c => still.has(c.id)).map(c => ({ id: c.id, location_id: loc.id, ...c.was })), req.user.id);
-    await rebalanceCompartments(db, [...new Set(over.map(copy => copy.compartment_id))]);
+    await rebalanceCompartments(db, [...new Set(over.map(copy => copy.compartment_id).filter(comp => comp !== null))]);
     await recordMoved(req.user.id, before, leftItsPlace);
     return still.size;
   });

@@ -34,6 +34,7 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, onDirty
   const [notes, setNotes] = useState(initial?.notes || '');
   const [availableToAll, setAvailableToAll] = useState(Boolean(initial?.available_to_all));
   const [contentsNote, setContentsNote] = useState(initial?.contents_note || '');
+  const [recipeSeen, setRecipeSeen] = useState(null);
   const [busy, setBusy] = useState(false);
   const { currency, show } = useFx();
   const fields = JSON.stringify([product?.name, store, purchaseDate, quantity, unitPrice, marketValue, notes, availableToAll, contentsNote]);
@@ -70,6 +71,7 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, onDirty
           market_value: marketValue === '' ? null : parseFloat(marketValue),
           contents_note: contentsNote,
           available_to_all: availableToAll,
+          recipe_seen: recipeSeen,
         };
       if (editing && !marketValueChanged) delete body.market_value;
       const { data } = editing
@@ -99,7 +101,7 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, onDirty
         <p className="home-note"><strong>{product.name}</strong></p>
       )}
       {/* One already bought has its list of contents on its own page. */}
-      {!editing && product?.name && <Contents productId={product.product_id} productName={product.name} game={game} showToast={showToast} />}
+      {!editing && product?.name && <Contents productId={product.product_id} productName={product.name} game={game} showToast={showToast} onShown={setRecipeSeen} />}
       <div className="sealed-fields">
         <div className="form-group">
           <label>{t('sealed.store')}</label>

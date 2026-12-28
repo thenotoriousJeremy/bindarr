@@ -173,6 +173,14 @@ async function undoBatch(userId, batchId) {
         await db.run(`UPDATE sealed_purchases SET unit_price = ? WHERE id = ? AND user_id = ?`, [was, id, userId]);
         back.sealed_prices = { ...back.sealed_prices, [id]: [now, was] };
       }
+      // How the unit's price was shared, and the total given for it.
+      for (const [id, [was, now]] of Object.entries(changes.sealed_splits || {})) {
+        const unit = await getOwnedUnit(userId, id);
+        if (!unit) continue;
+        if (!sameValue(unit.split_total, now.split_total) || unit.split_method !== now.split_method) { conflict = true; continue; }
+        await db.run(`UPDATE sealed_units SET split_method = ?, split_total = ? WHERE id = ?`, [was.split_method, was.split_total, id]);
+        back.sealed_splits = { ...back.sealed_splits, [id]: [now, was] };
+      }
       // Tags: take off the ones the batch put on, put back the ones it took off.
       if (changes.tags && Array.isArray(changes.tags)) {
         const [was, now] = changes.tags.map(list => (Array.isArray(list) ? list.map(Number) : []));
