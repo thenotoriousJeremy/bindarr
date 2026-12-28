@@ -331,7 +331,10 @@ async function sealedUnits() {
     { message: '2 linked, $10.00 split across 2', affected: 0 });
   assert.deepStrictEqual(await column([e, f, bobs], 'purchase_price'), [5, 5, null]);
   assert.deepStrictEqual((await newEvents()).map(ev => [ev.entry_id, ev.changes]),
-    [[e, { purchase_price: [3, 5], box_share: [3, 5] }], [f, { purchase_price: [3, 5], box_share: [3, 5] }]]);
+    [[e, {
+      purchase_price: [3, 5], box_share: [3, 5],
+      sealed_splits: { [unit]: [{ split_method: 'equal', split_total: 6 }, { split_method: 'equal', split_total: 10 }] },
+    }], [f, { purchase_price: [3, 5], box_share: [3, 5] }]]);
 }
 
 // Undoing a link puts back every price it replaced: the copies linked, the ones

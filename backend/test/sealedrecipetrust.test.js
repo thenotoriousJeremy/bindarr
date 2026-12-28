@@ -6,7 +6,8 @@
 //     A's box added to A's collection);
 //   - opening a unit applies the recipe its purchase was saved with, or else only
 //     one its buyer or an admin created. Another member's recipe is still there to
-//     see, and a purchase saved with it (the form shows it) applies it.
+//     see, and a purchase saved while its buyer was shown it (recipe_seen) applies it
+//     as it was then.
 //
 // Also here: Riftbound sealed product can be recorded; a failed bulk-sharing update
 // answers without the database's own words; listing units reads each recipe once
@@ -61,8 +62,8 @@ const api = async (as, method, url, body) => {
   return { status: res.status, body: await res.json().catch(() => null) };
 };
 
-const buy = async (as, product_name) => {
-  const res = await api(as, 'POST', '/sealed/purchases', { product_name, game: 'pokemon', unit_price: 10 });
+const buy = async (as, product_name, more = {}) => {
+  const res = await api(as, 'POST', '/sealed/purchases', { product_name, game: 'pokemon', unit_price: 10, ...more });
   assert.strictEqual(res.status, 201, JSON.stringify(res.body));
   const unit = await db.get(`SELECT id FROM sealed_units WHERE purchase_id = ?`, [res.body.purchase.id]);
   return { purchase: res.body.purchase.id, unit: unit.id };
@@ -96,7 +97,10 @@ async function recipeTrust() {
   // The recipe is still shared: A sees it, and a purchase saved with it applies it.
   const match = await api(users.a, 'GET', '/sealed/templates/match?product_name=Mystery%20Box&game=pokemon');
   assert.strictEqual(match.body.template.id, recipe, 'A can still read the shared recipe');
-  const later = await buy(users.a, 'Mystery Box');
+  const unseen = await buy(users.a, 'Mystery Box');
+  await openUnit(users.a, unseen.unit);
+  assert.strictEqual(await pulled(users.a, unseen.unit), 0, 'one saved without being shown the recipe does not apply it');
+  const later = await buy(users.a, 'Mystery Box', { recipe_seen: match.body.template.version });
   assert.strictEqual(await recipeOf(later.purchase), recipe, 'a purchase saved while the recipe exists is saved with it');
   await openUnit(users.a, later.unit);
   assert.strictEqual(await pulled(users.a, later.unit), 2, 'and opening it applies it');
