@@ -111,7 +111,9 @@ pages.set('/', fill(home, { ...parts, compose: quickStart('yaml'), start: quickS
 pages.set('/404.html', fill(await text(path.join(HERE, '404.html')), parts));
 
 // Every link and picture on every page has to lead somewhere.
-const FILES = ['style.css', 'home.css', 'site.js', 'images'];
+// riot.txt holds the code by which Riot checks that this website belongs to the people who
+// applied for its Riftbound API. Nothing else may be in it.
+const FILES = ['style.css', 'home.css', 'site.js', 'images', 'riot.txt'];
 const COPIES = [
   ['frontend/public/logo.svg', 'logo.svg'],
   ['frontend/public/icons/apple-touch-icon.png', 'apple-touch-icon.png'],
