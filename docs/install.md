@@ -86,7 +86,7 @@ Data lives in `app/backend/database/` and the scan models in `app/backend/data/m
 
 ## Mobile apps
 
-On Android, [join the test on Google Play](https://play.google.com/apps/testing/com.bindarr.app) and install the app from there, or use the APK attached to each [release](https://github.com/thenotoriousJeremy/bindarr/releases/latest) (allow installing from unknown sources). The APK is for phones and tablets with ARM processors, so it does not install on an emulator or an Intel/AMD Chromebook. On an iPhone or iPad, install Apple's TestFlight app, then [join the test](https://testflight.apple.com/join/Jeb9vU7Q).
+On Android, use the APK attached to each [release](https://github.com/thenotoriousJeremy/bindarr/releases/latest) (allow installing from unknown sources). To install from Google Play, email [testers@bindarr.dev](mailto:testers@bindarr.dev?subject=Android%20tester) with the address of your Google account. When you get a reply, [join the test](https://play.google.com/apps/testing/com.bindarr.app) with that account. The APK is for phones and tablets with ARM processors, so it does not install on an emulator or an Intel/AMD Chromebook. On an iPhone or iPad, install Apple's TestFlight app, then [join the test](https://testflight.apple.com/join/Jeb9vU7Q).
 
 At sign-in, choose:
 
