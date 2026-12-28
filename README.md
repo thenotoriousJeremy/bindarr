@@ -76,8 +76,16 @@ Other ways to run it (prebuilt server binary, mobile apps, building from source)
 
 ## Mobile apps
 
-- **Android**: [join the test on Google Play](https://play.google.com/apps/testing/com.bindarr.app), or install the APK from the [latest release](https://github.com/thenotoriousJeremy/bindarr/releases/latest).
+- **Android**: install the APK from the [latest release](https://github.com/thenotoriousJeremy/bindarr/releases/latest), or become a tester on Google Play.
 - **iOS**: [join the test on TestFlight](https://testflight.apple.com/join/Jeb9vU7Q).
+
+### Android testers wanted
+
+Google Play needs 12 people to test Bindarr for 14 days before it can be released there. To join:
+
+1. Email [testers@bindarr.dev](mailto:testers@bindarr.dev?subject=Android%20tester) with the address of the Google account you use on your phone.
+2. When you get a reply, [join the test](https://play.google.com/apps/testing/com.bindarr.app) with that account and install the app from Google Play.
+3. Stay in the test for at least 14 days.
 
 [More about the apps](docs/install.md#mobile-apps).
 
