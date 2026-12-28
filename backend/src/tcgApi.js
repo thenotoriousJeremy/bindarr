@@ -1,5 +1,5 @@
 const db = require('./db');
-const { parseCardRow, recordStoredPrice } = require('./utils/priceHelpers');
+const { ageMs, parseCardRow, recordStoredPrice } = require('./utils/priceHelpers');
 const { runSweep, leftDue, cardsToPriceSql, priceOneByOne } = require('./utils/priceSweeps');
 const { parseSetList } = require('./utils/setQuery');
 const cardSearchSql = require('./utils/cardSearchSql');
@@ -344,7 +344,7 @@ async function runSearch(meta, nameQuery = '', numberQuery = '', setQuery = '', 
     // If we found local results and they are not empty, return them instantly.
     // Stale prices (older than 3 days) are updated asynchronously in the background.
     if (localResults.length > 0) {
-      const staleCards = localResults.filter(r => (new Date() - new Date(r.last_updated) > CACHE_AGE_LIMIT_MS));
+      const staleCards = localResults.filter(r => ageMs(r.last_updated) > CACHE_AGE_LIMIT_MS);
       const hasKey = !closed() && (apiKey || process.env.POKEMON_TCG_API_KEY);
       if (staleCards.length > 0 && hasKey) {
         // Not waited for (utils/backgroundWork: on a phone, a background job of its
@@ -543,7 +543,7 @@ async function getCardById(id, apiKey = '') {
 
   // If cached and fresh, return it — no request, no rate limit spent. Once
   // pokemontcg.io has closed the cached row is all there is, however old.
-  if (closed() || (cached && (new Date() - new Date(cached.last_updated) < CACHE_AGE_LIMIT_MS))) {
+  if (closed() || (cached && ageMs(cached.last_updated) < CACHE_AGE_LIMIT_MS)) {
     if (!cached) return null;
     return parseCardRow(cached);
   }

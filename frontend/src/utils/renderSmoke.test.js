@@ -5,6 +5,7 @@
 // react-dom/server renders the first paint. Effects never run there, so no
 // request is made: each view draws its loading state, which is enough to catch
 // a broken import, a bad prop or a throw in render.
+import { readFileSync } from 'node:fs';
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { installBrowserGlobals, startRenderer } from './renderHarness.js';
@@ -228,7 +229,18 @@ const VIEWS = {
   SharedCollection: { shareToken: 'abc' },
   SharedContainer: { shareToken: 'abc', containerId: '1' },
   'friends/Friends': { active: true, user: USER, showToast: noop },
+  'add/PacksPage': { active: true, onChanged: noop, showToast: noop },
+  'transfers/TradesPage': { active: true, user: USER, statsTrigger: 0, showToast: noop, onUpdate: noop, onUpdateUser: noop },
+  'help/Help': { page: 'help', onPage: noop, onClose: noop },
+  NewCustomCard: { name: 'Blot', onClose: noop, onChanged: noop, showToast: noop },
 };
+
+test('every view App lazy-loads is rendered here', () => {
+  const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8');
+  const lazy = [...app.matchAll(/lazyWithReload\(\(\) => import\('\.\/components\/([^']+)'\)\)/g)].map(m => m[1]);
+  assert.ok(lazy.length > 20);
+  assert.deepEqual(lazy.filter(name => !VIEWS[name]), []);
+});
 
 for (const [name, props] of Object.entries(VIEWS)) {
   test(`${name} renders its first paint`, async () => {

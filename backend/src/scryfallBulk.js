@@ -17,6 +17,7 @@ const BULK_INDEX = 'https://api.scryfall.com/bulk-data';
 // The index goes through Scryfall's shared queue (scryGetRetried); the file comes
 // from its CDN, outside the API's rate limit, with the same User-Agent.
 const USER_AGENT = require('./utils/providerClient').USER_AGENT;
+const IDLE_MS = 2 * 60 * 1000;
 
 // Find a bulk file's download URL. `type`: 'default_cards' (every print, in
 // English or its only printed language) or 'all_cards' (every language).
@@ -37,13 +38,34 @@ async function bulkUrl(type) {
 // time, without holding the file in memory. `onCard` may be async (it is awaited,
 // which back-pressures the download) and may return false to stop early.
 // Resolves to { cards, url }.
-async function streamCards(type, onCard, { signal } = {}) {
+//
+// The file takes minutes, so there is no limit on the whole of it: only on how long the
+// next piece may take (`idleMs`). Time the consumer takes over a card does not count.
+async function streamCards(type, onCard, { signal, idleMs = IDLE_MS } = {}) {
   const { url } = await bulkUrl(type);
-  const res = await fetch(url, {
+  const stalled = new AbortController();
+  const inTime = async (wait) => {
+    const timer = setTimeout(() => stalled.abort(new Error(`Scryfall sent nothing for ${Math.round(idleMs / 1000)}s`)), idleMs);
+    try { return await wait(); } finally { clearTimeout(timer); }
+  };
+  const res = await inTime(() => fetch(url, {
     headers: { 'User-Agent': USER_AGENT, Accept: 'application/gzip, application/json' },
-    signal,
-  });
+    signal: signal ? AbortSignal.any([signal, stalled.signal]) : stalled.signal,
+  }));
   if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} fetching ${url}`);
+
+  const body = async function* pieces() {
+    const from = res.body[Symbol.asyncIterator]();
+    try {
+      for (;;) {
+        const { done, value } = await inTime(() => from.next());
+        if (done) return;
+        yield value;
+      }
+    } finally {
+      await from.return?.();
+    }
+  };
 
   const gzipped = /\.gz$/i.test(new URL(url).pathname);
   const zlib = gzipped ? require('zlib') : null;
@@ -57,7 +79,7 @@ async function streamCards(type, onCard, { signal } = {}) {
   // SQLite writes behind onCard) never lets the download balloon in memory.
   const feed = gzipped ? (async () => {
     try {
-      for await (const chunk of res.body) {
+      for await (const chunk of body()) {
         if (stopped) break;
         // 'close' too: a consumer that stops early destroys gunzip, and a drain that
         // never comes would leave this loop (and the caller's finally) hanging.
@@ -90,7 +112,7 @@ async function streamCards(type, onCard, { signal } = {}) {
   };
 
   try {
-    const source = gzipped ? gunzip : res.body;
+    const source = gzipped ? gunzip : body();
     for await (const chunk of source) {
       await consume(decoder.decode(chunk, { stream: true }));
       if (stopped) break;

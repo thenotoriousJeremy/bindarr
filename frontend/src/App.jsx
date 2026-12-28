@@ -813,11 +813,13 @@ function App() {
   // narrows it to one binder or box, drawn as that container rather than a list.
   if (shareToken) {
     return (
-      <Suspense fallback={<ChunkFallback />}>
-        {sharedContainerId
-          ? <SharedContainer shareToken={shareToken} containerId={sharedContainerId} />
-          : <SharedCollection shareToken={shareToken} />}
-      </Suspense>
+      <ErrorBoundary active t={t}>
+        <Suspense fallback={<ChunkFallback />}>
+          {sharedContainerId
+            ? <SharedContainer shareToken={shareToken} containerId={sharedContainerId} />
+            : <SharedCollection shareToken={shareToken} />}
+        </Suspense>
+      </ErrorBoundary>
     );
   }
 

@@ -1,4 +1,4 @@
-const rateLimit = require('express-rate-limit');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const db = require('../db');
 const { hashSessionToken } = require('../utils/authHelpers');
 
@@ -135,7 +135,7 @@ function trustProxySetting(raw) {
 // these are mounted on take one) falls back to its address.
 function perUserKey(req) {
   if (req.user && req.user.id != null) return `user:${req.user.id}`;
-  return rateLimit.ipKeyGenerator(req.ip || '');
+  return ipKeyGenerator(req.ip || '');
 }
 
 // Throttle auth endpoints to slow down credential-stuffing/brute-force attempts.

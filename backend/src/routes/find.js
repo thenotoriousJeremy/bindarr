@@ -15,7 +15,7 @@
 'use strict';
 
 const express = require('express');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const finder = require('../finder/answer');
 const games = require('../utils/games');
 const languages = require('../utils/languages');

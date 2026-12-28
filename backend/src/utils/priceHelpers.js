@@ -10,6 +10,12 @@ function parseSqliteUtc(str) {
   return /Z$|[+-]\d\d:\d\d$/.test(str) ? new Date(str) : new Date(str.replace(' ', 'T') + 'Z');
 }
 
+// How long ago that was, in ms; for ever, where it is not known.
+function ageMs(ts) {
+  const at = parseSqliteUtc(ts);
+  return Number.isNaN(at.getTime()) ? Infinity : Date.now() - at.getTime();
+}
+
 function resolveCardPrice(card) {
   if (!card) return 0;
   // A value set on the copy wins over every provider price. It is either what the
@@ -70,6 +76,15 @@ function copyValueSql(valuation = valuationOf(null)) {
       ELSE ROUND(COALESCE(${COPY_PRICE_SQL}, 0) * ${factor}, 2) END)`;
 }
 
+// A list kept as JSON, or [] for none, for text that is not JSON and for JSON that is no
+// list: one such row would otherwise take a whole page of cards down with it.
+function listIn(text) {
+  try {
+    const list = JSON.parse(text || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch { return []; }
+}
+
 // Hydrate a raw card_cache row: its array columns are stored as JSON strings,
 // so parse them back to arrays. Missing columns (e.g. color_identity on a
 // Pokémon row) become []. Returns a shallow copy; the raw row is untouched.
@@ -77,11 +92,11 @@ function parseCardRow(row) {
   if (!row) return row;
   const parsed = {
     ...row,
-    subtypes: JSON.parse(row.subtypes || '[]'),
-    types: JSON.parse(row.types || '[]'),
-    color_identity: JSON.parse(row.color_identity || '[]'),
+    subtypes: listIn(row.subtypes),
+    types: listIn(row.types),
+    color_identity: listIn(row.color_identity),
     // Magic keyword abilities ('["Flying","Ward"]'), on the rows that have them.
-    ...(typeof row.keywords === 'string' ? { keywords: JSON.parse(row.keywords) } : {}),
+    ...(typeof row.keywords === 'string' ? { keywords: listIn(row.keywords) } : {}),
   };
   // A card's numeric stats (Riftbound's energy/might/power) are a JSON object.
   // Only parsed when the column was selected, so a partial row stays partial.
@@ -315,7 +330,7 @@ module.exports = {
   HELD_CARDS_SQL,
   heldCardIds,
   keepStoredPrices,
-  parseSqliteUtc,
+  parseSqliteUtc, ageMs,
   shouldSweepPrices,
   markPricesSwept,
   SWEEP_COLUMN,
