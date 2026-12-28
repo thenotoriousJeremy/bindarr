@@ -82,7 +82,8 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
   // The list is read from storage each time, so that two tabs never write over each other.
   const read = () => {
     const who = owner();
-    const raw = who ? storage.getItem(PREFIX + who) : null;
+    let raw = null;
+    try { raw = who ? storage.getItem(PREFIX + who) : null; } catch (err) { console.error('Could not read the waiting changes:', err); }
     if (raw !== seen.raw || !seen.state) seen = { raw, state: { items: [], ids: {}, batches: {}, ...parse(raw) } };
     return seen.state;
   };
@@ -103,8 +104,13 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
   };
   const patch = (key, change) => {
     const state = read();
-    write({ ...state, items: state.items.map(one => (one.key === key ? { ...one, ...change } : one)) });
+    return write({ ...state, items: state.items.map(one => (one.key === key ? { ...one, ...change } : one)) });
   };
+
+  // The same while sending, on a device with no room left: without the copies it remembers
+  // to show, a change takes less than before. False: sending has to stop here, or it would
+  // go round the same change for ever.
+  const put = (key, change) => patch(key, change) || patch(key, { ...change, rows: [] });
 
   // What is waiting, as the user sees it, and what is to be sent: also what was taken back.
   const items = () => read().items.filter(one => !one.back);
@@ -349,6 +355,7 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
   };
   const cut = (map) => Object.fromEntries(Object.entries(map).slice(-SENT_KEPT));
 
+  // Whether all of it was made; null when that could not be written down.
   function landed(one, asked, data) {
     const state = read();
     const missed = missedBy(asked, data);
@@ -359,7 +366,7 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
     // Taken back in another tab while this one was sending it: it stays on the list,
     // and is undone next.
     const back = state.items.some(item => item.key === one.key && item.back);
-    write({
+    const kept = write({
       items: back ? state.items
         : missed
           ? state.items.map(item => (item.key === one.key ? { ...item, refused: { code: 'partly', missed, of: asked.count || asked.ids.length } } : item))
@@ -367,7 +374,7 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
       ids: cut(ids),
       batches: batch ? cut({ ...state.batches, [one.key]: batch }) : state.batches,
     });
-    return !missed;
+    return kept ? !missed : null;
   }
 
   // One taken back that may have been made. Whether it is settled.
@@ -391,10 +398,9 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
       }
     }
     const state = read();
-    write({ ...state, items: gone
+    return write({ ...state, items: gone
       ? state.items.filter(item => item.key !== one.key)
       : state.items.map(item => (item.key === one.key ? { ...item, back: undefined, refused: { code: data.code === 'change_unsure' ? 'change_unsure' : 'already' } } : item)) });
-    return true;
   }
 
   async function run(again) {
@@ -409,7 +415,11 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
         const one = toSend()[0];
         if (!one || owner() !== who) break;
         const asked = ready(one);
-        if (!asked) { patch(one.key, { refused: { code: 'not_made' } }); out.refused++; continue; }
+        if (!asked) {
+          if (!put(one.key, { refused: { code: 'not_made' } })) break;
+          out.refused++;
+          continue;
+        }
         sending = one.key;
         if (one.back) {
           try {
@@ -419,7 +429,7 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
           continue;
         }
         // Said before it goes: from here on it may have arrived.
-        patch(one.key, { tried: true });
+        if (!put(one.key, { tried: true })) break;
         const [method, url, body] = requestFor(asked);
         let res;
         try {
@@ -431,19 +441,21 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
         const data = await res.json().catch(() => ({}));
         if (owner() !== who) break;
         if (res.ok) {
-          if (landed(one, asked, data)) out.sent++; else out.refused++;
+          const how = landed(one, asked, data);
+          if (how === null) break;
+          if (how) out.sent++; else out.refused++;
         } else if (res.status === 404 && one.do === 'more' && asked.ids.length > 1) {
           // That copy is gone; another of the stack is as good to go by.
-          patch(one.key, { ids: asked.ids.slice(1) });
+          if (!put(one.key, { ids: asked.ids.slice(1) })) break;
         } else if (LATER.has(res.status) || data.code === 'change_running') {
           break;
         } else if (read().items.some(item => item.key === one.key && item.back)) {
           // Not made, and taken back meanwhile: nothing is left of it.
           const state = read();
-          write({ ...state, items: state.items.filter(item => item.key !== one.key) });
+          if (!write({ ...state, items: state.items.filter(item => item.key !== one.key) })) break;
         } else {
           // Not made, for certain: it can be taken back here.
-          patch(one.key, { tried: undefined, refused: { code: data.code, error: data.error, params: data.params } });
+          if (!put(one.key, { tried: undefined, refused: { code: data.code, error: data.error, params: data.params } })) break;
           out.refused++;
         }
       }
@@ -475,6 +487,8 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
     getVersion: () => version,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     onFlushed(fn) { flushed.add(fn); return () => flushed.delete(fn); },
+    // Everything read so far is of a collection that was replaced (a backup put back).
+    forgetAll: () => { whose = null; emit(); },
     // Another tab changed the list.
     changed: emit,
   };

@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef, lazy, Suspense, memo } from 'react';
+import { useRef, lazy, Suspense, memo } from 'react';
 import { useT } from '../utils/i18n';
 import { useShownGames } from '../utils/currentGame';
-import { fetchJson } from '../utils/request';
+import { useShareOrigin } from '../utils/shareOrigin';
 import { isDeviceMode } from '../apiBase';
 import InstanceSettings from './InstanceSettings';
 import NotificationSettings from './NotificationSettings';
@@ -33,20 +33,11 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
   const deviceMode = isDeviceMode();
 
   // Sharing and the API key both write links to this server.
-  const [publicBaseUrl, setPublicBaseUrl] = useState('');
+  const origin = useShareOrigin();
   // Picked in Games and in Prices. Other sections read them while drawing, so a change has to
   // redraw the page.
   useShownGames();
 
-  useEffect(() => {
-    fetchJson('/api/settings')
-      .then(({ data }) => {
-        if (data) setPublicBaseUrl(data.public_base_url || '');
-      })
-      .catch(() => {});
-  }, []);
-
-  const origin = publicBaseUrl || `${window.location.protocol}//${window.location.host}`;
 
   const pageRef = useRef(null);
   const ids = sectionIds(deviceMode);

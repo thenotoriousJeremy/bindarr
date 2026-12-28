@@ -148,6 +148,17 @@ async function boxOf(userId, id) {
   });
 }
 
+// Whether a friend may know of it: it holds a card of a game that is shared, as every
+// container in their list does (boxesOf). Its name alone can tell what somebody plays.
+async function isListed(profile, id) {
+  const games = gamesWhere(profile, false);
+  return !!(await db.get(
+    `SELECT 1 FROM collection c JOIN card_cache cc ON cc.id = c.card_id
+      WHERE c.location_id = ? AND c.user_id = ? AND c.list_type = 'collection' AND COALESCE(c.proxy, 0) = 0${games.sql} LIMIT 1`,
+    [id, profile.user_id, ...games.params]
+  ));
+}
+
 // What is in it, in the order it is in there.
 const copiesIn = (userId, id, { sql, params } = { sql: '', params: [] }, limit = -1, offset = 0) => db.all(
   `SELECT c.card_id, c.printing, c.language, c.condition, c.grader, c.grade, c.is_trade, COALESCE(c.quantity, 1) AS quantity,
@@ -183,7 +194,7 @@ async function look(profile, ask, { own = false } = {}) {
     return open ? cardsOf(profile, ask, own) : { refused: true };
   }
   const posted = own || await isPosted(profile.user_id, ask.box);
-  const box = posted || opens.includes('storage') ? await boxOf(profile.user_id, ask.box) : null;
+  const box = posted || (opens.includes('storage') && await isListed(profile, ask.box)) ? await boxOf(profile.user_id, ask.box) : null;
   if (!box) return { refused: true };
   // Posting a container lets friends open it, and still only shows the games that are shared.
   const rows = await copiesIn(profile.user_id, ask.box, gamesWhere(profile, own), BOX_PAGE + 1, ask.from);

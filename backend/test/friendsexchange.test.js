@@ -179,6 +179,14 @@ async function testAPictureIsSentOnce() {
   assert.strictEqual(beta.pictures.said({ pic: id, picture: jpeg('four') }, link), undefined);
   assert.strictEqual(beta.pictures.said({ pic: id }, link), undefined);
   assert.deepStrictEqual(beta.pictures.said({ pic: id, picture: jpeg('three') }, link), { id, image: jpeg('three') });
+  // A size said twice: a decoder steps over the mark without a length and reads the second.
+  const small = Buffer.from(jpeg('x').split(',')[1], 'base64');
+  const huge = Buffer.from(small);
+  const sof = [...huge].findIndex((b, i) => b === 0xff && huge[i + 1] >= 0xc0 && huge[i + 1] <= 0xc2);
+  huge.writeUInt16BE(30000, sof + 5);
+  const dressed = (mark) => `data:image/jpeg;base64,${Buffer.concat([small.subarray(0, 2), Buffer.from(mark), Buffer.from([0, 4, 0, 0]), huge.subarray(2)]).toString('base64')}`;
+  assert.ok(sof > 0 && beta.pictures.clean(`data:image/jpeg;base64,${small.toString('base64')}`));
+  for (const mark of [[0xff, 0x01], [0xff, 0xd0], [0xff, 0xd9], [0xff, 0xda], [0xff, 0x02]]) assert.strictEqual(beta.pictures.clean(dressed(mark)), null, `mark ${mark[1]}`);
   for (const bad of [null, 7, '', 'https://x.example/a.jpg', 'data:image/svg+xml;base64,PHN2Zz4=', 'data:image/jpeg;base64,PHN2Zz4=', jpeg('x', 40000), jpeg('x', 0), jpeg('x'.repeat(40000)), `${jpeg('x')}"`]) {
     assert.strictEqual(beta.pictures.clean(bad), null, String(bad).slice(0, 40));
   }
@@ -413,6 +421,18 @@ async function testRemovingAndBlocking() {
   await alpha.people.remove(ann.id, (await linkOf(ann, ben)).id);
   await call(beta, ben.id, ann.name);
   assert.strictEqual(await linkOf(ben, ann), undefined);
+
+  // Kept to this server since: blocking calls nobody. (He hears it when he calls.)
+  await start();
+  const calls = net.traffic.length;
+  process.env.FRIENDS = 'local';
+  try {
+    await alpha.people.block(ann.id, (await linkOf(ann, ben)).id);
+    await new Promise(resolve => setTimeout(resolve, 80));
+  } finally { delete process.env.FRIENDS; }
+  assert.strictEqual(net.traffic.length, calls);
+  await alpha.people.remove(ann.id, (await alpha.people.listFor(ann.id))[0].id);
+  await beta.people.remove(ben.id, (await linkOf(ben, ann)).id);
 
   // Blocked: the same for him, and no code lets him back in.
   await start();

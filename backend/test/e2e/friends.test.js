@@ -34,7 +34,7 @@ async function prepareServers() {
   // Nobody has it on to begin with (the members' switch is at the end).
   await db.run(`UPDATE app_settings SET friends_members = 0 WHERE id = 1`);
   const { hashApiKey } = require('../../src/utils/authHelpers');
-  await db.run(`UPDATE users SET api_key = ? WHERE id = ?`, [hashApiKey('key-of-alice'), alice.id]);
+  await db.run(`UPDATE users SET api_key = ?, username = 'alice@home.example' WHERE id = ?`, [hashApiKey('key-of-alice'), alice.id]);
   for (const name of ['alice', 'bob']) await seedCard(db, `e2e-${name}`, `${name}'s card`);
   await new Promise(resolve => db.dbConnection.close(() => resolve()));
   fs.copyFileSync(a.file, b.file);
@@ -113,6 +113,8 @@ async function main() {
   assert.strictEqual((await serverA.request('GET', '/api/friends')).status, 401);
   assert.strictEqual((await serverA.request('GET', '/api/friends', { as: made.key })).json.code, 'api_key_refused');
   assert.strictEqual((await serverA.request('GET', '/api/backup', { as: made.key })).json.data.friends, null);
+  // Turned on without a name: what comes before the @ of an email address, not all of it.
+  assert.strictEqual((await alice('PUT', '/friends/profile', { enabled: true })).profile.name, 'alice');
   await alice('PUT', '/friends/profile', { enabled: true, name: 'Alice' });
   await bob('PUT', '/friends/profile', { enabled: true, name: 'Bob' });
   await pia('PUT', '/friends/profile', { enabled: true, name: 'Pia' });

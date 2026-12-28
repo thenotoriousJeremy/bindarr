@@ -23,6 +23,7 @@ import { copyText } from '../../utils/clipboard';
 import { currencyTotals, filterItems, inBudget, listAsText, summaryOf } from '../../utils/listText';
 import { buildMassEntry, massEntryPage, productLine } from '../../utils/tcgMassEntryUrl';
 import { loadStoredUser } from '../../utils/storedUser';
+import { useShareOrigin } from '../../utils/shareOrigin';
 import GoneThing from '../GoneThing';
 import { useT } from '../../utils/i18n';
 import { sendJson } from '../../utils/request';
@@ -166,6 +167,9 @@ export default function ListPage({ listId, active = true, statsTrigger, showToas
 
   // A heart pressed elsewhere changed the Wishlist.
   const isDefault = !!detail?.is_default;
+  const user = loadStoredUser();
+  const shared = isDefault && !!user?.share_enabled && !!user.share_token;
+  const origin = useShareOrigin(shared);
   const read = useRef(refetch);
   read.current = refetch;
   const quiet = useRef(false);
@@ -267,8 +271,7 @@ export default function ListPage({ listId, active = true, statsTrigger, showToas
     if (!text) { showToast(t('lists.copyEmpty')); return; }
     if (await copyText(text)) showToast(t('lists.copied')); else showToast(t('lists.errCopy'), { error: true });
   };
-  const user = loadStoredUser();
-  const shareUrl = isDefault && user?.share_enabled && user.share_token ? `${window.location.origin}/share/${user.share_token}?list=wishlist` : null;
+  const shareUrl = shared ? `${origin}/share/${user.share_token}?list=wishlist` : null;
   const share = async () => { if (await copyText(shareUrl)) showToast(t('lists.linkCopied')); else showToast(t('lists.errCopy'), { error: true }); };
 
   // TCGplayer takes a list of one game at a time.

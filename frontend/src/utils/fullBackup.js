@@ -3,6 +3,7 @@ import { ApiError, sendJson } from './request.js';
 import { apiErrorText } from './apiError.js';
 import { backupForUpload } from './backupUpload.js';
 import { loadStoredUser } from './storedUser.js';
+import { waiting } from './waiting.js';
 
 // A full backup (GET /api/backup): the whole account and not a list of cards. Putting one
 // back replaces what the account has, which is also how a collection moves between
@@ -24,6 +25,7 @@ export async function restoreBackup(backup, fileName, { t, showToast, done }) {
   showToast(t('settings.restoring'));
   try {
     const { data } = await sendJson('/api/backup/restore', 'POST', { backup: backupForUpload(backup, loadStoredUser()?.role) });
+    waiting.forgetAll();
     const restored = t('settings.restoreOk', { cards: data.cards, locations: data.locations, decks: data.decks });
     // An older backup's wishlist rows are wanted cards: they went on the Wishlist.
     showToast([

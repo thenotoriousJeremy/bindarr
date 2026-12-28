@@ -116,13 +116,29 @@ function createUnitLock() {
   // unit is never handed the turn twice. A unit that has ended is not given it
   // back. Never call it inside a transaction: the caller checks (a request would
   // join the transaction, as for yield()).
-  async function away(unit, fn) {
+  //
+  // A unit takes its turn back once the last of its downloads is in. Back after the
+  // first, it held the turn while it waited for the others, and so held up the app.
+  // `shared`: fn waits for work somebody else runs, which may be the unit's own other
+  // half (a list both asked for), so nothing waits for that one.
+  async function away(unit, fn, { shared = false } = {}) {
     if (holder === unit) release(unit);
+    if (!shared) unit.downloads = (unit.downloads || 0) + 1;
     try {
       return await fn();
     } finally {
-      await regain(unit);
+      if (!shared) unit.downloads--;
+      if (!unit.downloads && unit.landed) { unit.landed.resolve(); unit.landed = null; }
+      while (!unit.finished && (unit.downloads || holder !== unit)) await (unit.downloads ? landing(unit) : regain(unit));
     }
+  }
+
+  function landing(unit) {
+    if (!unit.landed) {
+      unit.landed = {};
+      unit.landed.promise = new Promise(resolve => { unit.landed.resolve = resolve; });
+    }
+    return unit.landed.promise;
   }
 
   // Whose code is asking: the unit that carried on last, not whoever holds the turn. A

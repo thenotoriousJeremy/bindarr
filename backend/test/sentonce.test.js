@@ -7,6 +7,7 @@ const fs = require('fs');
 
 const DB_FILE = path.join(os.tmpdir(), `bindarr-sentonce-${process.pid}.db`);
 process.env.DB_PATH = DB_FILE;
+process.env.SENT_ONCE_GIVE_UP_MS = '150';
 
 const assert = require('assert');
 const express = require('express');
@@ -31,6 +32,8 @@ async function main() {
     return res.status(201).json({ made });
   });
   app.post('/drop', (req) => { made++; req.socket.destroy(); });
+  let late = null;
+  app.post('/slow', async (req, res) => { made++; req.socket.destroy(); await late; res.status(201).json({ made }); });
   const server = await new Promise(done => { const s = app.listen(0, '127.0.0.1', () => done(s)); });
   const post = async (key, { user = 0, to = '/make', back = false } = {}) => {
     const res = await fetch(`http://127.0.0.1:${server.address().port}${to}`, { method: 'POST', headers: { 'x-user': String(user), ...(key ? { [HEADER]: key } : {}), ...(back ? { [BACK]: '1' } : {}) } });
@@ -64,6 +67,8 @@ async function main() {
 
     await assert.rejects(post('key-0004', { to: '/drop' }));
     await new Promise(r => setTimeout(r, 50));
+    assert.strictEqual((await post('key-0004'))[1].code, 'change_running', 'it may still be answered');
+    await new Promise(r => setTimeout(r, 200));
     const [again, said] = await post('key-0004');
     assert.deepStrictEqual([again, said.code], [409, 'change_unsure'], 'one that broke off half way is not made again');
     assert.strictEqual(made, 7);
@@ -76,6 +81,18 @@ async function main() {
     assert.strictEqual(made, 7);
 
     await db.run(`UPDATE sent_changes SET created_at = DATETIME('now', '-91 days') WHERE change_key = 'key-0001'`);
+    // The connection drops while the change is being made: wait, it is not lost.
+    let finish;
+    late = new Promise(resolve => { finish = resolve; });
+    await assert.rejects(post('key-slow', { to: '/slow' }));
+    await new Promise(resolve => setTimeout(resolve, 30));
+    const busy = await post('key-slow', { to: '/slow' });
+    assert.deepStrictEqual([busy[0], busy[1].code], [409, 'change_running'], 'it is still being made');
+    finish();
+    await new Promise(resolve => setTimeout(resolve, 60));
+    const [code, { made: once }] = await post('key-slow', { to: '/slow' });
+    assert.deepStrictEqual([code, once], [201, made], 'and then its answer is there');
+
     await purgeSentChanges();
     assert.strictEqual((await db.get(`SELECT COUNT(*) AS n FROM sent_changes WHERE change_key = 'key-0001'`)).n, 0);
     assert.ok((await db.get(`SELECT COUNT(*) AS n FROM sent_changes`)).n >= 3);
