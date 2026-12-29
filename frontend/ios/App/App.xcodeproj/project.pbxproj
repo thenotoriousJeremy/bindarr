@@ -17,7 +17,41 @@
 		0FBD2A8836944FC397A0E30A /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4A21BA5D07F417699C87894 /* SceneDelegate.swift */; };
 		CF35BC08711A42EE96552311 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12871A2B4947442297995480 /* App.swift */; };
 		F19B5DD612F443A49E375877 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4363BB72C6D480CBC842EAE /* CapacitorView.swift */; };
+		B1DA44000000000000000101 /* BindarrWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1DA44000000000000000001 /* BindarrWatchApp.swift */; };
+		B1DA44000000000000000102 /* Phone.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1DA44000000000000000002 /* Phone.swift */; };
+		B1DA44000000000000000103 /* CollectionPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1DA44000000000000000003 /* CollectionPage.swift */; };
+		B1DA44000000000000000104 /* WishlistPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1DA44000000000000000004 /* WishlistPage.swift */; };
+		B1DA44000000000000000105 /* LifePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1DA44000000000000000005 /* LifePage.swift */; };
+		B1DA44000000000000000106 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B1DA44000000000000000006 /* Assets.xcassets */; };
+		B1DA44000000000000000107 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B1DA44000000000000000007 /* Localizable.xcstrings */; };
+		B1DA44000000000000000108 /* Sample.json in Resources */ = {isa = PBXBuildFile; fileRef = B1DA44000000000000000008 /* Sample.json */; };
+		B1DA4400000000000000002E /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1DA4400000000000000002D /* WatchLink.swift */; };
+		B1DA4400000000000000002F /* BindarrWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = B1DA44000000000000000021 /* BindarrWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B1DA44000000000000000029 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B1DA44000000000000000022;
+			remoteInfo = BindarrWatch;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B1DA44000000000000000027 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				B1DA4400000000000000002F /* BindarrWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -31,6 +65,16 @@
 		E4A21BA5D07F417699C87894 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		12871A2B4947442297995480 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		D4363BB72C6D480CBC842EAE /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
+		B1DA44000000000000000001 /* BindarrWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BindarrWatchApp.swift; sourceTree = "<group>"; };
+		B1DA44000000000000000002 /* Phone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phone.swift; sourceTree = "<group>"; };
+		B1DA44000000000000000003 /* CollectionPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionPage.swift; sourceTree = "<group>"; };
+		B1DA44000000000000000004 /* WishlistPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WishlistPage.swift; sourceTree = "<group>"; };
+		B1DA44000000000000000005 /* LifePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifePage.swift; sourceTree = "<group>"; };
+		B1DA44000000000000000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B1DA44000000000000000007 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		B1DA44000000000000000008 /* Sample.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Sample.json; sourceTree = "<group>"; };
+		B1DA4400000000000000002D /* WatchLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLink.swift; sourceTree = "<group>"; };
+		B1DA44000000000000000021 /* BindarrWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BindarrWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -42,6 +86,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B1DA44000000000000000026 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -49,6 +100,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3061FED79650016851F /* App */,
+				B1DA4400000000000000002A /* BindarrWatch */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -57,6 +109,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				B1DA44000000000000000021 /* BindarrWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -74,8 +127,24 @@
 				E4A21BA5D07F417699C87894 /* SceneDelegate.swift */,
 				12871A2B4947442297995480 /* App.swift */,
 				D4363BB72C6D480CBC842EAE /* CapacitorView.swift */,
+				B1DA4400000000000000002D /* WatchLink.swift */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		B1DA4400000000000000002A /* BindarrWatch */ = {
+			isa = PBXGroup;
+			children = (
+				B1DA44000000000000000001 /* BindarrWatchApp.swift */,
+				B1DA44000000000000000002 /* Phone.swift */,
+				B1DA44000000000000000003 /* CollectionPage.swift */,
+				B1DA44000000000000000004 /* WishlistPage.swift */,
+				B1DA44000000000000000005 /* LifePage.swift */,
+				B1DA44000000000000000006 /* Assets.xcassets */,
+				B1DA44000000000000000007 /* Localizable.xcstrings */,
+				B1DA44000000000000000008 /* Sample.json */,
+			);
+			path = BindarrWatch;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -88,10 +157,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				B1DA44000000000000000027 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				B1DA44000000000000000028 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -99,6 +170,23 @@
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B1DA44000000000000000022 /* BindarrWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B1DA44000000000000000023 /* Build configuration list for PBXNativeTarget "BindarrWatch" */;
+			buildPhases = (
+				B1DA44000000000000000024 /* Sources */,
+				B1DA44000000000000000026 /* Frameworks */,
+				B1DA44000000000000000025 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BindarrWatch;
+			productName = BindarrWatch;
+			productReference = B1DA44000000000000000021 /* BindarrWatch.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -124,6 +212,16 @@
 			knownRegions = (
 				en,
 				Base,
+				de,
+				es,
+				fr,
+				it,
+				ja,
+				ko,
+				"pt-BR",
+				ru,
+				"zh-Hans",
+				"zh-Hant",
 			);
 			mainGroup = 504EC2FB1FED79650016851F;
 			packageReferences = (
@@ -134,6 +232,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				B1DA44000000000000000022 /* BindarrWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -151,6 +250,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B1DA44000000000000000025 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B1DA44000000000000000106 /* Assets.xcassets in Resources */,
+				B1DA44000000000000000107 /* Localizable.xcstrings in Resources */,
+				B1DA44000000000000000108 /* Sample.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -162,10 +271,31 @@
 				0FBD2A8836944FC397A0E30A /* SceneDelegate.swift in Sources */,
 				CF35BC08711A42EE96552311 /* App.swift in Sources */,
 				F19B5DD612F443A49E375877 /* CapacitorView.swift in Sources */,
+				B1DA4400000000000000002E /* WatchLink.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B1DA44000000000000000024 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B1DA44000000000000000101 /* BindarrWatchApp.swift in Sources */,
+				B1DA44000000000000000102 /* Phone.swift in Sources */,
+				B1DA44000000000000000103 /* CollectionPage.swift in Sources */,
+				B1DA44000000000000000104 /* WishlistPage.swift in Sources */,
+				B1DA44000000000000000105 /* LifePage.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B1DA44000000000000000028 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B1DA44000000000000000022 /* BindarrWatch */;
+			targetProxy = B1DA44000000000000000029 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC3101FED79650016851F /* LaunchScreen.storyboard */ = {
@@ -351,6 +481,58 @@
 			};
 			name = Release;
 		};
+		B1DA4400000000000000002B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Bindarr;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.bindarr.app;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bindarr.app.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		B1DA4400000000000000002C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				EXCLUDED_SOURCE_FILE_NAMES = Sample.json;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Bindarr;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.bindarr.app;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bindarr.app.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "$(BINDARR_WATCH_PROVISIONING_PROFILE)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -368,6 +550,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B1DA44000000000000000023 /* Build configuration list for PBXNativeTarget "BindarrWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B1DA4400000000000000002B /* Debug */,
+				B1DA4400000000000000002C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

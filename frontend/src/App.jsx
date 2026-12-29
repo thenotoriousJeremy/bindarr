@@ -38,6 +38,7 @@ import { usePhone } from './utils/useMediaQuery';
 import { useShortcuts } from './utils/useShortcuts';
 import { wishlist } from './utils/wishlist';
 import { useFriendsWatch } from './utils/useFriendsStatus';
+import { useWatchLink } from './utils/useWatchLink';
 import { startTab, useStartPage } from './utils/useStartPage';
 import { oidcErrorKey } from './utils/oidcErrors';
 
@@ -724,6 +725,9 @@ function App() {
       .catch(() => { /* offline, or changed again meanwhile: the next answer says */ });
     return () => stop.abort();
   }, [token, statsTrigger]);
+
+  // The Apple Watch app shows the same numbers.
+  useWatchLink(!!(token && user), statsTrigger);
 
   // Pointer-reactive foil: one delegated listener drives --px/--py (0-100%) on
   // whichever card the pointer is over, so the holo/reverse-holo rainbow tracks

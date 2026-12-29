@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "at": "2026-12-29T16:19:55.950Z",
+  "cards": 78,
+  "cardsText": "78 cards",
+  "value": "$1,466.32",
+  "change": {
+    "text": "$53.04",
+    "up": true
+  },
+  "line": [
+    1264.95,
+    1264.95,
+    1278.09,
+    1278.51,
+    1278.51,
+    1278.51,
+    1278.95,
+    1281.83,
+    1281.83,
+    1383.96,
+    1384.16,
+    1384.69,
+    1384.69,
+    1384.69,
+    1384.69,
+    1384.69,
+    1399.63,
+    1399.63,
+    1408.18,
+    1408.18,
+    1408.18,
+    1408.18,
+    1408.18,
+    1422.8,
+    1422.8,
+    1422.8,
+    1422.8,
+    1422.8,
+    1463.72,
+    1466.32,
+    1466.32
+  ],
+  "games": [
+    {
+      "id": "pokemon",
+      "name": "Pokémon",
+      "cardsText": "36 cards",
+      "value": "$922.86"
+    },
+    {
+      "id": "mtg",
+      "name": "Magic",
+      "cardsText": "35 cards",
+      "value": "$329.71"
+    },
+    {
+      "id": "lorcana",
+      "name": "Lorcana",
+      "cardsText": "7 cards",
+      "value": "$213.75"
+    }
+  ],
+  "wishlist": [
+    {
+      "id": "2",
+      "name": "Simba - Returned King",
+      "about": "The First Chapter · #215",
+      "price": "$189.83",
+      "max": "$200.00",
+      "good": true
+    },
+    {
+      "id": "1",
+      "name": "Umbreon ex",
+      "about": "Prismatic Evolutions · #161",
+      "price": "$1,011.54",
+      "max": "$900.00",
+      "good": false
+    }
+  ]
+}

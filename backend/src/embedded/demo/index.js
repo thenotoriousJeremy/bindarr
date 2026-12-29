@@ -148,13 +148,16 @@ async function addDecks(userId) {
 }
 
 async function addTheRest(userId) {
+  // [card, how many, the most to pay for one]
+  const want = (listId, items) => insert('card_list_items', ['list_id', 'card_id', 'quantity_wanted', 'price_max', 'price_max_currency'],
+    items.map(([id, quantity, most = null]) => [listId, id, quantity, most, most && 'USD']));
   const list = async (name, kind, game, isDefault, items) => {
     const { lastID } = await db.run(`INSERT INTO card_lists (user_id, name, kind, game, is_default) VALUES (?, ?, ?, ?, ?)`, [userId, name, kind, game, isDefault]);
-    await insert('card_list_items', ['list_id', 'card_id', 'quantity_wanted'], items.map(([id, quantity]) => [lastID, id, quantity]));
+    await want(lastID, items);
   };
   const wishlist = await db.get(`SELECT id FROM card_lists WHERE user_id = ? AND is_default = 1`, [userId]);
-  const wanted = [[P('sv08.5-161'), 1], [L('Simba - Returned King'), 1]];
-  if (wishlist) await insert('card_list_items', ['list_id', 'card_id', 'quantity_wanted'], wanted.map(([id, quantity]) => [wishlist.id, id, quantity]));
+  const wanted = [[P('sv08.5-161'), 1, 900], [L('Simba - Returned King'), 1, 200]];
+  if (wishlist) await want(wishlist.id, wanted);
   else await list('Wishlist', 'wishlist', null, 1, wanted);
   await list('For the next card show', 'buylist', 'pokemon', 0, [[P('sv02-269'), 1], [P('sv01-191'), 1]]);
 

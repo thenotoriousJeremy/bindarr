@@ -4,6 +4,7 @@ name: iOS build
 # pull request that touches the native project, the app's own Capacitor plugin, the
 # frontend's packages or the Capacitor config. A build alone is not enough: with the
 # iOS 27 SDK an app that is not set up with scenes compiles and then does not start.
+# The Apple Watch app is built with it, and its pages are photographed for the App Store.
 # No signing, no store. android.yml is the counterpart for Android.
 on:
   pull_request:
@@ -13,6 +14,8 @@ on:
       - 'frontend/package.json'
       - 'frontend/package-lock.json'
       - 'frontend/capacitor.config.json'
+      - 'frontend/src/utils/watchLink.js'
+      - 'frontend/scripts/watch-simulator.sh'
       - '.github/workflows/ios.yml'
   workflow_dispatch:
 
@@ -31,7 +34,7 @@ jobs:
     name: iOS app starts
     # The same machine and Xcode as mobile-release.yml's ios job.
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
@@ -60,6 +63,8 @@ jobs:
         working-directory: frontend/ios/App
         run: |
           xcodebuild -version
+          # The Watch app needs its simulator, which not every image has.
+          xcrun simctl list runtimes | grep -q watchOS || xcodebuild -downloadPlatform watchOS
           xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
             -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
             -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO -quiet build
@@ -70,6 +75,7 @@ jobs:
           import json, sys
           d = json.load(sys.stdin)['devices']
           print([x['udid'] for r in sorted(d) if 'iOS-27' in r for x in d[r] if x['name'].startswith('iPhone')][-1])")
+          echo "PHONE=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
@@ -84,6 +90,17 @@ jobs:
             echo "::error::The app did not start and open its demo."
             tail -80 "$RUNNER_TEMP/app.log"; exit 1
           }
+
+      - name: Start the Watch app and photograph its pages
+        run: bash frontend/scripts/watch-simulator.sh "$RUNNER_TEMP/dd/Build/Products/Debug-watchsimulator/BindarrWatch.app" "$RUNNER_TEMP/watch" "$PHONE"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: watch-pictures
+          path: ${{ runner.temp }}/watch
+          if-no-files-found: ignore
+          retention-days: 30
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

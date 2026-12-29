@@ -51,6 +51,25 @@ art, is fetched the same way and shown as a blob URL (`components/CardImage.jsx`
 - `backend/src/embedded/` — the backend's composition root for device mode, and its stand-ins for Node modules.
 - `frontend/android/`, `frontend/ios/` — native projects (committed; build output is git-ignored).
 
+## Apple Watch
+
+`frontend/ios/App/BindarrWatch/` is a small SwiftUI app inside the iPhone app, for
+watchOS 10 or later. It has three pages: what the collection is worth, the wishlist with
+its max prices, and life totals for two players.
+
+- It has no login and asks no server. The iPhone app sends it one snapshot, with amounts
+  as text, through `ios/App/App/WatchLink.swift` (WatchConnectivity). It does so three
+  seconds after a change to the cards and whenever it is opened, and only if a paired
+  watch has the app (`src/utils/watchLink.js`). The watch keeps the last one. Logging out
+  clears it.
+- The life totals work without the phone.
+- Its texts are in `Localizable.xcstrings`, not in `src/locales`: the watch follows its
+  own language.
+- `ios.yml` builds it, starts it in a simulator and keeps pictures of each page (the
+  `watch-pictures` artifact), with the demo's numbers from `Sample.json`. After a change to
+  the demo or the snapshot, run `node scripts/watch-sample.mjs`.
+- A release needs a second provisioning profile, for `com.bindarr.app.watchkitapp` (below).
+
 ## Native card detection
 
 The scanner's live outline comes from the corner model (fastweb-single, stored as
@@ -348,6 +367,8 @@ Requires the paid Apple Developer Program (you are enrolled).
 | `IOS_CERTIFICATE_PASSWORD` | password set when exporting the `.p12` |
 | `IOS_PROVISIONING_PROFILE_BASE64` | an **App Store Connect** distribution profile for `com.bindarr.app`, base64 |
 | `IOS_PROVISIONING_PROFILE_NAME` | the profile's exact name |
+| `IOS_WATCH_PROVISIONING_PROFILE_BASE64` | the same for the Apple Watch app, `com.bindarr.app.watchkitapp` (register that App ID first), base64 |
+| `IOS_WATCH_PROVISIONING_PROFILE_NAME` | that profile's exact name |
 | `APPLE_TEAM_ID` | 10-char Team ID |
 | `ASC_KEY_ID` | App Store Connect -> Users and Access -> Integrations -> Keys -> key ID |
 | `ASC_ISSUER_ID` | same page, the issuer ID (shared across keys) |
