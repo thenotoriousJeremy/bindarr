@@ -19,7 +19,21 @@ found = [(int(re.sub(r'\D', '', r.split('watchOS')[1])), [int(n) for n in re.fin
 if found: print(*max(found)[2:])"
 }
 
-SHOTS=0; FIRST=
+# Opens the app on a page. A busy simulator may refuse once; a crash refuses each time.
+open_page() {
+  for _ in 1 2 3; do
+    if xcrun simctl launch --terminate-running-process "$UDID" $ID -sample YES -page "$1" \
+      -life.players "$2" -life.you 17 -life.opponent 12 -life.third 31 -life.fourth 8; then
+      sleep 8
+      # Still running: it did not crash.
+      ! xcrun simctl spawn "$UDID" launchctl list | grep "$ID" > /dev/null || return 0
+    fi
+    sleep 5
+  done
+  return 1
+}
+
+SHOTS=0; FIRST=; BAD=
 for kind in Ultra Series; do
   read -r UDID NAME <<< "$(watch $kind)" || true
   [ -n "${UDID:-}" ] || { echo "No $kind simulator"; continue; }
@@ -31,11 +45,7 @@ for kind in Ultra Series; do
     # The life totals of a game under way: only the life page shows them.
     PLAYERS=2; OPEN=$page
     [ "$page" != four ] || { PLAYERS=4; OPEN=life; }
-    xcrun simctl launch --terminate-running-process "$UDID" $ID -sample YES -page $OPEN \
-      -life.players $PLAYERS -life.you 17 -life.opponent 12 -life.third 31 -life.fourth 8
-    sleep 8
-    # Still running: it did not crash.
-    xcrun simctl spawn "$UDID" launchctl list | grep "$ID" > /dev/null || { echo "::error::The Watch app is not running on its $page page."; exit 1; }
+    open_page $OPEN $PLAYERS || { echo "::error::The Watch app does not run on its $page page ($kind)."; BAD=1; continue; }
     FILE="$OUT/$(echo "$kind" | tr '[:upper:]' '[:lower:]')-$page.png"
     xcrun simctl io "$UDID" screenshot "$FILE"
     sips -g pixelWidth -g pixelHeight "$FILE" | tail -2
@@ -43,6 +53,13 @@ for kind in Ultra Series; do
   done
   [ "$UDID" = "$FIRST" ] || xcrun simctl shutdown "$UDID"
 done
+if [ -n "$BAD" ]; then
+  for report in ~/Library/Logs/DiagnosticReports/BindarrWatch*; do
+    [ ! -f "$report" ] || { echo "== $report"; head -c 9000 "$report"; echo; }
+  done
+  # The rest is still tried, and tells more.
+  trap 'exit 1' EXIT
+fi
 [ "$SHOTS" -gt 0 ] || { echo "::error::There is no Apple Watch simulator to start the app in."; exit 1; }
 
 # The real way round: the phone's demo sends the watch its numbers. Paired simulators do

@@ -3,7 +3,13 @@ import SwiftUI
 struct WishlistPage: View {
     let snapshot: Snapshot?
     // The card that is opened, by its id.
-    @State private var path: [String] = []
+    @State private var path: [String]
+
+    init(snapshot: Snapshot?) {
+        self.snapshot = snapshot
+        let first = UserDefaults.standard.string(forKey: "page") == "card" ? snapshot?.wishlist.first : nil
+        _path = State(initialValue: first.map { [$0.id] } ?? [])
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -22,11 +28,6 @@ struct WishlistPage: View {
             .navigationDestination(for: String.self) { id in
                 // Gone from the wishlist while it was open: nothing to show.
                 if let card = snapshot?.wishlist.first(where: { $0.id == id }) { WantedPage(card: card) }
-            }
-        }
-        .onAppear {
-            if UserDefaults.standard.string(forKey: "page") == "card", path.isEmpty, let first = snapshot?.wishlist.first {
-                path = [first.id]
             }
         }
     }
