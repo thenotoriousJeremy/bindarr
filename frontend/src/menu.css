@@ -126,6 +126,22 @@
   }
 }
 
+/* A flip phone's outer screen, or a small phone on its side (index.css has the header). */
+@media (max-width: 768px) and (max-height: 430px) {
+  .nav-tabs {
+    padding-top: 0.15rem;
+    padding-bottom: max(0.15rem, env(safe-area-inset-bottom, 0px), var(--sab, 0px));
+  }
+
+  .nav-tab {
+    min-height: 40px;
+  }
+
+  .nav-tab-label {
+    display: none;
+  }
+}
+
 /* ---------------------------------------------------------------- the header's menus */
 
 /* Under its button (HeaderMenu.jsx): drawn in <body>, at a fixed position. */
