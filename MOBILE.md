@@ -55,13 +55,15 @@ art, is fetched the same way and shown as a blob URL (`components/CardImage.jsx`
 
 `frontend/ios/App/BindarrWatch/` is a small SwiftUI app inside the iPhone app, for
 watchOS 10 or later. It has three pages: what the collection is worth, the wishlist with
-its max prices, and life totals for two players.
+its max prices (press a card for its picture), and life totals for two to four players.
 
 - It has no login and asks no server. The iPhone app sends it one snapshot, with amounts
   as text, through `ios/App/App/WatchLink.swift` (WatchConnectivity). It does so three
   seconds after a change to the cards, when the watch gets the app and whenever it is opened, and only if a paired
   watch has the app (`src/utils/watchLink.js`). The watch keeps the last one. Logging out
   clears it.
+- The watch fetches a card's picture itself, from the card data provider. A picture on a
+  Bindarr server wants a login, so such a card has none there.
 - The life totals work without the phone.
 - Its texts are in `Localizable.xcstrings`, not in `src/locales`: the watch follows its
   own language.

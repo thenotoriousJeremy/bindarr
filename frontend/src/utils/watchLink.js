@@ -40,6 +40,9 @@ function wantedCards(items, show) {
     return {
       id: String(item.id),
       name: card.printed_name || card.name,
+      need: item.missing,
+      // Only what the watch can fetch by itself: a picture on the server wants a login.
+      image: /^https:\/\//.test(card.image_url || '') ? card.image_url : null,
       about: [card.number && `#${card.number}`, card.set_name].filter(Boolean).join(' · '),
       price: price?.text ?? null,
       max: most?.text ?? null,

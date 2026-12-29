@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "at": "2026-12-29T17:22:37.767Z",
+  "at": "2026-12-29T20:08:47.643Z",
   "cards": 78,
   "cardsText": "78 cards",
   "value": "$1,466.32",
@@ -65,6 +65,8 @@
     {
       "id": "2",
       "name": "Simba - Returned King",
+      "need": 1,
+      "image": "https://cards.lorcast.io/card/digital/normal/crd_80cf71e223cf491796609458b2866665.avif?1709690747",
       "about": "#215 · The First Chapter",
       "price": "$189.83",
       "max": "$200.00",
@@ -73,6 +75,8 @@
     {
       "id": "1",
       "name": "Umbreon ex",
+      "need": 1,
+      "image": "https://assets.tcgdex.net/en/sv/sv08.5/161/low.webp",
       "about": "#161 · Prismatic Evolutions",
       "price": "$1,011.54",
       "max": "$900.00",

@@ -14,6 +14,9 @@ struct Snapshot: Codable {
         let price: String?
         let max: String?
         let good: Bool
+        // Not in what an older phone app sent.
+        let need: Int?
+        let image: String?
     }
 
     let version: Int

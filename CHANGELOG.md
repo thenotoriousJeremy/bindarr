@@ -9,7 +9,7 @@ release also carries fuller notes on its
 ### Added
 
 - **An Apple Watch app.** What your collection is worth, your wishlist with its max
-  prices, and life totals for two players. The iPhone app keeps it up to date.
+  prices and each card's picture, and life totals for up to four players. The iPhone app keeps it up to date.
 
 ## [2.2.1] - 2026-12-29
 

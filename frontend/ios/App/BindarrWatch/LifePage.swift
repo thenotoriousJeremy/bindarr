@@ -1,20 +1,27 @@
 import SwiftUI
 import WatchKit
 
-// Life totals for two. It needs nothing from the phone, and keeps the game when the
-// app is closed.
+// Life totals for two to four. It needs nothing from the phone, and keeps the game when
+// the app is closed.
 struct LifePage: View {
-    @AppStorage("life.opponent") private var opponent = 20
+    @AppStorage("life.players") private var players = 2
     @AppStorage("life.you") private var you = 20
+    @AppStorage("life.opponent") private var opponent = 20
+    @AppStorage("life.third") private var third = 20
+    @AppStorage("life.fourth") private var fourth = 20
     @State private var asking = false
 
-    // Points counted up start at 0.
-    private static let starts = [20, 40, 30, 25, 0]
-
     var body: some View {
+        // The others across the table, you nearest to yourself.
         VStack(spacing: 4) {
-            LifeRow(name: "Opponent", color: .orange, life: $opponent)
-            LifeRow(name: "You", color: .blue, life: $you)
+            HStack(spacing: 4) {
+                LifeBox(name: "Opponent", number: players > 2 ? 1 : nil, color: .orange, life: $opponent)
+                if players > 2 { LifeBox(name: "Opponent", number: 2, color: .green, life: $third) }
+            }
+            HStack(spacing: 4) {
+                if players > 3 { LifeBox(name: "Opponent", number: 3, color: .purple, life: $fourth) }
+                LifeBox(name: "You", number: nil, color: .blue, life: $you)
+            }
         }
         .navigationTitle("Life")
         .toolbar {
@@ -23,49 +30,117 @@ struct LifePage: View {
                     .accessibilityLabel(Text("New game"))
             }
         }
-        .confirmationDialog("New game", isPresented: $asking) {
-            ForEach(Self.starts, id: \.self) { life in
-                Button(life.formatted()) {
-                    opponent = life
-                    you = life
-                }
+        .sheet(isPresented: $asking) {
+            NewGame(players: players) { count, life in
+                players = count
+                you = life
+                opponent = life
+                third = life
+                fourth = life
+                asking = false
             }
         }
     }
 }
 
-private struct LifeRow: View {
-    let name: LocalizedStringKey
-    let color: Color
-    @Binding var life: Int
+// How many play, and the total that starts the game.
+private struct NewGame: View {
+    @State var players: Int
+    let start: (Int, Int) -> Void
+
+    // Points counted up start at 0.
+    private static let starts = [20, 40, 30, 25, 0]
 
     var body: some View {
-        HStack(spacing: 0) {
-            step(-1, "minus", "Minus 1")
+        List {
+            Section {
+                HStack(spacing: 4) {
+                    ForEach(2...4, id: \.self) { count in
+                        Button { players = count } label: {
+                            Text(count.formatted())
+                                .font(.headline)
+                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .background(count == players ? Color.blue : Color.gray.opacity(0.3), in: RoundedRectangle(cornerRadius: 12))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(count == players ? .isSelected : [])
+                    }
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            } header: { Text("Players") }
+            Section {
+                ForEach(Self.starts, id: \.self) { life in
+                    Button(life.formatted()) { start(players, life) }
+                }
+            } header: { Text("New game") }
+        }
+    }
+}
+
+// One player: the left half takes one off, the right half adds one. What the last presses
+// came to stands above the total for a moment.
+private struct LifeBox: View {
+    let name: LocalizedStringKey
+    let number: Int?
+    let color: Color
+    @Binding var life: Int
+    @State private var change = 0
+    @State private var forgetting: Task<Void, Never>?
+
+    var body: some View {
+        ZStack {
+            HStack(spacing: 0) {
+                step(-1, "minus", "Minus 1", .leading)
+                step(1, "plus", "Plus 1", .trailing)
+            }
             Text(life.formatted())
                 .font(.system(size: 44, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .accessibilityLabel(Text(name))
+                .padding(.horizontal, 28)
+                .allowsHitTesting(false)
+                .accessibilityLabel(label)
                 .accessibilityValue(Text(life.formatted()))
-            step(1, "plus", "Plus 1")
+        }
+        .overlay(alignment: .top) {
+            if change != 0 {
+                Text(verbatim: (change > 0 ? "+" : "−") + abs(change).formatted())
+                    .font(.caption2.bold())
+                    .foregroundStyle(color)
+                    .padding(.top, 2)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(color.opacity(0.3), in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .contain)
     }
 
-    private func step(_ by: Int, _ symbol: String, _ label: LocalizedStringKey) -> some View {
+    private var label: Text {
+        guard let number else { return Text(name) }
+        return Text(name) + Text(verbatim: " \(number)")
+    }
+
+    private func step(_ by: Int, _ symbol: String, _ label: LocalizedStringKey, _ side: Alignment) -> some View {
         Button {
-            life = min(999, max(-99, life + by))
+            let next = min(999, max(-99, life + by))
+            change += next - life
+            life = next
             WKInterfaceDevice.current().play(.click)
+            forgetting?.cancel()
+            forgetting = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { change = 0 }
+            }
         } label: {
             Image(systemName: symbol)
                 .font(.title3.bold())
                 .foregroundStyle(color)
-                .frame(maxWidth: 48, maxHeight: .infinity)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

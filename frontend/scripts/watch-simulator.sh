@@ -27,9 +27,12 @@ for kind in Ultra Series; do
   xcrun simctl boot "$UDID" || true
   xcrun simctl bootstatus "$UDID" -b
   xcrun simctl install "$UDID" "$APP"
-  for page in collection wishlist life; do
+  for page in collection wishlist card life four; do
     # The life totals of a game under way: only the life page shows them.
-    xcrun simctl launch --terminate-running-process "$UDID" $ID -sample YES -page $page -life.you 17 -life.opponent 12
+    PLAYERS=2; OPEN=$page
+    [ "$page" != four ] || { PLAYERS=4; OPEN=life; }
+    xcrun simctl launch --terminate-running-process "$UDID" $ID -sample YES -page $OPEN \
+      -life.players $PLAYERS -life.you 17 -life.opponent 12 -life.third 31 -life.fourth 8
     sleep 8
     # Still running: it did not crash.
     xcrun simctl spawn "$UDID" launchctl list | grep "$ID" > /dev/null || { echo "::error::The Watch app is not running on its $page page."; exit 1; }

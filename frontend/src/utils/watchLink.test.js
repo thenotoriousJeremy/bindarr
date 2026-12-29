@@ -46,13 +46,14 @@ test('the wishlist has what is still missing, cards at their max price first', (
     item(1),
     item(2, {}, { missing: 0 }),
     item(3, {}, { price_max: 5, price_max_currency: 'USD' }),
-    item(4, { printed_name: 'Glurak' }, { price_max: 8, price_max_currency: 'EUR' }),
-    item(5, { price_trend: null }, { price_max: 5, price_max_currency: 'USD' }),
+    item(4, { printed_name: 'Glurak', image_url: 'https://cards.example/4.png' }, { missing: 2, price_max: 8, price_max_currency: 'EUR' }),
+    item(5, { price_trend: null, image_url: '/api/custom/5.png' }, { price_max: 5, price_max_currency: 'USD' }),
   ] };
   const { wishlist } = watchSnapshot({ games, history, list }, context);
   assert.deepEqual(wishlist.map(w => w.id), ['4', '1', '3', '5']);
-  assert.deepEqual(wishlist[0], { id: '4', name: 'Glurak', about: '#4 · Base', price: '$8.00', max: '$10.00', good: true });
+  assert.deepEqual(wishlist[0], { id: '4', name: 'Glurak', need: 2, image: 'https://cards.example/4.png', about: '#4 · Base', price: '$8.00', max: '$10.00', good: true });
   assert.equal(wishlist[3].price, null);
+  assert.equal(wishlist[3].image, null, 'the watch has no login for the server');
 });
 
 test('a long wishlist is cut to what the watch takes', () => {
