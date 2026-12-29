@@ -51,7 +51,7 @@ test('the wishlist has what is still missing, cards at their max price first', (
   ] };
   const { wishlist } = watchSnapshot({ games, history, list }, context);
   assert.deepEqual(wishlist.map(w => w.id), ['4', '1', '3', '5']);
-  assert.deepEqual(wishlist[0], { id: '4', name: 'Glurak', about: 'Base · #4', price: '$8.00', max: '$10.00', good: true });
+  assert.deepEqual(wishlist[0], { id: '4', name: 'Glurak', about: '#4 · Base', price: '$8.00', max: '$10.00', good: true });
   assert.equal(wishlist[3].price, null);
 });
 

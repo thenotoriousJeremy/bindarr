@@ -3,14 +3,14 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { useShownGames } from './currentGame';
 import { useFx } from './useFx';
 import { useT } from './i18n';
-import { clearWatch, sendToWatch, watchAvailable } from './watchLink';
+import { clearWatch, onWatchChange, sendToWatch, watchAvailable } from './watchLink';
 
 // Several changes in a row, such as a stack of scanned cards, are sent once.
 const WAIT_MS = 3000;
 
 // Keeps the Apple Watch app up to date (utils/watchLink.js): after a change to the
-// cards, and whenever the app is opened again, which is when a new day's prices or a
-// newly installed watch app are noticed.
+// cards, when the watch gets the app, and whenever the phone app is opened again, which
+// is when a new day's prices are noticed.
 export function useWatchLink(signedIn, statsTrigger) {
   const { t } = useT();
   const { currency, show } = useFx();
@@ -20,7 +20,8 @@ export function useWatchLink(signedIn, statsTrigger) {
   useEffect(() => {
     if (!watchAvailable()) return undefined;
     const listening = CapacitorApp.addListener('appStateChange', ({ isActive }) => { if (isActive) setOpened(n => n + 1); });
-    return () => { listening.then(one => one.remove()); };
+    const stopWatching = onWatchChange(() => setOpened(n => n + 1));
+    return () => { listening.then(one => one.remove()); stopWatching(); };
   }, []);
 
   useEffect(() => {

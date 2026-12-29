@@ -40,7 +40,7 @@ function wantedCards(items, show) {
     return {
       id: String(item.id),
       name: card.printed_name || card.name,
-      about: [card.set_name, card.number && `#${card.number}`].filter(Boolean).join(' · '),
+      about: [card.number && `#${card.number}`, card.set_name].filter(Boolean).join(' · '),
       price: price?.text ?? null,
       max: most?.text ?? null,
       good: !!price && !!most && price.currency === most.currency && price.amount <= most.amount,
@@ -98,6 +98,12 @@ export async function sendToWatch({ currency, games, show, t, signal }, plugin =
   if (signal?.aborted) return false;
   await plugin.send({ snapshot: JSON.stringify(watchSnapshot(answers, { show, t })) });
   return true;
+}
+
+// Calls back when a watch is paired or gets the app, or the opposite. Returns how to stop.
+export function onWatchChange(fn, plugin = WatchLink) {
+  const listening = plugin.addListener('watchChange', fn);
+  return () => { listening.then(one => one.remove()); };
 }
 
 // Logged out: the watch forgets the collection too.

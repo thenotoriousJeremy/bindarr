@@ -59,7 +59,7 @@ its max prices, and life totals for two players.
 
 - It has no login and asks no server. The iPhone app sends it one snapshot, with amounts
   as text, through `ios/App/App/WatchLink.swift` (WatchConnectivity). It does so three
-  seconds after a change to the cards and whenever it is opened, and only if a paired
+  seconds after a change to the cards, when the watch gets the app and whenever it is opened, and only if a paired
   watch has the app (`src/utils/watchLink.js`). The watch keeps the last one. Logging out
   clears it.
 - The life totals work without the phone.

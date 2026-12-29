@@ -28,7 +28,8 @@ for kind in Ultra Series; do
   xcrun simctl bootstatus "$UDID" -b
   xcrun simctl install "$UDID" "$APP"
   for page in collection wishlist life; do
-    xcrun simctl launch --terminate-running-process "$UDID" $ID -sample YES -page $page
+    # The life totals of a game under way: only the life page shows them.
+    xcrun simctl launch --terminate-running-process "$UDID" $ID -sample YES -page $page -life.you 17 -life.opponent 12
     sleep 8
     # Still running: it did not crash.
     xcrun simctl spawn "$UDID" launchctl list | grep "$ID" > /dev/null || { echo "::error::The Watch app is not running on its $page page."; exit 1; }
@@ -44,22 +45,34 @@ done
 # The real way round: the phone's demo sends the watch its numbers. Paired simulators do
 # not always find each other, so this only warns.
 [ -n "$PHONE" ] || exit 0
-echo "Pairing"
-xcrun simctl terminate "$FIRST" $ID || true
-xcrun simctl shutdown "$FIRST"; xcrun simctl shutdown "$PHONE"
-xcrun simctl pair "$FIRST" "$PHONE" || true
-xcrun simctl boot "$PHONE"; xcrun simctl boot "$FIRST"
-xcrun simctl bootstatus "$PHONE" -b; xcrun simctl bootstatus "$FIRST" -b
-xcrun simctl launch "$FIRST" $ID
-xcrun simctl launch "$PHONE" com.bindarr.app
-for _ in $(seq 18); do
+paired() {
+  xcrun simctl list pairs -j | python3 -c "
+import json, sys
+print(next((p['watch']['udid'] for p in json.load(sys.stdin)['pairs'].values() if p['phone']['udid'] == '$PHONE'), ''))"
+}
+# The simulators come in pairs already, and a phone takes only so many watches.
+WATCH=$(paired)
+[ -n "$WATCH" ] || { xcrun simctl pair "$FIRST" "$PHONE" || true; WATCH=$(paired); }
+[ -n "$WATCH" ] || { echo "::warning::The iPhone simulator has no watch."; exit 0; }
+echo "The iPhone's watch is $WATCH"
+for one in "$FIRST" "$WATCH" "$PHONE"; do xcrun simctl shutdown "$one" 2>/dev/null || true; done
+xcrun simctl boot "$PHONE"; xcrun simctl boot "$WATCH"
+xcrun simctl bootstatus "$PHONE" -b; xcrun simctl bootstatus "$WATCH" -b
+xcrun simctl install "$WATCH" "$APP"
+xcrun simctl launch "$WATCH" $ID
+xcrun simctl list pairs
+for try in $(seq 36); do
+  # Opened again every minute: that sends again.
+  [ $((try % 12)) -ne 1 ] || xcrun simctl launch --terminate-running-process "$PHONE" com.bindarr.app
   sleep 5
-  DATA=$(xcrun simctl get_app_container "$FIRST" $ID data 2>/dev/null || true)
+  DATA=$(xcrun simctl get_app_container "$WATCH" $ID data 2>/dev/null || true)
   if /usr/libexec/PlistBuddy -c 'Print :snapshot' "$DATA/Library/Preferences/$ID.plist" 2>/dev/null | grep cardsText > /dev/null; then
-    xcrun simctl io "$FIRST" screenshot "$OUT/from-the-phone.png"
+    sleep 3
+    xcrun simctl io "$WATCH" screenshot "$OUT/from-the-phone.png"
     echo "The phone's numbers arrived on the watch."
     exit 0
   fi
 done
-xcrun simctl io "$FIRST" screenshot "$OUT/from-the-phone.png" || true
+xcrun simctl io "$WATCH" screenshot "$OUT/from-the-phone.png" || true
+xcrun simctl io "$PHONE" screenshot "$OUT/the-phone.png" || true
 echo "::warning::The watch did not get the phone's numbers in the simulators."

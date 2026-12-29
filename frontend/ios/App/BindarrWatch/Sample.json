@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "at": "2026-12-29T16:19:55.950Z",
+  "at": "2026-12-29T17:22:37.767Z",
   "cards": 78,
   "cardsText": "78 cards",
   "value": "$1,466.32",
@@ -65,7 +65,7 @@
     {
       "id": "2",
       "name": "Simba - Returned King",
-      "about": "The First Chapter · #215",
+      "about": "#215 · The First Chapter",
       "price": "$189.83",
       "max": "$200.00",
       "good": true
@@ -73,7 +73,7 @@
     {
       "id": "1",
       "name": "Umbreon ex",
-      "about": "Prismatic Evolutions · #161",
+      "about": "#161 · Prismatic Evolutions",
       "price": "$1,011.54",
       "max": "$900.00",
       "good": false

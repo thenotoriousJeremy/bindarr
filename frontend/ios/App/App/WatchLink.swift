@@ -8,6 +8,7 @@ import WatchConnectivity
 //   status()             -> { installed }   a paired watch has the app
 //   send({ snapshot })   -> {}              JSON text, replaces the last one
 //   clear()              -> {}              logged out
+//   "watchChange"                          a watch was paired or got the app, or the opposite
 //
 // It goes as the application context: iOS keeps only the newest and delivers it when
 // the watch is next in reach, so nothing here waits for the watch.
@@ -83,6 +84,10 @@ public class WatchLink: CAPPlugin, CAPBridgedPlugin, WCSessionDelegate {
     }
 
     public func sessionDidBecomeInactive(_ session: WCSession) {}
+
+    public func sessionWatchStateDidChange(_ session: WCSession) {
+        notifyListeners("watchChange", data: [:])
+    }
 
     // Another watch was put on.
     public func sessionDidDeactivate(_ session: WCSession) {
