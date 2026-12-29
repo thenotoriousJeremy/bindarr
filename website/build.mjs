@@ -17,14 +17,30 @@ const CODE = 'https://github.com/thenotoriousJeremy/bindarr/blob/main/';
 
 // The pages made from Markdown. Their titles are their first headings, and what they cover
 // comes from the table in the README. Every other file a page links to opens on GitHub.
+// `name` and `about` are what a search engine shows: they have to make sense without the site
+// around them, and longer ones get cut off (60 characters with " · Bindarr", and 160).
 const PAGES = [
-  { file: 'docs/install.md', url: '/docs/install/' },
-  { file: 'docs/using-bindarr.md', url: '/docs/using-bindarr/' },
-  { file: 'docs/scanning.md', url: '/docs/scanning/' },
-  { file: 'docs/card-data.md', url: '/docs/card-data/' },
-  { file: 'docs/friends.md', url: '/docs/friends/' },
-  { file: 'docs/backups.md', url: '/docs/backups/' },
-  { file: 'docs/configuration.md', url: '/docs/configuration/' },
+  { file: 'docs/install.md', url: '/docs/install/',
+    name: 'Install with Docker or on Windows, Mac or Linux',
+    about: 'How to install Bindarr with Docker, on Unraid, from a download for Windows, macOS or Linux, or as an app on Android and iPhone.' },
+  { file: 'docs/using-bindarr.md', url: '/docs/using-bindarr/',
+    name: 'Guide to your card collection, binders and decks',
+    about: 'How to add, import and find cards in Bindarr, put them in binders and boxes, build decks, and keep track of sealed products and trades.' },
+  { file: 'docs/scanning.md', url: '/docs/scanning/',
+    name: 'Scan Pokémon, Magic and other trading cards',
+    about: 'How to scan trading cards with your camera in Bindarr: download the scanner and a catalog for each game, set up the camera, and add cards as you go.' },
+  { file: 'docs/card-data.md', url: '/docs/card-data/',
+    name: 'Card data and prices for Pokémon, Magic and more',
+    about: 'Where Bindarr gets cards and prices for each game: TCGplayer, Cardmarket, Scryfall, TCGdex and others, how often prices update, and values for graded cards.' },
+  { file: 'docs/friends.md', url: '/docs/friends/',
+    name: 'Share your card collection and trade with friends',
+    about: 'How to add friends in Bindarr, on your server or their own, see the cards they add, share binders and boxes, and offer trades.' },
+  { file: 'docs/backups.md', url: '/docs/backups/',
+    name: 'Back up and restore your card collection',
+    about: 'How Bindarr backs up your card collection, how to restore it, and how to reset a password.' },
+  { file: 'docs/configuration.md', url: '/docs/configuration/',
+    name: 'Server settings, reverse proxy and single sign-on',
+    about: 'Every environment variable of a Bindarr server, and how to set up HTTPS, a reverse proxy and single sign-on with OpenID Connect.' },
   { file: 'PRIVACY.md', url: '/privacy/' },
   { file: 'TERMS.md', url: '/terms/' },
 ];
@@ -91,14 +107,26 @@ for (const page of PAGES) {
 }
 const docs = PAGES.filter(p => p.url.startsWith('/docs/'));
 const menu = (url) => docs.map(p => `<li><a href="${p.url}"${p.url === url ? ' aria-current="page"' : ''}>${escape(p.title)}</a></li>`).join('\n');
-const doc = (page) => fill(layout, { ...parts, title: escape(page.title), description: escape(plain(page.covers)), url: SITE + page.url, menu: menu(page.url), body: page.html });
+
+// What a page is about, for search engines (schema.org).
+const data = (...things) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': things }).replace(/</g, '\\u003c')}</script>`;
+const crumbs = (page) => ({
+  '@type': 'BreadcrumbList',
+  itemListElement: [['Bindarr', '/'], ['Docs', '/docs/'], [page.title, page.url]]
+    .map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + url })),
+});
+const doc = (page) => fill(layout, {
+  ...parts, name: escape(page.name ?? page.title), description: escape(page.about ?? plain(page.covers)), url: SITE + page.url,
+  data: docs.includes(page.of) ? data(crumbs(page)) : '', menu: menu(page.url), body: page.html,
+});
 
 const pages = new Map();   // the address of each page -> its HTML
 for (const page of PAGES) {
-  pages.set(page.url, doc({ ...page, html: `${page.html}<p class="edit"><a href="${CODE}${page.file}">This page on GitHub</a></p>` }));
+  pages.set(page.url, doc({ ...page, of: page, html: `${page.html}<p class="edit"><a href="${CODE}${page.file}">This page on GitHub</a></p>` }));
 }
 pages.set('/docs/', doc({
-  title: 'Docs', url: '/docs/', covers: 'How to install, set up and use Bindarr',
+  title: 'Docs', url: '/docs/', name: 'Docs for the trading card collection manager',
+  about: 'How to install Bindarr, scan and import trading cards, set up binders and decks, share with friends, and back up your collection.',
   html: `<h1>Docs</h1>\n<ul class="index">${docs.map(p => `<li><a href="${p.url}">${escape(p.title)}</a><p>${p.covers}</p></li>`).join('\n')}</ul>
 <p>For developers: <a href="${CODE}PROJECT.md">architecture</a>, <a href="${CODE}MOBILE.md">the phone apps</a>, <a href="${CODE}CONTRIBUTING.md">contributing</a> and <a href="${CODE}docs/TRANSLATING.md">translating</a></p>`,
 }));
@@ -107,7 +135,27 @@ pages.set('/docs/', doc({
 // this one is out. `until` is the version the note was written for.
 const home = (await text(path.join(HERE, 'index.html')))
   .replace(/<!-- after (\S+) -->([\s\S]*?)<!-- end -->/g, (all, until, note) => (version === until ? note : ''));
-pages.set('/', fill(home, { ...parts, compose: quickStart('yaml'), start: quickStart('bash') }));
+const about = plain(home.match(/<meta name="description" content="([^"]+)"/)[1]);
+const questions = [...home.matchAll(/<dt>([^<]+\?)<\/dt><dd>(.+?)<\/dd>/g)];
+if (!questions.length) problems.push('/: no questions for the structured data');
+const homeData = data(
+  { '@type': 'WebSite', name: 'Bindarr', url: `${SITE}/` },
+  {
+    '@type': 'SoftwareApplication', name: 'Bindarr', url: `${SITE}/`, description: about, image: `${SITE}/images/og.jpg`,
+    applicationCategory: 'UtilitiesApplication', operatingSystem: 'Windows, macOS, Linux, Android, iOS', softwareVersion: version,
+    offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
+    license: 'https://opensource.org/license/mit', downloadUrl: 'https://github.com/thenotoriousJeremy/bindarr/releases/latest',
+    softwareHelp: `${SITE}/docs/`, sameAs: 'https://github.com/thenotoriousJeremy/bindarr',
+  },
+  {
+    '@type': 'FAQPage',
+    mainEntity: questions.map(([, question, answer]) => ({
+      '@type': 'Question', name: plain(question),
+      acceptedAnswer: { '@type': 'Answer', text: answer.replace(/href="\//g, `href="${SITE}/`) },
+    })),
+  },
+);
+pages.set('/', fill(home, { ...parts, data: homeData, compose: quickStart('yaml'), start: quickStart('bash') }));
 pages.set('/404.html', fill(await text(path.join(HERE, '404.html')), parts));
 
 // Every link and picture on every page has to lead somewhere.

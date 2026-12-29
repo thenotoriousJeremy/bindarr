@@ -110,6 +110,14 @@ body.home { --wide: max(var(--side), (100vw - 1320px) / 2); --tab: 128px; --tab-
 .install :not(pre) > code { font-size: .84em; white-space: nowrap; }
 .install .code { margin: 0 0 22px; }
 
+/* The questions, on the same ground as Install */
+.faq { padding: 0 var(--wide) 96px; background: #f6f6f4; color: #1b1b19; --link: #a8261c; }
+.faq h2 { margin: 0 0 24px; font-size: 1.625rem; line-height: 1.32; font-weight: 500; }
+.faq dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0 72px; margin: 0; }
+.faq dl div { padding: 18px 0; border-top: 1px solid #dcdcd6; }
+.faq dt { margin-bottom: 4px; font-size: 1.1875rem; font-weight: 600; }
+.faq dd { margin: 0; color: #5b5b56; }
+
 @media (max-width: 1240px) {
   .decks .side { display: none; }
   .scanning .in { grid-template: auto 1fr / 360px 1fr; gap: 0 64px; }
@@ -127,6 +135,7 @@ body.home { --wide: max(var(--side), (100vw - 1320px) / 2); --tab: 128px; --tab-
   .decks .list { width: 460px; }
   .install .in, .more dl { grid-template-columns: 1fr; }
   .install .ways { margin-top: 20px; }
+  .faq dl { grid-template-columns: 1fr; }
 
   .hero { --shade: linear-gradient(rgb(11 11 12 / .62), rgb(11 11 12 / .62) 60%, transparent); min-height: 0; }
   .hero-in { display: block; padding: 30px var(--side) 0; }
@@ -162,5 +171,6 @@ body.home { --wide: max(var(--side), (100vw - 1320px) / 2); --tab: 128px; --tab-
   .phone img { border-radius: 40px; }
   .games .shots { max-height: none; margin: 0 calc(-1 * var(--side)); }
   .more .in, .install .in { padding-bottom: 60px; }
+  .faq { padding-bottom: 60px; }
   .more dl div { grid-template-columns: 1fr; gap: 0; }
 }
