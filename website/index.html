@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bindarr, a self-hosted collection manager for trading cards</title>
-<meta name="description" content="Scan cards with your phone, track prices, know which binder pocket each card is in, and build decks from what you own.">
+<title>Bindarr: self-hosted Pokémon, Magic &amp; TCG collection manager</title>
+<meta name="description" content="Free, open-source collection manager for Pokémon, Magic, Lorcana, Yu-Gi-Oh! and more. Scan your cards, track prices and find each one in your binders.">
 <link rel="canonical" href="https://bindarr.dev/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://bindarr.dev/">
-<meta property="og:title" content="Bindarr">
-<meta property="og:description" content="A self-hosted collection manager for trading cards">
+<meta property="og:site_name" content="Bindarr">
+<meta property="og:title" content="Bindarr: self-hosted Pokémon, Magic &amp; TCG collection manager">
+<meta property="og:description" content="Free, open-source collection manager for Pokémon, Magic, Lorcana, Yu-Gi-Oh! and more. Scan your cards, track prices and find each one in your binders.">
 <meta property="og:image" content="https://bindarr.dev/images/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -20,6 +21,7 @@
 <link rel="preload" href="/fonts/outfit-v15-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/home.css">
+{{data}}
 </head>
 <body class="home">
 <a class="skip" href="#storage">Skip to the content</a>
@@ -206,6 +208,20 @@
       <p>Free. The code is on <a href="https://github.com/thenotoriousJeremy/bindarr">GitHub</a> under the MIT license.</p>
     </div>
   </div>
+</section>
+
+<!-- build.mjs also puts these into the page's structured data -->
+<section class="faq" id="faq">
+  <h2>Questions</h2>
+  <dl>
+    <div><dt>Is Bindarr free?</dt><dd>Yes. It's open source under the MIT license, with no subscription and no ads.</dd></div>
+    <div><dt>Do I need a server?</dt><dd>No. The Android and iPhone apps also work on their own, with your collection only on the phone. You need a server for share links, several accounts and price alerts. <a href="/docs/install/#mobile-apps">More about the apps</a></dd></div>
+    <div><dt>Can I run it on a NAS or a Raspberry Pi?</dt><dd>Yes, if it runs Docker and has a 64-bit Intel, AMD or ARM processor. There's also a <a href="/docs/install/#unraid">template for Unraid</a>.</dd></div>
+    <div><dt>Can I scan Pokémon, Magic and Yu-Gi-Oh! cards with my phone?</dt><dd>Yes, and cards from every other game here except Marvel Champions. In a phone's browser, the camera only works over HTTPS. <a href="/docs/scanning/">How to set up scanning</a></dd></div>
+    <div><dt>Can I import my collection from another app?</dt><dd>Yes, from a CSV file. Bindarr reads exports from ManaBox, Moxfield, Archidekt, Deckbox, Dragon Shield, TCGplayer, Dreamborn.ink and TCG Collector. For other files, you choose which column is which. <a href="/docs/using-bindarr/#importing">More about importing</a></dd></div>
+    <div><dt>Where do the prices come from?</dt><dd>Mostly from TCGplayer. Magic can use Cardmarket prices in euros. Marvel Champions cards have no market price. <a href="/docs/card-data/#prices">Prices for each game</a></dd></div>
+    <div><dt>Who can see my collection?</dt><dd>It's on your server or your phone, and Bindarr's developer never gets it. Other people see what you share with them. <a href="/privacy/">What Bindarr sends to other services</a></dd></div>
+  </dl>
 </section>
 </main>
 {{footer}}
