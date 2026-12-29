@@ -50,9 +50,15 @@ paired() {
 import json, sys
 print(next((p['watch']['udid'] for p in json.load(sys.stdin)['pairs'].values() if p['phone']['udid'] == '$PHONE'), ''))"
 }
-# The simulators come in pairs already, and a phone takes only so many watches.
+# A watch of another phone's cannot be paired again, so a phone without one gets a new one.
 WATCH=$(paired)
-[ -n "$WATCH" ] || { xcrun simctl pair "$FIRST" "$PHONE" || true; WATCH=$(paired); }
+[ -n "$WATCH" ] || {
+  read -r TYPE RUNTIME <<< "$(xcrun simctl list devices available -j | python3 -c "
+import json, sys
+print(*next((x['deviceTypeIdentifier'], r) for r, l in json.load(sys.stdin)['devices'].items() for x in l if x['udid'] == '$FIRST'))")"
+  NEW=$(xcrun simctl create 'Bindarr watch' "$TYPE" "$RUNTIME") && xcrun simctl pair "$NEW" "$PHONE" || true
+  WATCH=$(paired)
+}
 [ -n "$WATCH" ] || { echo "::warning::The iPhone simulator has no watch."; exit 0; }
 echo "The iPhone's watch is $WATCH"
 for one in "$FIRST" "$WATCH" "$PHONE"; do xcrun simctl shutdown "$one" 2>/dev/null || true; done
