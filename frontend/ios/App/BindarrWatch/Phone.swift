@@ -1,4 +1,5 @@
 import Combine
+import CryptoKit
 import Foundation
 import WatchConnectivity
 
@@ -71,6 +72,7 @@ final class Phone: NSObject, ObservableObject, WCSessionDelegate {
     private func take(_ context: [String: Any]) {
         if context["cleared"] != nil {
             UserDefaults.standard.removeObject(forKey: Self.key)
+            Pictures.forget()
             DispatchQueue.main.async { self.snapshot = nil }
         } else if let text = context["snapshot"] as? String, let new = Snapshot.read(text) {
             UserDefaults.standard.set(text, forKey: Self.key)
@@ -85,5 +87,44 @@ final class Phone: NSObject, ObservableObject, WCSessionDelegate {
 
     func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         take(applicationContext)
+    }
+}
+
+// Card pictures. The watch reads JPEG and PNG by itself; WebP and AVIF, which most are, it
+// has the phone turn into JPEG. What it has shown stays on the watch, for without the phone.
+enum Pictures {
+    struct Unavailable: LocalizedError { let errorDescription: String? }
+
+    private static let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("pictures", isDirectory: true)
+
+    private static func file(_ url: URL) -> URL {
+        let name = SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
+        return folder.appendingPathComponent(name)
+    }
+
+    static func kept(_ url: URL) -> Data? { try? Data(contentsOf: file(url)) }
+
+    static func keep(_ data: Data, for url: URL) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? data.write(to: file(url), options: .atomic)
+    }
+
+    static func forget() { try? FileManager.default.removeItem(at: folder) }
+
+    // Also starts the iPhone app if it is closed.
+    static func fromPhone(_ url: URL) async throws -> Data {
+        guard WCSession.default.activationState == .activated else {
+            throw Unavailable(errorDescription: "no phone yet")
+        }
+        return try await withCheckedThrowingContinuation { done in
+            WCSession.default.sendMessageData(Data(url.absoluteString.utf8)) { data in
+                if data.isEmpty {
+                    done.resume(throwing: Unavailable(errorDescription: "the phone has no picture"))
+                } else {
+                    done.resume(returning: data)
+                }
+            } errorHandler: { done.resume(throwing: $0) }
+        }
     }
 }

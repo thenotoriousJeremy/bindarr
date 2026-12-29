@@ -62,8 +62,11 @@ its max prices (press a card for its picture), and life totals for two to four p
   seconds after a change to the cards, when the watch gets the app and whenever it is opened, and only if a paired
   watch has the app (`src/utils/watchLink.js`). The watch keeps the last one. Logging out
   clears it.
-- The watch fetches a card's picture itself, from the card data provider. A picture on a
-  Bindarr server wants a login, so such a card has none there.
+- The watch cannot read WebP and AVIF, which most card pictures are. It asks the iPhone
+  app, which fetches one from the card data provider and answers with a small JPEG, also
+  when the app is closed (`WatchSession`, started by `AppDelegate`). The watch keeps it.
+  JPEG and PNG it fetches itself. A picture on a Bindarr server wants a login, so such a
+  card has none there.
 - The life totals work without the phone.
 - Its texts are in `Localizable.xcstrings`, not in `src/locales`: the watch follows its
   own language.

@@ -91,8 +91,7 @@ private struct WantedPage: View {
     }
 }
 
-// The watch fetches it, so it needs a connection. Without one the words do. Not AsyncImage:
-// that gives up on the first failure and does not say why.
+// Needs the phone or a connection the first time. Without one the words do.
 private struct CardPicture: View {
     let url: URL
     @State private var picture: UIImage?
@@ -116,17 +115,19 @@ private struct CardPicture: View {
     private func load() async {
         picture = nil
         failed = false
+        if let image = Pictures.kept(url).flatMap(UIImage.init(data:)) {
+            picture = image
+            return
+        }
         for wait in [1, 3, 0] {
             do {
-                let (data, answer) = try await URLSession.shared.data(from: url)
+                let data = try await fetch()
                 if let image = UIImage(data: data) {
+                    Pictures.keep(data, for: url)
                     picture = image
                     return
                 }
-                let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
-                Self.log.error("Not a picture: \(url, privacy: .public) status \(status) type \(answer.mimeType ?? "-", privacy: .public) \(data.count) bytes")
-                // The same bytes again would not help.
-                if status == 200 { break }
+                Self.log.error("Not a picture: \(url, privacy: .public) \(data.count) bytes")
             } catch {
                 Self.log.error("Not fetched: \(url, privacy: .public) \(error.localizedDescription, privacy: .public)")
             }
@@ -135,5 +136,13 @@ private struct CardPicture: View {
             if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
         }
         if !Task.isCancelled { failed = true }
+    }
+
+    private func fetch() async throws -> Data {
+        if !["webp", "avif"].contains(url.pathExtension.lowercased()),
+           let (data, _) = try? await URLSession.shared.data(from: url), UIImage(data: data) != nil {
+            return data
+        }
+        return try await Pictures.fromPhone(url)
     }
 }

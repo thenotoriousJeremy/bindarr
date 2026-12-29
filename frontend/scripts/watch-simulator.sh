@@ -24,7 +24,7 @@ if found: print(*max(found)[2:])"
 open_page() {
   for _ in 1 2 3; do
     if xcrun simctl launch --terminate-running-process "$UDID" $ID -sample YES -page "$1" \
-      -card "$3" -life.players "$2" -life.you 17 -life.opponent 12 -life.third 31 -life.fourth 8; then
+      -life.players "$2" -life.you 17 -life.opponent 12 -life.third 31 -life.fourth 8; then
       sleep 8
       # Still running: it did not crash.
       ! xcrun simctl spawn "$UDID" launchctl list | grep "$ID" > /dev/null || return 0
@@ -44,20 +44,16 @@ for kind in Ultra Series; do
   xcrun simctl boot "$UDID" || true
   xcrun simctl bootstatus "$UDID" -b
   xcrun simctl install "$UDID" "$APP"
-  for page in collection wishlist card card2 life four; do
+  for page in collection wishlist card life four; do
     # The life totals of a game under way: only the life page shows them.
-    PLAYERS=2; OPEN=$page; CARD=0
-    # The second card's picture is in another format.
-    [ "$page" != card2 ] || { CARD=1; OPEN=card; }
+    PLAYERS=2; OPEN=$page
     [ "$page" != four ] || { PLAYERS=4; OPEN=life; }
-    open_page $OPEN $PLAYERS $CARD || { echo "::error::The Watch app does not run on its $page page ($kind)."; BAD=1; continue; }
+    open_page $OPEN $PLAYERS || { echo "::error::The Watch app does not run on its $page page ($kind)."; BAD=1; continue; }
     FILE="$OUT/$(echo "$kind" | tr '[:upper:]' '[:lower:]')-$page.png"
     xcrun simctl io "$UDID" screenshot "$FILE"
     sips -g pixelWidth -g pixelHeight "$FILE" | tail -2
     SHOTS=$((SHOTS + 1))
   done
-  # Why a card has no picture, if one has none.
-  xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate "subsystem == '$ID'" || true
   [ "$UDID" = "$FIRST" ] || xcrun simctl shutdown "$UDID"
 done
 if [ -n "$BAD" ]; then
@@ -103,6 +99,21 @@ for try in $(seq 36); do
     sleep 3
     xcrun simctl io "$WATCH" screenshot "$OUT/from-the-phone.png"
     echo "The phone's numbers arrived on the watch."
+    # Pictures need the phone, so only this watch has them. The second card asks a phone
+    # whose app is closed.
+    for card in 0 1; do
+      [ $card = 0 ] || xcrun simctl terminate "$PHONE" com.bindarr.app || true
+      xcrun simctl launch --terminate-running-process "$WATCH" $ID -page card -card $card || true
+      for _ in $(seq 12); do
+        sleep 5
+        [ "$(ls "$DATA/Library/Caches/pictures" 2>/dev/null | wc -l)" -le $card ] || break
+      done
+      sleep 3
+      xcrun simctl io "$WATCH" screenshot "$OUT/from-the-phone-card$card.png"
+      [ "$(ls "$DATA/Library/Caches/pictures" 2>/dev/null | wc -l)" -gt $card ] \
+        || echo "::warning::The watch did not get the picture of card $card from the phone."
+    done
+    xcrun simctl spawn "$WATCH" log show --last 10m --style compact --predicate "subsystem == '$ID'" || true
     exit 0
   fi
 done
