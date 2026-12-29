@@ -34,7 +34,7 @@ import { isDataWrite, noteWrite, takeUnseenWrites } from './utils/unseenWrites';
 import { startWaiting, waiting } from './utils/waiting';
 import { hiddenTabs, splitTabs, tabOf } from './utils/navTabs';
 import { NAV_TAB_META } from './utils/navTabMeta';
-import { usePhone } from './utils/useMediaQuery';
+import { usePhone, useWidePhone } from './utils/useMediaQuery';
 import { useShortcuts } from './utils/useShortcuts';
 import { wishlist } from './utils/wishlist';
 import { useFriendsWatch } from './utils/useFriendsStatus';
@@ -377,7 +377,7 @@ function App() {
   // Whether this server has Friends, and the number on its tab (utils/friendsStatus.js).
   const friends = useFriendsWatch(!shareToken && token && user ? user.username : null, activeTab === 'friends');
   const showsTab = (tab) => friends.shows(tab) && (tab !== 'sealed' || hasBoosters(game));
-  const { bar, rest } = splitTabs(user, { phone: usePhone(), shows: showsTab, friends: friends.on });
+  const { bar, rest } = splitTabs(user, { phone: usePhone(), wide: useWidePhone(), shows: showsTab, friends: friends.on });
   useStartPage(!shareToken && !!token && !!user, friends.on && !hiddenTabs(user).includes('friends'));
   const tabsShown = bar.join();
   const addMenuRef = useRef(null);

@@ -96,18 +96,16 @@ export default function BinderViewPanel({
     artPockets: artByPage.get(c.id) || null
   });
 
+  // A swipe turns the page, or the two. Cards are dragged with a mouse only (useCardMoves).
+  const swipe = { onTouchStart: handleTouchStart, onTouchEnd: handleTouchEnd, style: { touchAction: 'pan-y' } };
+
   let binderPages;
   if (single) {
     const targetIdx = Math.min(activePageIndex, compartments.length - 1);
     const activePage = compartments[targetIdx];
     if (!activePage) return null;
     binderPages = (
-      <div
-        className="binder-page-container is-single"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        style={{ touchAction: 'pan-y' }}
-      >
+      <div className="binder-page-container is-single" {...swipe}>
         <div className="glass-panel binder-page-left">
           <CompartmentView {...pageProps(activePage)} locationType={selectedLoc.type} />
         </div>
@@ -121,7 +119,7 @@ export default function BinderViewPanel({
     // The missing half of an opening or closing spread keeps its side, so the page that
     // is there stays on its own.
     binderPages = (
-      <div className="binder-page-container">
+      <div className="binder-page-container" {...swipe}>
         <div className={left ? 'glass-panel binder-page-left' : 'binder-no-page'}>
           {left && <CompartmentView {...pageProps(left)} locationType={selectedLoc.type} />}
         </div>

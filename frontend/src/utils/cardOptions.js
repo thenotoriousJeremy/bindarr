@@ -142,6 +142,14 @@ export function binderSpread(pageIndex) {
   return { spread, leftIdx: spread * 2 - 1, rightIdx: spread * 2 };
 }
 
+// The page a swipe turns to, one on (`by` 1) or back (-1): the next page, or the next two
+// that face each other. At either end it stays.
+export function turnedTo(pageIndex, by, total, single) {
+  const at = Math.min(Math.max(0, pageIndex), total - 1);
+  const to = single ? at + by : Math.max(0, binderSpread(at).leftIdx + by * 2);
+  return to < 0 || to >= total ? at : to;
+}
+
 // Container type labels are translated, but the type itself is the English string
 // stored in the database, so the two are paired here rather than in each screen
 // that renders one. The label is t(`container.type.${containerTypeKey(type)}`);

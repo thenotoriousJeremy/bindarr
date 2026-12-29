@@ -37,6 +37,12 @@ test('a phone has five on its bar and the rest in the account menu', () => {
   assert.deepEqual(phone(hiding('deckbuilder')), { bar: ['dashboard', 'collection', 'sets', 'storage', 'sealed'], rest: ['deckbuilder', 'trades', 'friends', 'notes'] });
 });
 
+test('an open foldable has room for eight', () => {
+  const { bar, rest } = splitTabs({}, { phone: true, wide: true, friends: true });
+  assert.deepEqual(bar, ['friends', 'dashboard', 'collection', 'sets', 'deckbuilder', 'storage', 'sealed', 'trades']);
+  assert.deepEqual(rest, ['notes']);
+});
+
 test('what was chosen in the old menu holds until something is chosen in this one', () => {
   assert.deepEqual(hiddenTabs({ nav_tabs: ['add-cards', 'storage', 'deckbuilder', 'notes'] }), []);
   assert.deepEqual(hiddenTabs({ nav_tabs: ['add-cards', 'storage'] }), ['deckbuilder', 'notes']);
