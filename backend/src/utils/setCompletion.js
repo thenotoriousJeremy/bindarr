@@ -65,7 +65,7 @@ const known = (p) => (Number(p) > 0 ? Number(p) : null);
 // what a collector completes. Read off which price columns were filled — but only
 // by a source that prices each finish separately: TCGplayer does (pokemontcg.io
 // passes its quotes through, TCGCSV writes one column per subtype) and so does
-// pokemontcgapi.com, which labels every quote with its printing. A TCGdex row does
+// pokemontcgapi.com and WhatTrack, which label every quote with its printing. A TCGdex row does
 // not qualify: where TCGplayer has no quote it falls back to Cardmarket, whose
 // "holo" price on a common is the REVERSE holo, so a priced holo column there is
 // not a holo that exists (TCGdex's own variants for sv01-001 are normal + reverse,
@@ -81,7 +81,7 @@ const VARIANT_GAMES = new Set(['pokemon']);
 const FINISH_SOURCES = new Set(['tcgcsv', 'tcgcsv-en', 'pokemontcg', 'pokemontcgapi-tcgplayer', 'pokemontcgapi-cardmarket']);
 
 function knownVariants(card) {
-  if (!FINISH_SOURCES.has(card.price_source)) return [];
+  if (!FINISH_SOURCES.has(card.price_source) && !String(card.price_source).startsWith('whattrack')) return [];
   return VARIANTS.filter(v => known(card[v.column]) != null)
     .map(v => ({ printing: v.printing, price: known(card[v.column]) }));
 }

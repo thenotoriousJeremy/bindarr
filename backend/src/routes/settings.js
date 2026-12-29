@@ -81,6 +81,8 @@ async function getEffectiveSettings() {
   if (pokemontcg_closed && pokemon_provider === 'pokemontcg') pokemon_provider = 'tcgdex';
   const pokemontcg_switched_at = await require('../utils/pokemontcgShutdown').switchedAt();
   const mtg_price_source = row && row.mtg_price_source === 'cardmarket' ? 'cardmarket' : 'tcgplayer';
+  // What is in use: without its key, WhatTrack is not.
+  const pokemon_price_source = await require('../whattrackApi').active() ? 'whattrack' : 'tcgplayer';
   const scan_exclude_tokens = !!(row && row.scan_exclude_tokens);
   const scan_exclude_art_cards = !!(row && row.scan_exclude_art_cards);
   const scan_exclude_jumpstart = !!(row && row.scan_exclude_jumpstart);
@@ -104,6 +106,7 @@ async function getEffectiveSettings() {
     pokemontcg_closed,
     pokemontcg_switched_at,
     mtg_price_source,
+    pokemon_price_source,
     price_refresh_days,
     scan_exclude_tokens,
     scan_exclude_art_cards,
@@ -136,6 +139,7 @@ router.put('/', requireAdmin, route("Couldn't save the settings", async (req, re
     public_base_url,
     pokemon_provider,
     mtg_price_source,
+    pokemon_price_source,
     price_refresh_days,
     scan_exclude_tokens,
     scan_exclude_art_cards,
@@ -156,6 +160,15 @@ router.put('/', requireAdmin, route("Couldn't save the settings", async (req, re
   const scryfallApi = require('../scryfallApi');
   if (mtg_price_source !== undefined && !scryfallApi.MTG_PRICE_SOURCES.includes(mtg_price_source)) {
     return res.status(400).json({ error: `MTG price source must be one of: ${scryfallApi.MTG_PRICE_SOURCES.join(', ')}.` });
+  }
+  const whattrackApi = require('../whattrackApi');
+  if (pokemon_price_source !== undefined) {
+    if (!whattrackApi.POKEMON_PRICE_SOURCES.includes(pokemon_price_source)) {
+      return res.status(400).json({ error: `Pokémon price source must be one of: ${whattrackApi.POKEMON_PRICE_SOURCES.join(', ')}.` });
+    }
+    if (pokemon_price_source === 'whattrack' && !whattrackApi.hasKey()) {
+      return res.status(400).json({ error: 'Set WHATTRACK_KEY on the server first' });
+    }
   }
   let provider;
   if (pokemon_provider !== undefined) {
@@ -206,11 +219,12 @@ router.put('/', requireAdmin, route("Couldn't save the settings", async (req, re
     baseUrl = trimmed.replace(/\/+$/, '');
   }
 
-  const before = await db.get(`SELECT mtg_price_source, pokemon_provider FROM app_settings WHERE id = 1`);
+  const before = await db.get(`SELECT mtg_price_source, pokemon_price_source, pokemon_provider FROM app_settings WHERE id = 1`);
   // Then every write, in one transaction: all of the save or none of it.
   const flag = (v) => (v ? 1 : 0);
   const writes = [
     ['mtg_price_source', mtg_price_source],
+    ['pokemon_price_source', pokemon_price_source],
     ['pokemon_provider', provider],
     ['price_refresh_days', refreshDays],
     ['scan_exclude_tokens', scan_exclude_tokens === undefined ? undefined : flag(scan_exclude_tokens)],
@@ -244,6 +258,12 @@ router.put('/', requireAdmin, route("Couldn't save the settings", async (req, re
         console.error(`MTG re-price after price source change failed: ${e.message}`);
       });
     }
+  }
+  if (pokemon_price_source !== undefined && ((before && before.pokemon_price_source) || 'tcgplayer') !== pokemon_price_source) {
+    console.log(`Pokémon price source changed to ${pokemon_price_source} — re-pricing owned Pokémon cards.`);
+    require('../utils/backgroundWork').start('Pokémon re-price', () => whattrackApi.repriceForSourceChange()).catch(e => {
+      console.error(`Pokémon re-price after price source change failed: ${e.message}`);
+    });
   }
   // Switching provider re-numbers everything downstream of it, and leaving the
   // old numbering in place is worse than the switch itself: the `sets` table

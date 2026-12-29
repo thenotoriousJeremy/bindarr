@@ -11,14 +11,15 @@ import { useFriendsStatus } from '../utils/useFriendsStatus';
 // one account is the admin and there is no Admin tab (see App.jsx).
 //
 // deviceMode drops what only means something on a server: the public base URL
-// (share links, which nothing can follow to a phone) and pokemontcgapi.com,
-// whose key is server configuration.
+// (share links, which nothing can follow to a phone), and pokemontcgapi.com and
+// WhatTrack, whose keys are server configuration.
 function InstanceSettings({ showToast, deviceMode = false }) {
   const { t, locale } = useT();
   const [publicBaseUrl, setPublicBaseUrl] = useState('');
   const [pokemonProvider, setPokemonProvider] = useState('tcgdex');
   const [pokemontcg, setPokemontcg] = useState({ closed: false, switchedAt: null });
   const [mtgPriceSource, setMtgPriceSource] = useState('tcgplayer');
+  const [pokemonPriceSource, setPokemonPriceSource] = useState('tcgplayer');
   const [priceRefreshDays, setPriceRefreshDays] = useState(1);
   const [sealedTcgExtra, setSealedTcgExtra] = useState(false);
   const [friendsMembers, setFriendsMembers] = useState(true);
@@ -36,6 +37,7 @@ function InstanceSettings({ showToast, deviceMode = false }) {
     setPokemonProvider(data.pokemon_provider || 'tcgdex');
     setPokemontcg({ closed: !!data.pokemontcg_closed, switchedAt: data.pokemontcg_switched_at || null });
     setMtgPriceSource(data.mtg_price_source || 'tcgplayer');
+    setPokemonPriceSource(data.pokemon_price_source || 'tcgplayer');
     setPriceRefreshDays(data.price_refresh_days ?? 1);
     setSealedTcgExtra(!!data.sealed_tcg_extra_enabled);
     setFriendsMembers(data.friends_members !== false);
@@ -67,7 +69,7 @@ function InstanceSettings({ showToast, deviceMode = false }) {
     setSettingsLoading(true);
     try {
       const { data } = await sendJson('/api/settings', 'PUT', {
-        ...(deviceMode ? {} : { public_base_url: publicBaseUrl }),
+        ...(deviceMode ? {} : { public_base_url: publicBaseUrl, pokemon_price_source: pokemonPriceSource }),
         pokemon_provider: pokemonProvider,
         mtg_price_source: mtgPriceSource,
         price_refresh_days: Number(priceRefreshDays),
@@ -148,6 +150,26 @@ function InstanceSettings({ showToast, deviceMode = false }) {
             {pokemontcg.switchedAt && <><br />{t('migration.autoSwitched', { date: new Date(pokemontcg.switchedAt).toLocaleDateString(locale) })}</>}
           </p>
         </div>
+        {/* Which prices Pokémon cards get first (#298): TCGplayer's, or WhatTrack's in
+            pounds for the cards it has. Instance-wide, as Magic's below. */}
+        {!deviceMode && (
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label htmlFor="admin-pokemon-price-source">{t('admin.pokemonPriceSource')}</label>
+            <select
+              id="admin-pokemon-price-source"
+              className="select-control"
+              value={pokemonPriceSource}
+              onChange={(e) => setPokemonPriceSource(e.target.value)}
+              disabled={locked}
+            >
+              <option value="tcgplayer">{t('admin.mtgPriceTcgplayer')}</option>
+              <option value="whattrack">{t('admin.pokemonPriceWhattrack')}</option>
+            </select>
+            <p style={{ margin: '0.4rem 0 0', fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+              {t('admin.pokemonPriceSourceHint')}
+            </p>
+          </div>
+        )}
         {/* Which marketplace Magic prices are read from first (#93). Scryfall
             quotes TCGplayer in USD and Cardmarket in EUR; reading USD first left
             European collections a mix of the two, summed as one number on the

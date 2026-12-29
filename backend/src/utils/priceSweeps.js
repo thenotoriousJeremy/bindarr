@@ -121,6 +121,8 @@ const PRICE_SWEEPS = [
   // cache up to date before pricing from it, through syncIfUpdatedSafely, which
   // never throws: a failed or paused sync prices from the last complete cache.
   { key: 'tcgcsv', run: () => require('../tcgcsvApi').updateCollectionPrices() },
+  // Except WhatTrack, where an admin selected it: it replaces the prices it has.
+  { key: 'whattrack', run: () => require('../whattrackApi').updateCollectionPrices() },
   // Riftbound: TCGplayer prices from TCGCSV category 89, by product id.
   { key: 'riftbound', run: () => require('../riftboundPrices').updateCollectionPrices() },
   // Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited, Gundam: their

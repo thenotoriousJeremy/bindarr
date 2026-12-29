@@ -10,6 +10,9 @@ release also carries fuller notes on its
 
 - **What a half-scanned box still has to give.** With only some of a box's cards in,
   its page says how much of the price no card carries yet.
+- **UK prices for Pokémon cards**, optional and off by default. Set `WHATTRACK_KEY` on the
+  server and pick WhatTrack under **Admin → Server settings**. Prices are in pounds, and
+  each says whether it comes from UK sales or is an estimate.
 
 ### Changed
 

@@ -22,6 +22,7 @@ services:
       # - SSL_CERT_PATH=                   # Your own certificate, e.g. /certs/fullchain.pem (mount it: ./certs:/certs:ro). Omit for an auto-generated self-signed one
       # - SSL_KEY_PATH=                    # Its private key
       # - POKEMONTCGAPI_KEY=               # Optional provider; also select it in Admin -> Instance Settings
+      # - WHATTRACK_KEY=                   # Optional UK prices for Pokémon cards; also select them in Admin -> Server settings
       # - POKEMON_TCG_API_KEY=             # Only if you already hold one. Raises the rate limit for the deprecated pokemontcg.io provider (registrations closed; keys stop working 2027-03-01). TCGdex, the default, needs no key
       # - TCGCSV_BASE_URL=                 # Price data source. Defaults to the project's TCGCSV mirror; set only for your own cache, e.g. http://tcgcsv-cache:8080
       # - PUBLIC_BASE_URL=                 # External URL behind a reverse proxy, e.g. https://cards.example.com. Used for share links AND auto-allowed as a CORS origin (so proxied logins work with just this set)

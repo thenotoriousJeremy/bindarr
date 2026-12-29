@@ -671,6 +671,11 @@ async function addProviderSettings(addColumns) {
     // of $ and € that the dashboard summed as one number. See
     // scryfallApi.normalizeCard for how the choice is applied.
     mtg_price_source: `TEXT NOT NULL DEFAULT 'tcgplayer'`,
+    // The same choice for Pokémon (whattrackApi.js), its sweep's clock, and when each
+    // set was last asked for (JSON).
+    pokemon_price_source: `TEXT NOT NULL DEFAULT 'tcgplayer'`,
+    whattrack_prices_swept_at: 'DATETIME',
+    whattrack_asked: 'TEXT',
   });
 }
 

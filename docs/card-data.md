@@ -65,6 +65,17 @@ Set `POKEMONTCGAPI_KEY` in the server's environment, restart, then select it und
 
 The API charges credits, mostly for prices, so Bindarr fetches prices only when a card enters your collection and in the scheduled refresh of cards you own. Search results show no price until a card is added. Switching provider doesn't change existing cards' ids; rebuild the scan catalog to include the new provider's cards.
 
+### UK prices from WhatTrack
+
+Pokémon prices come from TCGplayer, in US dollars. For prices in pounds instead, get an API key from [WhatTrack](https://whattrack.io/api/), set `WHATTRACK_KEY` in the server's environment, restart, then set **Admin → Server settings → Pokémon price source** to WhatTrack.
+
+- It covers English and Japanese cards you own, have in a deck or want, and some Korean and Chinese ones. A card gets a price only when its set, number and name all match. Every other card keeps its TCGplayer price.
+- A card's price says **UK sales** or **estimate**. Prices are for ungraded cards.
+- The free plan allows 100 requests a day. Prices update set by set, one request for every 50 cards in a set. When the limit is reached, the rest follow the next day. Cards you add get their price with the next update.
+- Switching back to TCGplayer updates prices again. The price history starts over with each currency.
+
+The key is server configuration, so the phone app without a server doesn't offer it.
+
 ## Riftbound
 
 Card data comes from RiftCodex, a free community API. Art is loaded from Riot's own CDN; none is bundled. Sets TCGplayer sells that RiftCodex hasn't added yet (such as Radiance) come from TCGplayer's catalog. Their cards get the ids RiftCodex will use, so nothing changes in anyone's collection when RiftCodex catches up. Decks are checked against Riot's construction rules.

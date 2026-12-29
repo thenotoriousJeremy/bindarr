@@ -21,6 +21,16 @@ function sourceLabel(id) {
   return known ? <a key="source" href={known.url} target="_blank" rel="noopener noreferrer">{known.name}</a> : id;
 }
 
+// The line naming the price's marketplace. WhatTrack's is linked, and says whether the
+// price comes from sales or is an estimate.
+function marketLabel(t, from) {
+  if (!from) return t('panel.market');
+  if (!from.url) return t(from.english ? 'panel.marketAtEnglish' : 'panel.marketAt', { source: from.name });
+  return fillParts(t(from.estimate ? 'panel.marketEstimate' : 'panel.marketUkSales'), {
+    source: <a key="source" href={from.url} target="_blank" rel="noopener noreferrer">{from.name}</a>,
+  });
+}
+
 // What the card fetches and how that moved, what was paid for the copies, and what is up
 // on them. `price` is the market's for the finish shown; `rows` are the copies, if any. Of a
 // game nobody prices, only what was paid and a value set on a copy are left to say.
@@ -74,7 +84,7 @@ export default function CardPrices({ card, price, rows }) {
         </div>
       )}
       <dl className="card-facts">
-        {priced && <div><dt>{from ? t(from.english ? 'panel.marketAtEnglish' : 'panel.marketAt', { source: from.name }) : t('panel.market')}</dt><dd>{price > 0 ? show(price, card.price_currency).text : t('panel.noPrice')}</dd></div>}
+        {priced && <div><dt>{marketLabel(t, from)}</dt><dd>{price > 0 ? show(price, card.price_currency).text : t('panel.noPrice')}</dd></div>}
         {owned.length > 0 && worthOf(owned) !== show(price * owned.length, card.price_currency).amount && (
           <div><dt>{t('panel.yours', { count: owned.length })}</dt><dd>{priceText(worthOf(owned), currency)}</dd></div>
         )}
