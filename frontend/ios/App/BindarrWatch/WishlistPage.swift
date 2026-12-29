@@ -1,5 +1,6 @@
 import OSLog
 import SwiftUI
+import UIKit
 
 struct WishlistPage: View {
     let snapshot: Snapshot?
