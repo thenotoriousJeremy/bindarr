@@ -6,6 +6,8 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-29
+
 ### Added
 
 - **What a half-scanned box still has to give.** With only some of a box's cards in,
@@ -13,6 +15,7 @@ release also carries fuller notes on its
 
 ### Changed
 
+- **The iPhone app's icon has a bigger logo.**
 - **Another member's list of what is in a product no longer changes your purchases.**
   Opening one adds what the list said when you saved the purchase. A list you were never
   shown adds nothing. Your own lists and an admin's work as before.
