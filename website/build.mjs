@@ -113,7 +113,8 @@ pages.set('/404.html', fill(await text(path.join(HERE, '404.html')), parts));
 // Every link and picture on every page has to lead somewhere.
 // riot.txt holds the code by which Riot checks that this website belongs to the people who
 // applied for its Riftbound API. Nothing else may be in it.
-const FILES = ['style.css', 'home.css', 'site.js', 'images', 'riot.txt'];
+// google….html does the same for Google Search Console. Google checks it again now and then.
+const FILES = ['style.css', 'home.css', 'site.js', 'images', 'riot.txt', 'googlebee592f02eda454a.html'];
 const COPIES = [
   ['frontend/public/logo.svg', 'logo.svg'],
   ['frontend/public/icons/apple-touch-icon.png', 'apple-touch-icon.png'],
