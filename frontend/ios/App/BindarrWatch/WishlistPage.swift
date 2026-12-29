@@ -1,3 +1,4 @@
+import OSLog
 import SwiftUI
 
 struct WishlistPage: View {
@@ -7,8 +8,10 @@ struct WishlistPage: View {
 
     init(snapshot: Snapshot?) {
         self.snapshot = snapshot
-        let first = UserDefaults.standard.string(forKey: "page") == "card" ? snapshot?.wishlist.first : nil
-        _path = State(initialValue: first.map { [$0.id] } ?? [])
+        // `-page card -card 1` opens the second one, for ios.yml.
+        let asked = UserDefaults.standard
+        let cards = asked.string(forKey: "page") == "card" ? snapshot?.wishlist.dropFirst(asked.integer(forKey: "card")) : nil
+        _path = State(initialValue: cards?.first.map { [$0.id] } ?? [])
     }
 
     var body: some View {
@@ -76,18 +79,7 @@ private struct WantedPage: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 6) {
-                // The watch fetches it, so it needs a connection. Without one the words do.
-                if let url = card.image.flatMap(URL.init(string:)) {
-                    AsyncImage(url: url) { phase in
-                        if let image = phase.image {
-                            image.resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 6))
-                        } else if phase.error == nil {
-                            ProgressView().frame(height: 120)
-                        }
-                    }
-                    .frame(maxHeight: 170)
-                    .accessibilityHidden(true)
-                }
+                if let url = card.image.flatMap(URL.init(string:)) { CardPicture(url: url) }
                 Text(card.name).font(.headline)
                 Text(card.about).font(.footnote).foregroundStyle(.secondary)
                 Prices(card: card).font(.body)
@@ -95,5 +87,52 @@ private struct WantedPage: View {
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
         }
+    }
+}
+
+// The watch fetches it, so it needs a connection. Without one the words do. Not AsyncImage:
+// that gives up on the first failure and does not say why.
+private struct CardPicture: View {
+    let url: URL
+    @State private var picture: UIImage?
+    @State private var failed = false
+
+    private static let log = Logger(subsystem: "com.bindarr.app.watchkitapp", category: "picture")
+
+    var body: some View {
+        Group {
+            if let picture {
+                Image(uiImage: picture).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 6))
+            } else if !failed {
+                ProgressView().frame(height: 120)
+            }
+        }
+        .frame(maxHeight: 170)
+        .accessibilityHidden(true)
+        .task(id: url) { await load() }
+    }
+
+    private func load() async {
+        picture = nil
+        failed = false
+        for wait in [1, 3, 0] {
+            do {
+                let (data, answer) = try await URLSession.shared.data(from: url)
+                if let image = UIImage(data: data) {
+                    picture = image
+                    return
+                }
+                let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
+                Self.log.error("Not a picture: \(url, privacy: .public) status \(status) type \(answer.mimeType ?? "-", privacy: .public) \(data.count) bytes")
+                // The same bytes again would not help.
+                if status == 200 { break }
+            } catch {
+                Self.log.error("Not fetched: \(url, privacy: .public) \(error.localizedDescription, privacy: .public)")
+            }
+            // The page was left.
+            if Task.isCancelled { return }
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+        }
+        if !Task.isCancelled { failed = true }
     }
 }

@@ -15,12 +15,12 @@ struct LifePage: View {
         // The others across the table, you nearest to yourself.
         VStack(spacing: 4) {
             HStack(spacing: 4) {
-                LifeBox(name: "Opponent", number: players > 2 ? 1 : nil, color: .orange, life: $opponent)
-                if players > 2 { LifeBox(name: "Opponent", number: 2, color: .green, life: $third) }
+                LifeBox(name: "Opponent", number: players > 2 ? 1 : nil, narrow: players > 2, color: .orange, life: $opponent)
+                if players > 2 { LifeBox(name: "Opponent", number: 2, narrow: true, color: .green, life: $third) }
             }
             HStack(spacing: 4) {
-                if players > 3 { LifeBox(name: "Opponent", number: 3, color: .purple, life: $fourth) }
-                LifeBox(name: "You", number: nil, color: .blue, life: $you)
+                if players > 3 { LifeBox(name: "Opponent", number: 3, narrow: true, color: .purple, life: $fourth) }
+                LifeBox(name: "You", number: nil, narrow: players > 3, color: .blue, life: $you)
             }
         }
         .navigationTitle("Life")
@@ -79,10 +79,12 @@ private struct NewGame: View {
 }
 
 // One player: the left half takes one off, the right half adds one. What the last presses
-// came to stands above the total for a moment.
+// came to stands by the total for a moment.
+// In a narrow box the signs are under the total: beside it, 12 reads as −12.
 private struct LifeBox: View {
     let name: LocalizedStringKey
     let number: Int?
+    let narrow: Bool
     let color: Color
     @Binding var life: Int
     @State private var change = 0
@@ -91,25 +93,26 @@ private struct LifeBox: View {
     var body: some View {
         ZStack {
             HStack(spacing: 0) {
-                step(-1, "minus", "Minus 1", .leading)
-                step(1, "plus", "Plus 1", .trailing)
+                step(-1, "minus", "Minus 1", narrow ? .bottomLeading : .leading)
+                step(1, "plus", "Plus 1", narrow ? .bottomTrailing : .trailing)
             }
             Text(life.formatted())
-                .font(.system(size: 44, weight: .bold, design: .rounded))
+                .font(.system(size: narrow ? 40 : 44, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
-                .padding(.horizontal, 28)
+                .padding(.horizontal, narrow ? 6 : 28)
+                .padding(.bottom, narrow ? 18 : 0)
                 .allowsHitTesting(false)
                 .accessibilityLabel(label)
                 .accessibilityValue(Text(life.formatted()))
         }
-        .overlay(alignment: .top) {
+        .overlay(alignment: narrow ? .bottom : .top) {
             if change != 0 {
                 Text(verbatim: (change > 0 ? "+" : "−") + abs(change).formatted())
                     .font(.caption2.bold())
                     .foregroundStyle(color)
-                    .padding(.top, 2)
+                    .padding(narrow ? .bottom : .top, narrow ? 6 : 2)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -137,9 +140,11 @@ private struct LifeBox: View {
             }
         } label: {
             Image(systemName: symbol)
-                .font(.title3.bold())
+                .font(narrow ? .body.bold() : .title3.bold())
                 .foregroundStyle(color)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, narrow ? 12 : 8)
+                // As high as a plus: a minus alone would sit lower.
+                .frame(height: narrow ? 26 : nil)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side)
                 .contentShape(Rectangle())
         }

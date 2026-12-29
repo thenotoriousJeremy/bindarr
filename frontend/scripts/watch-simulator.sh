@@ -19,16 +19,19 @@ found = [(int(re.sub(r'\D', '', r.split('watchOS')[1])), [int(n) for n in re.fin
 if found: print(*max(found)[2:])"
 }
 
-# Opens the app on a page. A busy simulator may refuse once; a crash refuses each time.
+# Opens the app on a page. After a few launches a simulator may refuse them all ("Scene
+# update failed") until it is started again; a crash comes back each time.
 open_page() {
   for _ in 1 2 3; do
     if xcrun simctl launch --terminate-running-process "$UDID" $ID -sample YES -page "$1" \
-      -life.players "$2" -life.you 17 -life.opponent 12 -life.third 31 -life.fourth 8; then
+      -card "$3" -life.players "$2" -life.you 17 -life.opponent 12 -life.third 31 -life.fourth 8; then
       sleep 8
       # Still running: it did not crash.
       ! xcrun simctl spawn "$UDID" launchctl list | grep "$ID" > /dev/null || return 0
     fi
-    sleep 5
+    xcrun simctl shutdown "$UDID" || true
+    xcrun simctl boot "$UDID" || true
+    xcrun simctl bootstatus "$UDID" -b
   done
   return 1
 }
@@ -41,16 +44,20 @@ for kind in Ultra Series; do
   xcrun simctl boot "$UDID" || true
   xcrun simctl bootstatus "$UDID" -b
   xcrun simctl install "$UDID" "$APP"
-  for page in collection wishlist card life four; do
+  for page in collection wishlist card card2 life four; do
     # The life totals of a game under way: only the life page shows them.
-    PLAYERS=2; OPEN=$page
+    PLAYERS=2; OPEN=$page; CARD=0
+    # The second card's picture is in another format.
+    [ "$page" != card2 ] || { CARD=1; OPEN=card; }
     [ "$page" != four ] || { PLAYERS=4; OPEN=life; }
-    open_page $OPEN $PLAYERS || { echo "::error::The Watch app does not run on its $page page ($kind)."; BAD=1; continue; }
+    open_page $OPEN $PLAYERS $CARD || { echo "::error::The Watch app does not run on its $page page ($kind)."; BAD=1; continue; }
     FILE="$OUT/$(echo "$kind" | tr '[:upper:]' '[:lower:]')-$page.png"
     xcrun simctl io "$UDID" screenshot "$FILE"
     sips -g pixelWidth -g pixelHeight "$FILE" | tail -2
     SHOTS=$((SHOTS + 1))
   done
+  # Why a card has no picture, if one has none.
+  xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate "subsystem == '$ID'" || true
   [ "$UDID" = "$FIRST" ] || xcrun simctl shutdown "$UDID"
 done
 if [ -n "$BAD" ]; then
