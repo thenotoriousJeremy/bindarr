@@ -19,11 +19,13 @@ export default function ContainerHead({
   location, locations, cards, shownCards, isBinder, isCustom, looks, onArtwork,
   moveMode, onArrange, storage, looseCount, pileOpen, onPile, cardScale, setCardScale,
   onAddCompartment, onResort, onSettings, onToggleLock, onDelete, onBulkEdited, onUp, showToast,
+  // Buttons as icons alone, as on a phone.
+  compact = false,
   // What the planned cards still to buy would cost, { currency: amount }.
   toBuy,
 }) {
   const { t } = useT();
-  const phone = usePhone();
+  const small = usePhone() || compact;
   const game = useCurrentGame();
   const friends = useFriendsStatus();
   const worthOf = useWorth();
@@ -51,7 +53,7 @@ export default function ContainerHead({
     { items: [{ key: 'delete', Icon: Trash2, label: t(`places.menu.delete${kind}`), hint: held > 0 ? t('places.menu.cardsGo', { count: held }) : undefined, disabled: locked, danger: true, onSelect: onDelete }] },
   ];
   const tool = (key, Icon, label, props) => (
-    <button key={key} type="button" className={phone ? 'finder-tool' : 'finder-chip'} aria-label={phone ? label : undefined} {...props}><Icon size={phone ? 20 : 16} aria-hidden="true" />{!phone && ` ${label}`}</button>
+    <button key={key} type="button" className={small ? 'finder-tool' : 'finder-chip'} aria-label={small ? label : undefined} {...props}><Icon size={small ? 20 : 16} aria-hidden="true" />{!small && ` ${label}`}</button>
   );
 
   return (
@@ -71,8 +73,8 @@ export default function ContainerHead({
             'aria-pressed': storage.selectMode, disabled: locked, title: t(locked ? 'loc.isLocked' : 'loc.selectHint'),
             onClick: () => (storage.selectMode ? storage.exitSelectMode() : storage.setSelectMode(true)),
           })}
-          <MenuButton label={t(`places.menu.of${kind}`)} buttonClassName={phone ? 'finder-tool' : 'finder-chip'} groups={groups} iconSize={16}>
-            <Ellipsis size={phone ? 20 : 16} aria-hidden="true" />{!phone && ` ${t(`places.menu.of${kind}`)}`}
+          <MenuButton label={t(`places.menu.of${kind}`)} buttonClassName={small ? 'finder-tool' : 'finder-chip'} groups={groups} iconSize={16}>
+            <Ellipsis size={small ? 20 : 16} aria-hidden="true" />{!small && ` ${t(`places.menu.of${kind}`)}`}
           </MenuButton>
         </div>
       </div>

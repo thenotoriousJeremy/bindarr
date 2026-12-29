@@ -16,6 +16,7 @@ import { useAdoptGame } from '../utils/useAdoptGame';
 import ContainerOverview from './ContainerOverview';
 import CreateContainerModal from './CreateContainerModal';
 import { lazyWithReload } from '../utils/lazyWithReload';
+import { useWideShortTouch } from '../utils/useMediaQuery';
 import { useT } from '../utils/i18n';
 import ContainerHead from './storage/ContainerHead';
 import PutAway from './storage/PutAway';
@@ -132,6 +133,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
   const viewMode = moveMode ? 'layout' : containerViewMode;
   const look = moveMode ? 'flip' : boxLook;
   const single = isMobile || onePage;
+  const wideShort = useWideShortTouch();
 
   useViewResets({
     activeLocationId, compartments, view,
@@ -244,6 +246,8 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
   );
   // On a narrow screen the pile takes the container's place rather than stand beside it.
   const beside = pileOpen || moveMode;
+  // Two facing pages take the whole screen where it is short (storage.css, .is-spread).
+  const spread = wideShort && compartments.length > 0 && viewMode === 'layout' && isBinderType && !single && !beside;
   const pileOnly = isStacked && beside && mobilePane === 'unsorted';
   const looks = isBinderType ? [
     ...(isMobile ? [] : [{ key: 'pages', on: viewMode === 'layout' && !onePage, pick: () => { setContainerViewMode('layout'); setOnePage(false); } }]),
@@ -356,7 +360,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
         />
       )) : (
         <>
-        <div className="storage-open">
+        <div className={`storage-open${spread ? ' is-spread' : ''}`}>
           <ContainerHead
             location={selectedLoc}
             locations={locations}
@@ -364,6 +368,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
             shownCards={mixed.shown}
             isBinder={isBinderType}
             isCustom={isCustom}
+            compact={spread}
             looks={looks}
             onArtwork={artworkAvailable && compartments.length > 0 ? () => setArtworkOpen(true) : null}
             moveMode={moveMode}
@@ -456,6 +461,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
                   cardsInActiveLocation={cardsInActiveLocation}
                   locations={locationsHere}
                   single={single}
+                  spread={spread}
                   keptPockets={keptPockets}
                   onKeptCard={(card) => setOpenedCard({ card: { ...card, price_trend: card.price } })}
                   activePageIndex={activePageIndex}

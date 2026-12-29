@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react';
-import { ArrowLeftRight, Newspaper, SlidersHorizontal, UserMinus, UserPlus, Users } from 'lucide-react';
+import { UserMinus, UserPlus } from 'lucide-react';
 import { navigate, setTabParam, useTabParam } from '../../utils/router';
 import { useApi } from '../../utils/useApi';
 import { sendJson } from '../../utils/request';
@@ -31,7 +31,7 @@ import './friends.css';
 // One overview (GET /api/friends) feeds all of it, and the feed, the trades and a friend's
 // page ask for the rest themselves. They are read again when there is news (utils/friendsStatus.js) and
 // after anything done here.
-const VIEWS = [['feed', Newspaper], ['trades', ArrowLeftRight], ['people', Users], ['settings', SlidersHorizontal]];
+const VIEWS = ['feed', 'trades', 'people', 'settings'];
 
 // Somebody just asked or called has answered within seconds, or cannot be reached. The
 // server does not wait for that, so the page looks again a few times (seconds apart).
@@ -187,9 +187,8 @@ function Friends({ active = true, user, onUpdate, showToast }) {
 
       <div className="friends-bar">
         <div className="sub-nav-tabs" role="group" aria-label={t('nav.friends')}>
-          {VIEWS.map(([key, Icon]) => (
+          {VIEWS.map(key => (
             <button key={key} type="button" aria-pressed={!away && view === key} className={`sub-nav-tab${!away && view === key ? ' active' : ''}`} onClick={() => show(key)}>
-              <Icon size={18} aria-hidden="true" />
               <span>{t(`friends.view.${key}`)}</span>
               {waiting[key] > 0 && <span className="tab-count-badge has-unsorted">{waiting[key]}</span>}
             </button>
