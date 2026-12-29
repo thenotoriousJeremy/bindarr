@@ -2,6 +2,8 @@
 // request from captured JSON fixtures so the static GitHub Pages build is a
 // read-only tour of the real UI. Only bundled when VITE_DEMO is set (see
 // main.jsx guard) so production/mobile builds carry none of this.
+import './bar.css';
+import { REPO_URL } from '../utils/repo.js';
 import { friendsAnswer } from './friends.js';
 
 import { demoFind } from './find.js';
@@ -118,26 +120,23 @@ window.fetch = (input, opts = {}) => {
   return Promise.resolve(json({ message: "The demo doesn't save changes" }));
 };
 
-// Persistent, dismissible banner so it's always clear this is a sample build and
-// which features are inert. Injected via DOM (not React) so it needs no
-// component wiring and survives tab changes.
+// The line that says this is the demo, with the way back to the website and GitHub.
+// It has no close button: those links are the only way out. Injected via DOM (not
+// React) so it needs no component wiring and survives tab changes.
 function banner() {
   if (document.getElementById('demo-banner')) return;
   const el = document.createElement('div');
   el.id = 'demo-banner';
+  el.className = 'demo-line';
   el.innerHTML =
-    '<span><strong>Demo</strong> &middot; Changes aren\'t saved. Scanning, adding cards, import and export are off.</span>'
-    + '<button aria-label="Close">×</button>';
-  el.style.cssText =
-    'position:fixed;left:0;right:0;bottom:0;z-index:9999;display:flex;gap:1rem;'
-    + 'align-items:center;justify-content:center;padding:0.6rem 1rem;font-size:0.85rem;'
-    + 'background:#eab308;color:#1a1a1a;font-weight:600;'
-    + 'box-shadow:0 -2px 12px rgba(0,0,0,0.4)';
-  const btn = el.querySelector('button');
-  btn.style.cssText = 'background:rgba(0,0,0,0.15);border:none;color:#1a1a1a;'
-    + 'font-size:1.1rem;line-height:1;cursor:pointer;border-radius:4px;padding:0 0.5rem';
-  btn.onclick = () => el.remove();
+    '<span><strong>Demo</strong> &middot; Changes aren\'t saved.'
+    + '<span class="demo-line-off"> Scanning, adding cards, import and export are off.</span></span>'
+    + `<nav aria-label="Bindarr"><a href="https://bindarr.dev/">bindarr.dev</a><a href="${REPO_URL}">GitHub</a></nav>`;
   document.body.appendChild(el);
+  // bar.css keeps the app's own bottom edge above it.
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--demo-bar', `${el.offsetHeight}px`);
+  }).observe(el);
 }
 if (document.body) banner();
 else document.addEventListener('DOMContentLoaded', banner);

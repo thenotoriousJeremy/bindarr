@@ -1,0 +1,100 @@
+/* The line at the bottom of the website's demo (install.js). It can't be closed, so
+   everything the app keeps at the bottom edge stays above it: --demo-bar is its
+   height, which install.js measures. Only the demo loads this file. */
+.demo-line {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 9999;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 1.25rem;
+  padding: 0.25rem 1rem calc(0.25rem + env(safe-area-inset-bottom, 0px));
+  background: #eab308;
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.4);
+  color: #1a1a1a;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.demo-line nav {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.demo-line a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  color: inherit;
+  text-decoration: underline;
+}
+
+:root .app-container {
+  padding-bottom: calc(1.5rem + var(--demo-bar, 0px));
+}
+
+:root .toast {
+  bottom: calc(2rem + var(--demo-bar, 0px));
+}
+
+:root .pick-bar {
+  bottom: calc(1.25rem + var(--demo-bar, 0px));
+}
+
+:root .modal-overlay {
+  bottom: var(--demo-bar, 0px);
+}
+
+:root .friend-picked {
+  bottom: calc(1rem + var(--demo-bar, 0px));
+}
+
+@media (min-width: 1024px) {
+  :root[data-theme="lcars"] .app-container .nav-tabs {
+    bottom: calc(14px + var(--demo-bar, 0px));
+  }
+}
+
+@media (max-width: 768px) {
+  .demo-line-off {
+    display: none;
+  }
+
+  .demo-line a {
+    min-height: 2.75rem;
+  }
+
+  :root .app-container {
+    padding-bottom: calc(6rem + var(--demo-bar, 0px));
+  }
+
+  :root .nav-tabs,
+  :root .pick-bar {
+    bottom: var(--demo-bar, 0px);
+    padding-bottom: 0.35rem;
+  }
+
+  :root .toast {
+    bottom: calc(80px + var(--demo-bar, 0px));
+  }
+
+  :root .put-buttons {
+    bottom: calc(var(--tab-bar-height, 64px) + var(--demo-bar, 0px));
+  }
+
+  :root .scan-page {
+    bottom: var(--demo-bar, 0px);
+  }
+
+  :root .finder.is-open {
+    max-height: calc(100% - var(--demo-bar, 0px));
+  }
+}
+
+@media (max-width: 600px) {
+  :root .friend-picked {
+    bottom: calc(5rem + var(--demo-bar, 0px));
+  }
+}
