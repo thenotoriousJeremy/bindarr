@@ -24,7 +24,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  max-width: calc(100% + 0.4rem);
+  max-width: calc(100% + 0.4rem + 1px); /* the pixel: Firefox rounds, and cut a name that fits */
   height: 44px;
   margin-left: -0.4rem;
   padding: 0 0.4rem;
