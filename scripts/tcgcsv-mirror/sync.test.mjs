@@ -344,7 +344,7 @@ test('products are due for a new, changed or recently published group', async ()
 test('the name check of each optional category takes its own game and no other', () => {
   // TCGplayer's names, as its categories list words them.
   const names = { 2: 'YuGiOh', 62: 'Flesh & Blood TCG', 63: 'Digimon Card Game', 68: 'One Piece Card Game',
-    79: 'Star Wars: Unlimited', 86: 'Gundam Card Game' };
+    79: 'Star Wars: Unlimited', 86: 'Gundam Card Game', 92: 'Cyberpunk TCG' };
   for (const [id, re] of Object.entries(CATEGORY_NAMES)) {
     for (const [other, name] of Object.entries(names)) {
       assert.equal(re.test(name), other === id, `category ${id} against "${name}"`);

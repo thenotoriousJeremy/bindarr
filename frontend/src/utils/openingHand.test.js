@@ -18,6 +18,7 @@ test('each game deals its own hand and sets its own cards aside', () => {
   assert.deepEqual(start(opening('digimon', [])), [5, 'security', 5, false]);
   assert.deepEqual(start(opening('swu', [])), [6, null, 0, false]);
   assert.deepEqual(start(opening('gundam', [])), [5, 'shields', 6, false]);
+  assert.deepEqual(start(opening('cyberpunk', [])), [6, null, 0, false]);
 });
 
 test('every game with decks has an opening, but for Riftbound', () => {

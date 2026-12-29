@@ -15,7 +15,7 @@
 | Magic: The Gathering | [Scryfall](https://scryfall.com) | Scryfall (TCGplayer USD, or Cardmarket EUR) |
 | Disney Lorcana | [Lorcast](https://lorcast.com) | Lorcast |
 | Riftbound | [RiftCodex](https://riftcodex.com) | TCGplayer via TCGCSV |
-| Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited, Gundam | TCGplayer's catalog via TCGCSV | TCGplayer via TCGCSV |
+| Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited, Gundam, Cyberpunk TCG | TCGplayer's catalog via TCGCSV | TCGplayer via TCGCSV |
 | Marvel Champions | [MarvelCDB](https://marvelcdb.com) | None |
 | Custom cards | [Typed in by you](using-bindarr.md#custom-cards) | None |
 

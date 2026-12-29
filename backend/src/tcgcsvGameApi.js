@@ -1,6 +1,6 @@
 // The games served entirely from TCGplayer's catalogue, through TCGCSV:
-// Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited and the
-// Gundam Card Game (`provider: "tcgcsv"` in shared/games.json).
+// Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited, the
+// Gundam Card Game and Cyberpunk TCG (`provider: "tcgcsv"` in shared/games.json).
 //
 // Why TCGplayer's catalogue rather than a community API per game: it is one
 // source with one shape for every game, prices included, already mirrored for
@@ -210,6 +210,10 @@ async function refreshCatalogue(game, { force = false } = {}) {
   }
   const codes = setCodes(groups);
   const label = games.get(game).label;
+  // The registry may hold a symbol per group (shared/games.json setSymbols): the
+  // official product renders, which TCGCSV's groups do not carry. Keyed by group
+  // id, since a group's own abbreviation can be empty or reassigned.
+  const symbols = games.get(game).setSymbols || {};
   const productHashes = force || !state ? {} : { ...state.product_hashes };
   const priceHashes = force || !state ? {} : { ...state.price_hashes };
   let cards = 0, priced = 0;
@@ -235,12 +239,13 @@ async function refreshCatalogue(game, { force = false } = {}) {
     await db.withTransaction(async () => {
       await db.run(
         `INSERT OR REPLACE INTO sets (id, name, series, printed_total, total, release_date, ptcgo_code, symbol_url, logo_url, game)
-         VALUES (?, ?, ?, ?, ?, ?, ?, '', '', ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?)`,
         // ptcgo_code is the set's code everywhere a set is picked (the catalog
         // build picker sends it), so it must be the assigned code, never a shared
         // abbreviation another group owns.
         [setId, g.name || setId, label, products.length, products.length,
-          String(g.publishedOn || '').slice(0, 10), codes.get(g.groupId).toUpperCase(), game]
+          String(g.publishedOn || '').slice(0, 10), codes.get(g.groupId).toUpperCase(),
+          symbols[String(g.groupId)] || '', game]
       );
       if (productsChanged) {
         // Card rows carry this version's prices too, so a group is one pass.

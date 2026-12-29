@@ -213,6 +213,37 @@
     "psaBrand": null
   },
   {
+    "value": "cyberpunk",
+    "label": "Cyberpunk TCG",
+    "short": "Cyberpunk",
+    "idPrefixes": ["cyberpunk-"],
+    "setIdPrefix": "cyberpunk-",
+    "provider": "tcgcsv",
+    "defaultEnabled": false,
+    "languages": ["en"],
+    "printings": "foil",
+    "playset": 3,
+    "features": { "prices": true, "scan": true, "grading": false, "gradedPrices": false, "decks": true },
+    "deck": { "defaultFormat": "Standard", "defaultSize": 53, "sideboard": { "max": 7 } },
+    "cardBack": "cyberpunk",
+    "marketplaces": { "tcgplayer": true, "cardmarket": false, "tcgplayerSearchLine": null },
+    "tcgplayerCategories": [92],
+    "setSymbols": {
+      "24845": "https://images.ctfassets.net/udihssg1zwbu/6ac4CbcC9gZqe8nv23hsAS/e6e196a4c287c4fff1a5530323bcb2a4/Beta_Booster_Pack.webp?w=240&h=336&fit=pad&fm=webp&q=75",
+      "24846": "https://images.ctfassets.net/udihssg1zwbu/2kEqgcWdULI1ysRuyrUtVP/36822bb88f86fce394a308cbe964ea43/-WEBP-Embracing_Power_Starter_Deck_Beta.webp?w=240&h=336&fit=pad&fm=webp&q=75",
+      "24847": "https://images.ctfassets.net/udihssg1zwbu/496JRtDGeeddfnzT0vUcIi/2ddf8c6557b38cd83458ea2a1c7938fd/-WEBP-The_Heist_Starter_Deck_Beta.webp?w=240&h=336&fit=pad&fm=webp&q=75",
+      "24855": "https://images.ctfassets.net/udihssg1zwbu/2A5q9Be7J8g9O7t7BCmai4/ecd31d261ab12fbebb67b6beb5232117/Retail_Booster_Pack.webp?w=240&h=336&fit=pad&fm=webp&q=75",
+      "24858": "https://images.ctfassets.net/udihssg1zwbu/23zXBJNC7OG3sRF6tNPE47/6f5e471eb95f25bd761a2f96fc989dd0/Retail_Starter_Decks_Embracing_Power_Starter_Deck.png?w=240&h=336&fit=pad&fm=webp&q=75",
+      "24859": "https://images.ctfassets.net/udihssg1zwbu/493Qs6fRyWGGvIU1SuI4ZA/6b9de675ad1814d2b6e1ee355f5bcb2e/Retail_Starter_Decks_The_Heist_Starter_Deck.png?w=240&h=336&fit=pad&fm=webp&q=75",
+      "24880": "https://images.ctfassets.net/udihssg1zwbu/1FnaiUBYiwIe7tFSz456mx/74670ca00a249cd9545ca4e3e4af1424/Beta_Pre-release_Kit_Pre-release_Kit.png?w=240&h=336&fit=pad&fm=webp&q=75",
+      "24884": "https://images.ctfassets.net/udihssg1zwbu/2T6VOfdIJwXH8yIqd2TSbT/66ce604a4b141bb59c3960e4994418b8/Night_City_Brawl_Night_City_Brawl_1080_1080.webp?w=240&h=336&fit=pad&fm=webp&q=75",
+      "24928": "https://images.ctfassets.net/udihssg1zwbu/5YVz4xfIxILaWP94eMetzJ/293e378edd2c0e51522e9ae15f38ecf3/EDG-MS02_Pre_Release_Kit.png?w=240&h=336&fit=pad&fm=webp&q=75",
+      "24982": "https://images.ctfassets.net/udihssg1zwbu/6uuKwLAMSDx7ersbAfjvHA/981ca53894f8f8f317df4084ac3cb54c/Burn_Bright_Logo.png?w=240&h=336&fit=pad&fm=webp&q=75"
+    },
+    "scan": { "publishedIds": null },
+    "psaBrand": null
+  },
+  {
     "value": "custom",
     "label": "Custom cards",
     "short": "Custom",
