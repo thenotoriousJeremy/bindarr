@@ -391,6 +391,63 @@ test('optional categories are checked by name and only taken while they fit the 
   });
 });
 
+test('a newly added optional category is mirrored even when the stamp has not moved', async () => {
+  const routes = fixtureRoutes();
+  routes.set('/tcgplayer/categories', { body: envelope([
+    { categoryId: 3, name: 'Pokemon' }, { categoryId: 85, name: 'Pokemon (SWSH)' },
+    { categoryId: 68, name: 'One Piece Card Game' },
+  ]) });
+  routes.set('/tcgplayer/68/groups', { body: envelope([{ groupId: 601, name: 'Romance Dawn', abbreviation: 'OP01', categoryId: 68 }]) });
+  routes.set('/tcgplayer/68/601/products', { body: envelope([{ productId: 6010, name: 'Monkey.D.Luffy', groupId: 601 }]) });
+  routes.set('/tcgplayer/68/601/prices', { body: envelope([{ productId: 6010, marketPrice: 3.5, subTypeName: 'Normal' }]) });
+  await withFixture(routes, async ({ server, out, base }) => {
+    // The published mirror as it stands the day the new game is added: 3 and 85
+    // at today's stamp, and no 68 anywhere.
+    let r = await runSync([...base, '--categories', '3,85']);
+    assert.equal(r.code, 0, r.stderr);
+    server.requests.length = 0;
+    // The same plain dispatch, 68 newly configured, stamp unmoved: no force.
+    r = await runSync([...base, '--categories', '3,85', '--optional-categories', '68', '--previous-last-updated', LAST_UPDATED.trim()]);
+    assert.equal(r.code, 0, 'a never-mirrored category is reason enough to sync and publish');
+    assert.match(r.stdout, /not mirrored yet\. Syncing anyway/);
+    const fetched = server.requests.map(q => q.path);
+    for (const p of ['/tcgplayer/68/groups', '/tcgplayer/68/601/products', '/tcgplayer/68/601/prices']) {
+      assert.ok(fetched.includes(p), `${p} is fetched despite the unchanged stamp`);
+    }
+    // The existing categories are not re-downloaded wholesale: products only
+    // for today's rotation (as any incremental run), and prices as always.
+    const core = [101, 102, 201];
+    const due = core.filter(g => productsDue(
+      { groupId: g }, { previous: new Map([[g, null]]), haveFile: true, refreshAll: false, now: Date.now() },
+    )).length;
+    assert.equal(fetched.filter(p => /^\/tcgplayer\/(3|85)\/\d+\/products$/.test(p)).length, due, 'no wholesale re-fetch of the old categories');
+    assert.equal(fetched.filter(p => /^\/tcgplayer\/(3|85)\/\d+\/prices$/.test(p)).length, core.length, 'prices still refresh');
+    const groups = await read(out, '/tcgplayer/68/groups');
+    assert.equal(groups.results[0].groupId, 601, 'the new category lands in the published tree');
+    const index = await read(out, '/bindarr/index.json');
+    assert.ok(Object.keys(index.files).includes(`/bindarr/v${index.slim}/68/products`), 'and in the slim bundles');
+  });
+});
+
+test('a never-mirrored category that fails its name check leaves the mirror alone', async () => {
+  const routes = fixtureRoutes();
+  routes.set('/tcgplayer/categories', { body: envelope([
+    { categoryId: 3, name: 'Pokemon' }, { categoryId: 85, name: 'Pokemon (SWSH)' },
+    { categoryId: 63, name: 'Dragon Ball Super CCG' },
+  ]) });
+  await withFixture(routes, async ({ server, out, base }) => {
+    let r = await runSync([...base, '--categories', '3,85']);
+    assert.equal(r.code, 0, r.stderr);
+    const before = await listFiles(out);
+    server.requests.length = 0;
+    r = await runSync([...base, '--categories', '3,85', '--optional-categories', '63', '--previous-last-updated', LAST_UPDATED.trim()]);
+    assert.equal(r.code, 78, 'nothing new could be mirrored, so Publish skips the run instead of churning');
+    assert.match(r.stdout + r.stderr, /63 could not be mirrored/);
+    assert.ok(!server.requests.some(q => q.path.startsWith('/tcgplayer/63/')), 'a category that is not the game is never fetched');
+    assert.deepEqual(await listFiles(out), before, 'and nothing is written to publish');
+  });
+});
+
 test('a group that 404s is skipped, and the rest of the run completes', async () => {
   const routes = fixtureRoutes();
   routes.delete('/tcgplayer/3/102/products');

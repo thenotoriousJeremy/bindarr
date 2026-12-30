@@ -22,7 +22,9 @@
 //
 // TCGCSV's rules, all enforced here rather than trusted to the caller:
 //   - a User-Agent naming the mirror and linking the project;
-//   - /last-updated.txt first, and a full sync only when it moved;
+//   - /last-updated.txt first, and a full sync only when it moved (or when a
+//     newly configured optional category is not in the published tree yet:
+//     adding a game must not wait for the stamp or need a --force dispatch);
 //   - strictly serial, at least 100 ms between requests;
 //   - a hard request cap far below the daily allowance, retries included;
 //   - 403 or 429 ends the run at once, with no retry;
@@ -334,9 +336,28 @@ export async function sync(options, log = console) {
   if (!Number.isFinite(Date.parse(current))) {
     throw new Error(`last-updated.txt is not a timestamp: ${current.slice(0, 80) || '(empty)'}`);
   }
-  if (!isNewer(current, previous, log)) {
+  // A newly configured optional category the published tree has never held is
+  // a reason to sync on its own. Without this, adding a game to the workflow's
+  // category list is invisible until TCGCSV's stamp happens to move, and a
+  // plain manual dispatch no-ops past it (the 2026-12-30 cyberpunk-en catalog
+  // build failed on exactly that ordering). The core categories are not
+  // included: their first run has no previous stamp to be unchanged against,
+  // so their absence is already a sync. The incremental machinery below keeps
+  // the cost honest: existing categories keep their stamps, so only the new
+  // category's groups, products and prices are actually fetched.
+  const absent = [];
+  for (const categoryId of optionalCategories) {
+    if (categories.includes(categoryId)) continue;
+    if (!(await exists(fileOf(out, `/tcgplayer/${categoryId}/groups`)))) absent.push(categoryId);
+  }
+  const moved = isNewer(current, previous, log);
+  if (!moved && !absent.length) {
     log.log(`TCGCSV last updated ${current}; published copy is ${previous}. Nothing to sync.`);
     return { status: 'unchanged', lastUpdated: current, requests: client.count };
+  }
+  if (!moved) {
+    log.log(`TCGCSV last updated ${current}; published copy is ${previous}, but ${absent.join(', ')} `
+      + `${absent.length === 1 ? 'is' : 'are'} not mirrored yet. Syncing anyway.`);
   }
 
   // Optional categories are vetted by name first, and dropped (not fatal) when
@@ -399,6 +420,16 @@ export async function sync(options, log = console) {
       continue;
     }
     plan.push(entry);
+  }
+
+  if (!moved) {
+    // This run was only started for the never-mirrored categories; when name
+    // vetting or the cap left none of them in the plan, write nothing, so
+    // Publish skips the commit instead of churning an identical tree.
+    if (!plan.some((p) => absent.includes(p.categoryId))) {
+      log.log(`${absent.join(', ')} could not be mirrored${skipped.length ? ` (over the cap: ${skipped.join(', ')})` : ''}; keeping the published copy.`);
+      return { status: 'unchanged', lastUpdated: current, requests: client.count };
+    }
   }
 
   let groupCount = 0, productFetches = 0;

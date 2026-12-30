@@ -6,6 +6,15 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+### Fixed
+
+- **A game added to the TCGCSV mirror is mirrored on the next run, not the
+  next data change.** A sync run that found TCGCSV's timestamp unmoved skipped
+  everything, including categories the mirror had never held, so a newly added
+  game appeared to succeed while quietly waiting for someone to press
+  **force**. A run now syncs when a configured category is missing, fetching
+  only that category; one that fails its name check still changes nothing.
+
 ## [2.2.1] - 2026-12-30
 
 ### Added
