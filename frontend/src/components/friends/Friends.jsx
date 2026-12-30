@@ -10,6 +10,7 @@ import { useStableCallback } from '../../utils/useStableCallback';
 import { friendsStatus } from '../../utils/friendsStatus';
 import { useFriendsStatus } from '../../utils/useFriendsStatus';
 import { takeCode } from '../../utils/friendsView';
+import LegalLinks from '../LegalLinks';
 import AddFriendDialog from './AddFriendDialog';
 import Feed from './Feed';
 import FriendList from './FriendList';
@@ -169,17 +170,18 @@ function Friends({ active = true, user, onUpdate, showToast }) {
   const turnOff = async () => {
     if (!await save({ enabled: false })) return;
     navigate('/');   // there is no such page any more
-    showToast(t('friends.turnedOff'), { onAction: () => save({ enabled: true }), duration: 10000 });
+    showToast(t('friends.turnedOff'), { onAction: () => save({ closed: false }), duration: 10000 });
   };
 
   return (
     <div className="friends-page">
-      {/* On without having been turned on (backend/src/friends/members.js). Until they say so. */}
-      {data.profile.by_server && (
+      {/* On without having been turned on (backend/src/friends/members.js), or from before there
+          were terms to agree to. Until they do, nothing of theirs is posted. */}
+      {(data.profile.terms === false || (data.profile.terms === undefined && data.profile.by_server)) && (
         <div className="friend-notice" role="status">
-          <p>{t('friends.byServer', { name: data.profile.name })}</p>
+          <p>{t(data.profile.by_server ? 'friends.byServer' : 'friends.termsAsk', { name: data.profile.name })} <LegalLinks /></p>
           <div className="friend-buttons">
-            <button type="button" className="btn btn-primary" onClick={() => save({ enabled: true })}>{t('friends.keep')}</button>
+            <button type="button" className="btn btn-primary" onClick={() => save({ enabled: true, terms: true })}>{t('friends.agreeButton')}</button>
             <button type="button" className="btn btn-secondary" onClick={turnOff}>{t('friends.turnOff')}</button>
           </div>
         </div>

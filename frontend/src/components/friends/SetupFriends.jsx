@@ -4,6 +4,7 @@ import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
 import { friendsStatus } from '../../utils/friendsStatus';
 import { useT } from '../../utils/i18n';
+import LegalLinks from '../LegalLinks';
 import AddFriendDialog from './AddFriendDialog';
 import FollowCard from './FollowCard';
 import FollowOffer from './FollowOffer';
@@ -28,7 +29,7 @@ export default function SetupFriends({ data, user, onChanged, showToast }) {
       e.preventDefault();
       setBusy(true);
       try {
-        await sendJson('/api/friends/profile', 'PUT', { enabled: true, name });
+        await sendJson('/api/friends/profile', 'PUT', { enabled: true, name, terms: true });
         await onChanged();
         friendsStatus.check();
       } catch (err) {
@@ -45,9 +46,33 @@ export default function SetupFriends({ data, user, onChanged, showToast }) {
           <input id={field} className="input-control" value={name} maxLength={40} required autoComplete="off" onChange={(e) => setName(e.target.value)} />
           <span className="friend-hint">{t('friends.nameHint')}</span>
         </div>
+        <p className="friend-hint">{t('friends.rules')}</p>
+        <p className="friend-hint">{t('friends.agree')} <LegalLinks /></p>
         <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !name.trim()}>{t('friends.turnOn')}</button>
         <p className="friend-hint">{t('setup.friends.later')}</p>
       </form>
+    );
+  }
+
+  // On without having agreed to the terms: before anybody can be added.
+  if (data.profile.terms === false) {
+    const agree = async () => {
+      setBusy(true);
+      try {
+        await sendJson('/api/friends/profile', 'PUT', { enabled: true, terms: true });
+        await onChanged();
+      } catch (err) {
+        showToast?.(apiErrorText(t, err.body, 'friends.errAction'), { error: true });
+      } finally {
+        setBusy(false);
+      }
+    };
+    return (
+      <div className="setup-friends">
+        <p>{t(data.profile.by_server ? 'friends.byServer' : 'friends.termsAsk', { name: data.profile.name })} <LegalLinks /></p>
+        <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={agree}>{t('friends.agreeButton')}</button>
+        <p className="friend-hint">{t('setup.friends.later')}</p>
+      </div>
     );
   }
 

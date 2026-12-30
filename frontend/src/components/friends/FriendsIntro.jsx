@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { EyeOff, Heart, Newspaper, UserPlus, Waypoints } from 'lucide-react';
+import LegalLinks from '../LegalLinks';
 import { isDeviceMode } from '../../apiBase';
 import { useT } from '../../utils/i18n';
 
@@ -20,7 +21,7 @@ export default function FriendsIntro({ data, user, withCode, onTurnOn }) {
   const turnOn = async (e) => {
     e.preventDefault();
     setBusy(true);
-    if (!(await onTurnOn({ enabled: true, name }))) setBusy(false);
+    if (!(await onTurnOn({ enabled: true, name, terms: true }))) setBusy(false);
   };
 
   return (
@@ -47,6 +48,7 @@ export default function FriendsIntro({ data, user, withCode, onTurnOn }) {
           <span className="friend-hint">{t('friends.nameHint')}</span>
         </div>
         <p className="friend-hint">{t('friends.rules')}</p>
+        <p className="friend-hint">{t('friends.agree')} <LegalLinks /></p>
         <button type="submit" className="btn btn-primary" disabled={busy || !name.trim()}>{t('friends.turnOn')}</button>
       </form>
     </div>

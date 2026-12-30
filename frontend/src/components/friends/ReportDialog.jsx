@@ -4,7 +4,7 @@ import { isDeviceMode } from '../../apiBase';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
 import { useT } from '../../utils/i18n';
-import { REPO_URL } from '../../utils/repo';
+import { CONTACT_EMAIL } from '../../utils/repo';
 import { Sentence } from './parts';
 
 // Report a post to whoever runs this server (they find it under Admin), which also hides it.
@@ -37,7 +37,7 @@ export default function ReportDialog({ post, onReported, onBlock, onClose, showT
       <p className="friend-hint"><Sentence post={post} /></p>
       <form onSubmit={send}>
         {alone ? (
-          <p>{t('friends.reportAlone')} <a href={`${REPO_URL}/issues`} target="_blank" rel="noreferrer">{t('friends.reportProject')}</a></p>
+          <p>{t('friends.reportAlone')} <a href={`mailto:${CONTACT_EMAIL}`}>{t('friends.reportProject', { address: CONTACT_EMAIL })}</a></p>
         ) : (
           <div className="form-group">
             <label htmlFor={field}>{t('friends.reportReason')}</label>

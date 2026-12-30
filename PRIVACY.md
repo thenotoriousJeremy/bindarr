@@ -99,7 +99,7 @@ conditions, prices paid and storage locations never go with them.
 On a server with more than one account, the feed is on for everyone unless an
 admin or the person turned it off. Other users can then see your name (your username
 until you change it) and add you as a friend. Friends see the cards you add
-from then on. In versions after 2.2.1, that starts once you agree to the terms. Alone on a
+from then on. That starts once you agree to the terms. Alone on a
 server, or on a phone, it's off until you turn it on. Your server (or your phone) then exchanges
 posts with your friends' Bindarrs directly. Nothing passes through the
 developer or any central service.
@@ -131,7 +131,7 @@ developer or any central service.
   someone else runs. Bindarr deletes it there after 90 days, and sooner if you
   take it back or remove the friend. That happens the next time the two are in
   contact, and you rely on their server to do it. When you delete your account,
-  versions after 2.2.1 tell the friends' servers they can reach right then. The others keep your posts until they're
+  your server tells the friends' servers it can reach right then. The others keep your posts until they're
   90 days old, and your name and picture until your friend removes you.
 - **Reports** you make are kept on your server for its admins, with the post, its
   author's name and your reason, until an admin clears them.
@@ -168,9 +168,9 @@ The data stays until you delete it.
 
 - **An account on a server:** **Settings → Delete account** deletes the account and
   everything in it. A few things stay for the other users of the server: custom cards
-  they have copies of, contents you filled in for sealed products, trades with them, and
-  reports about you. If you can't log in, or
-  Settings doesn't have it because the server is on 2.2.1 or older, ask the server's admin.
+  they have copies of, contents you filled in for sealed products, trades with them,
+  changes you made in their collections, and reports about you. If you can't log in, or
+  Settings doesn't have it because the server is on 2.2.0 or older, ask the server's admin.
 - **In device mode:** delete the app, or clear its data in Android's settings.
 - **Your own server:** delete its data folder.
 

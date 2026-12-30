@@ -17,6 +17,7 @@
 		0FBD2A8836944FC397A0E30A /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4A21BA5D07F417699C87894 /* SceneDelegate.swift */; };
 		CF35BC08711A42EE96552311 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12871A2B4947442297995480 /* App.swift */; };
 		F19B5DD612F443A49E375877 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4363BB72C6D480CBC842EAE /* CapacitorView.swift */; };
+		A71C0E522F0B4D6E9C1D0002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A71C0E522F0B4D6E9C1D0001 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -31,6 +32,7 @@
 		E4A21BA5D07F417699C87894 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		12871A2B4947442297995480 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		D4363BB72C6D480CBC842EAE /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
+		A71C0E522F0B4D6E9C1D0001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -69,6 +71,7 @@
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
+				A71C0E522F0B4D6E9C1D0001 /* PrivacyInfo.xcprivacy */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
 				E4A21BA5D07F417699C87894 /* SceneDelegate.swift */,
@@ -148,6 +151,7 @@
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+				A71C0E522F0B4D6E9C1D0002 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

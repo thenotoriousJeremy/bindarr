@@ -10,6 +10,16 @@ release also carries fuller notes on its
 
 ### Added
 
+- **You can delete your own account.** Under Settings, with your password. Friends on other
+  servers that can be reached delete your posts right away.
+- **Terms before you post.** The feed asks you once to agree to the terms of service.
+  Until you do, nothing new of yours is posted or shown. **After updating, open the feed and
+  press Agree to go on posting.** Friends using an older app have to update it to turn the
+  feed on.
+- **Offensive words are refused** in your feed name and notes, and starred out in what friends
+  send.
+- **Reports:** you can report a friend, and an admin can delete a reported post.
+- **Privacy policy, terms and a contact address** on the login screen and under Help.
 - **AGS slabs.** Pick AGS as the grader when you add or edit a graded card. There is no price
   source for them yet, so set a custom value.
 - **The grades 4.5, 3.5, 2.5 and 1.5**, for every grader.
@@ -32,6 +42,10 @@ release also carries fuller notes on its
 
 ### Changed
 
+- **The phone apps no longer offer updates from GitHub.** They come from the store.
+- **The Android app is smaller**, as Google Play asks.
+- **The setup code is asked for behind a proxy on the same machine** that passes on a public
+  address.
 - **The iPhone app's icon has a bigger logo.**
 - **An open binder fills a foldable's screen** when you hold it sideways, two pages side by
   side. An iPad mini shows it the same way.
@@ -43,6 +57,15 @@ release also carries fuller notes on its
 
 ### Fixed
 
+- **Deleting a user left a friend who never answers** in other users' lists.
+- **Changes waiting for a server showed up in the phone's own collection** after you
+  switched to the app without a server.
+- **Saving a card's picture could close the iPhone app.**
+- **A backup of a server or the demo counted as a backup of the phone's collection.**
+- **A stack of copies opened as one card** in Storage on a phone without a server in
+  airplane mode.
+- **A price update on the phone could hang** after the Pokémon TCG API didn't answer once.
+- **Reporting an offer without a server said an admin would see it.**
 - **New servers had no way to load sealed products.** The button was hidden unless another
   scan catalog was in use.
 - **New binder or box couldn't be finished on some phones.** The dialog was taller than the

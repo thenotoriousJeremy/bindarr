@@ -104,7 +104,7 @@ async function add(it, userId, cardRow, { copies = 1, at = null, event = 'added'
   return ids;
 }
 
-const turnOn = (it, userId, name) => it.profile.turnOn(userId, name).then(() => it.profile.profileOf(userId));
+const turnOn = (it, userId, name) => it.profile.turnOn(userId, name).then(() => it.profile.agree(userId)).then(() => it.profile.profileOf(userId));
 
 // What somebody's feed says, short: "Alex added 3: Shock x2, Bolt".
 async function reads(it, userId, options) {

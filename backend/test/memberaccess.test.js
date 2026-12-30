@@ -52,7 +52,7 @@ const sample = (at) => at.replace(/:\w+/g, '7');
   const cases = [
     ['GET', '/API/Auth/Me/', true], ['HEAD', '/api/collection', true], ['GET', '/api/collection?limit=5', true],
     ['DELETE', '/api/collection/trash', false], ['DELETE', '/API/Collection/TRASH/', false], ['DELETE', '/api/collection/12', true],
-    ['PUT', '/api/Auth/Settings/', false], ['GET', '/api/admin', false], ['GET', '/API/ADMIN/users', false],
+    ['PUT', '/api/Auth/Settings/', false], ['GET', '/api/admin', false], ['DELETE', '/api/account', false], ['DELETE', '/API/Account/', false], ['GET', '/API/ADMIN/users', false],
     ['GET', '/api/notes/', false], ['GET', '/api/friends/feed?x=/api/collection', false], ['GET', '/api/backup', false],
     ['GET', '/api/later', false], ['POST', '/api/auth/me', false], ['GET', '/api/collection/%zz', false], ['GET', '/api//collection', false],
     ['GET', '//api/collection', false], ['PROPFIND', '/api/collection', false],

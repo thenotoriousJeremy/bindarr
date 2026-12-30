@@ -12,7 +12,7 @@
 
 // Whole areas that belong to the account and not to its cards.
 const REFUSED_AREAS = [
-  '/api/admin', '/api/backup', '/api/friends', '/api/notes', '/api/notifications', '/api/transfers',
+  '/api/account', '/api/admin', '/api/backup', '/api/friends', '/api/notes', '/api/notifications', '/api/transfers',
 ];
 
 const REFUSED = [

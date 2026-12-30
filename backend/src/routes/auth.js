@@ -24,6 +24,7 @@ const APP_VERSION = require('../../package.json').version;
 const { route } = require('../utils/route');
 const { meetQuietly } = require('../friends/members');
 const { helpingWith } = require('../members/session');
+const { offends } = require('../friends/words');
 
 // --- Claiming a fresh install -------------------------------------------------
 //
@@ -74,10 +75,19 @@ function setupCodeMatches(candidate) {
 const LOOPBACK = /^(127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/i;
 const PROXY_HEADERS = ['x-forwarded-for', 'forwarded', 'x-real-ip', 'x-forwarded-host', 'x-forwarded-proto'];
 
+const LOCAL_NAME = /^(localhost|.+\.localhost|127\.\d+\.\d+\.\d+|\[::1\])$/i;
+function isLocalName(address) {
+  if (!address) return true;   // not said
+  try { return LOCAL_NAME.test(new URL(address).hostname); } catch { return false; }
+}
+
 function isDirectLoopback(req) {
   const remote = req.socket && req.socket.remoteAddress;
   if (!remote || !LOOPBACK.test(remote)) return false;
   if (req.app && typeof req.app.get === 'function' && req.app.get('trust proxy')) return false;
+  // A proxy on this machine that adds no header of its own (nginx, unless told to) still
+  // passes on the name the visitor used, in Host or in the browser's Origin.
+  if (![req.headers.host && `http://${req.headers.host}`, req.headers.origin].every(isLocalName)) return false;
   return !PROXY_HEADERS.some(header => req.headers[header] !== undefined);
 }
 
@@ -387,6 +397,10 @@ router.post('/oidc/exchange', authLimiter, route('Login failed', async (req, res
   res.json({ message: 'Logged in', token, user: await sessionUser(user) });
 }));
 
+// Signs in through the identity provider only: there is no password to ask for.
+const isSsoOnly = async ({ id }) =>
+  !!(await db.get(`SELECT 1 FROM users WHERE id = ? AND password_hash LIKE 'oidc\\_locked:%' ESCAPE '\\'`, [id]));
+
 // The user object the client is handed -- by every sign-in path, GET /me and a
 // settings save, so they can never drift apart. The SPA keeps it in localStorage,
 // so it carries no secret: the provider keys and the API key are reported as set
@@ -409,6 +423,8 @@ async function sessionUser(user) {
     // the services, the default for an account that never chose.
     graded_price_provider: readGradedPriceProvider(user.graded_price_provider),
     has_api_key: !!user.api_key,
+    // Signs in through the identity provider only, so it cannot be asked for a password.
+    sso_only: await isSsoOnly(user),
     // The nav-bar tabs this user chose in the menu up to 1.10 (null: never).
     nav_tabs: readNavTabs(user.nav_tabs),
     // Games shown, default game, currency and the tabs left off the menu
@@ -521,6 +537,11 @@ router.post('/register', authLimiter, route("Couldn't create the account", async
     return res.status(400).json({ error: 'Passwords need at least 8 characters' });
   }
 
+  // Other users read it. An admin who makes the account decides for themselves.
+  if (offends(cleanUsername)) {
+    return res.status(400).json({ error: 'Pick another username', code: 'username_words' });
+  }
+
   const existingUser = await db.get(`SELECT id FROM users WHERE username = ?`, [cleanUsername]);
   if (existingUser) {
     return res.status(400).json({ error: 'That username is taken', code: 'username_taken' });
@@ -595,6 +616,7 @@ router.get('/me', authenticateToken, route("Couldn't load your profile", async (
   if (req.sharedWith) user.trades_enabled = 0;
   res.json({ user: {
     id: req.user.id, ...(await sessionUser(user)), oidc_sub: req.user.oidc_sub,
+    ...(req.sharedWith && { sso_only: false }),   // how its owner logs in is not for them
     actor_id: req.actor.id, collection_of: req.sharedWith || null, helping: await helpingWith(req.actor.id),
   } });
 }));

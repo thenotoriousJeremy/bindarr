@@ -102,6 +102,10 @@ jobs:
             echo "::error::The APK carries x86 libraries; build it with -PphoneAbisOnly."; exit 1
           fi
 
+      - name: Check the size of the code and the libraries' pages
+        if: env.AAB != ''
+        run: python3 .github/scripts/check-apk.py "$AAB"
+
       - uses: actions/upload-artifact@v7
         with:
           name: android-apk

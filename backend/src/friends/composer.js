@@ -301,7 +301,7 @@ async function compose(userId, { now = Date.now(), finish = false } = {}) {
         if (IRRELEVANT.has(event.event)) continue;
         if (!ADDS.has(event.event)) { touched.add(event.entry_id); continue; }
         if (event.by_helper) continue; // the feed says what its owner did
-        if (isImport(event)) continue;
+        if (isImport(event) || !profile.terms_at) continue;   // before they agreed to the terms, nothing is posted
         const at = parseSqliteUtc(event.created_at).getTime() || now;
         if (sitting && over(at)) {
           await save();
@@ -322,14 +322,14 @@ async function compose(userId, { now = Date.now(), finish = false } = {}) {
     const end = await lastEventId();
     if (end !== profile.event_cursor) await db.run(`UPDATE friend_profiles SET event_cursor = ? WHERE user_id = ?`, [end, userId]);
 
-    if (sitting && (finish || over(now))) {
+    if (sitting && profile.terms_at && (finish || over(now))) {
       changed = await finishSitting(profile, sitting, valued) || changed;
       sitting = null;
     }
     if (touched.size) for (const post of await postsAbout([...touched])) changed = await revise(profile, post, valued) || changed;
     return {
       changed,
-      openUntil: sitting ? Math.min(sitting.at + GAP_MS, sitting.opened_at + SITTING_MAX_MS) : null,
+      openUntil: sitting && profile.terms_at ? Math.min(sitting.at + GAP_MS, sitting.opened_at + SITTING_MAX_MS) : null,
     };
   });
   if (result.openUntil) later(userId, result.openUntil);
@@ -393,6 +393,7 @@ async function waiting(userId) {
       out.push({ id: post.id, state: 'held', at: post.at, ...JSON.parse(post.head) });
       continue;
     }
+    if (!profile || !profile.terms_at) continue;   // goes nowhere, and is gone once they agree
     const rows = shareable(profile, await copiesOf(post.id, userId));
     if (!rows.length) continue;
     const money = await valuer(profile);

@@ -83,6 +83,8 @@ const API_MOUNTS = [
   { path: '/api/friends', router: () => require('./friends'), device: 'mount' },
   // Who else can open a collection: other users, so a server.
   { path: '/api/members', router: 'members', device: 501 },
+  // Deleting one's own account. A phone's only one is not an account to its owner.
+  { path: '/api/account', router: 'account', device: 501 },
   // Price alerts go out through webhooks and mail relays a server reaches.
   { path: '/api/notifications', router: 'notifications', device: 501 },
 ];

@@ -164,6 +164,7 @@ async function run() {
       ['POST', '/api/auth/api-key'], ['PUT', '/api/auth/settings', { password: 'new' }], ['PUT', '/API/auth/Settings/', { share_enabled: true }],
       ['GET', '/api/admin/users'], ['PUT', '/api/settings', {}], ['DELETE', '/api/collection/trash'],
       ['GET', '/api/members/choices'], ['POST', '/api/members', { username: 'sam' }], ['DELETE', `/api/members/${robin.id}`],
+      ['DELETE', '/api/account', { password: 'password123' }],
     ];
     const account = () => db.get(`SELECT * FROM users WHERE id = ?`, [alice.id]);
     const before = await account();

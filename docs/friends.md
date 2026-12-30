@@ -4,6 +4,8 @@ See the cards your friends add to their collections, and show them yours. Your B
 
 On a server with more than one account, the feed is on for everyone, so you can find each other right away. The **Feed** tab says so the first time and has a button to turn it off. If you're alone on a server or on a phone, it's off until you turn it on there or in the setup wizard. Once it's on, Bindarr opens on the feed and its tab comes first. To open on Home instead, turn off the tab under **Settings → Appearance**.
 
+Before you can post, share, trade or add anyone, you agree to the [terms](../TERMS.md). On a server where the feed is on for everyone, you can read, report, block and turn it off without that, but nothing new of yours is posted or shown until you agree. Posts from before stay. People can still find your name and add you.
+
 - [Adding a friend](#adding-a-friend)
 - [Your profile](#your-profile)
 - [Turning the feed off](#turning-the-feed-off)
@@ -38,6 +40,10 @@ An admin can change this for the whole server. See [Running a server](#running-a
 If only one of you can be reached from outside, that person has to create the code. The page tells you when that matters. See [Being reachable](#being-reachable).
 
 A friend's menu has **Mute**, **Remove friend** and **Block**. When you remove or block someone, their Bindarr deletes your posts the next time the two connect.
+
+**Report**, in the **⋯** menu of a post, an offer or a friend, sends it to the server's admins. A reported post or offer is hidden. Under **Admin → Reports**, an admin can delete a post by one of the server's own users. In the app without a server there's no admin, so you can hide it, block the person, or write to <support@bindarr.dev>.
+
+Bindarr refuses some offensive words in your feed name and notes. It stars them out in what friends send, and in the names of binders, boxes and custom cards you share. The list covers the languages of the app, but it can't catch everything, and it doesn't check pictures.
 
 ## Your profile
 

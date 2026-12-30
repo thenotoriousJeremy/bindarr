@@ -785,6 +785,9 @@ textarea.input-control {
 .login-demo { margin: 1rem 0 0; text-align: center; }
 .login-demo button { padding: 0.5rem 0.75rem; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 0.8rem; text-decoration: underline; cursor: pointer; }
 .login-demo button:hover { color: var(--text-strong); }
+.login-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1rem; margin: 1rem 0 0; font-size: 0.8rem; }
+.login-legal a { padding: 0.4rem 0; color: var(--text-secondary); }
+.login-legal a:hover { color: var(--text-strong); }
 
 /* What is waiting to be sent. */
 .waiting-sheet { display: flex; flex-direction: column; gap: 0.9rem; width: min(30rem, 100%); padding: 1.25rem; }

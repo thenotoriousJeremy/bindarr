@@ -11,9 +11,8 @@ const metrics = require('../utils/metrics');
 const getCollectionMetrics = require('../utils/collectionMetrics');
 const { revokeSessions, hashPassword } = require('../utils/authHelpers');
 const { BACKUP_DIR, listBackups, createBackup, resolveBackupFile } = require('../backup');
-const binderArtStore = require('../utils/binderArtStore');
 const { sendFileAt } = require('../utils/sendFileAt');
-const { closePendingTradesFor } = require('../utils/transferAssets');
+const { deleteAccount } = require('../utils/deleteAccount');
 const { route } = require('../utils/route');
 
 const router = express.Router();
@@ -278,19 +277,7 @@ router.delete('/users/:id', route("Couldn't delete the user", async (req, res) =
     return res.status(404).json({ error: "Couldn't find that user" });
   }
 
-  // One transaction. Their trades with other members outlive them (the history
-  // rows SET NULL on the account, and keep the names snapshotted), but nothing may
-  // stay pending against an account that no longer exists: open offers are
-  // cancelled and records awaiting confirmation rejected first.
-  await db.withTransaction(async () => {
-    await closePendingTradesFor(targetUser.id);
-    await db.run(`DELETE FROM sessions WHERE user_id = ?`, [id]);
-    await db.run(`DELETE FROM collection WHERE user_id = ?`, [id]);
-    await db.run(`DELETE FROM locations WHERE user_id = ?`, [id]);
-    await db.run(`DELETE FROM users WHERE id = ?`, [id]);
-  });
-  // Their binder artwork rows cascade with the user; the files do not.
-  binderArtStore.removeUser(targetUser.id);
+  await deleteAccount(targetUser.id);
 
   res.json({ message: `User "${targetUser.username}" and their collection deleted` });
 }));

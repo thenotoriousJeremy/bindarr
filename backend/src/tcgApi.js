@@ -1,4 +1,5 @@
 const db = require('./db');
+const backgroundWork = require('./utils/backgroundWork');
 const { ageMs, parseCardRow, recordStoredPrice } = require('./utils/priceHelpers');
 const { runSweep, leftDue, cardsToPriceSql, priceOneByOne } = require('./utils/priceSweeps');
 const { parseSetList } = require('./utils/setQuery');
@@ -45,7 +46,7 @@ tcgClient.interceptors.response.use(null, async (error) => {
   if (!cfg || !isTransient(error) || (cfg.__tcgRetries || 0) >= TCG_MAX_RETRIES) throw error;
   cfg.__tcgRetries = (cfg.__tcgRetries || 0) + 1;
   await new Promise(r => setTimeout(r, 400 * cfg.__tcgRetries));
-  return tcgClient.request(cfg);
+  return backgroundWork.stillAway(() => tcgClient.request(cfg));   // the first try is still waiting for this one
 });
 
 // Helper: Extract a single representative price from card data
