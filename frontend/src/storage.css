@@ -375,6 +375,89 @@ button.pocket-kept {
   cursor: pointer;
 }
 
+/* Two facing pages on a wide, short touch screen, such as a foldable opened on its side:
+   the binder takes the whole screen. The app's header and tabs step aside until the binder
+   is left, its own controls share one line, and the pockets are as tall as lets every row
+   show (LocationManager says when). Both sides keep the wider inset, so the pages meet in the middle, at the fold. */
+.app-container:has(.tab-pane:not(.tab-pane-hidden) .storage-open.is-spread) {
+  --inset-top: max(env(safe-area-inset-top, 0px), var(--sat, 0px));
+  --inset-bottom: max(env(safe-area-inset-bottom, 0px), var(--sab, 0px));
+  --inset-side: max(env(safe-area-inset-left, 0px), var(--sal, 0px), env(safe-area-inset-right, 0px), var(--sar, 0px));
+  padding: calc(0.5rem + var(--inset-top)) calc(0.75rem + var(--inset-side)) calc(0.5rem + var(--inset-bottom));
+}
+
+.app-container:has(.tab-pane:not(.tab-pane-hidden) .storage-open.is-spread) > :is(.app-header, .nav-tabs, .demo-bar) {
+  display: none;
+}
+
+.storage-open.is-spread {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.storage-open.is-spread > * {
+  flex: 1 0 100%;
+}
+
+.storage-open.is-spread > :is(.sets-back, .cards-head, .binder-page-nav) {
+  order: -1;
+}
+
+.storage-open.is-spread > .sets-back,
+.storage-open.is-spread > .binder-page-nav {
+  flex: 0 0 auto;
+  align-self: center;
+}
+
+.storage-open.is-spread > .cards-head {
+  flex: 1 1 0;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.storage-open.is-spread .cards-title {
+  min-width: 0;
+}
+
+.storage-open.is-spread .cards-title h2 {
+  overflow: hidden;
+  font-size: 1.15rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.storage-open.is-spread .binder-page-nav .select-control {
+  max-width: 13rem;
+}
+
+.storage-open.is-spread .binder-page-container {
+  gap: 1rem;
+}
+
+.storage-open.is-spread :is(.binder-page-left, .binder-page-right) {
+  padding: 0.5rem 0.75rem 0.75rem;
+}
+
+.storage-open.is-spread .binder-pocket-grid {
+  --pocket-height: calc((100dvh - var(--inset-top) - var(--inset-bottom) - 9.2rem - (var(--rows) - 1) * 0.5rem) / var(--rows));
+  gap: 0.5rem;
+  width: 100%;
+  max-width: calc(var(--cols) * max(4rem, var(--pocket-height) * 0.718) + (var(--cols) - 1) * 0.5rem);
+  margin: 0 auto;
+}
+
+/* What the pressed card is: over the foot of the pages, as nothing is below them. */
+.storage-open.is-spread .focused-card-info-panel {
+  position: fixed;
+  right: calc(0.75rem + var(--inset-side));
+  bottom: calc(0.5rem + var(--inset-bottom));
+  left: calc(0.75rem + var(--inset-side));
+  z-index: 40;
+  background: var(--bg-secondary);
+  box-shadow: var(--panel-shadow);
+}
+
 /* ---------------------------------------------------------------- a box */
 
 .box-view {

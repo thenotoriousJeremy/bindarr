@@ -43,6 +43,8 @@ export default function BinderViewPanel({
   focusEntryId, storage, keptPockets, onKeptCard,
   moveMode, pickedEntryId, handlePickCard, handlePlaceSlot, dndEnabled, planned,
   binderActiveEntryId, setBinderActiveEntryId, artByPage,
+  // The pages fill the screen, so the pressed card's details lie over them.
+  spread = false,
 }) {
   const { t } = useT();
   if (compartments.length === 0) return null;
@@ -155,7 +157,7 @@ export default function BinderViewPanel({
           </select>
         ) : null;
         
-        return <FocusedCardInfo card={activeCard} slotNumber={slotNumber} moveSelect={moveSelect} />;
+        return <FocusedCardInfo card={activeCard} slotNumber={slotNumber} moveSelect={moveSelect} onClose={spread ? () => setBinderActiveEntryId(null) : null} />;
       })()}
     </div>
   );
