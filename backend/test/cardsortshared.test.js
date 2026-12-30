@@ -71,6 +71,12 @@ function rarities() {
     .map(r => ({ name: r, rarity: r }));
   assert.deepStrictEqual(names(sortCards(gundam, [{ by: 'rarity', dir: 'desc' }])),
     ['LR++', 'LR+', 'R+', 'U+', 'C+', 'Legend Rare', 'Promo', 'Rare', 'Uncommon', 'Common'], "Gundam's rarities sort rarest first");
+  // Cyberpunk TCG quotes every rarity as a code ("C", "IS"); each ranks as what
+  // it stands for, in the order of its official rarity chart: Common, Uncommon,
+  // Rare, Epic Rare, Secret Rare, Iconic Rare (IL, IO and IS are its flavors).
+  const cyberpunk = ['C', 'UC', 'R', 'E', 'S', 'IL'].map(r => ({ name: r, rarity: r }));
+  assert.deepStrictEqual(names(sortCards(cyberpunk, [{ by: 'rarity', dir: 'desc' }])),
+    ['IL', 'S', 'E', 'R', 'UC', 'C'], "Cyberpunk TCG's rarities sort rarest first");
   console.log('PASS: rarity ranks cover Lorcana, Riftbound and the TCGplayer-catalogue games, the rest unchanged');
 }
 

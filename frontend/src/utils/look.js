@@ -1,4 +1,4 @@
-// How the app looks. A look is one of the thirteen in looks.css; which one is on follows
+// How the app looks. A look is one of the fourteen in looks.css; which one is on follows
 // from what was chosen in Settings and, unless it is one look for everything, from the
 // game the app is in (utils/currentGame.js). All games, being no game, is always plain.
 //

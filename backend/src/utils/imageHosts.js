@@ -10,6 +10,7 @@
 //   Riftbound          cmsassets.rgpub.io
 //   MarvelCDB          marvelcdb.com
 //   TCGCSV / TCGplayer sealed products tcgplayer-cdn.tcgplayer.com
+//   Cyberpunk TCG set symbols    images.ctfassets.net (the official press kit)
 //
 // Read by the page's Content-Security-Policy (server.js), and by the friends feed,
 // which takes no picture from anywhere else (friends/cards.js).
@@ -20,6 +21,7 @@ const IMAGE_HOSTS = [
   'https://cards.scryfall.io', 'https://svgs.scryfall.io', 'https://c1.scryfall.com', 'https://img.scryfall.com',
   'https://cards.lorcast.io', 'https://media.rarebit.app', 'https://cmsassets.rgpub.io',
   'https://marvelcdb.com', 'https://tcgplayer-cdn.tcgplayer.com',
+  'https://images.ctfassets.net',
 ];
 
 module.exports = { IMAGE_HOSTS };

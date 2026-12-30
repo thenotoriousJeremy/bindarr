@@ -380,6 +380,7 @@
 :root[data-theme="swu"] .find-tile-line > b { color: #ffc247; }
 
 :root[data-theme="gundam"] { --badge-radius: 50%; }
+:root[data-theme="cyberpunk"] { --badge-radius: 0; }
 /* The strip across the top, as on the box. */
 :root[data-theme="gundam"] .app-header {
   background: linear-gradient(90deg, #1b4fb3 0 58%, #c92a2a 58% 76%, #f2c018 76% 84%, #131c26 84%) top / 100% 7px no-repeat, #fff;

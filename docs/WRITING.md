@@ -76,7 +76,7 @@ How the English texts are written: buttons, labels, messages and these docs. Fol
 | friend | Someone you added on the feed | |
 | server | The Bindarr people connect to | instance, install |
 | Admin | The page for running the server | People and server |
-| Appearance, theme | The settings page, and one of the 13 designs | look |
+| Appearance, theme | The settings page, and one of the 14 designs | look |
 | picture | A card's or a person's picture | image, artwork |
 | scan catalog | The file the scanner compares cards with | index |
 | Delete | To the trash, for 30 days | remove |
