@@ -119,10 +119,11 @@ enum Pictures {
         }
         return try await withCheckedThrowingContinuation { done in
             WCSession.default.sendMessageData(Data(url.absoluteString.utf8)) { data in
-                if data.isEmpty {
-                    done.resume(throwing: Unavailable(errorDescription: "the phone has no picture"))
-                } else {
+                // A JPEG, or why there is none.
+                if data.starts(with: [0xFF, 0xD8]) {
                     done.resume(returning: data)
+                } else {
+                    done.resume(throwing: Unavailable(errorDescription: "phone: " + String(decoding: data, as: UTF8.self)))
                 }
             } errorHandler: { done.resume(throwing: $0) }
         }

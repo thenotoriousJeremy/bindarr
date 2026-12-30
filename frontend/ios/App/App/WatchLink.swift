@@ -106,15 +106,25 @@ final class WatchSession: NSObject, WCSessionDelegate {
         session.activate()
     }
 
-    // The watch sends a picture's address and gets a JPEG back, or nothing. It cannot read
+    // The watch sends a picture's address and gets a JPEG back, or the reason as text. It cannot read
     // WebP and AVIF, which is what most card pictures are.
     func session(_ session: WCSession, didReceiveMessageData messageData: Data, replyHandler: @escaping (Data) -> Void) {
         guard let url = URL(string: String(decoding: messageData, as: UTF8.self)), url.scheme == "https" else {
-            return replyHandler(Data())
+            return replyHandler(Data("not an address".utf8))
         }
-        URLSession.shared.dataTask(with: URLRequest(url: url, timeoutInterval: 20)) { data, _, _ in
-            replyHandler(data.flatMap(Self.jpeg) ?? Data())
-        }.resume()
+        // In the background iOS would otherwise stop the app before the picture is here.
+        DispatchQueue.main.async {
+            let background = UIApplication.shared.beginBackgroundTask(withName: "picture for the watch")
+            URLSession.shared.dataTask(with: URLRequest(url: url, timeoutInterval: 20)) { data, answer, error in
+                if let jpeg = data.flatMap(Self.jpeg) {
+                    replyHandler(jpeg)
+                } else {
+                    let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
+                    replyHandler(Data((error?.localizedDescription ?? "status \(status), \(data?.count ?? 0) bytes, not readable").utf8))
+                }
+                DispatchQueue.main.async { UIApplication.shared.endBackgroundTask(background) }
+            }.resume()
+        }
     }
 
     // As high as a watch shows it, and small enough for one message (64 KB).

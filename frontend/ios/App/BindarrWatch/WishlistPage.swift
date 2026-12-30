@@ -80,10 +80,11 @@ private struct WantedPage: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 6) {
-                if let url = card.image.flatMap(URL.init(string:)) { CardPicture(url: url) }
                 Text(card.name).font(.headline)
                 Text(card.about).font(.footnote).foregroundStyle(.secondary)
                 Prices(card: card).font(.body)
+                // Last, so the price is there at once and nothing moves when it comes.
+                if let url = card.image.flatMap(URL.init(string:)) { CardPicture(url: url) }
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)

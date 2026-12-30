@@ -104,7 +104,7 @@ for try in $(seq 36); do
     for card in 0 1; do
       [ $card = 0 ] || xcrun simctl terminate "$PHONE" com.bindarr.app || true
       xcrun simctl launch --terminate-running-process "$WATCH" $ID -page card -card $card || true
-      for _ in $(seq 12); do
+      for _ in $(seq 36); do
         sleep 5
         [ "$(ls "$DATA/Library/Caches/pictures" 2>/dev/null | wc -l)" -le $card ] || break
       done
@@ -113,7 +113,7 @@ for try in $(seq 36); do
       [ "$(ls "$DATA/Library/Caches/pictures" 2>/dev/null | wc -l)" -gt $card ] \
         || echo "::warning::The watch did not get the picture of card $card from the phone."
     done
-    xcrun simctl spawn "$WATCH" log show --last 10m --style compact --predicate "subsystem == '$ID'" || true
+    xcrun simctl spawn "$WATCH" log show --last 20m --style compact --predicate "subsystem == '$ID'" || true
     exit 0
   fi
 done
