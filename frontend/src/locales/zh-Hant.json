@@ -527,7 +527,7 @@
   "catalog.otherLanguages": "其他語言",
   "catalog.productMapBuilding": "建置中",
   "catalog.productMapCardsCount": "{done}/{total} · {cards} 張",
-  "catalog.productMapDesc": "HanClinto 的寶可夢目錄需要它才找得到卡片。下載該目錄時會一併建置。新系列推出後請更新。",
+  "catalog.productMapDesc": "搜尋寶可夢、Magic 和 Lorcana 的未拆封產品。Magic 和 Lorcana 需要在伺服器設定中啟用未拆封產品價格。新系列推出後請更新。",
   "catalog.productMapMapped": "{count} 個產品",
   "catalog.productMapTitle": "TCGplayer 產品對照表",
   "catalog.readyMadeDesc": "由掃描模型作者製作。不會更新，所以沒有較新的卡。",

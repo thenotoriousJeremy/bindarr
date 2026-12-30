@@ -725,7 +725,7 @@
   "catalog.otherLanguages": "Другие языки",
   "catalog.productMapBuilding": "сборка",
   "catalog.productMapCardsCount": "{done}/{total} · {cards} карт",
-  "catalog.productMapDesc": "Нужна каталогу Pokémon от HanClinto, чтобы находить карты. Собирается при его скачивании. Обновляйте после выхода новых сетов.",
+  "catalog.productMapDesc": "Поиск запечатанных продуктов Pokémon, Magic и Lorcana. Для Magic и Lorcana включите цены запечатанных продуктов в настройках сервера. Обновляйте после выхода новых сетов.",
   "catalog.productMapMapped": "Товаров: {count}",
   "catalog.productMapTitle": "Карта товаров TCGplayer",
   "catalog.readyMadeDesc": "От автора моделей сканирования. Не обновляются, поэтому новых карт там нет.",

@@ -659,7 +659,7 @@
   "catalog.otherLanguages": "Outros idiomas",
   "catalog.productMapBuilding": "criando",
   "catalog.productMapCardsCount": "{done}/{total} · {cards} cartas",
-  "catalog.productMapDesc": "O catálogo Pokémon de HanClinto precisa disto para encontrar cartas. É criado quando você baixa esse catálogo. Atualize depois que saírem edições novas.",
+  "catalog.productMapDesc": "Pesquise produtos lacrados de Pokémon, Magic e Lorcana. Para Magic e Lorcana, ative os preços de produtos lacrados nas configurações do servidor. Atualize quando saírem edições novas.",
   "catalog.productMapMapped": "{count} produtos",
   "catalog.productMapTitle": "Mapa de produtos TCGplayer",
   "catalog.readyMadeDesc": "Do criador dos modelos de escaneamento. Eles não são atualizados, então faltam cartas mais novas.",

@@ -107,6 +107,32 @@ test('the account menu: the tabs without a place, the settings, and the server f
   assert.deepEqual(rows({ deviceMode: true, tabs: [] }), ['Appearance', 'Backup and export', 'All settings', 'Keyboard shortcuts', 'What&#x27;s new', 'Help'], 'a phone on its own has nobody to share with or to log out');
 });
 
+test('the product map has its own controls without a scan catalog', async () => {
+  const { ProductMapPanel } = await load('/src/components/CatalogPanel.jsx');
+  const props = {
+    productMaps: { pokemon: { rows: 0 }, mtg: { rows: 0 }, lorcana: { rows: 0 } },
+    mapGame: 'pokemon',
+    onMapGameChange: noop,
+    onBuildMap: noop,
+  };
+  const html = render(ProductMapPanel, props);
+  assert.match(html, /TCGplayer product map/);
+  assert.match(html, /not built/);
+  assert.match(html, /value="pokemon"/);
+  assert.match(html, /value="mtg"/);
+  assert.match(html, /value="lorcana"/);
+  assert.match(html, />Build<\/button>/);
+
+  const building = render(ProductMapPanel, {
+    ...props,
+    productMaps: { pokemon: { progress: { phase: 'products', done: 2, total: 4, rows: 12, message: 'A set' } } },
+  });
+  assert.match(building, /A set/);
+  assert.match(building, /2\/4/);
+  assert.match(building, /Building/);
+  assert.match(building, /<button[^>]*disabled/);
+});
+
 test("what's new, and where the things are that moved", async () => {
   const { default: WhatsNew } = await load('/src/components/help/WhatsNew.jsx');
   const moved = (props) => [...render(WhatsNew, { onClose: noop, ...props }).matchAll(/<dt>([^<]+)<\/dt><dd><button[^>]*>([^<]+)</g)].map(m => [m[1], m[2]]);

@@ -240,9 +240,59 @@ function ReleaseCatalogsCard({ releases, onInstall, onRemove, busy, enginePresen
   );
 }
 
+export function ProductMapPanel({ productMaps, mapGame, onMapGameChange, onBuildMap }) {
+  const { t } = useT();
+  const productMap = productMaps?.[mapGame];
+  const mapJob = productMap?.progress;
+  const mapRows = productMap?.rows || 0;
+
+  return (
+    <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      <h3 style={H3}>
+        <Database size={18} style={{ color: 'var(--accent-blue)' }} />
+        {t('catalog.productMapTitle')}
+      </h3>
+      <div style={ROW}>
+        <span style={{ fontSize: '0.85rem', fontWeight: 600, color: mapRows ? 'var(--accent-green)' : 'var(--text-secondary)' }}>
+          {mapJob ? t('catalog.productMapBuilding') : mapRows ? t('catalog.productMapMapped', { count: count(mapRows) }) : t('scan.setNotBuilt')}
+        </span>
+        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+            {t('dash.game')}
+            <select value={mapGame} onChange={(e) => onMapGameChange(e.target.value)} disabled={!!mapJob}
+              className="select-control" aria-label={t('dash.game')}
+              style={{ minWidth: '10rem', padding: '0.45rem 2rem 0.45rem 0.65rem', fontSize: '0.8rem' }}>
+              {Object.keys(productMaps || { pokemon: 1 }).map(g => (
+                <option key={g} value={g}>{gameLabel(g)}</option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={!!mapJob}
+            onClick={onBuildMap} style={BTN}>
+            <RefreshCw size={14} /> {mapJob ? t('catalog.btnBuilding') : mapRows ? t('admin.metricsRefresh') : t('catalog.btnBuild')}
+          </button>
+        </div>
+      </div>
+      <p style={NOTE}>{t('catalog.productMapDesc')}</p>
+      {mapJob && (
+        <>
+          <div style={{ ...ROW, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            <span>{mapJob.phase === 'groups' ? t('catalog.loadingSets') : mapJob.message || t('catalog.loadingSets')}</span>
+            <span>{t('catalog.productMapCardsCount', { done: mapJob.done, total: mapJob.total || '?', cards: count(mapJob.rows) })}</span>
+          </div>
+          <Bar value={pct(mapJob.done, mapJob.total) ?? 0} tone="var(--accent-blue)" />
+        </>
+      )}
+      {!mapJob && productMap?.last?.phase === 'error' && (
+        <p style={{ ...NOTE, color: 'var(--accent-red)' }}>{t('catalog.lastBuildFailed', { message: productMap.last.message })}</p>
+      )}
+    </div>
+  );
+}
+
 // The model author's dated snapshots: what installs used before Bindarr published
 // its own, and the fallback when Bindarr's list cannot be reached.
-function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, productMaps, mapGame, onMapGameChange, onBuildMap }) {
+function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent }) {
   const { t, locale } = useT();
   if (!engine) return null;
   // Games switched off in Preferences (the newer ones start off) are left out
@@ -250,10 +300,6 @@ function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, produ
   const cats = (engine.catalogs || []).filter(c => c.present || isGameEnabled(c.game));
   if (!cats.length) return null;
   const have = cats.filter(c => c.present).length;
-  const productMap = productMaps?.[mapGame];
-  const mapJob = productMap?.progress;
-  const mapRows = productMap?.rows || 0;
-
   return (
     <Step
       n={n}
@@ -311,50 +357,6 @@ function ReadyMadeCard({ n = '2', engine, onDownload, busy, enginePresent, produ
         </p>
       )}
 
-      {/* The Pokémon catalog's other half, and stated as such rather than as a
-          separate feature: on its own it is the difference between a scan that
-          names a card and one that names nothing. */}
-      <div style={{ ...INNER, gap: '0.5rem' }}>
-        <div style={ROW}>
-          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-strong)' }}>
-            {t('catalog.productMapTitle')}
-            <span style={{ fontWeight: 500, color: mapRows ? 'var(--accent-green)' : 'var(--text-secondary)' }}>
-              {' · '}{mapJob ? t('catalog.productMapBuilding') : mapRows ? t('catalog.productMapMapped', { count: count(mapRows) }) : t('scan.setNotBuilt')}
-            </span>
-          </span>
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-              {t('dash.game')}
-              <select value={mapGame} onChange={(e) => onMapGameChange(e.target.value)} disabled={!!mapJob}
-                className="select-control" aria-label={t('dash.game')}
-                style={{ minWidth: '10rem', padding: '0.45rem 2rem 0.45rem 0.65rem', fontSize: '0.8rem' }}>
-                {Object.keys(productMaps || { pokemon: 1 }).map(g => (
-                  <option key={g} value={g}>{gameLabel(g)}</option>
-                ))}
-              </select>
-            </label>
-            <button type="button" className="btn btn-secondary btn-sm" disabled={!!mapJob}
-              onClick={onBuildMap} style={BTN}>
-              <RefreshCw size={14} /> {mapJob ? t('catalog.btnBuilding') : mapRows ? t('admin.metricsRefresh') : t('catalog.btnBuild')}
-            </button>
-          </div>
-        </div>
-        <p style={NOTE}>
-          {t('catalog.productMapDesc')}
-        </p>
-        {mapJob && (
-          <>
-            <div style={{ ...ROW, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              <span>{mapJob.phase === 'groups' ? t('catalog.loadingSets') : mapJob.message || t('catalog.loadingSets')}</span>
-              <span>{t('catalog.productMapCardsCount', { done: mapJob.done, total: mapJob.total || '?', cards: count(mapJob.rows) })}</span>
-            </div>
-            <Bar value={pct(mapJob.done, mapJob.total) ?? 0} tone="var(--accent-blue)" />
-          </>
-        )}
-        {!mapJob && productMap?.last?.phase === 'error' && (
-          <p style={{ ...NOTE, color: 'var(--accent-red)' }}>{t('catalog.lastBuildFailed', { message: productMap.last.message })}</p>
-        )}
-      </div>
     </Step>
   );
 }
@@ -885,14 +887,19 @@ export default function CatalogPanel({ showToast }) {
     );
   };
 
-  if (loading) return <p style={{ ...HINT, padding: '0.5rem 0' }}>{t('catalog.loadingCatalogs')}</p>;
+  if (loading) return <div className="glass-panel"><p style={{ ...HINT, padding: '0.5rem 0' }}>{t('catalog.loadingCatalogs')}</p></div>;
 
   const phaseLabel = running && (running.phase === 'cache'
     ? t('catalog.downloadingCardLists')
     : running.phase === 'embed' ? t('catalog.buildingImageIndex') : running.phase);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <>
+    {engine && (
+      <ProductMapPanel productMaps={engine.productMaps} mapGame={mapGame}
+        onMapGameChange={setMapGame} onBuildMap={() => buildProductMap(mapGame)} />
+    )}
+    <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <h3 style={H3}>
         <Database size={18} style={{ color: 'var(--accent-blue)' }} />
         {t('catalog.title')}
@@ -915,9 +922,7 @@ export default function CatalogPanel({ showToast }) {
         enginePresent={!(engine?.models || []).some(m => !m.present)}
       />
 
-      {/* The model author's snapshots: shown when Bindarr's own list cannot be
-          reached, or when one of them is already installed (so it can be seen,
-          and its product map still managed). */}
+      {/* Show the model author's snapshots when needed or already installed. */}
       {(!releases?.published || (engine?.catalogs || []).some(c => c.present)
         || (engine?.catalogs || []).some(c => isGameEnabled(c.game)
           && !(releases?.catalogs || []).some(r => r.game === c.game && !r.disabled))) && <ReadyMadeCard
@@ -926,10 +931,6 @@ export default function CatalogPanel({ showToast }) {
         onDownload={download}
         busy={!!engine?.progress || !!running}
         enginePresent={!(engine?.models || []).some(m => !m.present)}
-        productMaps={engine?.productMaps}
-        mapGame={mapGame}
-        onMapGameChange={setMapGame}
-        onBuildMap={() => buildProductMap(mapGame)}
       />}
 
       {/* One progress bar for both downloads: models and published catalogs share a
@@ -989,5 +990,6 @@ export default function CatalogPanel({ showToast }) {
         <OtherLanguages disabled={!!running} onBuild={build} showToast={showToast} />
       </Step>
     </div>
+    </>
   );
 }

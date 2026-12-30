@@ -527,7 +527,7 @@
   "catalog.otherLanguages": "その他の言語",
   "catalog.productMapBuilding": "生成中",
   "catalog.productMapCardsCount": "{done}/{total} · {cards} 枚",
-  "catalog.productMapDesc": "HanClinto の Pokémon カタログでカードを見つけるのに必要です。そのカタログをダウンロードすると生成されます。新しいセットが出たら更新してください。",
+  "catalog.productMapDesc": "Pokémon、Magic、Lorcana の未開封製品を検索できます。Magic と Lorcana はサーバー設定で未開封製品の価格をオンにしてください。新しいセットが出たら更新してください。",
   "catalog.productMapMapped": "{count} 件の製品",
   "catalog.productMapTitle": "TCGplayer 製品マップ",
   "catalog.readyMadeDesc": "スキャンモデル作者のカタログです。更新されないため、新しいカードは含まれません。",

@@ -3193,7 +3193,7 @@
   "catalog.productMapMapped": "{count} products",
   "catalog.btnBuilding": "Building…",
   "catalog.btnBuild": "Build",
-  "catalog.productMapDesc": "HanClinto's Pokémon catalog needs this to find cards. It's built when you download that catalog. Refresh it after new sets come out.",
+  "catalog.productMapDesc": "Search sealed Pokémon, Magic and Lorcana products. Magic and Lorcana need their sealed prices turned on in Server settings. Refresh after new sets come out.",
   "catalog.productMapCardsCount": "{done}/{total} · {cards} cards",
   "catalog.lastBuildFailed": "Last build failed: {message}",
   "catalog.errListSets": "Couldn't load the sets",
