@@ -101,7 +101,7 @@ for try in $(seq 36); do
     echo "The phone's numbers arrived on the watch."
     # Pictures need the phone, so only this watch has them. The second card asks a phone
     # whose app is closed.
-    pictures() { ls "$DATA/Library/Caches/pictures" 2>/dev/null | wc -l; }
+    pictures() { { ls "$DATA/Library/Caches/pictures" 2>/dev/null || true; } | wc -l; }
     for card in 0 1; do
       [ $card = 0 ] || xcrun simctl terminate "$PHONE" com.bindarr.app || true
       HAD=$(pictures)
