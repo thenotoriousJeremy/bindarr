@@ -15,8 +15,9 @@ import { useShownTrigger } from '../../utils/useShownTrigger';
 import { useT } from '../../utils/i18n';
 
 // The Sealed tab: what was bought, and one purchase open (/sealed/:id). `nav` is App's
-// cardNav; `onProposeTrade` and `onSell` take a unit to Trades.
-function SealedPage({ active = true, statsTrigger, showToast, onUpdate, onProposeTrade, onSell, nav }) {
+// cardNav; `onProposeTrade` and `onSell` take a unit to Trades,
+// `onProposeCard` a card that came out of one.
+function SealedPage({ active = true, statsTrigger, showToast, onUpdate, onProposeTrade, onSell, onProposeCard, onViewTrade, nav }) {
   const { t } = useT();
   const param = useTabParam('sealed');
   const id = param ? Number(param) : null;
@@ -47,7 +48,7 @@ function SealedPage({ active = true, statsTrigger, showToast, onUpdate, onPropos
     <div className="sealed-page">
       {id != null ? (
         <ProductPage key={id} active={active} statsTrigger={statsTrigger} purchase={all.find(p => p.id === id)} id={id} loading={loading}
-          opening={opening} onChanged={changed} onEdit={setForm} showToast={showToast} onProposeTrade={onProposeTrade} onSell={onSell} nav={nav} />
+          opening={opening} onChanged={changed} onEdit={setForm} showToast={showToast} onProposeTrade={onProposeTrade} onSell={onSell} onProposeCard={onProposeCard} onViewTrade={onViewTrade} nav={nav} />
       ) : (
         <SealedOverview purchases={mine} loading={loading} game={game} elsewhere={all.length > 0}
           filters={filters} onFilters={setFilters} showClaimed={showClaimed} onShowClaimed={setShowClaimed}

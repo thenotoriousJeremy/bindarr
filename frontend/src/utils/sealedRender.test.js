@@ -40,3 +40,9 @@ test('sharing a price over the cards asks for it in the chosen currency', async 
   assert.match(out, /£/);
   assert.doesNotMatch(out, /\$/);
 });
+
+test('a card that came out of a product is a button that opens it', async () => {
+  const card = { entry_id: 7, card_id: 'x-1', quantity: 1, name: 'Snorlax', game: 'pokemon', printing: 'Normal', value: 3, price_currency: 'USD' };
+  const out = await html('/src/components/sealed/Pulled.jsx', { unit: { id: 1, unit_number: 1 }, cards: [card], onScan() {}, onLink() {}, onChanged() {}, showToast() {} }, 'USD');
+  assert.match(out, /<li><button type="button">(?:(?!<\/button>).)*Snorlax/s);
+});
