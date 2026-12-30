@@ -1,8 +1,10 @@
+import { Fragment } from 'react';
 import RiotNotice from '../RiotNotice';
 import { parseSqliteUtc } from '../../utils/undo';
 import { priceText } from '../../utils/formatPrice';
 import { canOpenTradeHistory } from '../../utils/tradeAccess';
 import { receivedFromText } from '../../utils/transferView';
+import { certPage } from '../../utils/slab';
 import { langLabel, translatedName } from '../../utils/languages';
 import { useApi } from '../../utils/useApi';
 import { isDeviceMode } from '../../apiBase';
@@ -64,6 +66,9 @@ export default function CardDetails({ card, rows, onViewTrade }) {
   const day = (at) => at.toLocaleDateString(locale, { dateStyle: 'medium' });
   const came = owned.flatMap(row => cameFrom(t, row)).filter((one, i, list) => list.findIndex(x => x.type === one.type && x.id === one.id) === i);
   const pulled = owned.filter(row => row.sealed_unit_id != null && row.sealed_product_name).filter((row, i, list) => list.findIndex(x => x.sealed_unit_id === row.sealed_unit_id) === i);
+  const certs = owned.filter((row, i) => row.cert_number && owned.findIndex(x => x.grader === row.grader && x.cert_number === row.cert_number) === i);
+  // Slabs of several graders: each number says whose it is.
+  const certText = (row) => (once(certs.map(one => one.grader)).length > 1 ? `${row.grader} ${row.cert_number}` : row.cert_number);
   const deviceMode = isDeviceMode();
   const fact = (label, value) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>;
 
@@ -79,7 +84,15 @@ export default function CardDetails({ card, rows, onViewTrade }) {
         {champions && stats?.set && fact(t(stats.set_type === 'hero' ? 'champions.hero' : 'champions.encounterSet'), stats.set)}
         {champions && stats && fact(t('champions.inPack'), `×${stats.quantity}`)}
         {fact(t('card.language'), (owned.length ? once(owned.map(row => row.language)) : [card.language]).map(langLabel).join(', '))}
-        {fact(t('card.certNumber'), once(owned.map(row => row.cert_number)).join(', '))}
+        {fact(t('card.certNumber'), certs.length > 0 && certs.map((row, i) => {
+          const page = certPage(row.grader, row.cert_number);
+          return (
+            <Fragment key={`${row.grader}${row.cert_number}`}>
+              {i > 0 && ', '}
+              {page ? <a className="finder-link" href={page} target="_blank" rel="noopener noreferrer" title={t('card.certPage', { grader: row.grader })}>{certText(row)}</a> : certText(row)}
+            </Fragment>
+          );
+        }))}
         {fact(t('panel.added'), added.length > 1 && day(added[0]) !== day(added.at(-1)) ? `${day(added[0])} – ${day(added.at(-1))}` : added.length > 0 && day(added[0]))}
         {fact(t('panel.artist'), card.artist)}
         {came.map(one => (

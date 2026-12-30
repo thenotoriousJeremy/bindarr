@@ -149,6 +149,7 @@
   "bulk.result.unlinked.other": "{count} cartas desvinculadas do produto selado",
   "bulk.selected": "{count} selecionadas",
   "card.certNumber": "Número do certificado",
+  "card.certPage": "Ver na {grader}",
   "card.certPlaceholder": "ex.: 82613901",
   "condition.nearMint": "Near Mint",
   "condition.lightlyPlayed": "Levemente jogada",

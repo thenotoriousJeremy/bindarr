@@ -643,6 +643,11 @@ button.card-place {
   min-width: 0;
 }
 
+.copy-cert-page {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
 .copy-fields input[type="datetime-local"] {
   padding-inline: 0.6rem;
   font-size: 0.875rem;

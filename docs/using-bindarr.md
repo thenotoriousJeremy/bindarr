@@ -86,7 +86,7 @@ The first search in a game downloads its card list, which takes a few seconds. Y
 
 **+ Add** on a set's page starts with that set.
 
-**Graded card.** Type the cert number of a PSA slab, or scan the code on its label if your browser can read codes (Chrome on Android or a Mac). Bindarr looks up the card and grade, and you check it before adding. If the label fits several printings, you pick yours. This needs your own PSA key, which is free: **Settings → API keys**. For BGS, CGC, SGC and TAG, search for the card and pick its grade. The cert number is saved with it. Slabs count at the ungraded price until you set a custom value. See [Graded slabs and sold prices](card-data.md#prices).
+**Graded card.** Type the cert number of a PSA slab, or scan the code on its label if your browser can read codes (Chrome on Android or a Mac). Bindarr looks up the card and grade, and you check it before adding. If the label fits several printings, you pick yours. This needs your own PSA key, which is free: **Settings → API keys**. For BGS, CGC, SGC, TAG and AGS, search for the card and pick its grade. The cert number is saved with it, and for PSA, TAG and AGS it links to the slab's page at the grader. Slabs count at the ungraded price until you set a custom value. See [Graded slabs and sold prices](card-data.md#prices).
 
 **Import a file or list.** Works with exports from other apps and with plain lists. You see what was found before anything is added. See [Importing and exporting](#importing-and-exporting).
 

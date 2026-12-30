@@ -1114,6 +1114,7 @@
   "card.grade": "Grade",
   "card.gradeNone": "No grade",
   "card.certNumber": "Cert number",
+  "card.certPage": "See it at {grader}",
   "card.certPlaceholder": "e.g. 82613901",
   "condition.nearMint": "Near Mint",
   "condition.lightlyPlayed": "Lightly Played",

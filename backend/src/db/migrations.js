@@ -956,7 +956,7 @@ async function addCollectionColumns(addColumns) {
     // `grade` is REAL, not INTEGER: PSA uses whole numbers plus 10, but BGS and CGC
     // issue half grades (9.5, 8.5), and the 'Graded Slab Box' container type has been
     // in db.js since v1.0 with nothing to put in it.
-    grader: `TEXT CHECK(grader IN ('Raw','PSA','BGS','CGC','SGC','TAG')) DEFAULT 'Raw'`,
+    grader: `TEXT CHECK(grader IN ('Raw','PSA','BGS','CGC','SGC','TAG','AGS')) DEFAULT 'Raw'`,
     grade: 'REAL',
     cert_number: 'TEXT',
     // What this copy is actually worth, when the card_cache price is wrong for it.
@@ -1244,6 +1244,7 @@ async function addCollectionManagement(addColumns) {
   // CHECK constraints a release widened: a database made before keeps its old one
   // until the table is rebuilt (rebuildTable). After every addColumns call on each.
   await widenCheck('collection', 'printing', require('../../../shared/copyAttributes.mjs').PRINTINGS);
+  await widenCheck('collection', 'grader', ['AGS']);
   await widenCheck('external_transactions', 'transaction_type', ['gift', 'trade', 'sale']);
 }
 

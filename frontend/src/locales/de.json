@@ -137,6 +137,7 @@
   "bulk.result.unlinked.other": "{count} Karten von ihrem versiegelten Produkt getrennt",
   "bulk.selected": "{count} ausgewählt",
   "card.certNumber": "Zert.-Nr.",
+  "card.certPage": "Bei {grader} ansehen",
   "card.certPlaceholder": "z. B. 82613901",
   "condition.nearMint": "Near Mint",
   "condition.lightlyPlayed": "Leicht bespielt",

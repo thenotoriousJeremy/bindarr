@@ -17,6 +17,7 @@
 // refresh, and there must not be one.
 const { createProviderClient } = require('./utils/providerClient');
 const { Refusal } = require('./utils/route');
+const { PRICED_GRADERS } = require('../../shared/gradedPriceProviders.mjs');
 
 const API_BASE_URL = 'https://www.pokemonpricetracker.com/api/v2';
 // Cap on the fallback name search. Each card costs credits, so this trades a few
@@ -150,6 +151,9 @@ async function fetchGradedPrice({ game, name, setName, number, grader, grade, tc
   const key = gradeKey(grader, grade);
   if (!key) {
     throw new GradedPriceError(400, 'Set the grader and grade first');
+  }
+  if (!PRICED_GRADERS.includes(grader)) {
+    throw new GradedPriceError(400, `PokemonPriceTracker doesn't cover ${grader} slabs. Enter the value by hand.`);
   }
   if (!apiKey) {
     throw new GradedPriceError(400, 'Add a PokemonPriceTracker key in Settings, or enter the value by hand');

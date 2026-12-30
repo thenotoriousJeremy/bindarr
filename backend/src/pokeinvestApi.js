@@ -52,7 +52,7 @@ const { client } = createProviderClient({
 // (routes/collection/shared.js GRADERS), under the names its answers use, which
 // are the same names. A grader added to Bindarr later is refused until it is
 // known to be priced, rather than asked for and paid for.
-const GRADERS = ['PSA', 'BGS', 'CGC', 'SGC', 'TAG'];
+const { PRICED_GRADERS: GRADERS } = require('../../shared/gradedPriceProviders.mjs');
 
 // An ungraded copy's condition, by the key PokeInvest splits its sales under.
 // Damaged has none, so a damaged copy is not priced.

@@ -112,12 +112,12 @@ export const printingShort = (t, printing, game) => {
 // Grading companies, mirroring the collection.grader CHECK constraint in
 // backend/src/db.js. 'Raw' is the default and means ungraded — not unknown, so it
 // is a real option in the picker rather than an empty one.
-export const GRADERS = ['Raw', 'PSA', 'BGS', 'CGC', 'SGC', 'TAG'];
+export const GRADERS = ['Raw', 'PSA', 'BGS', 'CGC', 'SGC', 'TAG', 'AGS'];
 
 // Grades a slab can carry, highest first because that is the order a collector
-// reads them in. PSA issues whole numbers plus 10; BGS and CGC add half grades, so
-// the list is the union and the picker is shared.
-export const GRADES = [10, 9.5, 9, 8.5, 8, 7.5, 7, 6.5, 6, 5.5, 5, 4, 3, 2, 1];
+// reads them in. Not every grader gives every half grade; the list is the union and the
+// picker is shared.
+export const GRADES = [10, 9.5, 9, 8.5, 8, 7.5, 7, 6.5, 6, 5.5, 5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1];
 
 // A binder-family container lays out fixed pockets (Pages); other container
 // types (boxes, deck boxes) are continuous (Rows). Kept here so the several

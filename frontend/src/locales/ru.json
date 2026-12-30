@@ -161,6 +161,7 @@
   "bulk.result.unlinked.other": "{count} карты отвязаны от запечатанного товара",
   "bulk.selected": "выбрано: {count}",
   "card.certNumber": "Номер сертификата",
+  "card.certPage": "Открыть на сайте {grader}",
   "card.certPlaceholder": "напр. 82613901",
   "condition.nearMint": "Почти идеальная",
   "condition.lightlyPlayed": "Слегка поигранная",

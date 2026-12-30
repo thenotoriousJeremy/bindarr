@@ -1,6 +1,6 @@
 // Widening a CHECK constraint on an existing database (db/migrations.js
-// widenCheck/rebuildTable). A database made before 'Etched' was a finish, or 'sale'
-// a deal type, keeps the CHECK it was created with, and SQLite cannot alter one, so
+// widenCheck/rebuildTable). A database made before 'Etched' was a finish, 'AGS' a
+// grader or 'sale' a deal type, keeps the CHECK it was created with, and SQLite cannot alter one, so
 // initDb rebuilds the table. What the rebuild must keep: every row and id, every
 // index, links from other tables (a checked-out deck's copies, a deal's line), and
 // the AUTOINCREMENT high-water mark, which the trash relies on to bring a copy back
@@ -37,6 +37,7 @@ async function main() {
   await db.run(`PRAGMA foreign_keys = OFF`);
   for (const [table, from, to] of [
     ['collection', `'Promo', 'Etched'`, `'Promo'`],
+    ['collection', `'TAG','AGS'`, `'TAG'`],
     ['external_transactions', `'gift', 'trade', 'sale'`, `'gift', 'trade'`],
   ]) {
     const { sql } = await db.get(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`, [table]);
@@ -76,12 +77,17 @@ async function main() {
     /CHECK constraint failed/,
     'the old table refuses an etched copy'
   );
+  const slab = () => db.run(`UPDATE collection SET grader = 'AGS', grade = 8.5, cert_number = '00142853' WHERE id = ?`, [ids[1]]);
+  await assert.rejects(slab(), /CHECK constraint failed/, 'and an AGS slab');
 
   // The upgrade.
   await db.initDb();
 
   await db.run(`UPDATE collection SET printing = 'Etched' WHERE id = ?`, [ids[0]]);
   assert.strictEqual((await db.get(`SELECT printing FROM collection WHERE id = ?`, [ids[0]])).printing, 'Etched');
+  await slab();
+  assert.strictEqual((await db.get(`SELECT grader FROM collection WHERE id = ?`, [ids[1]])).grader, 'AGS');
+  await assert.rejects(db.run(`UPDATE collection SET grader = 'ACME' WHERE id = ?`, [ids[1]]), /CHECK constraint failed/, 'no other grader');
   await db.run(`INSERT INTO external_transactions (user_id, contact_id, contact_name_snapshot, transaction_type) VALUES (?, ?, 'Sam', 'sale')`, [userId, contactId]);
   await assert.rejects(
     db.run(`UPDATE collection SET printing = 'Shiny' WHERE id = ?`, [ids[0]]),

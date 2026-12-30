@@ -125,6 +125,7 @@
   "bulk.result.unlinked.other": "已解除 {count} 張卡與未拆封商品的連結",
   "bulk.selected": "已選 {count} 張",
   "card.certNumber": "鑑定編號",
+  "card.certPage": "在 {grader} 查看",
   "card.certPlaceholder": "例如 82613901",
   "condition.nearMint": "近完美",
   "condition.lightlyPlayed": "輕微磨損",

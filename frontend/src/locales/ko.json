@@ -125,6 +125,7 @@
   "bulk.result.unlinked.other": "카드 {count}장의 미개봉 제품 연결을 해제했어요",
   "bulk.selected": "{count}장 선택",
   "card.certNumber": "인증번호",
+  "card.certPage": "{grader}에서 보기",
   "card.certPlaceholder": "예: 82613901",
   "condition.nearMint": "Near Mint",
   "condition.lightlyPlayed": "사용감 적음",

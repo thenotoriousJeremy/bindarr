@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GRADING, certNumber, gradeWords, isSlab, labelFinish, labelText, readCode, slabName } from './slab.js';
+import { GRADING, certNumber, certPage, gradeWords, isSlab, labelFinish, labelText, readCode, slabName } from './slab.js';
 
 test('a slab is a graded copy, named by its grader and its grade', () => {
-  assert.deepEqual(GRADING, ['PSA', 'BGS', 'CGC', 'SGC', 'TAG']);
+  assert.deepEqual(GRADING, ['PSA', 'BGS', 'CGC', 'SGC', 'TAG', 'AGS']);
   assert.equal(isSlab({ grader: 'PSA' }), true);
   assert.equal(isSlab({ grader: 'Raw' }), false);
   assert.equal(isSlab({}), false);
@@ -44,6 +44,16 @@ test('a number as each grader has it', () => {
   assert.equal(certNumber('BGS', '#0012345678'), '0012345678');
   assert.equal(certNumber('TAG', 'a1234567'), 'A1234567');
   assert.equal(certNumber('PSA', null), '');
+  assert.equal(certNumber('AGS', '#0014 2853'), '00142853', 'the zeros in front are part of it');
+});
+
+test("a slab's page at its grader", () => {
+  assert.equal(certPage('PSA', '82613901'), 'https://www.psacard.com/cert/82613901');
+  assert.equal(certPage('PSA', ' #82613901'), 'https://www.psacard.com/cert/82613901');
+  assert.equal(certPage('TAG', 'y1267951'), 'https://my.taggrading.com/card/Y1267951');
+  assert.equal(certPage('AGS', '00142853'), 'https://agscard.com/feed/00142853/view');
+  assert.equal(certPage('AGS', '142853'), 'https://agscard.com/feed/00142853/view', 'typed without the zeros');
+  for (const [grader, number] of [['AGS', ''], ['AGS', null], ['PSA', 'none'], ['TAG', '../x'], ['TAG', '1234567?a=2'], ['BGS', '0012345678'], ['CGC', '4123456789'], ['PSA', 'PSA 10 82613901'], ['PSA', '82613901-2'], ['PSA', '8.26E+07'], ['AGS', 'AGS7 00142853'], ['AGS', '001428530'], ['Raw', '1'], [undefined, '1']]) assert.equal(certPage(grader, number), null, `${grader} ${number}`);
 });
 
 test('the code on a label says who graded the card, and its number', () => {
@@ -53,6 +63,7 @@ test('the code on a label says who graded the card, and its number', () => {
     'https://www.beckett.com/grading/card-lookup?item_type=BGS&item_id=0012345678': ['BGS', '0012345678'],
     'https://www.cgccards.com/certlookup/4123456789/': ['CGC', '4123456789'],
     'https://my.taggrading.com/card/a1234567': ['TAG', 'A1234567'],
+    'https://agscard.com/feed/00142853/view': ['AGS', '00142853'],
     'https://gosgc.com/cert?certCode=1234567': ['SGC', '1234567'],
     82613901: [null, '82613901'],
   };
