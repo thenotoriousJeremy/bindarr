@@ -44,6 +44,12 @@ WHAT TO TRY
 ABOUT THE SIGN-IN SCREEN
 Bindarr is free, open source software that people host themselves. "My server" is for people who already run their own Bindarr server; accounts are made there, and we run no service and hold no accounts. "This device" uses the same app with no server and starts with an empty collection.
 
+FRIENDS AND WHAT PEOPLE SHARE
+Friends is off on a device without a server until the user turns it on. There is no way to search for strangers: people see posts only from friends they added, with a code or on the same private server. The one exception is the developer, whose posts anyone can choose to follow. Posts are made from the cards somebody adds. What people can write or add themselves is a name, a profile picture, their own custom cards, and short notes on a shared binder or a trade offer. Every post can be hidden or reported, and every friend blocked, from the "..." menu. On a server, reports go to its admin, who can delete posts by the server's own users. Without a server, the app points to the developer's contact page: https://github.com/thenotoriousJeremy/bindarr/issues
+
+CARD PICTURES AND PRICES
+They come from outside card databases, listed in the privacy policy: https://bindarr.dev/privacy/. Bindarr is independent, sells nothing and has no ads.
+
 A few features only exist when connected to a user's own server and so are not in the demo: public share links, several accounts, and notifications sent by the server.
 ```
 

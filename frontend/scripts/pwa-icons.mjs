@@ -1,4 +1,5 @@
-// Rasterise public/logo.svg into the icons the web app manifest and iOS need.
+// Rasterise public/logo.svg into the icons the web app manifest and iOS need,
+// and into the iPhone app's own icon.
 //
 //   node scripts/pwa-icons.mjs        (from frontend/, after `npm ci` in backend/)
 //
@@ -48,3 +49,20 @@ for (const { file, size, scale } of ICONS) {
     .toFile(path.join(out, file));
   console.log(`icons/${file} ${size}x${size}`);
 }
+
+// The iPhone app's icon, also its App Store icon. The binder is 33.6 of the logo's 40
+// units wide with its outline, and centred at 20,21: cropped to that, it spans 80%.
+// The App Store refuses an icon with transparency.
+const APP_ICON = 'ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png';
+const binder = svg.replace('viewBox="0 0 40 40"', 'viewBox="3.2 4.2 33.6 33.6"');
+const appLogo = Math.round(1024 * 0.8);
+await sharp({ create: { width: 1024, height: 1024, channels: 3, background: BG } })
+  .composite([{
+    input: await sharp(Buffer.from(binder), { density: 72 * (appLogo / 33.6) * 2 })
+      .resize(appLogo, appLogo).png().toBuffer(),
+    gravity: 'centre',
+  }])
+  .removeAlpha()
+  .png({ compressionLevel: 9 })
+  .toFile(path.join(root, APP_ICON));
+console.log(`${APP_ICON} 1024x1024`);
