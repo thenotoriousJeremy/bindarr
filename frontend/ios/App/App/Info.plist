@@ -61,5 +61,7 @@
     <true/>
     <key>NSCameraUsageDescription</key>
     <string>Bindarr uses the camera to scan your trading cards.</string>
+    <key>NSPhotoLibraryAddUsageDescription</key>
+    <string>Bindarr saves a card's picture to your photos when you choose Save.</string>
   </dict>
 </plist>

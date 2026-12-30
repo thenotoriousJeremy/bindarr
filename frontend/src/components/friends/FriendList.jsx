@@ -1,10 +1,12 @@
 import { useEffect } from 'react';
-import { ArrowLeftRight, Ban, Bell, BellOff, Newspaper, Pencil, RefreshCw, UserMinus, UserPlus } from 'lucide-react';
+import { ArrowLeftRight, Ban, Bell, BellOff, Flag, Newspaper, Pencil, RefreshCw, UserMinus, UserPlus } from 'lucide-react';
 import { sendJson } from '../../utils/request';
 import { ask, askText } from '../../utils/ask';
 import { useT } from '../../utils/i18n';
 import { fillParts } from '../../utils/translate';
 import { isOffline } from '../../utils/offline';
+import { isDeviceMode } from '../../apiBase';
+import { CONTACT_EMAIL } from '../../utils/repo';
 import { contactOf } from '../../utils/friendsView';
 import ActionMenu from './ActionMenu';
 import FollowCard from './FollowCard';
@@ -81,6 +83,18 @@ export default function FriendList({ data, active, refetch, act, onBlock, onVisi
     if (await act(() => sendJson(url(friend, '/call'), 'POST'), 'friends.calling', { name: friend.name })) onCalled(friend);
   };
 
+  // Whoever runs the server hears of it. Nobody runs a phone on its own: there, by email.
+  const report = async (friend) => {
+    if (isDeviceMode()) {
+      const text = t('friends.reportPersonAlone', { address: CONTACT_EMAIL });
+      if (await ask({ title: t('friends.reportName', { name: friend.name }), text, yes: t('friends.writeEmail'), safe: true })) window.location.href = `mailto:${CONTACT_EMAIL}`;
+      return;
+    }
+    const reason = await askText({ title: t('friends.reportName', { name: friend.name }), text: t('friends.trade.reportPrompt'), label: t('friends.reportReason'), optional: true, yes: t('friends.report') });
+    if (reason !== null) act(() => sendJson(url(friend, '/report'), 'POST', { reason }), 'friends.personReported', { name: friend.name });
+  };
+  const reporting = (friend) => ({ key: 'report', label: t('friends.report'), Icon: Flag, danger: true, run: () => report(friend) });
+
   const menu = (friend) => [
     { key: 'posts', label: t('friends.seePosts'), Icon: Newspaper, run: () => onVisit({ friend: friend.id }) },
     { key: 'trade', label: t('friends.trade.ask'), Icon: ArrowLeftRight, run: () => onTrade(friend, []) },
@@ -92,6 +106,7 @@ export default function FriendList({ data, active, refetch, act, onBlock, onVisi
     { key: 'remove', label: t('friends.remove'), Icon: UserMinus, danger: true, run: async () => {
       if (await ask({ title: t('friends.askRemove', { name: friend.name }), text: t('friends.askRemoveText'), yes: t('common.remove') })) drop(friend, 'lists.removed');
     } },
+    reporting(friend),
     { key: 'block', label: t('friends.block'), Icon: Ban, danger: true, run: () => onBlock(friend) },
   ];
   const button = (label, run, kind = 'secondary') => <button type="button" className={`btn btn-${kind}`} onClick={run}>{label}</button>;
@@ -103,7 +118,7 @@ export default function FriendList({ data, active, refetch, act, onBlock, onVisi
           <>
             {button(t('friends.accept'), () => act(() => sendJson(url(friend, '/accept'), 'POST'), 'friends.nowFriends', { name: friend.name }), 'primary')}
             {button(t('friends.decline'), () => drop(friend))}
-            <ActionMenu label={t('deck.cardMenu', { name: friend.name })} items={[{ key: 'block', label: t('friends.block'), Icon: Ban, danger: true, run: () => onBlock(friend) }]} />
+            <ActionMenu label={t('deck.cardMenu', { name: friend.name })} items={[reporting(friend), { key: 'block', label: t('friends.block'), Icon: Ban, danger: true, run: () => onBlock(friend) }]} />
           </>
         )}
       </Group>

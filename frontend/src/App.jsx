@@ -192,6 +192,7 @@ window.fetch = function (input, options = {}) {
 
 startWaiting({
   server: getServerUrl,
+  noServer: isDeviceMode,
   offline: isOffline,
   unreachable: noteApiUnreachable,
   send: (url, options = {}) => originalFetch(url, {
@@ -775,21 +776,31 @@ function App() {
     if (wasDemo) window.location.reload();
   });
 
-  const handleLogout = () => {
-    const notSent = waiting.items().filter(one => !one.refused).length;
-    // Revoke token on server asynchronously
-    fetch('/api/auth/logout', { method: 'POST' }).catch(err => console.error(err));
-
+  const forgetSession = () => {
     setToken(null);
     setUser(null);
     localStorage.removeItem('bindarr_token');
     localStorage.removeItem('bindarr_user');
-    // The last account's collection must not stay readable offline. Changes it has not
-    // sent stay, and go when it signs in here again.
+    // The last account's collection must not stay readable offline.
     clearOfflineData();
     resetTabs();
+  };
+
+  const handleLogout = () => {
+    const notSent = waiting.items().filter(one => !one.refused).length;
+    // Revoke token on server asynchronously
+    fetch('/api/auth/logout', { method: 'POST' }).catch(err => console.error(err));
+    // Changes it has not sent stay, and go when it signs in here again.
+    forgetSession();
     showToast(notSent ? t('waiting.loggedOut', { count: notSent }) : t('toast.loggedOut'));
   };
+
+  // Nothing of it is left on the server, so nothing waits for it here either.
+  const handleAccountDeleted = useStableCallback(() => {
+    waiting.dropAll();
+    forgetSession();
+    showToast(t('account.deleted'));
+  });
 
   const handleUpdateUser = useStableCallback((updatedUser) => {
     setUser(updatedUser);
@@ -914,7 +925,7 @@ function App() {
       case 'friends':
         return <Friends active={active} user={user} onUpdate={triggerRefresh} showToast={showToast} />;
       case 'settings':
-        return <Settings active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={handleUpdateUser} showToast={showToast} onLeaveDevice={handleLeaveDevice} onDataChanged={handleDataChanged} />;
+        return <Settings active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={handleUpdateUser} showToast={showToast} onLeaveDevice={handleLeaveDevice} onDataChanged={handleDataChanged} onAccountDeleted={handleAccountDeleted} />;
       case 'admin':
         return <AdminPanel showToast={showToast} onRunSetup={runSetup} />;
       default:

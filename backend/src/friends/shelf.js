@@ -22,7 +22,7 @@
 'use strict';
 
 const db = require('../db');
-const { cleanBox, cleanText, count, isPostId, numberIn, shelfCard, shelfCardOfFriend, within } = require('./cards');
+const { cleanBox, cleanName, cleanText, count, isPostId, numberIn, shelfCard, shelfCardOfFriend, within } = require('./cards');
 const contact = require('./contact');
 const keys = require('./keys');
 const { gamesOf } = require('./profile');
@@ -180,12 +180,14 @@ async function boxesOf(profile, { own, all }) {
       WHERE l.user_id = ?${games.sql} GROUP BY l.id ORDER BY l.name COLLATE NOCASE LIMIT ?`,
     [profile.user_id, ...games.params, MAX_BOXES]
   );
-  return rows.filter(row => all || row.posted).map(({ posted, ...row }) => ({ ...row, ...(own ? { posted: !!posted } : {}) }));
+  return rows.filter(row => all || row.posted).map(({ posted, ...row }) => (own ? { ...row, posted: !!posted } : { ...row, name: cleanName(row.name) }));
 }
 
 // What `profile` shows of itself: the answer to a clean question. `own` is its owner
 // looking, for whom everything is open.
 async function look(profile, ask, { own = false } = {}) {
+  // Binders posted before there were terms are closed too, until their owner has agreed.
+  if (!own && !profile.terms_at) return ask.view === 'shelves' ? { opens: [], boxes: [] } : { refused: true };
   const opens = own ? OPENS : opensOf(profile);
   if (ask.view === 'shelves') return { opens, boxes: await boxesOf(profile, { own, all: opens.includes('storage') }) };
   if (ask.view === 'cards') {

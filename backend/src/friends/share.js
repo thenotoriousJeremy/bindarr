@@ -15,14 +15,15 @@ const { boxContent, cleanNote, fitting, shelfCard } = require('./cards');
 const composer = require('./composer');
 const { deliver } = require('./delivery');
 const { randomId } = require('./keys');
-const { Refused, profileOn } = require('./people');
+const { Refused, agreedOn, decent } = require('./people');
 const { nextSeq } = require('./profile');
 const { boxOf, copiesIn, gamesWhere } = require('./shelf');
 const { copyValue } = require('../utils/priceHelpers');
 
 async function share(userId, locationId, note) {
+  decent(note);
   const id = await db.withTransaction(async () => {
-    const profile = await profileOn(userId);
+    const profile = await agreedOn(userId);
     const box = await boxOf(userId, locationId);
     if (!box) throw new Refused("Couldn't find that binder or box", 404, 'container_not_found');
     // Only the games that are shared, as with every post.

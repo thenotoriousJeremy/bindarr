@@ -25,7 +25,8 @@ export default function BackupSection({ showToast, onDataChanged }) {
         return;
       }
       const saved = await saveFile(await response.blob(), `bindarr_backup_${new Date().toISOString().slice(0, 10)}.json`);
-      if (saved !== false) { noteBackupSaved(); setSavedAt(backupSavedAt()); }
+      // Only the phone's own collection is what the note under it is about.
+      if (saved !== false && isDeviceMode() && !isDemo()) { noteBackupSaved(); setSavedAt(backupSavedAt()); }
     } catch (err) {
       console.error(err);
       showToast(t('settings.errExport'), { error: true });

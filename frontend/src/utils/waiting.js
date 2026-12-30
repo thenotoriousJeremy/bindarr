@@ -489,6 +489,13 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
     onFlushed(fn) { flushed.add(fn); return () => flushed.delete(fn); },
     // Everything read so far is of a collection that was replaced (a backup put back).
     forgetAll: () => { whose = null; emit(); },
+    // The account is gone, and what it had waiting with it.
+    dropAll: () => {
+      const who = owner();
+      try { if (who) storage.removeItem(PREFIX + who); } catch (err) { console.error('Could not drop the waiting changes:', err); }
+      whose = null;
+      emit();
+    },
     // Another tab changed the list.
     changed: emit,
   };
@@ -498,14 +505,16 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
 
 let rawFetch = null;
 let server = () => '';
+let alone = () => false;   // device mode, whose account 1 is not the server's
 let isOff = () => false;
 let onUnreachable = () => {};
 let on = false;
 
 // App.jsx, with the fetch below its interceptor. Until then, and in device mode, nothing
 // is kept and every answer passes as it is.
-export function startWaiting({ send, server: address, offline, unreachable }) {
+export function startWaiting({ send, server: address, noServer = () => false, offline, unreachable }) {
   server = address;
+  alone = noServer;
   rawFetch = send;
   isOff = offline;
   onUnreachable = unreachable;
@@ -517,7 +526,7 @@ const locks = () => globalThis.navigator?.locks;
 export const waiting = createWaiting({
   storage: { getItem: (k) => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v), removeItem: (k) => localStorage.removeItem(k) },
   owner: () => {
-    if (!on || !localStorage.getItem('bindarr_token')) return null;
+    if (!on || alone() || !localStorage.getItem('bindarr_token')) return null;
     const user = loadStoredUser();
     return user?.id ? `${server()}|${user.id}` : null;
   },

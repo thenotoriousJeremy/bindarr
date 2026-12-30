@@ -33,7 +33,8 @@ async function prepareServers() {
   const [alice, bob, admin] = [await harness.member(db, 'alice'), await harness.member(db, 'bob'), await harness.admin(db)];
   // Nobody has it on to begin with (the members' switch is at the end).
   await db.run(`UPDATE app_settings SET friends_members = 0 WHERE id = 1`);
-  const { hashApiKey } = require('../../src/utils/authHelpers');
+  const { hashApiKey, hashPassword } = require('../../src/utils/authHelpers');
+  await db.run(`UPDATE users SET password_hash = ? WHERE id = ?`, [await hashPassword('the password of bob'), bob.id]);
   await db.run(`UPDATE users SET api_key = ?, username = 'alice@home.example' WHERE id = ?`, [hashApiKey('key-of-alice'), alice.id]);
   for (const name of ['alice', 'bob']) await seedCard(db, `e2e-${name}`, `${name}'s card`);
   await new Promise(resolve => db.dbConnection.close(() => resolve()));
@@ -114,10 +115,11 @@ async function main() {
   assert.strictEqual((await serverA.request('GET', '/api/friends', { as: made.key })).json.code, 'api_key_refused');
   assert.strictEqual((await serverA.request('GET', '/api/backup', { as: made.key })).json.data.friends, null);
   // Turned on without a name: what comes before the @ of an email address, not all of it.
-  assert.strictEqual((await alice('PUT', '/friends/profile', { enabled: true })).profile.name, 'alice');
+  assert.strictEqual((await alice('PUT', '/friends/profile', { enabled: true }, 409)).code, 'friends_terms');
+  assert.strictEqual((await alice('PUT', '/friends/profile', { enabled: true, terms: true })).profile.name, 'alice');
   await alice('PUT', '/friends/profile', { enabled: true, name: 'Alice' });
-  await bob('PUT', '/friends/profile', { enabled: true, name: 'Bob' });
-  await pia('PUT', '/friends/profile', { enabled: true, name: 'Pia' });
+  await bob('PUT', '/friends/profile', { enabled: true, terms: true, name: 'Bob' });
+  await pia('PUT', '/friends/profile', { enabled: true, terms: true, name: 'Pia' });
   assert.strictEqual((await pia('GET', '/friends')).address, null, 'a phone cannot be called');
 
   // --- A picture, and no feed at all ---------------------------------------------------
@@ -226,6 +228,7 @@ async function main() {
   const [fromPia] = (await bob('GET', '/friends/feed')).posts.filter(p => p.name === 'Pia');
   await bob('POST', `/friends/posts/${fromPia.id}/report`, { reason: 'just testing' });
   await bob('GET', '/friends/reports', undefined, 403);
+  await bob('DELETE', '/friends/reports/1/post', undefined, 403);
   const [report] = await over(() => serverB, made.admin)('GET', '/friends/reports');
   assert.deepStrictEqual([report.reason, report.friend_name, report.username], ['just testing', 'Pia', 'bob']);
 
@@ -239,7 +242,7 @@ async function main() {
   await boss('POST', '/admin/users', { username: 'newcomer', password: 'long enough', role: 'member' }, 201);
   assert.deepStrictEqual((await bob('GET', '/friends/directory')).map(p => p.name), ['admin', 'alice', 'newcomer']);
   assert.strictEqual((await boss('GET', '/friends')).profile.by_server, true);
-  assert.strictEqual((await boss('PUT', '/friends/profile', { enabled: true })).profile.by_server, false, 'noted');
+  assert.strictEqual((await boss('PUT', '/friends/profile', { enabled: true, terms: true })).profile.by_server, false, 'noted');
   await boss('PUT', '/friends/profile', { enabled: false });
 
   // --- Restarts: everything is still there; and the operator's switches -------------------
@@ -256,6 +259,15 @@ async function main() {
   await bob('POST', `/friends/people/${(await friendOf(bob, 'Alice')).id}/call`);
   const refused = await until('an address on this machine is refused', async () => { const found = await friendOf(bob, 'Alice'); return found.problem && found; });
   assert.strictEqual(refused.problem, 'private');
+
+  // --- Bob deletes his account: his posts leave Alice's server, which is told ---------------
+  await serverB.stop();
+  serverB = await harness.startServer(made.b, { env: { ...near } });
+  assert.ok((await feedOf(alice)).some(line => line.startsWith('Bob')), 'something of his to take away');
+  await bob('DELETE', '/account', { password: 'not it' }, 400);
+  await bob('DELETE', '/account', { password: 'the password of bob' });
+  assert.strictEqual((await serverB.request('GET', '/api/friends', { as: made.bob })).status, 401, 'signed out for good');
+  await until('Alice has nothing of Bob\'s', async () => !(await feedOf(alice)).some(line => line.startsWith('Bob')) && !(await friendOf(alice, 'Bob')));
 
   console.log('friends e2e passed');
 }

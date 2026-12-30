@@ -357,3 +357,18 @@ test('after a backup is put back, nothing read before it stands in for an answer
   app.forgetAll();
   assert.equal(app.recalled('GET', '/api/collection?list_type=collection'), null);
 });
+
+test('a deleted account leaves nothing waiting, and nobody else loses theirs', async () => {
+  const { app, net, user, list, ask } = setup();
+  net.off = true;
+  await ask('DELETE', '/api/collection/1');
+  assert.equal(app.items().length, 1);
+  const first = user.who;
+  user.who = 'server|2';
+  app.dropAll();
+  user.who = first;
+  assert.equal(app.items().length, 1);
+  app.dropAll();
+  assert.equal(app.items().length, 0);
+  assert.deepEqual(ids(list()), [1, 2, 3]);
+});

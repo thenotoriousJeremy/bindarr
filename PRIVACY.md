@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Effective date:** December 26, 2026
+**Effective date:** December 30, 2026
 
 Bindarr is a **self-hosted** application. You run your own Bindarr server and
 your own database, or, in the phone app's device mode, keep everything on the
@@ -21,10 +21,12 @@ may include:
 - If Friends is on: the name and picture you chose for it, who your friends
   are, and what you and they posted.
 
-In device mode, your phone's own backup (Google's on Android, iCloud on iOS)
-copies the app's database to your account there, if you have it turned on in the
-system settings. The downloaded scan data is left out. Google's or Apple's
-privacy policy covers that copy.
+Your phone's own backup (Google's on Android, iCloud on iOS) copies the app's data
+to your account there, if you have it turned on in the system settings. In device
+mode that's the app's database, with the key friends' Bindarrs know yours by. With a
+server it's the server's address, your login session and what the app keeps for use
+offline. The downloaded scan data is left out. Google's or Apple's privacy policy
+covers that copy.
 
 None of this is transmitted to the developer or to any third-party analytics,
 advertising, or tracking service. Bindarr contains no analytics SDKs, no ad
@@ -84,7 +86,9 @@ conditions, prices paid and storage locations never go with them.
 
 - **Notification channels** (Discord, ntfy, Apprise, or any webhook URL a user
   enters) receive the notifications themselves: card names and prices for price
-  alerts, and server events such as a failed backup for admins.
+  alerts; friends' and users' names, friend requests, cards from your wishlist in
+  friends' posts, and trade offers with their cards and notes; and server events such
+  as a failed backup for admins. Each kind can be turned off.
 - **A single sign-on provider** (OpenID Connect), if an admin configures one,
   takes part in the sign-in itself: it receives your server's client id and
   secret and the sign-in request, and sends back the identity it holds for you.
@@ -92,13 +96,14 @@ conditions, prices paid and storage locations never go with them.
 ### Friends
 
 On a server with more than one account, the feed is on for everyone unless an
-admin or the person turned it off. Other users can then see your name and
-picture and add you as a friend, and friends see the cards you add from then on. Alone on a
+admin or the person turned it off. Other users can then see your name (your username
+until you change it) and add you as a friend. Friends see the cards you add
+from then on. In versions after 2.2.1, that starts once you agree to the terms. Alone on a
 server, or on a phone, it's off until you turn it on. Your server (or your phone) then exchanges
 posts with your friends' Bindarrs directly. Nothing passes through the
 developer or any central service.
 
-- **What friends receive:** the name you chose, your profile picture if you add
+- **What friends receive:** your name, your profile picture if you add
   one (without the place and time a photo carries), your server's address if it has
   one, and whether you hold posts for others; for each post, when it was and
   whether you added, opened or were given the cards; for each card its game,
@@ -124,7 +129,11 @@ developer or any central service.
 - **Once delivered**, a post is in your friend's database, on a server they or
   someone else runs. Bindarr deletes it there after 90 days, and sooner if you
   take it back or remove the friend. That happens the next time the two are in
-  contact, and you rely on their server to do it.
+  contact, and you rely on their server to do it. When you delete your account,
+  versions after 2.2.1 tell the friends' servers they can reach right then. The others keep your posts until they're
+  90 days old, and your name and picture until your friend removes you.
+- **Reports** you make are kept on your server for its admins, with the post, its
+  author's name and your reason, until an admin clears them.
 - **Trades** are kept on both sides until each of you clears them, or one of you
   removes the other. Cleared ones are deleted 90 days after they last changed,
   once neither side has anything left to do.
@@ -134,9 +143,17 @@ developer or any central service.
 - Card images, set symbols and logos load straight from the providers' image
   servers (`images.pokemontcg.io`, `images.scrydex.com`, `assets.tcgdex.net`,
   `cards.scryfall.io`, `svgs.scryfall.io`, `cards.lorcast.io`,
-  `media.rarebit.app`, `cmsassets.rgpub.io`, `tcgplayer-cdn.tcgplayer.com`),
+  `c1.scryfall.com`, `img.scryfall.com`, `media.rarebit.app`,
+  `cmsassets.rgpub.io`, `marvelcdb.com`, `tcgplayer-cdn.tcgplayer.com`),
   which see your IP address as with any image on the web.
 - Marketplace links (TCGplayer, Cardmarket) are only followed when you click them.
+
+### Public share links
+
+They're off until you turn them on. Anyone who has the link can then see your
+username, your cards with their condition, finish, grade, value and the date you
+added them, your totals, your wishlist and the tags you share. If you allow it, they
+also see where the cards are stored, and the artwork you added to those binders. What you paid isn't shown.
 
 ## Data sharing
 
@@ -146,9 +163,18 @@ share links, and what [Friends](#friends) sends to the people you add.
 
 ## Data retention and deletion
 
-You control retention. Because you host the data, you can delete your account,
-your records, or the entire database at any time directly on your server (or by
-removing the app's data on your phone).
+The data stays until you delete it.
+
+- **An account on a server:** **Settings → Delete account** deletes the account and
+  everything in it. A few things stay for the other users of the server: custom cards
+  they have copies of, contents you filled in for sealed products, trades with them, and
+  reports about you. If you can't log in, or
+  Settings doesn't have it because the server is on 2.2.1 or older, ask the server's admin.
+- **In device mode:** delete the app, or clear its data in Android's settings.
+- **Your own server:** delete its data folder.
+
+Backups a server made earlier still hold the data until they're replaced or deleted.
+[Delete your account or data](docs/delete-account.md) has the steps.
 
 ## Children's privacy
 
@@ -168,4 +194,5 @@ repository, and the effective date above is revised accordingly.
 
 ## Contact
 
-Questions or issues: <https://github.com/thenotoriousJeremy/bindarr/issues>
+Bindarr is made by Jeremy (thenotoriousJeremy on GitHub). Email <support@bindarr.dev>, or open an issue at
+<https://github.com/thenotoriousJeremy/bindarr/issues>. Issues are public.

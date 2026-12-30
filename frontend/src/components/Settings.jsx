@@ -8,6 +8,7 @@ import NotificationSettings from './NotificationSettings';
 import DeviceSection from './settings/DeviceSection';
 import SharingSection from './settings/SharingSection';
 import PasswordSection from './settings/PasswordSection';
+import AccountSection from './settings/AccountSection';
 import KeysSection from './settings/KeysSection';
 import BackupSection from './settings/BackupSection';
 import LookSection from './settings/LookSection';
@@ -25,7 +26,7 @@ const DeviceScanSetup = lazy(() => import('./DeviceScanSetup'));
 // than one of them reads.
 // onDataChanged: an import, restore or precon import wrote cards, so the other
 // open tabs (and useApi's cache) must refetch.
-function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, onLeaveDevice, onDataChanged }) {
+function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, onLeaveDevice, onDataChanged, onAccountDeleted }) {
   const { t } = useT();
   const dataChanged = () => { if (onDataChanged) onDataChanged(); };
   // Device mode (no server): sharing, passwords and the read-only API key all
@@ -40,7 +41,8 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
 
 
   const pageRef = useRef(null);
-  const ids = sectionIds(deviceMode);
+  // A server from before 2.3 cannot delete an account, and does not say `sso_only` either.
+  const ids = sectionIds(deviceMode).filter(id => id !== 'account' || user?.sso_only !== undefined);
   const { present, current, goTo } = useSectionNav({ rootRef: pageRef, ids, active });
 
   // Drawn in the order sectionIds gives.
@@ -54,6 +56,7 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
     notifications: <NotificationSettings isAdmin={user?.role === 'admin'} showToast={showToast} />,
     password: <PasswordSection user={user} onUpdateUser={onUpdateUser} showToast={showToast} />,
     keys: <KeysSection user={user} onUpdateUser={onUpdateUser} showToast={showToast} deviceMode={deviceMode} origin={origin} />,
+    account: <AccountSection user={user} onDeleted={onAccountDeleted} showToast={showToast} />,
     device: <DeviceSection onLeaveDevice={onLeaveDevice} />,
     scanning: (
       <Suspense fallback={null}>

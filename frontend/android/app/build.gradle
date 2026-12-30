@@ -46,11 +46,20 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled false
+            // From February 2027 Google Play wants an app with over 10 MB of DEX shrunk. What R8 must not touch is in proguard-rules.pro.
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (System.getenv("BINDARR_KEYSTORE_FILE")) {
                 signingConfig signingConfigs.release
             }
+        }
+        // The release build, signed so that an emulator takes it (android.yml): what R8 took
+        // away by mistake is only missed when the app runs.
+        smoke {
+            initWith buildTypes.release
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['release']
         }
     }
 }

@@ -4,7 +4,7 @@
 //
 // Device mode (no server) has nobody to share with, no password and no
 // notifications, and holds the card data settings a server keeps under Admin.
-const SERVER = ['look', 'games', 'prices', 'sharing', 'backup', 'notifications', 'password', 'keys'];
+const SERVER = ['look', 'games', 'prices', 'sharing', 'backup', 'notifications', 'password', 'keys', 'account'];
 const DEVICE = ['look', 'games', 'prices', 'backup', 'scanning', 'device', 'data', 'keys'];
 
 export const sectionIds = (deviceMode) => (deviceMode ? DEVICE : SERVER);
@@ -18,6 +18,7 @@ export const SECTION_TITLES = {
   notifications: 'notify.title',
   password: 'login.password',
   keys: 'settings.keysTitle',
+  account: 'account.delete',
   device: 'settings.deviceTitle',
   scanning: 'deviceScan.title',
   data: 'settings.dataSourcesTitle',

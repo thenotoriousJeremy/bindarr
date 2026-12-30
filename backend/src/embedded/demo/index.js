@@ -201,6 +201,7 @@ async function addTheRest(userId) {
 // (friends/sync.js CALLABLE). What they "sent" goes in the way a friend's message does.
 async function addFriends(userId) {
   await profile.turnOn(userId, 'You');
+  await profile.agree(userId);   // nobody else is here to see anything
   const mine = await profile.profileOf(userId);
   const now = Date.now();
   const card = (id, printing) => {
