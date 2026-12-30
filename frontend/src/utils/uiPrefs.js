@@ -58,7 +58,8 @@ export function storedPrefs(keys = Object.keys(KEYS)) {
 // used last is not part of it: utils/currentGame.js decides what that does.
 const shown = () => ({ games: enabledGames().join(), currency: getCurrency() });
 
-const ownerOf = (user, scope) => `${scope}|${user.id}`;
+// They are the person's, in whoever's collection they are.
+const ownerOf = (user, scope) => `${scope}|${user.actor_id ?? user.id}`;
 
 // Copy a signed-in user's ui_prefs into localStorage. `scope` tells servers (and
 // the on-device database) apart, since their user ids overlap. Returns what
@@ -110,7 +111,7 @@ export function saveUiPrefs(user, patch) {
   const owner = localStorage.getItem(OWNER_KEY);
   const run = async () => {
     if (localStorage.getItem(OWNER_KEY) !== owner) return null;
-    const { data } = await sendJson('/api/auth/settings', 'PUT', { ui_prefs: patch });
+    const { data } = await sendJson(user.collection_of ? '/api/members/prefs' : '/api/auth/settings', 'PUT', { ui_prefs: patch });
     return data?.user?.ui_prefs ?? null;
   };
   const saved = queue.then(run);

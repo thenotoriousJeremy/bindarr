@@ -135,7 +135,11 @@ router.get('/backup', route("Couldn't create a backup", async (req, res) => {
   const tags = await db.all(`SELECT * FROM tags WHERE user_id = ? ORDER BY id`, [uid]);
   const collectionTags = await rowsWhereIn('collection_tags', 'collection_id', collection.map(c => c.id));
   const savedViews = await db.all(`SELECT * FROM saved_views WHERE user_id = ? ORDER BY position, id`, [uid]);
-  const events = await db.all(`SELECT * FROM collection_events WHERE user_id = ? ORDER BY id`, [uid]);
+  // With the name of whoever did it, where that was not the owner.
+  const events = await db.all(
+    `SELECT e.*, a.actor_name AS by_name FROM collection_events e
+       LEFT JOIN collection_event_actors a ON a.event_id = e.id WHERE e.user_id = ? ORDER BY e.id`, [uid]
+  );
   // Which copies each deck that is out holds.
   const allocations = await rowsWhereIn('deck_allocations', 'deck_id', decks.map(d => d.id));
 
@@ -559,10 +563,13 @@ router.post('/backup/restore', route('Restore failed. Nothing was changed.', asy
     // A copy's history follows it to its new id. Events of copies the backup does
     // not hold (deleted before it was made) have nothing to belong to and stay out;
     // none of it can be undone across a restore, so the batches go.
-    await insertAll(shape.collection_events, list('collection_events').flatMap((row) => {
-      const copyId = copyMap.get(row && row.entry_id);
-      return copyId == null ? [] : [valuesFor(shape.collection_events, row, { user_id: uid, entry_id: copyId, batch_id: null })];
-    }));
+    const kept = list('collection_events').filter(row => copyMap.get(row && row.entry_id) != null);
+    const eventIds = await insertAll(shape.collection_events, kept.map(row => valuesFor(shape.collection_events, row, {
+      user_id: uid, entry_id: copyMap.get(row.entry_id), batch_id: null,
+    })));
+    // Whoever helped is named, and no more: their account is another install's.
+    await insertRows('collection_event_actors', kept.flatMap((row, i) => (typeof row.by_name === 'string' && row.by_name
+      ? [{ event_id: eventIds[i], actor_id: null, actor_name: row.by_name.slice(0, 200) }] : [])));
     const deckMap = new Map();
     for (const row of list('decks')) {
       deckMap.set(row.id, await insert(shape.decks, row, { user_id: uid }));

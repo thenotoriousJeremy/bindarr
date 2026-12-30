@@ -81,6 +81,8 @@ router.put('/:id', route("Couldn't save the tag", async (req, res) => {
     params.push(req.body.color);
   }
   if (req.body && req.body.shared !== undefined) {
+    // It opens the tag's copies to everybody with the link.
+    if (req.sharedWith) throw new Refusal(403, "Only the collection's owner can do this", 'owner_only');
     sets.push('shared = ?');
     params.push(req.body.shared ? 1 : 0);
   }

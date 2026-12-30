@@ -49,6 +49,7 @@ export default function CopyHistory({ entryId, game }) {
                 <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                   <strong style={{ color: 'var(--text-strong)' }}>{t(`history.event.${ev.event}`)}</strong>
                   <span style={{ color: 'var(--text-muted)' }}>{when ? when.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : ''}</span>
+                  {ev.by_name && <span style={{ color: 'var(--text-secondary)' }}>{ev.by_name}</span>}
                   {ev.undone_at && <span style={{ color: 'var(--text-muted)' }}>{t('history.undone')}</span>}
                 </div>
                 {fields.length > 0 && ev.event !== 'added' && (

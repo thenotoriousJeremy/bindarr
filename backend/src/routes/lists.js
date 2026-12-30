@@ -440,10 +440,15 @@ router.post('/decks/:id/missing-list', route("Couldn't make the list", async (re
   let listId;
   let created = false;
   await db.withTransaction(async () => {
-    const existing = await db.get(
+    let existing = await db.get(
       `SELECT id FROM card_lists WHERE user_id = ? AND deck_id = ? AND kind = 'missing' ORDER BY id LIMIT 1`,
       [req.user.id, deck.id]
     );
+    // What the owner wrote on it stays in the trash when somebody helping makes it anew.
+    if (existing && req.sharedWith) {
+      await trashThing('list', existing.id, req.user.id);
+      existing = null;
+    }
     if (existing) {
       listId = existing.id;
       await db.run(`UPDATE card_lists SET updated_at = CURRENT_TIMESTAMP WHERE id = ?`, [listId]);

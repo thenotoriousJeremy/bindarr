@@ -3,10 +3,12 @@ import { useT } from '../utils/i18n';
 import { useShownGames } from '../utils/currentGame';
 import { useShareOrigin } from '../utils/shareOrigin';
 import { isDeviceMode } from '../apiBase';
+import { collectionOf } from '../utils/sharedCollection';
 import InstanceSettings from './InstanceSettings';
 import NotificationSettings from './NotificationSettings';
 import DeviceSection from './settings/DeviceSection';
 import SharingSection from './settings/SharingSection';
+import MembersSection from './settings/MembersSection';
 import PasswordSection from './settings/PasswordSection';
 import KeysSection from './settings/KeysSection';
 import BackupSection from './settings/BackupSection';
@@ -25,7 +27,7 @@ const DeviceScanSetup = lazy(() => import('./DeviceScanSetup'));
 // than one of them reads.
 // onDataChanged: an import, restore or precon import wrote cards, so the other
 // open tabs (and useApi's cache) must refetch.
-function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, onLeaveDevice, onDataChanged }) {
+function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, onLeaveDevice, onDataChanged, onOpenCollection }) {
   const { t } = useT();
   const dataChanged = () => { if (onDataChanged) onDataChanged(); };
   // Device mode (no server): sharing, passwords and the read-only API key all
@@ -40,7 +42,7 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
 
 
   const pageRef = useRef(null);
-  const ids = sectionIds(deviceMode);
+  const ids = sectionIds(deviceMode, !!collectionOf(user));
   const { present, current, goTo } = useSectionNav({ rootRef: pageRef, ids, active });
 
   // Drawn in the order sectionIds gives.
@@ -49,6 +51,7 @@ function Settings({ active = true, statsTrigger, user, onUpdateUser, showToast, 
     games: <GamesSection user={user} onUpdateUser={onUpdateUser} showToast={showToast} />,
     prices: <PricesSection user={user} onUpdateUser={onUpdateUser} showToast={showToast} onChanged={dataChanged} />,
     sharing: <SharingSection active={active} statsTrigger={statsTrigger} user={user} onUpdateUser={onUpdateUser} showToast={showToast} origin={origin} />,
+    members: <MembersSection active={active} user={user} onUpdateUser={onUpdateUser} onOpenCollection={onOpenCollection} showToast={showToast} />,
     backup: <BackupSection showToast={showToast} onDataChanged={onDataChanged} />,
     // Sent by a server; a phone-only install has none to send them.
     notifications: <NotificationSettings isAdmin={user?.role === 'admin'} showToast={showToast} />,

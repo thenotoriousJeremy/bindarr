@@ -11,6 +11,7 @@ import { useOneGame } from '../utils/currentGame';
 import GameChips from './GameChips';
 import SealedCatalogPicker from './SealedCatalogPicker';
 import Contents from './sealed/Contents';
+import { collectionOf } from '../utils/sharedCollection';
 
 // Add/edit a sealed product purchase: pick (or type) the product, then store,
 // date, quantity and unit price. Creating N quantity creates N individually
@@ -101,7 +102,7 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, onDirty
         <p className="home-note"><strong>{product.name}</strong></p>
       )}
       {/* One already bought has its list of contents on its own page. */}
-      {!editing && product?.name && <Contents productId={product.product_id} productName={product.name} game={game} showToast={showToast} onShown={setRecipeSeen} />}
+      {!editing && product?.name && <Contents productId={product.product_id} productName={product.name} game={game} readOnly={!!collectionOf()} showToast={showToast} onShown={setRecipeSeen} />}
       <div className="sealed-fields">
         <div className="form-group">
           <label>{t('sealed.store')}</label>
@@ -113,7 +114,7 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, onDirty
         </div>
         <div className="form-group">
           <label>{t('card.quantity')}</label>
-          <input type="number" min="1" max="1000" className="input-control" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+          <input type="number" min={editing && collectionOf() ? initial.quantity : 1} max="1000" className="input-control" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
         </div>
         <div className="form-group">
           <label>{t('sealed.unitPrice')}</label>
@@ -143,7 +144,7 @@ export default function SealedPurchaseForm({ initial, onSaved, onCancel, onDirty
         <textarea className="input-control" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </div>
       {/* A phone on its own has nobody to share it with. */}
-      {!isDeviceMode() && (
+      {!isDeviceMode() && !collectionOf() && (
         <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', color: 'var(--text-strong)' }}>
           <input type="checkbox" checked={availableToAll} onChange={e => setAvailableToAll(e.target.checked)} />
           <span>

@@ -695,6 +695,9 @@ app.use(BACKUP_BODY_PATH,
   (req, res, next) => (req.method === 'POST' && req.path === '/restore' ? importLimiter(req, res, next) : next()),
   (req, res, next) => (req.user && req.user.role === 'admin' ? adminBackupJson : memberBackupJson)(req, res, next));
 
+// Whoever helps with a collection is named in its history (members/actor.js).
+app.use('/api', require('./members/actor').withActor);
+
 // --- AUTHENTICATED API ROUTES ---
 mountApi({ public: false });
 

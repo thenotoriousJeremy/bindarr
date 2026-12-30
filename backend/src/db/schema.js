@@ -1035,6 +1035,38 @@ module.exports = {
   idx_collection_events_entry: `CREATE INDEX IF NOT EXISTS idx_collection_events_entry ON collection_events(user_id, entry_id, id)`,
   idx_collection_events_batch: `CREATE INDEX IF NOT EXISTS idx_collection_events_batch ON collection_events(user_id, batch_id) WHERE batch_id IS NOT NULL`,
 
+  // Who else can open an account's collection and change what is in it (src/members).
+  // One role so far.
+  collection_members: `
+    CREATE TABLE IF NOT EXISTS collection_members (
+      owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      member_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role TEXT NOT NULL DEFAULT 'editor' CHECK(role IN ('editor')),
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY(owner_id, member_id)
+    )
+  `,
+  idx_collection_members_member: `CREATE INDEX IF NOT EXISTS idx_collection_members_member ON collection_members(member_id)`,
+
+  // The sessions that are in somebody else's collection, and whose. Without an owner once
+  // that account is deleted: the row stays, or the session would go on in one's own.
+  session_collections: `
+    CREATE TABLE IF NOT EXISTS session_collections (
+      token_hash TEXT PRIMARY KEY REFERENCES sessions(token) ON DELETE CASCADE,
+      owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL
+    )
+  `,
+
+  // Who made a change, where that was not the owner.
+  collection_event_actors: `
+    CREATE TABLE IF NOT EXISTS collection_event_actors (
+      event_id INTEGER PRIMARY KEY REFERENCES collection_events(id) ON DELETE CASCADE,
+      actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      actor_name TEXT NOT NULL
+    )
+  `,
+  idx_collection_event_actors_actor: `CREATE INDEX IF NOT EXISTS idx_collection_event_actors_actor ON collection_event_actors(actor_id)`,
+
   // A named collection view: the search, filters, sort, stacking and view mode the
   // collection screen had when it was saved, as the JSON the screen wrote. Kept on
   // the server so a view saved on the desktop is there on the phone.

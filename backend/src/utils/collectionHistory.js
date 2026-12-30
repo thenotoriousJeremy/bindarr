@@ -14,6 +14,7 @@
 const crypto = require('crypto');
 const db = require('../db');
 const { noticed } = require('../friends/watch');
+const { helper } = require('../members/actor');
 
 const CHUNK = 200;
 const newBatchId = () => crypto.randomUUID();
@@ -39,10 +40,11 @@ const SORTED_BY = new Set(['printing', 'language', 'card_id', 'added_at', 'favor
 async function recordEvents(userId, events, { batchId = null } = {}) {
   const rows = (events || []).filter(e => e && Number.isInteger(Number(e.entry_id)));
   if (!rows.length) return;
-  try {
+  const by = helper();
+  const write = async () => {
     for (let i = 0; i < rows.length; i += CHUNK) {
       const part = rows.slice(i, i + CHUNK);
-      await db.run(
+      const { lastID } = await db.run(
         `INSERT INTO collection_events (user_id, entry_id, card_id, event, changes, batch_id)
          VALUES ${part.map(() => '(?, ?, ?, ?, ?, ?)').join(', ')}`,
         part.flatMap(e => [
@@ -51,8 +53,21 @@ async function recordEvents(userId, events, { batchId = null } = {}) {
           e.batch_id || batchId,
         ])
       );
+      // One statement numbers its rows one after another.
+      if (by) {
+        await db.run(
+          `INSERT INTO collection_event_actors (event_id, actor_id, actor_name) VALUES ${part.map(() => '(?, ?, ?)').join(', ')}`,
+          part.flatMap((_, n) => [lastID - part.length + 1 + n, by.id, by.name])
+        );
+      }
     }
-    noticed(userId, rows);   // the friends feed posts from this history
+  };
+  try {
+    // A name that cannot be written takes its events with it: without one they would
+    // pass for the owner's.
+    await (by ? db.withTransaction(write) : write());
+    // The friends feed posts from this history, but only what the owner did.
+    if (!by) noticed(userId, rows);
   } catch (error) {
     console.error('Could not record collection history:', error.message);
   }
@@ -96,11 +111,13 @@ async function recordMoved(userId, before, counts = () => true) {
   await recordEvents(userId, events, { batchId: newBatchId() });
 }
 
-// One copy's history, newest first, with the batch it belongs to.
+// One copy's history, newest first, with the batch it belongs to and, where it was not
+// the owner, who did it.
 async function entryHistory(userId, entryId, { limit = 100 } = {}) {
   const rows = await db.all(
-    `SELECT id, event, changes, batch_id, undone_at, created_at FROM collection_events
-      WHERE user_id = ? AND entry_id = ? ORDER BY id DESC LIMIT ?`,
+    `SELECT e.id, e.event, e.changes, e.batch_id, e.undone_at, e.created_at, a.actor_name AS by_name
+       FROM collection_events e LEFT JOIN collection_event_actors a ON a.event_id = e.id
+      WHERE e.user_id = ? AND e.entry_id = ? ORDER BY e.id DESC LIMIT ?`,
     [userId, entryId, Math.min(500, Math.max(1, limit))]
   );
   return rows.map(r => ({ ...r, changes: r.changes ? JSON.parse(r.changes) : null }));
@@ -110,16 +127,44 @@ const holes = (n) => Array.from({ length: n }, () => '?').join(',');
 const sameValue = (a, b) => (a == null && b == null) || a === b
   || (a != null && b != null && !Number.isNaN(Number(a)) && !Number.isNaN(Number(b)) && Number(a) === Number(b));
 
+// Take the copies a batch moved out of the pockets it put them in, before any goes back:
+// two that changed places would each find its old pocket taken by the other. Returns where
+// each one was, for those that are still there.
+async function liftMoved(userId, events) {
+  const lifted = new Map();
+  const seen = new Set();
+  for (const event of events) {   // newest first: only the last move says where a copy is
+    const changes = event.changes ? JSON.parse(event.changes) : {};
+    if (seen.has(event.entry_id) || changes.created) { seen.add(event.entry_id); continue; }
+    const moved = PLACEMENT.filter(f => Array.isArray(changes[f]));
+    if (!moved.length) continue;
+    seen.add(event.entry_id);
+    const at = await db.get(`SELECT location_id, compartment_id, position FROM collection WHERE id = ? AND user_id = ?`, [event.entry_id, userId]);
+    if (!at?.compartment_id || !moved.every(f => sameValue(at[f], changes[f][1]))) continue;
+    lifted.set(event.entry_id, at);
+    await db.run(`UPDATE collection SET location_id = NULL, compartment_id = NULL, position = 0 WHERE id = ? AND user_id = ?`, [event.entry_id, userId]);
+  }
+  return lifted;
+}
+
 // Undo one batch: every event of it not undone yet, for copies the user still has.
 // A field goes back only where the copy still holds what the batch wrote. Returns
 // { restored, kept, missing }: copies put back, copies changed again since (left
 // as they are), copies no longer in the collection. One transaction.
+//
+// Somebody helping with the collection undoes only what they did themselves, and what
+// goes with it goes to the trash, where the owner can find it.
 async function undoBatch(userId, batchId) {
   if (!BATCH_ID.test(String(batchId || ''))) return null;
   const { rebalanceCompartments } = require('./compartmentSort');
   const { placementFor } = require('./collectionTrash');
   const { getOwnedUnit } = require('./sealedOwnership');
+  const by = helper();
   return db.withTransaction(async () => {
+    if (by && await db.get(
+      `SELECT 1 FROM collection_events e LEFT JOIN collection_event_actors a ON a.event_id = e.id
+        WHERE e.user_id = ? AND e.batch_id = ? AND a.actor_id IS NOT ? LIMIT 1`, [userId, batchId, by.id]
+    )) return { restored: 0, kept: 0, missing: 0, found: false };
     const events = await db.all(
       `SELECT id, entry_id, event, changes FROM collection_events
         WHERE user_id = ? AND batch_id = ? AND undone_at IS NULL ORDER BY id DESC`,
@@ -133,17 +178,22 @@ async function undoBatch(userId, batchId) {
     const made = new Set();
     const undoEvents = [];
     const reprinted = [];
+    const trashed = [];
+    const lifted = await liftMoved(userId, events);
     for (const event of events) {
       const changes = event.changes ? JSON.parse(event.changes) : {};
       if (Array.isArray(changes.made_place)) made.add(changes.made_place[1]);
       const row = await db.get(`SELECT * FROM collection WHERE id = ? AND user_id = ?`, [event.entry_id, userId]);
       if (!row) { missing++; continue; }
+      Object.assign(row, lifted.get(row.id));
+      if (PLACEMENT.some(f => Array.isArray(changes[f]))) lifted.delete(row.id);
       // A copy this batch created goes again, unless it has been edited since.
       if (event.event === 'added' && changes.created) {
-        await db.run(`DELETE FROM collection WHERE id = ? AND user_id = ?`, [row.id, userId]);
         if (row.compartment_id) touched.add(row.compartment_id);
-        undoEvents.push({ entry_id: row.id, card_id: row.card_id, event: 'undone', changes: { created: [true, null] } });
         restored++;
+        if (by) { trashed.push(row.id); continue; }
+        await db.run(`DELETE FROM collection WHERE id = ? AND user_id = ?`, [row.id, userId]);
+        undoEvents.push({ entry_id: row.id, card_id: row.card_id, event: 'undone', changes: { created: [true, null] } });
         continue;
       }
       const sets = [];
@@ -222,11 +272,16 @@ async function undoBatch(userId, batchId) {
       `UPDATE collection_events SET undone_at = CURRENT_TIMESTAMP WHERE user_id = ? AND batch_id = ? AND undone_at IS NULL`,
       [userId, batchId]
     );
+    if (trashed.length) await require('./collectionTrash').trashEntries(trashed, userId);
     if (touched.size) await rebalanceCompartments(db, [...touched]);
     if (reprinted.length) await require('./deckAllocation').syncDecksFor(userId, reprinted.map(r => r.id), reprinted.map(r => r.card_id));
     // A container an import made for these copies goes with them, unless something is in
     // it by now.
     for (const id of made) {
+      if (by) {
+        if (!(await db.get(`SELECT 1 FROM collection WHERE location_id = ?`, [id]))) await require('./thingTrash').trashThing('place', id, userId);
+        continue;
+      }
       await db.run(
         `DELETE FROM locations WHERE id = ? AND user_id = ? AND NOT EXISTS (SELECT 1 FROM collection WHERE location_id = locations.id)`,
         [id, userId]

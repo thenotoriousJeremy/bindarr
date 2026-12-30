@@ -4,16 +4,20 @@
 //
 // Device mode (no server) has nobody to share with, no password and no
 // notifications, and holds the card data settings a server keeps under Admin.
-const SERVER = ['look', 'games', 'prices', 'sharing', 'backup', 'notifications', 'password', 'keys'];
+const SERVER = ['look', 'games', 'prices', 'sharing', 'members', 'backup', 'notifications', 'password', 'keys'];
 const DEVICE = ['look', 'games', 'prices', 'backup', 'scanning', 'device', 'data', 'keys'];
 
-export const sectionIds = (deviceMode) => (deviceMode ? DEVICE : SERVER);
+// In somebody else's collection: only how the app looks to oneself.
+const SHARED = ['look', 'games', 'prices'];
+
+export const sectionIds = (deviceMode, shared = false) => (deviceMode ? DEVICE : shared ? SHARED : SERVER);
 
 export const SECTION_TITLES = {
   look: 'account.look',
   games: 'settings.games',
   prices: 'panel.prices',
   sharing: 'settings.sharingTitle',
+  members: 'members.title',
   backup: 'settings.backupTitle',
   notifications: 'notify.title',
   password: 'login.password',

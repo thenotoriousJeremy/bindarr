@@ -200,7 +200,11 @@ async function main() {
   res = await call(alice, 'POST', `/api/collection/trash/${batch3}/restore`);
   assert.deepStrictEqual(res.body, { restored: 0, skipped: 1, unsorted: 0, wishlisted: 0 });
   assert.ok(await rowOf(reAdded), 'the new row is untouched');
+  // It waits in the trash until the copy in its way is gone.
   await db.run(`DELETE FROM collection WHERE id = ?`, [reAdded]);
+  res = await call(alice, 'POST', `/api/collection/trash/${batch3}/restore`);
+  assert.deepStrictEqual([res.body.restored, res.body.skipped], [1, 0]);
+  await db.run(`DELETE FROM collection WHERE id = ?`, [graded]);
   const extra = await addCopy(alice, 'c1');
   await db.run(`INSERT INTO deck_allocations (entry_id, deck_id, card_id) VALUES (?, ?, 'c1')`, [extra, deckId]);
   res = await call(alice, 'DELETE', `/api/collection/${extra}`);

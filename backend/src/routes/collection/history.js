@@ -2,13 +2,14 @@
 //
 //   GET  /collection/:id/history          the copy's events, newest first
 //   POST /collection/history/:batch/undo  put one action's changes back
+const { withoutDeals } = require('../../members/privacy');
 const { entryHistory, undoBatch, BATCH_ID } = require('../../utils/collectionHistory');
 const { route } = require('../../utils/route');
 
 const getHistory = route("Couldn't load the history", async (req, res, next) => {
   if (!/^\d+$/.test(req.params.id)) return next();
   const limit = Number(req.query.limit) || 100;
-  res.json({ events: await entryHistory(req.user.id, Number(req.params.id), { limit }) });
+  res.json({ events: withoutDeals(req, await entryHistory(req.user.id, Number(req.params.id), { limit })) });
 });
 
 const undo = route("Couldn't undo that", async (req, res) => {

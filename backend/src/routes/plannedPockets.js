@@ -6,6 +6,7 @@ const { route, Refusal } = require('../utils/route');
 const { isBinderType, locationAcceptsCard } = require('../utils/compartmentSort');
 const { parseCardRow } = require('../utils/priceHelpers');
 const { handPocket, exchangePlans } = require('../utils/plannedPockets');
+const { placesOf, recordMoved } = require('../utils/collectionHistory');
 
 const router = express.Router();
 
@@ -122,10 +123,12 @@ router.post('/planned-pockets/:id/move', route("Couldn't place the card", async 
     const moved = await exchangePlans(req.user.id,
       { compartment_id: from.id, pocket: plan.pocket }, { compartment_id: to.id, pocket }, { coming });
     if (!moved) throw new Refusal(409, 'That pocket already has a planned card', 'pocket_planned');
+    const before = await placesOf(req.user.id, coming);
     for (const id of coming) {
       await db.run(`UPDATE collection SET compartment_id = ?, location_id = ?, position = ? WHERE id = ? AND user_id = ?`,
         [from.id, from.location_id, plan.pocket * 1000, id, req.user.id]);
     }
+    await recordMoved(req.user.id, before);
   });
   res.json({ message: 'Card moved' });
 }));

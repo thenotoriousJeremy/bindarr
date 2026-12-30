@@ -343,7 +343,7 @@ router.get('/:id/locations', route("Couldn't load where the cards are", async (r
 // Update Deck Metadata
 router.put('/:id', route("Couldn't save the deck", async (req, res) => {
   const { id } = req.params;
-  const { name, description = '', format, category, accent_color, target_size, any_printing, cover_card_id } = req.body;
+  const { name, description, format, category, accent_color, target_size, any_printing, cover_card_id } = req.body;
 
   if (!name || !String(name).trim()) {
     return res.status(400).json({ error: 'Give the deck a name', code: 'deck_name_required' });
@@ -364,7 +364,7 @@ router.put('/:id', route("Couldn't save the deck", async (req, res) => {
 
   await db.run(
     `UPDATE decks
-     SET name = ?, description = ?, format = COALESCE(?, format), category = COALESCE(?, category),
+     SET name = ?, description = COALESCE(?, description), format = COALESCE(?, format), category = COALESCE(?, category),
          accent_color = COALESCE(?, accent_color), target_size = COALESCE(?, target_size),
          any_printing = COALESCE(?, any_printing), cover_card_id = CASE WHEN ? THEN ? ELSE cover_card_id END
      WHERE id = ? AND user_id = ?`,
