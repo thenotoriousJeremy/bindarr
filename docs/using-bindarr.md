@@ -269,7 +269,7 @@ Imported lists keep their sideboard. Bindarr reads `Sideboard`, `//SIDEBOARD`, `
 - **Value** is separate from what you paid, and only sealed units count. Products from the catalog can update it from TCGplayer.
 - **Currency.** What you paid and values you enter are in your own currency and never converted. TCGplayer prices are in US dollars and converted at the day's rate. Without a rate, the total shows both amounts.
 
-Prices for sealed Magic and Lorcana products are off by default. An admin can turn them on under **Admin → Server settings**.
+To search for sealed Pokémon, Magic or Lorcana products, an admin builds each game's **TCGplayer product map** under **Admin**. Refresh it after new sets come out. Prices for sealed Magic and Lorcana products are off by default; turn them on under **Admin → Server settings** before building either map.
 
 ## Trades and gifts
 

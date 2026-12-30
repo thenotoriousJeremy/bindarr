@@ -660,7 +660,7 @@
   "catalog.otherLanguages": "Autres langues",
   "catalog.productMapBuilding": "en cours de génération",
   "catalog.productMapCardsCount": "{done}/{total} · {cards} cartes",
-  "catalog.productMapDesc": "Le catalogue Pokémon de HanClinto en a besoin pour trouver les cartes. Il est généré quand tu télécharges ce catalogue. Actualise-le après la sortie de nouvelles extensions.",
+  "catalog.productMapDesc": "Recherche les produits scellés Pokémon, Magic et Lorcana. Pour Magic et Lorcana, active les prix des produits scellés dans les paramètres du serveur. Actualise après la sortie de nouvelles extensions.",
   "catalog.productMapMapped": "{count} produits",
   "catalog.productMapTitle": "Table de produits TCGplayer",
   "catalog.readyMadeDesc": "De l'auteur des modèles de scan. Ils ne sont pas mis à jour, les nouvelles cartes manquent.",

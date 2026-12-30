@@ -660,7 +660,7 @@
   "catalog.otherLanguages": "Altre lingue",
   "catalog.productMapBuilding": "in generazione",
   "catalog.productMapCardsCount": "{done}/{total} · {cards} carte",
-  "catalog.productMapDesc": "Il catalogo Pokémon di HanClinto ne ha bisogno per trovare le carte. Si genera quando scarichi quel catalogo. Aggiornala quando escono nuovi set.",
+  "catalog.productMapDesc": "Cerca prodotti sigillati Pokémon, Magic e Lorcana. Per Magic e Lorcana, attiva i prezzi dei prodotti sigillati nelle impostazioni del server. Aggiorna dopo l'uscita di nuovi set.",
   "catalog.productMapMapped": "{count} prodotti",
   "catalog.productMapTitle": "Mappa prodotti TCGplayer",
   "catalog.readyMadeDesc": "Di chi ha creato i modelli di scansione. Non vengono aggiornati, quindi mancano le carte più nuove.",

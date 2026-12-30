@@ -594,7 +594,7 @@
   "catalog.otherLanguages": "Weitere Sprachen",
   "catalog.productMapBuilding": "wird erstellt",
   "catalog.productMapCardsCount": "{done}/{total} · {cards} Karten",
-  "catalog.productMapDesc": "HanClintos Pokémon-Katalog braucht das, um Karten zu finden. Es wird beim Herunterladen des Katalogs erstellt. Nach neuen Sets aktualisieren.",
+  "catalog.productMapDesc": "Versiegelte Pokémon-, Magic- und Lorcana-Produkte suchen. Für Magic und Lorcana müssen die Preise für versiegelte Produkte in den Servereinstellungen aktiviert sein. Nach neuen Sets aktualisieren.",
   "catalog.productMapMapped": "{count} Produkte",
   "catalog.productMapTitle": "TCGplayer-Produktzuordnung",
   "catalog.readyMadeDesc": "Vom Entwickler der Scan-Modelle. Sie werden nicht aktualisiert, neuere Karten fehlen.",

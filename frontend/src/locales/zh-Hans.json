@@ -528,7 +528,7 @@
   "catalog.otherLanguages": "其他语言",
   "catalog.productMapBuilding": "构建中",
   "catalog.productMapCardsCount": "{done}/{total} · {cards} 张",
-  "catalog.productMapDesc": "HanClinto 的宝可梦目录需要它才能找到卡。下载该目录时会生成。新系列发布后请刷新。",
+  "catalog.productMapDesc": "搜索宝可梦、Magic 和 Lorcana 的未拆封产品。Magic 和 Lorcana 需要在服务器设置中启用未拆封产品价格。新系列发布后请刷新。",
   "catalog.productMapMapped": "{count} 个产品",
   "catalog.productMapTitle": "TCGplayer 产品映射表",
   "catalog.readyMadeDesc": "由扫描模型作者制作。不再更新，缺少较新的卡。",
