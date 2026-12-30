@@ -18,7 +18,7 @@ Track your trading cards
 ## Promotional text (170 characters, can change without a review)
 
 ```text
-New in 2.0: a redesigned app, a feed of the cards your friends add, and a demo with sample cards, so you can look around before adding your own.
+Press "Try the demo" on the sign-in screen to look around with sample cards. No account needed.
 ```
 
 ## Description (4000 characters)

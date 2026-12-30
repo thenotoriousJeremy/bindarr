@@ -41,6 +41,9 @@ const PAGES = [
   { file: 'docs/configuration.md', url: '/docs/configuration/',
     name: 'Server settings, reverse proxy and single sign-on',
     about: 'Every environment variable of a Bindarr server, and how to set up HTTPS, a reverse proxy and single sign-on with OpenID Connect.' },
+  { file: 'docs/delete-account.md', url: '/docs/delete-account/',
+    name: 'Delete your Bindarr account or data',
+    about: 'How to delete your Bindarr account and everything in it, on a server or in the phone app, and what backups and friends can still have.' },
   { file: 'PRIVACY.md', url: '/privacy/' },
   { file: 'TERMS.md', url: '/terms/' },
 ];
