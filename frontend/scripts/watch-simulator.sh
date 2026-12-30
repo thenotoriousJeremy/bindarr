@@ -96,22 +96,28 @@ for try in $(seq 36); do
   sleep 5
   DATA=$(xcrun simctl get_app_container "$WATCH" $ID data 2>/dev/null || true)
   if /usr/libexec/PlistBuddy -c 'Print :snapshot' "$DATA/Library/Preferences/$ID.plist" 2>/dev/null | grep cardsText > /dev/null; then
-    sleep 3
+    sleep 10
     xcrun simctl io "$WATCH" screenshot "$OUT/from-the-phone.png"
     echo "The phone's numbers arrived on the watch."
     # Pictures need the phone, so only this watch has them. The second card asks a phone
     # whose app is closed.
+    pictures() { ls "$DATA/Library/Caches/pictures" 2>/dev/null | wc -l; }
     for card in 0 1; do
       [ $card = 0 ] || xcrun simctl terminate "$PHONE" com.bindarr.app || true
-      xcrun simctl launch --terminate-running-process "$WATCH" $ID -page card -card $card || true
-      for _ in $(seq 36); do
+      HAD=$(pictures)
+      for try in $(seq 36); do
+        # Opened again every minute: a slow simulator may go back to its clock.
+        [ $((try % 12)) -ne 1 ] || {
+          xcrun simctl terminate "$WATCH" $ID || true
+          xcrun simctl launch "$WATCH" $ID -page card -card $card || true
+        }
         sleep 5
-        [ "$(ls "$DATA/Library/Caches/pictures" 2>/dev/null | wc -l)" -le $card ] || break
+        [ "$(pictures)" -le "$HAD" ] || break
       done
-      sleep 3
+      sleep 5
       xcrun simctl io "$WATCH" screenshot "$OUT/from-the-phone-card$card.png"
-      [ "$(ls "$DATA/Library/Caches/pictures" 2>/dev/null | wc -l)" -gt $card ] \
-        || echo "::warning::The watch did not get the picture of card $card from the phone."
+      if [ "$(pictures)" -gt "$HAD" ]; then echo "The picture of card $card came from the phone."
+      else echo "::warning::The watch did not get the picture of card $card from the phone."; fi
     done
     xcrun simctl spawn "$WATCH" log show --last 20m --style compact --predicate "subsystem == '$ID'" || true
     exit 0
