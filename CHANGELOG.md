@@ -24,6 +24,9 @@ release also carries fuller notes on its
   source for them yet, so set a custom value.
 - **The grades 4.5, 3.5, 2.5 and 1.5**, for every grader.
 - **The cert number of a slab opens its page at the grader**, for PSA, TAG and AGS.
+- **Swipe to turn two binder pages at once.** On a tablet or an open foldable a swipe did
+  nothing before.
+- **Eight tabs on an open foldable held upright**, Storage among them, in place of five.
 - **What a half-scanned box still has to give.** With only some of a box's cards in,
   its page says how much of the price no card carries yet.
 - **Cyberpunk TCG.** Search, collect, price, sort, scan and build decks. It's off until you
@@ -49,8 +52,11 @@ release also carries fuller notes on its
 - **The iPhone app's icon has a bigger logo.**
 - **An open binder fills a foldable's screen** when you hold it sideways, two pages side by
   side. An iPad mini shows it the same way.
-- **More room on very small screens**, such as a flip phone's outer screen.
 - **Product maps have their own panel under Admin.** Sealed products are found through them.
+- **More room on a flip phone's outer screen.** The header scrolls away with the page, the
+  cards stand three across, and the scanner's buttons moved to the side, so the card gets
+  the whole height.
+- **More cards on a foldable opened on its side.** A lower header and smaller pictures.
 - **Another member's list of what is in a product no longer changes your purchases.**
   Opening one adds what the list said when you saved the purchase. A list you were never
   shown adds nothing. Your own lists and an admin's work as before.
@@ -71,6 +77,7 @@ release also carries fuller notes on its
 - **New binder or box couldn't be finished on some phones.** The dialog was taller than the
   screen and didn't scroll.
 - **The back arrow in the search was white on white** in the Pokémon theme.
+- **The heart on a search result was cut off** where the pictures are small.
 - **Sorting a full binder lost sight of cards.** Cards that no longer fit go to Unsorted,
   Bindarr says how many, and Undo brings them back.
 - **A card taken out of a box kept its share of the price.** The share goes back to the

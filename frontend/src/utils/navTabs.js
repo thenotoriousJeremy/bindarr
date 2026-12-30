@@ -9,6 +9,8 @@ export { OPTIONAL_TABS };
 export const TABS = ['dashboard', 'collection', ...OPTIONAL_TABS];
 
 const PHONE_BAR = 5;
+// On a phone's bar that is as wide as a small tablet, such as an open foldable's.
+const WIDE_BAR = 8;
 
 // The tabs turned off, in the menu's order.
 export function hiddenTabs(user) {
@@ -22,12 +24,13 @@ export function hiddenTabs(user) {
 
 // { bar, rest }: the tabs on the bar, and the ones the account menu has. `shows` leaves out
 // one the server does not have at all (utils/friendsStatus.js). With Friends on it comes
-// first, since the app opens on it (utils/useStartPage.js).
-export function splitTabs(user, { phone = false, shows = () => true, friends = false } = {}) {
+// first, since the app opens on it (utils/useStartPage.js). `wide` is a phone's layout with
+// room for more tabs.
+export function splitTabs(user, { phone = false, wide = false, shows = () => true, friends = false } = {}) {
   const hidden = hiddenTabs(user);
   const there = (friends ? ['friends', ...TABS.filter(tab => tab !== 'friends')] : TABS).filter(shows);
   const shown = there.filter(tab => !hidden.includes(tab));
-  const bar = phone ? shown.slice(0, PHONE_BAR) : shown;
+  const bar = phone ? shown.slice(0, wide ? WIDE_BAR : PHONE_BAR) : shown;
   return { bar, rest: there.filter(tab => !bar.includes(tab)) };
 }
 

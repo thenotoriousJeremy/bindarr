@@ -142,6 +142,17 @@
   }
 }
 
+/* A foldable open on its side (index.css): a lower header and tabs. */
+@media (min-width: 769px) and (max-height: 760px) and (orientation: landscape) and (pointer: coarse) {
+  .app-header--main {
+    padding-block: 0.35rem;
+  }
+
+  .nav-tabs {
+    margin-bottom: 0.75rem;
+  }
+}
+
 @media (max-width: 768px) {
   .app-header {
     padding-bottom: 0.6rem !important;

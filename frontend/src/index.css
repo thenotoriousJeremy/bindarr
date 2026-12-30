@@ -1833,6 +1833,49 @@ textarea.input-control {
     order: 0;
     flex: 1 1 0;
   }
+
+  /* It scrolls away with the page. What keeps to the top then keeps to the screen's. */
+  .app-header--main:not(.finder-open) {
+    position: relative;
+  }
+  :root {
+    --header-h: 0px !important;
+  }
+  /* The page does not show behind the status bar. */
+  .app-container:has(> .app-header--main)::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 899;
+    height: max(env(safe-area-inset-top, 0px), var(--sat, 0px));
+    background: var(--head-bg);
+  }
+  .app-header--main {
+    margin-bottom: 0.25rem !important;
+  }
+  main {
+    margin-top: 0 !important;
+  }
+  .offline-bar {
+    margin-block: 0.25rem;
+  }
+
+  /* Three across, so that a whole card is seen. */
+  .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+    gap: 0.5rem;
+  }
+}
+
+/* A foldable open on its side (useWideShortTouch): less above the cards, and more of them. */
+@media (min-width: 769px) and (max-height: 760px) and (orientation: landscape) and (pointer: coarse) {
+  .offline-bar {
+    margin-block: 0 0.5rem;
+  }
+  .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+    gap: 0.75rem;
+  }
 }
 
 .sub-nav-tabs {
