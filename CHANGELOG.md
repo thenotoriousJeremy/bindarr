@@ -16,18 +16,12 @@ release also carries fuller notes on its
 - **The cert number of a slab opens its page at the grader**, for PSA, TAG and AGS.
 - **What a half-scanned box still has to give.** With only some of a box's cards in,
   its page says how much of the price no card carries yet.
-- **Cyberpunk TCG.** Search, collect, price, sort, build decks and scan it, from
-  TCGplayer's catalogue through the project's TCGCSV mirror like the other catalogue
-  games, and switched off until you turn it on. Decks follow its rules: a main deck
-  of 40-50 cards with exactly 3 Legends riding in the same list outside the count,
-  at most 3 copies of a card with an identical name and subtitle — its Epic and
-  Iconic printings count with it — and a sideboard of up to 7. The per-color RAM
-  ceiling the Legends set is not checked, the way Gundam's two-colour limit is not.
-  The game's rarity codes ("C", "IS") sort as the rarities they stand for. Sets show
-  the publisher's own product renders for their symbols, read from the game's entry
-  in the registry, since TCGCSV's groups carry no artwork. There is
-  no ready-made scan catalog for it yet; the weekly catalog build includes it, and
-  an install can build its own under Admin → Catalogs.
+- **Cyberpunk TCG.** Search, collect, price, sort, scan and build decks. It's off until you
+  turn it on. Decks take 3 Legends, 40 to 50 other cards and at most 3 copies of a card,
+  counting its other printings. The RAM limit isn't checked.
+- **UK prices for Pokémon cards**, optional and off by default. Set `WHATTRACK_KEY` on the
+  server and pick WhatTrack under **Admin → Server settings**. Prices are in pounds, and
+  each says whether it comes from UK sales or is an estimate.
 
 ### Changed
 

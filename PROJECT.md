@@ -50,6 +50,7 @@ backend/
     scryfallApi.js         Scryfall (MTG) client -> same normalized card shape
     lorcastApi.js          Lorcast (Disney Lorcana) client -> same normalized card shape
     tcgdexApi.js           TCGdex client: multilingual Pokémon cards
+    whattrackApi.js         Optional Pokémon prices in GBP: a sweep, no cards or sets
     pokemontcgapi.js        Optional Pokémon client: Western, Japanese and Simplified Chinese print lines
     tcgcsvApi.js           TCGCSV pricing + the tcgplayer_product id mapping
     psaApi.js              PSA cert lookup (what is in the slab), cached forever in psa_cert
@@ -490,6 +491,13 @@ presented as a Cardmarket price. Missing quotes stay absent. Source labels are
 `pokemontcgapi-cardmarket` and `pokemontcgapi-tcgplayer`. Its own sweep reads only
 stale owned/decked IDs in batches of 25, with a separate timestamp, and only while
 selected. The older pokemontcg.io and TCGCSV sweeps skip these IDs/sets.
+
+WhatTrack (`whattrackApi.js`, `WHATTRACK_KEY`, `app_settings.pokemon_price_source`) is
+prices only. Its sweep runs after TCGCSV's and replaces the whole row in GBP where set,
+number and name single out one card. `price_source` is `whattrack`, or
+`whattrack-estimate:<finishes>` naming the finishes that are estimates. While it is on,
+TCGCSV and re-caching leave those rows alone. `app_settings.whattrack_asked` (JSON) holds
+when each set was asked, so a sweep cut short by the daily limit goes on where it stopped.
 
 Set browsing, `cardSets` downloads and catalog coverage use the selected client.
 Existing cached cards and scan catalogs survive a switch; a rebuild includes the

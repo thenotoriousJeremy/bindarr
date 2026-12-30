@@ -129,11 +129,23 @@ const SOURCE_NAMES = {
   'pokemontcgapi-cardmarket': 'Cardmarket (via pokemontcgapi.com)',
   'pokemontcgapi-tcgplayer': 'TCGplayer (via pokemontcgapi.com)',
 };
+// WhatTrack's price_source names the finishes whose price is an estimate, not the middle
+// of UK sales: 'whattrack-estimate:normal'. A finish it has no price for shows the
+// card's, which is that of the first finish priced here.
+const WHATTRACK_FINISHES = ['holofoil', 'normal', 'reverse_holofoil'];
+function whattrackSource(card) {
+  const own = String(card.printing || '').toLowerCase().replace('1st edition', '1st_edition').replace(' ', '_');
+  const finish = [own, ...WHATTRACK_FINISHES].find(f => Number(card[`price_${f}`]) > 0);
+  const estimated = (card.price_source.split(':')[1] || '').split(',');
+  return { name: 'WhatTrack', currency: 'GBP', url: 'https://whattrack.io', estimate: estimated.includes(finish) };
+}
+
 export function priceSource(card) {
   // No price means no source to name. Labelling a $0.00 "via Cardmarket" asserts a
   // source that never answered — TCGdex has no Cardmarket entry for whole sets
   // (テラスタルフェスex is one).
   if (!(Number(card?.price_trend) > 0)) return null;
+  if (card.price_source?.startsWith('whattrack')) return whattrackSource(card);
   const currency = card.price_currency || 'USD';
   // Scryfall quotes two marketplaces and the currency says which: `usd` is
   // TCGplayer's number, `eur` is Cardmarket's. A non-English printing is usually the

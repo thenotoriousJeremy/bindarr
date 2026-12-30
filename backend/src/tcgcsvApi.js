@@ -985,9 +985,11 @@ async function priceSet({ set_id, set_name, language }, match, groupDataCache = 
   const { byNumber, priceFor } = await groupDataCache.get(groupKey);
 
   const cached = await db.all(
-    `SELECT id, name, number FROM card_cache WHERE game = 'pokemon' AND set_id = ? AND language = ?`,
+    `SELECT id, name, number, price_source FROM card_cache WHERE game = 'pokemon' AND set_id = ? AND language = ?`,
     [set_id, language]
   );
+  const whattrack = require('./whattrackApi');
+  const keepsOwn = await whattrack.active();
 
   // Whose printing this price actually is. TCGplayer has two Pokémon catalogues,
   // English (3) and Japanese (85), and nothing else — so a German, French, Korean or
@@ -1013,6 +1015,7 @@ async function priceSet({ set_id, set_name, language }, match, groupDataCache = 
       [row.id, product.productId, categoryId, confidence]
     );
     if (!p || !(p.price_trend > 0)) continue;
+    if (keepsOwn && whattrack.isOurs(row.price_source)) continue;
     await db.run(
       `UPDATE card_cache
           SET price_trend = ?, price_normal = ?, price_holofoil = ?, price_reverse_holofoil = ?,

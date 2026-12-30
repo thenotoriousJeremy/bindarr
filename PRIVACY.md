@@ -59,6 +59,7 @@ details. Each is governed by its own privacy policy.
 | --- | --- | --- | --- |
 | TCGdex | `api.tcgdex.net` | Pokémon cards and sets (the default Pokémon source) | Search terms, set and card ids, the language; price refreshes for the non-English Pokémon cards you own |
 | Pokémon TCG API | `api.pokemontcg.io` | The older Pokémon source, when selected or when an API key is set | Search terms, set and card ids, price refreshes for the cards you own, and the API key (the server's, or the one you entered in Settings) |
+| WhatTrack | `api.whattrack.io` | Optional UK prices for Pokémon cards, if an admin selects them | Set codes, card numbers and languages of Pokémon cards people here own, have in a deck or want, and the server's API key |
 | pokemontcgapi.com | `api.pokemontcgapi.com` | An optional Pokémon source an admin can select | Search terms, card ids, and the server's API key |
 | Scryfall | `api.scryfall.com`, `data.scryfall.io` | Magic cards, sets and prices; its bulk card file when an admin builds a whole English Magic scan catalog | Search terms; for the daily price refresh, the set and number (or name) of each Magic card you own or have in a deck |
 | Lorcast | `api.lorcast.com` | Disney Lorcana cards, sets and prices | Search terms, set and card ids; price refreshes for the Lorcana cards you own |
