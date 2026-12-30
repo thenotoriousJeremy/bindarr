@@ -4,6 +4,7 @@ import { ArrowLeft, Lock, X } from 'lucide-react';
 import OpenedCard from './finder/OpenedCard';
 import MixedBar from './MixedBar';
 import { isOffline } from '../utils/offline';
+import { isDeviceMode } from '../apiBase';
 import { useMultiSelect } from '../utils/useMultiSelect';
 import { useStableHandlers } from '../utils/useStableCallback';
 import { isBinderType as computeIsBinder, namedPages } from '../utils/cardOptions';
@@ -100,8 +101,9 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
   useEffect(() => { if (unsortedSelectMode) leave.leaveContainer(); }, [unsortedSelectMode, leave]);
 
   const [openedCard, setOpenedCard] = useState(null);
-  const openCard = useCallback((card) => setOpenedCard(isOffline() ? { rows: [card] } : { entries: card.member_ids || [card.entry_id] }), []);
-  const openCopies = (ids) => setOpenedCard(isOffline() ? { rows: allCards.filter(c => ids.includes(c.entry_id)) } : { entries: ids });
+  // Without its server the page goes by the rows it has. A phone on its own has everything here.
+  const openCard = useCallback((card) => setOpenedCard(isOffline() && !isDeviceMode() ? { rows: [card] } : { entries: card.member_ids || [card.entry_id] }), []);
+  const openCopies = (ids) => setOpenedCard(isOffline() && !isDeviceMode() ? { rows: allCards.filter(c => ids.includes(c.entry_id)) } : { entries: ids });
 
   const view = useContainerView({ compartments, isBinderType });
   const {

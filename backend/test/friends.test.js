@@ -615,6 +615,10 @@ async function testMembersFindEachOther() {
   assert.strictEqual((await folk.ask(kim, lee)).status, 'friends');
   await composer.compose(kim, { finish: true });
   assert.deepStrictEqual(await reads(own, lee), [], 'nothing from before is posted');
+  await add(own, kim, await card(own, 'Early'));
+  await composer.compose(kim, { finish: true });
+  assert.deepStrictEqual(await reads(own, lee), [], 'nor before they agreed to the terms');
+  await profile.agree(kim);
   await add(own, kim, await card(own, 'After'));
   await composer.compose(kim, { finish: true });
   assert.deepStrictEqual(await reads(own, lee), ['kim added 1: After']);

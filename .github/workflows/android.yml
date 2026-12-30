@@ -16,6 +16,7 @@ on:
       - 'frontend/package-lock.json'
       - 'frontend/capacitor.config.json'
       - '.github/workflows/android.yml'
+      - '.github/scripts/check-apk.py'
   workflow_dispatch:
 
 permissions:
@@ -33,7 +34,7 @@ env:
 
 jobs:
   assemble:
-    name: Android debug build
+    name: Android release build, started
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -65,12 +66,19 @@ jobs:
           cp scripts/app-smoke.js android/app/src/main/assets/public/app-smoke.js
           sed -i 's|</body>|<script src="/app-smoke.js"></script></body>|' android/app/src/main/assets/public/index.html
           grep -q app-smoke.js android/app/src/main/assets/public/index.html
+          # A release build keeps the page's console out of the log unless told.
+          node -e "const f='android/app/src/main/assets/capacitor.config.json', fs=require('fs'); fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f)), loggingBehavior: 'production' }))"
 
-      - name: Assemble debug APK
+      - name: Assemble the release build
         working-directory: frontend/android
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleSmoke
+
+      # What Google Play looks at: more than 10 MB of code, and 16 KB memory pages.
+      - name: Check the code's size and the libraries' pages
+        run: |
+          python3 .github/scripts/check-apk.py frontend/android/app/build/outputs/apk/smoke/app-smoke.apk
 
       - name: Start it and open the demo
         run: |
@@ -89,7 +97,7 @@ jobs:
             [ "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
             sleep 3
           done
-          "$ADB" install frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          "$ADB" install frontend/android/app/build/outputs/apk/smoke/app-smoke.apk
           "$ADB" logcat -c
           "$ADB" shell am start -W -n com.bindarr.app/.MainActivity
           for i in $(seq 60); do

@@ -42,12 +42,14 @@ test('the current section is the last to pass the line, or the last at the end',
 test('Settings links to each section, in the order it draws them', async () => {
   const { default: Settings } = await renderer.load('/src/components/Settings.jsx');
   const noop = () => {};
-  const html = renderer.render(Settings, { user: { id: 1, username: 'robin', role: 'user' }, onUpdateUser: noop, showToast: noop, onLeaveDevice: noop, onDataChanged: noop });
+  const draw = (user) => renderer.render(Settings, { user: { id: 1, username: 'robin', role: 'user', ...user }, onUpdateUser: noop, showToast: noop, onLeaveDevice: noop, onDataChanged: noop, onAccountDeleted: noop });
+  const html = draw({ sso_only: false });
   const ids = sectionIds(false);
   assert.deepEqual([...html.matchAll(/<a href="#([a-z]+)"/g)].map(m => m[1]), ids);
   assert.deepEqual([...html.matchAll(/data-section="([a-z]+)"/g)].map(m => m[1]), ids);
   assert.match(html, /<a href="#look" aria-current="location"/);
   assert.match(html, /<nav[^>]*aria-label="Sections"/);
+  assert.doesNotMatch(draw({}), /#account/, 'not on a server that cannot delete an account');
 });
 
 test('no text in Settings is set smaller than 12px', () => {

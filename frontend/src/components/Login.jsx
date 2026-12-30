@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef, Suspense } from 'react';
+import LegalLinks from './LegalLinks';
 import { User, Lock, ArrowRight, Eye, EyeOff, Server, Shield, Smartphone, KeyRound } from 'lucide-react';
 import { isNative, canRunOnDevice, getServerUrl, setServerUrl, setDeviceMode } from '../apiBase';
 import { useT } from '../utils/i18n';
@@ -222,6 +223,8 @@ function Login({ onLoginSuccess }) {
       const data = await response.json().catch(() => null);
       if (!data) throw new Error(t('login.errBadAnswer', { status: response.status }));
       if (!response.ok) {
+        // The server can only tell now, from what the browser sends with this request.
+        if (SETUP_CODE_ERRORS[data?.code]) setSetupCodeRequired(true);
         throw new Error(SETUP_CODE_ERRORS[data?.code] ? t(SETUP_CODE_ERRORS[data.code]) : apiErrorText(t, data, 'login.errFailed'));
       }
 
@@ -634,6 +637,7 @@ function Login({ onLoginSuccess }) {
             <button type="button" onClick={() => openDevice({ demo: true })} disabled={loading}>{t('login.demoStart')}</button>
           </p>
         )}
+        <p className="login-legal"><LegalLinks className="" contact /></p>
       </div>
     </div>
   );

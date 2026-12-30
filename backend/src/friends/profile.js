@@ -148,6 +148,14 @@ async function reopen(userId) {
   else await db.run(`UPDATE friend_profiles SET closed = 0 WHERE user_id = ?`, [userId]);
 }
 
+// Its owner has read the terms and agreed. What was added before then is not posted: a card
+// read by composer.compose without this is passed over, so read up to here first.
+// A post still open from before there were terms goes too.
+const agree = (userId, now = Date.now()) => db.withTransaction(async () => {
+  const { changes } = await db.run(`UPDATE friend_profiles SET terms_at = ? WHERE user_id = ? AND terms_at IS NULL`, [now, userId]);
+  if (changes) await db.run(`DELETE FROM friend_posts WHERE user_id = ? AND state IN ('open', 'held') AND state = 'open'`, [userId]);
+});
+
 // Change what the account shares, or its name. `changes` is columns and values that
 // have been checked (routes/friends.js).
 async function save(userId, changes) {
@@ -181,5 +189,5 @@ const gamesOf = (profile) => {
 };
 
 module.exports = {
-  sharing, loadSharing, profileOf, turnOn, turnOff, close, reopen, takeOver, save, nextSeq, gamesOf, newLogId, newLog, epochOf, isLogId, lastEventId,
+  sharing, loadSharing, profileOf, turnOn, turnOff, close, reopen, takeOver, agree, save, nextSeq, gamesOf, newLogId, newLog, epochOf, isLogId, lastEventId,
 };

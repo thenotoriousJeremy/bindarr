@@ -7,6 +7,11 @@ import { ApiError } from './request.js';
 // the interface language; an unknown one falls back to the server's own words,
 // and a body with neither to the caller's message.
 const KEYS = {
+  friends_terms: 'apiError.friendsTerms',
+  friend_words: 'apiError.friendWords',
+  username_words: 'apiError.usernameWords',
+  wrong_username: 'apiError.wrongUsername',
+  last_admin: 'apiError.lastAdmin',
   card_not_found: 'apiError.cardNotFound',
   cert_in_use: (p) => (p && p.name ? 'apiError.certInUseAs' : 'apiError.certInUse'),
   add_failed: 'apiError.addFailed',

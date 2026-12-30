@@ -100,6 +100,7 @@ Google Play needs 12 people to test Bindarr for 14 days before it can be release
 | [Using Bindarr](docs/using-bindarr.md) | Imports, decks, binders, sealed product, the API |
 | [Friends](docs/friends.md) | Adding friends, what gets posted, shared binders and boxes, trades, friends on other servers |
 | [Backups](docs/backups.md) | Automatic backups, restoring, resetting a password |
+| [Delete your account or data](docs/delete-account.md) | Deleting an account, and what stays in backups and with friends |
 | [MOBILE.md](MOBILE.md) | The mobile apps and running without a server |
 | [PROJECT.md](PROJECT.md) | Architecture and code layout |
 | [PRIVACY.md](PRIVACY.md) | Every service Bindarr contacts, and what it sends |

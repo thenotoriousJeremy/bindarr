@@ -22,6 +22,7 @@
     "express-rate-limit": "^8.7.6",
     "fflate": "^0.8.4",
     "helmet": "^9.0.0",
+    "obscenity": "^0.4.6",
     "onnxruntime-node": "^1.27.0",
     "selfsigned": "^5.5.0",
     "sharp": "^0.35.6",

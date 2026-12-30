@@ -48,6 +48,12 @@ const route = (work) => async (req, res) => {
   }
 };
 
+// The same for what puts something of one's own before others (people.agreedOn).
+const agreed = (work) => route(async (req) => {
+  await people.agreedOn(req.user.id);
+  return work(req);
+});
+
 const idOf = (raw) => {
   const id = Number(raw);
   if (!Number.isInteger(id) || id <= 0) throw new Refused('Not found', 404);
@@ -68,7 +74,7 @@ router.use((req, res, next) => {
 });
 
 const settingsOf = (profile) => ({
-  enabled: !!profile.enabled, closed: !!profile.closed, name: profile.name, picture: profile.picture, listed: !!profile.listed, open_here: !!profile.open_here, by_server: !!profile.by_server, games: profiles.gamesOf(profile),
+  enabled: !!profile.enabled, closed: !!profile.closed, name: profile.name, picture: profile.picture, listed: !!profile.listed, open_here: !!profile.open_here, by_server: !!profile.by_server, terms: !!profile.terms_at, games: profiles.gamesOf(profile),
   share_trades: !!profile.share_trades, ask_over: profile.ask_over, ask_currency: profile.ask_currency, carries: !!profile.carries,
   opens: shelf.opensOf(profile),
 });
@@ -108,6 +114,7 @@ const flag = (value) => (value ? 1 : 0);
 function checkedSettings(body) {
   const changes = {};
   if (body.name !== undefined) {
+    people.decent(body.name);
     changes.name = cleanName(body.name);
     if (!changes.name) throw new Refused('Enter a name for your friends to see', 400, 'friend_name_needed');
   }
@@ -138,6 +145,12 @@ router.put('/profile', route(async (req) => {
   const changes = checkedSettings(body);
   const before = await profiles.profileOf(userId);
   const on = !!(before && before.enabled);
+  const hasAgreed = body.terms === true || !!(before && before.terms_at);
+  // Turning it on, a name and what friends may look at are all things others get to see.
+  if (!hasAgreed && ((body.enabled === true && !on) || changes.name !== undefined || changes.opens !== undefined)) {
+    if (before || body.enabled === true) throw new Refused("Agree to the terms first. If you don't see them on the feed, update the app.", 409, 'friends_terms');
+  }
+  if (body.terms === true && on && !before.terms_at) await composer.compose(userId);   // what was added so far is not posted
   if (body.enabled === true && !on) {
     const name = changes.name || (before && before.name) || nameOf(req.user.username);
     await profiles.turnOn(userId, name);
@@ -146,6 +159,7 @@ router.put('/profile', route(async (req) => {
   } else if (body.enabled !== false && !before) {
     throw new Refused('Turn on Friends first', 409, 'friends_off');
   }
+  if (body.terms === true) await profiles.agree(userId);
   // Whatever was chosen, its owner knows about it now, and it is theirs to decide.
   await profiles.save(userId, { ...changes, by_server: 0 });
   if (body.enabled === false) await profiles.close(userId);
@@ -154,8 +168,7 @@ router.put('/profile', route(async (req) => {
 }));
 
 // The picture friends see next to the name. Friends elsewhere get it with the next call.
-router.put('/picture', route(async (req) => {
-  await people.profileOn(req.user.id);
+router.put('/picture', agreed(async (req) => {
   const image = pictures.clean((req.body || {}).image);
   if (!image) throw new Refused("That picture can't be used. It has to be a small square JPEG.", 400);
   await pictures.set(req.user.id, image);
@@ -193,18 +206,20 @@ router.get('/directory', route(async (req) => {
   return people.directory(req.user.id);
 }));
 
-router.post('/invites', route((req) => people.invite(req.user.id)));
+router.post('/invites', agreed((req) => people.invite(req.user.id)));
 router.delete('/invites', route(async (req) => { await people.cancelInvites(req.user.id); }));
 
 // A friend code, or somebody on this server by their id (GET /directory).
-router.post('/people', friendCallLimiter, route(async (req) => {
+router.post('/people', friendCallLimiter, agreed(async (req) => {
   const { code, user_id: userId } = req.body || {};
   const link = userId !== undefined ? await people.ask(req.user.id, idOf(userId)) : await people.useCode(req.user.id, code);
   return people.shown(link);
 }));
 
-router.post('/people/:id/accept', route(async (req) => people.shown(await people.accept(req.user.id, idOf(req.params.id)))));
+router.post('/people/:id/accept', agreed(async (req) => people.shown(await people.accept(req.user.id, idOf(req.params.id)))));
 router.post('/people/:id/block', route((req) => people.block(req.user.id, idOf(req.params.id))));
+
+router.post('/people/:id/report', route((req) => feed.reportPerson(req.user.id, idOf(req.params.id), cleanText((req.body || {}).reason, 500))));
 
 router.post('/people/:id/call', friendCallLimiter, route(async (req) => {
   const link = await ownLink(req.user.id, idOf(req.params.id));
@@ -277,18 +292,18 @@ router.delete('/posts/:id', route(async (req) => {
   if (!(await composer.remove(req.user.id, idOf(req.params.id)))) throw postGone();
 }));
 
-router.post('/posts/:id/approve', route(async (req) => {
+router.post('/posts/:id/approve', agreed(async (req) => {
   if (!(await composer.approve(req.user.id, idOf(req.params.id)))) {
     throw new Refused("Those cards aren't in your collection anymore", 404, 'friend_cards_gone');
   }
 }));
 
-router.put('/posts/:id/reaction', route((req) => feed.react(req.user.id, idOf(req.params.id), (req.body || {}).reaction ?? null)));
+router.put('/posts/:id/reaction', agreed((req) => feed.react(req.user.id, idOf(req.params.id), (req.body || {}).reaction ?? null)));
 router.post('/posts/:id/hide', route((req) => feed.hide(req.user.id, idOf(req.params.id))));
 router.post('/posts/:id/report', route((req) => feed.report(req.user.id, idOf(req.params.id), cleanText((req.body || {}).reason, 500))));
 
 // The sitting still going on: post it now, or not at all.
-router.post('/draft/post', route(async (req) => { await composer.compose(req.user.id, { finish: true }); }));
+router.post('/draft/post', agreed(async (req) => { await composer.compose(req.user.id, { finish: true }); }));
 router.delete('/draft', route(async (req) => { await composer.discardSitting(req.user.id); }));
 
 // --- Trades ---------------------------------------------------------------------
@@ -310,6 +325,10 @@ router.post('/trades/:id/report', route((req) => trading.report(req.user.id, idO
 
 // --- For the admins -------------------------------------------------------------
 
+router.delete('/reports/:id/post', requireAdmin, route(async (req) => {
+  const post = await feed.reportedPost(idOf(req.params.id));
+  if (!post || !(await composer.remove(post.user_id, post.id))) throw new Refused('That post was deleted', 404, 'friend_post_gone');
+}));
 router.get('/reports', requireAdmin, route(() => feed.reports()));
 router.delete('/reports/:id', requireAdmin, route(async (req) => {
   if (!(await feed.dropReport(idOf(req.params.id)))) throw new Refused('Not found', 404);

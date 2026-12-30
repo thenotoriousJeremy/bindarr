@@ -81,6 +81,8 @@ const API_MOUNTS = [
   { path: '/api/precons', router: () => require('./precons'), device: 'mount' },
   { path: '/api/packs', router: () => require('./packs'), device: 'mount' },
   { path: '/api/friends', router: () => require('./friends'), device: 'mount' },
+  // Deleting one's own account. A phone's only one is not an account to its owner.
+  { path: '/api/account', router: 'account', device: 501 },
   // Price alerts go out through webhooks and mail relays a server reaches.
   { path: '/api/notifications', router: 'notifications', device: 501 },
 ];
