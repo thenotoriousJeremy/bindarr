@@ -6,7 +6,7 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
-## [2.2.1] - 2026-12-29
+## [2.2.1] - 2026-12-30
 
 ### Added
 
@@ -27,16 +27,27 @@ release also carries fuller notes on its
   login, and can add, edit and delete cards there. The history of a card says who changed
   it, and what they delete goes to your trash. Your notes, trades, backups and account stay
   yours.
+- **Open a pulled card from its product.** On a sealed product's page, press a card under
+  **What you pulled** to see or change it.
 
 ### Changed
 
 - **The iPhone app's icon has a bigger logo.**
+- **An open binder fills a foldable's screen** when you hold it sideways, two pages side by
+  side. An iPad mini shows it the same way.
+- **More room on very small screens**, such as a flip phone's outer screen.
+- **Product maps have their own panel under Admin.** Sealed products are found through them.
 - **Another member's list of what is in a product no longer changes your purchases.**
   Opening one adds what the list said when you saved the purchase. A list you were never
   shown adds nothing. Your own lists and an admin's work as before.
 
 ### Fixed
 
+- **New servers had no way to load sealed products.** The button was hidden unless another
+  scan catalog was in use.
+- **New binder or box couldn't be finished on some phones.** The dialog was taller than the
+  screen and didn't scroll.
+- **The back arrow in the search was white on white** in the Pokémon theme.
 - **Sorting a full binder lost sight of cards.** Cards that no longer fit go to Unsorted,
   Bindarr says how many, and Undo brings them back.
 - **A card taken out of a box kept its share of the price.** The share goes back to the

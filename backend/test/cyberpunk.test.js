@@ -89,6 +89,15 @@ async function main() {
     assert.ok(u.searchParams.get('fm') === 'webp' && u.searchParams.get('w'), 'resized by the CDN, not shipped raw');
   }
 
+  // Anyone can put a picture on that CDN: the page loads the publisher's folder only, and
+  // a friend's post brings nothing from it.
+  const { IMAGE_HOSTS, PAGE_IMAGE_SOURCES } = require('../src/utils/imageHosts');
+  for (const url of Object.values(entry.setSymbols)) {
+    assert.ok(PAGE_IMAGE_SOURCES.some(source => source.endsWith('/') && url.startsWith(source)), `the page may load ${url}`);
+    assert.strictEqual(require('../src/friends/cards').cleanImage(url), null, 'not from a friend');
+  }
+  assert.ok(!IMAGE_HOSTS.concat(PAGE_IMAGE_SOURCES).includes('https://images.ctfassets.net'), 'never the whole host');
+
   console.log('cyberpunk.test.js: all assertions passed');
 }
 

@@ -145,7 +145,7 @@ developer or any central service.
   servers (`images.pokemontcg.io`, `images.scrydex.com`, `assets.tcgdex.net`,
   `cards.scryfall.io`, `svgs.scryfall.io`, `cards.lorcast.io`,
   `c1.scryfall.com`, `img.scryfall.com`, `media.rarebit.app`,
-  `cmsassets.rgpub.io`, `marvelcdb.com`, `tcgplayer-cdn.tcgplayer.com`),
+  `cmsassets.rgpub.io`, `marvelcdb.com`, `tcgplayer-cdn.tcgplayer.com`, `images.ctfassets.net`),
   which see your IP address as with any image on the web.
 - Marketplace links (TCGplayer, Cardmarket) are only followed when you click them.
 
