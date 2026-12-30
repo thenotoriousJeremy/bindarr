@@ -880,6 +880,17 @@
   flex: 1;
 }
 
+/* On a narrow tile − and + give way, not the heart. */
+.find-tile-act .count-stepper {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.find-tile-act .count-stepper button {
+  flex: 0 1 40px;
+  min-width: 26px;
+}
+
 /* Picking cards: what a press chose. */
 .find-tile.is-picked {
   border-color: var(--focus-ring);
@@ -1176,6 +1187,11 @@
       max(env(safe-area-inset-left, 0px), var(--sal, 0px));
   }
 
+  /* It is on the panel's color here, not the header's. */
+  .finder.is-open .finder-back {
+    color: var(--panel-ink);
+  }
+
   .finder.is-open .finder-row-top {
     padding: 0 0.75rem 0.5rem 0.35rem;
     border-bottom: 1px solid var(--border-glass);
@@ -1330,5 +1346,31 @@
 
   .find-choice {
     min-height: 44px;
+  }
+}
+
+/* As the cards' pictures on these screens (index.css). */
+@media (max-width: 768px) and (max-height: 430px) {
+  .find-results--pictures {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 0.5rem;
+  }
+}
+
+@media (min-width: 769px) and (max-height: 760px) and (orientation: landscape) and (pointer: coarse) {
+  .find-results--pictures {
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 0.75rem;
+  }
+}
+
+/* One header row on a narrow, short screen (index.css): no room for the hint's words. */
+@media (max-width: 400px) and (max-height: 430px) {
+  .finder:not(.is-open) .finder-input::placeholder {
+    color: transparent;
+  }
+
+  .app-header--main .finder:not(.is-open) .finder-glass {
+    display: block;
   }
 }

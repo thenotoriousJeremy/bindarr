@@ -26,6 +26,10 @@ export const GRADED_PRICE_PROVIDERS = Object.freeze({
   }),
 });
 
+// The graders with sales at either service. Any other's slab has its value typed in, and no
+// lookup is spent on it.
+export const PRICED_GRADERS = Object.freeze(['PSA', 'BGS', 'CGC', 'SGC', 'TAG']);
+
 // What an account that never chose uses, and what an unknown stored value reads
 // as: PokemonPriceTracker, the one service there was before PokeInvest.
 export const DEFAULT_GRADED_PRICE_PROVIDER = 'pokemonpricetracker';

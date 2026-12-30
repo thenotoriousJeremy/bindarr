@@ -12,6 +12,7 @@ const { MAX_QUANTITY, clampImportQuantity } = require('../utils/requestBounds');
 const pipeline = require('../utils/importPipeline');
 const { ownedLocation } = require('../utils/collectionHelpers');
 const { route } = require('../utils/route');
+const { placesOf, recordMoved } = require('../utils/collectionHistory');
 
 const { MAX_IMPORT_ROWS, MAX_IMPORT_COPIES } = pipeline;
 // Rows of no copies do not count against MAX_IMPORT_ROWS (Dreamborn's export
@@ -397,6 +398,7 @@ router.post('/import-container', importLimiter, route({ error: 'Import failed', 
     }
 
     count = entries.length;
+    const before = await placesOf(req.user.id, entries);
     const location = await db.run(`
       INSERT INTO locations (name, type, sort_order, foil_sorting, rule_type, game, user_id)
       VALUES (?, 'Box', 'custom', 'normals_first', 'any', 'mtg', ?)
@@ -413,6 +415,7 @@ router.post('/import-container', importLimiter, route({ error: 'Import failed', 
         [locationId, compartment.lastID, (index + 1) * 1000, entries[index], req.user.id]
       );
     }
+    await recordMoved(req.user.id, before);
   });
 
   const missing = requested - count;

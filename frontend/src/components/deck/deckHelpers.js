@@ -115,6 +115,8 @@ const TCGPLAYER_GROUPS = {
   // Resources are the separate 10-card resource deck, kept in the same list.
   gundam: [['Unit', /unit/i], ['Pilot', /pilot/i], ['Command', /command/i], ['Base', /\bbase\b/i],
     ['Resource', /resource/i]],
+  // Cyberpunk TCG: Legends sit outside the deck's size, Units fight its Gigs.
+  cyberpunk: [['Legend', /legend/i], ['Unit', /unit/i], ['Gear', /gear/i], ['Program', /program/i]],
   // Not TCGplayer's, but its types are words too. The type comes before the traits, one
   // of which can be another type's name.
   champions: [['Hero', /^(hero|alter-ego)/i], ['Ally', /^ally/i], ['Event', /^event/i], ['Support', /^support/i], ['Upgrade', /^upgrade/i],

@@ -16,7 +16,7 @@ Bindarr has no central service. Your account and collection are on the server yo
 
 This deletes the account right away, with your cards, binders, decks, lists, notes, settings, posts and profile picture. You can't undo it. Sealed products of yours that other users have claimed are deleted for them too, so tell them first. To keep your collection, export it first under **Settings → Backup and export**.
 
-If you can't log in, or Settings has no **Delete account** because the server is on version 2.2.1 or older, ask the person who runs the server. An admin can delete your account under **Admin → Users**. The developer can't, because every server belongs to someone else.
+If you can't log in, or Settings has no **Delete account** because the server is on version 2.2.0 or older, ask the person who runs the server. An admin can delete your account under **Admin → Users**. The developer can't, because every server belongs to someone else.
 
 If you're the only admin, make someone else an admin first. If you're the only user, you can delete your account, and the server is then ready to be set up again.
 
@@ -36,11 +36,12 @@ You don't have to delete the account to delete some of it:
 
 ## What stays
 
-- **On version 2.2.1 or older**, all custom cards you made stay, and friends' servers aren't told. The points below are for newer versions.
+- **On version 2.2.0 or older**, all custom cards you made stay, and friends' servers aren't told. The points below are for newer versions.
 - **Custom cards you made** stay if someone else on the server has a copy. Your name is taken off them. The rest are deleted, with their pictures.
 - **Backups the server made earlier** still hold your data until newer ones replace them. By default a server keeps the last 10 daily backups, and 3 from before upgrades.
 - **Friends on other servers and phones:** your Bindarr tells the ones it can reach to delete your posts. The others keep them until they're 90 days old, and your name and picture until they remove you. To be sure, delete all your posts a few days before you delete the account.
 - **Contents you filled in for sealed products** stay for everyone on the server, without your name.
+- **Changes you made in someone else's collection** stay in its history, with your username.
 - **Reports about you** stay with the server's admins until they clear them.
 - **Trades with other users of the server** stay in their history, with your username at the time.
 

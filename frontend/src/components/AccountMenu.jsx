@@ -1,10 +1,11 @@
-import { CircleHelp, Gift, HardDrive, Keyboard, LogOut, Palette, Settings, Share2, Smartphone, Users } from 'lucide-react';
+import { CircleHelp, Gift, HardDrive, Keyboard, Library, LogOut, Palette, Settings, Share2, Smartphone, Users } from 'lucide-react';
 import HeaderMenu from './HeaderMenu';
 import { FriendsCount } from './friends/FriendsIcon';
 import { getServerUrl } from '../apiBase';
 import { useIsShown } from '../utils/currentGame';
 import { daysAgo } from '../utils/daysAgo';
 import { priceText } from '../utils/formatPrice';
+import { collectionOf } from '../utils/sharedCollection';
 import { LEGACY_GAME } from '../utils/games';
 import { NAV_TAB_META } from '../utils/navTabMeta';
 import { fetchJson } from '../utils/request';
@@ -49,8 +50,8 @@ export function AccountEntries({ user, tabs, page, deviceMode, admin, on, entry,
     notes: waiting?.notes > 0 && formatCount(waiting.notes),
   };
 
-  const row = ({ key, label, Icon, note, under, go }) => (
-    <button key={key} type="button" className="account-row" {...entry()} aria-current={page === key ? 'page' : undefined} onClick={() => { close(true); go(); }}>
+  const row = ({ key, label, Icon, note, under, go, here = page === key }) => (
+    <button key={key} type="button" className="account-row" {...entry()} aria-current={here ? 'page' : undefined} onClick={() => { close(true); go(); }}>
       <Icon size={18} aria-hidden="true" />
       <span className="account-row-name">{label}{under && <small>{under}</small>}</span>
       {note && <span className="account-row-note">{note}</span>}
@@ -61,12 +62,22 @@ export function AccountEntries({ user, tabs, page, deviceMode, admin, on, entry,
     key: 'admin', label: t('account.people'), Icon: Users, go: () => on.page('admin'),
     under: kept && (lastBackup ? t('account.backedUp', { when: daysAgo(lastBackup.created_at, locale) }) : t('account.noBackup')),
   }];
+  // One's own cards and those of whoever one helps, once there is a choice.
+  const shared = collectionOf(user);
+  const collections = (shared || user.helping?.length > 0) && [
+    { key: 'mine', label: t('shared.mine'), Icon: Library, here: !shared, go: () => shared && on.collection(null) },
+    ...(user.helping || []).map(owner => ({
+      key: `of-${owner.id}`, label: t('shared.of', { name: owner.username }), Icon: Users, here: shared?.id === owner.id,
+      go: () => shared?.id !== owner.id && on.collection(owner),
+    })),
+  ];
   const groups = [
+    collections,
     tabs.map(tab => ({ key: tab, label: t(NAV_TAB_META[tab][0]), Icon: NAV_TAB_META[tab][1], note: beside[tab], go: () => on.page(tab) })),
     [
       settings('look', t('account.look'), Palette, t(`look.name.${shownLook()}`)),
-      !deviceMode && settings('sharing', t('settings.sharingTitle'), Share2, t(user.share_enabled ? 'common.on' : 'common.off')),
-      settings('backup', t('settings.backupTitle'), HardDrive),
+      !deviceMode && !shared && settings('sharing', t('settings.sharingTitle'), Share2, t(user.share_enabled ? 'common.on' : 'common.off')),
+      !shared && settings('backup', t('settings.backupTitle'), HardDrive),
       { key: 'settings', label: t('account.settings'), Icon: Settings, go: () => on.page('settings') },
       ...(phone && people ? people : []),
     ].filter(Boolean),

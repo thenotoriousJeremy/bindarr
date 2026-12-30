@@ -25,7 +25,7 @@ const { route } = require('../utils/route');
 const router = express.Router();
 
 const perUser = (windowMs, limit) => rateLimit({
-  windowMs, limit, keyGenerator: (req) => `user:${req.user.id}`, standardHeaders: true, legacyHeaders: false,
+  windowMs, limit, keyGenerator: (req) => `user:${(req.actor || req.user).id}`, standardHeaders: true, legacyHeaders: false,
   message: { error: 'Too many searches. Wait a few minutes and try again.' },
 });
 // One request per pause in typing, answered here; and the ones that reach a source.

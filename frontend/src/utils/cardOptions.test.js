@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CONDITIONS, PRINTINGS, getPrintings, conditionLabel, conditionShort, hasFinishes, namedPages, pageName, printingLabel } from './cardOptions.js';
+import { CONDITIONS, PRINTINGS, getPrintings, conditionLabel, conditionShort, hasFinishes, namedPages, pageName, printingLabel, turnedTo } from './cardOptions.js';
 import { getPrintingBadgeLabel } from './cardPrinting.js';
 import { translate } from './translate.js';
 
@@ -11,6 +11,17 @@ const tEn = (key, vars) => translate(en, en, 'en', key, vars);
 const tDe = (key, vars) => translate(de, en, 'de', key, vars);
 // Echoes the key, to see which one a label asked for.
 const tKey = (key) => `<${key}>`;
+
+test('a swipe turns one page, or the two that face each other', () => {
+  const walk = (start, by, total, single) => { const seen = [start]; for (let i = 0; i < 6; i++) seen.push(turnedTo(seen.at(-1), by, total, single)); return seen; };
+  assert.deepEqual(walk(0, 1, 4, true), [0, 1, 2, 3, 3, 3, 3]);
+  assert.deepEqual(walk(3, -1, 4, true), [3, 2, 1, 0, 0, 0, 0]);
+  // Page 1 alone, then 2 and 3, 4 and 5, and 6 alone.
+  assert.deepEqual(walk(0, 1, 6, false), [0, 1, 3, 5, 5, 5, 5]);
+  assert.deepEqual(walk(5, -1, 6, false), [5, 3, 1, 0, 0, 0, 0]);
+  assert.equal(turnedTo(2, 1, 5, false), 3, 'from the right-hand page too');
+  assert.equal(turnedTo(4, 1, 5, false), 4, 'the last two stay');
+});
 
 test('every stored condition and printing has an English label', () => {
   for (const c of CONDITIONS) {

@@ -63,7 +63,7 @@ class AddCardError extends Refusal {}
 
 // Mirrors the collection.grader CHECK constraint in db.js. 'Raw' is the default
 // and means an ungraded card, not a missing value.
-const GRADERS = ['Raw', 'PSA', 'BGS', 'CGC', 'SGC', 'TAG'];
+const GRADERS = ['Raw', 'PSA', 'BGS', 'CGC', 'SGC', 'TAG', 'AGS'];
 // Mirror the collection.condition / collection.printing CHECK constraints in db.js:
 // a value outside them fails at the INSERT/UPDATE, which surfaced as a 500.
 // Both lists live in shared/copyAttributes.mjs, with which finishes each game has

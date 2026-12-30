@@ -7,6 +7,11 @@ import { ApiError } from './request.js';
 // the interface language; an unknown one falls back to the server's own words,
 // and a body with neither to the caller's message.
 const KEYS = {
+  friends_terms: 'apiError.friendsTerms',
+  friend_words: 'apiError.friendWords',
+  username_words: 'apiError.usernameWords',
+  wrong_username: 'apiError.wrongUsername',
+  last_admin: 'apiError.lastAdmin',
   card_not_found: 'apiError.cardNotFound',
   cert_in_use: (p) => (p && p.name ? 'apiError.certInUseAs' : 'apiError.certInUse'),
   add_failed: 'apiError.addFailed',
@@ -18,6 +23,10 @@ const KEYS = {
   delete_failed: 'apiError.deleteFailed',
   compartment_full: 'apiError.compartmentFull',
   rate_limited: 'apiError.rateLimited',
+  owner_only: 'apiError.ownerOnly',
+  collection_gone: 'apiError.collectionGone',
+  user_not_found: 'apiError.userNotFound',
+  member_self: 'apiError.memberSelf',
   provider_unavailable: 'apiError.providerUnavailable',
   page_locked: 'apiError.pageLocked',
   page_not_allowed: 'loc.moveRuleMismatch',

@@ -420,3 +420,64 @@
 @media (max-width: 768px) {
   .look-pictures .look-cards i:nth-child(n + 2) { display: none; }
 }
+
+/* Who can manage the cards */
+.members-add {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.members-picked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.members-picked li,
+.members-picked button {
+  max-width: 100%;
+}
+
+.members-picked span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.members-add .form-group {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.members-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.members-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.members-list b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.members-list span {
+  display: inline-flex;
+  gap: 0.5rem;
+}

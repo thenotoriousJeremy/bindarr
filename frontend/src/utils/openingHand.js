@@ -32,6 +32,8 @@ const OPENINGS = {
   swu: { hand: 6, beside: isA(/\b(leader|base|token)\b/i) },
   gundam: { hand: 5, aside: { kind: 'shields', count: 6 }, beside: isA(/^ex\b/i) },
   champions: { hand: (cards) => printed(cards, 'hand_size') || 6 },
+  // Six to start, and one mulligan to a fresh six.
+  cyberpunk: { hand: 6 },
 };
 
 export const hasOpening = (game) => !!OPENINGS[game];

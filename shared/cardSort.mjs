@@ -35,6 +35,11 @@ export const RARITY_RANK = [
   ['illustration', 130],
   ['ghost', 125],
   ['treasure', 125],
+  // Cyberpunk TCG's top two tiers, from its official rarity chart (rules 3.16):
+  // Epic Rare < Secret Rare < Iconic Rare < Nova Rare. "iconic rare" carries the
+  // word "iconic" below inside it, and must be weighed first.
+  ['nova rare', 126],
+  ['iconic rare', 121],
   ['secret', 120],
   ['ultimate', 115],
   ['marvel', 115],
@@ -66,11 +71,16 @@ export const RARITY_RANK = [
 ];
 
 // One Piece's cards come with a code for their rarity ("SEC"), and so do Gundam's
-// special printings ("LR++"). A code holds none of the words above, so it is read as
-// the rarity it stands for. Only a whole value is one: "Rare" has an "r" in it too.
+// special printings ("LR++") and all of Cyberpunk TCG's ("C", "IS"). A code holds
+// none of the words above, so it is read as the rarity it stands for. Only a whole
+// value is one: "Rare" has an "r" in it too.
 const RARITY_CODES = new Map([
   ['c', 'common'], ['uc', 'uncommon'], ['u', 'uncommon'], ['r', 'rare'], ['l', 'leader'], ['sr', 'super rare'],
   ['pr', 'promo'], ['lr', 'legend rare'], ['sec', 'secret rare'], ['tr', 'treasure rare'],
+  // Cyberpunk TCG, per its official rarity chart: Common, Uncommon, Rare, Epic Rare,
+  // Secret Rare, Iconic Rare, Nova Rare. IL, IO and IS are TCGplayer's three Iconic
+  // flavors; the chart knows one Iconic Rare.
+  ['e', 'epic rare'], ['s', 'secret rare'], ['il', 'iconic rare'], ['io', 'iconic rare'], ['is', 'iconic rare'],
 ]);
 
 // A rarity as lower-case words, for everything that looks for one in it (the rank below,

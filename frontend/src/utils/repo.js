@@ -6,6 +6,11 @@
 // decide it should.
 
 export const REPO_URL = 'https://github.com/thenotoriousJeremy/bindarr';
+// PRIVACY.md and TERMS.md, as website/build.mjs publishes them.
+export const PRIVACY_URL = 'https://bindarr.dev/privacy/';
+export const TERMS_URL = 'https://bindarr.dev/terms/';
+// For what does not belong on a public page, such as a report about somebody.
+export const CONTACT_EMAIL = 'support@bindarr.dev';
 
 export const issueUrl = ({ labels = '', title = '', body = '' }) =>
   `${REPO_URL}/issues/new?labels=${encodeURIComponent(labels)}`

@@ -1,4 +1,4 @@
-/* The thirteen looks: each one's colors, type, corners and edges. A look only gives values;
+/* The fourteen looks: each one's colors, type, corners and edges. A look only gives values;
    shapes.css draws with them, and nothing in either moves or renames anything. Which look
    is on is utils/look.js: `data-theme` on <html>, and `data-tint`, the game, for the plain
    ones. The names it had before (--bg-primary, --accent-red...) mean what they say in
@@ -1382,6 +1382,140 @@
   color-scheme: light;
 }
 
+:root[data-theme="cyberpunk"],
+[data-look="cyberpunk"] {
+  --font-main: Inter, 'Segoe UI', system-ui, sans-serif;
+  --font-head: 'Space Grotesk', Inter, system-ui, sans-serif;
+  --head-weight: 700;
+  --head-case: uppercase;
+  --head-space: 0;
+  --text-weight: 400;
+  --look-size: 0.97;
+
+  --bg-primary: #0e0f13;
+  --bg-secondary: #15171c;
+  --bg-glass: #15171c;
+  --bg-gradient: none;
+  --border-glass: #262b33;
+  --border-glass-hover: #39414d;
+  --text-primary: #edede9;
+  --text-secondary: #abada9;
+  --text-muted: #abada9;
+  --text-strong: #edede9;
+  --accent-red: #ff9c95;
+  --accent-blue: var(--tint);
+  --accent-yellow: #f1c469;
+  --accent-green: #7fd79b;
+  --text-on-accent: #101014;
+  --on-blue: var(--tint-ink);
+  --on-green: #101014;
+  --surface-1: rgba(237, 237, 233, 0.04);
+  --surface-2: rgba(237, 237, 233, 0.08);
+  --surface-3: rgba(237, 237, 233, 0.13);
+
+  /* on a panel */
+  --panel-ink: #edede9;
+  --panel-edge: #303336;
+  --panel-ink-2: #abada9;
+  --panel-accent-red: #ff9c95;
+  --panel-accent-blue: var(--tint);
+  --panel-accent-yellow: #f1c469;
+  --panel-accent-green: #7fd79b;
+  --panel-text-on-accent: #101014;
+  --panel-on-blue: var(--tint-ink);
+  --panel-on-green: #101014;
+  --panel-surface-1: rgba(237, 237, 233, 0.04);
+  --panel-surface-2: rgba(237, 237, 233, 0.08);
+  --panel-surface-3: rgba(237, 237, 233, 0.13);
+  --panel-fill: #15171c;
+  --panel-line: 1px solid #34383b;
+  --panel-shadow: none;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+
+  /* the top */
+  --head-bg: #15171c;
+  --head-ink: #edede9;
+  --head-line: 0 solid transparent;
+  --head-shadow: none;
+  --nav-bg: #15171c;
+  --nav-ink: #abada9;
+  --nav-line: 1px solid #303336;
+  --tab-on-bg: transparent;
+  --tab-on-ink: #edede9;
+  --tab-on-glow: inset 0 -2px 0 var(--tint);
+  --tab-clip: none;
+  --tab-radius: 0;
+  --tab-height: 42px;
+  --tab-weight: 600;
+  --tab-font: inherit;
+  --tab-case: none;
+  --tab-pad: 12px;
+  --tab-size: 0.95rem;
+  --tab-edge: 0 solid transparent;
+
+  /* what is pressed and typed in */
+  --btn-fill: var(--tint);
+  --btn-ink: var(--tint-ink);
+  --btn-line: 0 solid transparent;
+  --btn-shadow: none;
+  --btn2-fill: #26292b;
+  --btn2-ink: #edede9;
+  --btn2-line: 1px solid #43474b;
+  --btn2-shadow: none;
+  --chip-fill: #26292b;
+  --chip-ink: #edede9;
+  --chip-line: 1px solid #43474b;
+  --chip-shadow: none;
+  --chip-on-fill: #fcee0a;
+  --chip-on-ink: #17181a;
+  --chip-on-line: 1px solid #edede9;
+  --chip-on-shadow: none;
+  --field-fill: #2a2d30;
+  --field-ink: #edede9;
+  --field-line: 1px solid #43474b;
+  --field-shadow: none;
+  --field-hint: #b0b2ae;
+  --input-bg: #2a2d30;
+  --input-bg-focus: #2a2d30;
+  --btn-radius: 0;
+  --btn-weight: 700;
+  --btn-case: uppercase;
+  --btn-font: inherit;
+  --chip-radius: 0;
+  --field-radius: 0;
+  --area-radius: 0;
+  --side-on-bg: #1f242c;
+  --side-on-ink: #edede9;
+  --side-radius: 0;
+  --badge-bg: #fcee0a;
+  --badge-ink: #17181a;
+  --track: #3a3e42;
+  --bar: var(--tint);
+
+  /* what a card is mounted on */
+  --tile-fill: none;
+  --tile-line: 0;
+  --tile-radius: 0;
+  --tile-shadow: none;
+  --tile-pad: 0;
+  --tile-ink: #edede9;
+  --tile-ink-2: #abada9;
+
+  /* the mark at the top, in the header's ink */
+  --logo-cover: #edede9;
+  --logo-spine: #edede9;
+  --logo-page-left: #15171c;
+  --logo-page-right: #15171c;
+  --logo-ring-stroke: #15171c;
+  --logo-ring-inner: #edede9;
+  --switch-track-off: #3a3e42;
+  --switch-knob: #ffffff;
+  --shadow-glow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
 /* ---------------------------------------------------------------- Plain light */
 
 :root[data-theme="light"],
@@ -1806,9 +1940,11 @@
 :root[data-theme="light"][data-tint="fab"] { --tint: #8a1a20; --tint-ink: #ffffff; }
 :root[data-theme="light"][data-tint="swu"] { --tint: #1a5f8a; --tint-ink: #ffffff; }
 :root[data-theme="light"][data-tint="gundam"] { --tint: #1b4fb3; --tint-ink: #ffffff; }
+:root[data-theme="light"][data-tint="cyberpunk"] { --tint: #6b5307; --tint-ink: #ffffff; }
 :root[data-theme="light"][data-tint="champions"] { --tint: #a83a05; --tint-ink: #ffffff; }
 :root[data-theme="light"][data-tint="custom"] { --tint: #3d4654; --tint-ink: #ffffff; }
 :root[data-theme="dark"], [data-look="dark"] { --tint: #edede9; --tint-ink: #17181a; }
+:root[data-theme="cyberpunk"], [data-look="cyberpunk"] { --tint: #fcee0a; --tint-ink: #101014; }
 :root[data-theme="dark"][data-tint="pokemon"] { --tint: #ff6b7e; --tint-ink: #17181a; }
 :root[data-theme="dark"][data-tint="mtg"] { --tint: #e0b15a; --tint-ink: #17181a; }
 :root[data-theme="dark"][data-tint="lorcana"] { --tint: #bba3ff; --tint-ink: #17181a; }
@@ -1819,5 +1955,6 @@
 :root[data-theme="dark"][data-tint="fab"] { --tint: #ff8a80; --tint-ink: #17181a; }
 :root[data-theme="dark"][data-tint="swu"] { --tint: #57c7ff; --tint-ink: #17181a; }
 :root[data-theme="dark"][data-tint="gundam"] { --tint: #8fb0ff; --tint-ink: #17181a; }
+:root[data-theme="dark"][data-tint="cyberpunk"] { --tint: #ffe14d; --tint-ink: #17181a; }
 :root[data-theme="dark"][data-tint="champions"] { --tint: #ffd338; --tint-ink: #17181a; }
 :root[data-theme="dark"][data-tint="custom"] { --tint: #b4bfce; --tint-ink: #17181a; }

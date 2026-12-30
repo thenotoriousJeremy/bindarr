@@ -276,9 +276,10 @@ router.get('/stats', route("Couldn't load your numbers", async (req, res) => {
   // the gain already made, beside the one above still on paper (utils/sales).
   // Sale prices are typed like purchase prices, so the amounts follow roi's rule;
   // how many copies were sold is a count, and always reported.
+  // Sales are the owner's, not for somebody helping with the collection.
   const sales = await realizedGains(req.user.id, asked);
   const inTarget = unit === money.target;
-  const realized = {
+  const realized = req.sharedWith ? null : {
     sold: sales.sold,
     proceeds: inTarget ? roundMoney(sales.proceeds, unit) : null,
     cost: inTarget ? roundMoney(sales.cost, unit) : null,
@@ -509,9 +510,9 @@ router.get('/stats/networth', route("Couldn't add up your collection", async (re
     // when the value is in the currency that was asked for.
     gain: gain == null ? null : round(gain),
     gainPct: gain != null && totalSpent > 0 ? parseFloat(((gain / totalSpent) * 100).toFixed(1)) : null,
-    realizedGain: gain == null ? null : round(sales.gain),
-    proceeds: gain == null ? null : round(sales.proceeds),
-    soldCount: sales.sold,
+    realizedGain: gain == null || req.sharedWith ? null : round(sales.gain),
+    proceeds: gain == null || req.sharedWith ? null : round(sales.proceeds),
+    soldCount: req.sharedWith ? null : sales.sold,
     totalCards,
     uniqueEntries: rows.length,
     byGame: Object.fromEntries(Object.entries(byGame).map(([g, v]) => [g, { cards: v.cards, value: unit ? roundMoney(v.value, unit) : null }])),
@@ -603,7 +604,8 @@ router.get('/stats/todo', route("Couldn't load your to-do list", async (req, res
   }
   const movers = [...moved.values()].sort((a, b) => Math.abs(b.moved) - Math.abs(a.moved));
 
-  const { offers } = await db.get(`SELECT ${OFFERS_SQL} AS offers`, [me, me]);
+  // The offers are between the owner and whoever made them.
+  const { offers } = req.sharedWith ? { offers: 0 } : await db.get(`SELECT ${OFFERS_SQL} AS offers`, [me, me]);
   const newest = offers ? await db.get(
     `SELECT id, proposer_id, proposer_name, transfer_type FROM user_transfers WHERE recipient_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1`, [me]
   ) : null;
@@ -624,6 +626,7 @@ router.get('/stats/todo', route("Couldn't load your to-do list", async (req, res
 // 7f. What the account menu says beside Trades and Notes: how many offers and recorded
 // trades they were sent wait for an answer, and how many notes they keep.
 router.get('/stats/waiting', route("Couldn't count what's waiting", async (req, res) => {
+  if (req.sharedWith) return res.json({ offers: 0, notes: 0 });
   const me = req.user.id;
   res.json(await db.get(`
     SELECT

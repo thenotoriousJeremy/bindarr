@@ -29,6 +29,8 @@ const STATEMENTS = [
   //   picture       the account's picture, by its id in friend_pictures; NULL is none
   //   closed        its owner turned the feed off, so the app does not offer its tab either
   //   follow_offered  "Follow Jeremy" has been put to them once (friends/follow.js)
+  //   terms_at      when its owner agreed to the terms (TERMS.md); until then nothing of
+  //                 theirs is posted or shown (friends/people.js agreedOn)
   //   wants_version which state of the wishlist `friend_inbox.wants` was worked out for
   `CREATE TABLE IF NOT EXISTS friend_profiles (
     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -51,6 +53,7 @@ const STATEMENTS = [
     picture TEXT,
     closed INTEGER NOT NULL DEFAULT 0,
     follow_offered INTEGER NOT NULL DEFAULT 0,
+    terms_at INTEGER,
     wants_version TEXT,
     created_at INTEGER NOT NULL
   )`,
@@ -273,6 +276,7 @@ const STATEMENTS = [
     friend_address TEXT,
     reason TEXT,
     head TEXT,
+    post INTEGER,
     created_at INTEGER NOT NULL
   )`,
 ];
@@ -305,7 +309,8 @@ async function ensureFriendTables() {
   // Columns from after the tables were first made.
   const FLAG = 'INTEGER NOT NULL DEFAULT 0';
   for (const [table, columns] of [
-    ['friend_profiles', { open_here: FLAG, by_server: FLAG, picture: 'TEXT', closed: FLAG, follow_offered: FLAG }],
+    ['friend_profiles', { open_here: FLAG, by_server: FLAG, picture: 'TEXT', closed: FLAG, follow_offered: FLAG, terms_at: 'INTEGER' }],
+    ['friend_reports', { post: 'INTEGER' }],
     ['friend_links', { fresh: FLAG, picture: 'TEXT', picture_told: 'TEXT' }],
     ['friend_trades', { said_yes: FLAG }],
   ]) {

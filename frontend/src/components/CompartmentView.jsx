@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useDroppable, useDraggable } from '@dnd-kit/core';
-import { Check, Pin, Plus } from 'lucide-react';
+import { Check, Pin, Plus, X } from 'lucide-react';
 import { getPrintingBadgeStyle, getPrintingBadgeLabel, getFoilOverlayClass } from '../utils/cardPrinting';
 import { getCardRarityBorder, getRarityBadgeLabel, getRarityBadgeStyle } from '../utils/cardRarity';
 import { priceText } from '../utils/formatPrice';
@@ -109,8 +109,9 @@ function PrintingBadge({ printing }) {
 }
 
 // Detail banner for the currently focused card. Shared by the box coverflow and
-// the binder grid so both surfaces describe a selection the same way.
-export function FocusedCardInfo({ card, slotNumber, moveSelect = null }) {
+// the binder grid so both surfaces describe a selection the same way. `onClose` is for
+// where the banner lies over the cards.
+export function FocusedCardInfo({ card, slotNumber, moveSelect = null, onClose = null }) {
   const { t } = useT();
   const { show } = useFx();
   if (!card) return null;
@@ -131,7 +132,12 @@ export function FocusedCardInfo({ card, slotNumber, moveSelect = null }) {
               </div>
             )}
           </div>
-          {moveSelect}
+          {(moveSelect || onClose) && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+              {moveSelect}
+              {onClose && <button type="button" className="finder-tool" onClick={onClose} aria-label={t('common.close')} title={t('common.close')}><X size={18} aria-hidden="true" /></button>}
+            </div>
+          )}
         </div>
 
         {!isEmpty && !isDivider && (
@@ -508,7 +514,7 @@ export default function CompartmentView({
           </div>
         )}
         
-        <div className="binder-pocket-grid" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
+        <div className="binder-pocket-grid" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, '--cols': cols, '--rows': Math.ceil(pockets.length / cols) }}>
           {(() => {
             let lastCats = [];
             return pockets.map((card, i) => {

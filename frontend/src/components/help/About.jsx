@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, Bug, ChevronRight, Download, Gift, Keyboard, Languages, RefreshCw, Sparkles } from 'lucide-react';
+import LegalLinks from '../LegalLinks';
 import RiotNotice from '../RiotNotice';
+import { isNative } from '../../apiBase';
 import { isGameEnabled } from '../../utils/games';
 import { LOCALES, useT } from '../../utils/i18n';
 import { REPO_URL, issueUrl } from '../../utils/repo';
@@ -113,10 +115,12 @@ export default function About({ onPage, showToast }) {
       <div className="help-version">
         <div>
           <b>{version ? `Bindarr ${version}` : t('settings.versionUnknown')}</b>
-          <small>{about.says}</small>
+          {!isNative && <small>{about.says}</small>}
           {about.behind && <small className="help-behind">{t('settings.versionSkew', { version: about.behind })}</small>}
         </div>
-        {server?.update_available ? (
+        {/* The phone apps are updated by the store they came from, and a store takes no
+            app that offers its own. */}
+        {isNative ? null : server?.update_available ? (
           <a className="btn btn-primary" href={server.release_url} target="_blank" rel="noopener noreferrer"><Download size={16} aria-hidden="true" /> {t('settings.getVersion', { version: server.latest })}</a>
         ) : (
           // The demo's answers are made up: it would say "the latest" without having looked.
@@ -127,8 +131,9 @@ export default function About({ onPage, showToast }) {
       </div>
       <p className="help-links">
         <button type="button" className="finder-link" onClick={copyDetails} title={t('settings.copyVersionHint')}>{t('help.copyDetails')}</button>
-        <a className="finder-link" href={server?.releases_url || `${REPO_URL}/releases`} target="_blank" rel="noopener noreferrer">{t('settings.changelog')}</a>
+        <a className="finder-link" href={isNative ? `${REPO_URL}/blob/main/CHANGELOG.md` : server?.releases_url || `${REPO_URL}/releases`} target="_blank" rel="noopener noreferrer">{t('settings.changelog')}</a>
         <a className="finder-link" href={REPO_URL} target="_blank" rel="noopener noreferrer">{t('settings.source')}</a>
+        <LegalLinks contact />
       </p>
       {/* Riot requires this notice wherever Riftbound content is enabled. */}
       {isGameEnabled('riftbound') && <RiotNotice style={{ margin: 0, fontSize: '0.75rem' }} />}

@@ -141,6 +141,13 @@ button, input, select, textarea {
     max(1rem, max(env(safe-area-inset-left, 0px), var(--sal, 0px)));
 }
 
+/* A dialog that sets no height of its own scrolls once it is taller than the screen, so
+   its buttons can be reached. */
+:where(.modal-overlay > .modal-dialog) {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
 /* A dialog over the live camera (the scanner's): darker and blurred, so the moving
    feed does not compete with it. */
 .modal-overlay--camera {
@@ -778,6 +785,9 @@ textarea.input-control {
 .login-demo { margin: 1rem 0 0; text-align: center; }
 .login-demo button { padding: 0.5rem 0.75rem; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 0.8rem; text-decoration: underline; cursor: pointer; }
 .login-demo button:hover { color: var(--text-strong); }
+.login-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1rem; margin: 1rem 0 0; font-size: 0.8rem; }
+.login-legal a { padding: 0.4rem 0; color: var(--text-secondary); }
+.login-legal a:hover { color: var(--text-strong); }
 
 /* What is waiting to be sent. */
 .waiting-sheet { display: flex; flex-direction: column; gap: 0.9rem; width: min(30rem, 100%); padding: 1.25rem; }
@@ -1803,6 +1813,68 @@ textarea.input-control {
   .app-header--main .finder {
     order: 1;
     flex: 1 0 100%;
+  }
+}
+
+/* A flip phone's outer screen, or a small phone on its side: the header is one row, so
+   the page gets the height. menu.css takes the names off the tab bar. */
+@media (max-width: 768px) and (max-height: 430px) {
+  .app-header--main {
+    flex-wrap: nowrap;
+  }
+  .app-header--main .logo-section {
+    flex: 0 1 auto;
+    max-width: 40%;
+  }
+  .app-header--main :is(.logo-icon, .finder:not(.is-open) .finder-glass) {
+    display: none;
+  }
+  .app-header--main .finder {
+    order: 0;
+    flex: 1 1 0;
+  }
+
+  /* It scrolls away with the page. What keeps to the top then keeps to the screen's. */
+  .app-header--main:not(.finder-open) {
+    position: relative;
+  }
+  :root {
+    --header-h: 0px !important;
+  }
+  /* The page does not show behind the status bar. */
+  .app-container:has(> .app-header--main)::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 899;
+    height: max(env(safe-area-inset-top, 0px), var(--sat, 0px));
+    background: var(--head-bg);
+  }
+  .app-header--main {
+    margin-bottom: 0.25rem !important;
+  }
+  main {
+    margin-top: 0 !important;
+  }
+  .offline-bar {
+    margin-block: 0.25rem;
+  }
+
+  /* Three across, so that a whole card is seen. */
+  .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+    gap: 0.5rem;
+  }
+}
+
+/* A foldable open on its side (useWideShortTouch): less above the cards, and more of them. */
+@media (min-width: 769px) and (max-height: 760px) and (orientation: landscape) and (pointer: coarse) {
+  .offline-bar {
+    margin-block: 0 0.5rem;
+  }
+  .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+    gap: 0.75rem;
   }
 }
 

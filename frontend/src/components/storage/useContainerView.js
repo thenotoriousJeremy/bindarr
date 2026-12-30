@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { turnedTo } from '../../utils/cardOptions';
 
 // Which part of the open container is on screen: layout or all cards, the binder
 // page, the box row, and on narrow screens which of the two panes.
@@ -62,11 +63,7 @@ export default function useContainerView({ compartments, isBinderType }) {
     const diffX = touchStartRef.current.x - endX;
     const diffY = touchStartRef.current.y - endY;
     if (Math.abs(diffX) > 35 && Math.abs(diffX) > Math.abs(diffY)) {
-      if (diffX > 0) {
-        setActivePageIndex(prev => Math.min(compartments.length - 1, prev + 1));
-      } else {
-        setActivePageIndex(prev => Math.max(0, prev - 1));
-      }
+      setActivePageIndex(prev => turnedTo(prev, diffX > 0 ? 1 : -1, compartments.length, isMobile || onePage));
     }
   };
 

@@ -56,13 +56,14 @@ SHARE WITH FRIENDS
 • On an iPhone or iPad without a server, Friends is off until you turn it on.
 
 GAMES
-Pokémon, Magic: The Gathering, Disney Lorcana, Riftbound, Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited, the Gundam Card Game and Marvel Champions.
+Pokémon, Magic: The Gathering, Disney Lorcana, Riftbound, Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited, the Gundam Card Game, Marvel Champions and Cyberpunk TCG.
 
 YOUR DATA STAYS YOURS
 Your collection is stored on your device or on your own server. The developer runs no accounts and receives none of your data. Bindarr is open source.
 
 GOOD TO KNOW
 • Scanning needs a one-time download for each game, and iOS or iPadOS 16.4 or later when used without a server.
+• Marvel Champions has no prices and no scanning.
 • Card details, pictures and prices come from outside card databases, so looking them up needs an internet connection.
 • Without a server, two people can only exchange posts through a friend they share who has one. Share links and price alerts also need a server.
 
@@ -83,8 +84,8 @@ tcg,ccg,collection,binder,scanner,deck builder,price,value,collector,card game,w
 | Field | Value |
 |---|---|
 | Support | https://github.com/thenotoriousJeremy/bindarr/issues |
-| Marketing (optional) | https://github.com/thenotoriousJeremy/bindarr |
-| Privacy policy | https://github.com/thenotoriousJeremy/bindarr/blob/main/PRIVACY.md |
+| Marketing (optional) | https://bindarr.dev |
+| Privacy policy | https://bindarr.dev/privacy/ |
 
 ## Screenshots
 
@@ -99,3 +100,47 @@ In [app-store/](app-store/), numbered in the order they go in. JPEG, no transpar
 They show the app's own demo, run in a browser at the size of each device. The
 prices are the ones in the demo's sample cards; the price history is made up. The
 strip that says "demo" is hidden.
+
+The iPhone medium and iPad 13-inch sets are required, the large one is optional.
+
+### Header and search results
+
+In `docs/store/app-store/creative`. Both are optional. The cards in them are our own drawings, with no publisher's art.
+
+| File | Size | Where |
+|---|---|---|
+| `product-page-header.png` | 3840 × 1646 | Header |
+| `search-results.jpg` | 3840 × 2560 | Search Results |
+
+## The other questions
+
+The first version has no "What's New" field. These answers describe the app as of
+2.2.1. Check them again when Friends, prices or outside services change.
+
+| Question | Answer | Why |
+|---|---|---|
+| Category | Primary: Utilities. Secondary: Entertainment | A collection tracker, not a game |
+| Price | Free, no in-app purchases | |
+| Availability | Every country except France and China mainland | The export answers say the app isn't distributed in France. China mainland asks for a security assessment and an AI content filing |
+| Mac and Apple Vision Pro | Off | Never tried there |
+| Encryption | Standard algorithms, in addition to Apple's. Not in France | Friends' posts are encrypted with tweetnacl. "None" would be untrue |
+| Content rights | Uses third-party content: yes | Card names, pictures and prices. Apple also asks you to confirm you have the rights to it |
+| App privacy | Data Not Collected | Apple counts data the developer or a partner can access. Bindarr's developer gets none, and there are no analytics or ads |
+| EU trader status | Trader, declared by the developer | Without a declaration, Apple leaves the app out of the EU |
+| Sign-in required | Off | The demo needs no account |
+
+### Age rating
+
+| Question | Answer | Why |
+|---|---|---|
+| Parental controls, age assurance | No | |
+| Unrestricted web access | No | Links open in the browser |
+| User-generated content | Yes | Friends see names, pictures, binders and notes |
+| Social media | Yes | The feed. It only reaches friends, but Apple's definition makes no exception for that. This answer gives a rating of 13+ |
+| Messaging and chat | Yes | Trade offers carry a note and an answer. There is no chat |
+| Advertising | No | |
+| Gambling, simulated gambling, contests, loot boxes | None | Sealed products are ones the user bought and opened. The app sells and draws nothing |
+| Shared location, dating, health topics | No | |
+| Violence, sexual content, horror, drugs, profanity, medical | None, but fantasy violence and weapons: infrequent | Card pictures show fantasy fights, swords and blasters |
+
+Apple works out 13+ from these, 15+ in Korea and 16+ in Brazil.

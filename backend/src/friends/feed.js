@@ -204,17 +204,41 @@ async function report(userId, id, reason) {
     const post = await inInbox(userId, id);
     if (!post) throw gone();
     await db.run(
-      `INSERT INTO friend_reports (user_id, friend_name, friend_key, friend_address, reason, head, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [userId, post.name, post.public_key, post.address, reason || null, post.head, Date.now()]
+      `INSERT INTO friend_reports (user_id, friend_name, friend_key, friend_address, reason, head, post, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [userId, post.name, post.public_key, post.address, reason || null, post.head, id, Date.now()]
     );
     await hide(userId, id);
   });
 }
 
+// A friend, or somebody who asks to be one: for a name or a picture, which no post has.
+async function reportPerson(userId, linkId, reason) {
+  const link = await db.get(`SELECT name, public_key, address FROM friend_links WHERE id = ? AND user_id = ? AND status NOT IN ('leaving', 'following')`, [linkId, userId]);
+  if (!link) throw new Refused("Couldn't find that friend", 404);
+  // One of each person from each reader, the last: the list shows only so many.
+  await db.withTransaction(async () => {
+    await db.run(`DELETE FROM friend_reports WHERE user_id = ? AND friend_key = ? AND head IS NULL`, [userId, link.public_key]);
+    await db.run(
+      `INSERT INTO friend_reports (user_id, friend_name, friend_key, friend_address, reason, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+      [userId, link.name, link.public_key, link.address, reason || null, Date.now()]
+    );
+  });
+}
+
+// `friend_username`: the account here it is about, since the name on the feed can be anything.
+// `can_delete`: the post is still there, and its author has an account here.
 const reports = async () => (await db.all(
-  `SELECT r.id, r.friend_name, r.friend_key, r.friend_address, r.reason, r.head, r.created_at, u.username
-     FROM friend_reports r JOIN users u ON u.id = r.user_id ORDER BY r.id DESC LIMIT 200`
-)).map(({ head, ...row }) => ({ ...row, post: parsed(head, null) }));
+  `SELECT r.id, r.friend_name, r.friend_key, r.friend_address, r.reason, r.head, r.created_at, u.username, a.username AS friend_username,
+          EXISTS (SELECT 1 FROM friend_posts p WHERE p.id = r.post AND p.link_id IS NULL AND p.state <> 'gone') AS can_delete
+     FROM friend_reports r JOIN users u ON u.id = r.user_id
+     LEFT JOIN friend_profiles f ON f.public_key = r.friend_key LEFT JOIN users a ON a.id = f.user_id ORDER BY r.id DESC LIMIT 200`
+)).map(({ head, can_delete: canDelete, ...row }) => ({ ...row, post: parsed(head, null), can_delete: !!canDelete }));
+
+// Whose post a report is about, for the admin who deletes it (composer.remove): one of an
+// account here only. Ids are never used twice.
+const reportedPost = (id) => db.get(
+  `SELECT p.id, p.user_id FROM friend_reports r JOIN friend_posts p ON p.id = r.post WHERE r.id = ? AND p.link_id IS NULL AND p.state <> 'gone'`, [id]
+);
 
 const dropReport = async (id) => (await db.run(`DELETE FROM friend_reports WHERE id = ?`, [id])).changes > 0;
 
@@ -262,4 +286,4 @@ async function purge(now = Date.now()) {
   });
 }
 
-module.exports = { page, open, react, hide, clear, report, reports, dropReport, markSeen, summary, purge };
+module.exports = { page, open, react, hide, clear, report, reportPerson, reports, reportedPost, dropReport, markSeen, summary, purge };

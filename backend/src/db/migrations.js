@@ -671,6 +671,11 @@ async function addProviderSettings(addColumns) {
     // of $ and € that the dashboard summed as one number. See
     // scryfallApi.normalizeCard for how the choice is applied.
     mtg_price_source: `TEXT NOT NULL DEFAULT 'tcgplayer'`,
+    // The same choice for Pokémon (whattrackApi.js), its sweep's clock, and when each
+    // set was last asked for (JSON).
+    pokemon_price_source: `TEXT NOT NULL DEFAULT 'tcgplayer'`,
+    whattrack_prices_swept_at: 'DATETIME',
+    whattrack_asked: 'TEXT',
   });
 }
 
@@ -956,7 +961,7 @@ async function addCollectionColumns(addColumns) {
     // `grade` is REAL, not INTEGER: PSA uses whole numbers plus 10, but BGS and CGC
     // issue half grades (9.5, 8.5), and the 'Graded Slab Box' container type has been
     // in db.js since v1.0 with nothing to put in it.
-    grader: `TEXT CHECK(grader IN ('Raw','PSA','BGS','CGC','SGC','TAG')) DEFAULT 'Raw'`,
+    grader: `TEXT CHECK(grader IN ('Raw','PSA','BGS','CGC','SGC','TAG','AGS')) DEFAULT 'Raw'`,
     grade: 'REAL',
     cert_number: 'TEXT',
     // What this copy is actually worth, when the card_cache price is wrong for it.
@@ -1228,6 +1233,10 @@ async function addCollectionManagement(addColumns) {
   await addColumns('tags', { color: `TEXT DEFAULT '#3B82F6'`, created_at: 'DATETIME', shared: 'INTEGER NOT NULL DEFAULT 0' });
   await create('collection_events', 'idx_collection_events_entry', 'idx_collection_events_batch');
   await create('saved_views');
+  await create(
+    'collection_members', 'idx_collection_members_member', 'session_collections',
+    'collection_event_actors', 'idx_collection_event_actors_actor'
+  );
   // Cards planned into binder pockets.
   await create('planned_pockets', 'idx_planned_pockets_user');
   // The price a sale fetched: per copy sold, and for the deal as a whole.
@@ -1244,6 +1253,7 @@ async function addCollectionManagement(addColumns) {
   // CHECK constraints a release widened: a database made before keeps its old one
   // until the table is rebuilt (rebuildTable). After every addColumns call on each.
   await widenCheck('collection', 'printing', require('../../../shared/copyAttributes.mjs').PRINTINGS);
+  await widenCheck('collection', 'grader', ['AGS']);
   await widenCheck('external_transactions', 'transaction_type', ['gift', 'trade', 'sale']);
 }
 

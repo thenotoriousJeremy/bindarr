@@ -5,6 +5,7 @@ const { trashThing } = require('../utils/thingTrash');
 const tcgcsv = require('../tcgcsvApi');
 const { productCardCount, unitCardProgress, recipeMemo } = require('../utils/sealedContents');
 const { allocateSealedUnitCost, unitCost, unitTotal } = require('../utils/sealedCostAllocation');
+const { recordEvents, diff, newBatchId } = require('../utils/collectionHistory');
 const {
   VISIBLE_UNIT_WHERE,
   OWNED_UNIT_WHERE,
@@ -24,6 +25,7 @@ const router = express.Router();
 // Every game in the registry. This was a hard-coded three, so Riftbound sealed
 // product could be neither recorded nor given a recipe.
 const GAMES = require('../utils/games').VALUES;
+const { hideDealings } = require('../members/privacy');
 
 // Integer 1..MAX_QUANTITY, or the fallback when the field was not sent. Units, extra
 // units and recipe components are written one row each inside a write transaction on
@@ -49,6 +51,12 @@ function parseAmount(value, field, { integer = false } = {}) {
     throw new Refusal(400, `${field} must be ${integer ? 'a whole number' : 'a number'} of 0 or more`);
   }
   return n;
+}
+
+// Not for somebody helping with the collection (members/access.js has the routes that
+// are refused whole).
+function ownerOnly(req) {
+  if (req.sharedWith) throw new Refusal(403, "Only the collection's owner can do this", 'owner_only');
 }
 
 function parseGame(value, fallback = 'pokemon') {
@@ -314,6 +322,7 @@ router.get('/sealed/purchases', route("Couldn't load the sealed products", async
   for (const purchase of purchases) sanitizeSharedPurchase(purchase, req.user.id);
   // Where a purchase that came by trade, gift or outside deal came from.
   await attachSealedProvenance(purchases, req.user.id, purchase => purchase.id, purchase => purchase.is_owner);
+  hideDealings(req, purchases);
 
   const purchaseIds = purchases.map(purchase => purchase.id);
   const expansionRows = purchaseIds.length
@@ -478,6 +487,7 @@ router.post('/sealed/purchases', route("Couldn't add the sealed product", async 
   if (![true, false, 0, 1].includes(available_to_all)) {
     return res.status(400).json({ error: 'available_to_all must be a boolean' });
   }
+  if (available_to_all) ownerOnly(req);
   if (product_id) {
     const catalogRow = await db.get(
       `SELECT name, group_name, sealed_type, image_url FROM tcgplayer_catalog WHERE product_id = ?`,
@@ -590,10 +600,15 @@ router.put('/sealed/purchases/:id', route("Couldn't save the sealed product", as
       sets.push('unit_price = ?');
       params.push(price);
       // A new price is what its units cost now, whatever total was shared out before.
-      if (price !== purchase.unit_price) await db.run(`UPDATE sealed_units SET split_total = NULL WHERE purchase_id = ?`, [purchase.id]);
+      // Nothing brings those totals back, so with one typed the price is its owner's to change.
+      if (price !== purchase.unit_price) {
+        if (await db.get(`SELECT 1 FROM sealed_units WHERE purchase_id = ? AND split_total IS NOT NULL`, [purchase.id])) ownerOnly(req);
+        await db.run(`UPDATE sealed_units SET split_total = NULL WHERE purchase_id = ?`, [purchase.id]);
+      }
     }
     if (notes !== undefined) { sets.push('notes = ?'); params.push(notes); }
     if (available_to_all !== undefined) {
+      if (!!available_to_all !== !!purchase.available_to_all) ownerOnly(req);
       sets.push('available_to_all = ?');
       params.push(available_to_all ? 1 : 0);
     }
@@ -611,6 +626,7 @@ router.put('/sealed/purchases/:id', route("Couldn't save the sealed product", as
           await db.run(`INSERT INTO sealed_units (purchase_id) VALUES (?)`, [purchase.id]);
         }
       } else if (delta < 0) {
+        ownerOnly(req); // those units are gone, with nothing in the trash
         const removable = await db.all(
           `SELECT id FROM sealed_units
              WHERE purchase_id = ? AND opened_at IS NULL
@@ -704,12 +720,21 @@ router.put('/sealed/purchases/:id/source-unit', route("Couldn't link the sealed 
     }
 
     const affectedUnits = new Set([purchase.source_unit_id, newSourceUnitId].filter(Boolean));
+    const pricesPaid = () => db.all(
+      `SELECT id, card_id, purchase_price, box_share FROM collection WHERE user_id = ? AND sealed_unit_id IN (SELECT value FROM json_each(?))`,
+      [req.user.id, JSON.stringify([...affectedUnits])]
+    );
+    const before = new Map((await pricesPaid()).map(copy => [copy.id, copy]));
     for (const unitId of affectedUnits) {
       const source = await getOwnedUnit(req.user.id, unitId);
       if (source && unitTotal(source) != null) {
         await allocateSealedUnitCost(source.id, req.user.id, unitTotal(source));
       }
     }
+    const repriced = (await pricesPaid())
+      .map(copy => ({ entry_id: copy.id, card_id: copy.card_id, event: 'edited', changes: diff(before.get(copy.id), copy, ['purchase_price', 'box_share']) }))
+      .filter(event => Object.keys(event.changes).length);
+    await recordEvents(req.user.id, repriced, { batchId: newBatchId() });
   });
   const updated = await db.get(
     `SELECT unit_price FROM sealed_purchases WHERE id = ? AND user_id = ?`,
@@ -779,6 +804,8 @@ router.put('/sealed/units/:id/open', route("Couldn't save the sealed product", a
     let unit = await getVisibleUnit(req.user.id, req.params.id);
     if (!unit) throw new Refusal(404, "Couldn't find that sealed product");
     assertCanToggleUnit(unit, req.user.id, opened);
+    // Another user's, which opening would make the collection owner's.
+    if (Number(unit.purchase_owner_id) !== Number(req.user.id) && Number(unit.claimed_by_user_id) !== Number(req.user.id)) ownerOnly(req);
     if (unit.claimed_by_user_id == null
       && (opened || (Number(unit.purchase_owner_id) === Number(req.user.id) && unit.opened_at != null))) {
       const claim = await db.run(
@@ -809,6 +836,7 @@ router.put('/sealed/purchases/:id/open-all', route("Couldn't open them all", asy
   if (!purchase || (Number(purchase.user_id) !== Number(req.user.id) && !purchase.available_to_all)) {
     return res.status(404).json({ error: "Couldn't find that sealed product" });
   }
+  if (Number(purchase.user_id) !== Number(req.user.id)) ownerOnly(req);
 
   const candidateUnits = await db.all(
     `SELECT * FROM sealed_units
@@ -907,6 +935,7 @@ router.get('/sealed/units', route("Couldn't load the sealed products", async (re
   // Where the unit's purchase came from, when it came by trade, gift or outside deal.
   await attachSealedProvenance(units, req.user.id, unit => unit.purchase_id,
     unit => Number(unit.purchase_owner_id) === Number(req.user.id));
+  hideDealings(req, units);
   // One memo per request: every unit of a product asks the same recipe questions.
   const memo = recipeMemo();
   for (const unit of units) {

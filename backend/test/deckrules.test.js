@@ -303,6 +303,30 @@ async function testRuleTable() {
         inDeck(dm('yugioh-3', 'Pot of Greed'), 36)] });
       assert.deepStrictEqual(w.filter(x => x.code === 'copy_limit').map(x => [x.count, x.limit]), [[4, 3], [36, 3]]);
     }],
+    // --- Cyberpunk TCG: 3 Legends ride outside a 40-50 main deck (rules 7.3) ---
+    ['Cyberpunk TCG: Legends ride outside the size, and name plus subtitle is one card (7.3.3)', () => {
+      const legend = (name) => ({ id: `cyberpunk-${name}`, name, number: '071', supertype: 'Legend', subtypes: [], game: 'cyberpunk' });
+      const unit = (name, extra = {}) => ({ id: `cyberpunk-${name}`, name, number: '042', supertype: 'Unit', subtypes: [], game: 'cyberpunk', ...extra });
+      const deck = (cards) => R.deckWarnings({ game: 'cyberpunk', format: 'Standard', cards });
+      // `n` different named cards, one copy each.
+      const filler = (n) => Array.from({ length: n }, (_, i) => inDeck(unit(`Card ${i + 1}`)));
+      // 3 Legends + 40 singles: legal, and the Legends do not count toward the size.
+      assert.deepStrictEqual(deck([legend('Goro'), legend('Saburo'), legend('Yorinobu'), ...filler(40)]), []);
+      // One less main-deck card, and 3 Legends + 51.
+      assert.deepStrictEqual(deck([legend('Goro'), legend('Saburo'), legend('Yorinobu'), ...filler(39)]), [{ code: 'size_min', min: 40, actual: 39 }]);
+      assert.deepStrictEqual(deck([legend('Goro'), legend('Saburo'), legend('Yorinobu'), ...filler(51)]), [{ code: 'size_max', max: 50, actual: 51 }]);
+      // A fourth copy of a named card is one too many.
+      assert.deepStrictEqual(deck([inDeck(unit('Blizzard Bear'), 4), ...filler(36)]), [{ code: 'copy_limit', name: 'Blizzard Bear', count: 4, limit: 3 }]);
+      // 7.3.3 counts a card with an identical name and subtitle together, "even if
+      // they have different card numbers": the Epic printing shares its base
+      // card's limit, and four of the pair together is one too many.
+      assert.deepStrictEqual(deck([inDeck(unit('Alt Cunningham'), 3), inDeck(unit('Alt Cunningham (Epic Rare)'), 2), ...filler(35)]),
+        [{ code: 'copy_limit', name: 'Alt Cunningham', count: 5, limit: 3 }]);
+      assert.deepStrictEqual([R.defaultFormat('cyberpunk'), R.defaultTargetSize('cyberpunk', 'Standard')], ['Standard', 53]);
+      // The Epic and the base are still the same card for "any printing".
+      assert.strictEqual(R.sameCard({ card_id: 'cyberpunk-1', name: 'Alt Cunningham' },
+        { card_id: 'cyberpunk-2', name: 'Alt Cunningham (Secret Rare)' }, 'cyberpunk', true), true);
+    }],
     ['Pokémon is always exact, whatever the deck says', () => {
       assert.strictEqual(R.sameCard({ card_id: 'p1', name: 'Pikachu' }, { card_id: 'p2', name: 'Pikachu' }, 'pokemon', true), false);
       assert.deepStrictEqual([R.supportsAnyPrinting('pokemon'), R.defaultAnyPrinting('pokemon')], [false, false]);

@@ -123,7 +123,7 @@ const LANGUAGE_CODES = {
   en: ['English'], ja: ['Japanese'], de: ['German'], fr: ['French'], es: ['Spanish'], it: ['Italian'], pt: ['Portuguese'], ko: ['Korean'], ru: ['Russian'],
   zh: CHINESE, zht: [CHINESE[0]], 'zh tw': [CHINESE[0]], zhs: [CHINESE[1]], 'zh cn': [CHINESE[1]],
 };
-const GRADERS = { psa: 'PSA', bgs: 'BGS', cgc: 'CGC', sgc: 'SGC', tag: 'TAG', ace: 'ACE' };
+const GRADERS = { psa: 'PSA', bgs: 'BGS', cgc: 'CGC', sgc: 'SGC', tag: 'TAG', ags: 'AGS', ace: 'ACE' };
 // Words that only join the others up: "holo cards in the kanto binder".
 const FILLER = new Set(['a', 'an', 'the', 'of', 'in', 'on', 'is', 'for', 'from', 'with', 'and', 'card', 'cards', 'set', 'number', 'no', 'nr', 'type', 'condition', 'finish', 'price', 'tag', 'tagged', 'edition']);
 

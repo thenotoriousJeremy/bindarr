@@ -117,6 +117,8 @@ async function testMovingToAnotherServer() {
 
   // Turned on, it is.
   await gamma.profile.turnOn(moved.id, ann.name);
+
+  await gamma.profile.agree(moved.id);
   await post(moved, 'From the new one');
   for (const friend of [ben, dan]) {
     await call(gamma, moved.id, friend.name);
@@ -181,6 +183,8 @@ async function testTradesAndSharedContainersMove() {
   ]);
   assert.strictEqual((await profileOf(moved)).opens, '["trade","wishlist"]');
   await gamma.profile.turnOn(moved.id, ann.name);
+
+  await gamma.profile.agree(moved.id);
   const [shown] = (await gamma.feed.page(moved.id)).posts;
   assert.deepStrictEqual([shown.kind, shown.box.name, shown.box.id, shown.note], ['shared', 'Pages', undefined, 'Look at this'], 'its old number leads nowhere');
 
@@ -205,6 +209,8 @@ async function testBackOnTheSameServer() {
   const again = { it: alpha, id: await user(alpha, 'ann-again'), name: ann.name };
   assert.strictEqual((await restore(again, file)).friends, 1);
   await alpha.profile.turnOn(again.id, ann.name);
+
+  await alpha.profile.agree(again.id);
   assert.deepStrictEqual(await feed(dan), [`${ann.name} added 1: Shock`, 'me added 1: Elf']);
   assert.deepStrictEqual(await feed(again), [`${dan.name} added 1: Elf`, 'me added 1: Shock']);
   assert.ok((await alpha.people.listFor(dan.id)).every(friend => friend.here));

@@ -13,3 +13,9 @@ export function useMediaQuery(query) {
 
 // The width below which index.css lays the app out for a phone.
 export const usePhone = () => useMediaQuery('(max-width: 768px)');
+// The same layout on a screen with room for more tabs: a foldable open and upright.
+export const useWidePhone = () => useMediaQuery('(min-width: 600px) and (max-width: 768px)');
+
+// A touch screen that is wide but short, such as a foldable opened on its side: room for
+// two binder pages, and none to spare above them.
+export const useWideShortTouch = () => useMediaQuery('(min-width: 769px) and (min-height: 560px) and (max-height: 760px) and (orientation: landscape) and (pointer: coarse)');

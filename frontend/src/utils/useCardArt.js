@@ -6,6 +6,7 @@ import { useT } from './i18n';
 import { isDeviceMode } from '../apiBase';
 import { sendJson } from './request';
 import { saveFile } from './saveFile';
+import { collectionOf } from './sharedCollection';
 
 // What the card panel's picture menu offers for supplying art the upstream APIs do
 // not have, and for passing that art back so everyone else gets it too: entries for
@@ -43,7 +44,8 @@ export function useCardArt(card, { showToast, onChanged, mayEdit = false }) {
   if (!cardId || isDeviceMode()) return { items: [] };
 
   const hasCustom = index.has(cardId);
-  const canEdit = isAdmin() || mayEdit;
+  // Somebody helping with the collection adds a picture, and replaces none.
+  const canEdit = isAdmin() || (mayEdit && !(collectionOf() && hasCustom));
   // A custom card is on this server only: its picture is no use upstream.
   const customCard = String(cardId).startsWith('custom-');
   // Contributing only downloads the public art and opens an issue, so members

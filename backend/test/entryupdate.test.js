@@ -130,7 +130,7 @@ async function requestIsChecked() {
   await refused(entry, { game: 'chess', purchase_price: -1 }, 400, { error: 'Invalid game' });
   await refused(entry, { purchase_price: -1, added_at: 'x' }, 400, { error: 'Enter a price of 0 or more' });
   await refused(entry, { added_at: 'x', grader: 'ACME' }, 400, { error: 'added_at must be a date and time that is not in the future', code: 'invalid_added_at' });
-  await refused(entry, { grader: 'ACME', market_value: -1 }, 400, { error: 'Invalid grader. One of: Raw, PSA, BGS, CGC, SGC, TAG' });
+  await refused(entry, { grader: 'ACME', market_value: -1 }, 400, { error: 'Invalid grader. One of: Raw, PSA, BGS, CGC, SGC, TAG, AGS' });
   for (const grade of [0, 11, 'ten']) await refused(entry, { grader: 'PSA', grade }, 400, { error: 'Enter a grade from 1 to 10' });
   for (const value of [-1, 'lots']) {
     await refused(entry, { market_value: value, sealed_unit_id: 'x' }, 400, { error: 'Enter a value of 0 or more', code: 'invalid_market_value' });
@@ -190,6 +190,7 @@ async function gradingAndValue() {
   await newEvents();
   await refused(other, { grader: 'PSA', grade: 9, cert_number: '123', notes: 'x' }, 409,
     { error: 'PSA cert 123 is already in your collection', code: 'cert_in_use', params: { grader: 'PSA', cert: '123' } });
+  await ok(other, { grader: 'AGS', grade: 1.5, cert_number: '00142853' }, { history_batch: true });
   await ok(other, { grader: 'BGS', cert_number: '123' }, { history_batch: true });
   await ok(entry, { grader: 'Raw', grade: 10, cert_number: '999' }, { history_batch: true });
   assert.deepStrictEqual(await pick(entry, ['grader', 'grade', 'cert_number']), { grader: 'Raw', grade: null, cert_number: null });

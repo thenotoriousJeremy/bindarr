@@ -20,9 +20,10 @@ import { useApi } from '../../utils/useApi';
 import { useCurrentGame } from '../../utils/currentGame';
 import { useShownTrigger } from '../../utils/useShownTrigger';
 import { useT } from '../../utils/i18n';
+import { collectionOf } from '../../utils/sharedCollection';
 
 // One purchase: its units, what it is worth, what came out of the opened ones.
-export default function ProductPage({ active, statsTrigger, id, purchase, loading, opening, onChanged, onEdit, showToast, onProposeTrade, onSell, nav }) {
+export default function ProductPage({ active, statsTrigger, id, purchase, loading, opening, onChanged, onEdit, showToast, onProposeTrade, onSell, onProposeCard, onViewTrade, nav }) {
   const { t, locale } = useT();
   const shown = useShownTrigger(statsTrigger, active);
   const [version, setVersion] = useState(0);
@@ -36,8 +37,8 @@ export default function ProductPage({ active, statsTrigger, id, purchase, loadin
   const [busy, setBusy] = useState(false);
   const game = useCurrentGame();
   // Its buyer has the list of what is in one to change; anybody else reads it.
-  const recipe = useApi(purchase && !purchase.is_owner && purchase.template_id ? `/api/sealed/templates/${purchase.template_id}` : null, null, { deps: [shown] });
-  const parts = purchase?.is_owner ? [] : seenParts(purchase) || recipe.data?.template?.components || [];
+  const recipe = useApi(purchase && (!purchase.is_owner || collectionOf()) && purchase.template_id ? `/api/sealed/templates/${purchase.template_id}` : null, null, { deps: [shown] });
+  const parts = purchase?.is_owner && !collectionOf() ? [] : seenParts(purchase) || recipe.data?.template?.components || [];
   useAdoptGame(active, purchase?.game || null);
 
   const changed = () => { setVersion(v => v + 1); onChanged(); };
@@ -164,7 +165,7 @@ export default function ProductPage({ active, statsTrigger, id, purchase, loadin
         <div>
           {opened && (
             <Pulled key={opened.id} unit={opened} several={list.filter(u => u.opened_at).length > 1} cards={pulled.data ? cards : null} cost={pulled.data?.cost}
-              onScan={() => opening.scan(purchase, opened)} onLink={() => setLinking(opened)} onChanged={changed} showToast={showToast} nav={nav} />
+              onScan={() => opening.scan(purchase, opened)} onLink={() => setLinking(opened)} onChanged={changed} showToast={showToast} onProposeCard={onProposeCard} onViewTrade={onViewTrade} nav={nav} />
           )}
           {purchasePanel}
         </div>

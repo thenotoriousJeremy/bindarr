@@ -1,6 +1,7 @@
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const db = require('../db');
 const { hashSessionToken } = require('../utils/authHelpers');
+const { enter } = require('../members/session');
 
 // The marker on a 401 that means "this request carries no usable session". The
 // SPA signs out on this and nothing else (frontend/src/utils/sessionExpiry.js), so
@@ -86,6 +87,11 @@ async function authenticateToken(req, res, next) {
     // ending the others (a password change). Beside req.user, not in it, because
     // req.user is what GET /me serializes. Null for an API key, which has none.
     req.sessionTokenHash = viaApiKey ? null : tokenHash;
+    // Who logged in. In somebody else's collection req.user becomes its owner, and what
+    // is not for them is refused here (members/session.js).
+    req.actor = req.user;
+    const refused = viaApiKey ? null : await enter(req);
+    if (refused) return res.status(refused.status).json(refused.body);
     next();
   } catch (error) {
     console.error(error);
@@ -134,7 +140,8 @@ function trustProxySetting(raw) {
 // spend everyone else's budget. A request without an account (none of the routes
 // these are mounted on take one) falls back to its address.
 function perUserKey(req) {
-  if (req.user && req.user.id != null) return `user:${req.user.id}`;
+  const person = req.actor || req.user;
+  if (person && person.id != null) return `user:${person.id}`;
   return ipKeyGenerator(req.ip || '');
 }
 
@@ -265,6 +272,17 @@ const friendExchangeLimiter = rateLimit({
   message: { error: 'Too many requests. Wait a minute and try again.' }
 });
 
+// Letting somebody into a collection says whether there is a user of that name. One with
+// an @ is on no list, so this is slow enough that nobody finds those by trying.
+const memberLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  keyGenerator: perUserKey,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many tries. Wait 15 minutes and try again.', code: 'rate_limited' }
+});
+
 // The things in Friends that make this server call an address a member gave it: using
 // a friend code, trying a friend again, checking this server's own. Unthrottled, that
 // is a way to have the server knock on doors for you.
@@ -279,5 +297,5 @@ const friendCallLimiter = rateLimit({
 
 module.exports = {
   authenticateToken, requireAdmin, authLimiter, loginLimiter, passwordLimiter, searchLimiter, scanLimiter, importLimiter,
-  importPreviewLimiter, artUploadLimiter, shareLimiter, friendExchangeLimiter, friendCallLimiter, trustProxySetting
+  importPreviewLimiter, artUploadLimiter, shareLimiter, friendExchangeLimiter, friendCallLimiter, memberLimiter, trustProxySetting
 };

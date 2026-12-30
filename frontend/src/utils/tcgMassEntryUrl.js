@@ -34,6 +34,9 @@ const PRODUCT_LINES = {
   // The same endpoint on 2026-12-24 (ids 2, 68, 63, 62, 79, 86).
   yugioh: 'YuGiOh', onepiece: 'One Piece Card Game', digimon: 'Digimon Card Game',
   fab: 'Flesh & Blood TCG', swu: 'Star Wars Unlimited', gundam: 'Gundam Card Game',
+  // TCGplayer's own product slug for it is "cyberpunk-tcg" (checked 2026-12-29
+  // on its product URLs), the same wording TCGCSV gives the category.
+  cyberpunk: 'Cyberpunk TCG',
 };
 
 // Null for a game with no verified product line. It used to fall back to Magic,

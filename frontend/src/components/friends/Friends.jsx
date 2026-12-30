@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react';
-import { ArrowLeftRight, Newspaper, SlidersHorizontal, UserMinus, UserPlus, Users } from 'lucide-react';
+import { UserMinus, UserPlus } from 'lucide-react';
 import { navigate, setTabParam, useTabParam } from '../../utils/router';
 import { useApi } from '../../utils/useApi';
 import { sendJson } from '../../utils/request';
@@ -10,6 +10,7 @@ import { useStableCallback } from '../../utils/useStableCallback';
 import { friendsStatus } from '../../utils/friendsStatus';
 import { useFriendsStatus } from '../../utils/useFriendsStatus';
 import { takeCode } from '../../utils/friendsView';
+import LegalLinks from '../LegalLinks';
 import AddFriendDialog from './AddFriendDialog';
 import Feed from './Feed';
 import FriendList from './FriendList';
@@ -31,7 +32,7 @@ import './friends.css';
 // One overview (GET /api/friends) feeds all of it, and the feed, the trades and a friend's
 // page ask for the rest themselves. They are read again when there is news (utils/friendsStatus.js) and
 // after anything done here.
-const VIEWS = [['feed', Newspaper], ['trades', ArrowLeftRight], ['people', Users], ['settings', SlidersHorizontal]];
+const VIEWS = ['feed', 'trades', 'people', 'settings'];
 
 // Somebody just asked or called has answered within seconds, or cannot be reached. The
 // server does not wait for that, so the page looks again a few times (seconds apart).
@@ -169,17 +170,18 @@ function Friends({ active = true, user, onUpdate, showToast }) {
   const turnOff = async () => {
     if (!await save({ enabled: false })) return;
     navigate('/');   // there is no such page any more
-    showToast(t('friends.turnedOff'), { onAction: () => save({ enabled: true }), duration: 10000 });
+    showToast(t('friends.turnedOff'), { onAction: () => save({ closed: false }), duration: 10000 });
   };
 
   return (
     <div className="friends-page">
-      {/* On without having been turned on (backend/src/friends/members.js). Until they say so. */}
-      {data.profile.by_server && (
+      {/* On without having been turned on (backend/src/friends/members.js), or from before there
+          were terms to agree to. Until they do, nothing of theirs is posted. */}
+      {(data.profile.terms === false || (data.profile.terms === undefined && data.profile.by_server)) && (
         <div className="friend-notice" role="status">
-          <p>{t('friends.byServer', { name: data.profile.name })}</p>
+          <p>{t(data.profile.by_server ? 'friends.byServer' : 'friends.termsAsk', { name: data.profile.name })} <LegalLinks /></p>
           <div className="friend-buttons">
-            <button type="button" className="btn btn-primary" onClick={() => save({ enabled: true })}>{t('friends.keep')}</button>
+            <button type="button" className="btn btn-primary" onClick={() => save({ enabled: true, terms: true })}>{t('friends.agreeButton')}</button>
             <button type="button" className="btn btn-secondary" onClick={turnOff}>{t('friends.turnOff')}</button>
           </div>
         </div>
@@ -187,9 +189,8 @@ function Friends({ active = true, user, onUpdate, showToast }) {
 
       <div className="friends-bar">
         <div className="sub-nav-tabs" role="group" aria-label={t('nav.friends')}>
-          {VIEWS.map(([key, Icon]) => (
+          {VIEWS.map(key => (
             <button key={key} type="button" aria-pressed={!away && view === key} className={`sub-nav-tab${!away && view === key ? ' active' : ''}`} onClick={() => show(key)}>
-              <Icon size={18} aria-hidden="true" />
               <span>{t(`friends.view.${key}`)}</span>
               {waiting[key] > 0 && <span className="tab-count-badge has-unsorted">{waiting[key]}</span>}
             </button>

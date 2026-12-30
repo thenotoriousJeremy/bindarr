@@ -16,10 +16,15 @@
 //
 // Never lost quietly: one the server refuses stays on the list, with the reason, until
 // the user puts it away. The list is per account and server, and outlives the session.
+import { isSuperseded } from './session.js';
 import { loadStoredUser } from './storedUser.js';
 import { answerFor, copiesAfter, idsOfChange, isWaitingId, madeBy, missedBy, namesWaitingCopy, overCopies, overDeck, overSet, readChange, requestFor } from './waitingOps.js';
 
 export const SENT_HEADER = 'X-Bindarr-Change';
+// Whose cards a change was made to. The server refuses it (other_collection) when the login
+// it arrives with has gone to somebody else's meanwhile, and it waits until that is back.
+export const COLLECTION_HEADER = 'X-Bindarr-Collection';
+const toCollection = (who) => { const id = String(who || '').split('|')[1]; return id ? { [COLLECTION_HEADER]: id } : {}; };
 export const BACK_HEADER = 'X-Bindarr-Take-Back';
 const PREFIX = 'bindarr_waiting:';
 const BATCH = 'waiting:';
@@ -34,6 +39,7 @@ const ANSWER_ROWS = 20000;
 const DONE_WITH = new Set(['partly', 'change_unsure', 'already']);
 // The server cannot answer now; it is no refusal.
 const LATER = new Set([401, 408, 425, 429, 502, 503, 504]);
+const NOT_NOW = new Set(['change_running', 'other_collection']);
 // What a proxy says while Bindarr is down.
 const GATEWAY = new Set([502, 503, 504]);
 
@@ -299,7 +305,7 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
 
   // ---------------------------------------------------------------- the interceptor's side
 
-  const direct = async (url, options, key) => send(url, { ...options, headers: { ...options.headers, [SENT_HEADER]: key } });
+  const direct = async (url, options, key) => send(url, { ...options, headers: { ...options.headers, ...toCollection(owner()), [SENT_HEADER]: key } });
 
   // A write, answered: kept here, or sent as it is under a key of its own. Null when it is
   // none that can wait; the interceptor then does what it always did.
@@ -380,9 +386,9 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
   // One taken back that may have been made. Whether it is settled.
   async function settleBack(one, asked) {
     const [method, url, body] = requestFor(asked);
-    const res = await send(url, { method, headers: { [SENT_HEADER]: one.key, [BACK_HEADER]: '1', ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const res = await send(url, { method, headers: { ...toCollection(owner()), [SENT_HEADER]: one.key, [BACK_HEADER]: '1', ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const data = await res.json().catch(() => ({}));
-    if (LATER.has(res.status) || data.code === 'change_running') return false;
+    if (LATER.has(res.status) || NOT_NOW.has(data.code)) return false;
     let gone = res.ok && !data.made;
     if (res.ok && data.made) {
       const { trash_batch: trash, history_batch: a, batch_id: b } = data.answer || {};
@@ -433,7 +439,7 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
         const [method, url, body] = requestFor(asked);
         let res;
         try {
-          res = await send(url, { method, headers: { [SENT_HEADER]: one.key, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+          res = await send(url, { method, headers: { ...toCollection(owner()), [SENT_HEADER]: one.key, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
         } catch {
           unreachable();
           break;
@@ -447,7 +453,7 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
         } else if (res.status === 404 && one.do === 'more' && asked.ids.length > 1) {
           // That copy is gone; another of the stack is as good to go by.
           if (!put(one.key, { ids: asked.ids.slice(1) })) break;
-        } else if (LATER.has(res.status) || data.code === 'change_running') {
+        } else if (LATER.has(res.status) || NOT_NOW.has(data.code)) {
           break;
         } else if (read().items.some(item => item.key === one.key && item.back)) {
           // Not made, and taken back meanwhile: nothing is left of it.
@@ -489,6 +495,13 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
     onFlushed(fn) { flushed.add(fn); return () => flushed.delete(fn); },
     // Everything read so far is of a collection that was replaced (a backup put back).
     forgetAll: () => { whose = null; emit(); },
+    // The account is gone, and what it had waiting with it.
+    dropAll: () => {
+      const who = owner();
+      try { if (who) storage.removeItem(PREFIX + who); } catch (err) { console.error('Could not drop the waiting changes:', err); }
+      whose = null;
+      emit();
+    },
     // Another tab changed the list.
     changed: emit,
   };
@@ -498,14 +511,16 @@ export function createWaiting({ storage, owner, offline, unreachable = () => {},
 
 let rawFetch = null;
 let server = () => '';
+let alone = () => false;   // device mode, whose account 1 is not the server's
 let isOff = () => false;
 let onUnreachable = () => {};
 let on = false;
 
 // App.jsx, with the fetch below its interceptor. Until then, and in device mode, nothing
 // is kept and every answer passes as it is.
-export function startWaiting({ send, server: address, offline, unreachable }) {
+export function startWaiting({ send, server: address, noServer = () => false, offline, unreachable }) {
   server = address;
+  alone = noServer;
   rawFetch = send;
   isOff = offline;
   onUnreachable = unreachable;
@@ -517,9 +532,12 @@ const locks = () => globalThis.navigator?.locks;
 export const waiting = createWaiting({
   storage: { getItem: (k) => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v), removeItem: (k) => localStorage.removeItem(k) },
   owner: () => {
-    if (!on || !localStorage.getItem('bindarr_token')) return null;
+    // The user kept is another tab's by now, and not whose cards this page shows.
+    if (!on || alone() || !localStorage.getItem('bindarr_token') || isSuperseded()) return null;
     const user = loadStoredUser();
-    return user?.id ? `${server()}|${user.id}` : null;
+    if (!user?.id) return null;
+    // What one changes in somebody else's collection waits apart from what its owner does.
+    return `${server()}|${user.id}${user.collection_of ? `|${user.actor_id}` : ''}`;
   },
   offline: () => isOff(),
   unreachable: () => onUnreachable(),

@@ -174,6 +174,10 @@ const gundamCardKey = (card) => {
 };
 const isGundamResource = (card) => /\bresource\b/i.test(String((card && card.supertype) || ''));
 
+// Cyberpunk TCG: exactly 3 Legends set the deck's per-color RAM ceiling; they
+// ride in the same list but outside the 40-50 card size rule (7.3, 7.3.4).
+const isCyberpunkLegend = (card) => /\blegend\b/i.test(String((card && card.supertype) || ''));
+
 // The champion a Legend or champion unit belongs to: the name before its title,
 // else its first tag.
 function rbChampion(card) {
@@ -521,6 +525,24 @@ export const DECK_GAMES = {
     sameCard: sameOracleCard,
     anyPrinting: true,
     moreWarnings: championsWarnings,
+    formats: [{ name: 'Standard' }, { name: 'Casual' }],
+  },
+  cyberpunk: {
+    // Comprehensive rules 7.3: exactly 3 Legends and a main deck of 40-50.
+    // The Legends ride in the same list outside the size rule, as Gundam's
+    // resources do, so a finished list is 43-53. The copy rule (7.3.3) is 3 of
+    // a card with an identical name and subtitle, "even if they have different
+    // card numbers": an Epic or Iconic printing shares its base card's limit,
+    // and tcgplayerCardName's printing-suffix cut is exactly that pair. Not
+    // checked: the per-color RAM ceiling the Legends set (7.3.4) and the rule
+    // against two Legends of one name (7.3.1) — the same stance Gundam takes
+    // on its two-colour limit.
+    rules: { size: { min: 40, max: 50 }, copies: 3 },
+    sizeExcludes: isCyberpunkLegend,
+    targetSize: 53,
+    copyKey: (card) => tcgplayerCardName(card && card.name),
+    sameCard: (a, b) => tcgplayerCardName(a && a.name) === tcgplayerCardName(b && b.name),
+    anyPrinting: true,
     formats: [{ name: 'Standard' }, { name: 'Casual' }],
   },
 };

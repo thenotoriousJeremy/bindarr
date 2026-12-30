@@ -1,7 +1,7 @@
 {
   "name": "bindarr-frontend",
   "private": true,
-  "version": "2.2.0",
+  "version": "2.2.1",
   "type": "module",
   "engines": {
     "node": ">=22.12"
@@ -38,6 +38,7 @@
     "canvas-confetti": "^1.9.3",
     "fflate": "^0.8.4",
     "lucide-react": "^1.93.0",
+    "obscenity": "^0.4.6",
     "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

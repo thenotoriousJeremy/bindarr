@@ -49,6 +49,12 @@ async function mayEditArt(req, res, next) {
   }
   return requireAdmin(req, res, next);
 }
+// Somebody helping with a collection gives a card a picture, but does not replace one:
+// the old one would be gone.
+function keepPicture(req, res, next) {
+  if (!req.sharedWith || !cardArt.isUserArt(req.params.cardId)) return next();
+  return res.status(403).json({ error: "Only the collection's owner can do this", code: 'owner_only' });
+}
 // Members' uploads are limited, like their binder artwork.
 const limitMembers = (req, res, next) => (req.user.role === 'admin' ? next() : artUploadLimiter(req, res, next));
 
@@ -69,7 +75,7 @@ function parseArt(req, res, next) {
 }
 
 // Upload art for a card. Body: { image: "data:image/png;base64,..." }.
-router.post('/:cardId', authenticateToken, mayEditArt, limitMembers, parseArt, async (req, res) => {
+router.post('/:cardId', authenticateToken, mayEditArt, keepPicture, limitMembers, parseArt, async (req, res) => {
   const { cardId } = req.params;
   if (!cardArt.isValidId(cardId)) {
     return res.status(400).json({ error: 'Invalid card id' });

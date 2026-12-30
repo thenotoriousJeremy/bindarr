@@ -131,6 +131,21 @@ async function main() {
   res = await getSet({ set: 'yugioh-lob', game: 'yugioh' });
   assert.strictEqual(res.body.cards.length, 5, 'the new card is on the set page at once, not when the listing is three days old');
   console.log('PASS: a set that changed is listed anew');
+
+  // --- a registry setSymbols entry reaches the set row -----------------------------
+  // Cyberpunk's groups carry no artwork of their own; the game's entry in
+  // shared/games.json names the official press-kit image per group instead.
+  const wtnc = {
+    groupId: 24855, name: 'Welcome to Night City - Retail', abbreviation: '', publishedOn: '2026-11-14T00:00:00',
+    products: [{ productId: 101, name: 'Goro Takemura - Vengeful Bodyguard (Rare)', number: '071', rarity: 'R' }],
+  };
+  await cache('v3', 92, [wtnc]);
+  await db.run(`INSERT INTO tcgcsv_catalogues (game) VALUES ('cyberpunk')`);
+  assert.strictEqual((await tcgcsvGames.refreshCatalogue('cyberpunk')).cards, 1, 'the category 92 group syncs');
+  const row = await db.get(`SELECT symbol_url, logo_url FROM sets WHERE id = 'cyberpunk-g24855'`);
+  assert.strictEqual(row.symbol_url, games.get('cyberpunk').setSymbols['24855'], 'the official press-kit image named by the game entry becomes the set symbol');
+  assert.strictEqual(row.logo_url, '', 'and only the symbol: the press kit images are not logos');
+  console.log('PASS: a setSymbols entry reaches the set row');
 }
 
 main()

@@ -10,6 +10,7 @@ import { formatCount } from '../../utils/translate';
 import { useFriendsStatus } from '../../utils/useFriendsStatus';
 import { usePhone } from '../../utils/useMediaQuery';
 import { useT } from '../../utils/i18n';
+import { collectionOf } from '../../utils/sharedCollection';
 
 // The head of an open binder or box: what it holds and is worth, Arrange, Select and its
 // menu; below it, what can be done with the cards picked inside. `shownCards` are those of
@@ -19,11 +20,13 @@ export default function ContainerHead({
   location, locations, cards, shownCards, isBinder, isCustom, looks, onArtwork,
   moveMode, onArrange, storage, looseCount, pileOpen, onPile, cardScale, setCardScale,
   onAddCompartment, onResort, onSettings, onToggleLock, onDelete, onBulkEdited, onUp, showToast,
+  // Buttons as icons alone, as on a phone.
+  compact = false,
   // What the planned cards still to buy would cost, { currency: amount }.
   toBuy,
 }) {
   const { t } = useT();
-  const phone = usePhone();
+  const small = usePhone() || compact;
   const game = useCurrentGame();
   const friends = useFriendsStatus();
   const worthOf = useWorth();
@@ -39,7 +42,7 @@ export default function ContainerHead({
   const groups = [
     { items: [
       { key: 'settings', Icon: Settings, label: t('settings.title'), hint: t('places.menu.settingsHint'), disabled: locked, onSelect: onSettings },
-      { key: 'resort', Icon: ArrowUpDown, label: t('places.menu.order'), hint: isCustom ? undefined : t('places.menu.orderHint'), disabled: locked || held === 0, onSelect: onResort },
+      { key: 'resort', Icon: ArrowUpDown, label: t('places.menu.order'), hint: isCustom ? undefined : t('places.menu.orderHint'), disabled: locked || held === 0 || (isCustom && !!collectionOf()), onSelect: onResort },
       { key: 'add', Icon: Plus, label: t(isBinder ? 'places.menu.addPage' : 'places.menu.addRow'), disabled: locked, onSelect: () => onAddCompartment() },
     ] },
     { label: t('common.view'), items: looks.map(({ key, on, pick }) => ({ key, Icon: LOOKS[key], label: t(`places.look.${key}`), checked: on, onSelect: pick })) },
@@ -51,7 +54,7 @@ export default function ContainerHead({
     { items: [{ key: 'delete', Icon: Trash2, label: t(`places.menu.delete${kind}`), hint: held > 0 ? t('places.menu.cardsGo', { count: held }) : undefined, disabled: locked, danger: true, onSelect: onDelete }] },
   ];
   const tool = (key, Icon, label, props) => (
-    <button key={key} type="button" className={phone ? 'finder-tool' : 'finder-chip'} aria-label={phone ? label : undefined} {...props}><Icon size={phone ? 20 : 16} aria-hidden="true" />{!phone && ` ${label}`}</button>
+    <button key={key} type="button" className={small ? 'finder-tool' : 'finder-chip'} aria-label={small ? label : undefined} {...props}><Icon size={small ? 20 : 16} aria-hidden="true" />{!small && ` ${label}`}</button>
   );
 
   return (
@@ -71,8 +74,8 @@ export default function ContainerHead({
             'aria-pressed': storage.selectMode, disabled: locked, title: t(locked ? 'loc.isLocked' : 'loc.selectHint'),
             onClick: () => (storage.selectMode ? storage.exitSelectMode() : storage.setSelectMode(true)),
           })}
-          <MenuButton label={t(`places.menu.of${kind}`)} buttonClassName={phone ? 'finder-tool' : 'finder-chip'} groups={groups} iconSize={16}>
-            <Ellipsis size={phone ? 20 : 16} aria-hidden="true" />{!phone && ` ${t(`places.menu.of${kind}`)}`}
+          <MenuButton label={t(`places.menu.of${kind}`)} buttonClassName={small ? 'finder-tool' : 'finder-chip'} groups={groups} iconSize={16}>
+            <Ellipsis size={small ? 20 : 16} aria-hidden="true" />{!small && ` ${t(`places.menu.of${kind}`)}`}
           </MenuButton>
         </div>
       </div>

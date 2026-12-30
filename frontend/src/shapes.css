@@ -142,6 +142,17 @@
   }
 }
 
+/* A foldable open on its side (index.css): a lower header and tabs. */
+@media (min-width: 769px) and (max-height: 760px) and (orientation: landscape) and (pointer: coarse) {
+  .app-header--main {
+    padding-block: 0.35rem;
+  }
+
+  .nav-tabs {
+    margin-bottom: 0.75rem;
+  }
+}
+
 @media (max-width: 768px) {
   .app-header {
     padding-bottom: 0.6rem !important;
@@ -380,6 +391,7 @@
 :root[data-theme="swu"] .find-tile-line > b { color: #ffc247; }
 
 :root[data-theme="gundam"] { --badge-radius: 50%; }
+:root[data-theme="cyberpunk"] { --badge-radius: 0; }
 /* The strip across the top, as on the box. */
 :root[data-theme="gundam"] .app-header {
   background: linear-gradient(90deg, #1b4fb3 0 58%, #c92a2a 58% 76%, #f2c018 76% 84%, #131c26 84%) top / 100% 7px no-repeat, #fff;

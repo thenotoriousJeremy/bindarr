@@ -14,7 +14,7 @@ import { langLabel } from '../../utils/languages';
 import { fetchJson, sendJson } from '../../utils/request';
 import { marketPrice } from '../../utils/resolveCardPrice';
 import { loadStoredUser } from '../../utils/storedUser';
-import { certNumber, labelText } from '../../utils/slab';
+import { certNumber, certPage, labelText } from '../../utils/slab';
 import { useApi } from '../../utils/useApi';
 import { valueFetchKind } from '../../utils/valueFetch';
 import { useT } from '../../utils/i18n';
@@ -74,6 +74,7 @@ export default function CopyForm({ rows, pool, how = 'one', start = {}, copies, 
 
   // What PSA says of the number: the grade, so far as it goes here. Whether it is this card
   // is for whoever holds it to see.
+  const page = chosen.length === 1 && certPage(now.grader, now.cert_number);
   const digits = now.grader === 'PSA' ? certNumber('PSA', now.cert_number) : '';
   const lookUp = async () => {
     setFetching(true);
@@ -146,6 +147,7 @@ export default function CopyForm({ rows, pool, how = 'one', start = {}, copies, 
                   {now.grader === 'PSA' && <button type="button" className="btn btn-secondary" onClick={lookUp} disabled={!digits || fetching}>{t('slab.lookUp')}</button>}
                 </div>
               )}
+              {page && <a className="finder-link copy-cert-page" href={page} target="_blank" rel="noopener noreferrer">{t('card.certPage', { grader: now.grader })}</a>}
             </div>
           )}
         </fieldset>}

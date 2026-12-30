@@ -1,6 +1,6 @@
 # Terms of Service
 
-**Effective date:** December 27, 2026
+**Effective date:** December 30, 2026
 
 These terms cover Bindarr: the phone apps, the server and web app you can run yourself, and the website bindarr.dev with its demo. By using any of them, you agree to these terms. If you don't agree, don't use Bindarr.
 
@@ -28,7 +28,10 @@ If you buy from a shop that Bindarr links to, the shop's terms apply.
 ## Friends and trades
 
 - What you post, share or offer goes to your friends, and a copy is kept on their server or phone. Only share what you're allowed to share.
-- Don't insult, threaten or cheat anyone. You can block a friend, and on a server you can report a post to its admin.
+- You agree to these terms before you can post, share or trade in the feed.
+- There's no tolerance for abuse or offensive content. These things aren't allowed in a name, picture, note, custom card or anything else you share: insults, threats and harassment, hate against a group of people, sexual content, anything that sexualizes or endangers children, violence meant to shock, calls to hurt oneself or others, scams, someone's private details, and anything illegal.
+- Bindarr blocks some offensive words. You can hide or report a friend's post, report or block a friend, and stop following the developer.
+- On a server, reports go to its admin, who should act on them quickly. An admin can delete posts by the server's own users and delete their accounts. Without a server, block the person, and write to the address under [Contact](#contact) if someone is misusing Bindarr. The developer can't see or delete what's on other people's servers and phones.
 - A trade is between you and your friend. Bindarr lists the cards on both sides. It doesn't ship them, take payments or check what arrived, and the developer can't settle a dispute.
 
 ## What you can't do
@@ -67,4 +70,4 @@ These terms can change too. New terms are published on this page with a new date
 
 ## Contact
 
-Questions or issues: <https://github.com/thenotoriousJeremy/bindarr/issues>
+Email <support@bindarr.dev>, or open an issue at <https://github.com/thenotoriousJeremy/bindarr/issues>. Issues are public.

@@ -32,3 +32,14 @@ test('a price borrowed from the English card is said to be one', () => {
   assert.equal(priceSource({ ...card, price_source: 'tcgcsv' }), null, 'in dollars, the plain label is enough');
   assert.equal(priceSource({ ...card, price_source: 'tcgdex', price_currency: 'EUR' }).english, undefined);
 });
+
+test('a WhatTrack price says whether the finish shown comes from sales or is an estimate', () => {
+  const card = { price_trend: 9, price_holofoil: 9, price_normal: 2, price_currency: 'GBP' };
+  const estimate = (source, printing) => priceSource({ ...card, price_source: source, printing }).estimate;
+  assert.equal(estimate('whattrack', 'Normal'), false);
+  assert.equal(estimate('whattrack-estimate:normal', 'Normal'), true);
+  assert.equal(estimate('whattrack-estimate:normal', 'Holofoil'), false);
+  assert.equal(estimate('whattrack-estimate:normal', 'Reverse Holofoil'), false, 'no price of its own: the holofoil one is shown');
+  assert.equal(estimate('whattrack-estimate:holofoil', undefined), true);
+  assert.equal(priceSource({ ...card, price_source: 'whattrack' }).currency, 'GBP');
+});

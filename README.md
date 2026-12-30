@@ -24,7 +24,7 @@ The [demo](https://bindarr.dev/demo/) runs the real app on sample data. Edits ar
 
 ## Games
 
-Pokémon, Magic: The Gathering, Disney Lorcana, Riftbound, Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited, the Gundam Card Game and Marvel Champions.
+Pokémon, Magic: The Gathering, Disney Lorcana, Riftbound, Yu-Gi-Oh!, One Piece, Digimon, Flesh and Blood, Star Wars: Unlimited, the Gundam Card Game, Marvel Champions and Cyberpunk TCG.
 
 For anything else (a discontinued game, promos or an old set no database has), turn on [**Custom cards**](docs/using-bindarr.md#custom-cards) and add the cards yourself.
 

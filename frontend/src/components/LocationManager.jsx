@@ -4,6 +4,7 @@ import { ArrowLeft, Lock, X } from 'lucide-react';
 import OpenedCard from './finder/OpenedCard';
 import MixedBar from './MixedBar';
 import { isOffline } from '../utils/offline';
+import { isDeviceMode } from '../apiBase';
 import { useMultiSelect } from '../utils/useMultiSelect';
 import { useStableHandlers } from '../utils/useStableCallback';
 import { isBinderType as computeIsBinder, namedPages } from '../utils/cardOptions';
@@ -16,6 +17,7 @@ import { useAdoptGame } from '../utils/useAdoptGame';
 import ContainerOverview from './ContainerOverview';
 import CreateContainerModal from './CreateContainerModal';
 import { lazyWithReload } from '../utils/lazyWithReload';
+import { useWideShortTouch } from '../utils/useMediaQuery';
 import { useT } from '../utils/i18n';
 import ContainerHead from './storage/ContainerHead';
 import PutAway from './storage/PutAway';
@@ -100,8 +102,9 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
   useEffect(() => { if (unsortedSelectMode) leave.leaveContainer(); }, [unsortedSelectMode, leave]);
 
   const [openedCard, setOpenedCard] = useState(null);
-  const openCard = useCallback((card) => setOpenedCard(isOffline() ? { rows: [card] } : { entries: card.member_ids || [card.entry_id] }), []);
-  const openCopies = (ids) => setOpenedCard(isOffline() ? { rows: allCards.filter(c => ids.includes(c.entry_id)) } : { entries: ids });
+  // Without its server the page goes by the rows it has. A phone on its own has everything here.
+  const openCard = useCallback((card) => setOpenedCard(isOffline() && !isDeviceMode() ? { rows: [card] } : { entries: card.member_ids || [card.entry_id] }), []);
+  const openCopies = (ids) => setOpenedCard(isOffline() && !isDeviceMode() ? { rows: allCards.filter(c => ids.includes(c.entry_id)) } : { entries: ids });
 
   const view = useContainerView({ compartments, isBinderType });
   const {
@@ -132,6 +135,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
   const viewMode = moveMode ? 'layout' : containerViewMode;
   const look = moveMode ? 'flip' : boxLook;
   const single = isMobile || onePage;
+  const wideShort = useWideShortTouch();
 
   useViewResets({
     activeLocationId, compartments, view,
@@ -244,6 +248,8 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
   );
   // On a narrow screen the pile takes the container's place rather than stand beside it.
   const beside = pileOpen || moveMode;
+  // Two facing pages take the whole screen where it is short (storage.css, .is-spread).
+  const spread = wideShort && compartments.length > 0 && viewMode === 'layout' && isBinderType && !single && !beside;
   const pileOnly = isStacked && beside && mobilePane === 'unsorted';
   const looks = isBinderType ? [
     ...(isMobile ? [] : [{ key: 'pages', on: viewMode === 'layout' && !onePage, pick: () => { setContainerViewMode('layout'); setOnePage(false); } }]),
@@ -356,7 +362,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
         />
       )) : (
         <>
-        <div className="storage-open">
+        <div className={`storage-open${spread ? ' is-spread' : ''}`}>
           <ContainerHead
             location={selectedLoc}
             locations={locations}
@@ -364,6 +370,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
             shownCards={mixed.shown}
             isBinder={isBinderType}
             isCustom={isCustom}
+            compact={spread}
             looks={looks}
             onArtwork={artworkAvailable && compartments.length > 0 ? () => setArtworkOpen(true) : null}
             moveMode={moveMode}
@@ -456,6 +463,7 @@ function LocationManager({ active = true, statsTrigger, onUpdate, showToast, sel
                   cardsInActiveLocation={cardsInActiveLocation}
                   locations={locationsHere}
                   single={single}
+                  spread={spread}
                   keptPockets={keptPockets}
                   onKeptCard={(card) => setOpenedCard({ card: { ...card, price_trend: card.price } })}
                   activePageIndex={activePageIndex}

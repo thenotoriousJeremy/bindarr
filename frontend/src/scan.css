@@ -1018,3 +1018,73 @@
     padding-inline: 0.35rem;
   }
 }
+
+/* A flip phone's outer screen, or a small phone on its side: the buttons stand at the
+   right, so the picture has the whole height for the card. */
+@media (max-width: 768px) and (max-height: 430px) {
+  .scan-page {
+    --top: calc(0.5rem + max(env(safe-area-inset-top, 0px), var(--sat, 0px)));
+  }
+
+  .camera-overlay {
+    inset: var(--top) 4.25rem 0.5rem;
+  }
+
+  .scan-top {
+    inset: var(--top) 4.25rem auto 0.5rem;
+  }
+
+  .scan-bottom {
+    inset: var(--top) 0.5rem 0.5rem auto;
+    justify-content: center;
+  }
+
+  /* What it waits for goes to the foot of the picture. */
+  .scan-bottom > :is(.scan-state, .scan-reset) {
+    position: absolute;
+    right: calc(100% + 0.5rem);
+    bottom: 0;
+    white-space: nowrap;
+  }
+
+  .scan-bottom > .scan-reset {
+    bottom: 2.5rem;
+  }
+
+  .scan-bar {
+    grid-auto-flow: row;
+    width: 52px;
+    max-height: 100%;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .scan-bar button {
+    min-height: 44px;
+  }
+
+  .scan-bar button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .scan-page .game-chips {
+    top: calc(var(--top) + 3rem);
+    right: 4.25rem;
+  }
+
+  .scan-tray {
+    padding: 0.25rem 0.75rem calc(0.25rem + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px)));
+  }
+
+  .scan-tray-open {
+    min-height: 44px;
+  }
+
+  .scan-page .camera-panel {
+    max-height: 85%;
+  }
+}

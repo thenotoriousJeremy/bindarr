@@ -21,6 +21,7 @@ const { TRASH_DAYS, clearDanglingReferences, referencesOf } = require('./collect
 const { loadCompartmentOrder, renumberCompartmentOrder } = require('./compartmentOrder');
 const { isBinderType, stackKey } = require('./compartmentSort');
 const { Refusal } = require('./route');
+const { helper } = require('../members/actor');
 
 const BATCH_ID = /^[0-9a-f-]{36}$/;
 const quoteIdent = (name) => `"${String(name).replace(/"/g, '""')}"`;
@@ -198,6 +199,9 @@ async function freeName(table, name, userId, longest) {
 async function makeRoom(kind, roots, userId) {
   const spec = KINDS[kind];
   for (const row of roots) {
+    // Deleting it took it off the share link and out of the users' offers. Only the owner
+    // puts it back there.
+    if (helper()) for (const open of ['shared', 'available_to_all', 'is_default']) if (open in row) row[open] = 0;
     if (spec.unique) row.name = await freeName(spec.table, row.name, userId, spec.unique);
     // One default list each, and there is a new one.
     if (kind === 'list' && row.is_default && await db.get(`SELECT 1 FROM card_lists WHERE user_id = ? AND is_default = 1`, [userId])) row.is_default = 0;

@@ -56,7 +56,8 @@ const PRICE_COLUMNS = new Set([
 //   · prices TCGCSV wrote (price_source 'tcgcsv' or 'tcgcsv-en', see
 //     tcgcsvApi.priceSet) belong to the TCGCSV sweep. A provider's own price
 //     never replaces them: every price column it writes, source and currency
-//     included, stays as TCGCSV left it, so a row never mixes the two.
+//     included, stays as TCGCSV left it, so a row never mixes the two. The same goes
+//     for WhatTrack's (whattrackApi.js).
 //   · `opts.incomplete` rows (below) never overwrite a stored row at all.
 const KEEP_KNOWN = new Set(['tcgplayer_product_id', 'tcgplayer_url', 'cardmarket_url']);
 const TCGCSV_SOURCES = `('tcgcsv', 'tcgcsv-en')`;
@@ -81,7 +82,7 @@ function assignment(c, keepPrices) {
       THEN card_cache.rarity ELSE excluded.rarity END`;
   }
   if (TCGCSV_OWNED.has(c)) {
-    value = `CASE WHEN card_cache.price_source IN ${TCGCSV_SOURCES}
+    value = `CASE WHEN (card_cache.price_source IN ${TCGCSV_SOURCES} OR card_cache.price_source LIKE 'whattrack%')
       AND COALESCE(excluded.price_source, '') NOT IN ${TCGCSV_SOURCES}
       THEN card_cache.${c} ELSE ${value} END`;
   }

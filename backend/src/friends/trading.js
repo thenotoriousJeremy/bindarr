@@ -17,13 +17,13 @@ const { deckHoldings } = require('../utils/transferAssets');
 const { cardOfCopy, cleanNote, keyOf, qtyOf, count } = require('./cards');
 const { randomId } = require('./keys');
 const { changed, linkTo, ownLink } = require('./links');
-const { Refused, profileOn } = require('./people');
+const { Refused, agreedOn, decent, profileOn } = require('./people');
 const { OF_LINK } = require('./pictures');
 const { nextSeq, profileOf } = require('./profile');
 const { COPIES_MAX, LINES_MAX, OPEN_MAX, apply, cleanSide, itemOf } = require('./trades');
 
 const PAGE = 50;                 // finished ones; what still waits for somebody is all shown
-const GRADED = /^(PSA|BGS|CGC|SGC|TAG)(?: (.+))?$/;
+const GRADED = /^(PSA|BGS|CGC|SGC|TAG|AGS)(?: (.+))?$/;
 
 const gone = () => new Refused('That trade is gone', 404, 'friend_trade_gone');
 const moved = () => new Refused('This trade changed while you were looking. Check it again.', 409, 'friend_trade_changed');
@@ -81,6 +81,7 @@ const own = async (userId, id) => {
 
 // `insteadOf` is a request of theirs that this one answers: declined in the same breath.
 async function offer(userId, linkId, { give: rawGive, want: rawWant, note, insteadOf = null }) {
+  decent(note);
   const [give, want] = [cleanSide(rawGive), cleanSide(rawWant)];
   const asked = [rawGive, rawWant].map(side => (Array.isArray(side) ? side.length : 0));
   if (!give.length && !want.length) throw new Refused('Pick at least one card', 400, 'friend_trade_empty');
@@ -88,7 +89,7 @@ async function offer(userId, linkId, { give: rawGive, want: rawWant, note, inste
     throw new Refused(`Each side can have up to ${LINES_MAX} different cards and ${COPIES_MAX} copies`, 400, 'friend_trade_big', { lines: LINES_MAX, copies: COPIES_MAX });
   }
   const link = await db.withTransaction(async () => {
-    const profile = await profileOn(userId);
+    const profile = await agreedOn(userId);
     const friend = await ownLink(userId, linkId);
     if (!friend || friend.status !== 'friends') throw new Refused("You're no longer friends", 404, 'friend_gone');
     await pick(userId, give);
@@ -135,10 +136,14 @@ async function act(userId, id, may, changes) {
   if (!link.local_user_id) changed(userId, link.id);
 }
 
-const answer = (userId, id, yes, note) => act(
-  userId, id, row => !row.mine && row.state === 'open',
-  { state: yes ? 'accepted' : 'declined', answer: cleanNote(note) || null, said_yes: yes ? 1 : 0 }
-);
+async function answer(userId, id, yes, note) {
+  if (yes || note) await agreedOn(userId);
+  decent(note);
+  await act(
+    userId, id, row => !row.mine && row.state === 'open',
+    { state: yes ? 'accepted' : 'declined', answer: cleanNote(note) || null, said_yes: yes ? 1 : 0 }
+  );
+}
 // One's own request, or an agreement either side goes back on before anything was swapped.
 const cancel = (userId, id) => act(
   userId, id, row => (row.state === 'open' && row.mine) || (row.state === 'accepted' && !row.done && !row.their_done), { state: 'cancelled' }

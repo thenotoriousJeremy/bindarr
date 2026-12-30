@@ -13,7 +13,7 @@ const {
   writePlacements,
   occupancySql,
   normalizeFixedSlots,
-  defaultSortOrder
+  defaultSortOrder, isBinderType
 } = require('../utils/compartmentSort');
 const { LOCATION_TYPES, MAX_COMPARTMENTS, defaultCompartmentPlan, normalizeRuleConfig } = require('../utils/collectionHelpers');
 const sortSchemes = require('../../../shared/sortSchemes.json');
@@ -50,8 +50,16 @@ async function writeCount() {
   }
 }
 
+// An order made by hand is nowhere but in the cards' places, and is lost once they are filed
+// by another. Somebody helping with the collection leaves it to its owner.
+const byHand = (place) => (place.sort_order || 'custom') === 'custom';
+function leaveHandOrder(req, place) {
+  if (req.sharedWith && byHand(place)) throw new Refusal(403, "Only the collection's owner can do this", 'owner_only');
+}
+
 // Unfile these copies: no container, no compartment, Unsorted.
 async function unfile(entryIds, userId) {
+  const before = await placesOf(userId, entryIds);
   for (const part of chunked(entryIds)) {
     await db.run(
       `UPDATE collection SET location_id = NULL, compartment_id = NULL, position = 0
@@ -59,6 +67,7 @@ async function unfile(entryIds, userId) {
       [userId, ...part]
     );
   }
+  await recordMoved(userId, before);
 }
 
 // The card rows behind a list of collection entry ids, keyed by id.
@@ -364,8 +373,12 @@ router.put('/locations/:id', route("Couldn't save it", async (req, res) => {
   // baked in, the settings change and the copies the new rules refuse leave, or
   // none of it happens.
   const outcome = await db.withTransaction(async () => {
-    const loc = await db.get(`SELECT id, sort_order, foil_sorting FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
+    const loc = await db.get(`SELECT id, type, sort_order, foil_sorting, fixed_slots FROM locations WHERE id = ? AND user_id = ?`, [id, req.user.id]);
     if (!loc) return { status: 404, body: { error: "Couldn't find that binder or box" } };
+    if (sortOrder != null && sortOrder !== 'custom') leaveHandOrder(req, loc);
+    if (fixedSlotsJson !== undefined && (fixedSlotsJson || null) !== (loc.fixed_slots || null)) leaveHandOrder(req, loc);
+    // The empty pockets of a binder are part of its order, and a box has none.
+    if (type && isBinderType(type) !== isBinderType(loc.type)) leaveHandOrder(req, loc);
 
     if (name) {
       const dup = await db.get(`SELECT id FROM locations WHERE name = ? AND user_id = ? AND id != ?`, [name, req.user.id, id]);
@@ -499,7 +512,7 @@ router.patch('/compartments/:id/reorder', route("Couldn't move the page or row",
   const { id } = req.params;
   const { location_id, idx, before_id, after_id } = req.body || {};
   const current = await db.get(`
-    SELECT cp.id, cp.location_id, cp.idx, cp.capacity, cp.locked AS compartment_locked, l.user_id, l.type, l.rule_type, l.rule_config, l.game, l.allow_stacking, l.locked AS container_locked
+    SELECT cp.id, cp.location_id, cp.idx, cp.capacity, cp.locked AS compartment_locked, l.user_id, l.type, l.sort_order, l.rule_type, l.rule_config, l.game, l.allow_stacking, l.locked AS container_locked
     FROM compartments cp
     JOIN locations l ON l.id = cp.location_id
     WHERE cp.id = ? AND l.user_id = ?
@@ -517,6 +530,7 @@ router.patch('/compartments/:id/reorder', route("Couldn't move the page or row",
   }
 
   if (current.location_id !== targetLocationId) {
+    if (!byHand(targetLocation) || isBinderType(targetLocation.type) !== isBinderType(current.type)) leaveHandOrder(req, current);
     const cards = await db.all(`
       SELECT c.id as entry_id, c.card_id, c.location_id, c.compartment_id, c.position,
              cc.name, cc.printed_name, cc.set_name, cc.number, cc.types, cc.subtypes,
@@ -797,6 +811,13 @@ router.post('/locations/:id/apply-all', route("Couldn't put the cards away", asy
   // they are written, and the batch lands whole or not at all.
   const filed = await db.withTransaction(async () => {
     const entries = await loadEntries(entry_ids, req.user.id);
+    for (const part of req.sharedWith ? chunked([...entries.keys()]) : []) {
+      const from = await db.all(
+        `SELECT DISTINCT l.id, l.sort_order FROM collection c JOIN locations l ON l.id = c.location_id
+          WHERE c.user_id = ? AND c.id IN (${part.map(() => '?').join(',')})`, [req.user.id, ...part]
+      );
+      from.forEach(place => leaveHandOrder(req, place));
+    }
     const plan = await FilingPlan.open(db, location);
     const placements = [];
     const seen = new Set();
@@ -847,6 +868,7 @@ router.post('/locations/:id/resort', route("Couldn't sort the cards", async (req
   const mark = await writeCount();
   const location = await locate();
   if (!location) return res.status(404).json({ error: "Couldn't find that binder or box" });
+  leaveHandOrder(req, location);
   let resort = await planResort(db, location);
 
   // One transaction for every write. The re-sort empties every slot before
@@ -858,6 +880,7 @@ router.post('/locations/:id/resort', route("Couldn't sort the cards", async (req
     if (mark === null || (await writeCount()) !== mark) {
       const current = await locate();
       if (!current) return null;
+      leaveHandOrder(req, current);
       resort = await planResort(db, current);
     }
     const { placed, plan } = resort;
@@ -902,8 +925,9 @@ router.post('/locations/:id/resort/undo', route("Couldn't undo the sorting", asy
   const placed = (place) => place && (place.compartment_id === null || Number.isInteger(place.compartment_id)) && Number.isFinite(place.position);
   if (!copies.length || !copies.every(c => c && Number.isInteger(c.id) && placed(c.was) && placed(c.now))) return res.status(400).json({ error: 'copies must say where each copy was and is' });
   const restored = await db.withTransaction(async () => {
-    const loc = await db.get(`SELECT id FROM locations WHERE id = ? AND user_id = ?`, [req.params.id, req.user.id]);
+    const loc = await db.get(`SELECT id, sort_order FROM locations WHERE id = ? AND user_id = ?`, [req.params.id, req.user.id]);
     if (!loc) throw new Refusal(404, "Couldn't find that binder or box");
+    leaveHandOrder(req, loc); // the places to go back to are the caller's word
     const changed = () => new Refusal(409, "Cards here have moved since, so the old order can't be restored", 'resort_changed');
     const pages = new Set((await loadCompartmentOrder(loc.id)).map(c => c.id));
     if (copies.some(c => c.was.compartment_id !== null && !pages.has(c.was.compartment_id))) throw changed();

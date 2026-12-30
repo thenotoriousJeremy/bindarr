@@ -26,7 +26,7 @@ const { runPriceSweeps, requestStop: stopPriceSweeps } = require('./utils/priceS
 const { createShutdown, whenTrue } = require('./utils/shutdown');
 const { serveFrontend } = require('./utils/staticCache');
 const { sendFileAt } = require('./utils/sendFileAt');
-const { IMAGE_HOSTS } = require('./utils/imageHosts');
+const { PAGE_IMAGE_SOURCES } = require('./utils/imageHosts');
 
 // Say the provider deprecation out loud at boot, to the installs it applies to.
 //
@@ -165,7 +165,7 @@ app.use(helmet({
       connectSrc: ["'self'"],
       // Card art, set symbols and logos, from each provider's CDN (utils/imageHosts.js).
       // data: and blob: are the scanner's captures and previews.
-      imgSrc: ["'self'", 'data:', 'blob:', ...IMAGE_HOSTS],
+      imgSrc: ["'self'", 'data:', 'blob:', ...PAGE_IMAGE_SOURCES],
       // The webfonts are self-hosted (frontend/src/fonts.css, files in
       // public/fonts), so neither styles nor fonts come from another origin.
       // 'unsafe-inline' because React renders a few <style> blocks (the scanner and
@@ -694,6 +694,9 @@ app.use(BIG_BODY_PATHS, express.json({ limit: '15mb' }));
 app.use(BACKUP_BODY_PATH,
   (req, res, next) => (req.method === 'POST' && req.path === '/restore' ? importLimiter(req, res, next) : next()),
   (req, res, next) => (req.user && req.user.role === 'admin' ? adminBackupJson : memberBackupJson)(req, res, next));
+
+// Whoever helps with a collection is named in its history (members/actor.js).
+app.use('/api', require('./members/actor').withActor);
 
 // --- AUTHENTICATED API ROUTES ---
 mountApi({ public: false });

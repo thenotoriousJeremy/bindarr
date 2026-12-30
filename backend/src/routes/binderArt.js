@@ -119,7 +119,9 @@ router.put('/compartments/:id/binder-art', route("Couldn't save the artwork", as
   const artwork = await db.get(`SELECT id FROM binder_artwork WHERE id = ? AND user_id = ?`, [l.artworkId, userId]);
   if (!artwork) return res.status(400).json({ error: "Couldn't find that artwork" });
 
-  const previous = await db.get(`SELECT artwork_id FROM binder_art_layers WHERE compartment_id = ?`, [compartmentId]);
+  const previous = await db.get(`SELECT id, artwork_id FROM binder_art_layers WHERE compartment_id = ?`, [compartmentId]);
+  // Somebody helping with the collection puts the old picture in the trash.
+  if (req.sharedWith && previous && previous.artwork_id !== artwork.id) await trashThing('artwork', previous.id, userId);
   await db.run(
     `INSERT INTO binder_art_layers
        (user_id, compartment_id, artwork_id, x_mm, y_mm, width_mm, rotation_deg, spread, mask, pocket_w_mm, pocket_h_mm, gap_mm)

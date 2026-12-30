@@ -390,9 +390,7 @@ function AdminPanel({ showToast, onRunSetup }) {
 
         {/* Scan catalogs. One build per game+language: download the cards, then index
             their artwork. Replaced the per-set / whole-game ORB index panel. */}
-        <div className="glass-panel">
-          <CatalogPanel showToast={showToast} />
-        </div>
+        <CatalogPanel showToast={showToast} />
 
         {/* Database Backup Panel */}
         <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>

@@ -6,19 +6,78 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-30
+
 ### Added
 
+- **You can delete your own account.** Under Settings, with your password. Friends on other
+  servers that can be reached delete your posts right away.
+- **Terms before you post.** The feed asks you once to agree to the terms of service.
+  Until you do, nothing new of yours is posted or shown. **After updating, open the feed and
+  press Agree to go on posting.** Friends using an older app have to update it to turn the
+  feed on.
+- **Offensive words are refused** in your feed name and notes, and starred out in what friends
+  send.
+- **Reports:** you can report a friend, and an admin can delete a reported post.
+- **Privacy policy, terms and a contact address** on the login screen and under Help.
+- **AGS slabs.** Pick AGS as the grader when you add or edit a graded card. There is no price
+  source for them yet, so set a custom value.
+- **The grades 4.5, 3.5, 2.5 and 1.5**, for every grader.
+- **The cert number of a slab opens its page at the grader**, for PSA, TAG and AGS.
+- **Swipe to turn two binder pages at once.** On a tablet or an open foldable a swipe did
+  nothing before.
+- **Eight tabs on an open foldable held upright**, Storage among them, in place of five.
 - **What a half-scanned box still has to give.** With only some of a box's cards in,
   its page says how much of the price no card carries yet.
+- **Cyberpunk TCG.** Search, collect, price, sort, scan and build decks. It's off until you
+  turn it on. Decks take 3 Legends, 40 to 50 other cards and at most 3 copies of a card,
+  counting its other printings. The RAM limit isn't checked.
+- **UK prices for Pokémon cards**, optional and off by default. Set `WHATTRACK_KEY` on the
+  server and pick WhatTrack under **Admin → Server settings**. Prices are in pounds, and
+  each says whether it comes from UK sales or is an estimate.
+- **Manage a collection together.** Under **Settings → Manage together**, pick one or more
+  users of your server. They open your collection from their account menu, with their own
+  login, and can add, edit and delete cards there. The history of a card says who changed
+  it, and what they delete goes to your trash. Your notes, trades, backups and account stay
+  yours.
+- **Open a pulled card from its product.** On a sealed product's page, press a card under
+  **What you pulled** to see or change it.
 
 ### Changed
 
+- **The phone apps no longer offer updates from GitHub.** They come from the store.
+- **The Android app is smaller**, as Google Play asks.
+- **The setup code is asked for behind a proxy on the same machine** that passes on a public
+  address.
+- **The iPhone app's icon has a bigger logo.**
+- **An open binder fills a foldable's screen** when you hold it sideways, two pages side by
+  side. An iPad mini shows it the same way.
+- **Product maps have their own panel under Admin.** Sealed products are found through them.
+- **More room on a flip phone's outer screen.** The header scrolls away with the page, the
+  cards stand three across, and the scanner's buttons moved to the side, so the card gets
+  the whole height.
+- **More cards on a foldable opened on its side.** A lower header and smaller pictures.
 - **Another member's list of what is in a product no longer changes your purchases.**
   Opening one adds what the list said when you saved the purchase. A list you were never
   shown adds nothing. Your own lists and an admin's work as before.
 
 ### Fixed
 
+- **Deleting a user left a friend who never answers** in other users' lists.
+- **Changes waiting for a server showed up in the phone's own collection** after you
+  switched to the app without a server.
+- **Saving a card's picture could close the iPhone app.**
+- **A backup of a server or the demo counted as a backup of the phone's collection.**
+- **A stack of copies opened as one card** in Storage on a phone without a server in
+  airplane mode.
+- **A price update on the phone could hang** after the Pokémon TCG API didn't answer once.
+- **Reporting an offer without a server said an admin would see it.**
+- **New servers had no way to load sealed products.** The button was hidden unless another
+  scan catalog was in use.
+- **New binder or box couldn't be finished on some phones.** The dialog was taller than the
+  screen and didn't scroll.
+- **The back arrow in the search was white on white** in the Pokémon theme.
+- **The heart on a search result was cut off** where the pictures are small.
 - **Sorting a full binder lost sight of cards.** Cards that no longer fit go to Unsorted,
   Bindarr says how many, and Undo brings them back.
 - **A card taken out of a box kept its share of the price.** The share goes back to the
@@ -57,6 +116,8 @@ release also carries fuller notes on its
 - **A scan data build could hang on a download that stopped.** It gives up after two
   minutes without data.
 - **The record of sent notifications kept growing.** It is cleared after 90 days.
+- **Restoring a graded card whose certificate number is in your collection again** removed
+  the old card from the trash. It stays there now.
 
 ## [2.2.0] - 2026-12-27
 

@@ -22,4 +22,9 @@ const IMAGE_HOSTS = [
   'https://marvelcdb.com', 'https://tcgplayer-cdn.tcgplayer.com',
 ];
 
-module.exports = { IMAGE_HOSTS };
+// The page alone also loads Cyberpunk TCG's set symbols (shared/games.json setSymbols).
+// Anyone can put a picture on that host, so it is only the publisher's own folder, and
+// not for the friends feed.
+const PAGE_IMAGE_SOURCES = [...IMAGE_HOSTS, 'https://images.ctfassets.net/udihssg1zwbu/'];
+
+module.exports = { IMAGE_HOSTS, PAGE_IMAGE_SOURCES };

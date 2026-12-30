@@ -218,6 +218,8 @@ async function runAuth(token, method = 'GET') {
   // data as a bare object (id lookup) and as an array (search) both mean "cards".
   assert.strictEqual(gradedPrices.cardsOf(PPT_BY_ID).length, 1);
   assert.strictEqual(gradedPrices.cardsOf(PPT_SEARCH).length, 2);
+  // No sales of an AGS slab anywhere, so no credit is spent asking.
+  await assert.rejects(gradedPrices.fetchGradedPrice({ game: 'pokemon', name: 'Mew', grader: 'AGS', grade: 8.5, apiKey: 'testkey' }), /doesn't cover AGS slabs/);
   // Grade keys: PSA 10 -> psa10, BGS 9.5 -> bgs9_5, and a raw copy has none.
   assert.strictEqual(gradedPrices.gradeKey('PSA', 10), 'psa10');
   assert.strictEqual(gradedPrices.gradeKey('BGS', 9.5), 'bgs9_5');

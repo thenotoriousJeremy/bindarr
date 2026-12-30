@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Ban, Flag } from 'lucide-react';
+import { isDeviceMode } from '../../apiBase';
+import { CONTACT_EMAIL } from '../../utils/repo';
 import { useApi } from '../../utils/useApi';
 import { sendJson } from '../../utils/request';
 import { apiErrorText } from '../../utils/apiError';
@@ -45,6 +47,12 @@ function Trade({ trade, onAnswer, onSwap, act, onBlock, onVisit }) {
   const cancel = async () => await ask({ title: t('friends.trade.askCancel', { name }), text: t('friends.trade.askCancelText'), yes: t('friends.trade.callOff'), no: t('friends.trade.askCancelNo') })
     && act(() => sendJson(`/api/friends/trades/${trade.id}/cancel`, 'POST'), 'friends.trade.nowCancelled');
   const report = async () => {
+    // Nobody runs a phone on its own, so there is nobody here to send it to.
+    if (isDeviceMode()) {
+      const text = t('friends.trade.reportAlone', { address: CONTACT_EMAIL });
+      if (await ask({ title: t('friends.trade.report'), text, yes: t('friends.trade.removeOffer') })) act(() => sendJson(`/api/friends/trades/${trade.id}/report`, 'POST', {}), 'friends.trade.removed');
+      return;
+    }
     const reason = await askText({ title: t('friends.trade.reportPrompt'), label: t('friends.trade.reportLabel'), optional: true, yes: t('friends.report') });
     if (reason !== null) act(() => sendJson(`/api/friends/trades/${trade.id}/report`, 'POST', { reason }), 'friends.trade.reported');
   };

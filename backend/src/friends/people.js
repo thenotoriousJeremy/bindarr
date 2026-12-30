@@ -12,7 +12,7 @@ const notices = require('../utils/socialNotices');
 const contact = require('./contact');
 const keys = require('./keys');
 const { mode, ownAddress } = require('./address');
-const { cleanName } = require('./cards');
+const { MAX_NAME, cleanName, cleanText } = require('./cards');
 const { LIFETIME_MS, encodeCode, parseCode } = require('./codes');
 const { MUTED, backfill } = require('./delivery');
 const { membersMeet } = require('./members');
@@ -22,6 +22,7 @@ const { OF_LINK } = require('./pictures');
 const { parting } = require('./messages');
 const { profileOf } = require('./profile');
 const { post } = require('./transport');
+const { offends } = require('./words');
 
 const INVITES_MAX = 20;
 
@@ -39,6 +40,22 @@ async function profileOn(userId) {
   const profile = await profileOf(userId);
   if (!profile || !profile.enabled) throw new Refused('Turn on Friends first', 409, 'friends_off');
   return profile;
+}
+
+// The same, for whatever lets others see something of this account's: its owner has agreed to
+// the terms. Somebody who has not can still read, hide, report, block and turn it off.
+async function agreedOn(userId) {
+  const profile = await profileOn(userId);
+  if (!profile.terms_at) throw new Refused("Agree to the terms first. If you don't see them on the feed, update the app.", 409, 'friends_terms');
+  return profile;
+}
+
+// Typed text that friends would read. Refused here, so its writer knows; what comes in from
+// elsewhere is starred out instead (friends/cards.js).
+function decent(...texts) {
+  if (texts.some(text => typeof text === 'string' && offends(text))) {
+    throw new Refused("That has a word your friends shouldn't have to read. Change it and try again.", 400, 'friend_words');
+  }
 }
 
 const full = () => new Refused('Your friends list is full. Remove someone to add another.', 409, 'friends_full');
@@ -236,7 +253,7 @@ async function edit(userId, id, { nickname, muted, fresh }) {
   const link = await ownLink(userId, id);
   if (!link || link.status === 'leaving') throw gone();
   await db.withTransaction(async () => {
-    if (nickname !== undefined) await db.run(`UPDATE friend_links SET nickname = ? WHERE id = ?`, [cleanName(nickname) || null, link.id]);
+    if (nickname !== undefined) await db.run(`UPDATE friend_links SET nickname = ? WHERE id = ?`, [cleanText(nickname, MAX_NAME) || null, link.id]);
     if (fresh === false) await db.run(`UPDATE friend_links SET fresh = 0 WHERE id = ?`, [link.id]);
     if (muted !== undefined) {
       await db.run(`UPDATE friend_links SET muted = ? WHERE id = ?`, [muted ? 1 : 0, link.id]);
@@ -282,4 +299,4 @@ const listFor = async (userId) => (await db.all(
   `SELECT l.*, ${OF_LINK} AS shown_picture FROM friend_links l WHERE user_id = ? AND status NOT IN ('leaving', 'following') ORDER BY COALESCE(nickname, name) COLLATE NOCASE, id`, [userId]
 )).map(shown);
 
-module.exports = { Refused, profileOn, ask, accept, invite, cancelInvites, useCode, remove, block, edit, directory, listFor, shown };
+module.exports = { Refused, profileOn, agreedOn, decent, ask, accept, invite, cancelInvites, useCode, remove, block, edit, directory, listFor, shown };

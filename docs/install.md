@@ -40,7 +40,7 @@ The first visit creates the `admin` account. It asks for a setup code, so nobody
 docker logs bindarr 2>&1 | grep SETUP
 ```
 
-A restart makes a new code; set `SETUP_CODE` to choose your own. A browser on the same machine as the server doesn't need it, but through Docker's port mapping or a reverse proxy you always do. Setting `DEFAULT_ADMIN_PASSWORD` creates the account at startup instead.
+A restart makes a new code; set `SETUP_CODE` to choose your own. A browser on the same machine as the server doesn't need it, but through Docker's port mapping or a reverse proxy you do. A proxy on the same machine should pass on the address people use (`Host` or `X-Forwarded-For`), or Bindarr takes its visitors for the machine itself. Setting `DEFAULT_ADMIN_PASSWORD` creates the account at startup instead.
 
 ### Ports and HTTPS
 
@@ -60,7 +60,7 @@ On the self-signed port the app runs without its offline mode (the service worke
 | Tag | Points at |
 | --- | --- |
 | `latest` | The newest release. |
-| `2.2`, `2.2.0` | A specific release. |
+| `2.2`, `2.2.1` | A specific release. |
 | `edge` | The newest `main` commit, including unreleased work. |
 | `sha-<short>` | One exact commit. |
 

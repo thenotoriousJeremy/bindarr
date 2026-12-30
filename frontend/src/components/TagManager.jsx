@@ -10,6 +10,7 @@ import { apiErrorText } from '../utils/apiError';
 import { TAG_COLORS } from '../utils/useTags';
 import { loadStoredUser } from '../utils/storedUser';
 import { useShareOrigin } from '../utils/shareOrigin';
+import { collectionOf } from '../utils/sharedCollection';
 
 // The user's tags: rename, recolour, share and delete. Which copies carry a tag is
 // set from the collection (the card popup, Edit N copies), so this only manages
@@ -97,10 +98,12 @@ export default function TagManager({ tags, onCreate, onChanged, onClose, showToa
                 style={{ width: 20, height: 20, borderRadius: '50%', background: color, border: tag.color === color ? '2px solid var(--text-strong)' : '2px solid transparent', cursor: 'pointer', padding: 0 }} />
             ))}
             <span style={{ flex: 1 }} />
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.75rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
-              <input type="checkbox" checked={!!tag.shared} onChange={(e) => put(tag, { shared: e.target.checked })} />
-              {t('tags.share')}
-            </label>
+            {!collectionOf(user) && (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.75rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                <input type="checkbox" checked={!!tag.shared} onChange={(e) => put(tag, { shared: e.target.checked })} />
+                {t('tags.share')}
+              </label>
+            )}
             {tag.shared && shareOn ? (
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => copy(tag)} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
                 {copied === tag.id ? <Check size={12} /> : <Link2 size={12} />} {t(copied === tag.id ? 'lists.copied' : 'tags.copyLink')}

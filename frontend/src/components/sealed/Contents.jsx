@@ -11,7 +11,8 @@ import SealedCatalogPicker from '../SealedCatalogPicker';
 // everybody on the server. `seen` is what the buyer was shown of another member's list
 // when they saved the purchase: opening one adds that, so that is what is shown.
 // `onShown` is told which version of the list is on screen, for the purchase being saved.
-export default function Contents({ productId, productName, game, seen = null, showToast, onSaved, onShown }) {
+// `readOnly` shows the list without the means to change it.
+export default function Contents({ productId, productName, game, seen = null, readOnly = false, showToast, onSaved, onShown }) {
   const { t } = useT();
   const [components, setComponents] = useState([]);
   const [expectedCards, setExpectedCards] = useState('');
@@ -186,6 +187,24 @@ export default function Contents({ productId, productName, game, seen = null, sh
   };
 
   if (loading) return null;
+
+  if (readOnly) {
+    if (!components.length) return null;
+    return (
+      <div className="sealed-contents">
+        <h3>{t('sealed.contents')}</h3>
+        <p className="home-note">{t('sealed.contentsHint')}</p>
+        <ul>
+          {components.map((c, i) => (
+            <li key={i}>
+              <span className="sealed-picture" aria-hidden="true">{c.component_type === 'card' ? <Square size={18} /> : <Gift size={18} />}</span>
+              <span className="sealed-part"><b>{c.quantity}× {c.label}</b></span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
 
   const setComponent = (i, patch) => {
     setComponents(rows => rows.map((row, index) => (index === i ? { ...row, ...patch } : row)));

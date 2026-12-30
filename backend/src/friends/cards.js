@@ -17,6 +17,7 @@
 
 const { IMAGE_HOSTS } = require('../utils/imageHosts');
 const { isGame } = require('../utils/games');
+const { masked } = require('./words');
 const { CONDITIONS, PRINTINGS } = require('../../../shared/copyAttributes.mjs');
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -45,7 +46,9 @@ function cleanText(raw, max) {
   // By code point, so a name is never cut through the middle of an emoji.
   return [...text].slice(0, max).join('').trim();
 }
-const cleanName = (raw) => cleanText(raw, MAX_NAME);
+// The same, with the words nobody should have to read starred out (friends/words.js).
+const cleanTyped = (raw, max) => masked(cleanText(raw, max));
+const cleanName = (raw) => cleanTyped(raw, MAX_NAME);
 
 // A number, and the id of a post, in somebody else's JSON. An object is neither, and may not
 // even be asked: turning {"toString": 1} into a number or a text is an error.
@@ -66,12 +69,15 @@ function cleanImage(raw) {
 // Only what is set, and nothing that is the usual case: most cards are one normal
 // English copy, and leaving that out is a third of the size of a big post.
 function card({ id, game, name, printed, set, setId, number, rarity, image, printing, language, grade, qty }) {
-  const out = { id: cleanText(id, 120), name: cleanText(name, 160) };
+  const known = typeof game === 'string' && isGame(game);
+  // A card somebody made up says whatever they typed; so may one of no game we know.
+  const said = known && game !== 'custom' ? cleanText : cleanTyped;
+  const out = { id: cleanText(id, 120), name: said(name, 160) };
   if (!out.id || !out.name) return null;
-  if (typeof game === 'string' && isGame(game)) out.game = game;
-  const printedName = cleanText(printed, 160);
+  if (known) out.game = game;
+  const printedName = said(printed, 160);
   if (printedName && printedName !== out.name) out.printed = printedName;
-  const text = { set: cleanText(set, 120), set_id: cleanText(setId, 60), number: cleanText(number, 24), rarity: cleanText(rarity, 60) };
+  const text = { set: said(set, 120), set_id: cleanText(setId, 60), number: said(number, 24), rarity: said(rarity, 60) };
   for (const [key, value] of Object.entries(text)) if (value) out[key] = value;
   const picture = cleanImage(image);
   if (picture) out.image = picture;
@@ -118,10 +124,10 @@ const shelfCardOfFriend = (raw, { place = false } = {}) => (raw && typeof raw ==
 // owner's number for it, to ask for it by; it says nothing here. null when it is none.
 function cleanBox(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const name = cleanText(raw.name, 80);
+  const name = cleanTyped(raw.name, 80);
   if (!name) return null;
   const pages = (Array.isArray(raw.pages) ? raw.pages.slice(0, MAX_PAGES) : []).filter(page => page && typeof page === 'object').map((page) => {
-    const label = cleanText(page.label, 30);
+    const label = cleanTyped(page.label, 30);
     return { i: count(page.i, 0, 1e6), capacity: count(page.capacity, 1, 5000), ...(label ? { label } : {}) };
   });
   const id = count(raw.id, 0, Number.MAX_SAFE_INTEGER);
@@ -134,7 +140,7 @@ function cleanBox(raw) {
 const qtyOf = (c) => c.qty || 1;
 // Copies that read the same are one card of a post, with a count.
 const keyOf = (c) => [c.id, c.printing || '', c.language || '', c.grade || ''].join('|');
-const cleanNote = (raw) => cleanText(raw, MAX_NOTE);
+const cleanNote = (raw) => cleanTyped(raw, MAX_NOTE);
 
 const utf8 = new TextEncoder();
 const bytesOf = (value) => utf8.encode(JSON.stringify(value)).length;
@@ -185,7 +191,7 @@ function postOfFriend(item, now = Date.now()) {
 }
 
 module.exports = {
-  KEEP_MS, HEAD_CARDS, MAX_CARDS, MAX_NAME, SHARED,
+  KEEP_MS, HEAD_CARDS, MAX_CARDS, MAX_NAME, MAX_NOTE, SHARED,
   cleanText, cleanName, cleanNote, cleanImage, cleanBox, count, numberIn, isPostId, cardOfCopy, cardOfFriend, shelfCard, shelfCardOfFriend,
   qtyOf, keyOf, within, fitting, content, boxContent, postOfFriend,
 };
