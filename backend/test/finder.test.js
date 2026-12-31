@@ -23,7 +23,8 @@ let tcgdexCards = [
   brief('swsh7-095', '095', 'Umbreon VMAX'), brief('sv01-191', '191', 'Rare Candy'),
   brief('A1-036', '036', 'Charizard ex'), brief('P-A-001', '001', 'Potion'), // TCG Pocket: no card to own
 ];
-const jaCards = [brief('SV2a-006', '006', 'リザードンex'), brief('SV2a-025', '025', 'ピカチュウ')];
+const jaCards = [brief('SV2a-006', '006', 'リザードンex'), brief('SV2a-025', '025', 'ピカチュウ'), brief('M2a-059', '059', 'ナンジャモのタイカイデン')];
+const jaSets = [{ id: 'SV2a', name: 'ポケモンカード151', cardCount: { official: 165, total: 210 } }, { id: 'M2a', name: 'MEGAドリームex', cardCount: { official: 193, total: 250 } }];
 const magic = (id, name, set, number, usd, extra = {}) => ({
   id, name, set, set_name: `Set ${set}`, collector_number: number, rarity: 'common', lang: 'en', type_line: 'Instant',
   colors: ['R'], color_identity: ['R'], cmc: 1, prices: { usd: usd == null ? null : String(usd), usd_foil: null },
@@ -47,6 +48,7 @@ axios.Axios.prototype.request = async function (config) {
   if (down) fail(503);
   if (/tcgdex\.net\/v2\/en\/cards$/.test(url)) { await gate; return reply(tcgdexCards); }
   if (/tcgdex\.net\/v2\/ja\/cards$/.test(url)) return reply(jaCards);
+  if (/tcgdex\.net\/v2\/ja\/sets$/.test(url)) return reply(jaSets);
   const one = /tcgdex\.net\/v2\/en\/cards\/(.+)$/.exec(url);
   if (one) {
     const b = tcgdexCards.find(c => c.id === decodeURIComponent(one[1]));
@@ -77,6 +79,7 @@ const db = require('../src/db');
 const library = require('../src/finder/library');
 const lists = require('../src/finder/lists');
 const lookup = require('../src/finder/lookup');
+const setSizes = require('../src/finder/setSizes');
 const finder = require('../src/finder/answer');
 const { cacheNormalizedCards } = require('../src/utils/cardCache');
 
@@ -254,6 +257,57 @@ async function main() {
   assert.strictEqual(r.have.copies, 5, 'and what you have in any language');
   assert.deepStrictEqual(names((await ask('リザードン')).cards.rows), ['リザードンex 006'], 'its own script finds it whatever language is set');
   assert.strictEqual((await ask('charizard')).cards.total, 5, 'and stays out of an English search');
+
+  // A number as it is printed, whose size belongs to a Japanese set.
+  await setSizes.settled();
+  await set('sv02', 'Paldea Evolved', 193, 279, '2023-06-09');
+  const arctibax = (code, language) => ({ ...full('sv02-059', 'Arctibax', 'sv02', 'Paldea Evolved', '059', 1), id: `tcgdex-${code}-sv02-059`, language });
+  const m2a = (product, name) => full('x', name, 'tcgp-ja-m2a', 'M2a: High Class Pack: MEGA Dream ex', '59', 2, { id: `tcgplayer-${product}`, language: 'Japanese' });
+  await cacheNormalizedCards([
+    arctibax('en', 'English'), arctibax('es', 'Spanish'), m2a(665730, "Iono's Kilowattrel"),
+    { ...arctibax('xx', 'Phyrexian'), set_id: 'odd', set_name: 'Odd', id: 'tcgdex-en-odd-059' },
+    full('x', "Iono's Kilowattrel", 'M2a', 'M2a: High Class Pack: MEGA Dream ex', '059', 2, { id: 'tcgdex-zh-tw-M2a-059', language: 'Chinese (Traditional)' }),
+  ], 'pokemon');
+  library.forget('pokemon');
+  const languagesOf = (answer) => answer.cards.rows.map(({ card }) => `${card.language} ${card.name}`);
+  const japanese = ['Japanese ナンジャモのタイカイデン', "Japanese Iono's Kilowattrel"];
+  assert.deepStrictEqual(languagesOf(await ask('059/193')), ['English Arctibax', ...japanese, "Chinese (Traditional) Iono's Kilowattrel"],
+    'every card that has the number printed, the language set first, and no card twice in translation');
+  assert.deepStrictEqual(languagesOf(await ask('m2a 059/193')).slice(0, 2), japanese, 'a set code means its copy at TCGplayer too, Japanese before Chinese');
+  assert.deepStrictEqual(languagesOf(await ask('iono kilowattrel m2a'))[0], japanese[1]);
+  assert.deepStrictEqual(languagesOf(await ask('059/193 025')), ['English Pikachu', 'English Arctibax'], 'unless every number has its size');
+  // A line of an imported list says its language, English where it does not.
+  const { suggest } = require('../src/finder/suggest');
+  const line = (language) => ({ item: { name: '059/193', language, game: 'pokemon' }, reason: 'missing_identity', candidates: [] });
+  const suggested = await suggest([line('English'), line('Japanese')]);
+  assert.deepStrictEqual(suggested.map(x => x.candidates.map(c => c.language)), [['English'], ['Japanese', 'Japanese']]);
+  // Japan's SM8 is not Lost Thunder.
+  await set('sm8', 'Lost Thunder', 214, 236, '2018-11-02');
+  await cacheNormalizedCards([full('x', 'Lugia', 'tcgp-ja-sm8', 'SM8: Super-Burst Impact', '59', 2, { id: 'tcgplayer-1', language: 'Japanese' })], 'pokemon');
+  library.forget('pokemon');
+  assert.deepStrictEqual((await ask('sm8 059')).chips.map(c => c.val), ['Lost Thunder', '059']);
+  // An old card of a source no longer used does not hide the one there is.
+  await cacheNormalizedCards([full('x', 'Old', 'sv02', 'Paldea Evolved', '060', 1, { id: 'pokemontcg-old-60' }), full('x', 'Used', 'swsh7', 'Evolving Skies', '060', 1, { id: 'tcgdex-en-swsh7-060' })], 'pokemon');
+  library.forget('pokemon');
+  assert.deepStrictEqual(languagesOf(await ask('060/193')), ['English Used']);
+  const old = (await db.run(`INSERT INTO collection (user_id, card_id, quantity, condition, printing, language, game) VALUES (?, 'pokemontcg-old-60', 1, 'Near Mint', 'Normal', 'English', 'pokemon'), (?, 'tcgdex-en-swsh7-060', 1, 'Near Mint', 'Normal', 'English', 'pokemon')`, [alice.id, alice.id])).lastID;
+  assert.deepStrictEqual(names((await ask('mine 060/193')).have.rows), ['Old 060'], 'and of your own, only the ones asked for');
+  await db.run('DELETE FROM collection WHERE id IN (?, ?)', [old, old - 1]);
+  // Without a Japanese card here, a Traditional Chinese one still has its size from Japan's sets.
+  const file = require.resolve('../src/finder/setSizes');
+  const kept = require.cache[file];
+  delete require.cache[file];
+  const fresh = require(file);
+  await db.run('DELETE FROM card_name_set_sizes');
+  await quietly(async () => { fresh.ensure(new Set(['Chinese (Traditional)']), () => {}); await fresh.settled(); });
+  require.cache[file] = kept;
+  assert.strictEqual(fresh.sizeOf(await fresh.read(), 'Chinese (Traditional)', 'M2a'), 193);
+  assert.deepStrictEqual(languagesOf(await ask('odd 059')), ['Phyrexian Arctibax'], 'nor is a card in a language that is not listed lost');
+  assert.deepStrictEqual(languagesOf(await ask('059')), ['English Arctibax'], 'a number alone stays in the language set');
+  assert.deepStrictEqual(languagesOf(await ask('025/165')), ['English Pikachu', 'Japanese ピカチュウ']);
+  await db.run(`DELETE FROM card_cache WHERE set_id IN ('sv02', 'tcgp-ja-m2a', 'M2a', 'odd', 'tcgp-ja-sm8') OR id = 'tcgdex-en-swsh7-060'`);
+  await db.run(`DELETE FROM sets WHERE id IN ('sv02', 'sm8')`);
+  library.forget('pokemon');
 
   // --- 9. A list is refreshed by its differences, and never emptied by a bad answer -----------
   const again = async () => {

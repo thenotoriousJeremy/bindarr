@@ -138,8 +138,7 @@ function gather(lib, names, f, strict) {
     if (c.inSet && row.key === c.inSet.v && c.inSet.ids.includes(row.set)) return true;
     if (row.key !== c.v && row.tail !== c.v) return false;
     if (strict !== 'of' || c.of == null) return true;
-    const set = lib.setOf.get(row.set);
-    return !!set && (set.printed === c.of || set.total === c.of);
+    return library.isOfSize(lib, row, c.of);
   });
   const fits = (row) => (!f.sets || f.sets.has(row.set)) && (!f.years || f.years.has(row.set)) && (!number || number(row));
   const groups = [];
@@ -148,13 +147,20 @@ function gather(lib, names, f, strict) {
   return groups.filter(g => g && g.length);
 }
 
-function gatherBest(lib, names, f) {
-  if (!f.numbers.length) return gather(lib, names, f);
+// The strictest way a line's numbers find a card: `all` that finds any, for the user's own
+// copies, and `shown` that finds one of a source in use, for the cards nobody has to own.
+// `asPrinted`: those have the size typed after every number.
+function gatherBest(lib, names, f, inUse) {
+  const used = (groups) => groups.map(g => g.filter(inUse)).filter(g => g.length);
+  if (!f.numbers.length) { const all = gather(lib, names, f); return { all, shown: used(all), asPrinted: false }; }
+  let all = [];
   for (const strict of [...(f.numbers.some(c => c.of != null) ? ['of'] : []), 'exact', 'start']) {
     const groups = gather(lib, names, f, strict);
-    if (groups.length) return groups;
+    if (!all.length) all = groups;
+    const shown = used(groups);
+    if (shown.length) return { all, shown, asPrinted: strict === 'of' && f.numbers.every(c => c.of != null) };
   }
-  return [];
+  return { all, shown: [], asPrinted: false };
 }
 
 // The cards a reading names outright, none for a number that only starts like one: what a
@@ -201,14 +207,26 @@ async function fromSourceInUse(game) {
   };
 }
 
+// English cards, then Japanese ones, then those of every other language alike.
+const FIRST = ['English', 'Japanese'];
+const byLanguage = (groups) => groups.flatMap(g => [
+  ...FIRST.map(name => g.filter(r => r.lang === name)), g.filter(r => !FIRST.includes(r.lang)),
+]).filter(g => g.length);
+
 // Cards in the language asked for; in every language when there is none in it, or
-// the line is written in another script.
-function inLanguage(groups, f, language, line) {
+// the line is written in another script. A number typed with its set's size,
+// 059/193, is read off a card, whose language nobody said: the other cards that have it
+// printed follow, but not the same card in translation.
+function inLanguage(groups, f, language, line, asPrinted = false) {
   const only = (langs) => groups.map(g => g.filter(r => langs.includes(r.lang))).filter(g => g.length);
   if (f.languages.length) return only(f.languages);
   if (isForeignScript(line)) return groups;
   const own = only([language]);
-  return own.length ? own : groups;
+  if (!own.length) return byLanguage(groups);
+  if (!asPrinted) return own;
+  const slot = (r) => `${r.set}|${r.key}`;
+  const here = new Set(own.flat().map(slot));
+  return [...own, ...byLanguage(groups.map(g => g.filter(r => r.lang !== language && !here.has(slot(r)))))];
 }
 
 // The ids that also pass what only the card's details tell, or null when nothing was
@@ -366,10 +384,10 @@ async function run(ask, reading) {
   const tests = compileTyped(ask, reading, f);
   if (!reading.words.length && !reading.chips.length) return { reading, f, names: null, all: [], groups: [], copies: [], list: null, more: false, found: 0 };
   const names = reading.words.length ? lib.index.match(reading.words, reading.exact) : null;
-  const all = names && !names.length ? [] : gatherBest(lib, names, f);
+  const { all, shown, asPrinted } = names && !names.length ? { all: [], shown: [] } : gatherBest(lib, names, f, ask.inUse);
 
   let copies = names && !names.length ? [] : await findCopies(ask, names, all, f, tests, money);
-  let groups = f.ownOnly ? [] : inLanguage(all.map(g => g.filter(ask.inUse)).filter(g => g.length), f, ask.language, ask.q);
+  let groups = f.ownOnly ? [] : inLanguage(shown, f, ask.language, ask.q, asPrinted);
   let more = false;
   const source = tests.source.length ? lookup.fitting(reading, ask.lang, ask.usd) : null;
   if (source) {
@@ -385,8 +403,9 @@ async function run(ask, reading) {
   }
   if (f.states.includes('want')) groups = groups.map(g => g.filter(r => ask.wanted.has(r.id))).filter(g => g.length);
   if (f.states.includes('missing') && groups.length) {
-    const have = await mine.owned(ask.user.id, all.flat().map(r => r.id));
-    const slots = new Set(all.flat().filter(r => have.has(r.id)).map(r => `${r.set}|${r.key}`));
+    const cards = [...new Set([...all, ...shown].flat())];
+    const have = await mine.owned(ask.user.id, cards.map(r => r.id));
+    const slots = new Set(cards.filter(r => have.has(r.id)).map(r => `${r.set}|${r.key}`));
     groups = groups.map(g => g.filter(r => !have.has(r.id) && !slots.has(`${r.set}|${r.key}`))).filter(g => g.length);
   }
   // `partly`: which of their own cards fit is not known, only some of them.

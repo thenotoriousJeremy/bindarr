@@ -119,6 +119,8 @@ async function fromLibrary(lib, lines) {
     let rows = printings(line, line.entries, inUse);
     if (!rows.length && !line.exact) {
       rows = readWhole(lib, line).filter(inUse);
+      const own = rows.filter(row => row.lang === line.language);
+      if (own.length) rows = own;
       line.sure = rows.length > 1;
     }
     if (rows.length) line.far = farFrom(line)(rows[0]);

@@ -1029,6 +1029,9 @@ database; no request waits for a card source.
   it is searched and every three days after. TCGdex and Scryfall lists go into
   `card_name_list`, never `card_cache`: a row there is a card the install uses, whose
   price is kept up to date.
+- `finder/setSizes.js` keeps the printed size of Japanese, Korean and Chinese
+  sets (`card_name_set_sizes`), which the `sets` table lacks, so `059/193` finds those cards. A
+  number typed with its size is not kept to the language set (`match.inLanguage`).
 - `finder/lookup.js` asks the source for what an answer lacks: a price, a picture,
   Magic's printings of a name, and filters only Scryfall can answer (`f:modern`). Only
   with `deep=1`, which the client sends once the line has rested; `asking` in the
@@ -1239,6 +1242,7 @@ always refused.
 | `decks` | `user_id`, `name`, `description`, `checked_out`, `checked_out_at`, `created_at` |
 | `deck_cards` | Deck contents: `deck_id`, `card_id`, `board` (`main` or `side`; key `(deck_id, card_id, board)`, so a card can be in both; an older table is rebuilt at boot with every row `main`), `quantity`, `is_commander` (main rows only). Which games keep a sideboard, and how big per format, is `deck.sideboard` in `shared/games.json` (`{ max, formats: { name: { max, companionOnly } } }`, `null` unchecked, `0` none), read by `sideboardRule`/`offersSideboard` in `shared/deckRules.mjs`. Every decklist is read by one section-aware reader, `shared/decklist.mjs` (`readDecklist`, also `writeDecklist` for exports), for deck creation, the deck builder's import, precons and the collection import |
 | `card_name_list` / `card_name_lists` | Cards a source lists that nobody here has looked up: `game`, `language`, `ref` (the card id, or the name for Scryfall), `name`, `set_id`, `number`, `image_url`; and when each list was fetched. For the search box only (`db/searchIndex.js`); fetched again if dropped |
+| `card_name_set_sizes` | The size printed after a card's number (`059/193`) of Japanese, Korean and Chinese sets: `game`, `language`, `set_id` (lower case), `printed`, `fetched_at`. For the search box only (`finder/setSizes.js`); fetched again if dropped |
 | `price_history` | Per-card price points over time, powering trend charts |
 | `notification_channels` | Per-user destinations: `type`, `url`/`token` (secrets, never returned), ntfy `topic`, `enabled`, and what it is sent: `events_price`, `events_wishlist`, `events_friends`, `events_admin` |
 | `notification_prefs` / `notification_price_state` | Per-user price-move thresholds; the last price each user was notified about, per card |

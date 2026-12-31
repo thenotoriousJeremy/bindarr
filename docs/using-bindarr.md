@@ -55,7 +55,7 @@ Type words in any order:
 | --- | --- |
 | `charizard`, `char ex` | Cards by name. The first letters of each word are enough. |
 | `charizard 151`, `bolt m10` | Cards in a set, by name or code |
-| `006`, `006/165`, `151 006` | A card number |
+| `006`, `006/165`, `151 006` | A card number. With the total after it, as printed, cards in the other languages you've searched, browsed or added cards in are found too |
 | `bolt foil`, `gengar lp`, `mew japanese`, `151 fire`, `double rare 151`, `1999` | A finish, condition, language, type, rarity or year |
 | `under 5`, `over 20` | A price, in your currency |
 | `in kanto binder`, `tag:grail`, `psa 10`, `graded` | A binder or box, a tag, a grade |

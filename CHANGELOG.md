@@ -12,6 +12,10 @@ release also carries fuller notes on its
   The page used to show a spinner forever.
 - **A new game reaches the TCGCSV mirror on its next run**, even when TCGCSV has no newer
   data. That run downloads only the new game.
+- **A number typed as it is printed finds cards of every language** you have looked up cards
+  in. `059/193` now finds the Japanese card too. Those in the language set come first, then
+  English, Japanese and the rest. A Japanese set's code (`m2a 059`) also finds the cards only
+  TCGplayer has.
 
 ## [2.2.1] - 2026-12-30
 
