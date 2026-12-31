@@ -53,6 +53,7 @@ backend/
     lorcastApi.js          Lorcast (Disney Lorcana) client -> same normalized card shape
     tcgdexApi.js           TCGdex client: multilingual Pokémon cards
     whattrackApi.js         Optional Pokémon prices in GBP: a sweep, no cards or sets
+    englishPictures.js     The English card's picture for a Western card TCGdex has none of
     pokemontcgapi.js        Optional Pokémon client: Western, Japanese and Simplified Chinese print lines
     tcgcsvApi.js           TCGCSV pricing + the tcgplayer_product id mapping
     psaApi.js              PSA cert lookup (what is in the slab), cached forever in psa_cert
@@ -407,6 +408,24 @@ the weekly coverage keeps last week's answer for it, and an install leaves its
 rows alone until a day with data. These sets are priced by `pokemonTcgplayer.refresh` in the
 daily sweep, not by `tcgcsvApi`'s set matcher, and the weekly catalog update never
 asks TCGdex for them.
+
+#### Sets listed twice, and pictures TCGdex does not have
+
+`utils/twinSets.js` names the English sets that TCGdex and TCGplayer both have here under
+names `buildGroupMatcher` does not match, 22 of them, checked by hand. `/api/sets` and the
+search leave out TCGdex's, unless a card of it is in a collection, the trash, a list, a deck
+or a planned pocket. What it is called still finds the other one, and its own cards in
+other languages.
+
+`englishPictures.js` lends Spanish, Portuguese, French, Italian and German cards the English
+picture, by TCGdex's id. TCGdex has the last promos of each era without a picture in any
+language: `pokemonTcgplayer.englishArt` finds TCGplayer's, for these cards and for the English
+ones the search lists. A picture TCGdex names but does not have is only noticed when it
+does not load: `CardImage` then tries TCGplayer's (`marketplaceLinks.sparePicture`), and a
+set's tile `card_spare_url`.
+
+A build of a scan catalog embeds a card without a picture from the one it borrows
+(`cardSets.fetchTcgdexSet`), and gives a card that was here without a picture the same.
 
 #### The game registry
 

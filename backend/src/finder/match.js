@@ -7,6 +7,7 @@ const fxRates = require('../fxRates');
 const languages = require('../utils/languages');
 const pokemonProvider = require('../utils/pokemonProvider');
 const { briefFields } = require('../utils/cardBrief');
+const { hiddenSets } = require('../utils/twinSets');
 const { rateFor } = require('../utils/fx');
 const { parseCardRow, copyValue, valuationOf } = require('../utils/priceHelpers');
 const library = require('./library');
@@ -187,12 +188,14 @@ function slice(groups, offset, limit, order = inOrder) {
 }
 
 // Which cards of a game this install shows today: a Pokémon card is one of the source
-// in use, so a set does not come up twice after a change of source.
+// in use, so a set does not come up twice after a change of source, nor one that two
+// sources have (twinSets.js).
 async function fromSourceInUse(game) {
   if (game !== 'pokemon') return () => true;
-  const setting = await pokemonProvider.configured();
+  const [setting, hidden] = await Promise.all([pokemonProvider.configured(), hiddenSets()]);
   const byLanguage = new Map();
   return (row) => {
+    if (row.lang === 'English' && hidden.has(row.set)) return false;
     let source = byLanguage.get(row.lang);
     if (!source) byLanguage.set(row.lang, source = pokemonProvider.decide(setting, row.lang));
     if (source === pokemonProvider.TCGDEX) return row.id.startsWith('tcgdex-') || row.id.startsWith('tcgplayer-');

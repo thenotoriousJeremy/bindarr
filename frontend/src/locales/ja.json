@@ -232,6 +232,7 @@
   "panel.market": "市場価格",
   "panel.marketAt": "{source} の価格",
   "panel.marketAtEnglish": "{source} の価格（英語版）",
+  "panel.pictureEnglish": "画像は英語版のカードです",
   "panel.noPrice": "価格なし",
   "panel.notListed": "TCGplayer にも Cardmarket にもありません",
   "panel.yours.other": "所持 {count} 枚",

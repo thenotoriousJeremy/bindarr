@@ -14,6 +14,7 @@ const db = require('../db');
 const games = require('../utils/games');
 const { join, start } = require('../utils/backgroundWork');
 const { codesOf } = require('../utils/setCodes');
+const { hiddenSets } = require('../utils/twinSets');
 const { isUnspaced, fold, numberKey, createNameIndex } = require('../../../shared/cardFind.mjs');
 
 const SLICE = 20000;                 // card_cache rows read per statement
@@ -162,6 +163,7 @@ async function readSets(lib) {
   const rows = await db.all(
     `SELECT id, name, series, printed_total, total, release_date, ptcgo_code, symbol_url, logo_url FROM sets WHERE game = ?`, [lib.game]
   );
+  const hidden = lib.game === 'pokemon' ? await hiddenSets() : new Map();
   const sets = [];
   const setOf = new Map();
   for (const r of rows) {
@@ -175,6 +177,9 @@ async function readSets(lib) {
       symbol: r.symbol_url || '', logo: r.logo_url || '',
     };
     set.time = Date.parse(set.date) || 0;
+    // An English set that is not shown (twinSets.js) still has its cards in the other
+    // languages; for the English ones, what it is called means the set shown for it.
+    if (hidden.has(id)) Object.assign(set, { ids: [id, hidden.get(id)], shownAs: hidden.get(id) });
     sets.push(set);
     if (!setOf.has(id)) setOf.set(id, set);
   }

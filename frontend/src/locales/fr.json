@@ -280,6 +280,7 @@
   "panel.market": "Prix du marché",
   "panel.marketAt": "Prix sur {source}",
   "panel.marketAtEnglish": "Prix sur {source} (carte anglaise)",
+  "panel.pictureEnglish": "L'image est celle de la carte anglaise",
   "panel.noPrice": "Pas de prix",
   "panel.notListed": "Introuvable sur TCGplayer et Cardmarket",
   "panel.yours.one": "Ton exemplaire",

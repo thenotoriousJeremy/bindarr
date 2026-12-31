@@ -12,6 +12,18 @@ release also carries fuller notes on its
   The page used to show a spinner forever.
 - **A new game reaches the TCGCSV mirror on its next run**, even when TCGCSV has no newer
   data. That run downloads only the new game.
+- **Sets without a picture.** A Pokémon set whose symbol is missing or does not load shows
+  its logo, or else its most valuable card.
+- **Sets listed twice.** 22 English Pokémon sets (the McDonald's collections, the Trainer
+  Galleries, 30th Classic Collection...) were in the list a second time, mostly without
+  pictures and prices. That one is hidden, unless somebody has a card of it.
+- **Cards that stayed grey although a picture was named for them**, such as the red, green
+  and blue Mew of 30th Celebration, show TCGplayer's picture.
+- **Spanish, Portuguese, French, Italian and German cards without a picture** show the
+  English card's, and say so. A scan catalog you build for one of these languages covers
+  them too, such as the Portuguese Shiny Vault.
+- **Promos without a picture**, such as Garchomp & Giratina GX (SM193), show TCGplayer's in
+  the search and in those languages too.
 
 ## [2.2.1] - 2026-12-30
 

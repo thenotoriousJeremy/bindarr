@@ -203,6 +203,13 @@ async function priceFromTcgcsv(setId, setName, language) {
   }
 }
 
+// A set of TCGdex's, with the pictures it lacks.
+async function listTcgdexWhole(setId, code) {
+  const listed = await listTcgdex(setId, code);
+  if (listed) await require('./englishPictures').fillPictures(code);
+  return listed;
+}
+
 async function listPokemon(setId, lang, { name } = {}) {
   const code = languages.toCode(lang);
   // A set TCGdex does not serve, written from TCGplayer (pokemonTcgplayer.js): its
@@ -219,7 +226,7 @@ async function listPokemon(setId, lang, { name } = {}) {
   const id = await pokemonSetId(setId, code, provider, name);
   let listed;
   if (provider === pokemonProvider.POKEMONTCGAPI) listed = await listPokemontcgapi(id, code);
-  else if (provider === pokemonProvider.TCGDEX) listed = await listTcgdex(id, code);
+  else if (provider === pokemonProvider.TCGDEX) listed = await listTcgdexWhole(id, code);
   else listed = await listPokemontcg(id);
   if (!listed) return null;
   // pokemontcgapi.com rows carry their own source-aware prices; TCGCSV leaves

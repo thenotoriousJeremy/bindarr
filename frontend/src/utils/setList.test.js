@@ -55,7 +55,10 @@ test('the Sets page: all of them with what is owned, and the user\'s own the lis
   assert.deepEqual(ids(collecting(started, sets)), ['sv03.5', 'sv2a'], 'not the complete one');
   assert.equal(collecting(started, sets)[0].year, '2023');
   const url = 'https://assets.tcgdex.net/univ/base/base1/symbol';
-  assert.equal(setsShown({ sets: [{ ...sets[0], symbol_url: url }] })[0].symbol, `${url}.webp`, 'TCGdex wants a file type');
+  assert.deepEqual(setsShown({ sets: [{ ...sets[0], symbol_url: url }] })[0].symbols, [`${url}.webp`], 'TCGdex wants a file type');
+  assert.deepEqual(setsShown({ sets: [{ ...sets[0], symbol_url: url, logo_url: 'logo.png', card_url: 'card.png' }] })[0].symbols, [`${url}.webp`, 'logo.png', 'card.png'], 'what to try next');
+  const mew = setsShown({ sets: [{ ...sets[0], card_url: 'mew.webp', card_spare_url: 'mew.jpg' }] })[0];
+  assert.deepEqual([mew.symbols, mew.cards], [['mew.webp', 'mew.jpg'], ['mew.webp', 'mew.jpg']], 'the same card, from the other source');
   const page = (rest) => ids(setsShown({ mine: started, sets, ...rest }));
   assert.deepEqual(page({}), ['sv10', 'sv03.5', 'sv01', 'base1', 'sv2a'], 'newest first, the undated last');
   assert.deepEqual(page({ sort: 'oldest' }), ['base1', 'sv01', 'sv03.5', 'sv10', 'sv2a']);

@@ -297,26 +297,26 @@ async function replacePokemontcgArt() {
   return borrowArt(langMeta('English'), rows, OLD_ART);
 }
 
-// TCGplayer's picture for each of `bare`, matched within its set's group, written
-// only where `stillSql` still holds.
-async function borrowArt(meta, bare, stillSql) {
-  if (!bare.length) return 0;
+// TCGplayer's picture for each of `cards` it has one of, matched within the group of the
+// card's set: id -> address.
+async function artFor(meta, cards) {
+  const art = new Map();
+  if (!cards.length) return art;
   let groups;
   try {
     groups = await tcgcsv.getGroups(meta.categoryId);
   } catch (e) {
-    if (tcgcsv.isCacheMissError(e)) return 0;
+    if (tcgcsv.isCacheMissError(e)) return art;
     throw e;
   }
   const match = tcgcsv.buildGroupMatcher({ [meta.categoryId]: groups });
   const bySet = new Map();
-  for (const card of bare) {
+  for (const card of cards) {
     if (!bySet.has(card.set_id)) bySet.set(card.set_id, []);
     bySet.get(card.set_id).push(card);
   }
-  let art = 0;
-  for (const [setId, cards] of bySet) {
-    const hit = match(setId, cards[0].set_name, meta.name);
+  for (const [setId, ofSet] of bySet) {
+    const hit = match(setId, ofSet[0].set_name, meta.name);
     if (!hit || hit.categoryId !== meta.categoryId) continue;
     const products = ((await productsToday(meta, hit.group.groupId)) || []).filter(p => p.number);
     const byNumber = new Map();
@@ -325,17 +325,35 @@ async function borrowArt(meta, bare, stillSql) {
       if (!byNumber.has(k)) byNumber.set(k, []);
       byNumber.get(k).push(p);
     }
-    for (const card of cards) {
+    for (const card of ofSet) {
       const p = productFor(card, products, byNumber);
-      if (!p || p.imageUrl === null) continue;   // null: TCGplayer has no picture either
-      const r = await db.run(
-        `UPDATE card_cache SET image_url = ? WHERE id = ? AND ${stillSql}`,
-        [p.imageUrl || productImageUrl(p.productId), card.id]
-      );
-      art += (r && r.changes) || 0;
+      // null: TCGplayer has no picture either
+      if (p && p.imageUrl !== null) art.set(card.id, p.imageUrl || productImageUrl(p.productId));
     }
   }
   return art;
+}
+
+// Written to `bare`, only where `stillSql` still holds.
+async function borrowArt(meta, bare, stillSql) {
+  let art = 0;
+  for (const [id, url] of await artFor(meta, bare)) {
+    const r = await db.run(`UPDATE card_cache SET image_url = ? WHERE id = ? AND ${stillSql}`, [url, id]);
+    art += (r && r.changes) || 0;
+  }
+  return art;
+}
+
+// The same for English cards that need not be in card_cache, by { id, name, number,
+// set_id }: a search lists every card, and other languages borrow the English picture
+// (englishPictures.js). Writes nothing.
+async function englishArt(cards) {
+  if (!cards.length || await pokemonProvider.providerFor('en') !== pokemonProvider.TCGDEX) return new Map();
+  const names = new Map((await db.all(
+    `SELECT id, name FROM sets WHERE game = 'pokemon' AND id IN (SELECT value FROM json_each(?))`,
+    [JSON.stringify([...new Set(cards.map(c => c.set_id))])]
+  )).map(r => [r.id, r.name]));
+  return artFor(langMeta('English'), cards.map(c => ({ ...c, set_name: names.get(c.set_id) || '' })));
 }
 
 // The same for one card that has just been added (cardApi.hydrate).
@@ -622,5 +640,5 @@ async function fallbackSets(lang) {
 
 module.exports = {
   kindOf, isFallbackId, idFor, productIdOf, setIdFor, coverageAsset, finishOf, quotesByProduct,
-  computeCoverage, knownSetIds, loadCoverage, materialize, fillArtForCard, replacePokemontcgArt, ensure, refresh, getCardById, fallbackSets, activeLanguages, LANGS,
+  computeCoverage, knownSetIds, loadCoverage, materialize, fillArtForCard, englishArt, replacePokemontcgArt, ensure, refresh, getCardById, fallbackSets, activeLanguages, LANGS,
 };

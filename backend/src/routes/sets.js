@@ -1,8 +1,26 @@
 const express = require('express');
 const db = require('../db');
 const languages = require('../utils/languages');
+const { hiddenSets } = require('../utils/twinSets');
+const { productImageUrl } = require('../utils/tcgcsvSlim');
 const { route } = require('../utils/route');
 const router = express.Router();
+
+// Pokémon's sources have no symbol or logo for many sets, or name one that is not there.
+// Their dearest card stands for them then, of those that have a picture; and TCGplayer's
+// picture of it (card_spare_url), should the source name one that is not there either.
+async function withPictures(sets, lang) {
+  const language = languages.toName(lang);
+  const pictures = new Map();
+  for (const sql of [
+    `SELECT LOWER(set_id) AS id, image_url, MIN(ref) AS first FROM card_name_list WHERE game = 'pokemon' AND language = ? AND COALESCE(image_url, '') <> '' GROUP BY LOWER(set_id)`,
+    `SELECT LOWER(set_id) AS id, image_url, tcgplayer_product_id AS product, MAX(COALESCE(price_trend, 0)) AS most FROM card_cache WHERE game = 'pokemon' AND language = ? AND COALESCE(image_url, '') <> '' GROUP BY LOWER(set_id)`,
+  ]) for (const row of await db.all(sql, [language])) pictures.set(row.id, row);
+  return sets.map((s) => {
+    const card = pictures.get(String(s.id).toLowerCase());
+    return { ...s, card_url: card?.image_url || '', card_spare_url: card?.product ? productImageUrl(card.product) : '' };
+  });
+}
 
 // Display names for the provider the `sets` table follows, for the Browse view's
 // "TCGplayer lists N sets that TCGdex hasn't published yet".
@@ -24,7 +42,7 @@ router.get('/tcgplayer-unpublished', route("Couldn't load the missing sets", asy
 router.get('/', route("Couldn't load the sets", async (req, res) => {
   const { game, lang } = req.query;
   if (game === 'pokemon' && await require('../utils/pokemonProvider').providerFor(lang) === 'pokemontcgapi') {
-    return res.json(await require('../pokemontcgapi').listSets(lang));
+    return res.json(await withPictures(await require('../pokemontcgapi').listSets(lang), lang));
   }
   // Non-English Pokémon sets are a different list entirely — Japan gets sets the
   // West never sees — and they are not in the `sets` table, which is keyed by id
@@ -36,7 +54,8 @@ router.get('/', route("Couldn't load the sets", async (req, res) => {
       // Brought up to date in the background; this list is what is cached now.
       const fallback = require('../pokemonTcgplayer');
       fallback.ensure(lang).catch(() => {});
-      return res.json([...await require('../tcgdexApi').listSets(lang), ...await fallback.fallbackSets(lang)]);
+      const sets = [...await require('../tcgdexApi').listSets(lang), ...await fallback.fallbackSets(lang)];
+      return res.json(await withPictures(sets, lang));
     } catch (err) {
       console.error(`Failed to fetch ${lang} Pokémon sets from TCGdex:`, err.message);
       return res.json([]); // set autocomplete is a convenience; searching still works
@@ -93,7 +112,9 @@ router.get('/', route("Couldn't load the sets", async (req, res) => {
         .map(s => ({ ...s, children: childMap.get(code(s).toLowerCase().replace(/[^a-z0-9]/g, '')) || [] }))
     );
   }
-  res.json(sets);
+  if (game !== 'pokemon') return res.json(sets);
+  const hidden = await hiddenSets();
+  res.json(await withPictures(sets.filter(s => !hidden.has(s.id)), 'en'));
 }));
 
 module.exports = router;

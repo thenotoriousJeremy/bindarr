@@ -1267,6 +1267,7 @@
   "panel.marketAtEnglish": "Price on {source} (English card)",
   "panel.marketUkSales": "Price on {source} (UK sales)",
   "panel.marketEstimate": "Price on {source} (estimate)",
+  "panel.pictureEnglish": "The picture is of the English card",
   "panel.noPrice": "No price",
   "panel.notListed": "Not found on TCGplayer or Cardmarket",
   "panel.yours.one": "Your copy",

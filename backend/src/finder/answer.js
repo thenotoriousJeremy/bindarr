@@ -113,8 +113,10 @@ function setsNamed(ask, { reading }) {
   const line = reading.words.join(' ');
   const called = line.length > 2 && !reading.chips.length ? lib.sets.filter(s => ` ${s.key}`.includes(` ${line}`)) : [];
   const order = (s) => (s.key === line ? 0 : isRealSet(ask.game, s) ? 1 : 2);
+  // In English, the set shown for one that is here twice (twinSets.js).
+  const shown = (s) => (s && s.shownAs && ask.language === 'English' && lib.setOf.get(s.shownAs)) || s;
   const seen = new Set();
-  return [reading.both && lib.setOf.get(reading.both.ids[0]), ...chosen, ...called.sort((a, b) => order(a) - order(b) || b.time - a.time)]
+  return [reading.both && lib.setOf.get(reading.both.ids[0]), ...chosen, ...called.sort((a, b) => order(a) - order(b) || b.time - a.time)].map(shown)
     .filter(s => s && !seen.has(s.id) && seen.add(s.id)).slice(0, 3);
 }
 
@@ -221,7 +223,7 @@ async function every({ games: asked, ...input }) {
 async function empty(ask, recent = []) {
   const { lib } = ask;
   const now = Date.now();
-  const newest = lib.sets.filter(s => s.time && s.time <= now && s.total && isRealSet(ask.game, s)).sort((a, b) => b.time - a.time).slice(0, 3);
+  const newest = lib.sets.filter(s => !s.shownAs && s.time && s.time <= now && s.total && isRealSet(ask.game, s)).sort((a, b) => b.time - a.time).slice(0, 3);
   const ids = [...new Set(recent)].filter(id => lib.byId.has(id)).slice(0, 3);
   const [sets, cards, copies] = await Promise.all([
     match.setRows(lib, ask.user, newest), match.cardsOf(lib, ids), ids.length ? mine.copies(ask.user.id, ask.game, { ids }) : [],

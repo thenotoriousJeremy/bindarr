@@ -232,6 +232,7 @@
   "panel.market": "市场价",
   "panel.marketAt": "{source} 价格",
   "panel.marketAtEnglish": "{source} 价格（英文卡）",
+  "panel.pictureEnglish": "图片为英文版卡牌",
   "panel.noPrice": "无价格",
   "panel.notListed": "TCGplayer 和 Cardmarket 上都没找到",
   "panel.yours.other": "你的 {count} 张",

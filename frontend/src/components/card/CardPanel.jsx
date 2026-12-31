@@ -32,13 +32,14 @@ import { pickCopies, reachOf } from '../../utils/copyForm';
 import { placeOfCopy, placeText } from '../../utils/finder';
 import { gameInfo, gameOfCard } from '../../utils/games';
 import { displayName, langLabel, setReference } from '../../utils/languages';
-import { shopLinks } from '../../utils/marketplaceLinks';
+import { pictureOf, shopLinks } from '../../utils/marketplaceLinks';
 import { openModals } from '../../utils/modalBehavior';
 import { sendJson } from '../../utils/request';
 import { marketPrice, resolveCardPrice } from '../../utils/resolveCardPrice';
 import { isLandscape } from '../../utils/riftbound';
 import { groupCopies } from '../../utils/stackTiles';
 import { useApi } from '../../utils/useApi';
+import { useCardArtIndex } from '../../utils/cardArt';
 import { useCardArt } from '../../utils/useCardArt';
 import { useFx } from '../../utils/useFx';
 import { usePhone } from '../../utils/useMediaQuery';
@@ -135,6 +136,7 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
   const has = (feature) => gameInfo(game)?.features?.[feature] !== false;
   const customId = game === 'custom' ? shown.card_id || shown.id : null;
   const { data: custom } = useApi(customId && `/api/custom-cards/${encodeURIComponent(customId)}`);
+  const ownArt = useCardArtIndex().has(shown.card_id || shown.id);
   const art = useCardArt(shown, { showToast, onChanged, mayEdit: !!customId && custom?.id === customId && !!custom.can_edit });
   // In a game nobody prices, the tab is for what was paid and a value set on the copy.
   const priced = has('prices');
@@ -243,6 +245,7 @@ function Body({ card, name, phone, frame, beside, edit, start, tab, onTab, onSte
         <div className="card-about">
           {!phone && <h2>{name}</h2>}
           <p>{[shown.set_name, setReference(shown)].filter(Boolean).join(' · ')}</p>
+          {!ownArt && pictureOf(shown) && <p className="add-hint">{t('panel.pictureEnglish')}</p>}
           {price > 0 && <strong><Price value={price} currency={shown.price_currency} /></strong>}
           {movedText && <p className={`card-moved ${moved > 0 ? 'home-up' : 'home-down'}`}>{moved > 0 ? <TrendingUp size={16} aria-hidden="true" /> : <TrendingDown size={16} aria-hidden="true" />} {movedText}</p>}
           {owned && (

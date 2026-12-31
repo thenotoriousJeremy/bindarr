@@ -13,10 +13,11 @@ import { useSetList } from '../../utils/useSetList';
 import { useShownTrigger } from '../../utils/useShownTrigger';
 import { useT } from '../../utils/i18n';
 
-// A set's symbol, or its code where it has none or that does not load.
+// The first of a set's pictures that loads, or its code where none does.
 function SetSymbol({ set }) {
-  const [failed, setFailed] = useState(false);
-  return <span className="sets-picture sets-symbol">{set.symbol && !failed ? <img src={set.symbol} alt="" loading="lazy" onError={() => setFailed(true)} /> : (set.code || set.name || '').slice(0, 4)}</span>;
+  const [failed, setFailed] = useState([]);
+  const src = set.symbols.find(url => !failed.includes(url));
+  return <span className={src && set.cards.includes(src) ? 'sets-picture' : 'sets-picture sets-symbol'}>{src ? <img key={src} src={src} alt="" loading="lazy" onError={() => setFailed([...failed, src])} /> : (set.code || set.name || '').slice(0, 4)}</span>;
 }
 
 const FIRST = 60;
