@@ -119,3 +119,51 @@ test('reset forgets the last account', async () => {
   await store.load();
   assert.equal(fetch.calls.length, 2, 'the next session reads its own');
 });
+
+test('a list read before a heart was tapped does not take it off again', async () => {
+  let answer;
+  const fetch = fakeFetch((url, opts) => (opts.method === 'POST' ? reply(200, { added: 1, card_ids: ['a', 'b'] }) : new Promise(r => { answer = r; })));
+  const store = createWishlistStore(fetch);
+  const first = store.load();
+  answer(await reply(200, { card_ids: ['a'] }));
+  await first;
+  const again = store.load({ force: true });
+  await store.add(['b']);
+  answer(await reply(200, { card_ids: ['a'] }));
+  await again;
+  assert.ok(store.has('b'));
+});
+
+test('a read that fails leaves the hearts as they were', async () => {
+  let status = 200;
+  const store = createWishlistStore(fakeFetch(() => reply(status, { card_ids: ['a'] })));
+  await store.load();
+  status = 500;
+  await store.load({ force: true });
+  assert.ok(store.has('a') && store.isLoaded());
+});
+
+test('without a connection, a list kept from before does not replace the hearts', async () => {
+  let off = false;
+  let headers = new Headers();
+  const kept = { card_ids: ['a', 'c'] };   // as it was read last, before the two taps below
+  const fetch = fakeFetch((url, { method = 'GET' } = {}) => {
+    if (method === 'GET') return Promise.resolve({ ok: true, status: 200, headers, json: async () => kept });
+    return reply(200, { card_ids: method === 'POST' ? ['a', 'b', 'c'] : ['a', 'b'] });
+  });
+  const store = createWishlistStore(fetch, () => off);
+  await store.load();
+  await store.add(['b']);
+  await store.remove('c');
+  const hearts = () => ['a', 'b', 'c'].filter(store.has);
+  off = true;
+  await store.load({ force: true });
+  assert.deepEqual(hearts(), ['a', 'b'], 'offline');
+  off = false;
+  headers = new Headers({ 'X-Bindarr-Offline': '1' });
+  await store.load({ force: true });
+  assert.deepEqual(hearts(), ['a', 'b'], "the service worker's copy");
+  headers = new Headers();
+  await store.load({ force: true });
+  assert.deepEqual(hearts(), ['a', 'c'], 'the server has the last word');
+});

@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowUpDown, Boxes, Copy, CopyPlus, Ellipsis, ExternalLink, Heart, ListFilter, MousePointerClick, RefreshCw } from 'lucide-react';
 import MenuButton from '../MenuButton';
 import FilterList, { FilterChips } from '../cards/FilterList';
@@ -34,7 +34,7 @@ import { useWishlist } from '../../utils/useWishlist';
 const OpenedCard = lazyWithReload(() => import('../finder/OpenedCard'));
 
 const NONE = [];
-const SHOW = ['all', 'owned', 'missing', 'unlisted'];
+const SHOW = ['all', 'owned', 'missing', 'listed', 'unlisted'];
 // Whether the cards that are missing are gray. Kept in this browser, for every set.
 const GRAY_KEY = 'set_gray_missing';
 
@@ -65,6 +65,20 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
   const [packing, setPacking] = useState(false);
   const one = useOneSet({ game, set, lang, active, trigger: useShownTrigger(statsTrigger, active), onUpdate, showToast });
   const { data, error, adding } = one;
+  // A heart that changed, once the taps are over: the server says what is on a wishlist, and
+  // a card taken off one is still marked in the answer on screen.
+  const { reload } = one;
+  const hearts = wishlist.getVersion();
+  const heartsKnown = useRef(wishlist.isLoaded());
+  const heartsRead = useRef(hearts);
+  useEffect(() => {
+    if (!active || hearts === heartsRead.current) return undefined;
+    if (!heartsKnown.current) { heartsKnown.current = wishlist.isLoaded(); heartsRead.current = hearts; return undefined; }
+    const timer = setTimeout(() => { heartsRead.current = hearts; reload(); }, 300);
+    return () => clearTimeout(timer);
+  }, [active, hearts, wishlist, reload]);
+  // What was wished for on another device, and with it the set (above).
+  const readHearts = () => { heartsKnown.current = true; wishlist.load({ force: true }); };
   // As the filters read a card. All are of one set, whose name says nothing here: "151"
   // is a number in it.
   const cards = useMemo(() => (data?.cards || NONE).map(card => ({ ...card, set_name: null, price_trend: card.price })), [data]);
@@ -114,11 +128,12 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
   // `wishlisted` is the server's, from every wishlist; a heart tapped since counts too.
   const wanted = (card) => card.wishlisted || wishlist.has(card.id);
   const unlisted = { show: 'unlisted', variants, wanted, covered: anyVersion ? coveredNames(cards, { variants, wanted }) : null };
-  const shown = sortCards(filterCards(narrowed, show === 'unlisted' ? unlisted : { show, variants }), sort);
+  const shown = sortCards(filterCards(narrowed, show === 'unlisted' ? unlisted : { show, variants, wanted }), sort);
   const shownMissing = shown.filter(card => !isComplete(card, variants));
   const missing = data.cards.filter(card => !isComplete(card, variants));
   const counts = { all: narrowed.length, owned: filterCards(narrowed, { show: 'owned', variants }).length };
   counts.missing = counts.all - counts.owned;
+  counts.listed = filterCards(narrowed, { show: 'listed', wanted }).length;
   counts.unlisted = filterCards(narrowed, unlisted).length;
   const about = missingValue(summary);
   const finish = summary.missing === 0 ? t('sets.complete')
@@ -208,7 +223,7 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
 
       <div className="set-tools">
         <div role="group" aria-label={t('sets.which')}>
-          {SHOW.map(key => <button key={key} type="button" className="finder-chip" aria-pressed={show === key} onClick={() => { setShow(key); if (key === 'unlisted') one.load(); }}>{t(`sets.show.${key}`, { n: formatCount(counts[key]) })}</button>)}
+          {SHOW.map(key => <button key={key} type="button" className="finder-chip" aria-pressed={show === key} onClick={() => { setShow(key); if (key === 'listed' || key === 'unlisted') readHearts(); }}>{t(`sets.show.${key}`, { n: formatCount(counts[key]) })}</button>)}
         </div>
         <button type="button" className="finder-chip" aria-pressed={on > 0 || (filtering && !phone)} aria-expanded={filtering} data-filters="" onClick={() => setFiltering(!filtering)}>
           <ListFilter size={16} aria-hidden="true" /> {t('find.filter')}{on > 0 && <b>{formatCount(on)}</b>}

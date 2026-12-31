@@ -7,17 +7,22 @@
 // Adds and removes show at once and are undone if the server refuses; the
 // server's answer then replaces the set, so it never drifts from the list.
 
+import { fetchJson } from './request.js';
+import { OFFLINE_HEADER } from './swPolicy.js';
+import { serverAway } from './waiting.js';
+
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 // Cards per add request: the server takes at most this many (routes/lists.js BULK_MAX).
 const ADD_MAX = 500;
 
-export function createWishlistStore(fetchFn = (...args) => globalThis.fetch(...args)) {
+export function createWishlistStore(fetchFn = (...args) => globalThis.fetch(...args), offline = serverAway) {
   let ids = new Set();
   let loaded = false;
   let pending = null;
   // Adds/removes still waiting on the server. Only the last to settle takes the
   // server's set, so an earlier answer cannot drop a heart tapped after it.
   let inflight = 0;
+  let writes = 0;   // ever begun: a list read before one is older than what is shown
   let version = 0;
   const listeners = new Set();
 
@@ -35,9 +40,16 @@ export function createWishlistStore(fetchFn = (...args) => globalThis.fetch(...a
   function load({ force = false } = {}) {
     if (pending) return pending;
     if (loaded && !force) return Promise.resolve();
-    pending = fetchFn('/api/lists/default')
-      .then(res => (res.ok ? res.json() : null))
-      .then(body => { if (body && Array.isArray(body.card_ids)) replace(body.card_ids); })
+    const before = writes;
+    const settled = inflight === 0;
+    // Through fetchJson, which puts the hearts that wait for the server on the answer.
+    pending = fetchJson('/api/lists/default', { fetchImpl: fetchFn })
+      .then(({ data, res }) => {
+        // What is shown is newer than an answer kept from before the connection went, and
+        // than one read before a write.
+        if (loaded && (offline() || res.headers?.get(OFFLINE_HEADER) === '1' || !settled || writes !== before)) return;
+        if (Array.isArray(data?.card_ids)) replace(data.card_ids);
+      })
       .catch(() => { /* offline: the hearts show what they last knew */ })
       .finally(() => { pending = null; });
     return pending;
@@ -63,6 +75,7 @@ export function createWishlistStore(fetchFn = (...args) => globalThis.fetch(...a
     const out = { added: 0, already: 0, failed: [], error: null };
     let serverIds = null;
     inflight++;
+    writes++;
     try {
       for (let i = 0; i < wanted.length; i += ADD_MAX) {
         const part = wanted.slice(i, i + ADD_MAX);
@@ -107,6 +120,7 @@ export function createWishlistStore(fetchFn = (...args) => globalThis.fetch(...a
       emit();
     };
     inflight++;
+    writes++;
     try {
       const res = await fetchFn(`/api/lists/default/items/${encodeURIComponent(cardId)}`, { method: 'DELETE' });
       if (!res.ok) { undo(); return false; }

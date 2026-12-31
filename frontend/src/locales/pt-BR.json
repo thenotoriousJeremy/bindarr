@@ -1082,6 +1082,7 @@
   "sets.show.all": "Todas ({n})",
   "sets.show.owned": "Tenho {n}",
   "sets.show.missing": "Faltam ({n})",
+  "sets.show.listed": "Nos desejos {n}",
   "sets.show.unlisted": "Fora dos desejos {n}",
   "sets.anyVersion": "Qualquer versão vale",
   "sets.anyVersionHint": "Oculta a carta se você tem outro número dela nesta coleção ou se ele está em uma lista de desejos",

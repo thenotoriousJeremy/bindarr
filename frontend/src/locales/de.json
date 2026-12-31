@@ -994,6 +994,7 @@
   "sets.show.all": "Alle {n}",
   "sets.show.owned": "Vorhanden {n}",
   "sets.show.missing": "Fehlend {n}",
+  "sets.show.listed": "Auf Wunschliste {n}",
   "sets.show.unlisted": "Nicht auf Wunschliste {n}",
   "sets.anyVersion": "Jede Version zählt",
   "sets.anyVersionHint": "Blendet eine Karte aus, wenn du sie mit einer anderen Nummer in diesem Set hast oder auf einer Wunschliste führst",

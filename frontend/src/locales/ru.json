@@ -1170,6 +1170,7 @@
   "sets.show.all": "Все: {n}",
   "sets.show.owned": "Есть: {n}",
   "sets.show.missing": "Не хватает: {n}",
+  "sets.show.listed": "В желаниях {n}",
   "sets.show.unlisted": "Не в желаниях {n}",
   "sets.anyVersion": "Любая версия считается",
   "sets.anyVersionHint": "Скрывает карту, если другой её номер из этого выпуска уже у тебя или в списке желаний",
