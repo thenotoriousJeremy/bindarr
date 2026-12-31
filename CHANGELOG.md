@@ -6,6 +6,13 @@ release also carries fuller notes on its
 
 ## [Unreleased]
 
+### Fixed
+
+- **Sets says when a game's card list isn't available yet**, with a button to try again.
+  The page used to show a spinner forever.
+- **A new game reaches the TCGCSV mirror on its next run**, even when TCGCSV has no newer
+  data. That run downloads only the new game.
+
 ## [2.2.1] - 2026-12-30
 
 ### Added

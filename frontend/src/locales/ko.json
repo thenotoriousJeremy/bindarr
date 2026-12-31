@@ -828,6 +828,7 @@
   "sets.noSetMatches": "일치하는 세트가 없어요",
   "sets.errList": "세트를 불러오지 못했어요.",
   "sets.listPending": "{game} 카드 목록을 아직 내려받는 중이에요. 다 받으면 세트가 여기에 나와요.",
+  "sets.noList": "{game} 카드 목록을 아직 사용할 수 없어요.",
   "sets.noOwnedSets": "카드를 가진 세트가 여기에 나와요",
   "sets.loadingSet": "세트를 불러오는 중이에요. 처음에는 몇 초 걸려요.",
   "sets.errLoad": "세트를 불러오지 못했어요",

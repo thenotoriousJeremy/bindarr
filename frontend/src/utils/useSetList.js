@@ -7,7 +7,7 @@ const NONE = [];
 
 // A game's sets, oldest first; per card language for Pokémon, as Japan has sets the West
 // never sees. `pending` while a phone is still writing the list of a game from TCGplayer's
-// catalogue: it is asked for again until it is there.
+// catalogue: it is asked for again until it is there. `loading` until the first answer.
 export function useSetList(game, lang = 'en', { active = true } = {}) {
   const key = `sets:${game}:${lang}`;
   const { data, error, refetch } = useApi(key, async ({ signal }) => {
@@ -22,7 +22,7 @@ export function useSetList(game, lang = 'en', { active = true } = {}) {
     const timer = setInterval(refetch, ASK_AGAIN);
     return () => clearInterval(timer);
   }, [pending, active, refetch]);
-  return { sets: here?.sets || NONE, pending, error: here ? null : error, refetch };
+  return { sets: here?.sets || NONE, loading: !here && !error, pending, error: here ? null : error, refetch };
 }
 
 // The sets someone has cards of, most first; read again when `trigger` changes.

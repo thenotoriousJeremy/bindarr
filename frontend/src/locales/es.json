@@ -978,6 +978,7 @@
   "sets.noSetMatches": "Ningún set coincide",
   "sets.errList": "No se pudieron cargar los sets.",
   "sets.listPending": "La lista de cartas de {game} aún se está descargando. Los sets aparecerán aquí cuando termine.",
+  "sets.noList": "La lista de cartas de {game} aún no está disponible.",
   "sets.noOwnedSets": "Aquí aparecen los sets de los que tienes cartas",
   "sets.loadingSet": "Cargando el set. La primera vez tarda unos segundos.",
   "sets.errLoad": "No se pudo cargar este set",

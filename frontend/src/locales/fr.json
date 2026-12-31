@@ -978,6 +978,7 @@
   "sets.noSetMatches": "Aucune extension trouvée",
   "sets.errList": "Impossible de charger les extensions.",
   "sets.listPending": "La liste des cartes {game} est encore en cours de téléchargement. Les extensions apparaîtront ici à la fin.",
+  "sets.noList": "La liste des cartes {game} n'est pas encore disponible.",
   "sets.noOwnedSets": "Les extensions dont tu as des cartes apparaissent ici",
   "sets.loadingSet": "Chargement de l'extension. La première fois prend quelques secondes.",
   "sets.errLoad": "Impossible de charger cette extension",

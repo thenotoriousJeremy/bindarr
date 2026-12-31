@@ -22,7 +22,9 @@
 //
 // TCGCSV's rules, all enforced here rather than trusted to the caller:
 //   - a User-Agent naming the mirror and linking the project;
-//   - /last-updated.txt first, and a full sync only when it moved;
+//   - /last-updated.txt first, and a full sync only when it moved. When it has not,
+//     only optional categories the published tree has never held are fetched,
+//     so a new game does not wait for the stamp or need a forced full sync;
 //   - strictly serial, at least 100 ms between requests;
 //   - a hard request cap far below the daily allowance, retries included;
 //   - 403 or 429 ends the run at once, with no retry;
@@ -334,14 +336,34 @@ export async function sync(options, log = console) {
   if (!Number.isFinite(Date.parse(current))) {
     throw new Error(`last-updated.txt is not a timestamp: ${current.slice(0, 80) || '(empty)'}`);
   }
-  if (!isNewer(current, previous, log)) {
+  // Optional categories the published tree has never held. They are fetched even
+  // when the stamp has not moved, or a game added to the workflow's list would stay
+  // empty until it did.
+  const inTree = (categoryId) => exists(fileOf(out, `/tcgplayer/${categoryId}/groups`));
+  const absent = [];
+  for (const categoryId of optionalCategories) {
+    if (!categories.includes(categoryId) && !(await inTree(categoryId))) absent.push(categoryId);
+  }
+  const moved = isNewer(current, previous, log);
+  // A run for the new categories alone publishes the rest of the tree as it was
+  // checked out, so without the core ones there it would publish a mirror without them.
+  const treeHeld = (await Promise.all(categories.map(inTree))).every(Boolean);
+  if (!moved && !(absent.length && treeHeld)) {
     log.log(`TCGCSV last updated ${current}; published copy is ${previous}. Nothing to sync.`);
     return { status: 'unchanged', lastUpdated: current, requests: client.count };
   }
+  if (!moved) {
+    log.log(`TCGCSV last updated ${current}; published copy is ${previous}, but ${absent.join(', ')} `
+      + `${absent.length === 1 ? 'is' : 'are'} not mirrored yet. Syncing only ${absent.length === 1 ? 'that one' : 'those'}.`);
+  }
+
+  // What this run asks TCGCSV for. The other categories cannot have changed since the
+  // published copy, prices included, so they are left as they are in the tree.
+  const core = moved ? categories : [];
 
   // Optional categories are vetted by name first, and dropped (not fatal) when
   // they do not look like the game they are meant to be.
-  let optional = optionalCategories.filter(c => !categories.includes(c));
+  let optional = moved ? optionalCategories.filter(c => !categories.includes(c)) : absent;
   if (optional.length) {
     const urlPath = '/tcgplayer/categories';
     const envelope = parseEnvelope(urlPath, await client.get(urlPath));
@@ -378,7 +400,7 @@ export async function sync(options, log = console) {
     return { categoryId, groups, due, body, cost: groups.length + due.size };
   };
 
-  for (const categoryId of categories) plan.push(await fetchGroups(categoryId));
+  for (const categoryId of core) plan.push(await fetchGroups(categoryId));
   const coreNeeded = client.count + plan.reduce((n, p) => n + p.cost, 0);
   if (coreNeeded > maxRequests) {
     // Fail before the bulk of the run rather than part-way through it: a sync the
@@ -399,6 +421,12 @@ export async function sync(options, log = console) {
       continue;
     }
     plan.push(entry);
+  }
+
+  if (!moved && !plan.length) {
+    // None of them passed the name check or fit under the cap: nothing to publish.
+    log.log(`${absent.join(', ')} could not be mirrored; keeping the published copy.`);
+    return { status: 'unchanged', lastUpdated: current, requests: client.count };
   }
 
   let groupCount = 0, productFetches = 0;

@@ -828,6 +828,7 @@
   "sets.noSetMatches": "没有匹配的系列",
   "sets.errList": "无法加载系列。",
   "sets.listPending": "{game}卡牌列表还在下载。下完后系列会出现在这里。",
+  "sets.noList": "{game}卡牌列表暂不可用。",
   "sets.noOwnedSets": "有卡的系列会显示在这里",
   "sets.loadingSet": "正在加载系列。第一次要等几秒。",
   "sets.errLoad": "无法加载这个系列",

@@ -491,6 +491,7 @@
   "sets.noSetMatches": "No sets match",
   "sets.errList": "Couldn't load the sets.",
   "sets.listPending": "The {game} card list is still downloading. Sets show up here when it finishes.",
+  "sets.noList": "The {game} card list isn't available yet.",
   "sets.noOwnedSets": "Sets you have cards from show up here",
   "sets.loadingSet": "Loading the set. The first time takes a few seconds.",
   "sets.errLoad": "Couldn't load this set",

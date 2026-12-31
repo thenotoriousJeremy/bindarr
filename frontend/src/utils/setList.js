@@ -61,6 +61,13 @@ export function collecting(mine, sets) {
   return mine.filter(m => m.ownedUnique < m.totalCards).slice(0, 3).map(m => asOwn(m, known.get(codeOf(m.setId))));
 }
 
+// What a page says in place of an empty list of sets, as a translation key. A game whose card
+// list never arrived (a new game, or a source that is down) has nothing for a search to match.
+export function emptySetsKey({ mine = [], sets = [], typed = '', startedOnly = false }) {
+  if (startedOnly && !typed) return 'sets.noOwnedSets';
+  return sets.length || mine.length ? 'sets.noSetMatches' : 'sets.noList';
+}
+
 export const SET_SORTS = ['newest', 'oldest', 'name', 'percent'];
 
 // The page's sets: all of the game's with what is owned of each, and the user's own that
