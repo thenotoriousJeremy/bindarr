@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { matchSets } from '../utils/setList';
+import { emptySetsKey, matchSets } from '../utils/setList';
 import { useSetList } from '../utils/useSetList';
 import { gameLabel } from '../utils/games';
 import { useT } from '../utils/i18n';
@@ -12,7 +12,7 @@ const CLOSED = { own: [], rest: [] };
 // language, which decides what sets there are for Pokémon. `onPick({ id, name, lang })`.
 export default function SetPicker({ id, game, lang = 'en', mine, chosen = '', active = true, onPick, inputRef }) {
   const { t } = useT();
-  const { sets, pending, error, refetch } = useSetList(game, lang, { active });
+  const { sets, loading, pending, error, refetch } = useSetList(game, lang, { active });
   const [typed, setTyped] = useState(null); // null while the list is closed
   const [at, setAt] = useState(0);
   const listRef = useRef(null);
@@ -78,7 +78,7 @@ export default function SetPicker({ id, game, lang = 'en', mine, chosen = '', ac
           {group(t('sets.allSets'), rest, own.length)}
           {pending ? <p>{t('sets.listPending', { game: gameLabel(game) })}</p>
             : error ? <p>{t('sets.errList')} <button type="button" className="finder-link" onClick={refetch}>{t('common.retry')}</button></p>
-              : options.length === 0 && <p>{t('sets.noSetMatches')}</p>}
+              : options.length === 0 && <p>{loading ? t('common.loading') : t(emptySetsKey({ mine, sets, typed }), { game: gameLabel(game) })}</p>}
         </div>
       )}
     </div>

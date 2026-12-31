@@ -828,6 +828,7 @@
   "sets.noSetMatches": "沒有符合的系列",
   "sets.errList": "無法載入系列。",
   "sets.listPending": "{game} 卡表還在下載，下載完系列就會出現。",
+  "sets.noList": "{game} 卡表目前還無法使用。",
   "sets.noOwnedSets": "有卡的系列會顯示在這裡",
   "sets.loadingSet": "正在載入系列，第一次需要幾秒鐘。",
   "sets.errLoad": "無法載入這個系列",

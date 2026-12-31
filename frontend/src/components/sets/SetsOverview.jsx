@@ -4,7 +4,7 @@ import GameChips from '../GameChips';
 import UnpublishedSetsNotice from '../UnpublishedSetsNotice';
 import { gameLabel } from '../../utils/games';
 import { getLanguagesForGame, langLabel } from '../../utils/languages';
-import { SET_SORTS, collecting, picturesOf, setsShown } from '../../utils/setList';
+import { SET_SORTS, collecting, emptySetsKey, picturesOf, setsShown } from '../../utils/setList';
 import { useCardArtIndex } from '../../utils/cardArt';
 import { formatCount } from '../../utils/translate';
 import { useApi } from '../../utils/useApi';
@@ -56,7 +56,7 @@ export default function SetsOverview({ active, game, onGame, statsTrigger, onOpe
   const [sort, setSort] = useState('newest');
   const [startedOnly, setStartedOnly] = useState(false);
   const [most, setMost] = useState(FIRST);
-  const { sets, pending, error, refetch } = useSetList(game, lang, { active });
+  const { sets, loading, pending, error, refetch } = useSetList(game, lang, { active });
   const art = useCardArtIndex();
   const started = useApi(`/api/set-completion/started?game=${game}`, null, { deps: [useShownTrigger(statsTrigger, active)] });
   const mine = started.data?.sets?.[0]?.game === game || !started.data?.sets?.length ? started.data?.sets || [] : [];
@@ -66,7 +66,8 @@ export default function SetsOverview({ active, game, onGame, statsTrigger, onOpe
   const change = (fn) => (value) => { fn(value); setMost(FIRST); };
   // Waited for: the sets started go above the list, and would push it down on arriving.
   const startedAsked = !!(started.data || started.error);
-  const waiting = !error && !pending && (!startedAsked || (sets.length === 0 && !list.length)) && !typed && !startedOnly;
+  const waiting = !error && !pending && (!startedAsked || (loading && !list.length)) && !typed && !startedOnly;
+  const emptyKey = emptySetsKey({ mine, sets, typed, startedOnly });
 
   return (
     <div className="sets-page">
@@ -100,7 +101,12 @@ export default function SetsOverview({ active, game, onGame, statsTrigger, onOpe
       {error && <p className="home-note">{t('sets.errList')} <button type="button" className="finder-link" onClick={refetch}>{t('common.retry')}</button></p>}
       {pending && <p className="home-note" role="status">{t('sets.listPending', { game: gameLabel(game) })}</p>}
       {waiting && <div key="wait" className="spinner" />}
-      {!waiting && !error && !pending && !list.length && <p className="home-note">{t(startedOnly && !typed ? 'sets.noOwnedSets' : 'sets.noSetMatches')}</p>}
+      {!waiting && !loading && !error && !pending && !list.length && (
+        <p className="home-note">
+          {t(emptyKey, { game: gameLabel(game) })}
+          {emptyKey === 'sets.noList' && <> <button type="button" className="finder-link" onClick={refetch}>{t('common.retry')}</button></>}
+        </p>
+      )}
       <ul className="sets-list">
         {!waiting && list.slice(0, most).map(set => (
           <li key={`${set.id}|${set.lang || ''}`}>

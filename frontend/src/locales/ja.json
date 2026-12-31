@@ -828,6 +828,7 @@
   "sets.noSetMatches": "一致するセットはありません",
   "sets.errList": "セットを読み込めませんでした。",
   "sets.listPending": "{game} のカード一覧をダウンロード中です。終わるとここにセットが表示されます。",
+  "sets.noList": "{game} のカード一覧はまだ利用できません。",
   "sets.noOwnedSets": "カードを持っているセットがここに表示されます",
   "sets.loadingSet": "セットを読み込み中です。初回は数秒かかります。",
   "sets.errLoad": "このセットを読み込めませんでした",

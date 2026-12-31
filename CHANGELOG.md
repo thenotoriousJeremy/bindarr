@@ -8,12 +8,10 @@ release also carries fuller notes on its
 
 ### Fixed
 
-- **A game added to the TCGCSV mirror is mirrored on the next run, not the
-  next data change.** A sync run that found TCGCSV's timestamp unmoved skipped
-  everything, including categories the mirror had never held, so a newly added
-  game appeared to succeed while quietly waiting for someone to press
-  **force**. A run now syncs when a configured category is missing, fetching
-  only that category; one that fails its name check still changes nothing.
+- **Sets says when a game's card list isn't available yet**, with a button to try again.
+  The page used to show a spinner forever.
+- **A new game reaches the TCGCSV mirror on its next run**, even when TCGCSV has no newer
+  data. That run downloads only the new game.
 
 ## [2.2.1] - 2026-12-30
 

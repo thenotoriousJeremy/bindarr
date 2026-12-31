@@ -978,6 +978,7 @@
   "sets.noSetMatches": "Nenhuma edição encontrada",
   "sets.errList": "Não foi possível carregar as edições.",
   "sets.listPending": "A lista de cartas de {game} ainda está baixando. As edições aparecem aqui quando terminar.",
+  "sets.noList": "A lista de cartas de {game} ainda não está disponível.",
   "sets.noOwnedSets": "As edições de que você tem cartas aparecem aqui",
   "sets.loadingSet": "Carregando a edição. Na primeira vez leva alguns segundos.",
   "sets.errLoad": "Não foi possível carregar esta edição",

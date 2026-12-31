@@ -409,23 +409,25 @@ test('a newly added optional category is mirrored even when the stamp has not mo
     // The same plain dispatch, 68 newly configured, stamp unmoved: no force.
     r = await runSync([...base, '--categories', '3,85', '--optional-categories', '68', '--previous-last-updated', LAST_UPDATED.trim()]);
     assert.equal(r.code, 0, 'a never-mirrored category is reason enough to sync and publish');
-    assert.match(r.stdout, /not mirrored yet\. Syncing anyway/);
-    const fetched = server.requests.map(q => q.path);
-    for (const p of ['/tcgplayer/68/groups', '/tcgplayer/68/601/products', '/tcgplayer/68/601/prices']) {
-      assert.ok(fetched.includes(p), `${p} is fetched despite the unchanged stamp`);
-    }
-    // The existing categories are not re-downloaded wholesale: products only
-    // for today's rotation (as any incremental run), and prices as always.
-    const core = [101, 102, 201];
-    const due = core.filter(g => productsDue(
-      { groupId: g }, { previous: new Map([[g, null]]), haveFile: true, refreshAll: false, now: Date.now() },
-    )).length;
-    assert.equal(fetched.filter(p => /^\/tcgplayer\/(3|85)\/\d+\/products$/.test(p)).length, due, 'no wholesale re-fetch of the old categories');
-    assert.equal(fetched.filter(p => /^\/tcgplayer\/(3|85)\/\d+\/prices$/.test(p)).length, core.length, 'prices still refresh');
+    assert.match(r.stdout, /not mirrored yet\. Syncing only that one/);
+    assert.deepEqual(server.requests.map(q => q.path), [
+      '/last-updated.txt', '/tcgplayer/categories',
+      '/tcgplayer/68/groups', '/tcgplayer/68/601/products', '/tcgplayer/68/601/prices',
+    ], 'only the new category is fetched: nothing else can have changed');
     const groups = await read(out, '/tcgplayer/68/groups');
     assert.equal(groups.results[0].groupId, 601, 'the new category lands in the published tree');
     const index = await read(out, '/bindarr/index.json');
     assert.ok(Object.keys(index.files).includes(`/bindarr/v${index.slim}/68/products`), 'and in the slim bundles');
+    for (const c of [3, 85]) assert.ok(index.files[`/bindarr/v${index.slim}/${c}/prices`], `category ${c} is still published`);
+  });
+});
+
+test('without the published tree, an unmoved stamp still means nothing to sync', async () => {
+  await withFixture(fixtureRoutes(), async ({ server, base }) => {
+    // The marker was read but the tree was not: syncing 68 alone would publish a mirror without 3 and 85.
+    const r = await runSync([...base, '--categories', '3,85', '--optional-categories', '68', '--previous-last-updated', LAST_UPDATED.trim()]);
+    assert.equal(r.code, 78, r.stderr);
+    assert.deepEqual(server.requests.map(q => q.path), ['/last-updated.txt']);
   });
 });
 

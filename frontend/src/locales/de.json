@@ -903,6 +903,7 @@
   "sets.noSetMatches": "Keine passenden Sets",
   "sets.errList": "Sets konnten nicht geladen werden.",
   "sets.listPending": "Die Kartenliste für {game} wird noch geladen. Danach erscheinen die Sets hier.",
+  "sets.noList": "Die Kartenliste für {game} ist noch nicht verfügbar.",
   "sets.noOwnedSets": "Sets, aus denen du Karten hast, erscheinen hier",
   "sets.loadingSet": "Set wird geladen. Beim ersten Mal dauert es ein paar Sekunden.",
   "sets.errLoad": "Set konnte nicht geladen werden",

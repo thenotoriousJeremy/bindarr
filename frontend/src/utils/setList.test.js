@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { codeOf, collecting, matchSets, picturesOf, setsShown } from './setList.js';
+import { codeOf, collecting, emptySetsKey, matchSets, picturesOf, setsShown } from './setList.js';
 
 const sets = [
   { id: 'base1', name: 'Base Set', release_date: '1999/01/09' },
@@ -62,6 +62,14 @@ test('the Sets page: all of them with what is owned, and the user\'s own the lis
   assert.deepEqual(page({ sort: 'percent' }).slice(0, 3), ['sv10', 'sv03.5', 'sv2a']);
   assert.deepEqual(page({ startedOnly: true }), ['sv10', 'sv03.5', 'sv2a']);
   assert.deepEqual(page({ typed: 'mew' }), ['sv03.5'], 'by the code printed on the cards');
+});
+
+test('an empty list says whether nothing matches or the game has no sets at all', () => {
+  assert.equal(emptySetsKey({ sets, typed: 'zzz' }), 'sets.noSetMatches');
+  assert.equal(emptySetsKey({ mine, typed: 'zzz' }), 'sets.noSetMatches');
+  assert.equal(emptySetsKey({}), 'sets.noList');
+  assert.equal(emptySetsKey({ typed: 'zzz' }), 'sets.noList', 'whatever was typed');
+  assert.equal(emptySetsKey({ sets, startedOnly: true }), 'sets.noOwnedSets');
 });
 
 test('a set\'s pictures: its images, then art added here for cards with none', () => {
