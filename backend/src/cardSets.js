@@ -419,12 +419,26 @@ async function fetchTcgdexSet(set, lang) {
   if (!all.length) {
     throw absent(`TCGdex has no cards for "${setName}" (${set}) in ${langName} yet. Try another set or language.`);
   }
-  if (!all.some(c => c.image)) {
+  // A card TCGdex has no picture of in one of Europe's languages is embedded from the one
+  // the app shows for it, the English card's (englishPictures.js).
+  const english = require('./englishPictures');
+  const bare = !english.borrows(code) ? [] : all.filter(c => !c.image && c.id && c.localId != null)
+    .map(c => ({ id: `tcgdex-${code}-${c.id}`, brief: c.id, set_id: r.data.id || set, number: String(c.localId), image_url: '' }));
+  const lent = new Map();
+  if (bare.length) {
+    try {
+      // The English cards' pictures are read from their list, which this install may not have.
+      await require('./finder/lists').wait('pokemon', 'en');
+      for (const c of await english.lendPictures(bare, code)) lent.set(c.brief, c.image_url);
+    } catch (e) { console.warn(`cardSets: no pictures borrowed for ${langName} set ${set}: ${e.message}`); }
+  }
+  if (!all.some(c => c.image) && !lent.size) {
     throw absent(`TCGdex has no pictures for "${setName}" (${set}) in ${langName}, so its cards can't be scanned. You can still add them by name.`);
   }
   const cards = [];
   for (const brief of all) {
-    if (!brief.image) continue; // this card has no art yet; the rest of the set does
+    const borrowed = lent.get(brief.id);
+    if (!brief.image && !borrowed) continue; // this card has no art yet; the rest of the set does
     cards.push({
       name: brief.name || '',
       set: r.data.id || set,
@@ -433,7 +447,8 @@ async function fetchTcgdexSet(set, lang) {
       // otherwise be handed, and an upscaled blur embeds worse than the sharp 448
       // crop a camera produces. WebP: the same 600x825 image at about a quarter
       // of the PNG's bytes. See catalog.js embedUrl for the swap on the cached url.
-      img: `${brief.image}/high.webp`,
+      img: borrowed || `${brief.image}/high.webp`,
+      borrowed,
       raw: { ...brief, set: { id: r.data.id || set, name: setName } },
       tcgdex: true,
     });
@@ -535,6 +550,18 @@ async function cacheSetCards(game, set, lang, { excludeChildCodes = [], codes = 
   return cards;
 }
 
+// A thin row leaves a card that is here already as it is (cardCache.js). Its picture is
+// still wanted: any for a card without one, and the card's own in place of a borrowed one.
+async function refreshPictures(rows, cards, code) {
+  const db = require('./db');
+  await db.withTransaction(async () => {
+    for (let i = 0; i < rows.length; i++) {
+      const keep = cards[i].borrowed ? '%' : `https://assets.tcgdex.net/${code}/%`; // what stays: any, or only its own
+      await db.run(`UPDATE card_cache SET image_url = ? WHERE id = ? AND (COALESCE(image_url, '') = '' OR image_url NOT LIKE ?)`, [rows[i].image_url, rows[i].id, keep]);
+    }
+  });
+}
+
 // Cache full card data so the post-match /api/search is an instant local
 // card_cache hit instead of a live (throttled) provider fetch per scan.
 async function cacheFetchedCards(game, cards, code, useTcgdex) {
@@ -561,7 +588,9 @@ async function cacheFetchedCards(game, cards, code, useTcgdex) {
         // `incomplete` so they read as stale and get filled in when the card is
         // actually added (see the add route) or by the price sweep.
         const tcgdexApi = require('./tcgdexApi');
-        await tcgdexApi.cacheCards(cards.map(c => tcgdexApi.normalizeCard(c.raw, code)), { incomplete: true });
+        const rows = cards.map(c => ({ ...tcgdexApi.normalizeCard(c.raw, code), ...(c.borrowed && { image_url: c.borrowed }) }));
+        await tcgdexApi.cacheCards(rows, { incomplete: true });
+        if (!languages.isEnglish(code)) await refreshPictures(rows, cards, code);
       }
     } catch (e) { console.warn(`cardSets: caching cards failed: ${e.message}`); }
 }

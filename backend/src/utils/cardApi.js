@@ -110,6 +110,7 @@ async function hydrate(id) {
     await tcgdexApi.hydrateCard(id);
     // TCGdex serves some sets with no art at all: borrow TCGplayer's now.
     await require('../pokemonTcgplayer').fillArtForCard(id);
+    await require('../englishPictures').fillPictures(tcgdexApi.idLanguage(id), id);
   } catch (e) { console.warn(`Could not hydrate ${id}: ${e.message}`); }
 }
 

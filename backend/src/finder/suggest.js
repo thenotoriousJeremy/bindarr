@@ -42,7 +42,7 @@ function setFinder(lib) {
       if (hits.length) return new Set(hits.flatMap(set => set.ids));
     }
     const row = listed(said[0], said[said.length - 1]);
-    return new Set(row ? [row.id] : []);
+    return new Set(row ? lib.sets.find(set => set.id === row.id).ids : []);
   };
 }
 

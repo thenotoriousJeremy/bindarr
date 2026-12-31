@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { cardBackFor } from '../utils/cardBack';
 import { artUrl, useCardArtIndex } from '../utils/cardArt';
+import { sparePicture } from '../utils/marketplaceLinks';
 import { isNative, isDeviceMode } from '../apiBase';
 
 // Every card image in the app. A drop-in for the plain <img src={card.image_url}>
@@ -18,9 +19,10 @@ import { isNative, isDeviceMode } from '../apiBase';
 //                         deliberate act: if it exists, it is what was wanted,
 //                         including as an override for provider art judged wrong.
 //   2. provider art     — Scryfall / pokemontcg.io / TCGdex, the normal case.
-//   3. the card back    — drawn locally, so this step cannot itself fail.
+//   3. TCGplayer's     — for a Pokémon card whose picture TCGdex names but does not have.
+//   4. the card back    — drawn locally, so this step cannot itself fail.
 //
-// Step 3 is why onError chaining is used rather than a plain src: a URL that 404s
+// Step 4 is why onError chaining is used rather than a plain src: a URL that 404s
 // or a CDN that is unreachable has to degrade the same way an absent one does.
 
 // In the app pointed at a server, an <img src="/api/card-art/..."> resolves
@@ -71,6 +73,7 @@ export default function CardImage({ card, src, alt, game, ...imgProps }) {
   const chain = [
     contributed,
     provider || null,
+    (provider && provider === card?.image_url && sparePicture(card)) || null,
     back,
   ].filter(Boolean);
 

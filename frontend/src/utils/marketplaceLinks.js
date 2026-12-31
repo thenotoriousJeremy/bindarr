@@ -164,6 +164,25 @@ export function priceSource(card) {
   return { name, currency, ...(proxy && { english: true }) };
 }
 
+// Whose picture a card shows when it is not its own, else null: a Spanish card without one
+// has the English card's (backend englishPictures.js).
+export function pictureOf(card) {
+  const id = String(card?.card_id || card?.id || '');
+  const url = card?.image_url || '';
+  const tcgplayers = /^https:\/\/tcgplayer-cdn\./.test(url);
+  if (/^tcgdex-(es|pt|fr|it|de)-/.test(id)) return tcgplayers || /^https:\/\/assets\.tcgdex\.net\/en\//.test(url) ? 'English' : null;
+  return null;
+}
+
+// TCGplayer's picture of a card TCGdex names one for, for when that is not there (it lists
+// 30th Celebration's red, green and blue Mew with pictures it does not have). English and
+// Japanese only: another language's card has the English product.
+export function sparePicture(card) {
+  const product = card?.tcgplayer_product_id;
+  return product && /^tcgdex-(en|ja)-/.test(card.card_id || card.id || '')
+    ? `https://tcgplayer-cdn.tcgplayer.com/product/${product}_200w.jpg` : null;
+}
+
 // Whether a card was found on neither marketplace, which is why it has no price. False for
 // a game that is sold on neither (custom cards): nothing is missing there.
 export function notListed(card) {

@@ -232,6 +232,7 @@
   "panel.market": "시장 가격",
   "panel.marketAt": "{source} 가격",
   "panel.marketAtEnglish": "{source} 가격(영어판)",
+  "panel.pictureEnglish": "이미지는 영어판 카드입니다",
   "panel.noPrice": "가격 없음",
   "panel.notListed": "TCGplayer와 Cardmarket에 없어요",
   "panel.yours.other": "내 카드 {count}장",

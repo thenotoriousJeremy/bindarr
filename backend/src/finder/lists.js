@@ -33,13 +33,24 @@ const WAIT_MS = 15 * 1000;        // that a caller who wants the list waits for 
 async function fromTcgdex(code) {
   const tcgdexApi = require('../tcgdexApi');
   const { data } = await tcgdexApi.client.get(`/${code}/cards`, { timeout: LIST_TIMEOUT });
-  return (Array.isArray(data) ? data : []).filter(b => b && b.id && b.name).map((brief) => {
+  const cards = (Array.isArray(data) ? data : []).filter(b => b && b.id && b.name).map((brief) => {
     const number = String(brief.localId ?? '');
     const setId = number && String(brief.id).endsWith(`-${number}`) ? String(brief.id).slice(0, -number.length - 1) : String(brief.id).replace(/-[^-]*$/, '');
     if (isPocketSet(setId) || /^P-[A-Z]$/.test(setId)) return null;
     const card = tcgdexApi.normalizeCard({ ...brief, set: { id: setId } }, code);
     return { ref: card.id, name: card.name, printed_name: code === 'en' ? null : card.printed_name, set_id: card.set_id, number: card.number, image_url: card.image_url || null };
   }).filter(Boolean);
+  if (code === 'en') {
+    const bare = cards.filter(c => !c.image_url);
+    const art = await require('../pokemonTcgplayer').englishArt(bare.map(c => ({ ...c, id: c.ref })));
+    for (const c of bare) c.image_url = art.get(c.ref) || null;
+  }
+  const english = require('../englishPictures');
+  if (english.borrows(code)) {
+    await english.lendPictures(cards, code, () => fromTcgdex('en'));
+    await english.fillPictures(code);
+  }
+  return cards;
 }
 
 // Scryfall: every English card name and nothing else. "A-..." is a card rebalanced

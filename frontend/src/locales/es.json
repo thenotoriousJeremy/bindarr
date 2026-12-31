@@ -280,6 +280,7 @@
   "panel.market": "Precio de mercado",
   "panel.marketAt": "Precio en {source}",
   "panel.marketAtEnglish": "Precio en {source} (carta en inglés)",
+  "panel.pictureEnglish": "La imagen es de la carta en inglés",
   "panel.noPrice": "Sin precio",
   "panel.notListed": "No está en TCGplayer ni en Cardmarket",
   "panel.yours.one": "Tu copia",

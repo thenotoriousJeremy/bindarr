@@ -33,6 +33,8 @@ Choose the provider under **Admin → Server settings**.
 
 Cards TCGdex doesn't have (about 6,000 English cards such as World Championship decks, Prize Pack and League promos, and most Japanese sets) come from TCGplayer's catalog instead, with TCGplayer prices.
 
+Where both have a set under different names, Bindarr lists TCGplayer's, which has the pictures and prices. Spanish, Portuguese, French, Italian and German cards without a picture show the English card's, and the card says so.
+
 ### When pokemontcg.io closes
 
 From 1 March 2027 (00:00 UTC) Bindarr never asks pokemontcg.io anything. An install still set to it switches to TCGdex when the date passes or when it next starts, and tells its admins (in a notification and under **Admin**). Nothing is renumbered.

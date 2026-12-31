@@ -304,6 +304,7 @@
   "panel.market": "Рыночная цена",
   "panel.marketAt": "Цена на {source}",
   "panel.marketAtEnglish": "Цена на {source} (английская карта)",
+  "panel.pictureEnglish": "На изображении английская карта",
   "panel.noPrice": "Нет цены",
   "panel.notListed": "Не найдено на TCGplayer и Cardmarket",
   "panel.yours.one": "Ваши копии: {count}",
