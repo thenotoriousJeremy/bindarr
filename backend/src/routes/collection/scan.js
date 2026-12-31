@@ -6,7 +6,7 @@ const languages = require('../../utils/languages');
 const games = require('../../utils/games');
 const { scanLimiter } = require('../../middleware/auth');
 const { parseSetList } = require('../../utils/setQuery');
-const { toEmbedding, resolveCandidates, isUnresolvedPublished, breakPrintingTies } = require('../../scanCandidates');
+const { toEmbedding, resolveCandidates, settleLanguages, isUnresolvedPublished, breakPrintingTies } = require('../../scanCandidates');
 const { route } = require('../../utils/route');
 
 // 1b. Identify a scanned card image by visual-feature match.
@@ -78,14 +78,14 @@ const scanMatch = route('Scan match failed', async (req, res) => {
     } : {}),
   });
 
-  result.candidates = await resolveCandidates(result.candidates, {
+  result.candidates = settleLanguages(await resolveCandidates(result.candidates, {
     game, langName, tcgApiKey: req.user.tcg_api_key,
-  });
+  }), { margin: cvScan.STRONG_MARGIN });
 
   // Reprints that share their art score within noise of each other: when the
   // card is clear and the printing is not, put the likeliest printing first and
   // say so (scanCandidates.breakPrintingTies). A match flagged as not in the
-  // catalog has no card to be sure of, so it is left as ranked.
+  // catalog has no card to be sure of, so its order stays as it is.
   const ties = result.notInCatalog ? { candidates: result.candidates, ambiguousPrinting: false }
     : await breakPrintingTies(result.candidates, {
       game, langName, userId: req.user.id, strongSim: cvScan.STRONG_SIM, strongMargin: cvScan.STRONG_MARGIN,
