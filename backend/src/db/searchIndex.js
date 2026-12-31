@@ -4,7 +4,7 @@
 // They are not card_cache rows on purpose. A row there is a card someone opened,
 // owns or browsed, and price updates, set pages and backups work through all of
 // them; a game's whole list in it would hand each of those tens of thousands of
-// cards nobody has. Nothing here is the user's: a backup may leave both tables out,
+// cards nobody has. Nothing here is the user's: a backup may leave these tables out,
 // and dropping them only means the lists are fetched again.
 //
 // No column here is called card_id: utils/cardReferences.js takes any table with
@@ -38,6 +38,16 @@ const TABLES = [
      tried_at DATETIME,
      PRIMARY KEY(game, language)
    )`,
+  // The size printed after a card's number, for sets the sets table does not have:
+  // those of other languages (finder/setSizes.js). set_id is in lower case.
+  `CREATE TABLE IF NOT EXISTS card_name_set_sizes (
+     game TEXT NOT NULL,
+     language TEXT NOT NULL,
+     set_id TEXT NOT NULL,
+     printed INTEGER NOT NULL,
+     fetched_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+     PRIMARY KEY(game, language, set_id)
+   ) WITHOUT ROWID`,
 ];
 
 async function createSearchTables() {

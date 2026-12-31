@@ -14,6 +14,7 @@ const db = require('../db');
 const games = require('../utils/games');
 const { join, start } = require('../utils/backgroundWork');
 const { codesOf } = require('../utils/setCodes');
+const setSizes = require('./setSizes');
 const { isUnspaced, fold, numberKey, createNameIndex } = require('../../../shared/cardFind.mjs');
 
 const SLICE = 20000;                 // card_cache rows read per statement
@@ -93,6 +94,7 @@ function put(lib, r, listed) {
   if (code) row.tail = code[1];
   (entry.rows || (entry.rows = [])).push(row);
   lib.rows.push(row);
+  lib.languages.add(row.lang);
   lib.byId.set(r.id, row);
   if (r.set_name) {
     const names = lib.setNames.get(row.set) || lib.setNames.set(row.set, new Map()).get(row.set);
@@ -162,6 +164,7 @@ async function readSets(lib) {
   const rows = await db.all(
     `SELECT id, name, series, printed_total, total, release_date, ptcgo_code, symbol_url, logo_url FROM sets WHERE game = ?`, [lib.game]
   );
+  if (lib.game === 'pokemon') lib.sizes = await setSizes.read();
   const sets = [];
   const setOf = new Map();
   for (const r of rows) {
@@ -178,11 +181,15 @@ async function readSets(lib) {
     sets.push(set);
     if (!setOf.has(id)) setOf.set(id, set);
   }
+  // TCGplayer's copy of a Japanese set, tcgp-ja-m2a, goes by the set's own code as well,
+  // unless an English set has it: sm8 is Lost Thunder.
+  const taken = new Set(sets.flatMap(s => s.codes));
+  const codesHere = (id) => [id, ...(/^tcgp-(?!en-)[a-z]{2}-(.+)$/.exec(id) || []).slice(1).filter(code => !taken.has(code))];
   for (const [id, names] of lib.setNames) {
     for (const [name, lang] of names) {
       const known = setOf.get(id);
       if (known && known.key === fold(name)) continue;
-      const other = { ...(known || { id, dbId: id, series: '', printed: 0, total: 0, date: '', time: 0, symbol: '', logo: '' }), name, key: fold(name), ids: [id], codes: known ? [] : [id], lang };
+      const other = { ...(known || { id, dbId: id, series: '', printed: 0, total: 0, date: '', time: 0, symbol: '', logo: '' }), name, key: fold(name), ids: [id], codes: known ? [] : codesHere(id), lang };
       sets.push(other);
       if (!known) setOf.set(id, other);
     }
@@ -198,7 +205,7 @@ const MAGIC_KINDS = { colorless: { value: '', label: 'Colorless' }, multicolor: 
 async function build(game) {
   const lib = {
     game, index: createNameIndex(), rows: [], byId: new Map(), fronts: new Map(), sets: [], setOf: new Map(), setNames: new Map(),
-    kinds: new Map(), rarities: new Map(), seenTypes: new Set(), seen: 0, listed: 0, setsAt: 0, builtAt: Date.now(),
+    kinds: new Map(), rarities: new Map(), seenTypes: new Set(), languages: new Set(), sizes: new Map(), seen: 0, listed: 0, setsAt: 0, builtAt: Date.now(),
   };
   if (game === 'mtg') for (const [key, kind] of Object.entries(MAGIC_KINDS)) lib.kinds.set(key, kind);
   await readCards(lib);
@@ -254,9 +261,22 @@ async function open(game) {
   return lib;
 }
 
+// Whether a card's set is of the size after the slash of a typed number.
+function isOfSize(lib, row, size) {
+  const own = setSizes.sizeOf(lib.sizes, row.lang, row.set);
+  if (own != null) return own === size;
+  const set = lib.setOf.get(row.set);
+  return !!set && (set.printed === size || set.total === size);
+}
+
+// Have the sizes of other languages' sets fetched, for the next search.
+function ensureSizes(lib) {
+  if (lib.game === 'pokemon') setSizes.ensure(lib.languages, () => { lib.setsAt = 0; });
+}
+
 // A list was fetched or a name looked up: the next search reads it all again.
 function forget(game) {
   held.delete(game);
 }
 
-module.exports = { open, forget, bareSet, englishPokemon };
+module.exports = { open, forget, isOfSize, ensureSizes, bareSet, englishPokemon };

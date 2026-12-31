@@ -35,6 +35,7 @@ async function open({ user, game, q = '', lang = 'en', currency = null }) {
   const [lib, named, wanted, money, inUse] = await Promise.all([
     library.open(game), mine.named(user.id, game), mine.wanted(user.id, game), match.moneyOf(currency), match.fromSourceInUse(game),
   ]);
+  library.ensureSizes(lib);
   const { index } = lib;
   return {
     user, game, q: line, lang: code, language: languages.toName(code), lib, named, wanted, money, inUse, usd: await usdOf(money.currency),
