@@ -743,6 +743,32 @@ row for nearly all of them — verified: Japanese スズナ → Candice at 0.863
 モンジャラ → Tangela, ダブラン → Duosion, from the English catalog alone. The right
 card in the wrong language beats a wrong card in the right one.
 
+The two catalogs hold the same card, though, a hair apart, and rivals that close make a
+question of a certain match. `scanCandidates.settleLanguages` settles it once the hits are
+named: an English hit that re-expresses to a card already in the list is dropped, and one
+that stays English (`langFallback`) goes behind a card of the language that is the same
+picture (`utils/sameArt.js`, the two catalog rows compared) and scores within
+`STRONG_MARGIN` of it. An English hit of any other picture stays a rival, for the
+language's catalog may lack the card. Measured in December 2026 with blurred, tilted and
+glared pictures of the catalogs' own cards (so kinder than a phone), about 200 each:
+
+| scan | catalogs | right card first | added by itself | of those wrong |
+| --- | --- | --- | --- | --- |
+| Portuguese (196) | English | 183 | 178 | 7 |
+| Portuguese | + its own, not settled | 187 | 25 | 5 |
+| Portuguese | + its own | 192 | 184 | 0 |
+| French (193) | English | 172 | 164 | 4 |
+| French | + its own | 185 | 178 | 0 |
+| Italian (199) | English | 187 | 174 | 0 |
+| Italian | + its own | 191 | 184 | 0 |
+| Traditional Chinese (200) | English | 0 | 170 | 170 |
+| Traditional Chinese | + its own | 182 | 155 | 0 |
+
+The rest of the Chinese ones are questions: one picture is printed in several sets or foils.
+With each scanned card taken out of its language's catalog the answer is a card of another
+Pokémon as often as without this rule (2 of 200), but another printing of the same picture
+more often (30 against 16): a reprint cannot be told from the card by its picture.
+
 #### Set scoping is a filter, and it is per catalog
 
 Passing set ids skips every row that does not belong *before* scoring: the whole

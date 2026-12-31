@@ -311,6 +311,29 @@ async function resolveCandidates(candidates, ctx) {
   });
 }
 
+// The cards of a scan, once named, in the language that is scanned.
+//
+// A scan sweeps that language's catalog and the English one, and both have the card: the
+// same art, a hair apart. Left as they are the two read as rivals, and a card that is
+// certain becomes a question. So:
+//
+//   · an English hit whose printing in the language is a hit already is that card twice:
+//     the better one stays;
+//   · an English hit that is in no other language (`langFallback`) but shows the picture
+//     of a card that is (`sameArt`, cvScan.match), and matches no better than `margin`
+//     above it, is a `standIn` for that card and goes behind the others.
+//
+// Any other English hit keeps its place. It may be the very card, missing in the
+// language's catalog, and then its neighbour there must not be taken for it.
+function settleLanguages(candidates, { margin = 0.04 } = {}) {
+  const seen = new Set();
+  const list = (candidates || []).filter(({ card }) => !card?.id || (!seen.has(card.id) && seen.add(card.id)));
+  const own = new Map(list.filter(c => c.card && !c.card.langFallback).map(c => [c.cardId, c.score]));
+  const standsIn = (c) => !!c.card?.langFallback && (c.sameArt || []).some(id => own.get(id) >= c.score - margin);
+  const settled = list.map(({ sameArt, ...c }) => (standsIn({ ...c, sameArt }) ? { ...c, standIn: true } : c));
+  return [...settled.filter(c => !c.standIn), ...settled.filter(c => c.standIn)];
+}
+
 // Which artwork a named candidate is, as far as card_cache can say: Scryfall's
 // oracle id when there is one (every printing of the card), else the game and the
 // normalized name. Reprints that share their art embed to near-identical vectors,
@@ -346,7 +369,9 @@ async function breakPrintingTies(candidates, { game, langName, userId, strongSim
   if (!top || !(top.score >= strongSim)) return { candidates: list, ambiguousPrinting: false };
   const key = artworkKey(top, game);
   if (!key) return { candidates: list, ambiguousPrinting: false };
-  const group = list.filter(c => c.score >= top.score - strongMargin && artworkKey(c, game) === key);
+  // An English stand-in is the same card, not another printing to ask about.
+  const group = list.filter(c => c.score >= top.score - strongMargin && artworkKey(c, game) === key
+    && !c.standIn);
   if (group.length < 2) return { candidates: list, ambiguousPrinting: false };
 
   const ids = group.map(c => (c.card && c.card.id) || c.cardId).filter(Boolean);
@@ -419,6 +444,7 @@ module.exports = {
   pokemonBySetNumber,
   resolveCandidate,
   resolveCandidates,
+  settleLanguages,
   isUnresolvedPublished,
   breakPrintingTies,
 };

@@ -21,6 +21,7 @@ const { MAX_INPUT_PIXELS, FORMATS } = require('./utils/photoLimits');
 const ort = require('onnxruntime-node');
 const { loadNpz } = require('./utils/npz');
 const games = require('./utils/games');
+const { markSameArt } = require('./utils/sameArt');
 // Where the models and catalogs live (CV_MODEL_DIR): defined once, in modelAssets.
 const { MODEL_DIR } = require('./utils/modelAssets');
 // What the models take (input sizes, ImageNet normalisation, the corner gate) and
@@ -592,6 +593,7 @@ async function match(imageBuffer, game = 'mtg', topK = 8, opts = {}) {
   // copy should be filed as is the user's call, not this function's.
   const seen = new Set();
   const candidates = [];
+  const rows = [];   // the hit behind each
   for (const h of hits) {
     const id = String(h.c.ids[h.i]).replace(/_back$/, '');
     if (seen.has(id)) continue;
@@ -601,8 +603,10 @@ async function match(imageBuffer, game = 'mtg', topK = 8, opts = {}) {
     candidates.push(h.c.local ? { cardId: id, score: h.sim, catalogLang: h.c.lang }
       : publishedIds(game) === 'productId' ? { productId: Number(id), score: h.sim, catalogLang: h.c.lang }
         : { cardId: `${game}-${id}`, score: h.sim, catalogLang: h.c.lang });
+    rows.push(h);
     if (candidates.length >= topK) break;
   }
+  if (search.length > 1) markSameArt(candidates, rows, cats[0]);
 
   const top = candidates[0];
   const margin = candidates.length > 1 ? top.score - candidates[1].score : (top ? top.score : 0);

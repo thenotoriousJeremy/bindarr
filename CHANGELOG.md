@@ -12,6 +12,9 @@ release also carries fuller notes on its
   The page used to show a spinner forever.
 - **A new game reaches the TCGCSV mirror on its next run**, even when TCGCSV has no newer
   data. That run downloads only the new game.
+- **Scanning in a language with a catalog of its own** no longer asks which card it is only
+  because the English catalog has the same one, and no longer files the English card where
+  the other is as good a match.
 
 ## [2.2.1] - 2026-12-30
 
