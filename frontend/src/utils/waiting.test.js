@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BACK_HEADER, SENT_HEADER, createWaiting, uuid } from './waiting.js';
+import { BACK_HEADER, SENT_HEADER, createWaiting, serverAway, startWaiting, uuid } from './waiting.js';
 import { readChange } from './waitingOps.js';
 
 // A device with two cards on it and a server that does what the real one does, as far as
@@ -292,6 +292,17 @@ test('a set page read offline counts what is still waiting', async () => {
   assert.deepEqual(read(), [['z', 0], ['a', 2]], 'once sent, the answer is the server\'s own');
 });
 
+test('hearts that wait are on what is read offline', async () => {
+  const { app, net, ask } = setup();
+  const set = () => app.remember('/api/set-completion?set=base1&game=pokemon', { cards: [{ id: 'z', wishlisted: false }, { id: 'a', wishlisted: true }, { id: 'b', wishlisted: false }] }).cards.map(c => c.wishlisted);
+  const list = () => app.remember('/api/lists/default', { card_ids: ['a'] }).card_ids;
+  net.off = true;
+  await ask('POST', '/api/lists/default/items', { card_ids: ['z'] });
+  await ask('DELETE', '/api/lists/default/items/a');
+  assert.deepEqual(set(), [true, false, false]);
+  assert.deepEqual(list(), ['z']);
+});
+
 test('a proxy answering for a server that is down keeps the change; Bindarr refusing does not', async () => {
   const { app, net, ask } = setup();
   net.answer = () => [502, {}];
@@ -371,4 +382,16 @@ test('a deleted account leaves nothing waiting, and nobody else loses theirs', a
   app.dropAll();
   assert.equal(app.items().length, 0);
   assert.deepEqual(ids(list()), [1, 2, 3]);
+});
+
+test('the server is away without a connection, but not for a phone that has none', () => {
+  let off = true;
+  let phone = false;
+  startWaiting({ send: async () => { throw new Error('not here'); }, server: () => '', noServer: () => phone, offline: () => off, unreachable: () => {} });
+  assert.equal(serverAway(), true);
+  phone = true;
+  assert.equal(serverAway(), false);
+  phone = false;
+  off = false;
+  assert.equal(serverAway(), false);
 });

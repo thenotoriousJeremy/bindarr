@@ -527,6 +527,9 @@ export function startWaiting({ send, server: address, noServer = () => false, of
   on = true;
 }
 
+// The server cannot be reached. Never in device mode, where the phone answers for itself.
+export const serverAway = () => isOff() && !alone();
+
 const locks = () => globalThis.navigator?.locks;
 
 export const waiting = createWaiting({

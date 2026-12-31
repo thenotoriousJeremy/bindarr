@@ -1082,6 +1082,7 @@
   "sets.show.all": "Tutte ({n})",
   "sets.show.owned": "Possedute ({n})",
   "sets.show.missing": "Mancanti ({n})",
+  "sets.show.listed": "Nei desideri {n}",
   "sets.show.unlisted": "Non nei desideri {n}",
   "sets.anyVersion": "Vale ogni versione",
   "sets.anyVersionHint": "Nasconde una carta se ne hai un altro numero in questo set o è in una lista dei desideri",

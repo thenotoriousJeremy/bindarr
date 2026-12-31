@@ -72,6 +72,8 @@ export function useOneSet({ game, set, lang, active, trigger, onUpdate, showToas
 
   const actions = useStableHandlers({
     load,
+    // Unless a change is being saved: the set is read when it is.
+    reload: () => { if (inFlight.current === 0) load(); },
     // `say`: with a word about it and the way back, where there is no − beside the +.
     addOne: (card, printing, say = false) => {
       shift(card.id, printing, 1);

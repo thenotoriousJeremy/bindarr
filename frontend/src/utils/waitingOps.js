@@ -249,12 +249,15 @@ export function overCopies(rows, after, query = '') {
 }
 
 // A set's cards with what is waiting counted (GET /set-completion), so that a card just
-// added does not read as missing again. The totals above them stay the server's.
+// added does not read as missing again, and with the hearts that wait. The totals above them stay the server's.
 export function overSet(answer, changes, rowOf) {
   if (!Array.isArray(answer?.cards)) return answer;
   let cards = answer.cards;
   const count = (cardId, printing, by) => { if (cardId) cards = adjustOwned(cards, cardId, printing, by); };
+  const heart = (ids, wishlisted) => { cards = cards.map(card => (ids.includes(card.id) ? { ...card, wishlisted } : card)); };
   for (const change of changes) {
+    if (change.do === 'want') heart(change.cards, true);
+    if (change.do === 'unwant') heart([change.card], false);
     if (change.do === 'add') count(change.body.card_id, change.body.printing, change.makes.length);
     if (change.do === 'more') { const row = change.ids.map(rowOf).find(Boolean); count(row?.card_id, row?.printing, change.makes.length); }
     if (change.do === 'bulk' && change.action === 'delete') {

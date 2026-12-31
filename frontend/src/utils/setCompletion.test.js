@@ -34,6 +34,13 @@ test('owned and missing filters follow the view', () => {
   assert.deepEqual(filterCards(undefined), []);
 });
 
+test('wishlisted is every card wanted, had or not', () => {
+  const wanted = (card) => ['b', 'd'].includes(card.id);
+  assert.deepEqual(filterCards(cards, { show: 'listed', wanted }).map(c => c.id), ['b', 'd']);
+  assert.deepEqual(filterCards(cards, { show: 'listed', variants: true, wanted }).map(c => c.id), ['b', 'd']);
+  assert.deepEqual(filterCards(undefined, { show: 'listed', wanted }), []);
+});
+
 test('not wishlisted leaves out what is had or wanted, and any version of it if asked', () => {
   const ids = (list) => list.map(c => c.id);
   const set = [...cards, { id: 'e', name: 'Youngster', number: '199', owned: 0 }, { id: 'f', name: 'Pineco', number: '200', owned: 0 }];
