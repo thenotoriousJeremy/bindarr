@@ -80,7 +80,9 @@ const PAST = {
   completed_at: '2026-03-01', created_at: '2026-11-02 10:00:00', items: [{ id: 1, from_user_id: 1, card_id: 'x', quantity: 2, item_snapshot: { name: 'Eevee' } }],
 };
 
-test('what is open: whose turn it is, what for, the trade binder and people', async () => {
+test('what is open: whose turn it is, what for, the trade binder and people', async (t) => {
+  // A date says its year once that year is over.
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-25T12:00:00Z') });
   const { default: OpenTrades } = await load('/src/components/transfers/OpenTrades.jsx');
   const priced = { ...INCOMING, items: [snapshotItem(1, 2, { value: 5, value_currency: 'USD' }), snapshotItem(2, 1, { value: 4.5, value_currency: 'USD' })] };
   const draw = (extra = {}) => render(OpenTrades, { data: DATA, pending: { incoming: [priced], outgoing: [OUTGOING] }, me: 1, access: ON, busy: false, on: {}, ...extra }).replace(/<!-- -->/g, '');

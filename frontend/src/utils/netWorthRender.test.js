@@ -26,7 +26,9 @@ test('what prices did is said in words, without the cards bought meanwhile', asy
   assert.match(words(await moved(0, '2026-10-01T00:00:00.000Z')), /^No change in 30 days$/);
 });
 
-test('recording that began inside the period says since when, and none that it begins now', async () => {
+test('recording that began inside the period says since when, and none that it begins now', async (t) => {
+  // A date says its year once that year is over.
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-25T12:00:00Z') });
   assert.match(words(await moved(5, '2026-12-19T12:00:00.000Z')), /^\+\$5\.00 since (19 Dec|Dec 19)$/);
   assert.equal(words(await moved(0, null)), 'Price history starts today');
 });
