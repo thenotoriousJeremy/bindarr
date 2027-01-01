@@ -22,7 +22,7 @@ const REFUSED = [
   'GET /api/members/choices', 'POST /api/members', 'DELETE /api/members/:id',
   // Gone forever, with nothing in the trash.
   'DELETE /api/collection/trash', 'DELETE /api/collection/trash/:batch',
-  'DELETE /api/custom-cards/:id', 'DELETE /api/card-art/:cardId',
+  'DELETE /api/custom-cards/:id', 'DELETE /api/custom-cards/sets/:id', 'DELETE /api/card-art/:cardId',
   // Offers the owner's products to everybody on the server.
   'PUT /api/sealed/purchases/bulk-sharing',
   // What is inside a product is shared by the whole server.

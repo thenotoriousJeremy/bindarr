@@ -12,6 +12,7 @@ const cardArt = require('../cardArt');
 const customApi = require('../customApi');
 const languages = require('../utils/languages');
 const library = require('../finder/library');
+const { route, Refusal } = require('../utils/route');
 const { referencingTables, deleteUnreferenced } = require('../utils/cardReferences');
 
 const router = express.Router();
@@ -51,6 +52,27 @@ router.get('/sets', async (req, res) => {
     res.status(500).json({ error: "Couldn't load the sets" });
   }
 });
+
+// Every card of a set that this user may delete and nothing refers to. The rest
+// stay, counted by why. The set goes with its last card (customApi.syncSet).
+router.delete('/sets/:id', route("Couldn't delete the set", async (req, res) => {
+  const setId = req.params.id;
+  const tables = (await referencingTables()).filter(t => t !== 'collection_events'); // as for one card
+  const result = await db.withTransaction(async () => {
+    const cards = await db.all(
+      `SELECT k.id, c.created_by FROM card_cache k LEFT JOIN custom_cards c ON c.card_id = k.id
+       WHERE k.game = 'custom' AND k.set_id = ?`, [setId]
+    );
+    if (!cards.length) throw new Refusal(404, "Couldn't find that set");
+    const mine = cards.filter(c => isAdmin(req.user) || c.created_by === req.user.id).map(c => c.id);
+    const { removed, kept } = await deleteUnreferenced(mine, tables);
+    if (removed.length) await customApi.syncSet(setId);
+    return { removed, in_use: kept.length, not_yours: cards.length - mine.length };
+  });
+  if (result.removed.length) library.forget('custom');
+  for (const id of result.removed) cardArt.remove(id);
+  res.json({ deleted: result.removed.length, in_use: result.in_use, not_yours: result.not_yours });
+}));
 
 // One card as the form edits it, and whether this user may.
 router.get('/:id', async (req, res) => {

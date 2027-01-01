@@ -1,5 +1,5 @@
 import { Suspense, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowUpDown, Boxes, Copy, CopyPlus, Ellipsis, ExternalLink, Heart, ListFilter, MousePointerClick, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ArrowUpDown, Boxes, Copy, CopyPlus, Ellipsis, ExternalLink, Heart, ListFilter, MousePointerClick, RefreshCw, Trash2 } from 'lucide-react';
 import MenuButton from '../MenuButton';
 import FilterList, { FilterChips } from '../cards/FilterList';
 import SelectionBar, { SelectHead } from '../SelectionBar';
@@ -29,6 +29,8 @@ import { cardKeys } from '../../utils/cardKeys';
 import { useT } from '../../utils/i18n';
 import { copyText } from '../../utils/clipboard';
 import { useWishlist } from '../../utils/useWishlist';
+import { ask } from '../../utils/ask';
+import { collectionOf } from '../../utils/sharedCollection';
 
 // The card's pop-up is large, and only needed once a card is pressed.
 const OpenedCard = lazyWithReload(() => import('../finder/OpenedCard'));
@@ -158,6 +160,22 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
     setPacking(false);
   };
 
+  // A custom set, deleted for good. The server keeps the cards in use and other people's.
+  const deleteSet = async () => {
+    if (!await ask({ title: t('trash.askThing', { name: data.set.name }), text: t('customCard.deleteSetText', { count: data.cards.length }), yes: t('trash.deleteForever') })) return;
+    try {
+      const { data: done } = await sendJson(`/api/custom-cards/sets/${encodeURIComponent(data.set.id)}`, 'DELETE');
+      const kept = done.in_use + done.not_yours;
+      if (kept) showToast(t('customCard.setKept', { deleted: done.deleted, inUse: done.in_use, others: done.not_yours }), { error: true });
+      else showToast(t('toast.deleted', { name: data.set.name }));
+      if (!kept) navigateUp('/sets');
+      if (done.deleted) onUpdate();
+      if (kept) one.load();
+    } catch (err) {
+      showToast(failureText(t, err, 'apiError.deleteFailed'), { error: true });
+    }
+  };
+
   const priced = gameInfo(data.game)?.features?.prices !== false;
   const none = missing.length === 0;
   const buyLabel = t('sets.buyN', { count: summary.missing });
@@ -174,6 +192,7 @@ export default function SetView({ active, game, set, lang, show: start, statsTri
     !phone && none && whole,
     !packed && { key: 'add', label: t('addFlow.addAllMissing'), Icon: CopyPlus, onSelect: () => addMany('missing'), disabled: none || !!adding, title: t(variants ? 'addFlow.addAllMissingPrintingsHint' : 'addFlow.addAllMissingHint') },
     { key: 'reload', label: t('sets.refresh'), Icon: RefreshCw, onSelect: () => one.load({ refresh: true }), disabled: one.loading },
+    data.game === 'custom' && !collectionOf() && { key: 'delete', label: t('customCard.deleteSet'), Icon: Trash2, onSelect: deleteSet, danger: true },
   ].filter(Boolean);
 
   return (
