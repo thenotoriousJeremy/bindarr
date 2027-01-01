@@ -6,7 +6,7 @@ const tcgApi = require('../tcgApi');
 const scryfallApi = require('../scryfallApi');
 const catalog = require('../catalog');
 const { parseCardRow } = require('../utils/priceHelpers');
-const { authenticateToken, requireAdmin } = require('../middleware/auth');
+const { authenticateToken, requireAdmin, isUploadLimit, artUploadDefault } = require('../middleware/auth');
 const metrics = require('../utils/metrics');
 const getCollectionMetrics = require('../utils/collectionMetrics');
 const { revokeSessions, hashPassword } = require('../utils/authHelpers');
@@ -153,7 +153,7 @@ router.post('/seed-cards', route("Couldn't add test cards", async (req, res) => 
 // Get all users with their statistics
 router.get('/users', route("Couldn't load the users", async (req, res) => {
   const users = await db.all(`
-    SELECT id, username, role, share_enabled, created_at
+    SELECT id, username, role, share_enabled, created_at, art_upload_limit
     FROM users
     ORDER BY username ASC
   `);
@@ -172,6 +172,7 @@ router.get('/users', route("Couldn't load the users", async (req, res) => {
       unique_cards: Number(stats.unique_cards || 0),
       total_value: Number(stats.total_value || 0),
       value_currency: metrics.valueCurrency,
+      art_upload_default: artUploadDefault(),
     };
   }));
 }));
@@ -219,7 +220,7 @@ router.post('/users', route("Couldn't create the user", async (req, res) => {
 // Update a user (Change password or Role) from Admin Panel
 router.put('/users/:id', route("Couldn't save the user", async (req, res) => {
   const { id } = req.params;
-  const { password, role } = req.body;
+  const { password, role, art_upload_limit: uploadLimit } = req.body;
 
   const targetUser = await db.get(`SELECT id, username, role FROM users WHERE id = ?`, [id]);
   if (!targetUser) {
@@ -242,6 +243,11 @@ router.put('/users/:id', route("Couldn't save the user", async (req, res) => {
     }
   }
 
+  // null goes back to the server's limit.
+  if (uploadLimit !== undefined && uploadLimit !== null && !isUploadLimit(uploadLimit)) {
+    return res.status(400).json({ error: 'An upload limit is a whole number, -1 or higher' });
+  }
+
   const newHash = password !== undefined ? await hashPassword(password) : null;
   let apiKeyRemoved = false;
   await db.withTransaction(async () => {
@@ -258,6 +264,9 @@ router.put('/users/:id', route("Couldn't save the user", async (req, res) => {
     }
     if (role !== undefined) {
       await db.run(`UPDATE users SET role = ? WHERE id = ?`, [role, id]);
+    }
+    if (uploadLimit !== undefined) {
+      await db.run(`UPDATE users SET art_upload_limit = ? WHERE id = ?`, [uploadLimit, id]);
     }
   });
 

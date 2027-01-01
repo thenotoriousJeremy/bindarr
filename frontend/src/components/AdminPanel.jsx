@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, memo } from 'react';
-import { Shield, UserPlus, Key, Trash2, ToggleLeft, ToggleRight, Search, Users, HardDriveDownload, Download, FlaskConical, Sparkles } from 'lucide-react';
+import { Shield, UserPlus, Key, Trash2, ToggleLeft, ToggleRight, Search, Users, HardDriveDownload, Download, FlaskConical, Sparkles, ImageUp } from 'lucide-react';
 import AdminMetricsPanel from './AdminMetricsPanel';
 import Modal from './Modal';
 import CatalogPanel from './CatalogPanel';
@@ -10,6 +10,7 @@ import { currencySymbol } from '../utils/formatPrice';
 import { saveFile } from '../utils/saveFile';
 import { ask } from '../utils/ask';
 import { useT } from '../utils/i18n';
+import { sendJson } from '../utils/request';
 
 const formatBytes = (n) => {
   if (!n) return '0 B';
@@ -37,6 +38,11 @@ function AdminPanel({ showToast, onRunSetup }) {
   const [updatePassword, setUpdatePassword] = useState('');
   const [pwdLoading, setPwdLoading] = useState(false);
   const mountedRef = useRef(true);
+
+  // Upload limit dialog: the user being edited, and the text in its field.
+  const [limitUser, setLimitUser] = useState(null);
+  const [uploadLimit, setUploadLimit] = useState('');
+  const [limitLoading, setLimitLoading] = useState(false);
 
   // Database backup states
   const [backups, setBackups] = useState([]);
@@ -261,6 +267,29 @@ function AdminPanel({ showToast, onRunSetup }) {
       showToast(t('settings.errPasswordUpdate'), { error: true });
     } finally {
       setPwdLoading(false);
+    }
+  };
+
+  const openUploadLimit = (user) => {
+    setLimitUser(user);
+    setUploadLimit(String(user.art_upload_limit ?? ''));
+  };
+
+  const handleSaveUploadLimit = async (e) => {
+    e.preventDefault();
+    setLimitLoading(true);
+    try {
+      await sendJson(`/api/admin/users/${limitUser.id}`, 'PUT', {
+        art_upload_limit: uploadLimit === '' ? null : Number(uploadLimit),
+      });
+      showToast(t('admin.uploadLimitSaved', { name: limitUser.username }));
+      setLimitUser(null);
+      fetchUsers();
+    } catch (err) {
+      console.error(err);
+      showToast(err.body?.error || t('admin.errUploadLimit'), { error: true });
+    } finally {
+      setLimitLoading(false);
     }
   };
 
@@ -539,6 +568,14 @@ function AdminPanel({ showToast, onRunSetup }) {
                           >
                             <Key size={14} style={{ color: 'var(--accent-yellow)' }} />
                           </button>
+                          <button
+                            className="btn btn-secondary btn-icon-only"
+                            title={t('admin.uploadLimit')}
+                            aria-label={t('admin.uploadLimit')}
+                            onClick={() => openUploadLimit(user)}
+                          >
+                            <ImageUp size={14} />
+                          </button>
                           <button 
                             className="btn btn-danger btn-icon-only"
                             title={t('admin.deleteAccount')}
@@ -567,6 +604,39 @@ function AdminPanel({ showToast, onRunSetup }) {
       />
 
       <FriendReports showToast={showToast} />
+
+      {limitUser && (
+        <Modal onClose={() => setLimitUser(null)} label={t('admin.uploadLimit')} dirty={uploadLimit !== String(limitUser.art_upload_limit ?? '')} closeOnBackdrop={false} className="glass-panel" style={{ maxWidth: '380px', width: '100%', maxHeight: '90vh', overflowY: 'auto', overscrollBehavior: 'contain', padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <h3 style={{ color: 'var(--text-strong)', fontSize: '1.1rem' }}>{t('admin.uploadLimit')}</h3>
+          <form onSubmit={handleSaveUploadLimit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label htmlFor="admin-upload-limit">{t('admin.uploadLimitFor', { name: limitUser.username })}</label>
+              <input
+                id="admin-upload-limit"
+                type="number"
+                min="-1"
+                step="1"
+                className="input-control"
+                placeholder={String(limitUser.art_upload_default)}
+                value={uploadLimit}
+                onChange={(e) => setUploadLimit(e.target.value)}
+                autoFocus
+                disabled={limitLoading}
+              />
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', margin: '0.4rem 0 0' }}>
+                {t('admin.uploadLimitHint', { limit: limitUser.art_upload_default })}
+                {limitUser.role === 'admin' && ` ${t('admin.uploadLimitAdmin')}`}
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+              <button type="button" className="btn btn-secondary" onClick={() => setLimitUser(null)} disabled={limitLoading}>
+                {t('common.cancel')}
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={limitLoading}>{t('common.save')}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
       {/* Change Password Dialog Overlay */}
       {targetUser && (
