@@ -53,16 +53,21 @@ export default function CustomCardForm({ card = null, initial = {}, onSaved, onC
         ? await sendJson(`/api/custom-cards/${encodeURIComponent(card.id)}`, 'PUT', fields)
         : await sendJson('/api/custom-cards', 'POST', fields);
       // An existing card keeps its picture: it may well be somebody else's.
+      let pictureFailed = false;
       if (picture && !saved.existing) {
         try {
           await sendJson(`/api/card-art/${encodeURIComponent(saved.id)}`, 'POST', { image: await readDataUrl(picture) });
           noteArtChanged(saved.id, true);
         } catch (err) {
-          showToast?.(t('customCard.errPicture', { message: err.body?.error || err.message }));
+          pictureFailed = true;
+          showToast?.(t('customCard.errPicture', { message: err.body?.error || err.message }), { error: true });
         }
       }
-      const done = saved.existing ? 'customCard.exists' : card ? 'common.saved' : 'customCard.created';
-      showToast?.(t(done, { name: saved.name }));
+      // There is one toast at a time: saying "created" too would replace the failure.
+      if (!pictureFailed) {
+        const done = saved.existing ? 'customCard.exists' : card ? 'common.saved' : 'customCard.created';
+        showToast?.(t(done, { name: saved.name }));
+      }
       if (another) {
         setFields((f) => ({ ...f, name: '', number: '' }));
         setPicture(null);
