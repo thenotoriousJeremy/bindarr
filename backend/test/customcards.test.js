@@ -169,6 +169,22 @@ async function main() {
     assert.strictEqual(await db.get(`SELECT 1 FROM sets WHERE id = ?`, [moved.set_id]), undefined);
     assert.strictEqual((await call(ash, 'DELETE', '/api/custom-cards/custom-nothing')).status, 404);
 
+    // --- delete a whole set: what is in use or somebody else's stays ---------------------
+    const make = async (user, name) => (await call(user, 'POST', '/api/custom-cards', { name, set_name: 'Bulk' })).body;
+    const [loose, held, theirs] = [await make(ash, 'Loose'), await make(ash, 'Held'), await make(misty, 'Theirs')];
+    await call(misty, 'POST', '/api/collection', { card_id: held.id, game: 'custom' });
+    await call(ash, 'POST', `/api/card-art/${loose.id}`, { image: `data:image/png;base64,${(await require('sharp')({ create: { width: 20, height: 28, channels: 3, background: '#00c' } }).png().toBuffer()).toString('base64')}` });
+    const dropSet = (user) => call(user, 'DELETE', `/api/custom-cards/sets/${loose.set_id}`);
+    assert.deepStrictEqual((await dropSet(ash)).body, { deleted: 1, in_use: 1, not_yours: 1 });
+    assert.strictEqual(require('../src/cardArt').resolve(loose.id), null);
+    assert.strictEqual((await db.get(`SELECT total FROM sets WHERE id = ?`, [loose.set_id])).total, 2);
+    assert.deepStrictEqual((await dropSet(admin)).body, { deleted: 1, in_use: 1, not_yours: 0 });
+    assert.strictEqual(await db.get(`SELECT 1 FROM card_cache WHERE id = ?`, [theirs.id]), undefined);
+    await db.run(`DELETE FROM collection WHERE card_id = ?`, [held.id]);
+    assert.deepStrictEqual((await dropSet(ash)).body, { deleted: 1, in_use: 0, not_yours: 0 });
+    assert.strictEqual(await db.get(`SELECT 1 FROM sets WHERE id = ?`, [loose.set_id]), undefined);
+    assert.strictEqual((await dropSet(ash)).status, 404);
+
     // --- pictures: the creator's own custom card, or an admin ----------------------------
     const png = (await require('sharp')({ create: { width: 20, height: 28, channels: 3, background: '#c00' } }).png().toBuffer()).toString('base64');
     const image = { image: `data:image/png;base64,${png}` };

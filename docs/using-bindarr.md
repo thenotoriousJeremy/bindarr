@@ -111,6 +111,8 @@ The camera scanner knows custom cards once they have pictures and an admin has b
 
 Everyone on the server can find and collect a custom card. Only the person who created it or an admin can edit or delete it, and it can't be deleted while someone has it in a collection, a list or the trash. A phone without a server can't add pictures.
 
+To delete a whole set, open it under **Sets** and choose **Delete set forever** from the menu. It deletes the cards you're allowed to delete and keeps the ones still in use. The set goes once its last card does.
+
 A full backup has the card details, and restoring one as an admin brings them back. It doesn't have the pictures. Those are in the server's `card-art` folder, so back up the whole data directory to keep them. Bindarr's CSV and JSON files only bring custom cards back where those cards still exist.
 
 ## Managing your collection
