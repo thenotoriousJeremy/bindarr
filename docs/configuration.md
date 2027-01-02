@@ -22,6 +22,7 @@ Every setting is an optional environment variable. Set them in your compose file
 | `TRUST_PROXY` | | The number of reverse proxies in front of Bindarr (usually `1`), so rate limits see the real client address. Leave unset when clients connect directly. `true` means `1`. |
 | `CORS_ORIGIN` | | More allowed origins, comma-separated. Localhost and private-network origins are always allowed. |
 | `CSP_REPORT_ONLY` | | `true` stops enforcing the Content Security Policy. Use it if card images stop loading after a provider moves its images to a new host, until Bindarr is updated. |
+| `ART_UPLOAD_LIMIT` | `60` | Pictures each user can upload per hour (card pictures and binder artwork). `-1` is unlimited and `0` blocks uploads. Admins can set a different limit for each user in Admin. Admins' card pictures are never limited. |
 
 ## Accounts and sign-in
 

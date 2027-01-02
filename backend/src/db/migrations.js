@@ -1227,6 +1227,8 @@ async function addCollectionManagement(addColumns) {
     condition_factors: 'TEXT',
     default_price_paid: 'INTEGER NOT NULL DEFAULT 1',
   });
+  // Picture uploads an hour for this user (middleware/auth.js). NULL: the server's.
+  await addColumns('users', { art_upload_limit: 'INTEGER' });
   // Tags, per-copy history and saved views (schema.js has what each is for). An
   // install that kept the retired tags tables gets any column they lack.
   await create('tags', 'collection_tags', 'idx_collection_tags_tag');

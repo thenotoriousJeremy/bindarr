@@ -24,7 +24,8 @@ async function authenticateToken(req, res, next) {
     const columns = `u.username, u.role, u.share_token, u.share_enabled, u.share_locations,
                      u.tcg_api_key, u.psa_api_token, u.graded_price_api_key, u.pokeinvest_api_key,
                      u.graded_price_provider, u.api_key, u.oidc_sub,
-                     u.nav_tabs, u.ui_prefs, u.value_by_condition, u.condition_factors, u.default_price_paid`;
+                     u.nav_tabs, u.ui_prefs, u.value_by_condition, u.condition_factors, u.default_price_paid,
+                     u.art_upload_limit`;
     // Sessions are stored hashed (authHelpers.hashSessionToken), so it is the
     // hash that is looked up -- the stored value itself is not a credential.
     const tokenHash = hashSessionToken(token);
@@ -59,6 +60,7 @@ async function authenticateToken(req, res, next) {
       id: session.user_id,
       username: session.username,
       role: session.role,
+      art_upload_limit: session.art_upload_limit ?? null,
       share_token: session.share_token,
       share_enabled: session.share_enabled,
       share_locations: session.share_locations,
@@ -235,14 +237,29 @@ const importPreviewLimiter = rateLimit({
   message: { error: 'Too many imports. Wait an hour and try again.' }
 });
 
-// Binder artwork uploads: each one is decoded and re-encoded by sharp.
+// Picture uploads (binder artwork and card pictures) an hour: each one is decoded
+// and re-encoded by sharp. -1 is unlimited and 0 blocks them. A user's own limit
+// (set in Admin) wins over ART_UPLOAD_LIMIT.
+const isUploadLimit = (value) => Number.isSafeInteger(value) && value >= -1;
+function artUploadDefault() {
+  const raw = (process.env.ART_UPLOAD_LIMIT || '').trim();
+  return raw && isUploadLimit(Number(raw)) ? Number(raw) : 60;
+}
+// The person who logged in, also in somebody else's collection (as perUserKey).
+const artUploadLimitFor = (req) => (req.actor || req.user)?.art_upload_limit ?? artUploadDefault();
+
 const artUploadLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  limit: 60,
+  limit: artUploadLimitFor,
+  skip: (req) => artUploadLimitFor(req) === -1,
   keyGenerator: perUserKey,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many uploads. Wait an hour and try again.' }
+  message: (req) => ({
+    error: artUploadLimitFor(req) === 0
+      ? "You can't upload pictures. Ask an admin."
+      : 'Too many uploads. Wait an hour and try again.'
+  })
 });
 
 // Public share links (routes/shared.js). No account, so per address. Each view
@@ -297,5 +314,5 @@ const friendCallLimiter = rateLimit({
 
 module.exports = {
   authenticateToken, requireAdmin, authLimiter, loginLimiter, passwordLimiter, searchLimiter, scanLimiter, importLimiter,
-  importPreviewLimiter, artUploadLimiter, shareLimiter, friendExchangeLimiter, friendCallLimiter, memberLimiter, trustProxySetting
+  importPreviewLimiter, artUploadLimiter, isUploadLimit, artUploadDefault, shareLimiter, friendExchangeLimiter, friendCallLimiter, memberLimiter, trustProxySetting
 };
